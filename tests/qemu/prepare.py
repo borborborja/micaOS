@@ -14,9 +14,10 @@ for filename in ("audio", "power", "touch", "display"):
     (halo / f"halo_{filename}.cpp").unlink()
 shutil.copyfile(HERE / "hardware.cpp", halo / "hardware.cpp")
 sketch = OUT / "HaloWatch/HaloWatch.ino"
-for test in ("scenario.h", "portal_client.h"):
+for test in ("scenario.h", "portal_client.h", "home_client.h"):
     shutil.copyfile(HERE / test, sketch.with_name(test))
 shutil.copyfile(HERE / "panel_radio.cpp", sketch.parent / "src/panel_radio.cpp")
+shutil.copyfile(HERE / "casa_radio.cpp", sketch.parent / "src/casa_radio.cpp")
 text = sketch.read_text()
 assert text.count("void setup() {") == text.count("  Mica::poll();") == 1
 text = text.replace("void setup() {", '#include "scenario.h"\nvoid setup() {')

@@ -43,7 +43,7 @@ def symbols(folder):
 
 
 class Machine:
-    def __init__(self, path, folder, deterministic=False):
+    def __init__(self, path, folder, deterministic=False, uart1=None):
         self.sym = symbols(folder)
         self.uart = path.with_suffix(".uart")
         self.err = path.with_suffix(".err")
@@ -53,6 +53,7 @@ class Machine:
             self.task = subprocess.Popen([
                 exe, "-L", bios, "-machine", "esp32s3", "-m", "8M", "-nographic",
                 *(["-icount", "3"] if deterministic else []), "-monitor", "none", "-qmp", "stdio", "-serial", f"file:{self.uart}",
+                *(["-serial", f"unix:{uart1}"] if uart1 else []),
                 "-drive", f"file={path},if=mtd,format=raw", "-nic", "none",
                 "-global", "driver=ssi_psram,property=is_octal,value=on",
             ], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=error)

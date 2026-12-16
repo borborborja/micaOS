@@ -19,6 +19,11 @@ int main() {
   std::mt19937 rng{0x0198407a};
   unsigned tested=0;
   auto accept=[&](const std::string &bytes) {return app.load(bytes.data(),bytes.size(),0x42552);};
+  const auto native=readApp(homeId);
+  assert(accept(native) && !strcmp(app.info.id,homeId));
+  std::string forged=native;
+  forged[forged.find("|1|")+1]='2';
+  assert(!accept(forged) && !accept(native+"\n"));
   for(auto id:{"aigua","punts","daus","respira","compta","llengua","repartim","series"}) {
     auto src=readApp(id);
     assert(accept(src) && !strcmp(app.info.id,id));

@@ -33,7 +33,7 @@ def run():
             output.seek(0x910000)
             output.write(blob)
             # Exercise the actual catalogue and the byte-exact Pocket exports.
-            apps=sorted((ROOT/"apps").glob("*.micaapp"))
+            apps=sorted(p for p in (ROOT/"apps").glob("*.micaapp") if p.stem!="casa")
             assert len(apps)==8 and apps[0].name=="aigua.micaapp"
             contents=[app.read_bytes() for app in apps]
             for name,crc in (("Troc",0x972bc072),("Xispa",0x31594954)):

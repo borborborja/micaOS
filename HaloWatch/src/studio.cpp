@@ -33,6 +33,8 @@ struct Transfer {
   Buffer data;
   Mini::Info app;
   Pet::Info pet;
+  Casa::View home;
+  Mini::State saved;
   Ticket ticket;
   char replies[Mini::slots+3][replySize]{};
   unsigned sent=0,lines=0;
@@ -40,7 +42,7 @@ struct Transfer {
     data.reset();
     phase=Idle;cancelled=false;
     lines=sent=position=size=slot=hidden=0;crc=token=0;op=0;
-    ticket={};app={};pet={};
+    ticket={};app={};pet={};home=Casa::emptyView;saved={};
   }
   void result(const char *code,Phase next=Done) {
     sent=0;lines=1;phase=next;time=millis();
@@ -55,7 +57,9 @@ struct Desk {
   Buffer pet;
   Transfer tx;
   Mini::Session run;
-  int active=-1;
+  int active=-1,homeAt=-1;
+  unsigned homeSize=0;
+  Casa::View home;
   Mini::Program *app=nullptr;
 };
 Desk *desk;
@@ -93,6 +97,9 @@ void mount() {
   };
   const bool cleaned=Files::sweep();
   Catalog index;
+  int homeAt=-1;
+  unsigned homeSize=0;
+  Casa::View home;
   // Do not publish partially loaded slots. No input can open them before
   // index.available is true. App state and source are verified together.
   for(unsigned i=0;i<=menuSlot;++i) {
@@ -111,10 +118,22 @@ void mount() {
     } else if(ok) {
       auto p=parser();
       if(!p)return retry(cleaned);
-      ok=p->load(record.body.get(),record.size,record.crc) && p->valid(record.saved);
+      // A configured Casa occupies the same atomic record as its launcher.
+      // No detached token, widget or file to resurrect on reinstallation.
+      const bool config=record.size>=5 && !memcmp(record.body.get(),"MHA1\n",5);
+      if(config) {
+        Casa::Tail tail;
+        ok=homeAt<0 && Casa::decode(record.body.get(),record.size,home,tail) &&
+           p->load(Mini::homeManifest,Mini::homeBytes,checksum(Mini::homeManifest,Mini::homeBytes));
+      } else ok=p->load(record.body.get(),record.size,record.crc) && p->valid(record.saved);
       for(unsigned j=0;j<i && ok;++j)
         if(!strcmp(index.apps[j].id,p->info.id))ok=false;
       if(ok) {
+        if(!strcmp(p->info.id,Mini::homeId)) {
+          homeAt=int(i);
+          homeSize=config?record.size:0;
+          if(!config)home=Casa::emptyView;
+        }
         index.apps[i]=p->info;
         desk->slot[i].body=std::move(record.body);
         desk->slot[i].saved=record.saved;
@@ -125,7 +144,7 @@ void mount() {
   Files::unlock(cleaned);
   Guard hold(mutex);
   index.available=true;desk->retry=false;
-  desk->index=index;
+  desk->index=index;desk->homeAt=homeAt;desk->homeSize=homeSize;desk->home=home;
   ++generation;
 }
 bool save(bool force) {
@@ -174,12 +193,78 @@ void inventory(Transfer &t) {
   }
   snprintf(t.replies[t.lines++],replySize,"@%08lx=",token);
 }
+// Called from the main loop, separately from the generic app inventory.
+// Only authorized peers can request the public configuration. No token,
+// CA, state or device attributes ever go into a reply or the UI.
+const char *homeDetails(Transfer &t) {
+  if(desk->homeAt<0)return "!stale";
+  const auto &v=desk->home;
+  const auto &e=desk->slot[desk->homeAt];
+  unsigned long crc=checksum(e.body.get(),desk->homeSize);
+  const unsigned long token=t.token;
+  t.sent=t.lines=0;
+  snprintf(t.replies[t.lines++],replySize,"@%08lxD|%08lx|%u|%u|%u|%u|%u|%u|%s",token,
+      crc,desk->homeSize,unsigned(v.tls),unsigned(v.pinned),unsigned(v.count),unsigned(v.custom),unsigned(v.port),v.host);
+  for(unsigned i=0;i<v.count;i++) {
+    const auto &tile=v.tiles[i];
+    snprintf(t.replies[t.lines++],replySize,"@%08lxE|%s|%s|%u",token,tile.entity,tile.label,unsigned(tile.control));
+  }
+  snprintf(t.replies[t.lines++],replySize,"@%08lx=",token);
+  return nullptr;
+}
+uint32_t networkId() {
+  const auto wifi=Mica::network();
+  return wifi.ssid[0]?checksum(wifi.ssid,strlen(wifi.ssid))|1u:0;
+}
+uint32_t boundNetwork(const Mini::State &saved){
+  return uint32_t(saved.reg[0])|(uint32_t(saved.reg[1])<<16);
+}
+const char *prepareHome(Transfer &t) {
+  if(desk->homeAt<0)return "!stale";
+  t.slot=unsigned(desk->homeAt);
+  t.app=desk->index.apps[t.slot];
+  auto &v=t.home;
+  Casa::Tail tail;
+  if(!Casa::decode(t.data.get(),t.size,v,tail,true))return "!format";
+  const auto network=v.tls?0:networkId();
+  if(!v.tls && !network)return "!wifi";
+  t.saved.reg[0]=uint16_t(network);t.saved.reg[1]=uint16_t(network>>16);
+  if(tail.reuse) {
+    const auto &entry=desk->slot[t.slot];
+    const auto n=desk->homeSize;
+    Casa::View previous;
+    Casa::Tail secret;
+    uint32_t crc;
+    if(!hex(tail.token+1,8,crc) || !n || crc!=checksum(entry.body.get(),n) ||
+       !Casa::decode(entry.body.get(),n,previous,secret) || strcmp(v.host,previous.host) ||
+       v.port!=previous.port || v.tls!=previous.tls || network!=boundNetwork(entry.saved))return "!origin";
+    const auto prefix=unsigned(tail.token-reinterpret_cast<const char *>(t.data.get()));
+    const auto total=prefix+secret.size+1+secret.certSize;
+    if(total>Casa::maxBytes)return "!format";
+    Buffer replacement=Files::allocate(total);
+    if(!replacement)return "!ram";
+    memcpy(replacement.get(),t.data.get(),prefix);
+    memcpy(replacement.get()+prefix,secret.token,total-prefix);
+    t.data=std::move(replacement);t.size=total;
+    v.custom=previous.custom;
+  }
+  auto &offer=t.ticket;
+  offer.kind=Kind::Home;offer.slot=uint8_t(t.slot);
+  offer.color=t.app.tint;offer.entities=v.count;
+  strcpy(offer.title,t.app.title);strcpy(offer.id,t.app.id);
+  memcpy(offer.icon,t.app.icon,8);
+  strcpy(offer.host,v.host);
+  offer.port=v.port;offer.tls=v.tls;
+  for(unsigned i=0;i<v.count;i++)if(v.tiles[i].control)offer.controls++;
+  return nullptr;
+}
 // Only the loop task parses or writes files. The lock protects short transfers
 // of ownership and snapshots, never a flash read, file commit or radio write.
 const char *prepare(Transfer &t) {
   const auto &idx=desk->index;
   if(t.op=='?'){inventory(t);return nullptr;}
   if(!idx.available)return "!storage";
+  if(t.op=='D')return homeDetails(t);
   if(recordings_state()!=RecordingState::Idle || Mica::otaPending)return "!busy";
   if(t.op=='M')return nullptr;
   auto &ticket=t.ticket;
@@ -208,6 +293,7 @@ const char *prepare(Transfer &t) {
   }
   if(t.size+Files::header+4096u>Files::available())return "!space";
   if(checksum(t.data.get(),t.size)!=t.crc)return "!crc";
+  if(t.op=='H')return prepareHome(t);
   if(t.op=='P') {
     if(!Pet::read(t.data.get(),t.size,t.crc,t.pet) || strchr(t.pet.name,'|'))return "!format";
     if(idx.pet.bytes && idx.pet.crc==t.crc)return "!same";
@@ -245,7 +331,7 @@ const char *commit(Transfer &t) {
     uint8_t data[2];Files::write16(data,t.hidden);
     ok=Files::put(menuSlot,data,2);
   } else if(t.op=='-')ok=Files::drop(t.slot);
-  else ok=Files::put(t.slot,t.data.get(),t.size);
+  else ok=Files::put(t.slot,t.data.get(),t.size,t.saved);
   Files::unlock(true);
   if(!ok)return "!storage";
   const bool petAction=t.op!='M' && t.slot==petSlot;
@@ -265,7 +351,13 @@ const char *commit(Transfer &t) {
       } else {
         auto &slot=desk->slot[t.slot];
         slot=Entry{};
-        slot.body=std::move(t.data);
+        slot.body=std::move(t.data);slot.saved=t.saved;
+        if(!strcmp(t.app.id,Mini::homeId)) {
+          desk->homeAt=int(t.slot);desk->home=t.home;
+          desk->homeSize=t.op=='H'?t.size:0;
+        } else if(desk->homeAt==int(t.slot)) {
+          desk->homeAt=-1;desk->home=Casa::emptyView;desk->homeSize=0;
+        }
         idx.apps[t.slot]=t.app;
       }
     }
@@ -330,7 +422,7 @@ bool input(Link source,const void *frame,size_t bytes) {
     return true;
   }
   if(t.phase!=Idle)return false;
-  if(op=='?') {
+  if(op=='?' || op=='D') {
     if(bytes!=10)return false;
   } else if(op=='-') {
     if(bytes!=19 || p[10]<'0' || p[10]>'0'+int(petSlot) || !hex(p+11,8,t.crc))return false;
@@ -341,8 +433,10 @@ bool input(Link source,const void *frame,size_t bytes) {
     t.hidden=mask;
   } else if(op=='+') {
     uint32_t size;
-    if(bytes!=23 || (p[10]!='A' && p[10]!='P') || !hex(p+11,4,size) ||
-       !Files::validSize(p[10]=='P'?petSlot:0,size) || !hex(p+15,8,t.crc))return false;
+    if(bytes!=23 || !hex(p+11,4,size) || !size || !hex(p+15,8,t.crc))return false;
+    if(p[10]=='A') {if(size>Mini::maxBytes)return false;}
+    else if(p[10]=='P'){if(!Files::validSize(petSlot,size))return false;}
+    else if(p[10]!='H' || size>Casa::maxBytes)return false;
     t.data=Files::allocate(size);
     if(!t.data)return false;
     t.size=size;t.position=0;
@@ -405,7 +499,7 @@ void poll() {
     Guard hold(mutex);
     if(t.cancelled || Mica::locked || Mica::closing)t.reset();
     else if(issue)t.result(issue);
-    else if(t.op=='?') {t.phase=Done;t.time=millis();}
+    else if(t.op=='?' || t.op=='D') {t.phase=Done;t.time=millis();}
     else if(t.op=='M') {t.phase=Writing;write=true;}
     else if(int(t.slot)==desk->active)t.result("!active");
     else {t.result("?",Review);t.ticket.stamp=t.time;}
@@ -419,6 +513,44 @@ void poll() {
   save(false);
 }
 
+int homeSlot(bool pinnedOnly) {
+  Guard hold(mutex);
+  return !desk || !desk->index.available || (pinnedOnly && !desk->home.pinned) ? -1 : desk->homeAt;
+}
+bool openHome(unsigned slot,Casa::View &out) {
+  Guard hold(mutex);
+  if(!desk || slot>=Mini::slots || Mica::locked || Mica::closing || !desk->index.available ||
+     desk->homeAt!=int(slot) || desk->active>=0 ||
+     (desk->tx.phase>=Review && desk->tx.phase<=Writing))return false;
+  desk->active=int(slot);
+  out=desk->home;
+  return true;
+}
+bool readHome(Casa::Profile &out) {
+  Guard hold(mutex);
+  if(!desk || Mica::locked || Mica::closing || desk->homeAt<0 || desk->active!=desk->homeAt || !desk->homeSize)return false;
+  const auto &slot=desk->slot[desk->homeAt];
+  out.wifi=boundNetwork(slot.saved);
+  return Casa::credentials(slot.body.get(),desk->homeSize,out);
+}
+bool pinHome(bool pinned) {
+  if(!desk || Mica::locked || Mica::closing || Mica::otaPending || desk->homeAt<0 ||
+     desk->active!=desk->homeAt || !desk->homeSize || busy())return false;
+  const auto pos=unsigned(desk->homeAt);
+  auto &slot=desk->slot[pos];
+  auto next=Files::allocate(desk->homeSize);
+  if(!next)return false;
+  memcpy(next.get(),slot.body.get(),desk->homeSize);
+  next.get()[Casa::pinOffset]=pinned?'1':'0';
+  if(!Files::lock())return false;
+  bool ok=Files::put(pos,next.get(),desk->homeSize,slot.saved);
+  Files::unlock(true);
+  if(!ok)return false;
+  Guard hold(mutex);
+  slot.body=std::move(next);desk->home.pinned=pinned;
+  ++generation;
+  return true;
+}
 bool open(unsigned slot) {
   if(!desk || slot>=Mini::slots || Mica::locked)return false;
   auto p=parser();
@@ -427,7 +559,7 @@ bool open(unsigned slot) {
   Mini::Info info;
   {
     Guard hold(mutex);
-    if(!desk->index.available || desk->active>=0 || !desk->index.apps[slot].bytes ||
+    if(!desk->index.available || desk->active>=0 || desk->homeAt==int(slot) || !desk->index.apps[slot].bytes ||
        (desk->tx.phase>=Review && desk->tx.phase<=Writing))return false;
     desk->active=int(slot);
     raw=desk->slot[slot].body.get();

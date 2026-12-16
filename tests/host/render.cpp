@@ -371,6 +371,75 @@ int main() {
     captureScreen("app-delete",draw);
     gesture("tap","318 340");
     response("@deadda02+");assert(menuArt->ids[1]==ENTRY_RECORDER);
+    auto deploy=[&](const std::string &body,char op,const char *screenName) {
+      auto crc=Studio::checksum(body.data(),body.size());
+      snprintf(command,sizeof(command),"@+deadda01%c%04x%08x",op,unsigned(body.size()),unsigned(crc));
+      input(command);
+      for(size_t i=0;i<body.size();i+=150) {
+        snprintf(command,sizeof(command),"@:deadda01%04x",unsigned(i));
+        input(command+body.substr(i,150));
+      }
+      input("@=deadda01");tick(40);
+      response("@deadda01?");assert(Workshop::overlay);
+      captureScreen(screenName,draw);
+      gesture("tap","318 335");response("@deadda01+");assert(!Workshop::overlay);
+    };
+    deploy(Mini::homeManifest,'A',"home-install");
+    assert(Studio::homeSlot()==0 && Studio::homeSlot(true)<0);
+    gesture("tap","233 276");
+    assert(House::live && !House::live->view.count);
+    captureScreen("home-unset",draw);
+    gesture("tap","233 339");assert(!House::live && halo_nav_at_home());
+    deploy("MHA1\n1\n1\ncasa.exemple.cat\n8123\n3\nlight.menjador\nMenjador\n1\nsensor.cuina\nCuina\n0\nswitch.taula\nEscriptori\n1\n"
+        "eyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890\n",'H',"home-save");
+    assert(Studio::homeSlot(true)==0);
+    halo_nav_to_face(true);tick(100);assert(halo_nav_on_face());
+    captureScreen("home-pinned",draw);
+    auto face=ui.face;
+    for(int i=0;i<4;i++) {
+      gesture("swipe","right");assert(halo_nav_on_face() && ui.face==(face+3-i)%4);
+      gesture("swipe","left");assert(House::live && House::live->view.pinned && ui.face==(face+3-i)%4);
+      gesture("swipe","right");assert(!House::live && halo_nav_on_face());
+    }
+    gesture("swipe","left");assert(House::live && ui.face==face);
+    captureScreen("home-offline",draw);
+    gesture("tap","233 342");assert(House::live->wifi.active());
+    captureScreen("home-wifi",draw);
+    gesture("tap","233 385");assert(!House::live->wifi.active() && !Casa::running());
+    gesture("tap","233 342");gesture("tap","233 314");
+    assert(House::live && House::live->report.stage==Casa::Stage::Ready && !Mica::wifiPending);
+    captureScreen("home-light",draw);
+    gesture("tap","233 342");assert(House::live->confirming);
+    captureScreen("home-approve",draw);
+    gesture("tap","146 337");assert(!House::live->confirming && House::live->report.values[0].power==0);
+    gesture("tap","233 342");gesture("tap","321 337");
+    assert(!House::live->confirming && House::live->report.values[0].power==1);
+    captureScreen("home-on",draw);
+    gesture("swipe","left");assert(House::live->page==1);
+    captureScreen("home-sensor",draw);
+    gesture("tap","414 196");assert(House::live->page==2);
+    gesture("tap","52 196");assert(House::live->page==1);
+    gesture("tap","233 405");assert(!House::live->view.pinned && Studio::homeSlot(true)<0);
+    captureScreen("home-unpin",draw);
+    gesture("swipe","right");
+    assert(!House::live && !Casa::running() && Mica::radio==Mica::Radio::Off);
+    gesture("swipe","left");assert(halo_nav_on_face() && ui.face==(face+1)%4);
+    gesture("swipe","right");
+    gesture("swipe","up edge");assert(halo_nav_at_home());
+    gesture("tap","233 276");assert(House::live && !House::live->view.pinned);
+    gesture("tap","233 405");assert(Studio::homeSlot(true)==0);
+    gesture("tap","233 342");gesture("tap","233 314");assert(Casa::running());
+    hostSide=HALO_PWR_LONG;tick(15);
+    assert(Mica::locked && !Casa::running() && !House::live && halo_nav_on_face());
+    hostSide=HALO_PWR_LONG;tick(70);
+    assert(!Mica::locked);
+    gesture("swipe","up edge");
+    assert(halo_nav_at_home());
+    snprintf(command,sizeof(command),"@-deadda020%08x",unsigned(Studio::checksum(Mini::homeManifest,Mini::homeBytes)));
+    input(command);tick(42);response("@deadda02?");captureScreen("home-remove",draw);
+    gesture("tap","318 340");response("@deadda02+");
+    assert(Studio::homeSlot()<0 && menuArt->ids[1]==ENTRY_RECORDER);
+    puts("Casa install, permissions, widget from 4 faces, action consent, unpin, lock and removal OK");
     input("@Mdeadda03003");tick(26);response("@deadda03+");
     assert(menuArt->ids[0]==ENTRY_TODAY && menuArt->rows==N_ENTRIES-2);
     input("@Mdeadda04000");tick(25);response("@deadda04+");

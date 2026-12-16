@@ -11,9 +11,12 @@
 #endif
 
 namespace Studio::Files {
-struct Free { void operator()(uint8_t *p) const { free(p); } };
+struct Free {
+  size_t size=0;
+  void operator()(uint8_t *p) const {Casa::wipe(p,size);free(p);}
+};
 using Buffer=std::unique_ptr<uint8_t,Free>;
-inline Buffer allocate(size_t n) {return Buffer(static_cast<uint8_t *>(ps_malloc(n)));}
+inline Buffer allocate(size_t n) {return Buffer(static_cast<uint8_t *>(ps_malloc(n)),Free{n});}
 constexpr unsigned header=24;
 inline void write16(uint8_t *p,unsigned n){p[0]=uint8_t(n);p[1]=uint8_t(n>>8);}
 inline unsigned read16(const uint8_t *p){return unsigned(p[0])|(unsigned(p[1])<<8);}
@@ -21,7 +24,7 @@ inline uint32_t read32(const uint8_t *p){return read16(p)|(uint32_t(read16(p+2))
 inline void write32(uint8_t *p,uint32_t n){write16(p,n);write16(p+2,n>>16);}
 inline bool validSize(unsigned slot,unsigned n) {
   if(slot==petSlot)return n==Pet::smallBytes || n==Pet::maxBytes;
-  return slot==menuSlot?n==2:slot<Mini::slots && n && n<=Mini::maxBytes;
+  return slot==menuSlot?n==2:slot<Mini::slots && n && n<=Casa::maxBytes;
 }
 enum Read { Missing, Ok, Invalid, Retry };
 struct Record {

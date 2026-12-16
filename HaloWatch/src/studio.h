@@ -1,6 +1,7 @@
 #pragma once
 #include "mini.h"
 #include "pet.h"
+#include "casa.h"
 
 namespace Studio {
 enum class Link : uint8_t { Phone, Panel, Demo };
@@ -12,12 +13,16 @@ struct Catalog {
   uint16_t hidden=0,damaged=0;
   bool available=false;
 };
-enum class Kind : uint8_t { Install, Upgrade, Remove, Adopt, Restore };
+enum class Kind : uint8_t { Install, Upgrade, Remove, Adopt, Restore, Home };
 struct Ticket {
   Kind kind{};
   uint8_t slot=0;
   uint16_t bytes=0,revision=0;
   uint32_t token=0,stamp=0,crc=0;
+  char host[81]{};
+  uint16_t port=0;
+  bool tls=true;
+  uint8_t controls=0,entities=0;
   char title[25]{},id[13]{};
   uint8_t color=0,icon[8]{};
 };
@@ -40,6 +45,10 @@ bool busy();
 bool pending(Ticket &out);
 bool decide(uint32_t token,bool accept);
 bool open(unsigned slot);
+int homeSlot(bool pinnedOnly=false);
+bool openHome(unsigned slot,Casa::View &out);
+bool readHome(Casa::Profile &out);
+bool pinHome(bool pinned);
 bool show(Screen &out,int button=-1);
 void close();
 bool pose(Pet::Pose &out,Mica::Mood mood,Mica::Tone tone,uint32_t ms,int direction,bool preview=false);

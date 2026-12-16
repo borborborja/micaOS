@@ -6,6 +6,14 @@
 // A miniapp is data, never native code. No jumps inside actions, external
 // calls, background tasks or access to the clock, microphone or user data.
 namespace Mini {
+// The only native package. Match the bytes before granting a slot to the
+// built-in Casa screen. User-authored programs cannot request its permissions.
+inline constexpr char homeId[]="casa";
+inline constexpr char homeManifest[]=R"mica(MICA1|casa|1|2|Casa|Home Assistant · Wi-Fi
+S|183c7eff66666e7e|Home Assistant|Configura al Taller|-|0
+B|Casa|a=0
+)mica";
+inline constexpr unsigned homeBytes=sizeof(homeManifest)-1;
 constexpr unsigned slots=8, pages=8, buttons=3, actions=12, maxBytes=2048;
 constexpr uint16_t hideable=0x19f; // assistant, recorder, today, clocks, weather, orbit, music
 constexpr uint16_t maxValue=9999;
@@ -121,6 +129,7 @@ struct Program {
            strspn(fields[1],"abcdefghijklmnopqrstuvwxyz0123456789_")!=strlen(fields[1]) ||
            !number(fields[2],65535,a) || !a || !number(fields[3],4,b) ||
            !text(fields[4],22) || !text(fields[5],30))return false;
+        if(!strcmp(fields[1],homeId) && (size!=homeBytes || memcmp(raw,homeManifest,size)))return false;
         strcpy(info.id,fields[1]);strcpy(info.title,fields[4]);strcpy(info.subtitle,fields[5]);
         info.revision=uint16_t(a);info.tint=uint8_t(b);
       } else if(!strcmp(line,"S")) {

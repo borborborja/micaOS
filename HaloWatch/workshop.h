@@ -85,9 +85,12 @@ static bool review() {
     halo_damage_all();
   }
   using Studio::Kind;
+  const bool config=offer.kind==Kind::Home;
+  const bool home=!strcmp(offer.id,Mini::homeId);
   const bool remove=offer.kind==Kind::Remove || offer.kind==Kind::Restore;
   const bool pet=offer.kind==Kind::Adopt || offer.kind==Kind::Restore;
-  const char *verb=offer.kind==Kind::Adopt ? tr({"Adopt","Adoptar","Adopta","Adotta"}) :
+  const char *verb=config ? tr({"Save","Guardar","Desa","Salva"}) :
+      offer.kind==Kind::Adopt ? tr({"Adopt","Adoptar","Adopta","Adotta"}) :
       offer.kind==Kind::Upgrade ? tr({"Update","Actualizar","Actualitza","Aggiorna"}) :
       offer.kind==Kind::Restore ? tr({"Restore","Restaurar","Restaura","Ripristina"}) :
       remove ? tr({"Delete","Eliminar","Esborra","Elimina"}) :
@@ -103,9 +106,22 @@ static bool review() {
   auto &l=confirmation;
   if(!l.begin({}))return false;
   overlay=true;
-  const uint32_t color=remove?0xFFABA0:Mica::accents[offer.color];
+  const uint32_t color=(remove || (config && !offer.tls))?0xFFABA0:Mica::accents[offer.color];
   const uint32_t remaining=45000u-min(45000u,unsigned(millis()-offer.stamp));
   l.arc(CX,CX,226,5,0,HALO_PI*2.f*(remaining/45000.f),color,.84f);
+  if(config) {
+    char heading[68],details[86],confirm[26];
+    snprintf(heading,sizeof(heading),"Casa · %s · %u",offer.tls?"HTTPS":"HTTP",unsigned(offer.port));
+    l.label(t20,heading,CX,49,color,1,248);
+    l.fullText(offer.host,132,TEXT);
+    snprintf(details,sizeof(details),"%u %s · %u %s",unsigned(offer.entities),
+      tr({"entities","entidades","entitats","entità"}),unsigned(offer.controls),
+      tr({"controls","controles","controls","controlli"}));
+    l.label(t20,details,CX,213,DIM,1,354);
+    snprintf(confirm,sizeof(confirm),"%08lx",(unsigned long)offer.crc);
+    l.label(t24,confirm,CX,249,TEXT,1.1f,305);
+    if(!offer.tls)l.label(t20,tr({"Unencrypted key","Clave sin cifrar","Clau sense xifrar","Chiave non cifrata"}),CX,282,color,1,320);
+  } else {
   l.label(t20,pet?tr({"Companion","Mascota","Mascota","Mascotte"}):"Mica Pocket",CX,43,color,.95f,215);
   if(pet && offer.bytes)l.companion(CX,112,2.4f,Mica::Spark,Mica::Tone::Calm,halo_ms()-firstFrame,-1,!remove);
   else if(offer.bytes)icon(l,offer.icon,108,9,color);
@@ -119,10 +135,13 @@ static bool review() {
   l.label(t20,detail,CX,224,DIM,.97f,369);
   const char *note=offer.kind==Kind::Restore ? tr({"Back to Mica","Vuelve a Mica","Torna a la Mica","Torna a Mica"}) :
       pet ? tr({"Replaces your companion","Sustituye a tu mascota","Canvia la mascota actual","Sostituisce la mascotte"}) :
+      remove && home ? tr({"Deletes key and widget","Borra clave y widget","Esborra clau i giny","Rimuove chiave e widget"}) :
+      home ? tr({"Wi-Fi · Set up in Workshop","Wi-Fi · Configura en el Taller","Wi-Fi · Configura al Taller","Wi-Fi · Configura nel Lab"}) :
       remove ? tr({"Also deletes its data","También elimina sus datos","També esborra les dades","Elimina anche i dati"}) :
       offer.kind==Kind::Upgrade ? tr({"Resets this app","Reinicia esta app","Reinicia aquesta app","Reimposta questa app"}) :
       tr({"Local app · No permissions","App local · Sin permisos","App local · Sense permisos","App locale · Nessun permesso"});
   l.label(t24,note,CX,267,color,.95f,385);
+  }
   l.button(149,338,155,64,tr({"Cancel","Cancelar","Cancel·la","Annulla"}),CARD_HI,TEXT);
   l.button(315,338,155,64,verb,ready?color:0x46534F);
   l.finish();

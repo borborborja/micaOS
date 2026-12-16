@@ -209,7 +209,7 @@ static void power_tick(float dt) {
   const bool capture=recordings_state()==RecordingState::Recording;
   const bool in_recorder = recorder_busy();
   const auto radio=Mica::radio.load();
-  if (f.down || Privacy::waiting || (!dp_locked && (Studio::busy() || Mica::Wake::shared.pending())) || (moved && !capture) || (in_recorder && !capture) || in_call || ringing || (practice && !training.finished()) || radio==Mica::Radio::Nearby || radio==Mica::Radio::Portal || Mica::otaPending)
+  if (f.down || Privacy::waiting || (!dp_locked && (Studio::busy() || Mica::Wake::shared.pending())) || (moved && !capture) || (in_recorder && !capture) || in_call || ringing || (practice && !training.finished()) || radio==Mica::Radio::Nearby || radio==Mica::Radio::Home || radio==Mica::Radio::Portal || Mica::otaPending)
     pw_active_us = now;
   pw_motion = halo_motion_count();
   const bool keep_awake = pl_playing || in_call || in_recorder || ringing || radio!=Mica::Radio::Off || Mica::otaPending;

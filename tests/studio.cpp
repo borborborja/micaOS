@@ -8,6 +8,8 @@
 
 namespace Mica {
 std::atomic<bool> locked,closing,otaPending;
+Wifi homeNetwork{"Prova",""};
+Wifi network(){return homeNetwork;}
 Options prefs;
 Options options(){return prefs;}
 void change(const Options &v){prefs=v;}
@@ -62,8 +64,83 @@ static void approve(const string &expected="+",bool yes=true) {
 }
 static Catalog all(){Catalog c;catalog(c);return c;}
 static string drop(int slot,uint32_t crc){return "@-deadbeef"+std::to_string(slot)+hex(crc);}
+static void home() {
+  const auto initial=Fixture::bytes();
+  const string key="eyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890\n";
+  const string config="MHA1\n1\n1\nhome.test\n8123\n2\nlight.llum\nLlum\n1\nsensor.cuina\nCuina\n0\n";
+  const string pem="-----BEGIN CERTIFICATE-----\n"+string(168,'A')+"\n-----END CERTIFICATE-----\n";
+  const string raw=config+key+pem;
+  const auto hash=hex(checksum(raw.data(),raw.size()));
+  assert(send("@Ddeadbeef") && next()=="!stale");
+  transfer(raw,'H');assert(next()=="!stale");
+  transfer(raw,'A');assert(next()=="!format");
+  auto app=readApp("casa");
+  transfer(app+" ");assert(next()=="!format");
+  transfer(app);approve();
+  const auto id=all().apps[0].crc;
+  Casa::View view;Casa::Profile credentials;
+  assert(homeSlot()==0 && homeSlot(true)==-1 && !open(0) && openHome(0,view));
+  assert(!readHome(credentials) && !pinHome(true) && !view.count);
+  transfer(raw,'H');assert(next()=="!active");close();
+  assert(send("@Ddeadbeef") && next()=="D|00000000|0|1|0|0|0|0|" && next()=="=");
+  for(const auto &pair:std::vector<std::pair<string,string>>{
+      {"light.llum","script.anything"},{"light.llum","light.llum/../../x"},{"sensor.cuina","light.llum"},
+      {"home.test","a.example#b"},{"Cuina","Llum"},{"Llum","My|Fake"},{"cuina\nCuina\n0","cuina\nCuina\n1"},
+      {"8123","65536"},{"8123","08"},{"Isolated","bad\nthing"},{"BEGIN CERTIFICATE","BEGIN PRIVATE KEY"}}) {
+    auto broken=raw;broken.replace(broken.find(pair.first),pair.first.size(),pair.second);
+    transfer(broken,'H');assert(next()=="!format");
+  }
+  transfer(raw,'H');approve("!declined",false);
+  assert(homeSlot(true)==-1);
+  transfer(raw,'H');
+  auto offer=request();
+  assert(offer.kind==Kind::Home && offer.entities==2 && offer.controls==1 && offer.tls && !strcmp(offer.host,"home.test"));
+  assert(decide(offer.token,true) && next()=="+");
+  Fixture::reboot();
+  assert(homeSlot(true)==0 && openHome(0,view) && view.custom && view.pinned && view.count==2);
+  assert(readHome(credentials) && string(credentials.token)+"\n"==key && credentials.ca==pem);
+  assert(send(drop(0,id)) && next()=="!active");
+  assert(send("@Ddeadbeef") && next()=="D|"+hash+"|"+std::to_string(raw.size())+"|1|1|2|1|8123|home.test");
+  assert(next()=="E|light.llum|Llum|1" && next()=="E|sensor.cuina|Cuina|0" && next()=="=" && next().empty());
+  Fixture::writeFailure(true);assert(!pinHome(false) && homeSlot(true)==0);
+  Fixture::writeFailure(false);assert(pinHome(false) && homeSlot(true)<0);
+  close();Fixture::reboot();assert(openHome(0,view) && !view.pinned && view.count==2);
+  assert(pinHome(true));close();
+  const auto keep=config+"="+hash+"\n";
+  for(const auto &field:std::vector<string>{"home.test","8123",hash}) {
+    auto changed=keep;changed[changed.find(field)]=field==hash?(hash[0]=='0'?'1':'0'):field=="8123"?'7':'x';
+    transfer(changed,'H');assert(next()=="!origin");
+  }
+  auto nextRoom=keep;nextRoom.replace(nextRoom.find("Cuina"),5,"Office");
+  transfer(nextRoom,'H');approve();
+  Fixture::reboot();assert(openHome(0,view) && !strcmp(view.tiles[1].label,"Office"));
+  assert(readHome(credentials) && credentials.ca==pem && string(credentials.token)+"\n"==key);close();
+  Mica::locked=true;assert(!send("@Ddeadbeef") && !openHome(0,view) && !readHome(credentials));Mica::locked=false;
+  auto local=config+key;
+  local[7]='0';transfer(local,'H');assert(next()=="!format");
+  for(string ip:{"1.2.3.4","192.168.03.1","172.32.0.1","127.0.0.1","169.254.169.254","192.168.1.1:20","10.0.0.256"}) {
+    auto s=local;s.replace(s.find("home.test"),9,ip);transfer(s,'H');assert(next()=="!format");
+  }
+  local.replace(local.find("home.test"),9,"192.168.1.26");
+  Mica::homeNetwork={};transfer(local,'H');assert(next()=="!wifi");
+  Mica::homeNetwork={"Prova",""};transfer(local,'H');approve();
+  assert(openHome(0,view) && !view.tls && readHome(credentials) && credentials.wifi);close();
+  Mica::homeNetwork={"Different",""};
+  transfer(local.substr(0,local.size()-key.size())+"="+hex(checksum(local.data(),local.size()))+"\n",'H');
+  assert(next()=="!origin");
+  assert(send(drop(0,id)));approve();
+  assert(homeSlot()==-1 && homeSlot(true)==-1 && Fixture::bytes()==initial);
+  transfer(app);approve();
+  assert(openHome(0,view) && !view.count && !view.pinned && !readHome(credentials));close();
+  transfer(raw,'H');approve();
+  Fixture::damage(0);Fixture::reboot();
+  assert(homeSlot()==-1 && (all().damaged&1) && send(drop(0,0)));approve();
+  assert(Fixture::bytes()==initial);
+  std::cout<<"Casa origin binding, private IP, credential reuse, widget persistence and atomic uninstall OK\n";
+}
 int main() {
   assert(begin());poll();
+  home();
   assert(checksum("123456789",9)==0xcbf43926);
   assert(all().available);
   assert(send("@?deadbeef"));

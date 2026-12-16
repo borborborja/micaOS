@@ -107,6 +107,10 @@ static void face_update(float dt) {
     }
   }
   const int face=swipe_page(&faceGesture,ui.face,4,true);
+  if(face!=ui.face && f.x<f.x0) {
+    const auto widget=Studio::homeSlot(true);
+    if(widget>=0) {launch_from_face(FIRST_MINI+widget);return;}
+  }
   if (face!=ui.face) {
     ui.face=face;
     Mica::change(ui);
@@ -236,6 +240,12 @@ static void face_layout(const HaloView &v) {
     l.label(t24,caption,254,375,0x0C221F,1.07f,136);
   }
   if (Mica::cardCount(false) && !ui.dnd) l.disc(352,101,6,0xFFB36C);
+  if(Studio::homeSlot(true)>=0) {
+    // At the right edge, a small stepped roof hints at the pinned card.
+    for(int i=-2;i<=2;i++)l.pill(418+4*i,225+4*abs(i),5,5,0xADC8FF,1,0);
+    l.pill(418,238,14,9,0xADC8FF,1,0);
+    l.pill(418,240,4,5,0,1,0);
+  }
   l.dots(4,ui.face,432,color);
   l.finish();
 }

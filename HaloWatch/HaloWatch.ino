@@ -8,6 +8,7 @@ SET_LOOP_TASK_STACK_SIZE(16384);
 #include "localization.h"
 #include "src/device.h"
 #include "src/studio.h"
+#include "src/casa_link.h"
 
 #define W 466
 #define CX 233.0f
@@ -320,6 +321,7 @@ static void menu_build() {
 #include "system_screen.h"
 #include "settings.h"
 #include "workshop.h"
+#include "casa_screen.h"
 #include "wake_review.h"
 
 static const HaloScreen MENU = {menu_enter, menu_update, menu_layout, menu_draw};
@@ -328,6 +330,10 @@ static HaloItem recording_indicator;
 
 static const HaloScreen &gallery_screen(int entry) {
   if(entry>=FIRST_MINI && entry<FIRST_MINI+int(Mini::slots)) {
+    if(entry-FIRST_MINI==Studio::homeSlot()) {
+      House::slot=unsigned(entry-FIRST_MINI);
+      return House::SCREEN;
+    }
     Workshop::slot=unsigned(entry-FIRST_MINI);
     return Workshop::MINI;
   }
@@ -377,6 +383,7 @@ static void update(float dt) {
   const bool was_locked=Mica::locked.exchange(dp_locked);
   if (!was_locked && dp_locked) {
     Privacy::reset();
+    Casa::cancel();
     claw_stop();
     Mica::portalClose();
     Nearby::act(Nearby::Close);

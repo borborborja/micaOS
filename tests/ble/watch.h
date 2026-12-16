@@ -19,6 +19,7 @@ void receive(uint16_t,uint16_t,const os_mbuf*){}
 void poll(uint32_t){}
 }
 namespace Mica {
+Wifi network(){return {"Prova",""};}
 Options settings;
 bool storeReminder(unsigned,const Reminder &){return true;}
 bool Wake::save(const Wake::Memory &){return true;}

@@ -19,6 +19,7 @@ static void begin_shutdown() {
   ringing=false;
   chronoWatch.bell=Mica::Chrono::None;
   if (recorder_busy()) recordings_stop();
+  Casa::cancel();
   claw_stop();
   Mica::portalClose();
   Phone::enable(false);

@@ -197,7 +197,7 @@ esp_err_t workshop(httpd_req_t *r) {
   if(r->content_len<10 || r->content_len>23+Pet::maxBytes)
     return fail(r,"413 Payload Too Large","Mida incorrecta");
   char frame[14+Studio::chunkSize];
-  if(!receive(r,frame,10) || frame[0]!='@' || !strchr("?M+-X",frame[1]) || !frame[1])
+  if(!receive(r,frame,10) || frame[0]!='@' || !strchr("?DM+-X",frame[1]) || !frame[1])
     return fail(r,"400 Bad Request","Petició incorrecta");
   const auto remaining=r->content_len-10;
   if(frame[1]=='+') {
@@ -211,6 +211,7 @@ esp_err_t workshop(httpd_req_t *r) {
       valid=receive(r,frame+14,n) && allowed() && Studio::input(source,frame,14+n);
       pos+=n;
     }
+    Casa::wipe(frame+10,sizeof(frame)-10);
     frame[1]='=';
     if(!valid || !allowed() || !Studio::input(source,frame,10)) {
       Studio::cancel(source);

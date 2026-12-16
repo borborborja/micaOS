@@ -172,9 +172,17 @@ API(shopRead) char *shopRead() {
   return Studio::response(Studio::Link::Demo,shopLine)?shopLine:nullptr;
 }
 API(shopCancel) void shopCancel(){Studio::cancel(Studio::Link::Demo);}
-API(shopPage) int shopPage(){return Workshop::overlay?-2:Workshop::active?int(Workshop::slot):-1;}
-API(shopTitle) const char *shopTitle(){return Workshop::current.title;}
-API(shopValue) const char *shopValue(){return Workshop::current.value;}
+API(shopPage) int shopPage(){return Workshop::overlay?-2:House::live?int(House::slot):Workshop::active?int(Workshop::slot):-1;}
+API(shopTitle) const char *shopTitle(){return House::live?"Casa":Workshop::current.title;}
+API(shopValue) const char *shopValue(){
+  if(!House::live)return Workshop::current.value;
+  auto &s=*House::live;
+  if(s.wifi.active())return "Wi-Fi";
+  if(s.confirming)return "Confirma";
+  if(!s.view.count)return "Configura";
+  auto &v=s.report.values[s.page];
+  return v.at?v.text:s.view.tiles[s.page].label;
+}
 API(shopName) char *shopName(){return ui.name;}
 API(pointer) void pointer(int x,int y,int down) {
   Demo::finger=down;
