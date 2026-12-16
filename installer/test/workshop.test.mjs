@@ -111,6 +111,13 @@ test("create offline, name, edit, save, reject, adopt and restore an animated co
 
 test("install and use a real WASM miniapp, retain state on exit, update and remove it",async t=>{
   const {page,get,click,status,tap,approve,screen}=await workshop(t,"apps");
+  const face=async()=>{
+    await page.locator("#showFace").click();
+    await page.waitForFunction(()=>{
+      const view=document.querySelector("#screen");
+      return !view.hasAttribute("data-app") && (Number(view.dataset.state)&256) && !document.querySelector("#tryStudio").inert;
+    });
+  };
   assert.equal(await get("#catalog .row").count(),8);
   assert.equal(await get("#capacity").textContent(),"0 / 8");
   await click("#catalog .row:first-child button");await approve();await status(/App instal·lada/);
@@ -121,12 +128,10 @@ test("install and use a real WASM miniapp, retain state on exit, update and remo
   for(let i=0;i<3;i++){await tap(233,264);await page.waitForTimeout(140)}
   await page.locator('#screen[data-value="3 / 8"]').waitFor();
   await click("#installed .danger");await status(/surt d’aquesta app/);
-  await page.locator("#showFace").click();
-  await page.waitForTimeout(560);
+  await face();
   await click("#installed button:first-child");
   await page.locator('#screen[data-value="3 / 8"]').waitFor();
-  await page.locator("#showFace").click();
-  await page.waitForTimeout(560);
+  await face();
   const original=await readFile(new URL("../../apps/aigua.micaapp",import.meta.url),"utf8");
   const upgrade=original.replace("|aigua|1|","|aigua|2|");
   const input=get("#appFile");
@@ -135,7 +140,10 @@ test("install and use a real WASM miniapp, retain state on exit, update and remo
   assert.match(await get("#installed").textContent(),/v2/);
   await click("#installed button:first-child");
   await page.locator('#screen[data-value="0 / 8"]').waitFor();
-  await page.locator("#showFace").click();await page.waitForTimeout(550);
+  // Remove immediately after requesting the face, even on a slow renderer.
+  await page.locator("#showFace").click();
+  await page.locator("#tryStudio:not([inert])").waitFor();
+  assert.equal(await screen.getAttribute("data-app"),null);
   await click("#installed .danger");await approve();await status(/dades esborrades/);
   assert.equal(await get("#capacity").textContent(),"0 / 8");
   await click("#menuTab");

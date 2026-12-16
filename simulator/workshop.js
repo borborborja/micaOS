@@ -37,7 +37,7 @@ function studioTransport(g){
 function workshopDemo(g,el,go,canvas){
   const controls=document.querySelector(".actions"),box=el("workshop"),host=el("tryStudio");
   const source=studioTransport(g);
-  let page=null,launched=false,before=false;
+  let page=null,launched=false,before=false,leavingApp=false;
   const bringWatch=()=>{
     if(matchMedia("(max-width:880px)").matches)canvas.scrollIntoView({block:"center",behavior:"smooth"});
   };
@@ -70,10 +70,24 @@ function workshopDemo(g,el,go,canvas){
   }
   el("tryApps").onclick=()=>start("apps");
   el("tryPets").onclick=el("phoneStudio").onclick=()=>start("pets");
-  el("showFace").onclick=()=>{go(20);bringWatch()};
-  el("showApps").onclick=()=>{go(21);bringWatch()};
+  function showDestination(route) {
+    // An app can still be entering when the user requests the watch face.
+    // Wait for the firmware's leave callback before accepting a new operation.
+    if(g.shopPage()>=0){
+      host.inert=leavingApp=true;
+      host.setAttribute("aria-busy","true");
+    }
+    go(route);bringWatch();
+  }
+  function finishExit(){
+    host.inert=leavingApp=false;
+    host.removeAttribute("aria-busy");
+  }
+  el("showFace").onclick=()=>showDestination(20);
+  el("showApps").onclick=()=>showDestination(21);
   function leave() {
     if(page?.busy)return;
+    finishExit();
     page?.visible(false);launched=false;
     box.hidden=true;
     controls.hidden=!!(g.pocketState()&1) || !!g.portalStage();
@@ -86,6 +100,7 @@ function workshopDemo(g,el,go,canvas){
       controls.hidden=true;
     }
     const slot=g.shopPage();
+    if(leavingApp && slot===-1)finishExit();
     if(slot!==-1) {
       const title=slot===-2?"Confirma al rellotge":source.string(g.shopTitle(),23);
       const value=slot===-2?"":source.string(g.shopValue(),48);
