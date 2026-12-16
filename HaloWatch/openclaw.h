@@ -1,71 +1,53 @@
 #pragma once
-
-#include "localization.h"
 #include "src/openclaw_link.h"
+#include "src/phone.h"
+#include "src/approval.h"
+#include "src/reminders.h"
+#include "spirit.h"
+#include "answer_view.h"
 
-// A turn-taking voice session on the OpenClaw Gateway. The status text and bars use actual session/audio state.
-static HaloItem claw_title, claw_dot, claw_time, claw_backdrop, claw_center, claw_ring, claw_arcs[3], claw_bars[9];
-static HaloItem claw_icon, claw_state, claw_caption, claw_lines[2], claw_button, claw_button_text;
-static bool claw_armed;
-static float claw_phase, claw_level;
-static char claw_timer[8], claw_text[2][152], claw_last_text[152];
-
-static void claw_build() {
-  WatchClaw::begin();
-}
-
+static Layer assistant;
+static bool pressing, ptMode;
+static float signalLevel;
 static bool claw_active() {
-  return WatchClaw::active();
+  return WatchClaw::active() || Phone::snapshot().streaming;
 }
-
 static void claw_stop() {
+  answerView.close();
+  Mica::answer.clear();
   WatchClaw::stop();
+  Phone::cancel();
+  pressing=false;
 }
-
+static void claw_build() { WatchClaw::begin(); }
 static void claw_enter() {
+  answerView.close();
+  Mica::answer.clear();
   WatchClaw::enter();
-  claw_armed = false;
-  claw_phase = claw_level = 0;
+  WatchClaw::setPushMode(ptMode);
+  signalLevel=0;
+  pressing=false;
 }
-
-static void claw_update(float dt) {
-  using namespace WatchClaw;
-  const HaloFinger &finger = halo_finger;
-  const Snapshot current = snapshot();
-  if (finger.pressed) claw_armed = !finger.owner && fabsf(finger.x0 - CX) < 112 && fabsf(finger.y0 - 379) < 36;
-  if (finger.dragging || finger.owner) claw_armed = false;
-  if (finger.tap && claw_armed) {
-    if (claw_active()) claw_stop();
-    else if (current.state != Setup) start(watch_language_code());
-  }
-  if (!finger.down) claw_armed = false;
-  if (claw_active()) claw_phase = fmodf(claw_phase + dt * 2.4f, 2 * HALO_PI);
-  const float audio = fminf(1, sqrtf(current.level / 9000.0f));
-  claw_level += (audio - claw_level) * fminf(1, dt * 15);
-}
-
-static constexpr float CLAW_ORB_Y = 145;
-
 static const char *claw_status(WatchClaw::State state) {
   using namespace WatchClaw;
   switch (state) {
-    case Setup: return tr({"Set up OpenClaw", "Configura OpenClaw", "Configura OpenClaw"});
-    case Idle: return tr({"Ready to talk", "Todo listo", "A punt per parlar"});
-    case JoiningWiFi: return tr({"Joining Wi-Fi", "Conectando al Wi-Fi", "Connectant al Wi-Fi"});
-    case Securing: return tr({"Verifying connection", "Verificando conexión", "Verificant la connexió"});
-    case Linking: return tr({"Opening the call", "Abriendo la llamada", "Obrint la trucada"});
-    case Listening: return tr({"Listening", "Escuchando", "Escoltant"});
-    case Thinking: return tr({"Thinking", "Pensando", "Pensant"});
-    case Speaking: return tr({"OpenClaw is speaking", "OpenClaw está hablando", "OpenClaw està parlant"});
-    case Ending: return tr({"Ending the call", "Terminando la llamada", "Acabant la trucada"});
-    case WiFiError: return tr({"Wi-Fi unavailable", "Wi-Fi no disponible", "Wi-Fi no disponible"});
-    case TLSError: return tr({"Bridge unreachable", "Puente inaccesible", "Pont inaccessible"});
-    case Pairing: return tr({"Approve the bridge", "Autoriza el puente", "Autoritza el pont"});
-    case BridgeAuth: return tr({"Set up the bridge again", "Vuelve a configurar el puente", "Torna a configurar el pont"});
-    case Busy: return tr({"Bridge busy", "Puente ocupado", "Pont ocupat"});
-    case GatewayError: return tr({"Connection lost", "Conexión perdida", "Connexió perduda"});
-    case TalkError: return tr({"Talk unavailable", "Talk no disponible", "Talk no disponible"});
-    case AudioError: return tr({"Audio unavailable", "Audio no disponible", "Àudio no disponible"});
+    case Setup: return tr({"Connect an assistant", "Configura la IA", "Configura la IA", "Configura l’IA"});
+    case Idle: return tr({"Ready to talk", "Todo listo", "A punt per parlar", "Pronto a parlare"});
+    case JoiningWiFi: return tr({"Joining Wi-Fi", "Conectando al Wi-Fi", "Connectant al Wi-Fi", "Connessione Wi-Fi"});
+    case Securing: return tr({"Verifying connection", "Verificando conexión", "Verificant la connexió", "Verifica connessione"});
+    case Linking: return tr({"Opening the call", "Abriendo la llamada", "Obrint la trucada", "Avvio chiamata"});
+    case Listening: return tr({"Listening", "Escuchando", "Escoltant", "In ascolto"});
+    case Thinking: return tr({"Thinking", "Pensando", "Pensant", "Sto pensando"});
+    case Speaking: return tr({"Speaking", "Hablando", "Parlant", "Sto parlando"});
+    case Ending: return tr({"Ending the call", "Terminando la llamada", "Acabant la trucada", "Fine chiamata"});
+    case WiFiError: return tr({"Wi-Fi unavailable", "Wi-Fi no disponible", "Wi-Fi no disponible", "Wi-Fi non disponibile"});
+    case TLSError: return tr({"Bridge unreachable", "Puente inaccesible", "Pont inaccessible", "Ponte irraggiungibile"});
+    case Pairing: return tr({"Approve the bridge", "Autoriza el puente", "Autoritza el pont", "Autorizza il ponte"});
+    case BridgeAuth: return tr({"Set up the bridge again", "Vuelve a configurar el puente", "Torna a configurar el pont", "Riconfigura il ponte"});
+    case Busy: return tr({"Bridge busy", "Puente ocupado", "Pont ocupat", "Ponte occupato"});
+    case GatewayError: return tr({"Connection lost", "Conexión perdida", "Connexió perduda", "Connessione persa"});
+    case TalkError: return tr({"No response", "Sin respuesta", "Sense resposta", "Nessuna risposta"});
+    case AudioError: return tr({"Audio unavailable", "Audio no disponible", "Àudio no disponible", "Audio non disponibile"});
   }
   return "";
 }
@@ -73,146 +55,194 @@ static const char *claw_status(WatchClaw::State state) {
 static const char *claw_hint(WatchClaw::State state) {
   using namespace WatchClaw;
   switch (state) {
-    case Setup: return tr({"Connect by USB to configure", "Conecta por USB para configurar", "Connecta per USB per configurar"});
-    case Idle: return tr({"Live voice conversation", "Conversación de voz en directo", "Conversa de veu en directe"});
-    case Speaking: return tr({"Microphone paused", "Micrófono en pausa", "Micròfon en pausa"});
-    case WiFiError: return tr({"Check the 2.4 GHz network", "Comprueba la red de 2,4 GHz", "Comprova la xarxa de 2,4 GHz"});
-    case TLSError: return tr({"Check the address and certificate", "Revisa la dirección y el certificado", "Revisa l’adreça i el certificat"});
-    case Pairing: return tr({"Accept it in OpenClaw", "Acéptalo en OpenClaw", "Accepta’l a l’OpenClaw"});
-    case BridgeAuth: return tr({"Use USB to pair it again", "Conéctalo por USB", "Connecta’l per USB"});
-    case Busy: return tr({"Another call is active", "Hay otra llamada activa", "Hi ha una altra trucada activa"});
-    case GatewayError: return tr({"Check the gateway and the bridge", "Revisa el gateway y el puente", "Revisa la passarel·la i el pont"});
-    case TalkError: return tr({"Check Realtime Talk in OpenClaw", "Revisa Realtime Talk en OpenClaw", "Revisa Realtime Talk a l’OpenClaw"});
-    case AudioError: return tr({"Check the recorder and speaker", "Revisa la grabadora y el altavoz", "Revisa la gravadora i l’altaveu"});
+    case Setup: return tr({"Web panel or Bluetooth", "Panel web o Bluetooth", "Panell web o Bluetooth", "Pannello web o Bluetooth"});
+    case Idle: return tr({"Live voice conversation", "Conversación de voz en directo", "Conversa de veu en directe", "Conversazione dal vivo"});
+    case Speaking: return tr({"Microphone paused", "Micrófono en pausa", "Micròfon en pausa", "Microfono in pausa"});
+    case WiFiError: return tr({"Check the 2.4 GHz network", "Comprueba la red de 2,4 GHz", "Comprova la xarxa de 2,4 GHz", "Controlla la rete a 2,4 GHz"});
+    case TLSError: return tr({"Check the address and certificate", "Revisa la dirección y el certificado", "Revisa l’adreça i el certificat", "Verifica indirizzo e certificato"});
+    case Pairing: return tr({"Accept it in OpenClaw", "Acéptalo en OpenClaw", "Accepta’l a l’OpenClaw", "Approva in OpenClaw"});
+    case BridgeAuth: return tr({"Use USB to pair it again", "Conéctalo por USB", "Connecta’l per USB", "Ricollega via USB"});
+    case Busy: return tr({"Another call is active", "Hay otra llamada activa", "Hi ha una altra trucada activa", "C’è una chiamata attiva"});
+    case GatewayError: return tr({"Check the gateway and the bridge", "Revisa el gateway y el puente", "Revisa la passarel·la i el pont", "Controlla gateway e ponte"});
+    case TalkError: return tr({"Check the model and permissions", "Revisa el modelo y los permisos", "Revisa el model i els permisos", "Verifica il modello e i permessi"});
+    case AudioError: return tr({"Check the recorder and speaker", "Revisa la grabadora y el altavoz", "Revisa la gravadora i l’altaveu", "Verifica registratore e audio"});
     default: return "";
   }
 }
 
-static void claw_centered(HaloItem &item, const HaloView &view, const HaloFont &font, const char *text,
-                          float y, uint32_t color, float alpha = 1, const HaloItem *background = &halo_black,
-                          float scale = 1) {
-  text_mid(item, font, text, halo_text_mid(font, text), CX, y, scale, color, alpha, background);
-  item.on_black = true;
-  halo_view_commit(item, view);
-}
-
-static void claw_circle(HaloItem &item, const HaloView &v, float x, float y, float radius, uint32_t color) {
-  item.kind = HI_CIRCLE;
-  item.x = x, item.y = y, item.r = radius, item.color = color;
-  item.scale = 1, item.alpha = 1, item.on_black = true;
-  halo_view_commit(item, v);
-}
-
-static void claw_pill(HaloItem &item, const HaloView &v, float x, float y, float width, float height,
-                      uint32_t color, float alpha = 1) {
-  item.kind = HI_RRECT;
-  item.x = x, item.y = y, item.w = width, item.h = height, item.r = height / 2, item.color = color;
-  item.scale = 1, item.alpha = alpha, item.on_black = true;
-  halo_view_commit(item, v);
-}
-
-static void claw_arc(HaloItem &item, const HaloView &v, float radius, float width, float begin, float end,
-                     uint32_t color, float alpha) {
-  item.kind = HI_ARC;
-  item.x = CX, item.y = CLAW_ORB_Y, item.r = radius, item.w = width;
-  item.a0 = begin, item.a1 = end, item.color = color;
-  item.scale = 1, item.alpha = alpha, item.on_black = true;
-  halo_view_commit(item, v);
-}
-
-static const char *claw_previous(const char *begin, const char *pos) {
-  if (pos == begin) return begin;
-  do {
-    --pos;
-  } while (pos > begin && (static_cast<uint8_t>(*pos) & 0xC0) == 0x80);
-  return pos;
-}
-
-static const char *claw_wrap_tail(const char *text, const char *end, char *line, size_t capacity, int width) {
-  const char *start = end;
-  const char *word = nullptr;
-  while (start > text) {
-    const char *next = claw_previous(text, start);
-    const size_t size = end - next;
-    if (size >= capacity) break;
-    memcpy(line, next, size);
-    line[size] = 0;
-    if (halo_text_width(t20, line) > width) break;
-    start = next;
-    if (*start == ' ') word = start;
+static bool assistantShown;
+static bool pressBoot;
+static uint32_t assistantPressedAt;
+static void assistant_hold(bool down) {
+  if (down && (answerView.active() || Mica::approval.view().token)) return;
+  if (down && ptMode && WatchClaw::active()) {
+    const auto state=WatchClaw::snapshot().state;
+    if (state==WatchClaw::Thinking || state==WatchClaw::Speaking) WatchClaw::interrupt();
   }
-  if (start > text && word) start = word;
-  const char *visible = start < end && *start == ' ' ? start + 1 : start;
-  const size_t size = end - visible;
-  memcpy(line, visible, size);
-  line[size] = 0;
-  return start;
+  pressing=down;
+  if (down) assistantPressedAt=millis();
+  if (Phone::snapshot().mode==Phone::Connected) Phone::talk(down);
+  else if (WatchClaw::active()) WatchClaw::push(down);
 }
-
-static void claw_layout(const HaloView &v) {
+static void assistant_leave() {
+  assistantShown=false;
+  pressBoot=false;
+  claw_stop();
+}
+static uint32_t presentedOffer;
+static bool schedule_offer(const Mica::Offer &o) {
+  return !dp_locked && Mica::reminders.add(time(nullptr),o.minutes,o.text);
+}
+static bool offer_update() {
+  const auto o=Mica::approval.view();
+  if (!o.token) return false;
+  if (pressing) assistant_hold(false);
+  if (presentedOffer!=o.token || Mica::locked) return true;
+  const bool confirm=tapped(CX,323,236,61);
+  if ((confirm || tapped(CX,390,220,53)) && Mica::approval.choose(o.token,confirm,millis(),schedule_offer) && confirm && o.kind=='T') {
+    chronoWatch.left=chronoWatch.timer=0;
+    chronoWatch.minutes=o.minutes;
+    chronoWatch.countdown(uptime_ms());
+  }
+  return true;
+}
+static void offer_layout(Layer &l,const Mica::Offer &o) {
+  const auto title=o.kind=='S'?tr({"Shopping list","Lista de la compra","Llista de la compra","Lista della spesa"}):
+    o.kind=='R'?tr({"No alarm","Sin alarma","Sense alarma","Senza sveglia"}):
+    o.kind=='B'?tr({"Reminder","Aviso","Avís","Avviso"}):
+    o.kind=='D'?tr({"Diary","Diario","Diari","Diario"}):
+    o.kind=='M'?tr({"Memory","Memoria","Memòria","Memoria"}):
+    o.kind=='E'?tr({"New event","Nueva cita","Cita nova","Nuovo evento"}):
+    (chronoWatch.timer || chronoWatch.left)?tr({"Replace timer?","¿Cambiar tiempo?","Canvio el temps?","Cambia timer?"}):
+    tr({"Timer","Temporizador","Temporitzador","Timer"});
+  if (o.kind=='B') {
+    char duration[22];
+    snprintf(duration,sizeof(duration),"+ %u min",o.minutes);
+    l.label(t20,title,CX,47,DIM);
+    l.label(t_title,duration,CX,96,tint(),1,315);
+  } else {
+    l.label(t20,o.mobile?"Mica Pocket":"Mica · Wi-Fi",CX,51,DIM);
+    l.label(t_title,title,CX,99,tint(),1,336);
+  }
+  if (o.kind=='T') {
+    char text[20];
+    snprintf(text,sizeof(text),"%u min",o.minutes);
+    l.label(t_title,text,CX,210,TEXT,1.52f,335);
+  } else {
+    l.fullText(o.text,204,TEXT);
+  }
+  l.button(CX,323,236,61,o.kind=='T'?tr({"Start","Iniciar","Inicia","Avvia"}):
+    o.kind=='E'?tr({"Prepare","Preparar","Prepara","Prepara"}):tr({"Save","Guardar","Desa","Salva"}),tint());
+  l.button(CX,390,208,51,tr({"Cancel","Cancelar","Cancel·la","Annulla"}),CARD_HI,TEXT);
+  presentedOffer=o.token;
+}
+static void claw_update(float dt) {
   using namespace WatchClaw;
-  const Snapshot s = snapshot();
-  const bool active = claw_active();
-  const bool ready = s.state == Listening || s.state == Speaking || s.state == Thinking;
-  const bool showingTranscript = ready && s.excerpt[0];
-  const bool button = s.state != Setup;
-  const bool error = s.state >= WiFiError;
-  const uint32_t accent = error ? 0xFF957D : s.state == Speaking ? 0xFFC575 : s.state == Thinking ? 0xB4A7FF
-                               : s.state == Listening ? 0x64EAC5 : 0x86C8FF;
-  claw_centered(claw_title, v, t_title, "OpenClaw", 49, 0xFFF8EE, 1, &halo_black, 0.88f);
-  const uint32_t seconds = s.started ? (millis() - s.started) / 1000 : 0;
-  snprintf(claw_timer, sizeof(claw_timer), "%02lu:%02lu", (unsigned long)(seconds / 60) % 100,
-           (unsigned long)(seconds % 60));
-  claw_centered(claw_time, v, t20, claw_timer, 233, 0xA6B6C5, ready, &halo_black, 0.86f);
-  const float pulse = active ? (sinf(claw_phase) + 1) * 0.5f : 0;
-  claw_circle(claw_dot, v, 193, 233, ready ? 4.5f : 0, accent);
-  claw_circle(claw_backdrop, v, CX, CLAW_ORB_Y, 72, 0x101A25);
-  claw_circle(claw_center, v, CX, CLAW_ORB_Y, 53, s.state == Speaking ? 0x3B2520 : 0x122F33);
-  claw_arc(claw_ring, v, 76, 2, -HALO_PI, HALO_PI, 0x233440, 1);
-  const float sweep = 0.58f + pulse * 0.18f + claw_level * 0.4f;
-  claw_arc(claw_arcs[0], v, 75, 4, -0.85f - sweep, -0.85f + sweep, accent, 0.84f);
-  claw_arc(claw_arcs[1], v, 75, 4, 1.65f - sweep, 1.65f + sweep, accent, 0.58f + pulse * 0.28f);
-  claw_arc(claw_arcs[2], v, 82, 2, -2.05f - sweep, -2.05f + sweep, accent, 0.35f + claw_level * 0.6f);
-  const bool bars = ready || (active && s.state != Ending);
-  claw_centered(claw_icon, v, ic24, "\uf130", CLAW_ORB_Y, accent, !bars, &claw_center, 1.4f);
-  for (int i = 0; i < 9; ++i) {
-    const float falloff = 1 - abs(i - 4) * 0.18f;
-    const float anim = 0.55f + sinf(claw_phase * 2 + i * 0.88f) * 0.4f;
-    const float energy = ready ? 5 + claw_level * 63 * falloff * anim : 5 + anim * 22 * falloff;
-    claw_pill(claw_bars[i], v, CX + (i - 4) * 9.5f, CLAW_ORB_Y, 5, energy, accent, bars ? 0.74f + falloff * 0.26f : 0);
-  }
-  claw_centered(claw_state, v, t24, claw_status(s.state), 261, 0xFFF8EE);
-  const char *caption = showingTranscript ? (s.assistant ? "OpenClaw" : tr({"You", "Tú", "Tu"})) : "";
-  claw_centered(claw_caption, v, t20, caption, 290, accent, showingTranscript, &halo_black, 0.88f);
-  if (showingTranscript && strcmp(claw_last_text, s.excerpt)) {
-    strlcpy(claw_last_text, s.excerpt, sizeof(claw_last_text));
-    const char *end = s.excerpt + strlen(s.excerpt);
-    if (halo_text_width(t20, s.excerpt) <= 314) {
-      strlcpy(claw_text[0], s.excerpt, sizeof(claw_text[0]));
-      claw_text[1][0] = 0;
-    } else {
-      const char *second = claw_wrap_tail(s.excerpt, end, claw_text[1], sizeof(claw_text[1]), 302);
-      claw_wrap_tail(s.excerpt, second, claw_text[0], sizeof(claw_text[0]), 316);
+  assistantShown=true;
+  if (offer_update()) {if (answerView.active())answerView.close();return;}
+  if (answerView.active()) {answerView.update();return;}
+  const auto s=snapshot();
+  const auto p=Phone::snapshot();
+  const bool phone=p.mode==Phone::Connected;
+  const auto &f=halo_finger;
+  const bool ready=s.state==Listening || s.state==Thinking || s.state==Speaking;
+  if (f.pressed && !f.owner && fabsf(f.x-CX)<137 && f.y>=81 && f.y<=219) {
+    if (phone || (ptMode && ready)) {
+      assistant_hold(true);
+    } else if (ready && !phone) {
+      if (s.state==Speaking || s.state==Thinking) interrupt();
+      else mute(!s.muted);
     }
   }
-  claw_centered(claw_lines[0], v, t20, showingTranscript ? claw_text[0] : claw_hint(s.state), 314, 0xC5D0DB);
-  claw_centered(claw_lines[1], v, t20, showingTranscript ? claw_text[1] : "", 339, 0xC5D0DB);
-  const bool hangup = active;
-  const uint32_t buttonColor = hangup ? 0x543829 : 0xA5E9FF;
-  const char *action = hangup ? tr({"End call", "Colgar", "Penja"})
-                       : error ? tr({"Try again", "Reintentar", "Torna-hi"})
-                       : tr({"Start call", "Iniciar llamada", "Truca"});
-  claw_pill(claw_button, v, CX, 382, 206, claw_armed ? 51 : 56, buttonColor, button);
-  claw_centered(claw_button_text, v, t24, action, 382, hangup ? 0xFFDABF : 0x10232A, button, &claw_button);
+  if (pressing && ((!pressBoot && (!f.down || f.owner)) ||
+      millis()-assistantPressedAt>=(phone ? 15000u : 22000u))) assistant_hold(false);
+  if (!phone && !active() && tapped(CX,251,312,48)) {
+    ptMode=!ptMode;
+    setPushMode(ptMode);
+  }
+  const bool readable=!pressing && Mica::answer.ready();
+  if (readable && tapped(166,382,129,65)) { answerView.open();return; }
+  if (readable ? tapped(302,382,130,65) : tapped(CX,386,222,70)) {
+    if (phone) { Phone::cancel(); halo_nav_back(); }
+    else if (active()) stop();
+    else if (s.state==Setup) halo_nav_back();
+    else start(watch_language_code());
+  }
+  if (active() && s.started && millis()-s.started>1800000u) stop();
+  signalLevel += (fminf(1,sqrtf((phone ? p.level : s.level)/8500.f))-signalLevel)*fminf(dt*15,1);
 }
-
-static void claw_draw() {
-  for (const HaloItem *item : {&claw_title, &claw_dot, &claw_time, &claw_backdrop, &claw_center, &claw_ring})
-    halo_item_draw(*item);
-  for (auto &item : claw_arcs) halo_item_draw(item);
-  for (auto &item : claw_bars) halo_item_draw(item);
-  for (const HaloItem *item : {&claw_icon, &claw_state, &claw_caption, &claw_lines[0], &claw_lines[1],
-                               &claw_button, &claw_button_text}) halo_item_draw(*item);
+static void claw_layout(const HaloView &v) {
+  using namespace WatchClaw;
+  const auto s=snapshot();
+  const auto phone=Phone::snapshot();
+  const bool mobile=phone.mode==Phone::Connected;
+  const bool error=!mobile && s.state>=WiFiError;
+  const bool online=s.state==Listening || s.state==Thinking || s.state==Speaking;
+  const bool hold=mobile || (ptMode && online);
+  const bool muted=online && s.muted;
+  const bool busy=active();
+  const bool voiceOut=mobile ? phone.speaking : s.state==Speaking;
+  const bool voiceIn=mobile ? phone.listeningAt!=0 : pressing || (online && !muted && !hold);
+  const bool waiting=mobile ? phone.answering && !voiceOut : busy && (!online || s.state==Thinking);
+  const auto expression=(voiceOut || waiting) && (mobile || s.assistant) ?
+    Mica::inflection(mobile ? phone.status : s.excerpt) : Mica::Tone::Calm;
+  const uint32_t color=expression==Mica::Tone::Gentle ? 0xADC8FF : expression==Mica::Tone::Question ? 0xB6CEFF :
+    expression==Mica::Tone::Joyful ? 0xFF9EAD : expression==Mica::Tone::Excited ? 0xFFDF76 : 0xFFB36C;
+  const uint32_t accent=error ? 0xFFA8A4 : waiting ? 0xCDB2FF : voiceOut ? color : tint();
+  auto &l=assistant;
+  if (!l.begin(v)) return;
+  presentedOffer=0;
+  auto o=Mica::approval.view();
+  if (o.token) {offer_layout(l,o);l.finish();return;}
+  if (answerView.active()) {answerView.layout(l);l.finish();return;}
+  l.label(t24,mobile ? "Bluetooth" : "micaOS · IA",CX,40,0xC7CCCC,.92f,202);
+  const auto ms=halo_ms()/33*33;
+  const float tick=(ms%1800)/1800.f*2*HALO_PI;
+  if (hold && (pressing || (mobile && voiceIn))) {
+    const uint32_t duration=mobile?15000u:22000u;
+    const auto since=mobile && phone.listeningAt ? phone.listeningAt : assistantPressedAt;
+    const float left=1-halo_clamp01(float(millis()-since)/duration);
+    l.arc(CX,CX,224,6,0,2*HALO_PI,0x263936);
+    l.arc(CX,CX,224,6,0,left*2*HALO_PI,left<.2f?0xFFAB91:tint());
+  }
+  l.arc(CX,155,90,3,0,2*HALO_PI,0x212B2A);
+  if (waiting) l.arc(CX,155,90,5,tick,tick+2,accent);
+  else for (int i=0;i<2;i++) {
+    float a=HALO_PI*(.5f+i);
+    float h=.45f+signalLevel;
+    l.arc(CX,155,90,5,a-h,a+h,accent);
+  }
+  const auto mood = error ? Mica::Oops : waiting ? Mica::Thinking : voiceOut ?
+      Mica::Speaking : voiceIn || pressing ? Mica::Listening : Mica::Idle;
+  draw_spirit(l,CX,155,.63f,mood,accent,ms,signalLevel,0,expression);
+  const char *state=claw_status(s.state);
+  if (mobile && voiceOut) state=claw_status(Speaking);
+  else if (mobile && waiting) state=claw_status(Thinking);
+  else if (mobile || (hold && s.state==Listening))
+    state=voiceIn || pressing ? tr({"Listening","Escuchando","Escoltant", "In ascolto"}):tr({"Hold Mica to talk","Mantén pulsada Mica","Mantén premuda la Mica", "Tieni premuta Mica"});
+  else if (muted) state=tr({"Microphone muted","Micrófono silenciado","Micròfon silenciat", "Microfono disattivato"});
+  else if (!busy && s.state==Idle)
+    state=ptMode?tr({"Push to talk","Pulsar para hablar","Prem per parlar", "Premi per parlare"}):tr({"Live conversation","Conversación en directo","Conversa en directe", "Conversazione dal vivo"});
+  if (!mobile && s.state==Thinking) {
+    if(s.task=='A')state=tr({"Asking OpenClaw","Consultando a OpenClaw","Consultant OpenClaw","Chiedo a OpenClaw"});
+    if(s.task=='T')state=tr({"Using a tool","Usando una herramienta","Fent servir una eina","Uso uno strumento"});
+    if(s.task=='S')state=tr({"Transcribing","Transcribiendo","Transcrivint","Trascrizione"});
+  }
+  l.label(t24,state,CX,268,accent,1,397);
+  const char *hint=claw_hint(s.state);
+  if (mobile) hint=phone.status;
+  else if (online && s.excerpt[0]) hint=s.excerpt;
+  else if (online && !hold) hint=tr({"Tap Mica to mute or interrupt","Toca para silenciar o interrumpir","Toca per silenciar o interrompre", "Tocca per silenziare o interrompere"});
+  else if (!busy && s.state==Idle) hint=tr({"Tap above to change mode","Toca arriba para cambiar de modo","Toca a dalt per canviar de mode", "Tocca sopra per cambiare modalità"});
+  l.lines(hint,307,2,330,TEXT,t20);
+  const char *action=mobile || s.state==Setup ? tr({"Back","Atrás","Torna", "Indietro"}):
+        busy ? tr({"End call","Colgar","Penja", "Riaggancia"}) : error ? tr({"Try again","Reintentar","Torna-hi", "Riprova"}):
+        tr({"Start call","Iniciar llamada","Truca", "Chiama"});
+  if (!pressing && Mica::answer.ready()) {
+    l.button(166,382,129,55,tr({"Read","Leer","Llegeix","Leggi"}),CARD_HI,TEXT);
+    l.button(302,382,130,55,action,busy ? 0x4C2528:accent,busy ? 0xFFBDB9:0x10201C);
+  } else l.button(CX,389,216,58,action,busy ? 0x4C2528:accent,busy ? 0xFFBDB9:0x10201C);
+  l.finish();
 }
-
-static const HaloScreen OPENCLAW = {claw_enter, claw_update, claw_layout, claw_draw, false, HALO_HOME_BOTH, claw_stop};
+static void claw_draw() { assistant.draw(); }
+static const HaloScreen OPENCLAW = {claw_enter,claw_update,claw_layout,claw_draw,false,HALO_HOME_UP,assistant_leave};

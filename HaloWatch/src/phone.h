@@ -1,0 +1,24 @@
+#pragma once
+#include <stdint.h>
+namespace Phone {
+enum Mode { Off, Starting, Advertising, Connected, Busy, Error };
+struct Snapshot {
+  Mode mode = Off;
+  uint32_t pin = 0;
+  bool streaming = false;
+  bool access = false;
+  uint16_t level = 0;
+  bool answering = false, speaking = false;
+  uint32_t listeningAt = 0;
+  char status[152] = {};
+};
+void enable(bool on);
+void allowNotes(bool on);
+void refreshWeather();
+void eraseBonds();
+void talk(bool down);
+void cancel();
+void decline(uint32_t call);
+void poll();
+Snapshot snapshot();
+}

@@ -1,23 +1,60 @@
-# HaloWatch production checks
+# Validació de la candidata 0.9.0-rc1
 
-Run the [firmware workflow](https://github.com/borborborja/HaloWatch/actions/workflows/firmware.yml) and use the installer artifact from the exact commit being tested. The automated checks build for the 32 MB Waveshare ESP32-S3-Touch-AMOLED-1.75C with Arduino ESP32 3.3.11, validate translations and exercise the Chrome installer with a simulated serial device.
+**Decisió del 16 de desembre de 2026. Apta per començar les proves d’instal·lació en una Waveshare 1.75C de 32 MiB. Validació de producció pendent.** No hi ha una placa d’aquest model connectada a l’entorn de compilació. Per tant, les proves no acrediten la pantalla, el so, les ràdios, la càrrega, la temperatura ni l’autonomia de la unitat final.
 
-## First use and upgrade
+## Què s’ha executat
 
-1. On a stock 1.75C, use desktop Chrome and a USB data cable to install. Select the bundled music when testing a first installation. Watch the firmware verification finish, then confirm the watch boots on USB and on battery.
-2. Walk through the gallery, watch face, demo weather, demo pages, music, display brightness and battery graph. Listen to the four music samples and check that brightness changes also survive a reboot. Test PWR lock and unlock, BOOT screen-off, Always On and touch or motion to wake.
-3. Switch between Català, Castellano and English. Check accented letters, day and month, and the 24-hour and 12-hour formats. Confirm the selected language persists after disconnecting power and restarting.
-4. Record a clip. Reinstall with Chrome with the music checkbox clear. Confirm the saved clip, language, brightness and existing music still work. If the device is unavailable on USB, test the [1.75C BOOT recovery procedure](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C/FAQ).
+| Entorn | Resultat i abast |
+|---|---|
+| Arduino ESP32 3.3.11 | Compilació Xtensa ESP32-S3 QIO amb PSRAM OPI. Imatge dins del límit de 4.718.592 bytes. Verificació del mapa i de l’embolcall d’actualització. |
+| [QEMU ESP32-S3](../tests/qemu/README.md) | Arrencada de la imatge instal·lable fins als perifèrics de pantalla. LittleFS buit, reinici i rebuig d’un volum desconegut. En una compilació amb perifèrics de prova s’ha enregistrat, marcat, reproduït i recuperat àudio Opus després d’un tall i s’han conservat el PIN i un avís programat. |
+| Canvi de ranura | Amb el carregador real en QEMU, l’aplicació de prova queda confirmada després de l’arrencada. Si falla el tàctil simulat torna a la ranura anterior. Amb la imatge de distribució, un tall abans de la confirmació fa tornar el carregador a la versió anterior. |
+| C++ al Mac | Mateixos motors d’interfície, gestos, alarmes, signatura, àudio, paquets Bluetooth, notificacions ANCS i client TLS. S’han simulat els sensors i l’intercanvi de paquets. S’han rebutjat alteracions als 132 bytes de capçalera OTA i a la imatge. |
+| Chrome i Python | Instal·lació, configuració, còpia de 32 MiB, restauració i esborrament selectiu amb dispositius sèrie de prova. S’ha comprovat que es rebutgen imatges incompatibles i es detecten errors de verificació. L’HTML local, el simulador i el portal s’han exercitat al navegador. |
+| Agent amb veu local | Passarel·la OpenClaw 2026.12.12 aïllada, identitat vinculada, Whisper Base, Ollama amb Qwen3 4B Instruct i veu Montse. El client C++ ha enviat àudio sintètic per TLS i rebut text i veu. La retranscripció confirma «dos més dos és quatre». El temps de resposta d’aquesta prova en fred ha estat d’uns 30 segons. |
+| Realtime Talk | Passarel·la i autenticació reals. Proveïdor de veu de prova. No s’han fet trucades a proveïdors comercials amb claus personals. |
+| Android | APK signat i instal·lat en emulador Android 14. Intercanvi d’àudio de referència, reproducció, importació, marques, gravació en segon pla, interrupció del procés, recuperació i ordres. Sense telèfon BLE físic. |
+| macOS | Aplicació universal, signatura local verificada, interfície SwiftUI, proves de biblioteques i conversors. Síntesi en català i consulta real a Open-Meteo. |
+| iOS | Projecte i codi font. S’ha provat la part comuna al Mac i simulat ANCS. Falta compilar amb Xcode, signar, instal·lar i comprovar un iPhone. |
 
-## Recordings
+Les [instruccions de desenvolupament](desenvolupament.md) permeten repetir les proves. Els resultats locals no acrediten una execució de GitHub Actions. No hi ha publicació en botigues, a GitHub Pages ni cap OTA enviada a rellotges.
 
-1. Record ordinary speech and speak near each microphone in turn. Export the clip over USB, check each channel separately and listen for clipping, silence, channel duplication or breaks.
-2. Check the local playback, clip selection, red recording indicator, deliberate deletion, and recording with the display off. Export a clip and verify the file with `ffprobe` or a WAV player. It should report PCM signed 16-bit little-endian, 24 kHz and two channels.
-3. Make one continuous recording close to the available capacity and check that the final file plays and exports. Interrupt power during a separate recording and confirm the last completed audio is preserved after restarting. On an unavailable recordings partition, test the explicit two-tap initialization and verify the music library is still present.
+## Protocol de recepció de la placa
 
-## OpenClaw
+Abans de començar, anota la revisió impresa de placa i bateria, versió, hash del firmware, navegador i sistema operatiu. No incloguis el número de sèrie, la MAC, àudios personals ni credencials als informes que hagis de compartir.
 
-1. Pair the bridge with a real Gateway configured for Realtime Talk and a live voice provider. Start a call from the watch and verify the connecting, listening, responding and speaking states, the waveform, the transcript and a spoken answer from the speaker. Test Catalan and Spanish with the interface set accordingly.
-2. End calls with the screen button, by navigating away and with PWR or BOOT. Confirm the mic and Wi-Fi switch off. Interrupt the bridge and restart a call after the error. Try starting a call while the recorder is active and verify the recorder keeps its clip.
+1. Confirma la referència **ESP32-S3-Touch-AMOLED-1.75C**, la capacitat de 32 MiB i el cable USB de dades. [Documentació del fabricant](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C). Fes i verifica una còpia completa amb el nom original. Reserva una unitat sense dades personals per a les proves de recuperació.
+2. Fes una primera instal·lació des de l’HTML autònom amb música. Comprova l’MD5 de cada segment a l’instal·lador i l’empremta del firmware a `USB/images/manifest.json`. Arrenca sense prémer BOOT. Obre **Configura → Comprova la placa**.
+3. Per a una prova registrada, obre **Configura → Prova guiada de la 1.75C**. Selecciona un minut i inicia la prova. Es comproven l’empremta SHA-256 de la imatge activa, les dades dels components i els comptadors. En acabar, comprova els cinc punts a mà i desa l’informe JSON. Qualsevol punt pendent o fallit deixa el resultat global sense aprovar.
 
-After the physical checks pass, the workflow can publish the `main` installer to a GitHub Pages site configured to deploy from GitHub Actions. Run the workflow manually and select its publish option.
+També pots fer la prova des del terminal. Des de l’arrel del paquet, amb Python 3.10 o posterior, substitueix `PORT` pel port correcte. Mantén l’USB connectat durant el mostreig i fes la prova de bateria quan s’hagi acabat.
+
+```sh
+python3 -m venv ../mica-usb-env
+. ../mica-usb-env/bin/activate
+python -m pip install -r USB/requirements-flash.txt
+python USB/flash.py list
+python USB/qualify.py --port "$PORT" --seconds 60 --manual --version 0.9.0-rc1 --out board.json
+```
+
+4. Durant els 60 segons mou la placa, fes tocs a l’esfera i torna a la pantalla principal. En acabar el mostreig segueix les preguntes. Cal que els fotogrames i els comptadors de tàctil i moviment avancin, que els components declarin disponibilitat, que la gravadora estigui en repòs i que no hi hagi reinicis ni una actualització pendent. Si falta un criteri, conserva l’informe, corregeix la causa i genera un altre informe amb un nom diferent.
+5. Torna a instal·lar sense música. Confirma que es mantenen idioma, brillantor, notes i biblioteca. Comprova el procediment de [recuperació USB](guia.md) en una unitat de prova.
+
+## Matriu de sortida sobre maquinari real
+
+Registra per a cada combinació de placa, bateria i muntatge el resultat, incidències i responsable. Repeteix la validació amb la compilació final signada.
+
+| Àrea | Prova d’acceptació pendent |
+|---|---|
+| Pantalla i tàctil | Obre totes les apps, quatre esferes i quatre idiomes. Comprova les vores, fluïdesa, transicions, color, lectura sota llum natural, brillantor, repòs, despertar i desplaçament del contingut en mode sempre actiu. |
+| Alimentació | Inici per USB i amb bateria. Càrrega, desconnexió, autonomia real en ús, repòs, AOD, conversa i gravació. Verifica tensió, nivell, temperatura i apagada controlada amb el muntatge definitiu. |
+| Rellotge | Ajust manual, sincronització després d’una pèrdua d’alimentació, canvi de dia i horari, alarma, temporitzador, cronòmetre, avisos i ajornament. Comprova el comportament sense Wi-Fi, en silenci i amb PIN. |
+| Micròfons i altaveu | Enregistra parla a cada micròfon, escolta els dos canals en mode estèreo i comprova soroll, saturació i salts. Verifica la reproducció de notes, música i veu, l’eco i la interrupció amb BOOT. |
+| Emmagatzematge | Cicle de gravació fins a omplir la partició, marques, exportació i escolta completa. Prova recuperació després d’un tall en una placa de laboratori i conserva la font fins a comprovar les còpies. |
+| Ràdios | Wi-Fi de 2,4 GHz, canvi de xarxa, absència de cobertura i reconnexió. Bluetooth amb Android i iPhone, permisos revocats, agenda, trucades, avisos i exportació. Dues unitats per a Òrbita. |
+| IA | Dictat de veu real, idioma local, latència en calent i fred, permisos limitats d’agent, anul·lació, pèrdua de xarxa i resposta llarga. Sense accions locals fins a confirmar. Utilitza credencials de prova. |
+| Seguretat | PIN erroni, repòs durant notes i veu, revocació de parells, portal tancat, actualització aliena i de revisió anterior rebutjades, esborrament de dades i restauració verificada. |
+| Actualització | Instal·la un paquet de prova signat i comprova la ranura confirmada. En una placa de laboratori prova retorn per fallada i per tall abans de validar. [Referència OTA d’ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/ota.html). |
+| Resistència | Cicles de repòs i activació i una jornada completa alternant tasques. Mesura consum, memòria lliure i mínims, errors, reinicis i pèrdua de dades. Estableix els objectius d’autonomia del producte amb la bateria definitiva. |
+
+Per distribuir en sèrie, tanca les incidències i les comprovacions de [privacitat i claus](privacitat.md), revisa [les llicències](credits.md), l’ús comercial de les API i els requisits del producte i del mercat. Conserva una còpia de recuperació, el manifest signat de la versió que publiquis i els informes de laboratori. La candidata actual no substitueix aquesta validació.

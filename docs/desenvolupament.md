@@ -1,0 +1,141 @@
+# Compila i prova micaOS
+
+Pots instal·lar el rellotge sense compilar res amb el paquet descrit a la [guia](guia.md). Aquestes instruccions són per generar imatges pròpies, revisar canvis o mantenir una distribució.
+
+## D’on surt cada peça
+
+| Carpeta | Contingut |
+|---|---|
+| `HaloWatch/` | Sketch principal i pantalles del rellotge. `src/` conté l’estat, còdecs, connexions, OTA, notes i accions. `assets/` conté les definicions de recursos i música. |
+| `libraries/Halo/` | Motor gràfic i d’entrada, bus de pantalla, controladors de placa, àudio, animació i navegació. |
+| `portal/` | Panell del mateix ESP32. `tools/embed.py` el comprimeix i genera les capçaleres del firmware. |
+| `installer/` | Instal·lador Web Serial, proves de navegador, carregador i arxius de la versió web. |
+| `simulator/` | Adaptació de la placa de prova a WebAssembly. Utilitza la interfície i els gestos reals. |
+| `tools/openclaw/` | Pont TLS, configurador local, connexió amb la passarel·la, motors de conversa i ordres. |
+| `companion/android/` i `companion/apple/` | Clients natius de telèfon i ordinador. |
+| `tests/` | Proves del firmware, BLE, formats, passarel·la, àudio, clients, maquinari simulat i QEMU. |
+| `build/` | Descàrregues, eines i resultats generats. Exclòs de Git. |
+| `private-mica/` | Identitats locals de signatura. Mantén-ne una còpia xifrada fora del repositori. |
+
+## Imatges de la placa i instal·lador
+
+Entorn de referència de desenvolupament en macOS o Linux amb Bash, Git, Python 3.12, OpenSSL, CMake, Make, curl, tar, shasum, FFmpeg amb ffprobe, Node 22 o posterior, npm i Arduino CLI 1.6.0. Executa les ordres des de l’arrel del projecte. Es descarreguen eines i dependències la primera vegada.
+
+```sh
+index=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+arduino-cli core update-index --additional-urls "$index"
+arduino-cli core install esp32:esp32@3.3.11 --additional-urls "$index"
+tools/build_installer.sh
+tools/simulator.sh
+```
+
+El repositori ja inclou els glifs i les màscares generades. No és necessari regenerar-les per compilar. Per modificar-les revisa `HaloWatch/assets/halo.conf` i `tools/halo_assets.py`. Per canviar el repertori musical, modifica `HaloWatch/assets/music.conf` i torna a generar l’instal·lador. Actualitza també els [crèdits](credits.md).
+
+- `tools/firmware.sh` compila només el firmware. Requereix la versió concreta del nucli, comprova el SHA-256 d’Opus 1.6.1 i en construeix una biblioteca de punt fix per a Xtensa. L’ús del còdec es serialitza perquè comparteix espai de treball a la PSRAM.
+- `ARDUINO_CLI` i `HALOWATCH_ARDUINO_CONFIG` permeten indicar un executable i un fitxer de configuració específics. Sense aquestes variables, si existeix el conjunt local `build/tools/arduino-cli` i `build/arduino/arduino-cli.yaml`, té preferència.
+- `tools/build_installer.sh` també genera la música, instal·la els paquets de `installer/package-lock.json` amb `npm ci`, comprova el mapa, signa l’OTA i crea `build/Installa-micaOS.html`, `build/installer/` i `build/micaOS-0.9.0-rc1.mica`.
+- `tools/simulator.sh` obté una versió verificada de [WASI SDK 35](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35) i crea `build/Prova-micaOS.html`. No necessita la cadena de l’ESP32.
+
+La partició efectiva la defineix `HaloWatch/partitions.csv`. La compilació tria ESP32-S3, flaix de 32 MiB en QIO, PSRAM OPI i consola CDC per USB. El paquet comprova els desplaçaments del binari compilat abans d’acceptar-lo.
+
+| Inici | Reserva | Contingut |
+|---|---|---|
+| `0x0000000` | `0x8000` | Carregador |
+| `0x0008000` | `0x1000` | Taula |
+| `0x0009000` | `0x5000` | NVS |
+| `0x000e000` | `0x2000` | Selecció d’arrencada OTA |
+| `0x0010000` | `0x480000` | Aplicació 0 |
+| `0x0490000` | `0x480000` | Aplicació 1 |
+| `0x0910000` | `0x700000` | Música |
+| `0x1010000` | `0xfe0000` | Notes LittleFS |
+| `0x1ff0000` | `0x10000` | Registre de fallades |
+
+## Instal·la des del terminal
+
+L’alternativa a Web Serial és Python amb esptool. En el paquet descomprimit utilitza `USB/` en lloc de `tools/` i situa l’entorn virtual fora del paquet.
+
+```sh
+python3 -m venv build/flash/env
+. build/flash/env/bin/activate
+python -m pip install -r tools/requirements-flash.txt
+python tools/flash.py check
+python tools/flash.py list
+```
+
+Assigna a `PORT` el port correcte de la 1.75C. Les ordres següents només són per a una placa pròpia i autoritzada. `install` escriu després d’una còpia automàtica. Amb `--music` també substitueix la biblioteca d’exemple. Utilitza la mateixa opció a `verify`.
+
+```sh
+python tools/flash.py info --port "$PORT"
+python tools/flash.py install --port "$PORT"
+python tools/flash.py verify --port "$PORT"
+python tools/flash.py status --port "$PORT"
+python tools/qualify.py --port "$PORT" --seconds 60 --manual --version 0.9.0-rc1 --out board.json
+deactivate
+```
+
+`backup` llegeix tota la flaix. `restore` requereix la còpia original i `--replace-all` i substitueix tots els bytes. `reset-data` demana una confirmació explícita i elimina dades locals. Llegeix la [guia de recuperació](guia.md) abans de fer servir qualsevol de les dues ordres.
+
+## Signatures
+
+La primera compilació local genera `private-mica/ota-signing.pem` amb permisos restringits. La clau pública queda compilada al firmware i s’exporta a `build/installer/ota-public.pem`. Per reconstruir el firmware amb una altra identitat usa `MICA_OTA_KEY` amb la ruta d’una clau ECDSA prime256v1 privada. Si només compiles el firmware amb una clau pública coneguda, pots fer servir `MICA_OTA_PUBLIC_KEY`. La clau privada és necessària per signar l’actualització.
+
+```sh
+python3 tools/sign_ota.py --public build/installer/ota-public.pem \
+  --minimum 0.9.0-rc1 build/micaOS-0.9.0-rc1.mica
+```
+
+La capçalera OTA de 132 bytes conté la marca del dispositiu, la longitud, SHA-256 de la imatge, la marca `SIG2`, la revisió i una signatura DER sobre els primers 56 bytes. El firmware en valida l’estructura i la signatura, escriu a la ranura inactiva, verifica el contingut i espera confirmació al rellotge. La [validació d’arrencada](release-checks.md) decideix si es confirma la nova ranura.
+
+La versió es declara a `HaloWatch/src/model.h`. En preparar una nova versió, actualitza també els clients, `installer/package.json`, el seu lockfile i la documentació. `MICA_RELEASE_CHANNEL=stable` exigeix una versió final i una clau privada explícita. No elevïs aquesta candidata a estable sense completar les proves físiques. El flux de GitHub Pages només es pot iniciar manualment des de `main` i necessita `MICA_OTA_SIGNING_PEM`. No publiquis claus ni artefactes de proves amb dades personals.
+
+## Proves principals
+
+Cal un compilador C++17 amb UBSan, zlib i un navegador Chrome o Chromium. En un Mac pots assignar `CHROME_BIN` a la ruta de l’executable de Chrome. Si no en tens cap d’instal·lat, executa `npm exec --prefix installer -- playwright-core install chromium`.
+
+```sh
+python3 -m venv build/openclaw-tests
+build/openclaw-tests/bin/python -m pip install --require-hashes -r tools/openclaw/requirements.lock
+PYTHON="$PWD/build/openclaw-tests/bin/python" tools/check_native.sh
+build/flash/env/bin/python tests/flash.py
+npm test --prefix installer -- --test-concurrency=2
+MICA_QEMU_EXISTING_BUILD=1 tools/check_qemu.sh
+```
+
+`check_native.sh` construeix les biblioteques de prova amb hash verificat, prepara àudio i paquets de referència, executa proves de la interfície, protocols i OTA i crea captures a `build/previews/`. Per modificar les ordres locals edita `tools/openclaw/intents.py` i actualitza els clients amb `python3 tools/export_intents.py`. La prova comprova que Swift i Java coincideixin amb aquesta font comuna.
+
+Per a QEMU consulta [l’entorn d’emulació](../tests/qemu/README.md). La prova del panell en navegador amb model de veu s’activa amb `MICA_PANEL_TEST_MODEL` apuntant al model Base multilingüe. Pots afegir `MICA_PANEL_BINARY` per provar la distribució empaquetada. Per defecte la llista de models d’Ollama es prova amb un servidor local temporal. `MICA_TEST_OLLAMA` permet utilitzar un servidor real amb `qwen3:4b-instruct` instal·lat.
+
+## Clients i veu
+
+**Android.** Calen JDK 17, Android SDK 35, build-tools 35.0.0 i `ANDROID_HOME`. `tools/android.sh` crea i verifica `build/android/Mica-candidate.apk`. Per a una clau pròpia estableix `MICA_KEYSTORE`, `MICA_ALIAS`, `MICA_STORE_PASS` i `MICA_KEY_PASS` en un entorn privat. `tools/check_android.sh` rep un identificador d’emulador de prova i hi instal·la la candidata i el paquet d’instrumentació. Utilitza un emulador sense dades personals.
+
+**Apple.** `tools/apple.sh` crea el paquet universal de macOS. `tools/check_apple.sh` comprova tipus, dades i formats. `--tts` sintetitza una frase i `--weather` fa una consulta de prova a Open-Meteo. Defineix `MICA_APPLE_PREVIEWS=1` per generar captures. Per a iPhone segueix la [guia de Pocket](pocket.md).
+
+**Pont.** El codi font funciona amb l’entorn Python de proves. Per empaquetar el pont d’Apple Silicon, utilitza un Mac amb les eines de desenvolupament i CMake.
+
+```sh
+python3 -m venv build/panel/env
+build/panel/env/bin/python -m pip install --require-hashes -r tools/openclaw/requirements.lock
+build/panel/env/bin/python -m pip install pyinstaller==6.22.3 certifi
+tools/pack_bridge.sh
+```
+
+Si no s’especifica `MICA_MAC_SIGN_ID`, els executables i l’aplicació de macOS tenen signatura local. Una distribució pública necessita preparar la signatura i la notarització que corresponguin.
+
+Per a la integració d’OpenClaw cal l’ordre `openclaw` disponible al PATH. Les proves inicien una passarel·la temporal sense canals externs. La segona, en un Mac amb veu Montse i Ollama local, dicta una pregunta, l’envia amb el client C++ i torna a transcriure la resposta parlada.
+
+```sh
+build/openclaw-tests/bin/python tests/openclaw_live.py
+build/openclaw-tests/bin/python tests/agent_live.py --firmware \
+  --binary build/panel/native/Mica-Pont-arm64 --whisper build/voice-test/ggml-base.bin
+```
+
+## Prepara el paquet complet
+
+Executa les compilacions anteriors, deixa l’arbre de Git net i posa el model multilingüe [Whisper Base](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin) a `build/voice-test/ggml-base.bin`. El script valida l’empremta del model abans de copiar-lo. Les dependències de l’eina de flaix ja inclouen el motor Markdown necessari per als manuals.
+
+```sh
+build/flash/env/bin/python tools/package_release.py
+```
+
+Abans de distribuir, revisa el contingut del ZIP, comprova les sumes i completa [les proves de sortida](release-checks.md). El codi font del projecte i els fitxers per instal·lar es lliuren per separat.

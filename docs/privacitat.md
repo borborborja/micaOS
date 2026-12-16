@@ -1,0 +1,48 @@
+# Dades i privacitat
+
+micaOS pot funcionar sense compte i sense serveis al núvol. Per començar amb el mínim de dades, ajusta l’hora manualment, deixa les ràdios desactivades, posa un PIN i, quan et calgui, tria **Ordres de veu** amb Whisper local al pont. El micròfon del rellotge s’utilitza quan hi ha una gravació o una sessió de veu. Una conversa oberta en mode continu pot recollir el so ambiental. Fes servir **Prem per parlar** si vols delimitar cada torn.
+
+## Què queda desat i què surt
+
+| Operació | Destí | Com es controla |
+|---|---|---|
+| Hora manual, caràcter i reaccions | Configuració local i estat del rellotge | No requereixen compte ni Wi-Fi. |
+| Hora per Wi-Fi | Servidors de temps configurats al firmware | També pots ajustar-la per USB o Bluetooth. |
+| Previsió | Les coordenades de la població triada s’envien a Open-Meteo des de la placa o Pocket. | Activa la previsió només si et convé. [Termes i atribució](credits.md). |
+| Àudio i marques | Flaix del rellotge o fitxers locals de Pocket | Una còpia descarregada és independent. L’eliminació d’una còpia no elimina les altres. |
+| Alertes, actes del dia i trucades | Memòria temporal del rellotge. La resposta negativa identifica la trucada activa. | Tria aplicacions i permisos. Esborra les vinculacions quan deixis de fer servir un telèfon. |
+| Rellotge → pont | Xarxa local, àudio, idioma i accions. Enllaç TLS amb certificat associat al pont i credencial pròpia del rellotge. | Entra i surt de l’assistent. Atura també el pont quan no el necessitis. |
+| Agent amb veu local | L’ordinador transcriu l’àudio i envia el text a la sessió de l’agent. | Configura permisos, eines, memòria i retenció al teu OpenClaw. |
+| OpenClaw Realtime Talk | L’àudio travessa la passarel·la i pot arribar al proveïdor de veu. | Revisa la configuració i els termes del proveïdor abans d’obrir la conversa. |
+| Assistent de text i notes | El model escollit rep la pregunta, el context seleccionat i els fragments que hagis autoritzat. | Utilitza un model local si els continguts han de quedar a l’equip. Revisa cada consulta de notes. |
+| Memòria, compra i diari | Dades locals de l’app o del pont corresponent | Les pots editar i esborrar. La inclusió de la memòria en les preguntes s’ha d’activar. |
+| Diagnòstic USB | Versions, capacitats, comptadors i estat dels components | `qualify.py` només desa camps admesos i la revisió manual. Revisa qualsevol informe abans de compartir-lo. |
+
+No comparteixis claus ni informació que no vulguis que pugui retenir el proveïdor. Els arxius de conversa d’OpenClaw, els registres del servidor, les còpies de seguretat i els fitxers exportats tenen un cicle de vida propi. Comprova els permisos de les persones que enregistris i avisa-les abans de gravar.
+
+## PIN i accés físic
+
+| PIN de pantalla | Teclat | Avís bloquejat |
+|---|---|---|
+| ![Privacitat](previews/privacy.png) | ![Desbloqueig](previews/unlock.png) | ![Avís amb text ocult](previews/alert-private.png) |
+
+**El PIN protegeix la interfície. Els fitxers i la configuració de la flaix no estan xifrats.** El sistema conserva un verificador PBKDF2-HMAC-SHA256 amb sal aleatòria de 16 bytes i 24.000 iteracions. Després de quatre intents erronis cal esperar. La penalització creix fins a cinc minuts i el recompte persisteix després de reiniciar. Un atacant amb accés físic pot extreure la flaix, inclosos Wi-Fi, enllaç del pont, marques o àudios. Tracta les còpies USB com a material privat. Si perds la placa, revoca l’accés al pont i canvia les credencials de xarxa afectades.
+
+Amb el PIN actiu, el repòs bloqueja la pantalla i es tanca l’accés a dades privades. En una gravació atenuada encara pots prémer PWR per aturar la captura. No pots reproduir-la sense desbloquejar. Si oblides el PIN, la [recuperació per USB](guia.md) requereix esborrar les dades locals.
+
+El panell del rellotge crea una xarxa Wi-Fi temporal amb contrasenya nova. La pàgina funciona per HTTP dins d’aquesta xarxa i protegeix les operacions amb un PIN de sis dígits. Obre-la en un entorn privat, comprova el nom de xarxa i l’adreça `http://192.168.4.1`, evita ensenyar els QR i tanca el panell en acabar. Per introduir dades especialment sensibles utilitza USB des d’un ordinador de confiança.
+
+## Identitats i revocació
+
+- Al pont mantén privada la carpeta `~/.micaos`. L’enllaç conté certificat i secret de la placa. Protegeix qualsevol fitxer `mica-private.json` i suprimeix les còpies temporals. El panell de control s’obre a la interfície local de l’ordinador. La connexió del rellotge necessita accés al port TLS a la LAN.
+- Si es perd un enllaç, atura el pont. A [OpenClaw](openclaw.md), revoca el dispositiu que correspongui. Conserva una còpia xifrada del quadern si cal. Aparta la carpeta de l’enllaç afectat de `~/.micaos/panel/links`, genera una identitat nova i torna a configurar els rellotges autoritzats. No exposis la passarel·la ni el port del pont a Internet.
+- A Pocket les claus d’API s’associen al destí i es protegeixen amb Android Keystore o el clauer d’Apple. Els àudios, la biblioteca i el text són dades de l’aplicació. Protegeix l’usuari del sistema i les còpies de seguretat. Desactiva permisos de notificacions, calendari, dispositius propers i micròfon que no utilitzis.
+- Les ordres locals provenen de frases de l’usuari, amb confirmació per als canvis. Un agent remot pot tenir eines pròpies. Limita-les a l’agent triat i exigeix aprovació de les accions externes a la passarel·la. Interrompre una resposta no desfà cap operació ja completada.
+
+## Actualitzacions i distribució
+
+Els paquets `.mica` es validen amb ECDSA P-256 i SHA-256. El carregador de l’aplicació comprova dispositiu, mida, signatura, revisió mínima i empremta abans d’escollir la ranura següent. També cal confirmar a la pantalla. La política admet reinstal·lar la mateixa revisió. El canal USB de recuperació continua disponible. No s’han activat Secure Boot, xifrat de flaix ni canvis irreversibles d’eFuse.
+
+Si mantens la versió, **guarda una còpia xifrada i separada de `private-mica/`**. Inclou la clau privada d’OTA i la identitat d’Android amb el fitxer de contrasenya. No copiïs aquesta carpeta als lliuraments ni a Git. Perdre la clau d’OTA obliga a canviar la confiança de cada rellotge per USB. Perdre la d’Android pot obligar a reinstal·lar l’aplicació. Consulta les [instruccions de compilació](desenvolupament.md).
+
+Abans d’una sèrie comercial, avalua el model d’amenaces, la protecció de dades en repòs, l’aprovisionament únic per unitat, la rotació de claus i una recuperació de fàbrica segura. Revisa les [guies de seguretat d’Espressif](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/security/security.html) i valida qualsevol canvi irreversible amb plaques de prova dedicades.

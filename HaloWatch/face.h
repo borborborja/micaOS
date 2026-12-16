@@ -1,222 +1,287 @@
-// face.h — the watch face (design/face_mockup.webp): the date in capitals, a big clock and a weather pill. It is the
-// home of HaloWatch: swipe up anywhere and the gallery slides up over it; swipe down from the gallery's top edge to
-// come back (halo_nav_face in lib/Halo).
-//
-// Every change moves, at 60 fps: changed digits and letters roll (HaloRoll: the old one goes up and fades, the new one
-// comes up from below, several in a cascade from the right), letters of another width push their neighbours aside,
-// the pill grows or shrinks with the temperature, and a new weather icon pops in while the old one shrinks away. Only
-// what moves is redrawn. The date and time start random (no network: HaloWatch.ino); the weather is fictional (weather.h).
-//
-// A tap anywhere but the pill — a demo: everything changes at once (all four digits, the date, the weather; 10 s later
-// the clock rolls back to the real time). A tap on the pill opens the Weather screen right over the face
-// (halo_nav_face_open: back — swipe up from the bottom edge). The transition is Fade (fixed: docs/halo.md, section 10;
-// it used to be chosen in Settings and by a long press here).
-//
-// Positions are measured from the mockup (screen circle 1215 px -> 466 px, scale 0.3837): text by the middle of its
-// letters, the icon by its center. Font sizes come from the digit heights, weights from the amount of "ink"
-// (assets/halo.conf), the icons from shapes fitted to the mockup (assets/gen_icons.py). The whole face is then drawn
-// FACE_SCALE times larger around the screen center (asked for: closer to the edges); fonts and icons are made at that
-// size, not stretched at runtime.
-// Commands: demo (as a tap), wx N (weather 0..3), fx N (another transition 0..2 until a reboot, to compare), tick [N] (the clock N minutes ahead),
-// day (a day ahead). Included from HaloWatch.ino after weather.h.
-
-#define FACE_DATE 0xC2C3CB  // the date: light gray with a cool tint
-#define FACE_WHITE 0xF8F7F9
-#define FACE_PILL 0x2D2F2F
-#define FACE_SCALE 1.2f  // the face is 1.2x the mockup (keep in sync with halo.conf and FACE_SCALE in gen_icons.py)
-// Mockup coordinates -> screen, scaled around the screen center; sizes and offsets — just times FACE_SCALE
-static inline float fsc(float v) {
-  return CX + (v - CX) * FACE_SCALE;
-}
-// The whole face up by FACE_LIFT: from the top of the date to the bottom of the pill it was 6.5 px below the circle's
-// center (measured on the board); lifted to the exact center it looked a little high — on the board 4 px lower was
-// picked, then 6 px more: the block's middle is 10 px below the circle's center (horizontally it is centered: the date
-// and the pill by their middles, the clock by its colon)
-#define FACE_LIFT -3.5f
-// Mockup measurements, board px
-#define FACE_DATE_Y (fsc(116.0f) - FACE_LIFT)   // middle of the date's capitals
-#define FACE_TIME_Y (fsc(219.2f) - FACE_LIFT)   // middle of the clock digits
-#define PILL_Y (fsc(336.1f) - FACE_LIFT)        // pill center
-#define PILL_H (75.6f * FACE_SCALE)
-#define PILL_W (186.1f * FACE_SCALE)          // pill width with "19°"
-#define PILL_ICON (53.5f * FACE_SCALE)        // icon center from the pill's left edge
-#define PILL_ICON_Y (fsc(337.0f) - FACE_LIFT)
-#define PILL_INK (95.2f * FACE_SCALE)         // left ink edge of "19°" from the pill's left edge
-#define PILL_TEMP_Y (fsc(338.0f) - FACE_LIFT)   // middle of the temperature digits
-#define FACE_ICON_RISE (10 * FACE_SCALE)      // a changing icon moves up by this much
-
-static const HaloImage *const FACE_ICON[4] = {&img_partly, &img_sun, &img_cloud, &img_rain};  // by WX_PARTLY ...
+#pragma once
+#include "spirit.h"
+#include "dust.h"
+#include "src/phone.h"
+#define FACE_DATE_Y 96
+#define FACE_TIME_Y 221
 static constexpr LocalText WEEKDAY[] = {
-    {"SUN", "DOM", "DG"}, {"MON", "LUN", "DL"}, {"TUE", "MAR", "DT"}, {"WED", "MIÉ", "DC"},
-    {"THU", "JUE", "DJ"}, {"FRI", "VIE", "DV"}, {"SAT", "SÁB", "DS"},
+    {"SUN", "DOM", "DG", "DOM"}, {"MON", "LUN", "DL", "LUN"}, {"TUE", "MAR", "DT", "MAR"}, {"WED", "MIÉ", "DC", "MER"},
+    {"THU", "JUE", "DJ", "GIO"}, {"FRI", "VIE", "DV", "VEN"}, {"SAT", "SÁB", "DS", "SAB"},
 };
 static constexpr LocalText MONTH[] = {
-    {"JAN", "ENE", "GEN"}, {"FEB", "FEB", "FEB"}, {"MAR", "MAR", "MAR"}, {"APR", "ABR", "ABR"},
-    {"MAY", "MAY", "MAI"}, {"JUN", "JUN", "JUN"}, {"JUL", "JUL", "JUL"}, {"AUG", "AGO", "AGO"},
-    {"SEP", "SEP", "SET"}, {"OCT", "OCT", "OCT"}, {"NOV", "NOV", "NOV"}, {"DEC", "DIC", "DES"},
+    {"JAN", "ENE", "GEN", "GEN"}, {"FEB", "FEB", "FEB", "FEB"}, {"MAR", "MAR", "MAR", "MAR"}, {"APR", "ABR", "ABR", "APR"},
+    {"MAY", "MAY", "MAI", "MAG"}, {"JUN", "JUN", "JUN", "GIU"}, {"JUL", "JUL", "JUL", "LUG"}, {"AUG", "AGO", "AGO", "AGO"},
+    {"SEP", "SEP", "SET", "SET"}, {"OCT", "OCT", "OCT", "OTT"}, {"NOV", "NOV", "NOV", "NOV"}, {"DEC", "DIC", "DES", "DIC"},
 };
 
-static HaloRoll r_time, r_date, r_temp;
-static HaloItem fc_pill, fc_icon_in, fc_icon_out;
-static HaloSpring fc_icon_t;  // icon change: 0 -> 1
-static HaloSpringK K_ICON;
-static const HaloImage *fc_icon, *fc_icon_old;
-static char fc_temp[8];
-static int fc_min = -1, fc_hour = -1, fc_yday = -1;
-static float fc_pen, fc_pad_r;  // the temperature's pen from the pill's left edge, and the pill after the text
-static int32_t fc_offset;       // shift of the clock, s (the demo, tick, day)
-static uint32_t fc_demo_until;               // the demo's clock goes back to real time then
-static uint8_t fc_fx = HALO_FX_FADE;         // the transition to the Weather screen: Fade (fx N — another, to compare)
-static bool fc_check;
-static bool fc_still;  // Always On (power.h): digits and date change without rolling — asleep there is no time to play it
-static volatile int fc_cmd_wx = -1, fc_cmd_fx = -1;
-static volatile bool fc_cmd_demo;
-static volatile int32_t fc_cmd_shift;
-
-static float pill_width() {
-  return fc_pen + halo_roll_width(r_temp) + fc_pad_r;
-}
-
-// The weather "here" (WX_HERE in weather.h): the pill on the face and page 0 of the Weather screen
-static void face_weather(int i, bool animate = true) {
-  wx_here = (i % WX_HERE_N + WX_HERE_N) % WX_HERE_N;
-  const WxDay &d = WX_HERE[wx_here];
-  if (FACE_ICON[d.kind] != fc_icon && animate) {
-    fc_icon_old = fc_icon;
-    halo_spring_set(fc_icon_t, 0);
-    fc_icon_t.target = 1;
-  }
-  fc_icon = FACE_ICON[d.kind];
-  snprintf(fc_temp, sizeof(fc_temp), "%d°", d.now);
-  halo_roll_set(r_temp, fc_temp, animate);
-  wx_fill(animate);  // page 0 of the Weather screen: the same weather (its temperature rolls too)
-}
-
-// Demo: the clock jumps 20..320 days and some minutes ahead, picked so that every digit of the time, the weekday, the
-// month and the day's last digit change — the whole face rolls at once; and the next weather. 10 s later — real time
-static void face_demo() {
-  face_weather(wx_here + 1);
-  if (!halo_clock_valid()) return;
-  const time_t real = time(nullptr), shown = real + fc_offset;
-  struct tm a, b;
-  localtime_r(&shown, &a);
-  const int ah = watch_hour(a.tm_hour);
-  for (int k = 0; k < 100; k++) {
-    const int32_t off = (int32_t)(20 + esp_random() % 300) * 86400 + (int32_t)(esp_random() % 1440) * 60;
-    const time_t t = real + off;
-    localtime_r(&t, &b);
-    const int bh = watch_hour(b.tm_hour);
-    if (bh / 10 != ah / 10 && bh % 10 != ah % 10 && b.tm_min / 10 != a.tm_min / 10 && b.tm_min % 10 != a.tm_min % 10 &&
-        b.tm_wday != a.tm_wday && b.tm_mon != a.tm_mon && b.tm_mday % 10 != a.tm_mday % 10) {
-      fc_offset = off;
-      break;
-    }
-  }
-  fc_demo_until = halo_ms() + 10000, fc_check = true;
-}
+static HaloRoll r_time, r_date;
+static bool fc_check = true, fc_still;
+static int fc_min=-1, fc_hour=-1, fc_yday=-1;
+static Layer homeLayer;
+static char dateText[32], faceTime[12]="--:--";
+static int faceSeconds;
+static float faceGaze;
+static uint32_t lastSavedTraits;
+static int faceGesture;
+static bool morningWake;
+static HaloView extraView;
+static int extraFace=-1;
+static uint32_t facePulse;
+static uint32_t noticeJump, lastNotice, noticeShownAt;
+static Mica::Card notice;
+static uint16_t dotDigits[5];
 
 static void face_build() {
-  K_ICON = halo_spring(0.5f, 0.7f);  // the icon pops with a visible overshoot
-  r_time.tabular = true;  // a cell per digit: nothing shifts when digits change, the colon is right at the center
-  halo_roll_init(r_time, f_time, "0123456789", 1, -1);  // letter spacing -1, as on the mockup
-  halo_roll_init(r_date, f_date, "HOT0123");
-  r_temp.rise = 15 * FACE_SCALE;  // the temperature rolls inside the pill (its letters are drawn with the pill's colors)
-  halo_roll_init(r_temp, f_temp, "0123456789", 0);
-  halo_roll_set(r_time, "--:--", false);
-  face_weather(0, false);
-  halo_spring_set(fc_icon_t, 1);
-  // The pill is laid out by the pen of the text (the mockup gives the ink edge of "1")
-  const HaloMask *one = halo_glyph(f_temp, '1');
-  fc_pen = PILL_INK - (one ? one->ox : 0);
-  fc_pad_r = PILL_W - fc_pen - halo_text_width(f_temp, "19°");
-  halo_command("wx", [](const char *a) { fc_cmd_wx = atoi(a); });
-  halo_command("fx", [](const char *a) { fc_cmd_fx = atoi(a); });
-  halo_command("demo", [](const char *) { fc_cmd_demo = true; });
-  halo_command("tick", [](const char *a) { fc_cmd_shift = 60 * (*a ? atoi(a) : 1); });
-  halo_command("day", [](const char *) { fc_cmd_shift = 86400; });
+  halo_roll_init(r_time,f_time,"0123456789",1,-1);
+  halo_roll_init(r_date,f_date,"HOT0123");
+  halo_roll_set(r_time,faceTime,false);
+  sprite.traits=Mica::traits();
+  sprite.traits.seed|=1;
 }
-
-// Every frame, whatever is on screen: the clock and the date, the rolls and the icon spring
+static void face_still(bool on) { fc_still=on; fc_check=true; }
 static void face_tick(float dt) {
+  static WatchLanguage lastLanguage=WatchLanguage::Count;
   static uint32_t checked;
-  static WatchLanguage checked_language = WatchLanguage::English;
-  if (fc_cmd_wx >= 0) face_weather(fc_cmd_wx), fc_cmd_wx = -1;
-  if (fc_cmd_fx >= 0) fc_fx = fc_cmd_fx % HALO_FX_COUNT, fc_cmd_fx = -1;
-  if (fc_cmd_demo) face_demo(), fc_cmd_demo = false;
-  const WatchLanguage language = watch_language();
-  const bool language_changed = language != checked_language;
-  bool now_check = halo_ms() - checked >= 250 || fc_check || language_changed;
-  fc_check = false;
-  if (fc_cmd_shift) fc_offset += fc_cmd_shift, fc_cmd_shift = 0, now_check = true;
-  if (fc_demo_until && (int32_t)(halo_ms() - fc_demo_until) > 0) fc_offset = 0, fc_demo_until = 0, now_check = true;
-  if (now_check && halo_clock_valid()) {
-    checked = halo_ms();
-    checked_language = language;
-    const time_t now = time(nullptr) + fc_offset;
-    struct tm t;
-    localtime_r(&now, &t);
-    char s[20];
-    if (language_changed || t.tm_min != fc_min || t.tm_hour != fc_hour) {
-      fc_min = t.tm_min, fc_hour = t.tm_hour;
-      snprintf(s, sizeof(s), "%02d:%02d", watch_hour(fc_hour), fc_min);
-      halo_roll_set(r_time, s, !fc_still && !language_changed);
+  static bool wasTalking=false;
+  const uint32_t ms=halo_ms();
+  const bool language=lastLanguage!=watch_language();
+  if (ms-checked>=180 || fc_check || language) {
+    checked=ms;
+    lastLanguage=watch_language();
+    if (halo_clock_valid()) {
+      time_t now=time(nullptr);
+      tm t{};
+      localtime_r(&now,&t);
+      faceSeconds=t.tm_sec;
+      if (t.tm_min!=fc_min || t.tm_hour!=fc_hour || language || fc_check) {
+        snprintf(faceTime,sizeof(faceTime),"%02d:%02d",watch_hour(t.tm_hour),t.tm_min);
+        halo_roll_set(r_time,faceTime,fc_min>=0 && !fc_still && !language);
+        fc_min=t.tm_min; fc_hour=t.tm_hour;
+      }
+      if (fc_yday!=t.tm_yday || language || fc_check) {
+        snprintf(dateText,sizeof(dateText),"%s, %d %s",tr(WEEKDAY[t.tm_wday]),t.tm_mday,tr(MONTH[t.tm_mon]));
+        halo_roll_set(r_date,dateText,fc_yday>=0 && !fc_still && !language);
+        fc_yday=t.tm_yday;
+        sprite.traits.nextDay(t.tm_year*366+t.tm_yday);
+      }
     }
-    if (language_changed || t.tm_yday != fc_yday) {
-      fc_yday = t.tm_yday;
-      snprintf(s, sizeof(s), "%s, %d %s", tr(WEEKDAY[t.tm_wday]), t.tm_mday, tr(MONTH[t.tm_mon]));
-      halo_roll_set(r_date, s, !fc_still && !language_changed);
+    fc_check=false;
+  }
+  if (morningWake) {
+    morningWake=false;
+    if (halo_nav_on_face() && !ui.dnd && !Mica::locked && sprite.traits.morning(fc_hour)) {
+      Mica::publishTraits(sprite.traits);
+      launch_from_face(ENTRY_TODAY);
     }
   }
-  halo_roll_update(r_time, dt), halo_roll_update(r_date, dt), halo_roll_update(r_temp, dt);
-  halo_spring_run(fc_icon_t, K_ICON, dt);
-  if (fc_icon_t.x == 1 && fc_icon_t.v == 0) fc_icon_old = nullptr;
+  const bool talking=Mica::radio==Mica::Radio::Voice;
+  if (talking && !wasTalking && sprite.traits.talks<1000) ++sprite.traits.talks;
+  wasTalking=talking;
+  if (ms-lastSavedTraits>1800000) {
+    lastSavedTraits=ms;
+    Mica::publishTraits(sprite.traits);
+  }
+  halo_roll_update(r_time,dt);
+  halo_roll_update(r_date,dt);
 }
-
-// Always On (power.h): on — the clock and the date as they are now, at once (a roll still playing would freeze in
-// sleep half-way) and from then on without rolling; off — rolling again
-static void face_still(bool on) {
-  fc_still = on;
-  if (on) fc_min = fc_hour = fc_yday = -1, fc_check = true;
+static bool setup_needed() {
+  return ui.face==0 && !halo_clock_valid() && !Mica::network().ssid[0] && Mica::radio==Mica::Radio::Off;
 }
-
-// The Weather screen right over the face, with the Fade transition
-static void face_open_weather() {
-  halo_nav_face_open(WEATHER, fc_fx, CX, PILL_Y, pill_width(), PILL_H);
-}
-
-// Only while the face is on screen and still: the pill opens the Weather screen, anything else — the demo
-static void face_update(float) {
-  const HaloFinger &f = halo_finger;
+static void face_update(float dt) {
+  const auto &f=halo_finger;
+  static bool stroked;
+  if (f.pressed) stroked=false;
+  if (setup_needed()) {
+    if (tapped(143,294,173,63)) launch_from_face(ENTRY_WEB);
+    else if (tapped(323,294,173,63)) launch_from_face(ENTRY_PHONE);
+    else if (tapped(CX,372,238,65)) launch_from_face(ENTRY_ALARM);
+    sprite.tick(halo_ms(),-1,halo_battery().percent,halo_motion_count(),tapped(CX,171,210,164),false);
+    return;
+  }
+  const bool near=ui.face==0 && fabsf(f.x0-CX)<110 && fabsf(f.y0-235)<84;
+  if (near && f.down && halo_ms()-f.t0>=400 && fabsf(f.x-f.x0)<66 && fabsf(f.y-f.y0)<65) {
+    if (halo_finger_claim(&stroked) && !stroked) {
+      sprite.tick(halo_ms(),fc_hour,halo_battery().percent,halo_motion_count(),true,false);
+      stroked=true;
+    }
+  }
+  const int face=swipe_page(&faceGesture,ui.face,4,true);
+  if (face!=ui.face) {
+    ui.face=face;
+    Mica::change(ui);
+    halo_damage_all();
+  }
+  bool pat=ui.face==0 && tapped(CX,235,240,172);
+  const auto b=halo_battery();
+  sprite.tick(halo_ms(),fc_hour,b.percent,halo_motion_count(),pat,Mica::radio==Mica::Radio::Phone);
+  faceGaze+=((f.down ? (f.x-CX)/233.f : 0)-faceGaze)*fminf(dt*12,1);
+  if (ui.face==0 && stroked && f.down) sprite.react(Mica::Joy,halo_ms(),1000);
   if (!f.tap || f.owner) return;
-  if (fabsf(f.x - CX) < pill_width() / 2 + 10 && fabsf(f.y - PILL_Y) < PILL_H / 2 + 10)
-    face_open_weather();
-  else
-    face_demo();
+  if (notice.serial && tapped(CX,361,325,91)) {
+    const auto current=Mica::card(0,false);
+    if (notice.serial!=current.serial || !Mica::due(f.t0,noticeShownAt+350)) return;
+    if (notice.call) {
+      if (current.call==notice.call) Phone::decline(current.call);
+    } else {
+      noticeJump=notice.serial;
+      launch_from_face(ENTRY_TODAY);
+    }
+    notice={};
+    halo_damage_all();
+    return;
+  }
+  if (f.y>327 && f.y<425 && fabsf(f.x-CX)<147) {
+    if (ui.face==1 && current_weather(Mica::weather())) launch_from_face(ENTRY_WEATHER);
+    else launch_from_face(ENTRY_OPENCLAW);
+  } else if (f.y<142) launch_from_face(halo_clock_valid()?ENTRY_TODAY:ENTRY_WEB);
+  else if (ui.face!=0) launch_from_face(ENTRY_OPENCLAW);
 }
 
+static void matrix_digits() {
+  static constexpr uint16_t digits[]={0x7B6F,0x2492,0x73E7,0x73CF,0x5BC9,0x79CF,0x79EF,0x7249,0x7BEF,0x7BCF};
+  for (int i=0;i<5;i++) dotDigits[i]=i==2 ? 0x0410 :
+    faceTime[i]=='-' ? 0x01C0 : digits[faceTime[i]-'0'];
+}
 static void face_layout(const HaloView &v) {
-  halo_roll_layout(r_date, CX, FACE_DATE_Y, FACE_DATE, 1, &halo_black, v);
-  halo_roll_layout(r_time, CX, FACE_TIME_Y, FACE_WHITE, 1, &halo_black, v);
-  // The pill: as wide as its text right now (it follows the temperature's width spring)
-  const float w = pill_width(), left = CX - w / 2;
-  fc_pill.kind = HI_RRECT, fc_pill.x = CX, fc_pill.y = PILL_Y, fc_pill.w = w, fc_pill.h = PILL_H, fc_pill.r = PILL_H / 2;
-  fc_pill.color = FACE_PILL, fc_pill.on_black = true, fc_pill.scale = 1, fc_pill.alpha = 1;
-  halo_view_commit(fc_pill, v);
-  // The icon: the new one grows from 0.5 with an overshoot and rises a little, the old one shrinks, rises and fades
-  // out quickly (gone by a third of the way: two half-transparent icons on top of each other look muddy)
-  const float t = fc_icon_t.x, ix = left + PILL_ICON;
-  HaloItem &in = fc_icon_in, &out = fc_icon_out;
-  in.kind = out.kind = HI_IMAGE, in.on_black = out.on_black = false;
-  in.image = fc_icon, in.x = ix, in.y = PILL_ICON_Y + (1 - t) * FACE_ICON_RISE, in.scale = 0.5f + 0.5f * t;
-  in.alpha = halo_clamp01((t - 0.12f) * 1.8f);
-  out.image = fc_icon_old, out.x = ix, out.y = PILL_ICON_Y - t * FACE_ICON_RISE, out.scale = 1 - 0.5f * t;
-  out.alpha = fc_icon_old ? halo_clamp01(1 - t * 3) : 0;
-  halo_view_commit(out, v), halo_view_commit(in, v);
-  halo_roll_layout(r_temp, left + fc_pen, PILL_TEMP_Y, FACE_WHITE, 1, &fc_pill, v);
+  auto &l=homeLayer;
+  if (!l.begin(v)) return;
+  const auto color=tint();
+  const auto b=halo_battery();
+  const auto ms=halo_ms();
+  const bool valid=fc_hour>=0;
+  static int lastFace=-1, lastSecond=-1;
+  static uint32_t lastPulse;
+  if (lastFace!=ui.face) { halo_damage_all(); lastFace=ui.face; }
+  extraFace=ui.face;
+  extraView=v;
+  if (ui.face>=2) {
+    facePulse=ms/80;
+    if (v.a<1 || v.s!=1 || lastSecond!=faceSeconds || (ui.face==3 && lastPulse!=facePulse && faceSeconds<2)) {
+      halo_damage_f(48,77,418,358);
+      lastSecond=faceSeconds;
+      lastPulse=facePulse;
+    }
+  }
+  if (b.ok && b.present && b.percent>=0) {
+    l.arc(CX,CX,224,6,-.61f,.61f,0x263031);
+    l.arc(CX,CX,224,6,-.61f,-.61f+1.22f*b.percent/100.f,b.percent<15 ? 0xFFA8A4 : color);
+  }
+  if (setup_needed()) {
+    l.label(t_title,tr({"Hello!","¡Hola!","Hola!","Ciao!"}),CX,62,TEXT,1,220);
+    draw_spirit(l,CX,168,.83f,sprite.mood,color,ms/33*33,0,faceGaze);
+    l.button(143,294,165,61,"Wi-Fi · QR",color);
+    l.button(323,294,165,61,"Bluetooth",CARD_HI,color);
+    l.button(CX,372,235,58,tr({"Date and time","Fecha y hora","Data i hora","Data e ora"}),CARD_HI,TEXT);
+    l.finish();
+    return;
+  }
+  if (ui.face==1) {
+    if (valid) halo_roll_layout(r_date,CX,FACE_DATE_Y,0xC2C3CB,1,&halo_black,v);
+    else l.label(t_title,tr({"Set time","Ajusta la hora","Ajusta l’hora", "Imposta l’ora"}),CX,FACE_DATE_Y,color);
+    halo_roll_layout(r_time,CX,FACE_TIME_Y,TEXT,1,&halo_black,v);
+  } else {
+    const char *top=valid ? dateText : tr({"Tap to set up","Toca para configurar","Toca per configurar", "Tocca per configurare"});
+    l.label(t24,top,CX,50,valid ? 0xC9D1D1 : color,.96f,244);
+    if (ui.face==0) {
+      l.label(n48,faceTime,CX,108,TEXT,1.52f,268);
+      draw_spirit(l,CX,240,1.02f,sprite.mood,color,ms/(ui.economy?100:33)*(ui.economy?100:33),0,faceGaze);
+    }
+    if (ui.face==2) {
+      l.arc(CX,211,118,2,0,HALO_PI*2,0x2A3334);
+      for (int i=0;i<60;i++) {
+        const float a=i*HALO_PI/30;
+        l.disc(CX+sinf(a)*128,211-cosf(a)*128,i%5?1.5f:4,i%5?0x424B4D:color);
+      }
+      if (!valid) l.label(n48,"--:--",CX,211,TEXT);
+      else l.label(t20,ui.name,CX,158,0xB4C0BF,.88f,108);
+    }
+    if (ui.face==3) {
+      matrix_digits();
+      minuteDust.update(dotDigits,ms,valid && !ui.economy && !fc_still && faceSeconds<3 && v.a==1 && v.s==1 && !v.x && !v.y);
+      if (valid) for(int i=0;i<8;i++) {
+        const float a=faceSeconds*HALO_PI/30.f-i*.031f;
+        l.disc(CX+sinf(a)*210,CX-cosf(a)*210,4.8f-.42f*i,i==0?TEXT:color,1-.112f*i);
+      }
+      l.label(t24,ui.name,CX,105,color,.92f,240);
+      l.label(t20,ui.dnd?tr({"Quiet","Silencio","Silenci", "Silenzio"}):"micaOS",CX,307,DIM);
+    }
+  }
+  const auto forecast=Mica::weather();
+  if (notice.serial && !Mica::locked && !ui.dnd) {
+    const auto red=notice.call!=0;
+    l.pill(CX,360,318,90,red?0x402328:0x192926,1,37);
+    l.label(t24,notice.title,CX,341,TEXT,1,274);
+    if (red) l.label(t20,notice.action[0]?notice.action:tr({"Decline call","Rechazar llamada","Rebutja la trucada","Rifiuta chiamata"}),
+                     CX,380,0xFFABA0,1,240);
+    else l.lines(notice.body,380,1,250,color,t20);
+  } else if (ui.face==1 && current_weather(forecast)) {
+    char temp[16];
+    snprintf(temp,sizeof(temp),"%d°",forecast.temperature[0]);
+    l.pill(CX,362,202,79,0x252A2A);
+    l.image(186,362,*skyIcons[forecast.icon[0]],.78f);
+    l.label(n48,temp,272,362,TEXT,.95f,97);
+  } else {
+    const char *cta=tr({"Talk","Hablar","Parla", "Parla"});
+    l.pill(CX,375,236,64,color);
+    l.label(ic24,"\uf130",164,375,0x0C221F);
+    const char *caption = ui.face==0 ? ui.name : cta;
+    l.label(t24,caption,254,375,0x0C221F,1.07f,136);
+  }
+  if (Mica::cardCount(false) && !ui.dnd) l.disc(352,101,6,0xFFB36C);
+  l.dots(4,ui.face,432,color);
+  l.finish();
 }
 
+static void draw_extras(bool ambient=false) {
+  const auto &v=extraView;
+  if (v.a<.004f) return;
+  if (extraFace==2 && fc_hour>=0) {
+    auto hand=[&](float a,float length,float width,uint32_t color) {
+      const float sx=sinf(a), sy=-cosf(a), x=halo_view_x(v,CX), y=halo_view_y(v,211);
+      // Rasterise the hand as a capsule in the current DMA band.
+      const float r=width*.5f*v.s, len=length*v.s;
+      const float x2=x+sx*len,y2=y+sy*len;
+      if (!halo_hits(fminf(x,x2)-r,fminf(y,y2)-r,fmaxf(x,x2)+r,fmaxf(y,y2)+r)) return;
+      const int y0=max(hb.y,(int)floorf(fminf(y,y2)-r)),y1=min(hb.y+hb.rows-1,(int)ceilf(fmaxf(y,y2)+r));
+      const int x0=max(hb.x0,(int)floorf(fminf(x,x2)-r)),x1=min(hb.x1,(int)ceilf(fmaxf(x,x2)+r));
+      const uint16_t c=halo_565(halo_dim(color,int(256*v.a)));
+      for (int j=y0;j<=y1;j++) {
+        int begin=x1+1,end=x0-1;
+        for (int i=x0;i<=x1;i++) {
+          const float u=i-x,w=j-y,t=constrain(u*sx+w*sy,0.f,len);
+          if ((u-t*sx)*(u-t*sx)+(w-t*sy)*(w-t*sy)<=r*r) { begin=min(begin,i); end=i; }
+        }
+        if (end>=begin) halo_span(halo_row(j),begin,end,c);
+      }
+    };
+    hand((fc_hour%12+fc_min/60.f)*HALO_PI/6,63,ambient ? 10 : 15,ambient ? 0xABA9A6 : TEXT);
+    hand(fc_min*HALO_PI/30,90,ambient ? 6 : 10,ambient ? 0x729688 : tint());
+    if (!ambient) hand(faceSeconds*HALO_PI/30,110,3,0xFF896C);
+    halo_circle(halo_view_x(v,CX),halo_view_y(v,211),(ambient ? 5 : 8)*v.s,ambient ? 0x729688 : 0xFF896C,v.a);
+  } else if (extraFace==3) {
+    if (!ambient && minuteDust.draw()) return;
+    for (int j=0;j<5;j++) {
+      const float y=halo_view_y(v,216+(j-2)*24);
+      if (y+25<hb.y || y-25>hb.y+hb.rows) continue;
+      for (int i=0;i<5;i++) for (int k=0;k<3;k++) {
+        const float x=halo_view_x(v,CX+(i-2)*80+(k-1)*21);
+        const auto lit=dotDigits[i] & (1u<<(14-j*3-k));
+        if (ambient) {
+          if (lit) halo_circle(x,y,6.5f*v.s,i>2?0x729688:0xABA9A6,v.a);
+          continue;
+        }
+        const int phase=(j*31+i*17+k*5)%9;
+        const float amp=faceSeconds<2 && lit ? sinf(phase+facePulse*.4f)*.9f : 0;
+        halo_circle(x,y,(lit?8.7f+amp:3.4f)*v.s,lit ? (i>2?tint():TEXT) : 0x303636,v.a);
+      }
+    }
+  }
+}
 static void face_draw() {
-  halo_roll_draw(r_date), halo_roll_draw(r_time);
-  halo_item_draw(fc_pill), halo_item_draw(fc_icon_out), halo_item_draw(fc_icon_in);
-  halo_roll_draw(r_temp);
+  homeLayer.draw();
+  if (extraFace==1) {
+    if (fc_hour>=0) halo_roll_draw(r_date);
+    halo_roll_draw(r_time);
+  }
+  draw_extras();
 }

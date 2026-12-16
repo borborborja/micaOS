@@ -1,0 +1,619 @@
+import Combine
+import EventKit
+import AVFoundation
+import Foundation
+
+struct Note:Identifiable,Codable,Equatable {
+    let id:UUID
+    var title:String
+    var date:Date
+    let file:String
+    var marks:String
+    var transcript="",summary="",tags=""
+    var reference:String { "["+String(id.uuidString.prefix(7))+"]" }
+}
+struct Library:Codable {
+    var notes:[Note]=[]
+    var profile=Profile()
+    var turns:[Turn]=[]
+    var contextStart=0
+    var memory="",shopping="",diary=""
+    var reminders:String?, eventDraft:String?
+    var shareMemory=false
+    var name="Mica"
+}
+@MainActor final class Pocket:NSObject,ObservableObject,@preconcurrency AVAudioPlayerDelegate,@preconcurrency AVAudioRecorderDelegate {
+    let watch=WatchLink()
+    private let input=LocalSpeech(), speaker=VoiceOutput()
+    private var live:LiveInput?
+    private var watchInput=false
+    private var player:AVAudioPlayer?
+    private var recorder:AVAudioRecorder?
+    private var meters:Task<Void,Never>?
+    private var starting:UUID?
+    enum Capture {case note,question}
+    @Published private(set) var capture:Capture?
+    @Published private(set) var elapsed=0
+    @Published private(set) var bookmarks:[Int]=[]
+    @Published private(set) var playingReply=false
+    private var calendar:EKEventStore?
+    private var cancellable:AnyCancellable?
+    private var work:Task<Void,Never>?
+    private var reading:Task<Void,Never>?
+    private var persist:Task<Void,Never>?
+    private var token=UUID()
+    private var resolve:CheckedContinuation<String,Never>?
+    private var approvalTimeout:Task<Void,Never>?
+    private var requested:LocalAction?
+    private var agenda:(Date,String)?
+    @Published var review:NoteReview?
+    @Published var prompt:LocalAction?
+    private var loaded=false
+    let root:URL
+    @Published var library=Library() {didSet { if loaded { scheduleSave() } }}
+    @Published var busy=false
+    @Published var speaking=false
+    @Published var loadingNotes=false
+    @Published var status=""
+    @Published var noteStatus=""
+    @Published var message=""
+    @Published var localResult=""
+    @Published var playing:UUID?
+    @Published var selected:UUID?
+    @Published var tab=0
+    @Published var pending=Profile()
+    @Published var draftKey=""
+    @Published var search=""
+    @Published var error=""
+    private var profile:Profile {library.profile}
+    var visibleNotes:[Note] {
+        let q=search.trim
+        return library.notes.filter { q.isEmpty || [$0.title,$0.transcript,$0.summary,$0.tags].contains { $0.localizedCaseInsensitiveContains(q) } }
+    }
+    init(directory:URL?=nil) {
+        root=directory ?? FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("cat.micaos.pocket",isDirectory:true)
+        super.init()
+        do {
+            try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
+            var privateFolder=root
+            var attributes=URLResourceValues()
+            attributes.isExcludedFromBackup=true
+            try? privateFolder.setResourceValues(attributes)
+            let data=root.appendingPathComponent("library.json")
+            if FileManager.default.fileExists(atPath:data.path) {
+                library=try JSONDecoder().decode(Library.self,from:Data(contentsOf:data))
+                guard library.notes.allSatisfy({ $0.file==$0.id.uuidString+".wav" || $0.file==$0.id.uuidString+".ogg" })
+                else { library.notes=[];throw PocketError("El catàleg no és vàlid.") }
+                pending=library.profile
+            }
+            loaded=true
+            recoverCaptures()
+            for file in try FileManager.default.contentsOfDirectory(at:root,includingPropertiesForKeys:nil)
+                where file.pathExtension=="part" || file.lastPathComponent.hasPrefix("preview-") { try? FileManager.default.removeItem(at:file) }
+        } catch { self.error="No s’ha pogut obrir la biblioteca. "+error.localizedDescription }
+        watch.directory=root
+        watch.decision={ [weak self] value in self?.decide(value,fromWatch:true) }
+        cancellable=watch.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        watch.startInput={ [weak self] language in
+            guard let self,self.capture==nil,self.profile.wrist==true else {return}
+            self.cancel(send:false)
+            self.watchInput=true
+            self.live=LiveInput(language) { [weak self] text in self?.watch.preview(text) }
+        }
+        watch.incoming={ [weak self] block in self?.live?.push(block) }
+        watch.voice={ [weak self] audio,language in
+            guard let self else {return}
+            guard self.watchInput,self.profile.wrist==true else {
+                let reason=self.profile.wrist != true ? "Activa la veu a l’app" : self.capture==nil ? "Torn cancel·lat" : "Gravació en curs"
+                self.watch.enqueue("A"+reason);self.watch.enqueue("D")
+                self.status=reason
+                return
+            }
+            let stream=self.live
+            self.live=nil;self.watchInput=false
+            self.answer(nil,pcm:audio,language:language,stream:stream)
+        }
+        watch.stop={ [weak self] in
+            guard let self else {return}
+            if self.speaking || self.watchInput {self.cancel(send:false)}
+        }
+        watch.acceptedNote={ [weak self] item,stream,stamp in
+            guard let self, self.loaded else { throw PocketError("Biblioteca no disponible.") }
+            let id=UUID(),file=id.uuidString+"."+stream.ext,url=self.root.appendingPathComponent(file)
+            try stream.finish(stamp,destination:url)
+            let note=Note(id:id,title:"R\(item.id) · "+RemoteNote.kinds[item.kind],date:item.date ?? Date(),file:file,
+                          marks:String(decoding:stream.markers,as:UTF8.self))
+            self.insert(note)
+        }
+    }
+    @discardableResult func save() -> Bool {
+        guard loaded else {return false}
+        persist?.cancel();persist=nil
+        do {
+            let url=root.appendingPathComponent("library.json")
+            let data=try JSONEncoder().encode(library)
+            #if os(iOS)
+            try data.write(to:url,options:[.atomic,.completeFileProtection])
+            #else
+            try data.write(to:url,options:.atomic)
+            #endif
+            try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:url.path)
+            return true
+        } catch { self.error="No s’han pogut desar els canvis.";return false }
+    }
+    private func scheduleSave() {
+        persist?.cancel()
+        persist=Task { [weak self] in
+            try? await Task.sleep(nanoseconds:350_000_000)
+            if !Task.isCancelled { self?.save() }
+        }
+    }
+    func configure(remove:Bool=false) {
+        do {
+            try pending.validate()
+            guard loaded else {throw PocketError("No s’ha obert la biblioteca.")}
+            if pending.provider.network && (remove || !draftKey.isEmpty) {
+                try Secret.store(remove ? "" : draftKey.trim,pending.identity)
+            }
+            if profile.wrist != pending.wrist || remove {cancel()}
+            if profile.identity != pending.identity {
+                cancel()
+                if profile.provider.network { try Secret.store("",profile.identity) }
+                library.contextStart=library.turns.count
+                library.shareMemory=false
+            }
+            library.profile=pending
+            draftKey=""
+            save()
+            status=remove ? "Clau suprimida." : "Ajustos desats."
+        } catch { self.error=error.localizedDescription }
+    }
+    func syncAgenda() {
+        guard watch.connected else {return}
+        Task {
+            let store=EKEventStore()
+            do {
+                guard try await store.requestFullAccessToEvents() else { throw PocketError("Permet l’accés al calendari als ajustos del sistema.") }
+                calendar=store
+                let now=Date(),end=Calendar.current.date(byAdding:.day,value:1,to:Calendar.current.startOfDay(for:now)) ?? now.addingTimeInterval(86400)
+                let events=store.events(matching:store.predicateForEvents(withStart:now,end:end,calendars:nil))
+                    .filter { $0.status != .canceled && $0.endDate>now }.sorted { $0.startDate<$1.startDate }.prefix(10)
+                guard watch.connected else {throw PocketError("Torna a connectar la Mica.")}
+                agenda=(now,events.map { $0.startDate.formatted(date:.omitted,time:.shortened)+" "+($0.title ?? "") }.joined(separator:", "))
+                watch.calendar(events.map { ($0.startDate,$0.title ?? "",$0.location ?? "") })
+                status="S’han posat a la cua \(events.count) actes d’avui."
+            } catch { self.error=error.localizedDescription }
+        }
+    }
+    func addEvent(_ title:String,at date:Date) {
+        guard !title.trim.isEmpty else {return}
+        Task {
+            let store=EKEventStore()
+            do {
+                guard try await store.requestWriteOnlyAccessToEvents(),let dest=store.defaultCalendarForNewEvents
+                else { throw PocketError("Permet escriure al calendari als ajustos del sistema.") }
+                let event=EKEvent(eventStore:store)
+                event.title=title.trim;event.calendar=dest
+                event.startDate=date;event.endDate=date.addingTimeInterval(1800)
+                event.addAlarm(EKAlarm(relativeOffset:-600))
+                try store.save(event,span:.thisEvent,commit:true)
+                if library.eventDraft==title {library.eventDraft=nil}
+                status="Cita desada al calendari."
+            } catch { self.error=error.localizedDescription }
+        }
+    }
+    func decide(_ value:String,fromWatch:Bool) {
+        guard let action=requested,fromWatch==speaking,value==action.id+"+" || value==action.id+"-" || value==action.id+"!" else {return}
+        finishApproval(String(value.suffix(1)))
+    }
+    private func finishApproval(_ accept:String) {
+        approvalTimeout?.cancel();approvalTimeout=nil
+        let done=resolve
+        resolve=nil;prompt=nil;requested=nil
+        done?.resume(returning:accept)
+    }
+    private func confirm(_ action:LocalAction) async -> String {
+        guard !Task.isCancelled else {return "-"}
+        return await withCheckedContinuation { wait in
+            requested=action;resolve=wait
+            if speaking {
+                watch.enqueue(action.wire)
+                status="Confirma l’acció al rellotge."
+            } else {
+                prompt=action;status="Confirma l’acció."
+            }
+            approvalTimeout=Task { [weak self] in
+                try? await Task.sleep(nanoseconds:48_000_000_000)
+                if !Task.isCancelled && self?.requested?.id==action.id {self?.finishApproval("-")}
+            }
+        }
+    }
+    private func local(_ action:LocalAction,_ lang:String) async throws -> String {
+        func say(_ code:String)->String {LocalAction.say(code,lang)}
+        if !action.writes {
+            let text:String
+            switch action.kind {
+            case "s":text=library.shopping
+            case "r":text=library.reminders ?? ""
+            case "a":
+                guard let agenda,Calendar.current.isDateInToday(agenda.0) else {return say("a")}
+                text=agenda.1
+            default:return say(action.kind)
+            }
+            return text.trim.isEmpty ? say("n") : String(text.prefix(900))
+        }
+        if action.kind=="T" && !speaking {return say("w")}
+        if action.kind=="B" && !speaking {return say("u")}
+        guard loaded || action.kind=="T" || action.kind=="B" else {return say("!")}
+        let outcome=await confirm(action)
+        guard outcome=="+" else {return say(outcome=="!" && action.kind=="B" ? "f":outcome)}
+        try Task.checkCancellation()
+        func adding(_ line:String,to list:String) -> String {list.trim.isEmpty ? line : list.trim+"\n"+line}
+        let before=library
+        switch action.kind {
+        case "S": library.shopping=adding(action.value,to:library.shopping)
+        case "R": library.reminders=adding(action.value,to:library.reminders ?? "")
+        case "M":
+            library.shareMemory=false
+            library.memory=adding(action.value,to:library.memory)
+        case "D":
+            let now=Date().formatted(date:.abbreviated,time:.shortened)
+            library.diary=adding(now+" · "+action.value,to:library.diary)
+        case "T","B":return say(action.kind)
+        case "E":library.eventDraft=action.value;tab=3
+        default:return say("!")
+        }
+        guard library.memory.count<=8000,library.shopping.count<=16000,
+              (library.reminders?.count ?? 0)<=16000,library.diary.count<=200000,save()
+        else {library=before;return say("!")}
+        return say(action.kind)
+    }
+    func cancel(send:Bool=true) {
+        live?.cancel();live=nil;watchInput=false
+        token=UUID()
+        work?.cancel();work=nil
+        finishApproval("-")
+        reading?.cancel();reading=nil
+        speaker.stop();input.cancel()
+        if playingReply {stopPlayback()}
+        if send && speaking { watch.enqueue("D") }
+        busy=false;speaking=false;loadingNotes=false;status=""
+    }
+    func answer(_ text:String?,pcm:[Int16]?=nil,language:String?=nil,here:Bool=false,stream:LiveInput?=nil) {
+        guard capture==nil else {
+            if pcm != nil && !here { watch.enqueue("AGravació en curs");watch.enqueue("D") }
+            return
+        }
+        guard let question=text?.trim.isEmpty==false ? text : pcm==nil ? nil : "" else {return}
+        cancel()
+        stopPlayback()
+        localResult=""
+        let id=token, locale=language ?? profile.language
+        let config=profile
+        busy=true;speaking=pcm != nil && !here
+        status=pcm != nil ? "Transcrivint al dispositiu…" : "Pensant…"
+        work=Task { [weak self] in
+            guard let self else {return}
+            defer {
+                if token==id {
+                    if speaking {watch.enqueue("D")}
+                    busy=false;speaking=false
+                }
+            }
+            do {
+                var query=question
+                if let pcm {
+                    if let final=await stream?.finish() {query=final}
+                    else {
+                        try Task.checkCancellation()
+                        query=try await input.recognize(Sound.pcm(pcm),language:locale)
+                    }
+                }
+                try Task.checkCancellation()
+                let history=Array(library.turns.dropFirst(max(0,library.contextStart)))
+                let memory=library.shareMemory ? library.memory : ""
+                let action=LocalAction.parse(query)
+                if action==nil {library.turns.append(Turn(role:"user",content:query))}
+                message=""
+                if speaking {watch.enqueue("A"+query)}
+                let reply:String
+                if let action {
+                    reply=try await local(action,locale)
+                } else {
+                    guard config.provider != .none else {
+                        status="Transcripció local. Tria un assistent a Ajustos per rebre respostes."
+                        return
+                    }
+                    status="Pensant…"
+                    reply=try await Assistant.ask(query,profile:config,history:history,memory:memory,language:locale)
+                }
+                try Task.checkCancellation()
+                guard token==id else {return}
+                if let action {
+                    // Retain a receipt, never the contents of a private list, in chat.
+                    library.turns.append(Turn(role:"assistant",content:action.writes ? reply : "Consulta local",localOnly:true))
+                    if !action.writes {localResult=reply}
+                } else {library.turns.append(Turn(role:"assistant",content:reply))}
+                if library.turns.count>120 {
+                    let amount=library.turns.count-120
+                    library.contextStart=max(0,library.contextStart-amount)
+                    library.turns.removeFirst(amount)
+                }
+                if speaking {
+                    watch.reply(reply)
+                    if config.speech {
+                        status="Enviant la veu…"
+                        let audio=try await speaker.make(reply,language:locale)
+                        try Task.checkCancellation()
+                        try await watch.sendAudio(audio,text:reply)
+                    }
+                } else if here && config.speech {
+                    status="Preparant la veu…"
+                    let samples=try await speaker.make(reply,language:locale)
+                    try Task.checkCancellation()
+                    let output=try AVAudioPlayer(data:Sound.localAudio(samples))
+                    player=output;output.delegate=self
+                    guard output.play() else {throw PocketError("No s’ha pogut reproduir la veu.")}
+                    playingReply=true
+                }
+                status=""
+            } catch is CancellationError {} catch {
+                if token==id {
+                    status=error.localizedDescription
+                    if speaking {watch.enqueue("A"+status)}
+                }
+            }
+        }
+    }
+    func prepareReview(_ notes:[Note],_ question:String,summary:Bool=false) {
+        do {review=try NoteReview(notes,question:question,profile:profile,summary:summary)}
+        catch {self.error=error.localizedDescription}
+    }
+    func performReview(_ request:NoteReview) {
+        guard capture==nil,profile==request.provider,
+              request.selections.allSatisfy({self.library.notes.contains($0)}) else {
+            error="Els ajustos o la nota han canviat. Revisa la consulta."
+            return
+        }
+        cancel();stopPlayback()
+        let id=token,config=profile
+        busy=true
+        if !request.summary {tab=1}
+        work=Task { [weak self] in
+            guard let self else {return}
+            defer {if token==id {busy=false;status=""}}
+            var progress=0
+            do {
+                let result=try await request.run { query in
+                    progress+=1
+                    self.status="Analitzant · \(progress) de \(request.calls)"
+                    return try await Assistant.ask(query,profile:config,history:[],memory:"",language:config.language)
+                }
+                try Task.checkCancellation()
+                guard token==id else {return}
+                guard request.selections.allSatisfy({self.library.notes.contains($0)}) else {
+                    throw PocketError("El text ha canviat durant la consulta. Torna-hi.")
+                }
+                if request.summary,let i=library.notes.firstIndex(where:{$0.id==request.selections[0].id}) {
+                    library.notes[i].summary=result
+                } else {
+                    library.turns.append(Turn(role:"user",content:request.question,localOnly:true))
+                    let intro=request.partial ? "Resposta sobre fragments seleccionats\n\n" : ""
+                    library.turns.append(Turn(role:"assistant",content:intro+result,localOnly:true,sources:request.selections.map(\.id)))
+                }
+                save()
+            } catch is CancellationError {} catch {
+                if token==id {self.error=error.localizedDescription}
+            }
+        }
+    }
+    func importFile(_ file:URL) {
+        let access=file.startAccessingSecurityScopedResource()
+        defer { if access {file.stopAccessingSecurityScopedResource()} }
+        do {
+            let ext=file.pathExtension.lowercased()
+            let size=try file.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? -1
+            guard loaded,["ogg","wav"].contains(ext),size>0,size<=(ext=="ogg" ? 18000000 : 425000000)
+            else {throw PocketError("Tria una nota WAV o Ogg de la Mica.")}
+            let id=UUID(),name=id.uuidString+"."+ext
+            let dest=root.appendingPathComponent(name)
+            try FileManager.default.copyItem(at:file,to:dest)
+            try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:dest.path)
+            insert(Note(id:id,title:file.deletingPathExtension().lastPathComponent,date:Date(),file:name,marks:""))
+        } catch { self.error=error.localizedDescription }
+    }
+    private func insert(_ note:Note) {
+        library.notes.insert(note,at:0)
+        selected=note.id
+        save()
+    }
+    func url(_ note:Note)->URL { root.appendingPathComponent(note.file) }
+    func preview(_ note:Note)->URL { root.appendingPathComponent("preview-"+note.id.uuidString+".wav") }
+    func remove(_ note:Note) {
+        cancel();stopPlayback()
+        do {
+            let file=url(note)
+            if FileManager.default.fileExists(atPath:file.path) { try FileManager.default.removeItem(at:file) }
+            try? FileManager.default.removeItem(at:preview(note))
+            library.notes.removeAll { $0.id==note.id }
+            selected=nil
+            save()
+        } catch { self.error=error.localizedDescription }
+    }
+    func stopPlayback() {
+        player?.stop()
+        player=nil
+        playing=nil;playingReply=false
+    }
+    func audioPlayerDidFinishPlaying(_ player:AVAudioPlayer,successfully flag:Bool) {
+        if self.player===player {stopPlayback()}
+    }
+    func seek(_ mark:Int) { player?.currentTime=TimeInterval(mark)/1000 }
+    func audio(_ note:Note,transcribe:Bool=false) {
+        guard capture==nil else {return}
+        if playing==note.id && !transcribe {stopPlayback();return}
+        stopPlayback();cancel()
+        let id=token
+        loadingNotes=true;noteStatus="Preparant l’àudio…"
+        reading=Task {
+            defer {if token==id {loadingNotes=false;noteStatus=""}}
+            do {
+                var file=url(note)
+                if file.pathExtension=="ogg" {
+                    let target=preview(note)
+                    let source=file
+                    let decode=Task.detached(priority:.userInitiated) { try Sound.unpack(source,to:target) }
+                    try await withTaskCancellationHandler(operation:{ try await decode.value },onCancel:{ decode.cancel() })
+                    file=target
+                }
+                try Task.checkCancellation()
+                if transcribe {
+                    noteStatus="Dictat local…"
+                    let value=try await input.transcribe(file,language:profile.language) { progress in
+                        self.noteStatus="Dictat local · \(progress)%"
+                    }
+                    try Task.checkCancellation()
+                    if let i=library.notes.firstIndex(where:{$0.id==note.id}) {library.notes[i].transcript=value;library.notes[i].summary=""}
+                } else {
+                    let next=try AVAudioPlayer(contentsOf:file)
+                    player=next
+                    next.delegate=self
+                    guard next.play() else { throw PocketError("No es pot reproduir la nota.") }
+                    playing=note.id
+                }
+            } catch is CancellationError {} catch {
+                if token==id {self.error=error.localizedDescription}
+            }
+        }
+    }
+}
+
+extension Pocket {
+    private func adoptCapture(_ file:URL,recovered:Bool=false) throws {
+        let prefix="take-"
+        guard file.lastPathComponent.hasPrefix(prefix),
+              let id=UUID(uuidString:String(file.deletingPathExtension().lastPathComponent.dropFirst(prefix.count)))
+        else {throw PocketError("El nom de la nota és incorrecte.")}
+        let dest=root.appendingPathComponent(id.uuidString+".wav")
+        let markerURL=file.appendingPathExtension("marks")
+        if recovered {try Sound.repairTake(file)}
+        let date=(try? file.resourceValues(forKeys:[.creationDateKey]))?.creationDate ?? Date()
+        let title=(recovered ? "Nota recuperada · ":"Nota · ")+date.formatted(date:.abbreviated,time:.shortened)
+        let flags=(try? String(contentsOf:markerURL,encoding:.utf8)) ?? ""
+        try FileManager.default.moveItem(at:file,to:dest)
+        let note=Note(id:id,title:title,date:date,file:dest.lastPathComponent,marks:flags)
+        library.notes.insert(note,at:0)
+        if save(){
+            try? FileManager.default.removeItem(at:markerURL)
+            if !recovered {tab=2;selected=note.id}
+        }else{
+            library.notes.removeAll{$0.id==id}
+            try? FileManager.default.moveItem(at:dest,to:file)
+            throw PocketError("La nota està pendent de recuperar quan hi hagi prou espai.")
+        }
+    }
+    private func recoverCaptures() {
+        let fs=FileManager.default
+        for file in (try? fs.contentsOfDirectory(at:root,includingPropertiesForKeys:nil)) ?? [] {
+            if file.lastPathComponent.hasPrefix("question-"),file.pathExtension=="wav" {try? fs.removeItem(at:file)}
+            if file.lastPathComponent.hasPrefix("take-"),file.pathExtension=="wav" {
+                do {try adoptCapture(file,recovered:true)}
+                catch {self.error=error.localizedDescription}
+            }
+        }
+    }
+    func startCapture(_ source:Capture) {
+        guard loaded,capture==nil,starting==nil else {return}
+        let request=UUID()
+        starting=request
+        cancel();stopPlayback()
+        Task {
+            defer { if starting==request {starting=nil} }
+            let allowed=await AVCaptureDevice.requestAccess(for:.audio)
+            guard starting==request else {return}
+            guard allowed else {error="Permet l’ús del micròfon als ajustos del sistema.";return}
+            let file=root.appendingPathComponent((source == .note ? "take-" : "question-")+request.uuidString+".wav")
+            do {
+                try Sound.activateMicrophone()
+                let mic=try AVAudioRecorder(url:file,settings:Sound.captureSettings)
+                mic.delegate=self
+                guard mic.prepareToRecord() else {throw PocketError("No s’ha pogut preparar la gravació.")}
+                try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:file.path)
+                #if os(iOS)
+                try FileManager.default.setAttributes([.protectionKey:FileProtectionType.completeUnlessOpen],ofItemAtPath:file.path)
+                #endif
+                guard mic.record(forDuration:source == .note ? 7200:24) else {throw PocketError("El micròfon no està disponible.")}
+                recorder=mic;capture=source;elapsed=0;bookmarks=[]
+                meters=Task { [weak self,weak mic] in
+                    while !Task.isCancelled {
+                        try? await Task.sleep(nanoseconds:240_000_000)
+                        guard !Task.isCancelled,let self,let mic,recorder===mic else {return}
+                        let next=Int(mic.currentTime)
+                        if elapsed != next {elapsed=next}
+                    }
+                }
+            } catch {
+                Sound.deactivateMicrophone()
+                try? FileManager.default.removeItem(at:file)
+                self.error=error.localizedDescription
+            }
+        }
+    }
+    func markCapture() {
+        guard let mic=recorder,capture == .note,bookmarks.count<256 else {return}
+        let milliseconds=Int(mic.currentTime*1000)
+        guard milliseconds>0 else {return}
+        let values=bookmarks+[milliseconds]
+        do {
+            try Data(values.map(String.init).joined(separator:"\n").utf8)
+                .write(to:mic.url.appendingPathExtension("marks"),options:.atomic)
+            bookmarks=values
+        } catch {self.error="No s’ha pogut desar la marca."}
+    }
+    func stopCapture(discard:Bool=false) {
+        starting=nil
+        guard let mic=recorder,let previous=capture else {return}
+        meters?.cancel();meters=nil
+        mic.delegate=nil
+        if mic.isRecording {mic.stop()}
+        recorder=nil;capture=nil
+        Sound.deactivateMicrophone()
+        let file=mic.url
+        do {
+            if discard {
+                try? FileManager.default.removeItem(at:file.appendingPathExtension("marks"))
+                try FileManager.default.removeItem(at:file)
+            } else if previous == .note {
+                guard let length=try? file.resourceValues(forKeys:[.fileSizeKey]).fileSize,length>3244 else {
+                    try? FileManager.default.removeItem(at:file)
+                    try? FileManager.default.removeItem(at:file.appendingPathExtension("marks"))
+                    throw PocketError("La nota és massa curta.")
+                }
+                try adoptCapture(file)
+            } else {
+                defer {try? FileManager.default.removeItem(at:file)}
+                let samples=try Sound.question(file)
+                tab=1
+                answer(nil,pcm:samples,here:true)
+            }
+        } catch {self.error=error.localizedDescription}
+    }
+    func audioRecorderDidFinishRecording(_ recorder:AVAudioRecorder,successfully flag:Bool) {
+        guard recorder===self.recorder else {return}
+        // Never send an interrupted or timed-out question automatically.
+        let interrupted=capture == .question
+        stopCapture(discard:interrupted)
+        if interrupted {status="Torn exhaurit. No s’ha enviat cap pregunta."}
+        else if !flag {status="Gravació interrompuda. Comprova l’última nota."}
+    }
+    func audioRecorderEncodeErrorDidOccur(_ recorder:AVAudioRecorder,error:Error?) {
+        guard recorder===self.recorder else {return}
+        stopCapture(discard:capture == .question)
+        self.error="Gravació interrompuda. Revisa l’espai lliure i el micròfon."
+    }
+    func background() {
+        if capture == .question {stopCapture(discard:true)}
+        starting=nil
+        save()
+    }
+}

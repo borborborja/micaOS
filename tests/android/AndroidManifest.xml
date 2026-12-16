@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cat.micaos.pocket.test">
+  <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
+  <application android:allowBackup="false" android:label="Mica · Tests"/>
+  <instrumentation android:name="cat.micaos.pocket.Check" android:targetPackage="cat.micaos.pocket"/>
+</manifest>

@@ -1,0 +1,29 @@
+# Proves Xtensa amb QEMU
+
+El conjunt utilitza el [QEMU d’Espressif](https://github.com/espressif/qemu) per a ESP32-S3. Llegeix la [guia de la màquina](https://github.com/espressif/esp-toolchain-docs/blob/main/qemu/esp32s3/README.md). La versió de referència és `esp-develop-9.2.2-20260417`, commit `40edccac415693c5130f91c01d84176ae6008566`.
+
+La configuració original d’aquesta versió limita la flaix emulada a 16 MiB. El pedaç `tests/qemu/esp32s3-32m.patch` modifica només l’emulador de prova. Incorpora el model `is25lp256`, corregeix la selecció de la PSRAM durant les operacions de la ROM, ajusta els cicles buits de lectura QIO i permet compilar sense slirp. Es distribueix amb els termes de la font corresponent de QEMU. Cap d’aquests canvis forma part del firmware instal·lable.
+
+## Reprodueix les proves
+
+En un Ubuntu de desenvolupament calen les dependències de [compilació de micaOS](../../docs/desenvolupament.md) i les d’aquesta compilació de QEMU.
+
+```sh
+sudo apt-get install build-essential python3-venv ninja-build pkg-config libgcrypt20-dev libfdt-dev libpixman-1-dev libglib2.0-dev zlib1g-dev
+tools/build_installer.sh
+MICA_QEMU_EXISTING_BUILD=1 tools/check_qemu.sh
+```
+
+`tools/check_qemu.sh` clona la revisió a `build/qemu/source`, comprova el commit, aplica el pedaç i construeix `qemu-system-xtensa` a `build/qemu/out`. El mode de reutilització compara l’aplicació amb la de `build/installer` i reutilitza la seva clau pública. També es pot executar `tools/check_qemu.sh` sense variable per generar un firmware nou. Es pot especificar una còpia pròpia de l’emulador modificat amb `MICA_QEMU_BIN`.
+
+Les proves fan servir imatges temporals de 32 MiB i QMP. No obren el port USB. L’emulador arrenca amb `-machine esp32s3 -m 8M -nographic -global driver=ssi_psram,property=is_octal,value=on`. El programari s’executa a les CPU emulades. Els temps observats a l’emulador no mesuren el rendiment de la placa.
+
+| Prova | Què s’executa | Què es verifica |
+|---|---|---|
+| `smoke.py` | Carregador, particions i firmware sense modificacions | Arrencada SPI, OPI de 8 MiB, NVS, inicialització de LittleFS per sobre de 16 MiB, segon muntatge sense canvis i conservació d’un volum desconegut. L’arrencada arriba a la inicialització de la pantalla. |
+| `scenario.py` | Una segona compilació en una carpeta temporal amb dispositius simulats a `hardware.cpp` | Renderització de fotogrames, nota amb marca, còdec Opus, desplaçament i lectura, tall durant una altra gravació, recuperació, preferències, PIN i avís persistent quan torna l’hora. |
+| `rollback.py` | Carregador original, API OTA d’ESP-IDF, aplicació de prova i, en el cas del tall, candidata sense modificar a `app1` | Validació després d’arrencar, retorn explícit quan falla el tàctil i retorn automàtic del carregador després d’interrompre l’arrencada abans de confirmar la candidata. |
+
+Els registres queden a `build/qemu/smoke.log`, `scenario.log` i `rollback.log`. Un primer muntatge de LittleFS sense cap volum pot mostrar un error abans de la inicialització. El cas de disc desconegut comprova que no es formati si hi ha informació a conservar.
+
+Les simulacions no cobreixen el bus i el panell reals, la RF, la captura i l’altaveu físics ni la bateria. Aquestes proves es fan sobre una 1.75C seguint el [protocol de validació](../../docs/release-checks.md).

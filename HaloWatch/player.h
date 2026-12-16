@@ -441,6 +441,8 @@ static int pl_codec_volume(int vol) {
 
 static void pl_volume_set(int v) {
   pl_vol = constrain(v, 0, 10);
+  ui.volume=pl_vol*10;
+  Mica::change(ui);
   halo_audio_volume(pl_codec_volume(pl_vol));
   pl_vol_from = pl_vol_lvl, pl_vol_t = 0;
   pl_vol_show.target = 1, pl_vol_hide_in = 2.5f;
@@ -703,7 +705,7 @@ static void pl_fade_col(int x, float k, int y0, int y1) {  // the marquee's soft
 static void pl_texts(float alpha) {
   const HaloView &v = pl_v;
   if (!mu_n) {
-    halo_text(t_title, tr({"No music", "Sin música", "Sense música"}), halo_view_x(v, CX),
+    halo_text(t_title, tr({"No music", "Sin música", "Sense música", "Nessuna musica"}), halo_view_x(v, CX),
               halo_view_y(v, PL_TITLE_Y) - pl_mid_t * v.s,
               halo_dim(PL_ON_SURFACE, (int)(alpha * 256)), 1, 1, v.s, 0, 0);
     halo_text(t24, "tools/halo_music.py --flash", halo_view_x(v, CX), halo_view_y(v, PL_ARTIST_Y) - pl_mid_a * v.s,

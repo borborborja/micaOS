@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>micaOS · Pont de veu</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#131e20;--soft:#51605e;--accent:#116b60;--line:#d6dcd6;--mint:#90ebd1;--bg:#f4f6f1;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+body{margin:0 auto;width:min(1080px,91vw)}
+header,.brand,.controls{display:flex;align-items:center;gap:12px}
+header{height:92px;border-bottom:1px solid var(--line);justify-content:space-between}
+.brand{font-size:30px;font-weight:780;letter-spacing:-1.6px;gap:6px}
+.brand b{font-weight:440}
+.brand svg{color:#176156}
+.eyebrow,code,small{font:500 13px/1.55 ui-monospace,"SF Mono",Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.eyebrow{color:var(--accent)}
+main{display:grid;grid-template-columns:0.92fr 1.08fr;align-items:start;gap:7%;margin:62px 0}
+h1{font-size:clamp(54px,7vw,87px);letter-spacing:-.07em;line-height:.98;font-weight:620;margin:26px 0}
+h1 span{color:var(--accent)}
+p{color:var(--soft);margin:12px 0 18px;font-size:15px;overflow-wrap:anywhere}
+.lead{font-size:19px;max-width:39ch}
+.sheet{padding:clamp(19px,3vw,34px);background:white;border:1px solid var(--line);border-radius:29px;min-width:0}
+.sheet>label,form label{display:block;font-size:14px;font-weight:600;margin-bottom:15px;min-width:0}
+textarea,input,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:14px;min-height:48px}
+textarea,input,select{width:100%;margin-top:5px;padding:8px 11px;font-size:16px;font-weight:425;min-width:0}
+textarea{resize:vertical;min-height:110px}
+input[type="checkbox"]{width:20px;min-height:20px;vertical-align:middle;accent-color:var(--accent)}
+#bookStatus{font-weight:550}
+button{border-radius:26px;padding:10px 19px;font-weight:600;cursor:pointer}
+audio{width:100%;margin-top:8px}#checkModel{margin-bottom:8px}#ollama{padding:0 0 15px}#available{margin:0 0 12px}
+button.primary{color:white;background:var(--ink)}
+button.mint{background:var(--mint);border-color:var(--mint)}
+button:hover{box-shadow:0 0 0 3px #12675a2d}
+button:disabled{opacity:.55;cursor:default}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+.controls{flex-wrap:wrap}
+.quick{border:1px solid #cfe0d8;background:#e4f2e9;border-radius:22px;padding:19px;margin:20px 0 0}
+.quick b{display:flex;align-items:center;gap:10px;font-size:17px}
+.quick b:before{content:"";width:10px;height:10px;background:#81928a;border-radius:50%}
+.quick.on b:before{background:#15745e;box-shadow:0 0 0 4px #a1e9d8}
+.quick p{color:#254139;margin-bottom:0}
+#message{font-weight:560}
+#message:empty{display:none}
+#message.error{color:#972a1f}
+details{border-top:1px solid var(--line);padding:16px 0}
+summary{cursor:pointer;font-weight:600}
+.step{font-size:21px;letter-spacing:-.6px;margin:0 0 15px}
+footer{padding:20px 0 26px;color:var(--soft);border-top:1px solid var(--line)}
+@media(max-width:780px){main{grid-template-columns:minmax(0,1fr);gap:24px;margin:28px 0}header{height:74px}.brand{font-size:25px}header .eyebrow{font-size:11px}.lead{font-size:17px}h1{font-size:52px;margin:15px 0}.quick{margin-top:17px}.sheet{border-radius:23px}.controls button{width:100%}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand">
+<svg viewBox="0 0 52 50" width="46" height="46" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" aria-hidden="true">
+<path d="M25 14Q23 3 35 4Q34 12 25 14Z" fill="currentColor" stroke-width="2"/>
+<rect x="4" y="15" width="44" height="30" rx="14"/><path d="M18 26v4m16-4v4"/><path d="M23 34q3 4 6 0" stroke-width="2"/>
+</svg><span>mica<b>OS</b></span>
+</div>
+<span class="eyebrow">Veu &nbsp;/&nbsp; Control local</span>
+</header>
+<main>
+<section>
+<div class="eyebrow">01 &nbsp; / &nbsp; Ordinador i rellotge</div>
+<h1>El pont<br>de veu<span>.</span></h1>
+<p class="lead">Tria qui respon a la Mica. Mantén l’ordinador encès i el rellotge a la mateixa xarxa Wi-Fi.</p>
+<div class="quick" id="status" role="status"><b id="state">Connectant…</b><p id="detail"></p></div>
+<p id="message" role="alert"></p>
+<p>La Mica rep el certificat i l’accés al pont. La clau del proveïdor es queda a l’ordinador.</p>
+</section>
+<section class="sheet">
+<form id="settings" autocomplete="off">
+<h2 class="step">Configura l’assistent</h2>
+<label>Motor<select id="engine">
+<option value="agent">OpenClaw · agent amb veu local</option>
+<option value="talk">OpenClaw · Realtime Talk</option>
+<option value="commands">Ordres de veu · sense compte</option>
+<option value="local">Ollama · local</option>
+<option value="apple">Apple Intelligence · local</option>
+<option value="openclaw">OpenClaw · Chat Completions</option>
+<option value="openai">OpenAI</option><option value="anthropic">Anthropic</option>
+<option value="openrouter">OpenRouter</option><option value="compatible">Servidor compatible</option>
+</select></label>
+<p id="explain"></p>
+<div class="grid">
+<label>IP d’aquest ordinador<input id="host" required maxlength="15" inputmode="decimal" spellcheck="false"></label>
+<label>Port de veu<input id="port" type="number" value="8765" min="1024" max="65535" required></label>
+</div>
+<label id="urlRow"><span id="destination">Passarel·la</span><input id="url" spellcheck="false" maxlength="1024"></label>
+<label id="sessionRow">Sessió d’OpenClaw<input id="session" value="agent:main:mica" spellcheck="false"></label>
+<label id="modelRow">Model<input id="model" placeholder="Nom del model" maxlength="160" spellcheck="false"></label>
+<div id="ollama" hidden>
+<button type="button" class="mint" id="checkModel">Cerca models instal·lats</button>
+<select aria-label="Models d’Ollama a l’ordinador" id="available" hidden></select>
+<p id="selection" role="status"></p>
+<div id="obtain" hidden>
+<p>Ollama pot baixar Qwen3 4B Instruct des del registre oficial. Necessita uns 2,5 GB de disc i connexió a internet.</p>
+<button type="button" id="downloadQwen">Baixa Qwen · 2,5 GB</button>
+</div>
+<p id="downloadState" role="status"></p>
+</div>
+<label id="secretRow"><span id="credential">Token inicial d’OpenClaw</span><input id="secret" type="password" maxlength="4096" autocomplete="new-password"></label>
+<div id="voiceRows" hidden>
+<label id="speech">Veu del sistema<input id="voice" placeholder="Automàtica per idioma · - per a text"></label>
+<details open><summary>Dictat local amb Whisper</summary>
+<p id="tools"></p><p id="modelState"></p>
+<button type="button" class="mint" id="download">Baixa Whisper Base · 142 MiB</button>
+</details>
+<details id="probe" hidden><summary>Prova la veu i el dictat</summary>
+<p>Genera una frase de mostra i comprova com l’entén Whisper. La prova és local i no activa el micròfon ni cap temporitzador.</p>
+<label>Idioma de prova<select id="locale"><option value="ca">Català</option><option value="es">Castellà</option><option value="en">Anglès</option><option value="it">Italià</option></select></label>
+<button type="button" id="sample">Fes la prova</button>
+<p id="heard" role="status"></p><audio id="clip" controls hidden></audio>
+</details>
+</div>
+<div class="controls"><button id="start" type="submit" class="primary">Inicia el pont &nbsp; ↗</button></div>
+</form>
+<section id="active" hidden>
+<h2 class="step">02 &nbsp; / &nbsp; Enllaça la Mica</h2>
+<p>Amb la placa connectada per USB, obre l’instal·lador en Chrome o Edge, indica la Wi-Fi de 2,4 GHz i toca <strong>Enllaça el pont</strong>. El rellotge conservarà l’esfera i els ajustos.</p>
+<button id="pair" class="primary">Continua per USB &nbsp; ↗</button>
+<p>Si ja havies enllaçat aquest pont amb la mateixa configuració, obre l’assistent al rellotge i inicia una conversa.</p>
+<details id="extras"><summary>Enllaç manual</summary>
+<p>El JSON conté un accés privat. Importa’l a l’instal·lador USB i esborra’l un cop configurat.</p>
+<button id="export" class="mint">Descarrega el JSON privat</button></details>
+<details id="bookBox" hidden><summary>Llibreta privada</summary>
+<p>Prova de dir «Afegeix llet a la llista de la compra» o «Recorda’m trucar». Confirma al rellotge. Cada perfil del pont té la seva llibreta.</p>
+<button type="button" class="mint" id="bookOpen">Obre o torna a llegir</button>
+<form id="book" autocomplete="off" hidden>
+<label>Compra<textarea id="bookS" maxlength="6000"></textarea></label>
+<label>Recordatoris sense alarma<textarea id="bookR" maxlength="6000"></textarea></label>
+<label>Diari<textarea id="bookD" maxlength="24000"></textarea></label>
+<label>Esborranys de cites<textarea id="bookE" maxlength="6000"></textarea></label>
+<label>Memòria de l’assistent<textarea id="bookM" maxlength="6000"></textarea></label>
+<label><input id="bookShare" type="checkbox"> Inclou la memòria en les preguntes al model</label>
+<p>Les llistes, el diari i les cites queden a l’ordinador. Afegir memòria per veu en desactiva l’enviament fins que el tornis a permetre.</p>
+<button type="submit" class="primary" id="bookSave">Desa els canvis</button>
+<details><summary>Prepara una cita per importar</summary>
+<label>Títol<input id="eventTitle" maxlength="180" placeholder="Tria l’esborrany i edita’l aquí"></label>
+<label>Dia i hora<input id="eventWhen" type="datetime-local"></label>
+<p>El fitxer de calendari conté una cita de 30 minuts i un avís 10 minuts abans. Cal obrir-lo i importar-lo al calendari.</p>
+<button type="button" class="mint" id="eventExport">Descarrega la cita</button>
+</details>
+</form>
+<p id="bookStatus" role="status"></p></details>
+<button id="stop">Atura el pont</button>
+</section>
+</section>
+</main>
+<footer><small>La finestra del terminal manté el servei actiu. Prem Ctrl+C per tancar-lo.</small></footer>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const session=location.hash.slice(1)||sessionStorage.getItem("mica-panel")||"";
+if(session){sessionStorage.setItem("mica-panel",session);history.replaceState(null,"","/");}
+const defaults={agent:"ws://127.0.0.1:18789",talk:"ws://127.0.0.1:18789",local:"http://127.0.0.1:11434/v1/chat/completions",openclaw:"http://127.0.0.1:18789/v1/chat/completions",compatible:""};
+const keys=["engine","host","port","url","model","session","voice"];
+let options,working=false;
+async function api(path,body={}){
+ const response=await fetch(path,{method:"POST",headers:{"X-Mica-Session":session,"Content-Type":"application/json"},body:JSON.stringify(body),credentials:"omit",cache:"no-store",redirect:"error"});
+ const result=await response.json();
+ if(!response.ok)throw Error(result.error||"Sessió no vàlida. Torna a obrir el pont des del terminal.");
+ return result;
+}
+function draw(){
+ const kind=$("engine").value,live=kind==="talk",native=live||kind==="agent";
+ $("settings").hidden=options.running;$("active").hidden=!options.running;
+ $("status").classList.toggle("on",options.running);
+ $("state").textContent=options.running?"Pont de veu actiu":"Pont aturat";
+ $("detail").textContent=options.running?options.saved.host+" · port "+options.saved.port+" · "+options.message:"Configura el motor i inicia el servei.";
+ $("pair").hidden=!options.installer;
+ if(!options.installer)$("extras").open=true;
+ $("bookBox").hidden=!options.running||options.saved.engine==="talk";
+ if(!options.running){$("book").reset();$("book").hidden=true;$("bookBox").open=false;$("bookStatus").textContent="";}
+ $("sessionRow").hidden=!native;
+ $("urlRow").hidden=!(kind in defaults);
+ $("destination").textContent=native?"Passarel·la WebSocket":"Adreça completa";
+ $("modelRow").hidden=native||kind==="apple"||kind==="commands";
+ $("ollama").hidden=kind!=="local";
+ $("credential").textContent=native?"Token inicial · en blanc si ja està vinculat":"Clau del servei";
+ $("secretRow").hidden=["local","apple","commands"].includes(kind);
+ $("voiceRows").hidden=live;$("speech").hidden=!options.say;
+ $("explain").textContent=live?"La veu es transmet a la passarel·la i al proveïdor Realtime configurat a OpenClaw. Cal aprovar el pont el primer cop.":
+ kind==="agent"?"Whisper transcriu a l’ordinador. El text va a la sessió indicada d’OpenClaw, amb les eines que hi has autoritzat. Vincula un agent dedicat amb permisos de lectura i escriptura.":
+ kind==="openclaw"?"L’API HTTP d’OpenClaw amb la clau compartida dona permisos de propietari. Fes servir un accés privat i restringit. L’opció «agent amb veu local» permet vincular el pont per dispositiu.":
+ kind==="commands"?"Whisper reconeix les ordres a l’ordinador. Pots desar records, escriure al diari, consultar la compra i programar avisos. Per conversar tria un altre motor.":
+ kind==="local"?"Obre Ollama i selecciona un model local. Les preguntes i la veu es processen en aquest ordinador.":
+ kind==="apple"?"Cal macOS 26, Apple Intelligence activada i un idioma compatible amb el model.":
+ "Whisper transcriu la veu a l’ordinador i envia el text de la conversa al servei que triïs.";
+ $("tools").textContent=(options.stt?"El motor de dictat està disponible.":"Instal·la whisper-cli i ffmpeg. A macOS amb xip Apple, fes servir la versió del pont amb el dictat incorporat.")+(options.say?"":" Aquesta configuració respon amb text. Consulta el manual per activar Piper.");
+ const downloading=options.model==="downloading",ready=options.model==="available";
+ $("modelState").textContent=ready?"Model local verificat.":downloading?"Descarregant… "+Math.floor(options.downloaded/1048576)+" MiB":options.model==="failed"?"No s’ha pogut descarregar i verificar el model.":"Baixa el model multilingüe des de Hugging Face. Només cal un cop.";
+ $("download").hidden=ready||downloading;
+ $("probe").hidden=!options.say||!ready||!options.stt;
+ const pulling=options.pull.stage==="running";
+ $("downloadQwen").disabled=working||pulling;
+ $("checkModel").disabled=working||pulling;
+ const same=options.pull.url===$("url").value;
+ $("downloadState").textContent=!same?"":pulling?"Descarregant Qwen · "+Math.floor(options.pull.bytes/1048576)+" MiB":
+     options.pull.stage==="failed"?"No s’ha pogut baixar Qwen. Revisa la connexió i l’espai de disc.":
+     options.pull.stage==="done"?"Qwen ja és a l’ordinador.":"";
+ if(same&&options.pull.stage==="done")$("obtain").hidden=true;
+ $("start").disabled=working||(!live&&(!ready||!options.stt||(kind==="apple"&&!options.apple)));
+}
+function report(text,err=false){$("message").textContent=text;$("message").classList.toggle("error",err);}
+async function perform(path,body){
+ if(working)return;
+ working=true;
+ report(path==="/start"?"Comprovant la configuració…":"");
+ $("start").disabled=true;
+ try{
+   options=await api(path,body);report("");
+   if(path==="/start")$("secret").value="";
+   if(path==="/state"&&!$("host").value){
+     $("host").value=options.host;
+     $("url").value=defaults.talk;
+     for(const key of keys)if(options.saved[key]!==undefined)$(key).value=options.saved[key];
+   }
+ }catch(e){report(e.message,true);}
+ finally{working=false;if(options)draw();}
+}
+function clearModels(){
+ $("available").replaceChildren();$("available").hidden=true;$("obtain").hidden=true;
+ $("selection").textContent="";$("downloadState").textContent="";
+}
+function clearVoice(){
+ $("heard").textContent=""; $("clip").pause();$("clip").hidden=true;$("clip").removeAttribute("src");
+}
+$("locale").onchange=clearVoice;
+$("voice").oninput=clearVoice;
+$("url").oninput=clearModels;
+$("available").onchange=()=>{$("model").value=$("available").value;};
+$("checkModel").onclick=async()=>{
+ clearModels();
+ const url=$("url").value;
+ $("checkModel").disabled=true;
+ $("selection").textContent="Cercant models a l’ordinador…";
+ try {
+  const {models}=await api("/models",{url});
+  if(url!==$("url").value)return;
+  for(const name of models)$("available").add(new Option(name,name));
+  $("available").hidden=!models.length;
+  if(models.length){
+   if(models.includes($("model").value))$("available").value=$("model").value;
+   else $("model").value=$("available").value;
+  }
+  $("selection").textContent=!models.length?"Encara no hi ha cap model de conversa local.":models.length===1?"S’ha trobat un model local.":"S’han trobat "+models.length+" models locals.";
+  $("obtain").hidden=models.includes("qwen3:4b-instruct");
+ }catch(e){$("selection").textContent=e.message;}
+ finally{$("checkModel").disabled=false;}
+};
+$("downloadQwen").onclick=()=>{
+ $("model").value="qwen3:4b-instruct";
+ perform("/pull",{url:$("url").value,confirm:"qwen3:4b-instruct"});
+};
+$("sample").onclick=async()=>{
+ clearVoice();$("sample").disabled=true;
+ const lang=$("locale").value,voice=$("voice").value.trim();
+ $("heard").textContent="Generant i transcrivint la frase…";
+ try{
+  const {text,ok,audio}=await api("/sample",{lang,voice});
+  if(lang!==$("locale").value||voice!==$("voice").value.trim()) return;
+  $("heard").textContent=(ok?"Ordre reconeguda. ":"Revisa la transcripció. ")+(text?"«"+text+"»":"No s’ha detectat text.");
+  $("clip").src="data:audio/wav;base64,"+audio;$("clip").hidden=false;
+ }catch(e){$("heard").textContent=e.message;}
+ finally{$("sample").disabled=false;}
+};
+$("engine").onchange=()=>{
+ clearModels();clearVoice();
+ const kind=$("engine").value;
+ $("url").value=defaults[kind]||"";
+ $("secret").value="";
+ $("model").value=kind==="local"?"qwen3:4b-instruct":kind==="openclaw"?"openclaw:main":"";
+ draw();
+};
+$("settings").onsubmit=e=>{
+ e.preventDefault();if(!options||working)return;
+ perform("/start",Object.fromEntries([...keys,"secret"].map(k=>[k,$(k).value])));
+};
+let bookRevision=-1;
+async function bookRequest(write){
+ $("bookStatus").textContent="";
+ try{
+   const values=Object.fromEntries([..."SRDME"].map(k=>[k,$("book"+k).value]));
+   values.share=$("bookShare").checked;
+   const reply=await api(write?"/edit":"/book",write?{revision:bookRevision,values}:{});
+   bookRevision=reply.revision;
+   for(const k of "SRDME")$("book"+k).value=reply.values[k];
+   $("bookShare").checked=reply.values.share;
+   $("book").hidden=false;
+   $("bookStatus").textContent=write?"Llibreta desada.":"";
+   if(!write)$("eventTitle").value=reply.values.E.trim().split("\n").pop()||"";
+ }catch(e){$("bookStatus").textContent=e.message;}
+}
+$("bookOpen").onclick=()=>bookRequest(false);
+$("book").onsubmit=e=>{e.preventDefault();bookRequest(true);};
+$("eventExport").onclick=()=>{
+ const start=new Date($("eventWhen").value), title=$("eventTitle").value.trim();
+ if(!title||!Number.isFinite(start.getTime())){$("bookStatus").textContent="Indica un títol, el dia i l’hora.";return;}
+ const stamp=d=>d.toISOString().slice(0,19).replace(/[-:]/g,"")+"Z";
+ const safe=title.replace(/[\x00-\x1f]/g," ").replace(/[\\,;]/g,c=>"\\"+c);
+ const fields=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//micaOS//Mica Pocket//CA","BEGIN:VEVENT",
+  "UID:"+crypto.randomUUID()+"@mica.local","DTSTAMP:"+stamp(new Date()),"DTSTART:"+stamp(start),
+  "DTEND:"+stamp(new Date(start.getTime()+1800000)),"SUMMARY:"+safe,"BEGIN:VALARM","TRIGGER:-PT10M",
+  "ACTION:DISPLAY","DESCRIPTION:"+safe,"END:VALARM","END:VEVENT","END:VCALENDAR",""];
+ const fold=s=>{
+   let line="",full="";
+   for(const c of s){
+     if(new TextEncoder().encode(line+c).length>75){full+=line+"\r\n ";line="";}
+     line+=c;
+   }
+   return full+line;
+ };
+ const link=document.createElement("a");
+ link.href=URL.createObjectURL(new Blob([fields.map(fold).join("\r\n")],{type:"text/calendar"}));
+ link.download="mica.ics";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+ $("bookStatus").textContent="Obre mica.ics amb el calendari per confirmar la cita.";
+};
+$("download").onclick=()=>perform("/model");
+$("stop").onclick=()=>perform("/stop");
+$("export").onclick=async()=>{
+ try{
+  const data=await api("/link"),a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
+  a.download="mica-private.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+ }catch(e){report(e.message,true);}
+};
+$("pair").onclick=async()=>{
+ try{
+  const {ticket}=await api("/ticket");
+  location.assign("/usb#bridge="+ticket);
+ }catch(e){report(e.message,true);}
+};
+perform("/state");
+setInterval(async()=>{
+ if(!working&&options&&(options.running||options.model==="downloading"||options.pull.stage==="running")){
+   try{const state=await api("/state");if(!working){options=state;draw();}}
+   catch(e){report("El panell local ha deixat de respondre.",true);}
+ }
+},2400);
+</script>
+</body></html>

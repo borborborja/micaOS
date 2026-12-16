@@ -66,6 +66,14 @@ struct HaloBattery {
   uint16_t mv;      // напряжение батареи
 };
 HaloBattery halo_battery();
+// Board probes do not record audio or send any I2C commands to codecs.
+struct HaloInputs {
+  bool touch, microphone, speaker;
+  uint32_t touches;
+};
+HaloInputs halo_inputs();
+uint32_t halo_panel_pulses();
+bool halo_power_off();  // AXP2101 only. Stop audio and flush storage first.
 // Общая шина I2C (тач, AXP2101, кодек, датчик движения QMI8658 — 0x6B), 400 кГц: устройство на ней (nullptr — не
 // ответило или нет тача) и его регистры. Драйвер шины сам чередует задачи — звать можно из любой. Нужен тач (cfg.touch)
 struct i2c_master_dev_t;
@@ -100,7 +108,8 @@ bool halo_finger_blocked();
 // Кнопка PWR не будит: её сигнал к ESP32 не подведён. Время во сне считает быстрый RC-генератор ÷ 256: ~0,03 %
 // (по умолчанию медленный — спешил на 0,5 %)
 enum : uint8_t { HALO_WAKE_TOUCH = 1, HALO_WAKE_BOOT, HALO_WAKE_MOTION, HALO_WAKE_TIMER };
-void halo_sleep(uint32_t ms = 0);  // из update; уже спит («притворяясь») — только новый таймер
+void halo_sleep(uint32_t ms = 0);
+void halo_resume();  // frame task only, also clear a pending simulated sleep on USB  // из update; уже спит («притворяясь») — только новый таймер
 uint8_t halo_woke();               // в update: первый кадр после сна — чем разбудили (HALO_WAKE_*), иначе 0
 bool halo_asleep();                // «притворяется» спящей (от USB): update идёт, но скетчу лучше ничего не менять
 void halo_sleep_on_usb(bool on);   // спать по-настоящему и от USB (проверки; по умолчанию нет)
@@ -501,6 +510,8 @@ void halo_nav_begin(const HaloScreen &home);
 // наоборот, остаётся, где был). Команда face — на циферблат, face off — на главный
 void halo_nav_face(const HaloScreen &face, float zone = 90);
 bool halo_nav_on_face();  // виден циферблат (и не едет)
+// Immediately release every active screen, including pending transitions.
+void halo_nav_reset_face();
 void halo_nav_to_face(bool face);  // на циферблат / на главный экран (как команды face, face off; с главного или открытого на нём)
 // Экран прямо поверх циферблата (нажали на его элемент — плашку погоды): переход fx из элемента с центром (x, y) и
 // размером w×h. Назад — свайп вверх от нижнего края (начат ниже H − 70): переход идёт за пальцем, отпустили на трети

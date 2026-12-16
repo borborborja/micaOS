@@ -1,8 +1,8 @@
 {
-  "name": "halowatch-installer",
-  "version": "1.0.0",
+  "name": "micaos-installer",
+  "version": "0.9.0-rc1",
   "scripts": {
-    "build": "esbuild app.js --bundle --format=esm --minify --outfile=../build/installer/app.js",
+    "build": "esbuild app.js --bundle --format=iife --target=chrome110 --minify --legal-comments=inline --outfile=../build/installer/app.js",
     "test": "node --test"
   },
   "license": "MIT",

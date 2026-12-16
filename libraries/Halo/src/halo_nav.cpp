@@ -284,6 +284,27 @@ static void face_arrived() {
   if (scr[0].enter) scr[0].enter();
 }
 
+void halo_nav_reset_face() {
+  // A lock must not wait for another animation tick to discard a screen,
+  // especially while the PIN keypad takes over the render loop.
+  if (!has_face) return;
+  if (over_on) {
+    if (over.layout) over.layout({0, 0, 1, 0});
+    if (over.leave) over.leave();
+    over = {};
+  }
+  over_on = over_drag = over_closing = sheet_drag = back_drag = false;
+  cmd_face = -1;
+  cmd_back = clip = settle_frame = false;
+  main_seen = main_seen || depth > 0;
+  face_arrived();
+  halo_spring_set(over_q, 0);
+  halo_spring_set(over_pull, 0);
+  halo_spring_set(sheet, 0);
+  halo_spring_set(sheet_pull, 0);
+  halo_damage_all();
+}
+
 // Жест с главного на циферблат: 1 — свайп вниз от верхнего края, −1 — вверх от нижнего, 0 — не он. Какой — у
 // открытого на главном экрана или у самого главного (HaloScreen::home; 0 — вниз). Только от самого края: у списка
 // весь остальной экран — прокрутка

@@ -1,0 +1,305 @@
+#!/usr/bin/env python3
+"""Build a self-contained micaOS distribution from explicitly selected files."""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+from html import escape
+from html.parser import HTMLParser
+import json
+import os
+from pathlib import Path, PurePosixPath
+import posixpath
+import re
+import shutil
+import stat
+import subprocess
+import tempfile
+from urllib.parse import unquote, urlsplit
+import zipfile
+
+from markdown_it import MarkdownIt
+
+import flash
+from package_installer import firmware_version
+import sign_ota
+from verify import digest, member, verify
+
+ROOT = Path(__file__).resolve().parents[1]
+BUILD = ROOT / "build"
+SITE = BUILD / "installer"
+TEMPLATES = ROOT / "installer" / "release"
+PONT = ROOT / "tools" / "openclaw"
+NATIVE = BUILD / "panel" / "native"
+DOCS = {
+    "guia": "Primer ús",
+    "openclaw": "Veu i OpenClaw",
+    "pocket": "Mica Pocket",
+    "funcions": "Funcions",
+    "privacitat": "Privacitat",
+    "release-checks": "Validació",
+    "desenvolupament": "Compilació",
+    "qemu": "Emulació Xtensa",
+    "credits": "Crèdits",
+}
+PANEL_FILES = ("Inicia-el-pont.command", "Inicia-el-pont.cmd", "start.py", "panel.py",
+               "panel.html", "bridge.py", "assistant.py", "intents.py", "mica_book.py",
+               "AppleModel.swift", "requirements.lock", "requirements.txt")
+CLI_FILES = ("flash.py", "verify.py", "qualify.py", "sign_ota.py", "halo_recordings.py",
+             "requirements-flash.txt")
+LICENSES = ("Apache-2.0.txt", "Arduino-ESP32-LGPL-2.1.md", "FontAwesome.txt", "GoogleSansFlex-OFL.txt",
+            "Whisper-MIT.txt", "opus.txt", "pyserial.txt")
+
+
+def copy_file(source, dest):
+    if not source.is_file() or source.is_symlink() or source.resolve() != source.absolute():
+        raise ValueError(f"Missing file or symlink in release inputs · {source}")
+    if dest.exists() or dest.is_symlink():
+        raise ValueError(f"Duplicate release file · {dest}")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, dest)
+    dest.chmod(0o755 if source.stat().st_mode & 0o111 else 0o644)
+
+
+def substitute(template, **fields):
+    used = set()
+
+    def change(match):
+        name = match[1]
+        used.add(name)
+        return str(fields[name])
+
+    result = re.sub(r"\{\{(\w+)\}\}", change, template)
+    if used != set(fields):
+        raise ValueError(f"Unmatched fields · {set(fields)-used}")
+    return result
+
+
+def page(folder, version, title, relative, body):
+    installer = (ROOT / "installer/index.html").read_text()
+    brand = re.search(r"<svg .*?</svg>", installer, re.DOTALL)[0]
+    html = substitute((TEMPLATES / "page.html").read_text(), version=version, title=escape(title),
+                      css=(TEMPLATES / "style.css").read_text(), brand=brand, content=body,
+                      prefix="../" if "/" in relative else "")
+    target = folder / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(html, encoding="utf-8")
+
+
+def manuals(folder, info, commit, apk, with_model, archive):
+    md = MarkdownIt("commonmark", {"html": False}).enable("table")
+    images = set()
+    for doc, title in DOCS.items():
+        source = ROOT / ("tests/qemu/README.md" if doc == "qemu" else f"docs/{doc}.md")
+        tokens = md.parse(source.read_text(encoding="utf-8"))
+        headers = []
+        for i, token in enumerate(tokens):
+            if token.type == "table_open":
+                headers = []
+            elif token.type == "th_open":
+                headers.append(tokens[i + 1].content)
+            elif token.type == "tr_open":
+                column = 0
+            elif token.type == "td_open":
+                if column and len(headers) > 2:
+                    token.attrSet("data-label", headers[column])
+                column += 1
+        article = md.renderer.render(tokens, md.options, {})
+        article = article.replace('href="../tests/qemu/README.md"', 'href="qemu.html"')
+        article = article.replace('href="../../docs/', 'href="')
+        article = re.sub(r'href="([a-z0-9-]+)\.md"', r'href="\1.html"', article)
+        article = article.replace("<table>", '<div class="tab"><table>').replace("</table>", "</table></div>")
+        images.update(re.findall(r'src="(previews/[\w-]+\.png)"', article))
+        links = []
+        for slug, label in DOCS.items():
+            current = ' aria-current="page"' if slug == doc else ""
+            links.append(f'<a href="{slug}.html"{current}>{label}</a>')
+        body = ('<div class="manual"><aside aria-label="Manual de micaOS"><span class="eyebrow">Manual de micaOS</span>'
+                + "".join(links) + '</aside><article>' + article + '</article></div>')
+        page(folder, info["version"], title, f"docs/{doc}.html", body)
+    source = (TEMPLATES / "home.html").read_text()
+    images.update(re.findall(r'src="docs/(previews/[\w-]+\.png)"', source))
+    for image in sorted(images):
+        copy_file(ROOT / "docs" / image, folder / "docs" / image)
+    download = f'<a href="{archive.name}" download>Codi font <small>ZIP ↓</small></a>' if archive else ""
+    home = substitute(source, version=info["version"], key=info["update"]["key"], source=download,
+                      hash=info["parts"][3]["sha256"], commit=commit, apk=apk,
+                      model="ja és a la carpeta Pont" if with_model else "es baixa des del pont")
+    page(folder, info["version"], "Comença aquí", "Comenca-aqui.html", home)
+
+
+class Links(HTMLParser):
+    def __init__(self, base, html):
+        super().__init__()
+        self.base = base
+        self.parent = html.parent.relative_to(base).as_posix()
+        self.feed(html.read_text())
+
+    def handle_starttag(self, tag, attrs):
+        for key, value in attrs:
+            if key not in {"href", "src"} or not value:
+                continue
+            url = urlsplit(value)
+            if url.scheme in {"https", "http", "data", "mailto"}:
+                continue
+            if url.scheme or url.netloc:
+                raise ValueError(f"Unexpected protocol · {value}")
+            if url.path:
+                name = posixpath.normpath(posixpath.join(self.parent, unquote(url.path)))
+                member(self.base, name)
+
+
+def check_images():
+    flash.segments(SITE, True)
+    manifest = json.loads((SITE / "manifest.json").read_text())
+    version = firmware_version()
+    if version != manifest["version"] or manifest["channel"] not in ("candidate", "stable"):
+        raise ValueError("Rebuild the installer with the current firmware version.")
+    sequence = sign_ota.revision(version)
+    public = SITE / "ota-public.pem"
+    image = (SITE / "firmware.bin").read_bytes()
+    if (BUILD / "firmware" / "HaloWatch.ino.bin").read_bytes() != image:
+        raise ValueError("The Arduino output and installer firmware differ.")
+    blob = (BUILD / f"micaOS-{version}.mica").read_bytes()
+    if sign_ota.verify(blob, public, sequence) != sequence or blob[sign_ota.HEADER:] != image:
+        raise ValueError("The OTA package and USB installer differ.")
+    if hashlib.sha256(sign_ota.key_der(sign_ota.private_path())).hexdigest() != manifest["update"]["key"]:
+        raise ValueError("The signing key does not match the firmware.")
+    installer = (BUILD / "Installa-micaOS.html").read_text()
+    payload = json.loads(re.search(r'id="payload">(\{.+?\})</script>', installer)[1])
+    if manifest != payload["manifest"] or set(payload["files"]) != {p["path"] for p in manifest["parts"]}:
+        raise ValueError("Standalone installer manifest mismatch.")
+    for name, encoded in payload["files"].items():
+        if base64.b64decode(encoded, validate=True) != (SITE / name).read_bytes():
+            raise ValueError("Standalone USB segment mismatch.")
+    return manifest
+
+
+def git(*args):
+    return subprocess.check_output(["git", "-C", str(ROOT), *args])
+
+
+def source_zip(path, commit):
+    name = path.stem + "/"
+    git("archive", "--format=zip", "--prefix=" + name, "-o", str(path), commit)
+    with zipfile.ZipFile(path) as archive:
+        if archive.testzip() is not None:
+            raise ValueError("Archive CRC mismatch.")
+        for item in archive.infolist():
+            parts = PurePosixPath(item.filename).parts
+            if (not item.filename.startswith(name) or ".." in parts or
+                    set(parts) & {"build", "node_modules", ".git", "private-mica", ".micaos", "__pycache__", "xcuserdata"} or
+                    item.filename.lower().endswith((".pass", ".pem", ".key", ".sqlite3", ".p12", ".jks", ".env")) or
+                    stat.S_ISLNK(item.external_attr >> 16)):
+                raise ValueError(f"Unexpected path in sources · {item.filename}")
+            if re.search(rb"-----BEGIN (?:EC |RSA |OPENSSH )?PRIVATE KEY-----", archive.read(item)):
+                raise ValueError(f"Unexpected secret in sources · {item.filename}")
+
+
+def sums(folder, name, files):
+    text = "".join(f"{digest(path)}  {path.relative_to(folder).as_posix()}\n" for path in sorted(files))
+    data = text.encode("utf-8")
+    (folder / name).write_bytes(data)
+    signature = sign_ota.openssl("dgst", "-sha256", "-sign", sign_ota.private_path(), data=data)
+    target = folder / (name + ".sig")
+    target.write_bytes(signature)
+    sign_ota.openssl("dgst", "-sha256", "-verify", SITE / "ota-public.pem", "-signature", target, data=data)
+
+
+def files_in(folder):
+    return sorted(p for p in folder.rglob("*") if p.is_file())
+
+
+def stage(folder, manifest, commit, whisper, source):
+    version = manifest["version"]
+    apk = "Mica.apk" if manifest["channel"] == "stable" else "Mica-candidate.apk"
+    for filename in ("Installa-micaOS.html", "Prova-micaOS.html", f"micaOS-{version}.mica"):
+        copy_file(BUILD / filename, folder / filename)
+    for name, _, _ in flash.SEGMENTS:
+        copy_file(SITE / name, folder / "USB/images" / name)
+    for name in ("manifest.json", "ota-public.pem"):
+        copy_file(SITE / name, folder / "USB/images" / name)
+    for name in CLI_FILES:
+        copy_file(ROOT / "tools" / name, folder / "USB" / name)
+    for name in PANEL_FILES:
+        copy_file(PONT / name, folder / "Pont" / name)
+    for name in ("Mica-Pont-arm64", "mica-apple", "mica-whisper", "THIRD-PARTY.txt"):
+        copy_file(NATIVE / name, folder / "Pont" / name)
+    if whisper:
+        expected = re.search(r'BASE_HASH = "([0-9a-f]{64})"', (PONT / "panel.py").read_text())[1]
+        if digest(whisper) != expected:
+            raise ValueError("Use the multilingual Whisper Base GGML file verified by the panel.")
+        copy_file(whisper, folder / "Pont/ggml-base.bin")
+    copy_file(BUILD / "android" / apk, folder / "Pocket" / apk)
+    mac = "Mica-Pocket-macOS.zip"
+    copy_file(BUILD / "apple" / mac, folder / "Pocket" / mac)
+    copy_file(ROOT / "LICENSE", folder / "LICENSE")
+    copy_file(SITE / "THIRD-PARTY.txt", folder / "USB/THIRD-PARTY.txt")
+    copy_file(TEMPLATES / "Obre-micaOS.command", folder / "Obre-micaOS.command")
+    for filename in LICENSES:
+        copy_file(ROOT / "licenses" / filename, folder / "licenses" / filename)
+    if source:
+        copy_file(source, folder / source.name)
+    manuals(folder, manifest, commit, apk, bool(whisper), source)
+    sums(folder, "SHA256SUMS", files_in(folder))
+    for file in [folder / "Comenca-aqui.html", *(folder / "docs").glob("*.html")]:
+        Links(folder, file)
+    fingerprint, checked = verify(folder, manifest["update"]["key"])
+    print(f"Verified the signature and {len(checked)} files. OTA public key SHA-256 {fingerprint}")
+
+
+def bundle(folder, path):
+    with zipfile.ZipFile(path, "x", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+        for entry in files_in(folder):
+            compression = zipfile.ZIP_STORED if entry.suffix == ".zip" or entry.name == "ggml-base.bin" else zipfile.ZIP_DEFLATED
+            archive.write(entry, entry.relative_to(folder.parent), compress_type=compression)
+    with zipfile.ZipFile(path) as archive:
+        if archive.testzip() is not None:
+            raise ValueError("Distribution CRC mismatch.")
+        for name in ("Obre-micaOS.command", "Pont/Inicia-el-pont.command", "Pont/Mica-Pont-arm64",
+                     "Pont/mica-whisper", "Pont/mica-apple"):
+            if not (archive.getinfo(f"{folder.name}/{name}").external_attr >> 16) & 0o111:
+                raise ValueError(f"Missing executable mode · {name}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", type=Path, default=BUILD / "voice-test/ggml-base.bin")
+    parser.add_argument("--without-model", action="store_true", help="Download the dictation model in the panel later")
+    parser.add_argument("--output", type=Path, default=BUILD)
+    parser.add_argument("--preview", action="store_true", help="Local staging only, working tree may be dirty, no ZIP")
+    opts = parser.parse_args()
+    info = check_images()
+    identity = git("rev-parse", "HEAD").decode("ascii").strip()
+    if not opts.preview and git("status", "--porcelain"):
+        parser.error("Commit the tested sources before packaging, or run --preview for a local test.")
+    version = "micaOS-" + info["version"] + ("-light" if opts.without_model else "")
+    if opts.preview:
+        version += "-preview"
+    target = opts.output.resolve()
+    target.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=target, prefix=".mica-") as base:
+        tmp = Path(base)
+        folder = tmp / version
+        source = None
+        if not opts.preview:
+            source = tmp / f"{version}-source.zip"
+            source_zip(source, identity)
+        stage(folder, info, identity if source else "prova local", None if opts.without_model else opts.model, source)
+        if source:
+            dist = tmp / (version + ".zip")
+            bundle(folder, dist)
+            sums(tmp, version + ".sha256", [dist, source])
+            if git("status", "--porcelain") or git("rev-parse", "HEAD").decode().strip() != identity:
+                raise ValueError("Sources changed during release.")
+        for file in tmp.iterdir():
+            if os.path.lexists(target / file.name):
+                raise FileExistsError(f"Use --output with a new directory. Already present · {file.name}")
+        for file in tmp.iterdir():
+            file.rename(target / file.name)
+            print(target / file.name)
+
+
+if __name__ == "__main__":
+    main()

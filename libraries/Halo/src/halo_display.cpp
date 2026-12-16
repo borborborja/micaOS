@@ -329,8 +329,10 @@ static spi_device_handle_t add_dev(uint32_t hz) {
 }
 
 // Передача через драйвер ESP-IDF (только при запуске); shape ≥ 0 — запомнить её регистры
-static void idf_tx(spi_device_handle_t d, uint8_t cmd, const void *data, int bytes, bool quad, int shape = -1) {
-  spi_transaction_t t = {};
+static bool idf_tx(spi_device_handle_t d, uint8_t cmd, const void *data, int bytes, bool quad, int shape = -1) {
+  // Keep the descriptor valid if the controller does not complete the first transfer.
+  static spi_transaction_t t;
+  t = {};
   t.cmd = quad ? 0x32 : 0x02;
   t.addr = quad ? 0x003C00 : (uint32_t)cmd << 8;
   t.flags = quad ? SPI_TRANS_MODE_QIO : 0;
@@ -341,17 +343,17 @@ static void idf_tx(spi_device_handle_t d, uint8_t cmd, const void *data, int byt
     t.tx_buffer = bytes ? data : nullptr;  // без данных — только nullptr, иначе драйвер отказывает (и assert)
   }
   t.length = bytes * 8;
-  spi_device_polling_start(d, &t, portMAX_DELAY);
+  if (spi_device_polling_start(d, &t, portMAX_DELAY) != ESP_OK) return false;
   if (shape >= 0) {
     spi_dev_t *hw = &GPSPI2;
     shapes[shape] = {hw->ctrl.val, hw->user.val, hw->user1.val, hw->user2.val, hw->misc.val};
   }
-  spi_device_polling_end(d, portMAX_DELAY);
+  return spi_device_polling_end(d, pdMS_TO_TICKS(250)) == ESP_OK;
 }
 
-static void panel_cmd(uint8_t cmd, int data = -1) {
+static bool panel_cmd(uint8_t cmd, int data = -1) {
   const uint8_t d = data;
-  idf_tx(dev_init, cmd, &d, data >= 0 ? 1 : 0, false);
+  return idf_tx(dev_init, cmd, &d, data >= 0 ? 1 : 0, false);
 }
 
 bool hd_begin(uint32_t hz, int buffers, uint8_t brightness) {
@@ -390,15 +392,15 @@ bool hd_begin(uint32_t hz, int buffers, uint8_t brightness) {
   delay(120);
   gpio_set_level((gpio_num_t)HALO_PIN_RST, 1);
   delay(120);
-  panel_cmd(0x11);  // Sleep Out
+  if (!panel_cmd(0x11)) return false;  // Sleep Out
   delay(120);
-  panel_cmd(0xFE, 0x00);
-  panel_cmd(0xC4, 0x80);  // SPI mode control
-  panel_cmd(0x3A, 0x55);  // 16 бит на пиксель
-  panel_cmd(0x53, 0x20);  // яркость управляется командой 0x51
-  panel_cmd(0x63, 0xFF);  // яркость HBM
-  panel_cmd(0x36, 0x00);  // MADCTL: без поворота, RGB
-  panel_cmd(0x20);        // без инверсии
+  if (!panel_cmd(0xFE, 0x00)) return false;
+  if (!panel_cmd(0xC4, 0x80)) return false;  // SPI mode control
+  if (!panel_cmd(0x3A, 0x55)) return false;  // 16 бит на пиксель
+  if (!panel_cmd(0x53, 0x20)) return false;  // яркость управляется командой 0x51
+  if (!panel_cmd(0x63, 0xFF)) return false;  // яркость HBM
+  if (!panel_cmd(0x36, 0x00)) return false;  // MADCTL: без поворота, RGB
+  if (!panel_cmd(0x20)) return false;        // без инверсии
 
   // Буферы и первая передача пикселей через драйвер — чёрный экран и заодно регистры видов передачи
   nbufs = constrain(buffers, 2, MAX_BUFS);
@@ -412,11 +414,11 @@ bool hd_begin(uint32_t hz, int buffers, uint8_t brightness) {
   }
   const uint8_t caset[4] = {0, X_OFFSET, (uint8_t)((X_OFFSET + HALO_W - 1) >> 8), (uint8_t)(X_OFFSET + HALO_W - 1)};
   const uint8_t paset[4] = {0, 0, (uint8_t)((HALO_H - 1) >> 8), (uint8_t)(HALO_H - 1)};
-  idf_tx(dev_fast, 0x2A, caset, 4, false, SHAPE_CMD4);
-  idf_tx(dev_fast, 0x2B, paset, 4, false);
-  idf_tx(dev_fast, 0x2C, nullptr, 0, false, SHAPE_CMD0);
+  if (!idf_tx(dev_fast, 0x2A, caset, 4, false, SHAPE_CMD4)) return false;
+  if (!idf_tx(dev_fast, 0x2B, paset, 4, false)) return false;
+  if (!idf_tx(dev_fast, 0x2C, nullptr, 0, false, SHAPE_CMD0)) return false;
   for (int y = 0; y < HALO_H; y += HALO_ROWS)
-    idf_tx(dev_fast, 0, bufs[0], min(HALO_ROWS, HALO_H - y) * HALO_W * 2, true, SHAPE_PX);
+    if (!idf_tx(dev_fast, 0, bufs[0], min(HALO_ROWS, HALO_H - y) * HALO_W * 2, true, SHAPE_PX)) return false;
 
   hc_stage(3);
   // Канал GDMA, который драйвер подключил к SPI2, и своё прерывание «всё ушло»
@@ -429,7 +431,7 @@ bool hd_begin(uint32_t hz, int buffers, uint8_t brightness) {
   }
   gdma_ll_tx_enable_interrupt(&GDMA, dma_ch, GDMA_LL_EVENT_TX_TOTAL_EOF, true);
   free_sem = xSemaphoreCreateCounting(nbufs, nbufs);
-  spi_device_acquire_bus(dev_fast, portMAX_DELAY);  // шина наша навсегда: драйвер её больше не трогает
+  if (!free_sem || spi_device_acquire_bus(dev_fast, portMAX_DELAY) != ESP_OK) return false;  // шина наша навсегда: драйвер её больше не трогает
 
   own_cmd(0x29, 0, 0);           // Display On — уже чёрный
   own_cmd(0x51, brightness, 1);  // яркость
@@ -440,9 +442,9 @@ bool hd_begin(uint32_t hz, int buffers, uint8_t brightness) {
   te.pin_bit_mask = 1ull << HALO_PIN_TE;
   te.mode = GPIO_MODE_INPUT;
   te.intr_type = GPIO_INTR_ANYEDGE;
-  gpio_config(&te);
+  if (gpio_config(&te) != ESP_OK) return false;
   gpio_install_isr_service(ESP_INTR_FLAG_IRAM);  // уже стоит — не страшно
-  gpio_isr_handler_add((gpio_num_t)HALO_PIN_TE, te_isr, nullptr);
+  if (gpio_isr_handler_add((gpio_num_t)HALO_PIN_TE, te_isr, nullptr) != ESP_OK) return false;
   LOG("display: CO5300 ok, bus %lu MHz, %d DMA buffers, DMA channel %d\n", (unsigned long)(hz / 1000000), nbufs,
       dma_ch);
   return true;

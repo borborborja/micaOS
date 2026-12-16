@@ -1,13 +1,16 @@
 #pragma once
 
 #include <stdint.h>
+#include <stddef.h>
 
 enum class RecordingState { Loading, Idle, Starting, Recording, Saving, Playing, Deleting, Exporting, Unavailable, Initializing };
-enum class RecordingError { None, Busy, Microphone, Filesystem, Full, Playback, Interrupted };
+enum class RecordingError { None, Busy, Microphone, Filesystem, Full, Playback, Interrupted, Memory };
 
 struct VoiceClip {
-  uint32_t id;
-  uint32_t frames;
+  uint32_t id, frames, utc;
+  uint8_t kind;  // 0 voice, 1 meeting, 2 idea, 3 dream, 4 stereo PCM
+  bool compact() const { return kind != 4; }
+  uint32_t wavSize() const { return 44 + frames * (compact() ? 2 : 4); }
 };
 
 void recordings_begin();
@@ -15,10 +18,20 @@ RecordingState recordings_state();
 RecordingError recordings_error();
 uint32_t recordings_position();
 uint32_t recordings_levels();
+uint32_t recordings_available(bool compact);
 unsigned recordings_count();
 VoiceClip recordings_clip(unsigned index);
-bool recordings_start();
+VoiceClip recordings_find(uint32_t id);
+bool recordings_start(uint8_t kind = 0);
+void recordings_mark();
+unsigned recordings_marks();
+uint32_t recordings_mark_frame(unsigned ago);
+void recordings_seek(uint32_t frame);
 bool recordings_play(uint32_t id);
 bool recordings_delete(uint32_t id);
 bool recordings_initialize();
 void recordings_stop();
+
+enum class ClipFormat { Wav, Ogg, Marks, Raw };
+using ClipWriter = bool (*)(void *, const uint8_t *, size_t);
+bool recordings_export(uint32_t id, ClipFormat format, ClipWriter send, void *ctx);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""List or export HaloWatch stereo WAV files over the USB serial port."""
+"""List or export HaloWatch voice or stereo WAV files over the USB serial port."""
 
 import argparse
 import os
@@ -42,7 +42,7 @@ def export_recording(device, clip, path):
     device.write(f"wav {clip}\n".encode("ascii"))
     header = status_line(device, b"WAV FILE ")
     response_clip, size = map(int, header.split()[2:])
-    if response_clip != clip or not 44 < size <= 32 * 1024 * 1024:
+    if response_clip != clip or not 44 < size <= 420 * 1024 * 1024:
         raise RuntimeError("Unexpected WAV header")
 
     with tempfile.TemporaryDirectory(prefix=".halowatch-", dir=path.parent) as temp:

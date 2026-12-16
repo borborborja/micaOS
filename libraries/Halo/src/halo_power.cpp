@@ -103,6 +103,12 @@ void halo_sleep(uint32_t ms) {
   req_ms = ms, req = true;
 }
 
+void halo_resume() {
+  req=false;
+  asleep=false;
+  woke=0;
+}
+
 uint8_t halo_woke() {
   return woke;
 }

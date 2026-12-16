@@ -1,0 +1,604 @@
+#include "phone.h"
+#include "ancs.h"
+#include "approval.h"
+#include "answer.h"
+#include "appearance.h"
+#include "weather_wire.h"
+#include "device.h"
+#include "voice_packet.h"
+#include "recordings.h"
+#include "watch_audio.h"
+#include "../localization.h"
+#include <Arduino.h>
+#include <esp_rom_crc.h>
+#include <freertos/stream_buffer.h>
+#include <nimble/nimble_port.h>
+#include <nimble/nimble_port_freertos.h>
+#include <host/ble_hs.h>
+#include <host/util/util.h>
+#include <host/ble_sm.h>
+#include <host/ble_store.h>
+#include <services/gap/ble_svc_gap.h>
+#include <services/gatt/ble_svc_gatt.h>
+
+extern "C" bool btInUse(void) { return true; }
+extern "C" void ble_store_config_init(void);
+namespace Phone {
+namespace {
+// 818fc000-7191-4918-b703-491a2a690100, write 0101, notify 0102.
+#define MICA_UUID(id) BLE_UUID128_INIT(id,1,0x69,0x2a,0x1a,0x49,3,0xb7,0x18,0x49,0x91,0x71,0,0xc0,0x8f,0x81)
+ble_uuid128_t service=MICA_UUID(0), rx=MICA_UUID(1), tx=MICA_UUID(2);
+ble_gatt_chr_def chars[3];
+ble_gatt_svc_def services[2];
+std::atomic<bool> wanted, forget, synced, secure, subscribed, pressed, cancelled, writing;
+std::atomic<uint32_t> rejecting, forecastNonce,forecastStart,forecastNext;
+std::atomic<bool> forecastEnabled,forecastWanted,profileWanted;
+std::atomic<bool> exporting, speaking, endVoice, audioReady, permission;
+std::atomic<uint16_t> conn{BLE_HS_CONN_HANDLE_NONE}, amplitude;
+uint16_t outHandle;
+uint8_t ownAddr;
+uint32_t started;
+std::atomic<uint32_t> rxTime, replyUntil, listeningAt;
+portMUX_TYPE lock=portMUX_INITIALIZER_UNLOCKED;
+Snapshot state;
+StreamBufferHandle_t speaker;
+uint8_t expected;
+uint32_t passkey;
+bool initialized;
+std::atomic<bool> recording;
+std::atomic<uint32_t> permissionUntil;
+bool linked() {
+  return wanted && secure && subscribed && conn!=BLE_HS_CONN_HANDLE_NONE;
+}
+bool canExport() {
+  return permission && linked() && !Mica::locked && !Mica::due(millis(),permissionUntil);
+}
+bool decimal(const char *s,size_t n,uint32_t &value) {
+  if (!n || n>10) return false;
+  uint64_t v=0;
+  for (size_t i=0;i<n;++i) {
+    if (s[i]<'0' || s[i]>'9') return false;
+    v=10*v+(s[i]-'0');
+  }
+  if (v>UINT32_MAX) return false;
+  value=uint32_t(v);
+  return true;
+}
+void cardText(char *out,size_t cap,const char *in) {
+  size_t end=min(strlen(in),cap-1);
+  while (end && (uint8_t(in[end])&0xc0)==0x80) --end;
+  memcpy(out,in,end);out[end]=0;
+}
+void mode(Mode value) {
+  portENTER_CRITICAL(&lock);
+  state.mode=value;
+  state.pin=passkey;
+  portEXIT_CRITICAL(&lock);
+}
+void caption(const char *text) {
+  portENTER_CRITICAL(&lock);
+  cardText(state.status,sizeof(state.status),text);
+  portEXIT_CRITICAL(&lock);
+}
+
+bool send(const void *p,size_t n,unsigned timeout=140) {
+  uint32_t at=millis();
+  while (linked() && !Mica::locked) {
+    auto handle=conn.load();
+    if (ble_att_mtu(handle)<n+3) return false;
+    auto *buf=ble_hs_mbuf_from_flat(p,n);
+    if (buf && ble_gatts_notify_custom(handle,outHandle,buf)==0) return true;
+    if (millis()-at>=timeout) return false;
+    delay(3);
+  }
+  return false;
+}
+bool text(const char *s) { return send(s,strlen(s)); }
+void advertise();
+int event(ble_gap_event *ev,void *) {
+  switch (ev->type) {
+    case BLE_GAP_EVENT_CONNECT:
+      if (!ev->connect.status) {
+        if (conn!=BLE_HS_CONN_HANDLE_NONE || !wanted) {
+          ble_gap_terminate(ev->connect.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
+          break;
+        }
+        secure=subscribed=false;
+        conn=ev->connect.conn_handle;
+        int result=ble_gap_security_initiate(conn);
+        if (result && result!=BLE_HS_EALREADY) ble_gap_terminate(conn,BLE_ERR_REM_USER_CONN_TERM);
+      } else advertise();
+      break;
+    case BLE_GAP_EVENT_NOTIFY_RX:
+      if (linked() && ev->notify_rx.conn_handle==conn) Ancs::receive(ev->notify_rx.conn_handle,ev->notify_rx.attr_handle,ev->notify_rx.om);
+      break;
+    case BLE_GAP_EVENT_DISCONNECT:
+      if (ev->disconnect.conn.conn_handle!=conn) break;
+      Ancs::disconnect();
+      conn=BLE_HS_CONN_HANDLE_NONE;
+      secure=subscribed=permission=pressed=false;
+      rejecting=0;
+      forecastEnabled=forecastWanted=profileWanted=false;
+      forecastNonce=0;
+      cancelled=true;
+      replyUntil=0;
+      endVoice=true;
+      caption("");
+      Mica::clearCards(false);
+      Mica::clearCards(true);
+      advertise();
+      break;
+    case BLE_GAP_EVENT_SUBSCRIBE:
+      if (ev->subscribe.conn_handle==conn && ev->subscribe.attr_handle==outHandle) {
+        subscribed=ev->subscribe.cur_notify;
+        if (!subscribed) {
+          Ancs::disconnect();
+          permission=pressed=profileWanted=false;
+          cancelled=endVoice=true;
+          replyUntil=0;
+          Mica::clearCards(false);
+          Mica::clearCards(true);
+        }
+      }
+      break;
+    case BLE_GAP_EVENT_ENC_CHANGE: {
+      if (ev->enc_change.conn_handle!=conn) break;
+      ble_gap_conn_desc desc{};
+      secure=!ev->enc_change.status && !ble_gap_conn_find(ev->enc_change.conn_handle,&desc)
+             && desc.sec_state.encrypted && desc.sec_state.authenticated;
+      if (!secure) ble_gap_terminate(ev->enc_change.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
+      break;
+    }
+    case BLE_GAP_EVENT_PASSKEY_ACTION: {
+      if (ev->passkey.conn_handle!=conn || ev->passkey.params.action!=BLE_SM_IOACT_DISP || Mica::locked) {
+        ble_gap_terminate(ev->passkey.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
+        break;
+      }
+      ble_sm_io io{};
+      io.action=BLE_SM_IOACT_DISP;
+      io.passkey=passkey;
+      if (ble_sm_inject_io(ev->passkey.conn_handle,&io)) ble_gap_terminate(conn,BLE_ERR_REM_USER_CONN_TERM);
+      break;
+    }
+    case BLE_GAP_EVENT_REPEAT_PAIRING:
+      return BLE_GAP_REPEAT_PAIRING_IGNORE;
+  }
+  return 0;
+}
+void advertise() {
+  if (!wanted || !synced) return;
+  ble_hs_adv_fields f{};
+  f.flags=BLE_HS_ADV_F_DISC_GEN|BLE_HS_ADV_F_BREDR_UNSUP;
+  f.uuids128=&service;
+  f.num_uuids128=1;
+  f.uuids128_is_complete=1;
+  f.name=reinterpret_cast<const uint8_t *>("micaOS");
+  f.name_len=6;
+  f.name_is_complete=1;
+  ble_gap_adv_params p{};
+  p.conn_mode=BLE_GAP_CONN_MODE_UND;
+  p.disc_mode=BLE_GAP_DISC_MODE_GEN;
+  p.itvl_min=160;
+  p.itvl_max=240;
+  passkey=esp_random()%1000000;
+  mode(Advertising);
+  if (ble_gap_adv_set_fields(&f) || ble_gap_adv_start(ownAddr,nullptr,BLE_HS_FOREVER,&p,event,nullptr)) {
+    mode(Error);
+    wanted=false;
+  }
+}
+void ready() {
+  if (ble_hs_util_ensure_addr(0) || ble_hs_id_infer_auto(0,&ownAddr)) { mode(Error); wanted=false; return; }
+  synced=true;
+  advertise();
+}
+void host(void *) { nimble_port_run(); nimble_port_freertos_deinit(); }
+
+struct Transfer { uint32_t id=0,bytes=0,crc=0; uint8_t seq=0,kind='O'; };
+bool chunk(void *raw,const uint8_t *data,size_t size) {
+  auto &job=*static_cast<Transfer *>(raw);
+  job.crc=esp_rom_crc32_le(job.crc,data,size);
+  job.bytes+=size;
+  while (size>0 && canExport()) {
+    uint8_t packet[174]={job.kind,job.seq++};
+    size_t n=min(sizeof(packet)-2,size);
+    memcpy(packet+2,data,n);
+    if (!send(packet,n+2,1500)) return false;
+    data+=n;
+    size-=n;
+    delay(4);
+  }
+  return !size;
+}
+void exportNotes(void *param) {
+  Transfer job;
+  job.id=uint32_t(reinterpret_cast<uintptr_t>(param));
+  char line[92];
+  if (!job.id) {
+    unsigned n=recordings_count();
+    for (unsigned i=0;i<n && canExport();++i) {
+      auto clip=recordings_clip(i);
+      snprintf(line,sizeof(line),"L%lu,%lu,%u,%lu",(unsigned long)clip.id,(unsigned long)clip.frames,clip.kind,(unsigned long)clip.utc);
+      if (!text(line)) break;
+    }
+    text("L.");
+  } else {
+    auto clip=recordings_find(job.id);
+    bool ok=canExport() && clip.id && text(clip.compact()?"Gogg":"Gwav");
+    if (ok && clip.compact()) {
+      job.kind='M';
+      ok=recordings_export(job.id,ClipFormat::Marks,chunk,&job);
+      job.kind='O';
+      job.crc=job.bytes=0;
+    }
+    if (ok) ok=recordings_export(job.id,clip.compact()?ClipFormat::Ogg:ClipFormat::Wav,chunk,&job);
+    snprintf(line,sizeof(line),"Z%lu,%08lx",(unsigned long)job.bytes,(unsigned long)job.crc);
+    text(ok?line:"Xtransfer");
+  }
+  exporting=false;
+  vTaskDelete(nullptr);
+}
+
+int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
+  if (!linked() || handle!=conn || Mica::locked) return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
+  char buf[248]={};
+  uint16_t n=0;
+  if (ctx->op!=BLE_GATT_ACCESS_OP_WRITE_CHR || ble_hs_mbuf_to_flat(ctx->om,buf,sizeof(buf)-1,&n) || !n)
+    return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+  char *data=buf+1;
+  if (buf[0]!='P' && memchr(data,0,n-1)) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+  switch (buf[0]) {
+    case 'H': {
+      if (!(n==2 && *data=='?')) {
+        auto o=Mica::options();
+        uint8_t language;
+        if (!Mica::appearance(buf,n,o,language) || !o.valid()) return BLE_ATT_ERR_UNLIKELY;
+        Mica::change(o);
+        watch_set_language(WatchLanguage(language));
+      }
+      profileWanted=true;
+      break;
+    }
+    case 'Y':
+      if (strlen(data)!=n-1 || !Ancs::command(handle,data)) return BLE_ATT_ERR_UNLIKELY;
+      break;
+    case 'W': {
+      if (!strcmp(data,"+")) {
+        forecastEnabled=forecastWanted=true;
+        forecastNext=0;
+      } else if (!strcmp(data,"-")) {
+        forecastEnabled=forecastWanted=false;
+        forecastNonce=0;
+        Mica::sync=Mica::Sync::Waiting;
+      } else if (!strcmp(data,"!")) {
+        forecastNonce=0;
+        Mica::sync=Mica::Sync::WeatherFailed;
+      } else {
+        const auto key=forecastNonce.load();
+        Mica::Forecast value;
+        if (!forecastEnabled || !Mica::options().useWeather || strlen(data)!=n-1 ||
+            millis()-forecastStart>60000 || !Mica::decodeForecast(data,key,time(nullptr),value))
+          return BLE_ATT_ERR_UNLIKELY;
+        forecastNonce=0;
+        Mica::publishWeather(value);
+        Mica::sync=Mica::Sync::Ready;
+      }
+      break;
+    }
+    case 'T': {
+      uint32_t seconds;
+      if (!decimal(data,n-1,seconds) || !Mica::setClock(seconds)) return BLE_ATT_ERR_UNLIKELY;
+      break;
+    }
+    case 'C': if (n!=1) return BLE_ATT_ERR_UNLIKELY; Mica::clearCards(true); break;
+    case 'E': case 'N': case 'R': {
+      uint32_t utc=0,call=0;
+      if (buf[0]=='R' && *data=='-') {
+        if (!decimal(data+1,n-2,call) || !call || call>=0x80000000u) return BLE_ATT_ERR_UNLIKELY;
+        Mica::withdrawCall(call);
+        break;
+      }
+      char *end=strchr(data,'\t');
+      if (!end) return BLE_ATT_ERR_UNLIKELY;
+      char *delimiter=end;
+      if (buf[0]=='R') {
+        delimiter=strchr(data,'#');
+        if (!delimiter || delimiter>=end || !decimal(delimiter+1,end-delimiter-1,call) ||
+            !call || call>=0x80000000u) return BLE_ATT_ERR_UNLIKELY;
+      }
+      if (!decimal(data,delimiter-data,utc) || !Mica::validTime(utc)) return BLE_ATT_ERR_UNLIKELY;
+      auto *body=strchr(++end,'\t');
+      if (!body) return BLE_ATT_ERR_UNLIKELY;
+      *body++=0;
+      Mica::Card c;
+      c.utc=utc;
+      cardText(c.title,sizeof(c.title),end);
+      cardText(c.body,sizeof(c.body),body);
+      c.call=call;
+      Mica::pushCard(c,buf[0]=='E');
+      break;
+    }
+    case 'J':
+      if (!audioReady || !replyUntil || Mica::due(millis(),replyUntil) || cancelled ||
+          !Mica::approval.receive(true,reinterpret_cast<uint8_t *>(data),n-1,millis()))
+        return BLE_ATT_ERR_UNLIKELY;
+      break;
+    case 'Z':
+      if (audioReady && !cancelled && replyUntil && !Mica::due(millis(),replyUntil)
+          && !Mica::answer.part(reinterpret_cast<uint8_t *>(data),n-1))
+        return BLE_ATT_ERR_UNLIKELY;
+      break;
+    case 'Q':
+      // Late partials can cross the end-of-input notification. They must
+      // never overwrite the response, nor reach the approval parser.
+      if (listeningAt && pressed && !cancelled && !audioReady) caption(data);
+      break;
+    case 'A':
+      if (audioReady && !cancelled && strlen(data)==n-1) caption(data);
+      break;
+    case 'P': {
+      if (n!=VoicePacket::bytes || !audioReady || !replyUntil || Mica::due(millis(),replyUntil))
+        return BLE_ATT_ERR_UNLIKELY;
+      // Serialize teardown with the last incoming audio write.
+      writing=true;
+      struct ClearWrite { ~ClearWrite(){ writing=false; } } clear;
+      if (!audioReady || cancelled) return BLE_ATT_ERR_UNLIKELY;
+      auto *packet=reinterpret_cast<uint8_t *>(buf);
+      if (packet[1]!=expected) return BLE_ATT_ERR_UNLIKELY;
+      static int16_t mono[320], output[480];
+      VoicePacket::Codec codec;
+      if (!codec.unpack(mono,packet)) return BLE_ATT_ERR_UNLIKELY;
+      VoicePacket::upsample(output,mono);
+      if (!speaker || xStreamBufferSpacesAvailable(speaker)<sizeof(output) ||
+          xStreamBufferSend(speaker,output,sizeof(output),0)!=sizeof(output)) return BLE_ATT_ERR_INSUFFICIENT_RES;
+      expected++;
+      rxTime=millis();
+      // Prefill 200 ms to absorb variation in the BLE connection interval.
+      if (xStreamBufferBytesAvailable(speaker)>=sizeof(output)*10) speaking=true;
+      break;
+    }
+    case 'D':
+      if (n!=1) return BLE_ATT_ERR_UNLIKELY;
+      if (audioReady) { speaking=true; endVoice=true; replyUntil=0; }
+      break;
+    case 'L': case 'G': {
+      if (!canExport() || ble_att_mtu(handle)<177 || recording || audioReady)
+        return BLE_ATT_ERR_INSUFFICIENT_AUTHOR;
+      uint32_t id=0;
+      if ((buf[0]=='L' && n!=1) || (buf[0]=='G' && (!decimal(data,n-1,id) || !id || !recordings_find(id).id)))
+        return BLE_ATT_ERR_UNLIKELY;
+      if (exporting.exchange(true)) return BLE_ATT_ERR_INSUFFICIENT_RES;
+      if (xTaskCreatePinnedToCore(exportNotes,"ble_export",10240,reinterpret_cast<void *>(uintptr_t(id)),2,nullptr,0)!=pdPASS) {
+        exporting=false;
+        return BLE_ATT_ERR_INSUFFICIENT_RES;
+      }
+      break;
+    }
+    default:return BLE_ATT_ERR_UNLIKELY;
+  }
+  return 0;
+}
+
+bool start() {
+  if (nimble_port_init()!=ESP_OK) return false;
+  initialized=true;
+  ble_hs_cfg.sync_cb=ready;
+  ble_hs_cfg.sm_io_cap=BLE_HS_IO_DISPLAY_ONLY;
+  ble_hs_cfg.sm_bonding=1;
+  ble_hs_cfg.sm_mitm=1;
+  ble_hs_cfg.sm_sc=1;
+  ble_hs_cfg.sm_our_key_dist=ble_hs_cfg.sm_their_key_dist=BLE_SM_PAIR_KEY_DIST_ENC|BLE_SM_PAIR_KEY_DIST_ID;
+  ble_hs_cfg.store_status_cb=ble_store_util_status_rr;
+  ble_store_config_init();
+  ble_svc_gap_init();
+  ble_svc_gatt_init();
+  ble_svc_gap_device_name_set("micaOS");
+  ble_att_set_preferred_mtu(247);
+  chars[0].uuid=&rx.u;
+  chars[0].access_cb=writeCommand;
+  chars[0].flags=BLE_GATT_CHR_F_WRITE|BLE_GATT_CHR_F_WRITE_NO_RSP|BLE_GATT_CHR_F_WRITE_ENC|BLE_GATT_CHR_F_WRITE_AUTHEN;
+  chars[1].uuid=&tx.u;
+  chars[1].access_cb=writeCommand;
+  chars[1].flags=BLE_GATT_CHR_F_NOTIFY;
+  chars[1].val_handle=&outHandle;
+  services[0].type=BLE_GATT_SVC_TYPE_PRIMARY;
+  services[0].uuid=&service.u;
+  services[0].characteristics=chars;
+  if (ble_gatts_count_cfg(services) || ble_gatts_add_svcs(services)) {
+    nimble_port_deinit();
+    initialized=false;
+    return false;
+  }
+  Ancs::begin([](const char *s){return send(s,strlen(s),0);});
+  nimble_port_freertos_init(host);
+  return true;
+}
+
+uint16_t level(const int16_t *audio,int n) {
+  uint32_t sum=0;
+  for (int i=0;i<n;i++) sum+=abs(int(audio[i]));
+  return n ? sum/n : 0;
+}
+int play(int16_t *out,int n) {
+  if (!speaker || !speaking) return 0;
+  int count=xStreamBufferReceive(speaker,out,n*2,0)/2;
+  amplitude=level(out,count);
+  return count;
+}
+void voice(void *) {
+  bool mic=false;
+  const bool claimed=watch_audio_claim(play);
+  StaticStreamBuffer_t control;
+  auto *buffer=static_cast<uint8_t *>(ps_malloc(48000*3+1));
+  speaker=buffer ? xStreamBufferCreateStatic(48000*3+1,1,buffer,&control) : nullptr;
+  char open[6];
+  snprintf(open,sizeof(open),"B%s",watch_language_code());
+  bool ok=!cancelled && claimed && speaker && (mic=watch_mic_start()) && text(open);
+  uint8_t seq=0;
+  VoicePacket::Codec codec;
+  unsigned filled=0;
+  int16_t stereo[960],mono[320];
+  const uint32_t start=millis();
+  listeningAt=ok?start:0;
+  while (ok && linked() && pressed && !cancelled && !Mica::locked && millis()-start<15000) {
+    int n=watch_mic_read(stereo+2*filled,480-filled,80);
+    if (n<=0) { ok=false; break; }
+    filled+=n;
+    if (filled!=480) continue;
+    filled=0;
+    VoicePacket::downsample(mono,stereo);
+    amplitude=level(mono,320);
+    uint8_t packet[VoicePacket::bytes];
+    codec.pack(packet,mono,seq++);
+    ok=send(packet,sizeof(packet),55);
+  }
+  listeningAt=0;
+  if (mic) watch_mic_stop();
+  amplitude=0;
+  if (ok && linked() && !Mica::locked && !cancelled && !endVoice) {
+    expected=0;
+    replyUntil=millis()+90000;
+    audioReady=true;
+    ok=text("F");
+  } else if (linked() && !cancelled) text("Xvoice");
+  pressed=false;
+  while (ok && audioReady && linked() && !Mica::locked && !pressed && !cancelled && !Mica::due(millis(),start+105000)) {
+    char choice[11];
+    if (Mica::approval.response(true,millis(),choice) && !text(choice)) {ok=false;break;}
+    if (endVoice && !xStreamBufferBytesAvailable(speaker)) { delay(80); break; }
+    if (!speaking && xStreamBufferBytesAvailable(speaker) && millis()-rxTime>500) speaking=true;
+    if (speaking && millis()-rxTime>6000 && !xStreamBufferBytesAvailable(speaker)) break;
+    delay(20);
+  }
+  replyUntil=0;
+  audioReady=false;
+  Mica::approval.clear(true);
+  while (writing) delay(1);
+  if ((cancelled || pressed) && linked()) text("I");
+  speaking=false;
+  if (claimed) watch_audio_release(play);
+  if (speaker) { vStreamBufferDelete(speaker); speaker=nullptr; }
+  free(buffer);
+  if (!ok && !cancelled) caption(tr({"Voice error","Error de voz","Error de veu", "Errore vocale"}));
+  amplitude=0;
+  recording=false;
+  vTaskDelete(nullptr);
+}
+}
+Snapshot snapshot() {
+  portENTER_CRITICAL(&lock);
+  Snapshot s=state;
+  portEXIT_CRITICAL(&lock);
+  s.access=canExport();
+  s.streaming=recording;
+  s.level=amplitude;
+  s.answering=audioReady;
+  s.speaking=speaking;
+  s.listeningAt=listeningAt;
+  return s;
+}
+void refreshWeather() { forecastWanted=true; }
+void enable(bool on) { wanted=on; }
+void eraseBonds() { forget=true; wanted=true; }
+void decline(uint32_t call) {
+  if (linked() && !Mica::locked && call) {
+    rejecting=call;
+    Mica::withdrawCall(call);
+  }
+}
+void cancel() { Mica::approval.clear(true); cancelled=true; pressed=false; replyUntil=0; caption(""); }
+void allowNotes(bool on) { permissionUntil=millis()+600000; permission=on && linked() && !Mica::locked; }
+void talk(bool down) { pressed=down && linked(); }
+void poll() {
+  if (Mica::radio!=Mica::Radio::Phone) {
+    if (!wanted) return;
+    if (!Mica::acquire(Mica::Radio::Phone)) {
+      if (Mica::radio!=Mica::Radio::Sync) { wanted=false; mode(Busy); }
+      return;
+    }
+    started=millis();
+    forecastEnabled=forecastWanted=profileWanted=false;
+    forecastNonce=forecastNext=0;
+    mode(Starting);
+    if (!start()) { wanted=false; mode(Error); Mica::release(); }
+    return;
+  }
+  if (forget && synced) {
+    forget=false;
+    ble_store_clear();
+    wanted=false;
+  }
+  if (!linked() && millis()-started>180000) wanted=false;
+  if (Mica::locked && recording) cancel();
+  if (Mica::locked || (permission && Mica::due(millis(),permissionUntil))) permission=false;
+  if (!wanted) {
+    permission=pressed=false;
+    endVoice=true;
+    if (recording || exporting) return;
+    if (initialized) {
+      if (conn!=BLE_HS_CONN_HANDLE_NONE) ble_gap_terminate(conn,BLE_ERR_REM_USER_CONN_TERM);
+      if (synced) ble_gap_adv_stop();
+      nimble_port_stop();
+      Ancs::end();
+      nimble_port_deinit();
+      Mica::clearCards(false);
+      Mica::clearCards(true);
+    }
+    initialized=false;
+    synced=secure=subscribed=false;
+    conn=BLE_HS_CONN_HANDLE_NONE;
+    mode(Off);
+    Mica::release();
+    return;
+  }
+  if (!linked()) return;
+  started=millis();
+  mode(Connected);
+  if (!Mica::locked && !recording && !exporting && profileWanted.exchange(false)) {
+    char packet[31];
+    Mica::packAppearance(packet,Mica::options(),uint8_t(watch_language()));
+    text(packet);
+  }
+  if (forecastNonce && millis()-forecastStart>60000) {
+    forecastNonce=0;
+    Mica::sync=Mica::Sync::WeatherFailed;
+  }
+  if (!Mica::locked && !recording && !exporting && !forecastNonce && (forecastWanted.exchange(false) ||
+      (forecastEnabled && forecastNext && Mica::due(millis(),forecastNext)))) {
+    const auto prefs=Mica::options();
+    forecastNext=millis()+(prefs.economy?3:1)*3600000;
+    if (!prefs.useWeather || !forecastEnabled) {
+      text(prefs.useWeather?"W?":"W-");
+      forecastEnabled=false;
+    } else {
+      forecastStart=millis();
+      forecastNonce=(esp_random()&0x7fffffffu)|1u;
+      char packet[52];
+      snprintf(packet,sizeof(packet),"W%lu,%ld,%ld",(unsigned long)forecastNonce.load(),
+          (long)prefs.latE4,(long)prefs.lonE4);
+      Mica::sync=Mica::Sync::Forecast;
+      if (!text(packet)) {forecastNonce=0;Mica::sync=Mica::Sync::WeatherFailed;}
+    }
+  }
+  const uint32_t id=rejecting.exchange(0);
+  Ancs::poll(id&0x80000000u ? id : 0);
+  if (id && !(id&0x80000000u)) {
+    char cmd[16];
+    snprintf(cmd,sizeof(cmd),"R%lu",(unsigned long)id);
+    text(cmd);
+  }
+  if (pressed && !recording && !exporting && !Mica::locked) {
+    if (ble_att_mtu(conn)<VoicePacket::bytes+3) { caption("Bluetooth MTU < 168"); pressed=false; return; }
+    cancelled=false;
+    endVoice=false;
+    recording=true;
+    Mica::answer.clear();
+    caption("");
+    if (xTaskCreatePinnedToCore(voice,"ble_voice",8192,nullptr,3,nullptr,0)!=pdPASS) {
+      pressed=false;
+      recording=false;
+      caption("Audio busy");
+    }
+  }
+}
+}

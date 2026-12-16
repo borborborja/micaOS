@@ -1,0 +1,42 @@
+import {after,before,test} from "node:test";
+import {strict as assert} from "node:assert";
+import {readdir} from "node:fs/promises";
+import {join,resolve} from "node:path";
+import {pathToFileURL} from "node:url";
+import {chromium} from "playwright-core";
+
+// Kept separate from firmware-only builds. Run against the staged package,
+// then run again against a genuinely unzipped copy with a different path.
+const dir=process.env.MICA_PACKAGE;
+if(dir){
+  let browser;
+  const root=resolve(dir),url=pathToFileURL(join(root,"Comenca-aqui.html")).href;
+  before(async()=>{browser=await chromium.launch({executablePath:process.env.CHROME_BIN})});
+  after(async()=>{await browser?.close()});
+  for (const width of [320,390,820,980,1440]) test("offline delivery and manuals fit "+width+"px",async t=>{
+    const page=await browser.newPage({offline:true,viewport:{width,height:809}});
+    const errors=[];
+    page.on("pageerror",e=>errors.push(e.message));
+    page.on("request",r=>{if(!r.url().startsWith("file:"))errors.push(r.url().slice(0,40))});
+    t.after(async()=>{await page.close();assert.deepEqual(errors,[])});
+    for(const location of ["Comenca-aqui.html",...(await readdir(join(root,"docs"))).filter(f=>f.endsWith(".html")).map(f=>"docs/"+f)]){
+      await page.goto(pathToFileURL(join(root,location)).href);
+      const issues=await page.evaluate(()=>{
+        const missing=Array.from(document.images).filter(i=>!i.complete||!i.naturalWidth).map(i=>i.alt);
+        if(document.documentElement.scrollWidth>innerWidth)missing.push("page "+document.documentElement.scrollWidth);
+        if(document.querySelectorAll("h1").length!==1)missing.push("missing title");
+        for(const table of document.querySelectorAll(".tab"))if(table.scrollWidth>table.clientWidth+1)missing.push("table "+table.scrollWidth+" "+table.clientWidth);
+        if(document.body.textContent.includes("{{"))missing.push("unexpanded template");
+        return missing;
+      });
+      assert.deepEqual(issues,[],location+" "+issues.join(", "));
+    }
+    await page.goto(url);
+    await page.click("#preview");
+    await page.waitForSelector("#screen[data-state]",{timeout:8000});
+    await page.goto(url);
+    await page.click("#start");
+    assert.ok(new URL(page.url()).pathname.endsWith("Installa-micaOS.html"));
+    await page.waitForFunction(()=>!document.querySelector("#install").disabled,{},{timeout:8000});
+  });
+}

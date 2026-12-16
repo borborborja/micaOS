@@ -19,6 +19,11 @@
 
 static i2c_master_bus_handle_t bus;
 static i2c_master_dev_handle_t dev, pmu;
+static bool touch_ok, mic_ack, speaker_ack;
+static uint32_t touches;
+HaloInputs halo_inputs() {
+  return {touch_ok, mic_ack, speaker_ack, __atomic_load_n(&touches, __ATOMIC_RELAXED)};
+}
 static SemaphoreHandle_t bus_mx;  // задача тача держит шину на время своих обменов, сон — на время сна
 
 void ht_bus_lock() {
@@ -32,25 +37,42 @@ static uint32_t pmu_at, batt_at;
 static HaloBattery batt;
 static portMUX_TYPE batt_mux = portMUX_INITIALIZER_UNLOCKED;
 
-static uint8_t pmu_reg(uint8_t r) {
-  uint8_t v = 0;
-  i2c_master_transmit_receive(pmu, &r, 1, &v, 1, 20);
-  return v;
+// Caller holds the I2C mutex. A failed transfer must never become a valid
+// 0% reading or an accidental read-modify-write with cleared bits.
+static bool pmu_read(uint8_t r,uint8_t &v) {
+  return pmu && i2c_master_transmit_receive(pmu,&r,1,&v,1,20)==ESP_OK;
 }
-
-static void pmu_set_bits(uint8_t r, uint8_t bits) {
-  const uint8_t w[2] = {r, (uint8_t)(pmu_reg(r) | bits)};
-  i2c_master_transmit(pmu, w, 2, 20);
+static bool pmu_set_bits(uint8_t r,uint8_t bits) {
+  uint8_t value=0;
+  if (!pmu_read(r,value)) return false;
+  const uint8_t w[2]={r,uint8_t(value|bits)};
+  return i2c_master_transmit(pmu,w,2,20)==ESP_OK;
 }
-
+bool halo_power_off() {
+  ht_bus_lock();
+  uint8_t id=0;
+  // AXP2101 datasheet, 6.13.2.7. REG10 bit 0 requests soft power off.
+  const bool ok=pmu_read(0x03,id) && id==0x4A && pmu_set_bits(0x10,0x01);
+  ht_bus_unlock();
+  return ok;
+}
 static void battery_poll() {
-  if (!pmu || (batt.ok && millis() - batt_at < 2000)) return;
-  batt_at = millis();
-  const uint8_t s1 = pmu_reg(0x00), s2 = pmu_reg(0x01);
-  HaloBattery b;
-  b.ok = true, b.present = s1 & 0x08, b.usb = (s1 & 0x20) && !(s2 & 0x08), b.charging = (s2 >> 5) == 1;
-  b.percent = b.present ? (int8_t)min(100, (int)pmu_reg(0xA4)) : -1;
-  b.mv = b.present ? (uint16_t)((pmu_reg(0x34) & 0x1F) << 8 | pmu_reg(0x35)) : 0;
+  if (!pmu || (batt_at && millis()-batt_at<2000)) return;
+  batt_at=millis();
+  uint8_t s1=0,s2=0,level=0,hi=0,lo=0;
+  HaloBattery b{};
+  b.ok=pmu_read(0x00,s1) && pmu_read(0x01,s2);
+  b.present=b.ok && (s1&0x08);
+  b.usb=b.ok && (s1&0x20) && !(s2&0x08);
+  b.charging=b.ok && ((s2>>5)&3)==1;
+  b.percent=-1;
+  if (b.present) {
+    b.ok=pmu_read(0xA4,level) && pmu_read(0x34,hi) && pmu_read(0x35,lo);
+    if (b.ok) {
+      b.percent=level<=100 ? int8_t(level) : -1;
+      b.mv=uint16_t((hi&0x1F)<<8 | lo);
+    }
+  }
   portENTER_CRITICAL(&batt_mux);
   batt = b;
   portEXIT_CRITICAL(&batt_mux);
@@ -148,6 +170,7 @@ static void touch_task(void *) {
     if (hist_n < HIST) hist_n++;
     portEXIT_CRITICAL(&hist_mux);
     trace_mark(TR_TOUCH_READ, s.x, s.y);
+    if (!reports) __atomic_add_fetch(&touches, 1, __ATOMIC_RELAXED);
     if (!reports++) down_x = s.x, down_y = s.y, LOG("touch down %d,%d\n", s.x, s.y);
     last_x = s.x, last_y = s.y;
   }
@@ -188,6 +211,7 @@ bool halo_i2c_read(HaloI2c d, uint8_t reg, uint8_t *buf, int n) {
 
 bool ht_begin() {
   bus_mx = xSemaphoreCreateMutex();
+  if (!bus_mx) return false;
   i2c_master_bus_config_t bc = {};
   bc.i2c_port = I2C_NUM_0;
   bc.sda_io_num = (gpio_num_t)HALO_PIN_SDA;
@@ -208,13 +232,13 @@ bool ht_begin() {
   gpio_set_level((gpio_num_t)HALO_PIN_TP_RST, 1);
   delay(50);
   const bool found = i2c_master_probe(bus, 0x5A, 50) == ESP_OK;
+  mic_ack = i2c_master_probe(bus, 0x40, 50) == ESP_OK;
+  speaker_ack = i2c_master_probe(bus, 0x18, 50) == ESP_OK;
   // Чип питания: прерывания короткого и долгого нажатия PWR (регистр 0x41, биты 3 и 2), старые флаги — сбросить
   dc.device_address = 0x34;
   if (i2c_master_probe(bus, 0x34, 50) == ESP_OK && i2c_master_bus_add_device(bus, &dc, &pmu) == ESP_OK) {
-    uint8_t reg = 0x41, en = 0;
-    i2c_master_transmit_receive(pmu, &reg, 1, &en, 1, 20);
-    const uint8_t w[2] = {0x41, (uint8_t)(en | 0x0C)}, c[2] = {0x49, 0x0F};
-    i2c_master_transmit(pmu, w, 2, 20);
+    const uint8_t c[2] = {0x49, 0x0F};
+    pmu_set_bits(0x41, 0x0C);
     i2c_master_transmit(pmu, c, 2, 20);
     pmu_set_bits(0x30, 0x01), pmu_set_bits(0x68, 0x01), pmu_set_bits(0x18, 0x08);  // АЦП батареи, её поиск, топливомер
   } else {
@@ -229,15 +253,16 @@ bool ht_begin() {
     __atomic_fetch_or(&pwr_ev, strstr(a, "long") ? HALO_PWR_LONG : HALO_PWR_CLICK, __ATOMIC_RELAXED);
   });
 
-  xTaskCreatePinnedToCore(touch_task, "halo_touch", 3072, nullptr, 12, &task, 0);
+  if (xTaskCreatePinnedToCore(touch_task, "halo_touch", 3072, nullptr, 12, &task, 0) != pdPASS) return false;
   gpio_config_t io = {};
   io.pin_bit_mask = 1ull << HALO_PIN_TP_INT;
   io.mode = GPIO_MODE_INPUT;
   io.pull_up_en = GPIO_PULLUP_ENABLE;
   io.intr_type = GPIO_INTR_NEGEDGE;
-  gpio_config(&io);
-  gpio_install_isr_service(ESP_INTR_FLAG_IRAM);
-  gpio_isr_handler_add((gpio_num_t)HALO_PIN_TP_INT, tp_isr, nullptr);
+  if (gpio_config(&io) != ESP_OK) return false;
+  const auto installed = gpio_install_isr_service(ESP_INTR_FLAG_IRAM);
+  if (installed != ESP_OK && installed != ESP_ERR_INVALID_STATE) return false;
+  touch_ok = found && gpio_isr_handler_add((gpio_num_t)HALO_PIN_TP_INT, tp_isr, nullptr) == ESP_OK;
   LOG("touch: CST9217 %s, PWR button (AXP2101) %s\n", found ? "ok" : "NOT FOUND", pmu ? "ok" : "NOT FOUND");
-  return found;
+  return touch_ok;
 }

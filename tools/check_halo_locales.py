@@ -8,7 +8,7 @@ import re
 WATCH = Path(__file__).resolve().parents[1] / "HaloWatch"
 ASSETS = (WATCH / "src/halo_assets.cpp").read_text(encoding="utf-8")
 LITERAL = r'("(?:\\.|[^"\\])*")'
-LOCALES = re.compile(r"\{\s*" + r"\s*,\s*".join([LITERAL] * 3) + r"\s*\}")
+LOCALES = re.compile(r"\{\s*" + r"\s*,\s*".join([LITERAL] * 4) + r"\s*\}")
 
 
 def locale_strings(source):
@@ -38,10 +38,13 @@ def check_fits(font, text, limit):
 def main():
     fonts = {name: glyph_widths(name) for name in ("t_title", "t24", "t20", "n48", "ic24", "f_date", "w_hour")}
     sources = {path.name: path.read_text(encoding="utf-8") for path in WATCH.glob("*.h")}
+    sources.update({p.name:p.read_text(encoding="utf-8") for p in (WATCH/"src").glob("*.cpp") if p.name!="halo_assets.cpp"})
     sources["HaloWatch.ino"] = (WATCH / "HaloWatch.ino").read_text(encoding="utf-8")
     for source in sources.values():
-        for triplet in locale_strings(source):
-            for text in triplet:
+        for locales in locale_strings(source):
+            formats = [re.findall(r"%(?:\d*\$)?0?\d*[sdiuf%]", text) for text in locales]
+            assert all(fields == formats[0] for fields in formats), locales
+            for text in locales:
                 for name in ("t_title", "t24", "t20"):
                     text_width(fonts[name], text)
 

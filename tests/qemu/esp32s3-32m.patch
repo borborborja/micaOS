@@ -1,0 +1,36 @@
+diff --git a/hw/ssi/esp32s3_spi.c b/hw/ssi/esp32s3_spi.c
+index 90250e7..5a82d6c 100644
+--- a/hw/ssi/esp32s3_spi.c
++++ b/hw/ssi/esp32s3_spi.c
+@@ -172 +172,3 @@ static void esp32s3_spi_cs_set(ESP32S3SpiState *s, int value)
+-    if (!cs1_dis) {
++    /* Before PSRAM initialization the ROM uses the flash with both
++     * CS disable bits clear. Do not feed flash writes to octal PSRAM. */
++    if (!cs1_dis && cs0_dis) {
+@@ -263,0 +266,5 @@ static void esp32s3_spi_begin_transaction(ESP32S3SpiState *s)
++            /* The ISSI QIO model expects three bytes for six dummy clocks
++             * (one nibble per clock), for both 24- and 32-bit addresses. */
++            if (t.cmd_bytes == 1 && (t.cmd == 0xeb || t.cmd == 0xec)) {
++                t.dummy_bytes = 3;
++            }
+diff --git a/hw/xtensa/esp32s3.c b/hw/xtensa/esp32s3.c
+index 4a24a04..d5fa314 100644
+--- a/hw/xtensa/esp32s3.c
++++ b/hw/xtensa/esp32s3.c
+@@ -270,0 +271,3 @@ static void esp32s3_init_spi_flash(Esp32s3SocState *ms, BlockBackend* blk)
++        case 32 * MB:
++            flash_model = "is25lp256";
++            break;
+@@ -272 +275 @@ static void esp32s3_init_spi_flash(Esp32s3SocState *ms, BlockBackend* blk)
+-            error_report("Drive size error: only 2, 4, 8, and 16MB images are supported");
++            error_report("Drive size error: only 2, 4, 8, 16, and 32MB images are supported");
+diff --git a/meson.build b/meson.build
+index 7f28871..ecd291a 100644
+--- a/meson.build
++++ b/meson.build
+@@ -1230 +1230,2 @@ if not get_option('slirp').auto() or have_system
+-  slirp = declare_dependency(dependencies: [slirp_dep],
++  if slirp_dep.found()
++    slirp = declare_dependency(dependencies: [slirp_dep],
+@@ -1232,0 +1234 @@ if not get_option('slirp').auto() or have_system
++  endif

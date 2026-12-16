@@ -1,0 +1,182 @@
+#pragma once
+#include "layer.h"
+#include "src/phone.h"
+
+static Layer todayLayer, phoneLayer, prefsLayer;
+static int todayPage, optionPage;
+static uint32_t visibleCall;
+static void today_enter() {
+  todayPage=0;
+  visibleCall=0;
+  if (noticeJump && noticeJump==Mica::card(0,false).serial) todayPage=1+Mica::cardCount(true);
+  noticeJump=0;
+}
+static void today_update(float) {
+  const int count=1+Mica::cardCount(true)+Mica::cardCount(false);
+  todayPage=swipe_page(&todayPage,min(todayPage,count-1),count);
+  if (!todayPage && count>1 && tapped(CX,295,312,130)) todayPage=1;
+  else if (todayPage>int(Mica::cardCount(true)) && tapped(CX,366,206,64)) {
+    const auto call=Mica::card(todayPage-1-Mica::cardCount(true),false).call;
+    if (call!=visibleCall) return;
+    if (call) { Phone::decline(call); visibleCall=0; todayPage=0; }
+    else { Mica::clearCards(false); todayPage=0; }
+  }
+}
+static void today_layout(const HaloView &v) {
+  Layer &l=todayLayer;
+  if (!l.begin(v)) return;
+  visibleCall=0;
+  const auto events=Mica::cardCount(true), notes=Mica::cardCount(false);
+  const auto count=1+events+notes;
+  char text[65];
+  if (!todayPage || unsigned(todayPage)>=count) {
+    auto title=fc_hour<0 ? tr({"Today","Hoy","Avui", "Oggi"}) : fc_hour<12 ?
+         tr({"Good morning","Buenos días","Bon dia", "Buongiorno"}) : fc_hour<20 ?
+         tr({"Good afternoon","Buenas tardes","Bona tarda", "Buon pomeriggio"}) : tr({"Good evening","Buenas noches","Bona nit", "Buonasera"});
+    l.label(t_title,title,CX,71,TEXT,1,307);
+    const auto w=Mica::weather();
+    if (current_weather(w)) {
+      l.image(169,162,*skyIcons[w.icon[0]],.95f);
+      snprintf(text,sizeof(text),"%d°",w.temperature[0]);
+      l.label(n48,text,282,162,tint());
+    } else l.label(n48,faceTime,CX,161,tint(),1.48f);
+    l.pill(CX,283,348,119,0x1C2426,1,43);
+    snprintf(text,sizeof(text),tr({"Agenda · %u","Agenda · %u","Agenda · %u", "Agenda · %u"}),events);
+    l.label(t24,text,CX,259,TEXT);
+    if (events) l.label(t20,Mica::card(0,true).title,CX,302,tint(),1,298);
+    else l.label(t20,tr({"No events synced","Sin eventos sincronizados","Cap acte sincronitzat", "Nessun evento sincronizzato"}),CX,302,DIM,1,292);
+    snprintf(text,sizeof(text),tr({"Notifications · %u","Avisos · %u","Avisos · %u", "Notifiche · %u"}),notes);
+    l.label(t24,text,CX,381,TEXT);
+  } else {
+    bool agenda=unsigned(todayPage)<=events;
+    const auto c=Mica::card(todayPage-1-(agenda?0:events),agenda);
+    l.label(t24,agenda?tr({"Agenda","Agenda","Agenda", "Agenda"}):tr({"Notifications","Avisos","Avisos", "Notifiche"}),CX,63,tint());
+    if (Mica::validTime(c.utc)) {
+      time_t t=c.utc;
+      tm local{};
+      localtime_r(&t,&local);
+      strftime(text,sizeof(text),"%d/%m · %H:%M",&local);
+      l.label(t20,text,CX,104,DIM);
+    }
+    l.label(t_title,c.title,CX,157,TEXT,1,376);
+    l.lines(c.body,209,agenda?5:4,346,0xD4DBDE);
+    visibleCall=c.call;
+    if (!agenda) l.button(CX,366,218,58,c.call ? (c.action[0] ? c.action : tr({"Decline","Rechazar","Rebutja", "Rifiuta"})) :
+                   tr({"Clear alerts","Borrar avisos","Esborra avisos", "Elimina avvisi"}),0x4C2528,0xFFBDB9);
+  }
+  if (count<=9) l.dots(count,todayPage,421,tint());
+  else {
+    snprintf(text,sizeof(text),"%d / %u",todayPage+1,count);
+    l.label(t20,text,CX,420,DIM);
+  }
+  l.finish();
+}
+static void today_draw() { todayLayer.draw(); }
+static const HaloScreen TODAY = {today_enter,today_update,today_layout,today_draw,false,HALO_HOME_UP};
+
+static uint32_t forgetBefore;
+static void phone_enter() { forgetBefore=0; }
+static void phone_update(float) {
+  auto s=Phone::snapshot();
+  if (tapped(CX,341,264,62)) Phone::enable(s.mode==Phone::Off || s.mode==Phone::Error || s.mode==Phone::Busy);
+  if (s.mode==Phone::Connected && tapped(CX,257,300,57)) Phone::allowNotes(!s.access);
+  if (tapped(CX,401,212,42)) {
+    if (forgetBefore && !Mica::due(halo_ms(),forgetBefore)) {
+      Phone::eraseBonds();
+      forgetBefore=0;
+    } else forgetBefore=halo_ms()+3200;
+  }
+}
+static void phone_layout(const HaloView &v) {
+  auto s=Phone::snapshot();
+  auto &l=phoneLayer;
+  if (!l.begin(v)) return;
+  char pin[12];
+  snprintf(pin,sizeof(pin),"%06lu",(unsigned long)s.pin);
+  const bool active=s.mode==Phone::Starting || s.mode==Phone::Advertising || s.mode==Phone::Connected;
+  l.label(t_title,"Bluetooth",CX,70,TEXT);
+  l.label(t24,"micaOS",CX,130,tint());
+  if (s.mode==Phone::Advertising) {
+    l.label(n48,pin,CX,200,TEXT,1.3f);
+    l.label(t20,tr({"Pair on your phone","Vincula el móvil","Vincula el mòbil", "Abbina sul telefono"}),CX,261,DIM);
+  } else if (s.mode==Phone::Connected) {
+    l.label(t_title,tr({"Connected","Conectado","Connectat", "Connesso"}),CX,185,TEXT);
+    l.button(CX,255,308,54,s.access?tr({"Block note transfer","Bloquear notas","Bloqueja les notes", "Blocca le note"}):
+      tr({"Allow note transfer","Compartir notas","Comparteix les notes", "Condividi le note"}),CARD_HI,tint());
+  } else {
+    const char *msg=s.mode==Phone::Starting?tr({"Starting…","Iniciando…","Iniciant…", "Avvio…"}):
+      s.mode==Phone::Off?tr({"Connect your phone","Conecta el móvil","Connecta el mòbil", "Collega il telefono"}):
+      tr({"Close Wi-Fi and retry","Cierra Wi-Fi y reintenta","Tanca el Wi-Fi i torna-hi", "Chiudi il Wi-Fi e riprova"});
+    l.label(t24,msg,CX,208,TEXT);
+    l.label(t20,tr({"Keep your phone nearby","Acerca el móvil","Acosta el mòbil", "Avvicina il telefono"}),CX,252,DIM);
+  }
+  l.button(CX,341,254,60,active?tr({"Disconnect","Desconectar","Desconnecta", "Disconnetti"}):
+     tr({"Connect","Conectar","Connecta", "Connetti"}),tint());
+  l.label(t20,forgetBefore && !Mica::due(halo_ms(),forgetBefore)?tr({"Confirm","Confirmar","Confirma", "Conferma"}):
+      tr({"Forget devices","Olvidar dispositivos","Oblida dispositius", "Dimentica dispositivi"}),CX,401,0xFFABA0,1,243);
+  l.finish();
+}
+static void phone_draw() { phoneLayer.draw(); }
+static const HaloScreen MOBILE = {phone_enter,phone_update,phone_layout,phone_draw,false,HALO_HOME_UP};
+
+static constexpr LocalText optLabels[]={
+  {"Face","Esfera","Esfera", "Quadrante"}, {"Colour","Color","Color", "Colore"}, {"Volume","Volumen","Volum", "Volume"},
+  {"Always on","Siempre activa","Sempre activa", "Sempre attivo"},{"Dim after","Atenuar tras","Atenua al cap de", "Attenua dopo"},
+  {"Sleep after","Apagar tras","Apaga al cap de", "Spegni dopo"}, {"Do not disturb","No molestar","No molestis", "Non disturbare"},
+  {"Battery saver","Ahorro","Estalvi", "Risparmio"}, {"Double BOOT","Doble BOOT","Doble BOOT", "Doppio BOOT"},
+  {"Character","Personaje","Personatge","Personaggio"}
+};
+static void options_enter() { optionPage=0; }
+static void options_update(float) {
+  optionPage=swipe_page(&optionPage,optionPage,10);
+  if (!tapped(CX,234,396,124)) return;
+  const int d=halo_finger.x<184?-1:1;
+  auto &o=ui;
+  switch (optionPage) {
+    case 0:o.face=(o.face+d+4)%4;break;
+    case 1:o.color=(o.color+d+5)%5;break;
+    case 2:o.volume=constrain(o.volume+10*d,0,100);break;
+    case 3:o.aod=!o.aod;break;
+    case 4:o.idle=(o.idle+d+5)%5;break;
+    case 5:o.dark=(o.dark+d+5)%5;break;
+    case 6:o.dnd=!o.dnd;break;
+    case 7:o.economy=!o.economy;break;
+    case 8:o.shortcut=(o.shortcut+d+4)%4;break;
+    case 9:o.pixel^=1;break;
+  }
+  Mica::change(o);
+}
+static void options_layout(const HaloView &v) {
+  auto &l=prefsLayer;
+  if (!l.begin(v)) return;
+  static const char *const names[]={"Mica","Halo","Analog","Matrix"};
+  static constexpr LocalText colors[]={{"Mint","Menta","Menta", "Menta"},{"Peach","Melocotón","Préssec", "Pesca"},
+      {"Sky","Cielo","Cel", "Cielo"},{"Coral","Coral","Corall", "Corallo"},{"Lilac","Lila","Lila", "Lilla"}};
+  const int shortcuts[]={ENTRY_OPENCLAW,ENTRY_RECORDER,ENTRY_TODAY,ENTRY_ALARM};
+  const auto yes=tr({"On","Sí","Sí", "Sì"}), no=tr({"Off","No","No", "No"});
+  char text[25];
+  const char *value=text;
+  switch (optionPage) {
+    case 0:value=names[ui.face];break;
+    case 1:value=tr(colors[ui.color]);break;
+    case 2:snprintf(text,sizeof(text),"%d%%",ui.volume);break;
+    case 3:value=ui.aod?yes:no;break;
+    case 4:snprintf(text,sizeof(text),"%u s",Mica::idleTimes[ui.idle]);break;
+    case 5:if (!ui.dark) value=tr({"Never","Nunca","Mai", "Mai"});
+           else snprintf(text,sizeof(text),"%u min",Mica::darkTimes[ui.dark]/60);break;
+    case 6:value=ui.dnd?yes:no;break;
+    case 7:value=ui.economy?yes:no;break;
+    case 8:value=tr(ENTRIES[shortcuts[ui.shortcut]].title);break;
+    case 9:value=ui.pixel?tr({"Pixel","Píxel","Píxel","Pixel"}):"Halo";break;
+  }
+  l.label(t_title,tr(optLabels[optionPage]),CX,108,TEXT,1,327);
+  l.pill(CX,232,400,111,0x202426);
+  l.button(81,232,71,71,"-",tint());
+  l.button(385,232,71,71,"+",tint());
+  l.label(t_title,value,CX,232,TEXT,1,210);
+  l.label(t20,tr({"Swipe to change setting","Desliza para cambiar el ajuste","Llisca per canviar d’ajust", "Scorri per cambiare opzione"}),CX,346,DIM);
+  l.dots(10,optionPage,410,tint());
+  l.finish();
+}
+static void options_draw() { prefsLayer.draw(); }
+static const HaloScreen OPTIONS_SCREEN={options_enter,options_update,options_layout,options_draw,false,HALO_HOME_UP};

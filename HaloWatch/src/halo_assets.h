@@ -2,9 +2,9 @@
 #pragma once
 #include <Halo.h>
 
-extern const HaloFont t_title;  // GoogleSansFlex.ttf 34 px, 130 букв, строка 43, базовая линия 33
-extern const HaloFont t24;  // GoogleSansFlex.ttf 24 px, 130 букв, строка 31, базовая линия 24
-extern const HaloFont t20;  // GoogleSansFlex.ttf 20 px, 130 букв, строка 26, базовая линия 20
+extern const HaloFont t_title;  // GoogleSansFlex.ttf 34 px, 134 букв, строка 43, базовая линия 33
+extern const HaloFont t24;  // GoogleSansFlex.ttf 24 px, 134 букв, строка 31, базовая линия 24
+extern const HaloFont t20;  // GoogleSansFlex.ttf 20 px, 134 букв, строка 26, базовая линия 20
 extern const HaloFont n48;  // GoogleSansFlex.ttf 48 px, 16 букв, строка 61, базовая линия 47
 extern const HaloFont ic24;  // fa-solid-900.ttf 24 px, 20 букв, строка 26, базовая линия 22
 extern const HaloFont ic18;  // fa-solid-900.ttf 18 px, 3 букв, строка 20, базовая линия 17

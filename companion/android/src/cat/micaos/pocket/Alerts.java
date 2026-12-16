@@ -1,0 +1,77 @@
+package cat.micaos.pocket;
+
+import android.app.Notification;
+import android.app.PendingIntent;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.service.notification.NotificationListenerService;
+import android.service.notification.StatusBarNotification;
+import java.lang.ref.WeakReference;
+import java.security.SecureRandom;
+import java.util.Collections;
+
+public final class Alerts extends NotificationListenerService {
+  private static WeakReference<Link> client=new WeakReference<>(null);
+  private static final SecureRandom rng=new SecureRandom();
+  private static PendingIntent decline;
+  private static String key="",code="";
+  private static long issued;
+
+  static void bind(Link link){reset();client=new WeakReference<>(link);}
+  private static void reset(){
+    Link link=client.get();
+    String stale=code;
+    decline=null;key="";code="";
+    if(link!=null&&link.connected&&!stale.isEmpty())link.send("R-"+stale);
+  }
+  static void reject(String requested){
+    Link l=client.get();
+    if(l==null||!l.connected||!requested.equals(code)||decline==null)return;
+    if(SystemClock.elapsedRealtime()-issued>60000||!l.ui.prefs.getBoolean("calls",false)){
+      reset();return;
+    }
+    PendingIntent action=decline;
+    reset();
+    try{action.send();}
+    catch(PendingIntent.CanceledException e){l.ui.status("La trucada ja no està activa.");}
+  }
+  static String clean(CharSequence val,int limit){
+    if(val==null)return "";
+    String s=val.toString().replaceAll("\\p{Cntrl}"," ").trim();
+    return s.substring(0,s.offsetByCodePoints(0,Math.min(limit,s.codePointCount(0,s.length()))));
+  }
+  @Override public void onNotificationPosted(StatusBarNotification sbn){
+    Link l=client.get();
+    if(l==null||!l.connected||sbn==null||sbn.getPackageName().equals(getPackageName()))return;
+    if(sbn.getKey().equals(key))reset();
+    SharedPreferences p=l.ui.prefs;
+    if(!p.getStringSet("allowed",Collections.emptySet()).contains(sbn.getPackageName()))return;
+    Notification n=sbn.getNotification();
+    if(n==null || n.visibility==Notification.VISIBILITY_SECRET ||
+        (n.flags&(Notification.FLAG_GROUP_SUMMARY|Notification.FLAG_LOCAL_ONLY))!=0)return;
+    Bundle b=n.extras;
+    if(b==null)return;
+    try {
+      String title=clean(b.getCharSequence(Notification.EXTRA_TITLE),34);
+      String msg=clean(b.getCharSequence(Notification.EXTRA_TEXT),90);
+      if(title.isEmpty())title=clean(sbn.getPackageName(),32);
+      String prefix="N"+sbn.getPostTime()/1000;
+      if(Notification.CATEGORY_CALL.equals(n.category)&&p.getBoolean("calls",false)){
+        PendingIntent act=b.getParcelable(Notification.EXTRA_DECLINE_INTENT,PendingIntent.class);
+        if(act!=null&&sbn.getPackageName().equals(act.getCreatorPackage())){
+          reset();
+          decline=act;key=sbn.getKey();issued=SystemClock.elapsedRealtime();
+          code=Integer.toString(1+rng.nextInt(Integer.MAX_VALUE-1));
+          prefix="R"+sbn.getPostTime()/1000+"#"+code;
+        }
+      }
+      if(!p.getBoolean("details",false)){title=clean(sbn.getPackageName(),34);msg="Avís nou";}
+      l.send(prefix+"\t"+title+"\t"+msg);
+    } catch(RuntimeException ignored){ /* Invalid third-party notification. */ }
+  }
+  @Override public void onNotificationRemoved(StatusBarNotification sbn){
+    if(sbn!=null&&sbn.getKey().equals(key))reset();
+  }
+  @Override public void onListenerDisconnected(){reset();}
+}

@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>micaOS · Panell local</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px 18px 100px;max-width:620px;background:#0d1010;color:#f6f7f3;font:16px/1.45 system-ui,sans-serif;color-scheme:dark}
+header,nav,.row,.note{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:26px}
+strong,h1,h2{letter-spacing:-.04em}h1{font-size:30px;margin:12px 0}h2{font-size:20px;margin:0 0 16px}
+strong{font-size:23px}strong:before{content:"";display:inline-block;width:25px;height:20px;border-radius:10px;margin-right:8px;vertical-align:-1px;background:linear-gradient(90deg,transparent 25%,#101811 25% 35%,transparent 35% 65%,#101811 65% 75%,transparent 75%) center/100% 8px no-repeat,#92f1cb}
+small,p{color:#b4c3bf}nav,section,form{margin-top:16px}article{padding:21px;border-radius:26px;background:#1a2020;margin:12px 0}button,input,select{font:inherit;border:0}
+input,select{padding:12px;width:100%;margin-top:5px;border:1px solid #46534e;border-radius:14px;background:#101414}
+input[type=checkbox]{accent-color:#92f1cb;width:19px;height:19px;vertical-align:-3px;margin:0 8px 0 0}label{display:block;color:#cad6d0;margin-bottom:16px;font-size:15px}
+.row>*{flex:1;min-width:125px}button{padding:12px 19px;font-weight:600;background:#92f1cb;color:#052819;border-radius:40px;cursor:pointer}button:disabled{opacity:.55}
+nav button,.note button,.alt{padding:10px 14px;background:#2c3534;color:#e3ebe5;font-size:14px}nav button.active{background:#c2d5ff;color:#12233e}
+.note{padding:15px 0;border-top:1px solid #35403c}.note span{width:100%}.danger{color:#ffb6ac!important}output{display:block;font-weight:600;color:#92f1cb;margin-top:8px;overflow-wrap:anywhere}
+[hidden]{display:none!important}input:focus,button:focus-visible,select:focus{outline:2px solid #92f1cb;outline-offset:3px}input[type=range]{accent-color:#92f1cb}
+#pin{text-align:center;font-size:25px;letter-spacing:.25em}#status:not(:empty){position:fixed;bottom:12px;left:5%;right:5%;margin:auto;width:fit-content;max-width:90%;padding:12px 20px;background:#34443f;border-radius:24px}
+</style></head>
+<body>
+<header><strong>micaOS</strong><small id="build">Panell local</small></header>
+<form id="login"><h1>Hola, soc la Mica.</h1><p>Escriu el codi que veus a la pantalla del dispositiu. Mantén aquesta xarxa connectada encara que no tingui internet.</p>
+<article><label>PIN de sis xifres<input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autofocus autocomplete="one-time-code"></label><button>Entra</button></article></form>
+<main hidden id="panel"><h1 id="device"></h1>
+<nav><button data-tab="profile" class="active">Ajustos</button><button data-tab="notes">Notes</button><button data-tab="system">Sistema</button></nav>
+<form id="profile">
+<article><h2>Personalització</h2>
+<div class="row"><label>Nom<input name="name" required maxlength="24"></label>
+<label>Idioma<select name="lang"><option>English</option><option>Castellano</option><option>Català</option><option>Italiano</option></select></label></div>
+<div class="row"><label>Esfera<select name="face"><option>Mica</option><option>Halo</option><option>Agulles</option><option>Matriu</option></select></label>
+<label>Color<select name="color"><option>Menta</option><option>Préssec</option><option>Cel</option><option>Corall</option><option>Lavanda</option></select></label></div>
+<label>Personatge<select name="pixel"><option>Halo</option><option>Píxel</option></select></label>
+<label>Accés ràpid amb dos clics a BOOT<select name="shortcut"><option>Assistent</option><option>Gravadora</option><option>Avui</option><option>Rellotges</option></select></label>
+<label>Volum<input type="range" min="0" max="100" name="volume"></label>
+<label><input name="dnd" type="checkbox">No molestis</label><label><input name="economy" type="checkbox">Estalvi de bateria</label>
+<label><input name="aod" type="checkbox">Pantalla sempre activa</label>
+<div class="row"><label>Atenua al cap de<select name="idle"><option>10 s</option><option>15 s</option><option>30 s</option><option>1 min</option><option>2 min</option></select></label>
+<label>Apaga després de<select name="dark"><option>Mai</option><option>1 min</option><option>5 min</option><option>15 min</option><option>1 h</option></select></label></div>
+</article>
+<article><h2>Hora i alarma</h2>
+<label>Zona horària<select name="zone"><option>Barcelona · Madrid · Roma</option><option>UTC</option><option>Londres</option><option>Nova York</option><option>Los Angeles</option><option>Tòquio</option><option>Sydney</option><option>Chicago</option></select></label>
+<div class="row"><label><input type="checkbox" name="daily">Alarma diària</label><label>Hora<input name="alarm" type="time" required></label></div>
+<small>En desar, el dispositiu agafa l’hora d’aquest navegador.</small></article>
+<article><h2>Xarxa de casa</h2><p id="wifi"></p><label><input id="change" type="checkbox">Canvia la xarxa Wi-Fi de 2,4 GHz</label>
+<div hidden id="network"><label>Xarxa<input name="ssid" autocomplete="off"></label>
+<label>Contrasenya<input name="password" type="password" autocomplete="new-password"></label>
+<small>Deixa tots dos camps buits per oblidar la xarxa.</small></div>
+<p>Quan surtis del panell, micaOS es connectarà per sincronitzar l’hora i, si ho actives, el temps.</p>
+<label><input name="weather" type="checkbox">Envia les coordenades a Open-Meteo</label>
+<label>Nom del lloc<input name="city" maxlength="24"></label>
+<div class="row"><label>Latitud<input name="lat" type="number" step="0.0001" min="-90" max="90"></label>
+<label>Longitud<input name="lon" type="number" step="0.0001" min="-180" max="180"></label></div>
+</article>
+<article><h2>Assistent de veu</h2><p id="linked"></p>
+<label>Importa el fitxer del pont de micaOS<input id="bridge" type="file" accept=".json,application/json"></label>
+<label><input id="forget" type="checkbox">Desvincula el pont</label>
+<small>El fitxer conté la clau privada d’accés del dispositiu. Guarda’l en un lloc segur.</small></article>
+<button>Desa els ajustos</button></form>
+<section id="notes" hidden><article><h2>Notes de veu</h2><p id="space"></p>
+<div id="list"></div></article><p>Ogg és el format més ràpid per a notes llargues. Les marques indiquen mil·lisegons des de l’inici. Per transcriure localment, importa el fitxer al company de micaOS.</p></section>
+<section id="system" hidden><article><h2>Actualització per Wi-Fi</h2>
+<p>Connecta el cable d’alimentació i tria el fitxer .mica. El rellotge en verificarà la signatura i la versió. Compara l’inici de l’empremta SHA-256 a la pantalla abans de confirmar.</p>
+<label>Firmware<input id="package" type="file" accept=".mica"></label>
+<button id="update">Transfereix</button><output id="digest"></output>
+</article><p>En acabar, tanca el panell al dispositiu. La xarxa temporal es desactivarà.</p></section>
+</main><output id="status" role="status"></output>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), form=$('profile'), field=k=>form.elements.namedItem(k);
+let pin='', info;
+function show(s,bad=false){$('status').textContent=s;$('status').className=bad?'danger':''}
+async function run(button,task){
+  if(button.disabled)return;button.disabled=true;show('');
+  try{await task()}catch(e){show(e.message||'S’ha perdut la connexió',true)}finally{button.disabled=false}
+}
+async function api(path,body){
+  const res=await fetch(path,{method:body===undefined?'GET':'POST',headers:{'X-Mica-PIN':pin},body});
+  if(!res.ok)throw Error((await res.text())||'Error del dispositiu');
+  return res
+}
+const duration=s=>Math.floor(s/60)+' min '+String(Math.floor(s)%60).padStart(2,'0')+' s';
+function notes(){
+  $('space').textContent=info.clips.length+' notes · '+duration(info.free)+' lliures';
+  $('list').replaceChildren();
+  for(const c of info.clips){
+    const row=document.createElement('div'), label=document.createElement('span');row.className='note';row.append(label);
+    label.textContent=['Veu','Reunió','Idea','Somni','Estèreo'][c.kind]+' · R'+c.id+' · '+duration(c.seconds)+(c.utc?' · '+new Date(c.utc*1000).toLocaleString('ca'):'');
+    for(const ext of (c.kind===4?['wav','delete']:['ogg','wav','txt','delete'])){
+      const b=document.createElement('button');b.textContent=ext==='delete'?'Suprimeix':ext==='txt'?'Marques':ext.toUpperCase();
+      if(ext==='delete')b.className='danger';
+      b.onclick=()=>run(b,async()=>{
+        const path='/note/'+c.id;
+        if(ext==='delete'){
+          if(!confirm('Vols suprimir definitivament la nota R'+c.id+'?'))return;
+          await api(path+'/delete','');info=await (await api('/state')).json();notes();return;
+        }
+        show('Transferint la nota…');
+        const res=await api(path+'.'+ext), url=URL.createObjectURL(await res.blob());
+        const a=document.createElement('a');a.href=url;a.download='R'+c.id+'.'+ext;a.click();
+        setTimeout(()=>URL.revokeObjectURL(url),60000);show('Transferència completada.')
+      });row.append(b);
+    }
+    $('list').append(row)
+  }
+}
+function load(){
+  $('device').textContent=info.name;$('build').textContent='v'+info.version;
+  $('wifi').textContent=info.ssid?'Xarxa desada · '+info.ssid:'Sense xarxa desada';
+  $('linked').textContent=info.paired?'Pont configurat':'Sense pont configurat';
+  $('change').checked=!info.ssid;$('network').hidden=!!info.ssid;
+  for(const f of form.elements){
+    const k=f.name;if(!k||k==='password'||!(k in info))continue;
+    if(f.type==='checkbox')f.checked=!!info[k];
+    else if(f.tagName==='SELECT')f.selectedIndex=info[k];
+    else if(k==='alarm')f.value=String(Math.floor(info[k]/60)).padStart(2,'0')+':'+String(info[k]%60).padStart(2,'0');
+    else f.value=(k==='lat'||k==='lon')?info[k]/10000:info[k]
+  }
+  notes();$('login').hidden=true;$('panel').hidden=false
+}
+$('change').onchange=()=>{$('network').hidden=!$('change').checked};
+$('login').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{pin=$('pin').value;info=await(await api('/state')).json();$('pin').value='';load()})};
+for(const tab of document.querySelectorAll('nav button'))tab.onclick=()=>{
+  for(const b of document.querySelectorAll('nav button')){b.classList.toggle('active',b===tab);$(b.dataset.tab).hidden=b!==tab}show('')
+};
+form.onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{
+  const data={utc:Math.floor(Date.now()/1000)};
+  for(const f of form.elements){
+    const k=f.name;if(!k||((k==='ssid'||k==='password')&&!$('change').checked))continue;
+    if(f.type==='checkbox')data[k]=Number(f.checked);
+    else if(f.tagName==='SELECT')data[k]=f.selectedIndex;
+    else if(k==='alarm')data[k]=f.valueAsNumber/60000;
+    else if(k==='lat'||k==='lon')data[k]=Math.round(Number(f.value)*10000);
+    else if(f.type==='range')data[k]=Number(f.value);
+    else data[k]=f.value
+  }
+  data.name=data.name.trim();
+  if(!/^[ -~ÀÁÈÉÌÍÏÒÓÙÚÜÇÑàáèéìíïòóùúüçñ’¡¿–—−°«»…·]+$/u.test(data.name)||new TextEncoder().encode(data.name).length>24)
+    throw Error('Fes servir un nom curt amb lletres, números o signes del teclat.');
+  if($('forget').checked)data.bridge=null;
+  else if($('bridge').files.length)data.bridge=JSON.parse(await $('bridge').files[0].text());
+  await api('/settings',JSON.stringify(data));field('password').value='';$('forget').checked=false;$('bridge').value='';
+  info=await(await api('/state')).json();load();show('Ajustos desats. Ja pots tancar el panell a la Mica.')
+})};
+$('update').onclick=e=>run(e.target,async()=>{
+  const file=$('package').files[0];if(!file||!file.name.endsWith('.mica'))throw Error('Selecciona el paquet .mica');
+  show('Transferint el firmware…');const digest=await(await api('/update',file)).text();show('');
+  $('digest').textContent='Compara '+digest+' amb la petjada publicada i confirma al dispositiu.'
+});
+</script></body></html>

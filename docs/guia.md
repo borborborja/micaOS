@@ -1,0 +1,94 @@
+# Primera posada en marxa
+
+## 1. Escull com vols començar
+
+Amb l’HTML autònom només necessites una **Waveshare ESP32-S3 Touch AMOLED 1.75C**, un cable USB-C de dades i Chrome o Edge per a ordinador. Pots fer la instal·lació amb alimentació USB. Consulta [la documentació de la placa](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C) per al maquinari. Les instruccions corresponen a la **1.75C de 32 MiB i PSRAM de 8 MiB**.
+
+| Fitxer del paquet | Ús |
+|---|---|
+| `Comenca-aqui.html` | Obre l’índex local del paquet amb els manuals i els enllaços a les aplicacions. Al Mac també hi pots arribar des d’`Obre-micaOS.command`. |
+| `Prova-micaOS.html` | Prova les pantalles, els botons i els gestos. Tot passa dins el navegador. Els sensors, les connexions, les dades i la veu són de mostra. |
+| `Installa-micaOS.html` | Fes una còpia, instal·la per USB, configura el rellotge i llegeix el diagnòstic. |
+| `Pont/Inicia-el-pont.command` | Engega l’assistent en un Mac. A Linux fes servir `bash Pont/Inicia-el-pont.command`. |
+| `Pont/Inicia-el-pont.cmd` | Engega el pont a Windows amb Python. |
+| `Pocket/` | Aplicacions d’Android i macOS. El projecte iOS és a `companion/apple` del codi font. |
+| `micaOS-0.9.0-rc1.mica` | Actualitza per Wi-Fi un rellotge que ja tingui micaOS i la mateixa clau pública. |
+| `USB/` | Eines de terminal, imatges per segments i manifest de verificació. |
+
+Els ponts d’IA i les aplicacions són opcionals. No cal configurar cap compte per tenir hora, personatge, gravadora, alarma, temporitzador o joc.
+
+### Comprova els fitxers
+
+Si tens Python i OpenSSL, obre un terminal a la carpeta descomprimida i executa `python3 USB/verify.py`. Verifica la signatura i els fitxers del manifest. Compara l’empremta pública amb la d’un canal de confiança. Si reps una empremta independent, la pots indicar amb `--key-sha256`. El mateix paquet inclou el codi font en un altre ZIP.
+
+## 2. Instal·la per USB
+
+1. Descomprimeix el ZIP abans d’obrir cap fitxer. Tanca l’IDE d’Arduino, els monitors sèrie i altres pestanyes que facin servir el port.
+2. Connecta la placa. Obre `Installa-micaOS.html`. A Mac, si el navegador habitual és Safari, arrossega el fitxer a una finestra de Chrome o Edge.
+3. **Fes una còpia**. Selecciona la placa al diàleg del navegador. La lectura completa pot durar uns minuts. Comprova que el fitxer `Waveshare-175C-…bin` ocupa exactament 33.554.432 bytes. L’empremta SHA-256 forma part del nom. Desa’l lluny de carpetes compartides.
+4. Si vols instal·lar les quatre mostres de piano, activa l’opció de la biblioteca musical. L’opció ve desmarcada perquè substitueix la biblioteca. Prem **Instal·la per USB**, selecciona el port i espera fins que el navegador confirmi la verificació. Mantén el cable connectat.
+5. En una actualització amb el mateix mapa, els ajustos i les notes queden en particions separades. En canviar des d’un altre sistema, el contingut de la flaix pot tenir un mapa incompatible. Si tens dades valuoses, comprova la còpia abans d’escriure res.
+6. Quan vegis la pantalla, obre **Configura → Comprova la placa**. Deixa el rellotge desbloquejat. Si cal, atura el Bluetooth i surt del panell web. Selecciona de nou el port després del reinici.
+7. Si vols guardar una prova de recepció, desplega **Prova guiada de la 1.75C**. Mantén la pantalla activa, toca l’esfera i mou la placa. Després de la lectura podràs fer les cinc comprovacions manuals i desar l’informe JSON. El [protocol de validació](release-checks.md) en detalla l’abast.
+
+## 3. Posa l’hora i personalitza’l
+
+| Benvinguda | Hora manual | Esfera | Pantalla bloquejada |
+|:---:|:---:|:---:|:---:|
+| ![Benvinguda](previews/welcome.png) | ![Hora](previews/set-clock.png) | ![Mica](previews/mica.png) | ![PIN](previews/unlock.png) |
+
+- **USB.** Prem **Només l’hora** per mantenir la resta de preferències. **Desa a la Mica** aplica els camps del formulari. El camp de xarxa buit conserva el Wi-Fi que ja tens. L’hora arriba com una marca UTC i el rellotge aplica el fus triat.
+- **Wi-Fi.** A **Panell web**, escaneja el primer QR amb el mòbil. Accepta mantenir la connexió a la xarxa temporal encara que no tingui internet. Toca el QR o llisca fins a la segona pàgina. Obre l’altre QR o `http://192.168.4.1/` i introdueix les sis xifres de la pantalla. Desa la xarxa domèstica de 2,4 GHz i tanca el panell. La sincronització de l’hora es fa després de sortir.
+- **Bluetooth.** Obre **Bluetooth → Connecta**. Vincula [Mica Pocket](pocket.md) i copia el PIN al diàleg del sistema. El rellotge rep l’hora en connectar-se.
+- **Sense xarxa.** Toca **Data i hora** a la benvinguda o obre **Rellotges** i llisca fins a l’editor. Selecciona l’hora, els minuts, el dia, el mes, l’any o el fus. Prem `+` o `−` i després **Desa**. L’hora de Barcelona correspon a Madrid. Si la placa es queda sense alimentació, revisa l’hora en tornar a engegar.
+
+A **Ajustos → Personalitza**, llisca per canviar d’opció. Toca els costats del control per ajustar esfera, color, volum, espera, sempre activa, apagada, silenci, estalvi, drecera de BOOT i personatge. **Pantalla** permet ajustar la brillantor. A **Idioma** pots escollir català, anglès, castellà o italià.
+
+## 4. Mou-te pel rellotge
+
+| Gest | Resultat |
+|---|---|
+| Lliscar lateralment a l’esfera | Canvia entre Mica, Halo, analògica i matriu. Cada esfera té versió de repòs. |
+| Tocar o acaronar la Mica | Reacció del personatge. El comportament també té en compte l’hora, el moviment i la bateria. |
+| Tocar la data | Obre **Avui**. Si falta l’hora pots entrar a la configuració. |
+| Tocar **Parla** | Obre l’assistent. [Modes de veu i OpenClaw](openclaw.md). |
+| Lliscar amunt des de l’esfera | Obre **Apps**. Desplaça la llista i toca una aplicació. |
+| Arrossegar des de la vora esquerra cap a la dreta | Torna enrere. |
+| Lliscar des de la vora inferior cap amunt | Torna a l’esfera. |
+| BOOT una vegada | Apaga la pantalla. En una conversa, el botó té una funció específica d’àudio. |
+| BOOT dues vegades | Obre la drecera assignada. Pots escollir assistent, gravadora, avui o rellotges. |
+| Mantenir BOOT uns tres segons fora de la conversa | Activa o desactiva **No molestis**. |
+| PWR una vegada des de l’esfera | Bloqueja el tàctil. Mantén-lo premut per desbloquejar. Si hi ha PIN, introdueix-lo. |
+| PWR dues vegades des de l’esfera | Obre la gravadora. Una altra pulsació inicia la nota. |
+| Tocar, prémer BOOT o aixecar la placa en repòs | Desperta la pantalla. Amb el PIN activat cal desbloquejar-la. |
+
+## 5. Notes de veu
+
+Obre **Gravadora**. Amb un PIN configurat la pantalla es bloqueja en repòs. Prem PWR per aturar la gravació sense desbloquejar. Abans d’iniciar la nota, llisca de costat o toca el títol per triar un tipus. El mode de veu guarda Opus mono a 24 kHz. En una partició buida hi caben aproximadament dues hores en total, repartides en fins a 99 notes. El temps disponible a la pantalla és una estimació. L’opció **Estèreo** conserva els dos canals PCM de 16 bits i consumeix l’espai molt més de pressa.
+
+1. Prem el botó vermell o PWR. Durant la gravació, toca **la meitat superior** per fer una marca en una nota Opus.
+2. Prem PWR o el botó d’aturar. Espera que s’acabi de desar. Si es talla l’alimentació, el sistema intenta recuperar els blocs complets que ja s’hagin escrit. Els últims segons es poden perdre.
+3. Selecciona una nota amb les fletxes i toca reproduir. Amb una nota Opus en marxa pots avançar o retrocedir 15 segons. Per eliminar la nota cal tocar dues vegades el control d’esborrar.
+4. Per baixar-la, obre **Panell web**. Descarrega Ogg Opus o WAV i el fitxer de marques. Per Bluetooth, prem **Comparteix les notes** al rellotge i tria les que vulguis importar des de Pocket. El permís caduca al cap de deu minuts i es revoca quan es bloqueja el rellotge.
+
+Si la gravadora mostra **Espai no disponible**, fes una còpia de la placa. El sistema només inicialitza automàticament una partició verge. La inicialització manual, amb doble confirmació, esborra els enregistraments d’aquella partició.
+
+## 6. Avisos, temps i Òrbita
+
+- **Rellotges** té cinc pàgines. L’alarma es repeteix cada dia. El temporitzador de fins a tres hores es pot aturar i reprendre. El cronòmetre permet parcials. La quarta pàgina ajusta la data i l’hora. La cinquena permet consultar i esborrar els avisos de veu.
+- Prova «Recorda’m d’aquí a cinc minuts treure el pastís del forn». Comprova el text i la durada i toca **Desa**. El rellotge admet sis avisos d’entre un minut i 24 hores. Pots ajornar-ne un cinc minuts. Els avisos persisteixen en reiniciar. Si falta l’hora, esperen a recuperar-la. El cronòmetre i el temporitzador són volàtils. Amb el dispositiu apagat no hi ha alertes.
+- L’avís amb hora pot sonar sense xarxa. **No molestis** el silencia. Una alarma diària o un temporitzador són independents d’aquesta preferència. Durant una gravació l’avís és visual. La pantalla bloquejada n’oculta el contingut.
+- **Temps** mostra quatre hores de previsió si has activat Open-Meteo amb el municipi i les coordenades. Sense dades vigents indica que falta actualitzar. **Avui** inclou l’agenda i els avisos que hagis autoritzat al mòbil.
+- **Òrbita** té un mode d’entrenament. Amb dues plaques, desconnecta el Bluetooth i tanca el panell i la conversa. A totes dues toca **Cerca un rellotge**. Comprova que coincideixen les sis xifres abans de compartir el nom. Un cop acceptada la trobada, toca la Mica per saludar o tria jugar. Mou el dit amunt i avall. Guanya qui arriba a dos punts.
+
+## 7. Actualitza i recupera
+
+**Actualització per Wi-Fi.** Mantén la placa alimentada. A **Panell web**, connecta el mòbil a la xarxa temporal i introdueix el PIN. Selecciona el fitxer `.mica`. Compara l’inici de l’empremta de l’aplicació amb el que apareix al rellotge i al manifest. Confirma a la pantalla. La nova versió arrenca a l’altra ranura. Si no supera la validació, el carregador pot tornar a l’anterior. Si no hi ha cap imatge vàlida, utilitza USB.
+
+**Si no apareix el port**, prova un cable de dades i un port directe de l’ordinador. Amb la placa apagada, mantén premut BOOT en connectar l’USB i deixa’l anar en veure el port. Si després de la verificació quedes en mode de descàrrega, reinicia-la sense prémer BOOT. [Preguntes de Waveshare](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C/FAQ).
+
+**Si oblides el PIN**, obre **Instal·la → Opcions i dades que es conserven → He oblidat el PIN de pantalla**. Aquesta recuperació exigeix el mapa i una aplicació del mateix paquet. Si cal, reinstal·la primer la mateixa candidata per USB. Llegeix l’avís i confirma només quan estiguis disposat a esborrar les dades locals. Esborra les notes, la configuració, les vinculacions i els registres de fallada. Conserva el sistema i la partició musical. Restaurar una còpia anterior recupera també el PIN antic.
+
+**Recuperar una còpia sencera** substitueix els 32 MiB. Selecciona la còpia original de la mateixa placa a les opcions de l’instal·lador i comprova l’empremta. Marca la confirmació i prem **Restaura els 32 MiB**. Una còpia d’un altre dispositiu pot incloure claus alienes. No la utilitzis.
+
+**Per apagar**, obre **Ajustos → Sistema** i llisca el botó d’esquerra a dreta. El sistema prova de tancar les sessions i desar les dades abans de demanar l’apagada al gestor d’alimentació.

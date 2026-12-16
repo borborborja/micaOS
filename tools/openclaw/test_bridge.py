@@ -45,10 +45,10 @@ async def mock_gateway(peer):
             client, device = params['client'], params['device']
             raw_key = unb64(device['publicKey'])
             assert hashlib.sha256(raw_key).hexdigest() == device['id']
-            assert params["scopes"] == ["operator.talk"]
+            assert params["scopes"] == ["operator.talk","operator.read"]
             token = params['auth'].get('deviceToken') or params['auth']['token']
             signed = "|".join(("v3", device['id'], client['id'], client['mode'], params['role'],
-                               "operator.talk", str(challenge['ts']), token, challenge['nonce'],
+                               "operator.talk,operator.read", str(challenge['ts']), token, challenge['nonce'],
                                client['platform'], client['deviceFamily']))
             Ed25519PublicKey.from_public_bytes(raw_key).verify(unb64(device['signature']), signed.encode())
             if mode == "pair":
@@ -135,6 +135,13 @@ async def test(state):
         writer.close()
         await writer.wait_closed()
         assert (state / "device-token").read_text() == "issued-device-token"
+        assert (state / "gateway-origin").read_text() == options.gateway_url
+        try:
+            await bridge.Gateway(None, state, "ca", "wss://another.invalid").open()
+        except bridge.BridgeError as exc:
+            assert exc.status == b"P"
+        else:
+            raise AssertionError("Gateway mismatch should not use the saved device token")
         del os.environ["OPENCLAW_GATEWAY_TOKEN"]
         mode = "ok"
         reader, writer = await login()

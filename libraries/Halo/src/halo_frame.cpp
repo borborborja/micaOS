@@ -558,6 +558,8 @@ bool halo_boot_click() {
   return false;
 }
 
+uint32_t halo_panel_pulses() { return hd_te_count(); }
+
 bool halo_begin(HaloUpdate update, HaloDraw draw, const HaloConfig &c) {
   cfg = c;
   m_update = update;
@@ -566,7 +568,7 @@ bool halo_begin(HaloUpdate update, HaloDraw draw, const HaloConfig &c) {
   if (hc_safe_mode()) return false;
   if (!hd_begin(cfg.bus_hz, cfg.buffers, cfg.brightness)) return hc_boot_done(), false;
   hc_stage(4);
-  if (cfg.touch) ht_begin();
+  if (cfg.touch && !ht_begin()) return hc_boot_done(), false;
   pinMode(0, INPUT_PULLUP);  // кнопка BOOT
   hc_stage(5);
   hc_boot_done();
@@ -593,8 +595,9 @@ bool halo_begin(HaloUpdate update, HaloDraw draw, const HaloConfig &c) {
   halo_command("boot", [](const char *) { boot_cmd = true; });
   halo_command("redraw", [](const char *) { halo_damage_all(); });
   halo_command("prof", [](const char *) { hp_on = !hp_on; });
-  if (cfg.two_cores) xTaskCreatePinnedToCore(helper_task, "halo_helper", 4096, nullptr, 10, nullptr, 0);
-  xTaskCreatePinnedToCore(frame_task, "halo_frames", 6144, nullptr, 5, nullptr, 1);
+  if (!half_go || !half_done) return false;
+  if (cfg.two_cores && xTaskCreatePinnedToCore(helper_task, "halo_helper", 4096, nullptr, 10, nullptr, 0)!=pdPASS) return false;
+  if (xTaskCreatePinnedToCore(frame_task, "halo_frames", 8192, nullptr, 5, nullptr, 1)!=pdPASS) return false;
   LOG("halo: started, free internal %u KB, psram %u KB\n", heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024,
       heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
   return true;

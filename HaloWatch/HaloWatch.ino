@@ -1,25 +1,17 @@
-// HaloWatch watch face, gallery navigation, and sketch entry points.
-// Swipe up from the face to open the gallery. Swipe right from a screen’s left
-// edge to go back, or swipe up from its bottom edge to return to the face.
-// BOOT darkens the screen. A short press on PWR locks touch, and a long press unlocks it.
-// The watch uses Wi-Fi only for OpenClaw and starts from a demo clock on cold boot.
+// micaOS for Waveshare ESP32-S3-Touch-AMOLED-1.75C. Halo draws each frame
+// on two cores. UI state belongs to update(), blocking work to loop/tasks.
 #pragma GCC optimize("O3", "fast-math")
 #include <Halo.h>
+SET_LOOP_TASK_STACK_SIZE(16384);
 #include "src/halo_assets.h"
 #include "localization.h"
+#include "src/device.h"
 
 #define W 466
 #define CX 233.0f
 #define DP 2.0f  // 1 dp Wear OS ≈ 2 пикселя этого экрана
-// The demo clock keeps time with the ESP32 while it has power.
-static inline bool halo_clock_valid() {
-  return true;
-}
-static void random_clock() {
-  setenv("TZ", "UTC0", 1), tzset();
-  const struct timeval tv = {(time_t)(1767225600 + esp_random() % (365 * 86400)), 0};  // 2026-01-01 + up to a year
-  settimeofday(&tv, nullptr);
-}
+static inline bool halo_clock_valid() { return Mica::validTime(time(nullptr)); }
+
 // Цвета — как в AmoledWear
 #define TEXT 0xFFF8EE     // тёплый белый
 #define DIM 0x9E9E9E      // второстепенное
@@ -61,17 +53,21 @@ struct Entry {
   const char *icon;
   uint32_t color;
 };
-enum GalleryEntry { ENTRY_PAGES, ENTRY_ALARM, ENTRY_MUSIC, ENTRY_WEATHER, ENTRY_SETTINGS, ENTRY_RECORDER, ENTRY_OPENCLAW };
-static constexpr LocalText GALLERY_TITLE{"Gallery", "Galería", "Galeria"};
-static constexpr LocalText MORE_TITLE{"More", "Más", "Més"};
+enum GalleryEntry { ENTRY_OPENCLAW, ENTRY_RECORDER, ENTRY_TODAY, ENTRY_ALARM, ENTRY_WEATHER,
+                    ENTRY_PHONE, ENTRY_WEB, ENTRY_ORBIT, ENTRY_MUSIC, ENTRY_SETTINGS };
+static constexpr LocalText GALLERY_TITLE{"Apps", "Apps", "Apps", "App"};
+static constexpr LocalText MORE_TITLE{"Personalise", "Personalizar", "Personalitza", "Personalizza"};
 static const Entry ENTRIES[] = {
-    {{"Pages", "Páginas", "Pàgines"}, {"demo cards", "tarjetas de muestra", "targetes de mostra"}, "\uf054", 0x78D9EC},
-    {{"Alarm", "Alarma", "Alarma"}, {"preview", "vista previa", "vista prèvia"}, "\uf0f3", 0xFDD663},
-    {{"Music", "Música", "Música"}, {"piano classics", "clásicos de piano", "clàssics de piano"}, "\uf001", 0xF6B5EA},
-    {{"Weather", "Tiempo", "Temps"}, {"demo forecast", "previsión de muestra", "previsió de mostra"}, "\uf185", 0xFFB030},
-    {UI_SETTINGS, {"display and language", "pantalla e idioma", "pantalla i idioma"}, "\uf013", 0xA8C7FA},
-    {{"Recorder", "Grabadora", "Gravadora"}, {"voice recordings", "grabaciones de voz", "gravacions de veu"}, "\uf130", 0xFFA8A4},
-    {{"OpenClaw", "OpenClaw", "OpenClaw"}, {"live voice", "voz en directo", "veu en directe"}, "\uf0c1", 0x8DE8D2},
+    {{"Assistant", "Asistente", "Assistent", "Assistente"}, {"voice and OpenClaw", "voz y OpenClaw", "veu i OpenClaw", "voce e OpenClaw"}, "\uf130", 0x8BEBCC},
+    {{"Recorder", "Grabadora", "Gravadora", "Registratore"}, {"notes and markers", "notas y marcas", "notes i marques", "note e marcatori"}, "\uf001", 0xFFABA0},
+    {{"Today", "Hoy", "Avui", "Oggi"}, {"agenda and alerts", "agenda y avisos", "agenda i avisos", "agenda e avvisi"}, "\uf054", 0xCDB2FF},
+    {{"Clocks", "Relojes", "Rellotges", "Orologi"}, {"alarm and timer", "alarma y temporizador", "alarma i temporitzador", "sveglia e timer"}, "\uf0f3", 0xFDD663},
+    {{"Weather", "Tiempo", "Temps", "Meteo"}, {"hourly forecast", "previsión por horas", "previsió per hores", "previsioni orarie"}, "\uf185", 0xFFB36C},
+    {{"Bluetooth", "Bluetooth", "Bluetooth", "Bluetooth"}, {"connect a phone", "conecta el móvil", "connecta el mòbil", "collega il telefono"}, "\uf0c1", 0xA8C7FA},
+    {{"Web panel", "Panel web", "Panell web", "Pannello web"}, {"Wi-Fi, notes and updates", "Wi-Fi, notas y versiones", "Wi-Fi, notes i versions", "Wi-Fi, note e novità"}, "\uf0ac", 0x8BEBCC},
+    {{"Orbit","Órbita","Òrbita","Orbita"}, {"play with a friend","juega con un amigo","juga amb un amic","gioca con un amico"}, "\uf185", 0xCDB2FF},
+    {{"Music", "Música", "Música", "Musica"}, {"piano classics", "clásicos de piano", "clàssics de piano", "classici al piano"}, "\uf028", 0xF6B5EA},
+    {UI_SETTINGS, {"display and language", "pantalla e idioma", "pantalla i idioma", "schermo e lingua"}, "\uf013", 0xA8C7FA},
 };
 #define N_ENTRIES (int)(sizeof(ENTRIES) / sizeof(ENTRIES[0]))
 
@@ -249,175 +245,94 @@ static void menu_build() {
   halo_text_arc(tt_mask, t24, time_str, mid_time, TT_R, 0, false, 1, &tt_x, &tt_y);
 }
 
-// ---------- Заглушки: название по центру ----------
-static HaloItem st_title;
-static float st_mid;
-
-static const char *st_text;  // название: карточки или кнопки у края
-
-static void stub_enter() {
-  st_text = tr(cur < N_ENTRIES ? ENTRIES[cur].title : MORE_TITLE);
-  st_mid = halo_text_mid(t_title, st_text);
-}
-static void stub_layout(const HaloView &v) {
-  text_mid(st_title, t_title, st_text, st_mid, CX, CX, 1, TEXT, 1, &halo_black);
-  st_title.on_black = true;
-  halo_view_commit(st_title, v);
-}
-static void stub_draw() {
-  halo_item_draw(st_title);
-}
-
-// ---------- Страницы (пример WearKit «Страницы») ----------
-// Пейджер (HorizontalPagerScaffold + AnimatedPage): страница, которая уходит, уменьшается до 0,55 к тому краю, куда
-// уходит, и темнеет до 0,5; порог — 10 % (страниц мало) или бросок; доводка — пружина 2000/1. Внизу — точки страниц
-// (PageIndicator): 12 px через 20 px по дуге r = 217, неактивные — белые 0,3; выбранная «червяком» тянется к соседней
-// прямо за пальцем. Числа — docs/research/notes/dialogs_indicators.md, раздел 7.
-//
-// Фон страниц — чёрный (в WearKit — тёмный круг 0x15161A на весь экран). Круг на весь экран менялся в каждом кадре
-// листания: почти весь экран заново по шине и затемнение каждого пикселя, а тёмный цвет в 16 битах при затемнении
-// менял оттенок ступеньками. На чёрном меняются только кружок, значок, число и подпись, и гаснут они сами (тусклым
-// цветом на чёрном): кадр листания 12,6 → 2,9 мс, шина 53 → 14 %, 0 разрывов (замеры — docs/halo.md, раздел 7).
-#define PG_N 4
-static constexpr LocalText PG_TITLE[PG_N] = {{"Heart rate", "Pulso", "Pols"}, {"Steps", "Pasos", "Passos"},
-    {"Sleep", "Sueño", "Son"}, {"Weather", "Tiempo", "Temps"}};
-static constexpr LocalText PG_VALUE[PG_N] = {{"72", "72", "72"}, {"6,420", "6.420", "6.420"},
-    {"7:45", "7:45", "7:45"}, {"66°", "19°", "19°"}};
-static const char *const PG_ICON[PG_N] = {"\uf004", "\uf624", "\uf186", "\uf185"};  // сердце, спидометр, луна, солнце
-static const uint32_t PG_COLOR[PG_N] = {0xFF8BCB, 0x5CF08A, 0xC58AF9, 0xFDD663};
-static float pg_mid_v, pg_mid_i;
-static HaloSpring pg;  // страница (дробная — пока листают)
-static float pg_g0;
-static bool pg_drag;
-static HaloItem pg_disc[PG_N], pg_icon[PG_N], pg_value[PG_N], pg_title[PG_N], pg_dot[PG_N], pg_worm, pg_pull;
-
-static void pages_build() {
-  pg_mid_v = halo_text_mid(n48, tr(PG_VALUE[2]));
-  pg_mid_i = halo_text_mid(ic32, PG_ICON[0]);
-}
-
-static void pages_enter() {
-  halo_spring_set(pg, 0);
-}
-
-static void pages_update(float dt) {
-  HaloFinger &f = halo_finger;
-  // Вбок — листать (кроме полосы у левого края: там свайп назад)
-  if (f.drag_start && f.horiz && !f.owner && f.x0 > 30 * DP && halo_finger_claim(&pg)) pg_g0 = pg.x, pg_drag = true;
-  if (pg_drag && f.owner == &pg) {
-    if (f.down) {
-      const float raw = pg_g0 - (f.x - f.x0) / W;
-      pg.x = raw < 0 ? halo_rubber(raw * W) / W : raw > PG_N - 1 ? PG_N - 1 + halo_rubber((raw - PG_N + 1) * W) / W : raw;
-      pg.v = -f.vx / W;
-    } else {  // отпустили: дальше 10 % или бросок (400 px/с) — на соседнюю
-      const int p = (int)lroundf(pg_g0);
-      int to = p;
-      const float fr = pg.x - p;
-      if (fr > 0.1f || f.vx < -400) to = p + 1;
-      if (fr < -0.1f || f.vx > 400) to = p - 1;
-      pg.target = constrain(to, 0, PG_N - 1);
-      pg_drag = false;
-    }
-  }
-  if (!pg_drag) halo_spring_run(pg, K_PAGER, dt);
-}
-
-static void pages_layout(const HaloView &v) {
-  const float p = pg.x;
-  for (int i = 0; i < PG_N; i++) {
-    // Уходящая страница: масштаб 1 → 0,55 к краю, куда уходит, и темнеет до 0,5; f — доля ухода
-    const float off = i - p, f = halo_clamp01(fabsf(off)), s = 1 - 0.45f * f;
-    const float k = fabsf(off) < 0.999f ? 1 - 0.5f * f : 0;  // яркость (0 — страницы не видно)
-    const float pivot = off < 0 ? 0 : W;  // край, к которому уменьшается
-    const float cx = pivot + (CX + off * W - pivot) * s;
-    auto X = [&](float x) { return cx + (x - CX) * s; };
-    auto Y = [&](float y) { return CX + (y - CX) * s; };
-    HaloItem &dc = pg_disc[i];  // кружок значка — цвет страницы на 0,25 (на чёрном — просто тусклый цвет)
-    dc.kind = HI_CIRCLE, dc.x = X(CX), dc.y = Y(150), dc.r = 46, dc.scale = s, dc.color = PG_COLOR[i];
-    dc.alpha = k * 0.25f, dc.on_black = true;
-    text_mid(pg_icon[i], ic32, PG_ICON[i], pg_mid_i, X(CX), Y(150), s, PG_COLOR[i], k, &dc);
-    const char *title = tr(PG_TITLE[i]);
-    text_mid(pg_value[i], n48, tr(PG_VALUE[i]), pg_mid_v, X(CX), Y(250), s, TEXT, k, &halo_black);
-    text_mid(pg_title[i], t24, title, halo_text_mid(t24, title), X(CX), Y(318), s, DIM, k, &halo_black);
-    halo_view_commit(dc, v), halo_view_commit(pg_icon[i], v);
-    halo_view_commit(pg_value[i], v), halo_view_commit(pg_title[i], v);
-  }
-  // Точки по дуге снизу: шаг 20 px на радиусе 217 → 5,28°; выбранная тянется «червяком». Свайп вверх от нижнего края
-  // (на циферблат) — точки чуть поднимаются, а выбранная тянется вверх за пальцем капсулой (как на погоде)
-  const float P = halo_nav_pull(), lift = 26 * (1 - expf(-P / 140)), stretch = 30 * (1 - expf(-P / 120));
-  const float R = 217, step = 20 / R, a0 = HALO_PI + step * (PG_N - 1) / 2;
-  for (int i = 0; i < PG_N; i++) {
-    const float a = a0 - i * step;
-    HaloItem &d = pg_dot[i];  // белая 0,3 на чёрном
-    d.kind = HI_CIRCLE, d.x = CX + R * sinf(a), d.y = CX - R * cosf(a) - lift, d.r = 6, d.scale = 1, d.color = 0xFFFFFF;
-    d.alpha = 0.3f, d.on_black = true;
-    halo_view_commit(d, v);
-  }
-  const float pc = halo_clamp01(p / (PG_N - 1)) * (PG_N - 1);
-  const int i0 = (int)pc;
-  const float fr = pc - i0, head = fminf(1, fr * 2), tail = fmaxf(0, fr * 2 - 1);
-  const float aa = a0 - (i0 + tail) * step, ab = a0 - (i0 + head) * step;
-  const bool pulled = stretch > 0.3f;
-  pg_worm.kind = HI_ARC, pg_worm.x = CX, pg_worm.y = CX - lift, pg_worm.r = R, pg_worm.w = 12, pg_worm.scale = 1;
-  pg_worm.a0 = fminf(aa, ab), pg_worm.a1 = fmaxf(aa, ab) + 0.0001f, pg_worm.color = 0xFFFFFF;
-  pg_worm.alpha = pulled ? 0 : 1, pg_worm.on_black = true;
-  halo_view_commit(pg_worm, v);
-  const float ac = a0 - lroundf(pc) * step, dx = CX + R * sinf(ac), dy = CX - R * cosf(ac) - lift;
-  pg_pull.kind = HI_RRECT, pg_pull.x = dx, pg_pull.y = dy - stretch / 2, pg_pull.w = 12, pg_pull.h = 12 + stretch;
-  pg_pull.r = 6, pg_pull.scale = 1, pg_pull.color = 0xFFFFFF, pg_pull.alpha = pulled ? 1 : 0, pg_pull.on_black = true;
-  halo_view_commit(pg_pull, v);
-}
-
-static void pages_draw() {
-  for (int i = 0; i < PG_N; i++) {
-    halo_item_draw(pg_disc[i]), halo_item_draw(pg_icon[i]);
-    halo_item_draw(pg_value[i]), halo_item_draw(pg_title[i]);
-  }
-  for (auto &d : pg_dot) halo_item_draw(d);
-  halo_item_draw(pg_worm), halo_item_draw(pg_pull);
-}
-
-#include "weather.h"  // экран «Weather» (погода по макету design/weather_mockup.webp)
-#include "face.h"     // циферблат (по макету design/face_mockup.webp)
-#include "display.h"  // экран Display: яркость, кнопка BOOT гасит экран, PWR — блокировка
-#include "battery.h"  // экран Battery: уровень, заряд, график за сутки; история — во флеше
-#include "music.h"    // музыка: треки в разделе флеша, декодер IMA ADPCM, звук через Halo
-#include "player.h"   // экран Music: плеер WearKit на Halo
+#include "weather.h"
+#include "face.h"
+#include "display.h"
+#include "battery.h"
+#include "music.h"
+#include "player.h"
 #include "recorder.h"
 #include "openclaw.h"
-#include "power.h"    // Always On и сон: 15 с без касаний и движения — тусклые часы, плата спит до следующей минуты
-#include "settings.h" // настройки: разделы (Display) и хранение во флеше
+#include "clocks.h"
+#include "web_panel.h"
+#include "companion.h"
+#include "orbit_ui.h"
+#include "privacy.h"
+#include "power.h"
+#include "system_screen.h"
+#include "settings.h"
 
-// ---------- Кадр ----------
-// Жест на циферблат — под то, как экран движется: листалки с точками (Pages, Weather) — вверх от нижнего края, как
-// назад с погоды поверх циферблата; Settings — оба, но только от самого края (вниз — от верхних 90 px, вверх — от
-// нижних 70), остальное — прокрутка списка; заглушки — оба; сама галерея — только вниз от верхнего края
 static const HaloScreen MENU = {menu_enter, menu_update, menu_layout, menu_draw};
-static const HaloScreen PAGES = {pages_enter, pages_update, pages_layout, pages_draw, false, HALO_HOME_UP};
-static const HaloScreen STUB = {stub_enter, nullptr, stub_layout, stub_draw, false, HALO_HOME_BOTH};
 static const HaloScreen FACE = {nullptr, face_update, face_layout, face_draw};
 static HaloItem recording_indicator;
 
 static const HaloScreen &gallery_screen(int entry) {
   switch (entry) {
-    case ENTRY_PAGES: return PAGES;
+    case ENTRY_ALARM: return CLOCKS;
+    case ENTRY_TODAY: return TODAY;
+    case ENTRY_WEB: return WEB_SCREEN;
+    case ENTRY_PHONE: return MOBILE;
+    case ENTRY_ORBIT: return ORBIT_SCREEN;
     case ENTRY_MUSIC: return PLAYER;
     case ENTRY_WEATHER: return WEATHER;
     case ENTRY_SETTINGS: return SETTINGS;
     case ENTRY_RECORDER: return RECORDER_SCREEN;
     case ENTRY_OPENCLAW: return OPENCLAW;
-    default: return STUB;
+    default: return OPTIONS_SCREEN;
   }
 }
 
+static void launch_from_face(int entry) {
+  if (halo_nav_on_face() && !dp_locked)
+    halo_nav_face_open(gallery_screen(entry),HALO_FX_FADE,CX,370,240,64);
+}
 static void update(float dt) {
+  Privacy::overlay=false;
+  Privacy::finish();
+  ui=Mica::options();
+  static int volume=-1;
+  if (volume!=ui.volume) {
+    volume=ui.volume;
+    pl_vol=(volume+5)/10;
+    pl_vol_lvl=pl_vol_from=pl_vol/10.f;
+    halo_audio_volume(pl_codec_volume(pl_vol));
+  }
+  system_tick();
+  if (Mica::closing) { ++Mica::frames; stop_layout(); return; }
+  clocks_tick();
   halo_finger_update();  // палец — раз в кадр, в начале
   power_tick(dt);        // Always On и сон, кнопка BOOT — до циферблата: в Always On цифры сменяются без прокрутки
   clock_tick();
   face_tick(dt);  // время, дата и анимации циферблата — в каждом кадре, даже когда он закрыт галереей
-  const bool was_locked = dp_locked;
   display_tick(dt);     // яркость (плавно) и блокировка — где бы ни были
-  if (!was_locked && dp_locked) claw_stop();
+  ++Mica::frames;
+  // PWR is processed inside power_tick. Compare with the last published
+  // state so a lock also tears down an active call, panel or local game.
+  const bool was_locked=Mica::locked.exchange(dp_locked);
+  if (!was_locked && dp_locked) {
+    Privacy::reset();
+    claw_stop();
+    Mica::portalClose();
+    Nearby::act(Nearby::Close);
+    Mica::clearCards(false);
+    open_req=cmd_open=shortcutTarget=-1;
+    halo_nav_reset_face();
+  }
+  if (dp_locked && Mica::Screen::gate.enabled() && pw_mode!=PW_AOD && pw_mode!=PW_RECORD &&
+      (!ringing || Privacy::mode==Privacy::Unlock)) {
+    Privacy::overlay=true;
+    if (Privacy::mode==Privacy::Unlock && pw_mode==PW_ACTIVE) Privacy::updatePad(dt);
+    Privacy::layout({});
+    return;
+  }
+  if (ringing) {
+    const bool later=chronoWatch.bell==Mica::Chrono::Timed && !dp_locked && tapped(CX,284,156,56);
+    if ((later || tapped(CX,357,210,65)) && uptime_ms()-chronoWatch.rang>300) {
+      bell_dismiss(later);
+      halo_finger.tap=false;
+      if (ringing) { bell_layout();return; }
+    } else { bell_layout(); return; }
+  }
   player_tick(dt);      // музыка и анимации плеера — играет и при закрытом экране
   recording_indicator.kind = HI_CIRCLE;
   recording_indicator.x = CX + 76;
@@ -427,6 +342,7 @@ static void update(float dt) {
   recording_indicator.color = REC_RED;
   recording_indicator.alpha = recordings_state() == RecordingState::Recording ? 1 : 0;
   halo_item_commit(recording_indicator);
+  if (pw_mode == PW_RECORD) return recording_sleep_layout();
   if (pw_mode == PW_AOD) return power_layout();  // Always On: только тусклые дата и часы
   if (cmd_open >= 0) open_req = cmd_open, cmd_open = -1;
   if (open_req >= 0 && halo_nav_at_home()) {  // открыть: переход Android 16
@@ -435,30 +351,39 @@ static void update(float dt) {
   }
   open_req = -1;
   halo_nav_update(dt);  // свайпы к циферблату и назад, переходы, update и раскладка экранов
+  quiet_label();
   display_overlay_layout();  // подсказка блокировки — поверх всего
 }
 
 static void draw() {  // оба ядра, каждое — свою часть пачки строк
+  if (Mica::closing) { stopLayer.draw(); return; }
+  if (Privacy::overlay) { Privacy::draw();return; }
+  if (ringing) { bellLayer.draw(); return; }
+  if (pw_mode==PW_RECORD) { recordingSleep.draw(); return; }
   if (pw_mode == PW_AOD) {
     power_draw();
   } else {
     halo_nav_draw();
     display_overlay_draw();
+    if (quietUntil) quietLayer.draw();
   }
   halo_item_draw(recording_indicator);
 }
 
 void setup() {
-  random_clock();
+  Mica::begin();
   K_M3_DEFAULT = halo_spring(HALO_M3_DEFAULT);
   K_PRESS = halo_spring(0.222f / 3, 0.70f);  // нажатие: в 3 раза быстрее expressive fast (жёсткость × 9)
   K_RELEASE = halo_spring(HALO_M3X_SLOW);    // отпускание — медленно, с лёгким отскоком
   K_SC_VIS = halo_spring(halo_stiff(400), 1);
   K_PAGER = halo_spring(HALO_M3_PAGER);
   settings_load();
+  Mica::Screen::gate.begin();
+  if (Mica::Screen::gate.enabled()) dp_locked=true;
+  if (Mica::Screen::gate.damaged()) Mica::storageError=true;
+  Mica::locked = dp_locked;
   menu_build();
-  pages_build();
-  weather_build();
+  ui=Mica::options();
   face_build();
   display_build();
   battery_load();   // история батареи — из флеша
@@ -469,19 +394,26 @@ void setup() {
   halo_nav_begin(MENU);  // главный — меню; команда back — назад
   halo_nav_face(FACE);   // под ним — циферблат: с него запуск
   halo_command("open", [](const char *a) { cmd_open = constrain(atoi(a), 0, EB_ID); });
-  halo_command("page", [](const char *a) { pg.target = constrain(atoi(a), 0, PG_N - 1); });
+
   HaloConfig cfg;
-  cfg.name = "HaloWatch";
+  cfg.name = "micaOS";
+  cfg.buffers = 2;
   cfg.brightness = dp_start_level();  // сохранённая яркость (или самая низкая, если заблокировано) — с первого кадра
-  halo_begin(update, draw, cfg);
   recorder_begin();
   claw_build();
+  Mica::booted(halo_begin(update, draw, cfg));
   power_build();         // датчик движения (будит, когда плату берут в руки) и команды aod, idle, sleep
   Serial.println("setup done");
 }
 
 void loop() {
   halo_loop();
+  Mica::poll();
+  Mica::Screen::gate.process();
+  Phone::poll();
+  Nearby::poll();
+  alarm_audio_poll();
   settings_save_poll();  // яркость — во флеш (не из задачи кадров)
+  finish_shutdown();
   battery_poll();        // уровень батареи раз в 5 с, история — во флеш
 }

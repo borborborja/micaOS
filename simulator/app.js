@@ -1,0 +1,174 @@
+"use strict";
+(async () => {
+  const el=id=>document.getElementById(id);
+  const bytes=Uint8Array.from(atob(el("program").textContent),c=>c.charCodeAt(0));
+  el("program").remove();
+  const g=await createSimulator(bytes,Math.floor(Date.now()/1000)-new Date().getTimezoneOffset()*60);
+  const canvas=el("screen"), ctx=canvas.getContext("2d",{alpha:false});
+  const routeButtons=[...document.querySelectorAll("[data-route]")];
+  const colors=[...document.querySelectorAll(".colors button:not(#reset)")];
+  const clocks=["Mica","Halo","Analògica","Matriu"];
+  const name=el("name"),dial=el("dial"),pixel=el("pixel"),lang=el("lang");
+  let previousState=-1,previousTime=performance.now(),color=0;
+  let buffer,frame,offset;
+  function showState(state) {
+    if (previousState===state) return;
+    previousState=state;
+    canvas.dataset.state=String(state>>>0);
+    const scheduled=!!(state&(1<<31));
+    el("reminder").textContent=scheduled?"Ves a l’avís":"Recordatori";
+    el("reminder").disabled=!!(state&((1<<29)|(1<<30)));
+    const face=state&3, sleep=(state>>13)&7;
+    color=(state>>3)&7;
+    colors.forEach((b,i)=>b.setAttribute("aria-pressed",i===color));
+    dial.selectedIndex=face;
+    pixel.selectedIndex=(state>>2)&1;
+    lang.selectedIndex=(state>>6)&3;
+    let route=-1, label="Aplicació", tip="Llisca des de la vora esquerra per tornar enrere. Per obrir el menú, toca Apps.";
+    if(state&(1<<19)) {
+      label="Apagat";
+      tip="El rellotge s’ha apagat. Prem Reinicia per tornar a començar.";
+    } else if(state&4096) {
+      label="Bloquejat";
+      tip="Mantén premut PWR durant un segon per desbloquejar el rellotge.";
+    } else if(sleep>=2) {
+      label=sleep===2?"Repòs":sleep===4?"Gravant":"Pantalla apagada";
+      tip="Toca l’esfera o prem BOOT per despertar el rellotge.";
+    } else if(state&(1<<30)) {
+      label="Avís";
+      tip="Toca Tanca o ajorna l’avís cinc minuts. Pots saltar aquest temps amb «Ves a l’avís».";
+    } else if(state&(1<<29)) {
+      label="Confirmació";route=0;
+      tip="Has demanat un avís per regar les plantes d’aquí a un minut. Toca Desa per confirmar-lo o Cancel·la per descartar-lo.";
+    } else if(scheduled && (state&1024) && !(state&(1<<16))) {
+      route=0;label="Avís desat";
+      tip="Pots esperar amb el rellotge a la vista o tocar «Ves a l’avís» per avançar el temps de la simulació.";
+    } else if(state&(1<<26)) {
+      route=0;label="Resposta";
+      tip="Llisca per llegir la resposta de mostra. El micròfon del rellotge queda en pausa mentre llegeixes.";
+    } else if(state&1024) {
+      route=0;
+      label="Assistent";
+      tip=state&(1<<17)?"La Mica et respon. Toca Llegeix per passar les pàgines o torna a prémer el personatge per interrompre-la.":
+        state&(1<<16)?"Deixa anar el botó o el personatge i espera la resposta de mostra.":
+        "Mantén premut el personatge o el botó BOOT per parlar. La pregunta i la resposta són de mostra.";
+    } else if(state&2048) {
+      route=1;
+      label=state&(1<<18)?"Gravant":"Notes";
+      tip=state&(1<<18)?"Toca la part superior per afegir una marca. Prem PWR per aturar la gravació de mostra.":
+        "Toca el botó vermell o prem PWR per iniciar una gravació de mostra. Llisca per canviar el tipus de nota.";
+    } else if(state&256) {
+      route=20;
+      label=clocks[face];
+      tip=face===0?"Llisca per canviar d’esfera, acarona la Mica o toca el micròfon per provar l’assistent.":
+        face===3?"Toca «Canvi de minut» per veure com es desfan els dígits. Llisca per canviar d’esfera.":
+        "Llisca cap als costats per canviar d’esfera o des de la vora inferior per obrir les aplicacions.";
+    } else if(state&512) {
+      route=21;
+      label="Aplicacions";
+      tip="Fes lliscar el menú amunt o avall i toca una aplicació per obrir-la.";
+    }
+    if(el("page").textContent!==label)el("page").textContent=label;
+    if(el("hint").textContent!==tip)el("hint").textContent=tip;
+    routeButtons.forEach(b=>b.setAttribute("aria-pressed",+b.dataset.route===route));
+  }
+  function draw(dt=6) {
+    const ptr=g.render(dt);
+    if(!frame || buffer!==g.memory.buffer || ptr!==offset) {
+      buffer=g.memory.buffer;offset=ptr;
+      frame=new ImageData(new Uint8ClampedArray(buffer,ptr,466*466*4),466,466);
+    }
+    ctx.putImageData(frame,0,0);
+    showState(g.state());
+  }
+  function loop(now) {
+    if (now-previousTime>=13) {
+      draw(Math.round(Math.min(100,now-previousTime)));
+      previousTime=now;
+    }
+    requestAnimationFrame(loop);
+  }
+  function go(route){g.action(route);draw();}
+  routeButtons.forEach(b=>b.addEventListener("click",()=>go(+b.dataset.route)));
+  let finger=null;
+  function point(e,down) {
+    const b=canvas.getBoundingClientRect();
+    g.pointer((e.clientX-b.left)*466/b.width,(e.clientY-b.top)*466/b.height,down?1:0);
+  }
+  canvas.addEventListener("pointerdown",e=>{
+    if (finger!==null || e.button!==0) return;
+    finger=e.pointerId;
+    canvas.setPointerCapture(finger);
+    point(e,true);draw();
+  });
+  canvas.addEventListener("pointermove",e=>{if(e.pointerId===finger)point(e,true)});
+  function release(e) {
+    if(finger===null || (e && e.pointerId!==finger))return;
+    if(e && e.type==="pointerup")point(e,true);
+    draw();finger=null;g.pointer(0,0,0);draw();
+  }
+  for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,release);
+  window.addEventListener("blur",()=>release());
+  function hardwareKey(key,button) {
+    let pressed=null,started=0;
+    function press(id) {
+      if(pressed!==null)return;
+      pressed=id;started=performance.now();
+      button.classList.add("down");
+      if(key===0){g.key(0,1);draw();}
+    }
+    function lift(id,cancel=false) {
+      if(id===null || pressed!==id)return;
+      pressed=null;button.classList.remove("down");
+      if(key===0)g.key(0,0);
+      else if(!cancel)g.key(1,performance.now()-started>720?2:1);
+      draw();
+    }
+    button.addEventListener("pointerdown",e=>{
+      if(e.button!==0 || pressed!==null)return;
+      button.setPointerCapture(e.pointerId);press(e.pointerId);
+    });
+    button.addEventListener("pointerup",e=>lift(e.pointerId));
+    button.addEventListener("lostpointercapture",e=>lift(e.pointerId,true));
+    button.addEventListener("contextmenu",e=>e.preventDefault());
+    for(const action of ["keydown","keyup"])button.addEventListener(action,e=>{
+      if(e.key!==" " && e.key!=="Enter")return;
+      e.preventDefault();
+      if(action==="keydown")press("key");
+      else lift("key");
+    });
+    button.addEventListener("click",e=>{if(!e.detail && !e.pointerType && pressed===null){press("assist");lift("assist")}});
+    button.addEventListener("blur",()=>lift(pressed,true));
+    window.addEventListener("blur",()=>lift(pressed,true));
+  }
+  hardwareKey(0,el("boot"));hardwareKey(1,el("pwr"));
+  document.addEventListener("keydown",e=>{
+    if(e.target.matches("input,select") || e.ctrlKey || e.metaKey || e.altKey || e.repeat)return;
+    const cmd={ArrowLeft:34,ArrowRight:35,ArrowUp:36,ArrowDown:37,Escape:37}[e.key];
+    if(cmd){e.preventDefault();go(cmd);}
+  });
+  function personalize(toClock=false) {
+    const raw=name.value.trim().normalize("NFC");
+    const encoded=new TextEncoder().encode(raw);
+    const valid=encoded.length<=24 && /^[ -~ÀÁÈÉÌÍÏÒÓÙÚÜÇÑàáèéìíïòóùúüçñ’¡¿–—−°«»…·]+$/u.test(raw);
+    name.setAttribute("aria-invalid",!valid);el("badname").hidden=valid;
+    if(valid){
+      const bytes=new Uint8Array(g.memory.buffer,g.nickname(),25);
+      bytes.fill(0);bytes.set(encoded);
+    }
+    if(toClock)g.action(20);
+    g.personalize(pixel.selectedIndex,color,dial.selectedIndex,lang.selectedIndex);
+    draw();
+  }
+  name.addEventListener("input",()=>personalize());
+  for(const control of [pixel,dial,lang])control.addEventListener("change",()=>personalize(control===dial));
+  colors.forEach((b,i)=>b.addEventListener("click",()=>{color=i;personalize()}));
+  el("reset").addEventListener("click",()=>location.reload());
+  draw(17);requestAnimationFrame(loop);
+})().catch(err=>{
+  document.getElementById("page").textContent="Error";
+  const hint=document.getElementById("hint");
+  hint.classList.add("error");
+  hint.textContent="No s’ha pogut iniciar la simulació. Obre el fitxer descarregat en un navegador actual amb WebAssembly.";
+  console.error(err);
+});

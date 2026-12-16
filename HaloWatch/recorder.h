@@ -10,9 +10,17 @@ static constexpr uint32_t REC_BLUE = 0xA8CAFF, REC_TEAL = 0x75E1D2;
 static float rec_peaks[2][REC_BARS];
 static uint32_t rec_last_wave, rec_delete_until, rec_initialize_until;
 static unsigned rec_selected;
+static uint8_t rec_kind;
+static constexpr LocalText REC_KINDS[] = {
+  {"Voice note", "Nota de voz", "Nota de veu", "Nota vocale"}, {"Meeting", "Reunión", "Reunió", "Riunione"},
+  {"Idea", "Idea", "Idea", "Idea"}, {"Dream", "Sueño", "Somni", "Sogno"}, {"Stereo", "Estéreo", "Estèreo", "Stereo"}
+};
+static char rec_detail[100];
+static HaloItem rec_track, rec_progress;
+static Layer recDetails;
 static uint32_t rec_delete_id;
 static int rec_armed = -1;
-static bool rec_pressing;
+static bool rec_pressing,recShown;
 static Press rec_press[5];
 static HaloItem rec_title, rec_status, rec_time, rec_clip, rec_live_dot;
 static HaloItem rec_wave[2][REC_BARS];
@@ -54,15 +62,17 @@ static bool rec_enabled(int button, RecordingState state, unsigned count) {
   switch (button) {
     case 0: return (idle && count) || state == RecordingState::Playing;
     case 1: return idle || state == RecordingState::Starting || state == RecordingState::Recording ||
-                   state == RecordingState::Unavailable;
+                   (state == RecordingState::Unavailable && recordings_error() != RecordingError::Memory);
     case 2: return idle && count;
-    case 3: return idle && rec_selected > 0;
-    case 4: return idle && rec_selected + 1 < count;
+    case 3: return state==RecordingState::Playing || (idle && rec_selected > 0);
+    case 4: return state==RecordingState::Playing || (idle && rec_selected + 1 < count);
     default: return false;
   }
 }
 
+static void rec_leave() { recShown=false; }
 static void rec_enter() {
+  recShown=true;
   rec_armed = -1;
   rec_pressing = false;
   rec_delete_id = 0;
@@ -86,7 +96,7 @@ static void rec_update(float dt) {
 
   if (now - rec_last_wave >= 43) {
     rec_last_wave = now;
-    const uint32_t peaks = state == RecordingState::Recording ? recordings_levels() : 0;
+    const uint32_t peaks = state == RecordingState::Recording || state == RecordingState::Playing ? recordings_levels() : 0;
     for (int channel = 0; channel < 2; ++channel) {
       auto &bars = rec_peaks[channel];
       for (int i = 1; i < REC_BARS; ++i) bars[i - 1] = bars[i];
@@ -95,6 +105,15 @@ static void rec_update(float dt) {
   }
 
   HaloFinger &finger = halo_finger;
+  if (state == RecordingState::Idle) {
+    if (finger.drag_start && finger.horiz && finger.x0 > 62 && !finger.owner)
+      halo_finger_claim(&rec_kind);
+    if (finger.released && finger.owner == &rec_kind && fabsf(finger.x - finger.x0) > 40)
+      rec_kind = (rec_kind + (finger.x > finger.x0 ? 4 : 1)) % 5;
+    if (finger.tap && !finger.owner && finger.y < 115) rec_kind = (rec_kind + 1) % 5;
+  }
+  if (state == RecordingState::Recording && finger.tap && !finger.owner && finger.y < 260)
+    recordings_mark();
   if (finger.owner) {
     rec_armed = -1;
     rec_pressing = false;
@@ -126,7 +145,7 @@ static void rec_update(float dt) {
             rec_initialize_until = now + 5000;
           }
         } else if (rec_capturing(state)) recordings_stop();
-        else if (recordings_start()) rec_selected = 0;
+        else if (recordings_start(rec_kind)) rec_selected = 0;
         break;
       case 2:
         if (rec_delete_id == clip.id) {
@@ -137,8 +156,15 @@ static void rec_update(float dt) {
           rec_delete_until = now + 2800;
         }
         break;
-      case 3: --rec_selected; break;
-      case 4: ++rec_selected; break;
+      case 3: case 4: {
+        const bool backwards=rec_armed==3;
+        if (state==RecordingState::Playing && clip.frames) {
+          const uint32_t frame=recordings_position(),step=WATCH_AUDIO_RATE*15;
+          recordings_seek(backwards ? (frame>step ? frame-step : 0u) : min(clip.frames-1,frame+step));
+        } else if (backwards) --rec_selected;
+        else ++rec_selected;
+        break;
+      }
     }
     if (rec_armed != 2) rec_delete_id = 0;
   }
@@ -148,29 +174,38 @@ static void rec_update(float dt) {
 
 static const char *rec_state_text(RecordingState state) {
   switch (state) {
-    case RecordingState::Loading: return tr({"Loading recordings", "Cargando grabaciones", "Carregant gravacions"});
-    case RecordingState::Starting: return tr({"Starting microphones", "Activando los micros", "Activant els micròfons"});
-    case RecordingState::Recording: return tr({"Recording", "Grabando", "Gravant"});
-    case RecordingState::Saving: return tr({"Saving", "Guardando", "Desant"});
-    case RecordingState::Playing: return tr({"Playing", "Reproduciendo", "Reproduint"});
-    case RecordingState::Deleting: return tr({"Deleting", "Borrando", "Suprimint"});
-    case RecordingState::Exporting: return tr({"Exporting over USB", "Exportando por USB", "Exportant per USB"});
-    case RecordingState::Initializing: return tr({"Initializing storage", "Iniciando el almacén", "Inicialitzant l’espai"});
+    case RecordingState::Loading: return tr({"Loading recordings", "Cargando grabaciones", "Carregant gravacions", "Carico le note"});
+    case RecordingState::Starting: return tr({"Starting microphones", "Activando los micros", "Activant els micròfons", "Avvio microfoni"});
+    case RecordingState::Recording:
+      if (rec_kind == 4) return tr({"Recording", "Grabando", "Gravant", "Registrazione"});
+      snprintf(rec_detail, sizeof(rec_detail), tr({"Tap to mark · %u", "Toca para marcar · %u", "Toca per marcar · %u", "Tocca per segnare · %u"}), recordings_marks());
+      return rec_detail;
+    case RecordingState::Saving: return tr({"Saving", "Guardando", "Desant", "Salvataggio"});
+    case RecordingState::Playing: return tr({"Playing", "Reproduciendo", "Reproduint", "Riproduzione"});
+    case RecordingState::Deleting: return tr({"Deleting", "Borrando", "Suprimint", "Eliminazione"});
+    case RecordingState::Exporting: return tr({"Exporting", "Exportando", "Exportant", "Esportazione"});
+    case RecordingState::Initializing: return tr({"Initializing storage", "Iniciando el almacén", "Inicialitzant l’espai", "Inizializzo la memoria"});
     case RecordingState::Unavailable:
+      if (recordings_error() == RecordingError::Memory)
+        return tr({"Restart the watch", "Reinicia el reloj", "Reinicia el rellotge", "Riavvia l’orologio"});
       return rec_initialize_until
-        ? tr({"Tap again to erase recordings", "Pulsa otra vez para borrar", "Torna a tocar per esborrar"})
-        : tr({"Initialize storage", "Inicializar almacenamiento", "Inicialitza l’emmagatzematge"});
+        ? tr({"Tap again to erase recordings", "Pulsa otra vez para borrar", "Torna a tocar per esborrar", "Ritocca per eliminare le note"})
+        : tr({"Initialize storage", "Inicializar almacenamiento", "Inicialitza l’emmagatzematge", "Inizializza memoria"});
     default: break;
   }
-  if (rec_delete_id) return tr({"Tap the bin again to delete", "Pulsa la papelera otra vez", "Toca la paperera un altre cop"});
+  if (rec_delete_id) return tr({"Tap the bin again to delete", "Pulsa la papelera otra vez", "Toca la paperera un altre cop", "Ritocca il cestino per eliminare"});
   switch (recordings_error()) {
-    case RecordingError::Busy: return tr({"Audio in use", "Audio en uso", "Àudio en ús"});
-    case RecordingError::Microphone: return tr({"Microphone error", "Error de micrófono", "Error del micròfon"});
-    case RecordingError::Filesystem: return tr({"Storage error", "Error de almacenamiento", "Error d’emmagatzematge"});
-    case RecordingError::Full: return tr({"Storage full", "Almacenamiento lleno", "Emmagatzematge ple"});
-    case RecordingError::Playback: return tr({"Could not play audio", "No se pudo reproducir", "No s’ha pogut reproduir"});
-    case RecordingError::Interrupted: return tr({"Recording interrupted", "Grabación interrumpida", "Gravació interrompuda"});
-    default: return tr({"Stereo · Dual microphones", "Estéreo · Dos micrófonos", "Estèreo · Dos micròfons"});
+    case RecordingError::Memory: return tr({"Low memory", "Falta memoria", "Falta memòria", "Memoria esaurita"});
+    case RecordingError::Busy: return tr({"Audio in use", "Audio en uso", "Àudio en ús", "Audio in uso"});
+    case RecordingError::Microphone: return tr({"Microphone error", "Error de micrófono", "Error del micròfon", "Errore microfono"});
+    case RecordingError::Filesystem: return tr({"Storage error", "Error de almacenamiento", "Error d’emmagatzematge", "Errore memoria"});
+    case RecordingError::Full: return tr({"Storage full", "Almacenamiento lleno", "Emmagatzematge ple", "Memoria piena"});
+    case RecordingError::Playback: return tr({"Could not play audio", "No se pudo reproducir", "No s’ha pogut reproduir", "Riproduzione fallita"});
+    case RecordingError::Interrupted: return tr({"Recording interrupted", "Grabación interrumpida", "Gravació interrompuda", "Registrazione interrotta"});
+    default:
+      const unsigned seconds = recordings_available(rec_kind != 4);
+      snprintf(rec_detail, sizeof(rec_detail), tr({"Free · %u min %02u s", "Libre · %u min %02u s", "Lliure · %u min %02u s", "Spazio · %u min %02u s"}), seconds / 60, seconds % 60);
+      return rec_detail;
   }
 }
 
@@ -180,6 +215,56 @@ static void rec_label(HaloItem &item, const HaloFont &font, const char *text, fl
   halo_view_commit(item, view);
 }
 
+static void rec_details(const HaloView &view,const VoiceClip &clip,RecordingState state) {
+  auto &l=recDetails;
+  if (!l.begin(view)) return;
+  if (state==RecordingState::Recording) {
+    constexpr uint32_t minute=WATCH_AUDIO_RATE*60;
+    const auto now=recordings_position();
+    const float sweep=float(now%(minute*60))/(minute*60);
+    l.arc(CX,CX,214,3,0,HALO_PI*2,0x243330);
+    l.arc(CX,CX,214,4,0,HALO_PI*2*sweep,REC_TEAL);
+    for (unsigned i=0;i<16;++i) {
+      const auto frame=recordings_mark_frame(i);
+      if (frame==UINT32_MAX || frame>now || now-frame>=minute) break;
+      const float angle=2*HALO_PI*(frame%minute)/minute;
+      l.disc(CX+225*sinf(angle),CX-225*cosf(angle),6,REC_TEAL);
+    }
+    if (rec_kind==3) {
+      const uint32_t ink=0xE2CCFF;
+      const float t=(halo_ms()%62832)*.001f;
+      l.disc(CX,221,31,ink);
+      l.disc(CX+12,211,27,0);
+      for (int i=0;i<18;i++) {
+        const float side=i&1 ? -1 : 1;
+        const float x=CX+side*(52+15*(i/2)),y=220+23*sinf(i*2.7f+t*.5f);
+        const float level=rec_peaks[i&1][i],r=1.6f+level*4;
+        const auto color=i%3==0 ? 0xFFD59C : i&1 ? REC_BLUE:ink;
+        if (i%3==0) {l.pill(x,y,3,r*3.1f,color);l.pill(x,y,r*3.1f,3,color);}
+        else l.disc(x,y,r,color);
+      }
+    }
+  } else if (state==RecordingState::Playing) {
+    l.pill(REC_X[3],REC_Y[3],68,46,CARD_HI);
+    l.pill(REC_X[4],REC_Y[4],68,46,CARD_HI);
+    l.label(t20,"-15 s",REC_X[3],REC_Y[3],REC_TEAL,.86f,48);
+    l.label(t20,"+15 s",REC_X[4],REC_Y[4],REC_TEAL,.86f,48);
+  } else if (state==RecordingState::Idle) {
+    if (clip.id && clip.kind<5) {
+      char stamp[76];
+      if (Mica::validTime(clip.utc)) {
+        const time_t when=clip.utc;
+        tm date{};
+        localtime_r(&when,&date);
+        snprintf(stamp,sizeof(stamp),"%s · %02d/%02d · %02d:%02d",tr(REC_KINDS[clip.kind]),date.tm_mday,date.tm_mon+1,date.tm_hour,date.tm_min);
+      } else snprintf(stamp,sizeof(stamp),"%s",tr(REC_KINDS[clip.kind]));
+      l.label(t20,stamp,CX,206,REC_BLUE,1,365);
+    }
+    l.label(t20,tr({"Swipe to change type","Desliza para cambiar el tipo","Llisca per canviar el tipus","Scorri per cambiare tipo"}),CX,238,DIM,.96f,314);
+    l.dots(5,rec_kind,433,REC_TEAL);
+  }
+  l.finish();
+}
 static void rec_layout(const HaloView &view) {
   const RecordingState state = recordings_state();
   const RecordingError error = recordings_error();
@@ -191,16 +276,34 @@ static void rec_layout(const HaloView &view) {
   snprintf(rec_time_text, sizeof(rec_time_text), "%02lu:%02lu",
            (unsigned long)seconds / 60, (unsigned long)seconds % 60);
   if (clip.id) snprintf(rec_clip_text, sizeof(rec_clip_text), "R%03lu · %u/%u", (unsigned long)clip.id, rec_selected + 1, count);
-  const char *clip_text = clip.id ? rec_clip_text : tr({"No recordings", "Sin grabaciones", "Cap gravació"});
-  if (state == RecordingState::Unavailable)
-    clip_text = rec_initialize_until ? tr({"Deletes all recordings", "Borra todas las grabaciones", "Esborra totes les gravacions"})
-                                    : tr({"Storage unavailable", "Almacenamiento inaccesible", "Espai no disponible"});
+  const char *clip_text = clip.id ? rec_clip_text : tr({"No recordings", "Sin grabaciones", "Cap gravació", "Nessuna nota"});
+  if (state == RecordingState::Unavailable && error == RecordingError::Memory)
+    clip_text = tr({"Low memory", "Falta memoria", "Falta memòria", "Memoria esaurita"});
+  else if (state == RecordingState::Unavailable)
+    clip_text = rec_initialize_until ? tr({"Deletes all recordings", "Borra todas las grabaciones", "Esborra totes les gravacions", "Cancella tutte le note"})
+                                    : tr({"Storage unavailable", "Almacenamiento inaccesible", "Espai no disponible", "Memoria non disponibile"});
 
-  rec_label(rec_title, t_title, tr({"Recorder", "Grabadora", "Gravadora"}), CX, 64, TEXT, view);
+  rec_label(rec_title, t_title, tr(REC_KINDS[state == RecordingState::Playing ? clip.kind : rec_kind]), CX, 64, REC_TEAL, view);
+  float progress = recording ? (recordings_position() % (WATCH_AUDIO_RATE * 60)) / (WATCH_AUDIO_RATE * 60.0f) :
+                   state == RecordingState::Playing && clip.frames ? recordings_position() / float(clip.frames) : 0;
+  for (auto *arc : {&rec_track, &rec_progress}) {
+    arc->kind = HI_ARC;
+    arc->x = arc->y = CX; arc->w = 6; arc->r = 225;
+    arc->scale = 1; arc->alpha = recording || state == RecordingState::Playing;
+    arc->color = arc == &rec_track ? 0x242629 : recording ? REC_RED : REC_TEAL;
+    arc->a0 = 0; arc->a1 = 2 * HALO_PI * (arc == &rec_track ? 1 : progress);
+    arc->on_black = true;
+    halo_view_commit(*arc, view);
+  }
+  rec_details(view,clip,state);
   const uint32_t status_color = recording || rec_delete_id || error != RecordingError::None ? REC_RED : DIM;
   rec_label(rec_status, t20, rec_state_text(state), CX, 104, status_color, view);
   rec_label(rec_time, n48, rec_time_text, CX, 153, recording ? REC_RED : TEXT, view);
-  rec_label(rec_clip, t20, clip_text, CX, 387, count ? TEXT : DIM, view);
+  if (recording) {
+    snprintf(rec_clip_text,sizeof(rec_clip_text),tr({"%u min left","Quedan %u min","Queden %u min","Restano %u min"}),recordings_available(rec_kind!=4)/60);
+    clip_text=rec_clip_text;
+  }
+  rec_label(rec_clip, t20, clip_text, CX, 387, count && !recording ? TEXT : DIM, view);
 
   rec_live_dot.kind = HI_CIRCLE;
   rec_live_dot.x = 143;
@@ -224,7 +327,7 @@ static void rec_layout(const HaloView &view) {
       item.r = 3.5f;
       item.scale = 1;
       item.color = channel == 0 ? REC_BLUE : REC_TEAL;
-      item.alpha = 0.2f + level * 0.8f;
+      item.alpha = (recording && rec_kind!=3) || state==RecordingState::Playing ? 0.2f + level * 0.8f : 0;
       item.on_black = true;
       halo_view_commit(item, view);
     }
@@ -247,11 +350,13 @@ static void rec_layout(const HaloView &view) {
     text_mid(rec_icons[i], ic24, icons[i], halo_text_mid(ic24, icons[i]), REC_X[i], REC_Y[i],
              main ? 1.28f : 0.88f, main || confirm ? REC_RED_DARK : TEXT, enabled ? 1 : 0.38f, &button);
     halo_view_commit(button, view);
+    if (i>=3 && state==RecordingState::Playing) rec_icons[i].alpha=0;
     halo_view_commit(rec_icons[i], view);
   }
 }
 
 static void rec_draw() {
+  halo_item_draw(rec_track), halo_item_draw(rec_progress);
   halo_item_draw(rec_title);
   halo_item_draw(rec_status);
   halo_item_draw(rec_time);
@@ -262,6 +367,7 @@ static void rec_draw() {
     halo_item_draw(rec_buttons[i]);
     halo_item_draw(rec_icons[i]);
   }
+  recDetails.draw();
 }
 
-static const HaloScreen RECORDER_SCREEN = {rec_enter, rec_update, rec_layout, rec_draw, false, HALO_HOME_BOTH};
+static const HaloScreen RECORDER_SCREEN = {rec_enter, rec_update, rec_layout, rec_draw, false, HALO_HOME_BOTH, rec_leave};

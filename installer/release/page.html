@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' file: data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <link rel="icon" href="data:,">
+  <title>micaOS · {{title}}</title>
+  <style>{{css}}</style>
+</head>
+<body>
+  <a class="skip" href="#content">Ves al contingut</a>
+  <header>
+    <a href="{{prefix}}Comenca-aqui.html" class="brand" aria-label="micaOS · Inici">
+      {{brand}}<span>mica<span>OS</span></span>
+    </a>
+    <nav aria-label="Navegació principal">
+      <a href="{{prefix}}Installa-micaOS.html">Instal·la</a>
+      <a href="{{prefix}}Prova-micaOS.html">Simulador</a>
+      <a href="{{prefix}}docs/guia.html">Guia</a>
+    </nav>
+    <span class="meta">1.75C &nbsp;·&nbsp; {{version}}</span>
+  </header>
+  <main id="content">{{content}}</main>
+  <footer>
+    <span>micaOS &nbsp;·&nbsp; {{version}} &nbsp;·&nbsp; MIT</span>
+    <a href="{{prefix}}docs/funcions.html">Funcions</a>
+    <a href="{{prefix}}docs/privacitat.html">Privacitat</a>
+    <a href="{{prefix}}docs/credits.html">Crèdits</a>
+    <a href="{{prefix}}docs/release-checks.html">Validació</a>
+    <a href="#content">Torna a dalt ↑</a>
+  </footer>
+</body>
+</html>

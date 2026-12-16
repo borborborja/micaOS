@@ -1,0 +1,53 @@
+# Què pots fer amb la Mica
+
+El punt de partida són les funcions que descriu [Nuv1](https://nuv1.com/). micaOS n’ofereix una implementació independent i oberta al voltant d’un personatge de píxels i de la veu. La placa i les aplicacions comparteixen protocols propis. No es pot vincular una placa amb micaOS a l’app oficial de Nuv1 ni instal·lar actualitzacions d’un producte a l’altre.
+
+La taula indica el que s’ha implementat. Per saber què s’ha arribat a validar, consulta [les proves de la candidata](release-checks.md).
+
+## Rellotge sense telèfon
+
+Funcions de referència a [On its own](https://nuv1.com/on-its-own/), [Character](https://nuv1.com/character/) i la [guia de Nuv1](https://nuv1.com/guide/).
+
+| Funció | Implementació a micaOS |
+|---|---|
+| Primer ús | Web Serial per USB, configuració amb QR i PIN sense compte, hora manual o sincronitzada per xarxa, USB o Bluetooth. |
+| Personatge | Llavor original amb brot, expressions de píxel o formes arrodonides. Mira, parpelleja, reacciona al moviment, al tacte, a les carícies, al nivell de bateria, al moment del dia i a la conversa. |
+| Comportament | Una xarxa petita amb pesos definits al codi escull un estat. Els hàbits persistents varien amb les interaccions i el ritme del dia. Pot llegir, fer bombolles, esmorzar, taral·lejar o mirar les estrelles. No s’escolta el micròfon en repòs. |
+| Avui | Salutació en despertar al matí, data, previsió i agenda quan hi ha dades disponibles. |
+| Quatre esferes | Mica, Halo, analògica i matriu de partícules amb animació al canvi de minut. Repòs amb menys llum, actualització per minuts i desplaçament del contingut. |
+| Personalització | Nom, cinc colors, estil de personatge, català, castellà, anglès i italià, brillantor, volum, espera, sempre activa, apagada, estalvi, silenci i doble BOOT. |
+| Rellotges | Alarma diària, compte enrere, cronòmetre amb parcials, ajust de data, hora i zona, sis avisos locals persistents amb opció d’ajornar-los. |
+| Notes | Veu, reunió, idea, somni i estèreo. Marques, forma d’ona, indicador de temps i espai, reproducció, salts de quinze segons en Opus, esborrament i intent de recuperació si es talla l’alimentació. |
+| Capacitat | Fins a 99 notes. Aproximadament dues hores en total amb la partició buida i el format de veu comprimit. L’estèreo PCM ocupa molt més. |
+| Panell temporal | Xarxa privada, QR, PIN, ajustos, Ogg Opus, WAV, marques, eliminació i actualització OTA signada amb confirmació i doble ranura. |
+| Dues plaques | Òrbita per ESP-NOW, comparació d’un codi amb l’altra persona, salutació, record de l’última amistat i partida compartida. Mode d’entrenament amb una sola placa. |
+| Reproductor | Biblioteca local opcional de música de HaloWatch. |
+| Protecció | Bloqueig físic, PIN opcional, text privat ocult en repòs i recuperació USB. La memòria flaix no està xifrada. |
+
+| Carícia | Somni | Reproducció | Avís |
+|---|---|---|---|
+| ![Reacció](previews/pixel-joy.png) | ![Nota de somni](previews/dream.png) | ![Marques](previews/playback.png) | ![Confirmació](previews/voice-alert.png) |
+
+## Veu i aplicacions
+
+Funcions de referència a [The app](https://nuv1.com/app/) i [AI and privacy](https://nuv1.com/ai/).
+
+| Funció | Implementació a micaOS |
+|---|---|
+| Parlar des del canell | Prem per parlar amb el mòbil o el pont. El pont admet també conversa contínua, silenci i interrupció. Anell de temps i de nivell, estat de transcripció, veu, subtítols i lectura paginada. |
+| OpenClaw | Agent per WebSocket amb identitat revocable, Realtime Talk amb passarel·la i alternativa HTTP de conversa. Configura eines i límits a la passarel·la. |
+| Sense model de conversa | Dictat amb Whisper i ordres locals al pont. A Pocket pots escriure ordres i utilitzar el dictat local si el sistema el proporciona. |
+| Models i claus | Ollama local al pont, Apple Intelligence en entorns compatibles, OpenAI, OpenRouter, Anthropic, OpenClaw o servei compatible. No s’hi inclou cap subscripció ni clau d’API. |
+| Accions | Temporitzadors, avisos amb termini, compra, recordatoris, memòria, diari i esborrany de cita. Les ordres locals que escriuen dades demanen confirmació. Les eines d’un agent tenen els permisos configurats a l’agent. |
+| Aplicacions | Android, macOS i projecte per a iPhone. Ajustos de nom, estil, esfera, color i idioma del rellotge. |
+| Notes i consultes | Gravació també al telèfon, importació Bluetooth o fitxer, transcripció local, marques, edició, etiquetes, resum i consultes sobre fins a quatre notes amb referències. |
+| Agenda i avisos | Actes del dia, previsió, selecció d’aplicacions, control del text visible i rebuig de trucades quan el sistema ho permet. Android utilitza el servei d’avisos i iOS utilitza ANCS. |
+| Còpies i configuració | Eines obertes de navegador i terminal. Còpia i restauració completa, comprovació d’escriptura i diagnòstic de placa. |
+
+## Diferències que convé conèixer
+
+La Mica es dibuixa amb píxels i formes simples. Les expressions es calculen amb l’estat de la conversa i el contingut del text. La temporització dels subtítols és aproximada. El model lleuger del personatge no pot mantenir converses per si sol. Cal tenir a l’abast el pont o Pocket amb un motor compatible.
+
+El firmware no necessita iniciar sessió. Les dades de cada client es mantenen per separat. Els tipus de notes es poden triar en gravar i les etiquetes són editables. L’edició actual no inclou la vista d’iPhone en realitat augmentada ni l’aplicació independent d’Apple Watch. Els comprovants d’instal·lació i els límits de les proves són a la [fitxa de validació](release-checks.md).
+
+[Primera instal·lació](guia.md) · [Veu i OpenClaw](openclaw.md) · [Mica Pocket](pocket.md) · [Privacitat](privacitat.md)

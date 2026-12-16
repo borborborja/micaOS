@@ -1,4 +1,6 @@
 #include "openclaw_link.h"
+#include "approval.h"
+#include "answer.h"
 
 #include <Arduino.h>
 #include <Halo.h>
@@ -12,6 +14,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "watch_audio.h"
+#include "device.h"
+#include <cJSON.h>
 
 namespace WatchClaw {
 namespace {
@@ -49,6 +53,7 @@ static portMUX_TYPE snapshotLock = portMUX_INITIALIZER_UNLOCKED;
 static portMUX_TYPE speakerLock = portMUX_INITIALIZER_UNLOCKED;
 static std::atomic<bool> configured{false}, running{false}, stopped{false};
 static Snapshot status;
+static std::atomic<bool> muted, interruptNow, pushing, pushMode, reviewing;
 static String upload;
 static uint32_t uploadTime;
 static int16_t *speakerBuffer;
@@ -73,9 +78,18 @@ static void clearStatus(State state) {
 static void setExcerpt(bool assistant, const uint8_t *text, size_t length) {
   portENTER_CRITICAL(&snapshotLock);
   status.assistant = assistant;
-  length = min(length, sizeof(status.excerpt) - 1);
+  if (length>=sizeof(status.excerpt)) {
+    length=sizeof(status.excerpt)-1;
+    while (length && (text[length]&0xC0)==0x80) --length;
+  }
   memcpy(status.excerpt, text, length);
   status.excerpt[length] = 0;
+  portEXIT_CRITICAL(&snapshotLock);
+}
+
+static void setTask(char value) {
+  portENTER_CRITICAL(&snapshotLock);
+  status.task=value;
   portEXIT_CRITICAL(&snapshotLock);
 }
 
@@ -139,6 +153,7 @@ static int fillPlayback(int16_t *out, int requested) {
 
 static bool sendPacket(WiFiClientSecure &peer, Call &call, uint8_t type, const void *payload = nullptr,
                        size_t length = 0) {
+  if (length>MaxPacket) return false;
   call.packet[0] = type;
   call.packet[1] = length >> 8;
   call.packet[2] = length;
@@ -189,23 +204,27 @@ static State remoteError(uint8_t code) {
 }
 
 static State runSession(Call &call, WiFiClientSecure &peer, bool &speakerClaimed, bool &micStarted) {
+  auto wifi = Mica::network();
+  if (!wifi.ssid[0]) return WiFiError;
   show(JoiningWiFi);
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(false);
-  WiFi.begin(call.config.ssid, call.config.password[0] ? call.config.password : nullptr);
+  WiFi.begin(wifi.ssid, wifi.password[0] ? wifi.password : nullptr);
   const uint32_t wifiStart = millis();
   while (WiFi.status() != WL_CONNECTED && !stopped.load() && millis() - wifiStart < 17000) delay(50);
   if (stopped.load()) return Idle;
   if (WiFi.status() != WL_CONNECTED) return WiFiError;
   WiFi.setSleep(false);
   show(Securing);
+  if (!Mica::validTime(time(nullptr)) && !Mica::ensureClock(5500)) return TLSError;
+  if (stopped) return Idle;
   peer.setCACert(call.config.ca);
   peer.setHandshakeTimeout(6);
   if (!peer.connect(call.config.host, call.config.port, 4000)) return TLSError;
   if (stopped.load()) return Idle;
   char login[80];
-  const int loginLength = snprintf(login, sizeof(login), "1\n%s\n%s", call.config.token, call.language);
+  const int loginLength = snprintf(login, sizeof(login), "2\n%s\n%s", call.config.token, call.language);
   if (!sendPacket(peer, call, 'L', login, loginLength)) return TLSError;
   const uint32_t linkedAt = millis();
   uint32_t receivedAt = linkedAt, sentAt = linkedAt;
@@ -214,9 +233,19 @@ static State runSession(Call &call, WiFiClientSecure &peer, bool &speakerClaimed
   bool speaking = false;
   size_t captured = 0;
   Reader reader;
-  while (!stopped.load()) {
+  bool wasSending = false, ready = false;
+  while (!stopped.load() && !Mica::locked) {
+    if (interruptNow.exchange(false)) {
+      if (!sendPacket(peer,call,'I')) return GatewayError;
+      setTask(0);
+      wasSending = false;
+      captured = 0;
+      resetPlayback(call.speaker);
+      lastSpeakerAt.store(millis());
+      speaking = thinking = false;
+    }
     const uint32_t now = millis();
-    if (now - receivedAt > LinkTimeoutMs || (!micStarted && now - linkedAt > ReadyTimeoutMs)) return GatewayError;
+    if (now - receivedAt > LinkTimeoutMs || (!ready && now - linkedAt > ReadyTimeoutMs)) return GatewayError;
     if (now - sentAt > 4000) {
       if (!sendPacket(peer, call, 'H')) return GatewayError;
       sentAt = now;
@@ -229,30 +258,41 @@ static State runSession(Call &call, WiFiClientSecure &peer, bool &speakerClaimed
       switch (reader.type) {
         case 'H': break;
         case 'R':
-          if (micStarted) break;
+          if (ready) break;
           if (stopped.load()) return Idle;
           call.speaker = static_cast<int16_t *>(ps_malloc(PlaybackFrames * sizeof(int16_t)));
           if (!call.speaker) return AudioError;
           resetPlayback(call.speaker);
           speakerClaimed = watch_audio_claim(fillPlayback);
           if (!speakerClaimed) return AudioError;
-          micStarted = watch_mic_start();
-          if (!micStarted) return AudioError;
+          if (pushMode && !sendPacket(peer,call,'P')) return GatewayError;
+          ready = true;
           sessionReady();
           break;
         case 'V':
-          if (!micStarted || !enqueuePlayback(call.input, reader.length)) return AudioError;
+          if (!ready || !enqueuePlayback(call.input, reader.length)) return AudioError;
           speaking = true;
           thinking = false;
           break;
-        case 'W': thinking = !speaking; break;
-        case 'D': speaking = thinking = false; break;
+        case 'Z':
+          if (!ready || !Mica::answer.part(call.input,reader.length)) return GatewayError;
+          break;
+        case 'J':
+          if (!ready || !Mica::approval.receive(false,call.input,reader.length,millis())) return GatewayError;
+          break;
+        case 'W':
+          setTask(reader.length==1?call.input[0]:0);
+          thinking = !speaking;
+          break;
+        case 'D': setTask(0); speaking = thinking = false; break;
         case 'X':
+          setTask(0);
           resetPlayback(call.speaker);
           lastSpeakerAt.store(millis());
           speaking = thinking = false;
           break;
         case 'U': case 'A':
+          if (reader.type=='U') Mica::answer.clear();
           setExcerpt(reader.type == 'A', call.input, reader.length);
           break;
         case 'E': return remoteError(reader.length ? call.input[0] : 0);
@@ -260,28 +300,51 @@ static State runSession(Call &call, WiFiClientSecure &peer, bool &speakerClaimed
         default: return GatewayError;
       }
     }
-    if (!micStarted) {
+    if (!ready) {
       delay(5);
       continue;
+    }
+    char choice[11];
+    if (Mica::approval.response(false,millis(),choice) && !sendPacket(peer,call,'J',choice+1,9)) return GatewayError;
+    const bool sending = !Mica::approval.view().token && !muted && !reviewing && (!pushMode || pushing);
+    if (!sending) {
+      if (micStarted) { watch_mic_stop(); micStarted = false; }
+      if ((wasSending || captured) && pushMode && !reviewing && !muted) {
+        if (captured && !sendPacket(peer,call,'M',call.mono,captured*sizeof(int16_t))) return GatewayError;
+        if (!sendPacket(peer,call,'F')) return GatewayError;
+        thinking = true;
+      }
+      wasSending = false;
+      captured = 0;
+      const auto played = lastSpeakerAt.load();
+      if (speaking || (played && millis() - played < EchoTailMs)) show(Speaking, speakerLevel.load());
+      else show(thinking ? Thinking : Listening);
+      delay(5);
+      continue;
+    }
+    if (!micStarted) {
+      micStarted = watch_mic_start();
+      if (!micStarted) return AudioError;
     }
     const int frames = watch_mic_read(call.stereo, AudioFrames - captured, 8);
     if (frames == HALO_AUDIO_OVERRUN) {
       captured = 0;
       continue;
     }
-    if (frames < 0) return AudioError;
+    if (frames < 0 || size_t(frames)>AudioFrames-captured) return AudioError;
     const uint32_t playbackAt = lastSpeakerAt.load();
     const bool playback = speaking || (playbackAt && millis() - playbackAt < EchoTailMs);
     if (playback) {
       captured = 0;
       show(Speaking, speakerLevel.load());
-    } else if (frames > 0) {
+    } else if (frames > 0 && !muted && !reviewing && (!pushMode || pushing)) {
       for (int i = 0; i < frames; ++i) {
         call.mono[captured + i] = ((int32_t)call.stereo[2 * i] + call.stereo[2 * i + 1]) / 2;
       }
       captured += frames;
       if (captured >= AudioFrames && !stopped.load()) {
         if (!sendPacket(peer, call, 'M', call.mono, captured * sizeof(int16_t))) return GatewayError;
+        wasSending = true;
         show(thinking ? Thinking : Listening, meanLevel(call.mono, captured));
         sentAt = millis();
         captured = 0;
@@ -296,6 +359,7 @@ static void run(void *parameter) {
   auto peer = std::make_unique<WiFiClientSecure>();
   bool speakerClaimed = false, micStarted = false;
   const State end = runSession(call, *peer, speakerClaimed, micStarted);
+  Mica::approval.clear(false);
   if (micStarted) watch_mic_stop();
   if (speakerClaimed) watch_audio_release(fillPlayback);
   resetPlayback(nullptr);
@@ -306,12 +370,13 @@ static void run(void *parameter) {
   WiFi.disconnect(true, false);
   delete &call;
   clearStatus(stopped.load() ? Idle : end);
+  Mica::release();
   running.store(false);
   vTaskDelete(nullptr);
 }
 
 static bool valid(const Config &value) {
-  return value.version == 1 && value.port && value.ssid[0] && value.host[0] && value.token[0]
+  return value.version == 1 && value.port && value.host[0] && value.token[0]
     && !value.ssid[sizeof(value.ssid) - 1] && !value.password[sizeof(value.password) - 1]
     && !value.host[sizeof(value.host) - 1] && !value.token[sizeof(value.token) - 1]
     && !value.ca[sizeof(value.ca) - 1] && !strncmp(value.ca, "-----BEGIN CERTIFICATE-----", 27);
@@ -343,7 +408,13 @@ static bool saveConfiguration() {
   const unsigned long port = strtoul(portText, &remaining, 10);
   if (*remaining || port > 65535) return false;
   next.port = port;
-  if (!valid(next)) return false;
+  if (!valid(next) || !next.ssid[0]) return false;
+  Mica::Wifi wifi;
+  strlcpy(wifi.ssid,next.ssid,sizeof(wifi.ssid));
+  strlcpy(wifi.password,next.password,sizeof(wifi.password));
+  if (!Mica::setNetwork(wifi)) return false;
+  memset(next.ssid,0,sizeof(next.ssid));
+  memset(next.password,0,sizeof(next.password));
   Preferences prefs;
   if (!prefs.begin("openclaw", false) || prefs.putBytes("link", &next, sizeof(next)) != sizeof(next)) return false;
   portENTER_CRITICAL(&configLock);
@@ -355,7 +426,7 @@ static bool saveConfiguration() {
 }
 
 static void provision(const char *args) {
-  if (running.load()) {
+  if (running.load() || Mica::locked) {
     uploadTime = 0;
     upload = "";
     Serial.println("CLAW ERR End the active call before setup");
@@ -393,10 +464,56 @@ void begin() {
   Preferences prefs;
   if (prefs.begin("openclaw", true) && prefs.getBytesLength("link") == sizeof(config)
       && prefs.getBytes("link", &config, sizeof(config)) == sizeof(config) && valid(config)) {
+    if (config.ssid[0] && !Mica::network().ssid[0]) {
+      Mica::Wifi legacy;
+      strlcpy(legacy.ssid,config.ssid,sizeof(legacy.ssid));
+      strlcpy(legacy.password,config.password,sizeof(legacy.password));
+      if (Mica::setNetwork(legacy)) {
+        memset(config.ssid,0,sizeof(config.ssid));
+        memset(config.password,0,sizeof(config.password));
+        prefs.end();
+        if (prefs.begin("openclaw",false)) prefs.putBytes("link",&config,sizeof(config));
+      }
+    }
     configured.store(true);
     clearStatus(Idle);
   }
   halo_command("clawcfg", provision);
+}
+
+bool paired() { return configured; }
+void mute(bool on) { muted = on; if (on) interruptNow = true; }
+void interrupt() { interruptNow = true; }
+void reading(bool enabled) { reviewing = enabled; }
+void push(bool on) { pushing = on; }
+void setPushMode(bool on) { pushMode = on; pushing = false; }
+
+bool configure(cJSON *json) {
+  if (active() || Mica::locked) return false;
+  Config next;
+  if (!cJSON_IsNull(json)) {
+    auto field = [&](const char *key, char *out, size_t cap) {
+      auto *f = cJSON_GetObjectItemCaseSensitive(json,key);
+      return cJSON_IsString(f) && strlcpy(out,f->valuestring,cap) < cap;
+    };
+    auto *port = cJSON_GetObjectItemCaseSensitive(json,"port");
+    if (!cJSON_IsNumber(port) || port->valueint<1 || port->valueint>65535 ||
+        !field("host",next.host,sizeof(next.host)) || !field("token",next.token,sizeof(next.token)) ||
+        !field("ca",next.ca,sizeof(next.ca))) return false;
+    next.port = port->valueint;
+    if (!valid(next) || strlen(next.token)<24 || strpbrk(next.token,"\r\n") ||
+        strpbrk(next.host," /:@\r\n")) return false;
+  }
+  Preferences prefs;
+  if (!prefs.begin("openclaw",false)) return false;
+  if (cJSON_IsNull(json)) { if (!prefs.clear()) return false; }
+  else if (prefs.putBytes("link",&next,sizeof(next))!=sizeof(next)) return false;
+  portENTER_CRITICAL(&configLock);
+  config = next;
+  portEXIT_CRITICAL(&configLock);
+  configured = next.port!=0;
+  enter();
+  return true;
 }
 
 void enter() {
@@ -404,9 +521,17 @@ void enter() {
 }
 
 bool start(const char *language) {
-  if (!configured.load() || running.exchange(true)) return false;
+  if (!paired() || Mica::locked || running.exchange(true)) return false;
+  if (!Mica::acquire(Mica::Radio::Voice)) {
+    running = false;
+    clearStatus(Busy);
+    return false;
+  }
+  muted = interruptNow = pushing = reviewing = false;
+  Mica::answer.clear();
   auto *call = new (std::nothrow) Call;
   if (!call) {
+    Mica::release();
     running.store(false);
     clearStatus(AudioError);
     return false;
@@ -419,6 +544,7 @@ bool start(const char *language) {
   clearStatus(JoiningWiFi);
   if (xTaskCreatePinnedToCore(run, "OpenClaw", 10240, call, 2, nullptr, 0) == pdPASS) return true;
   delete call;
+  Mica::release();
   running.store(false);
   clearStatus(AudioError);
   return false;
@@ -426,6 +552,8 @@ bool start(const char *language) {
 
 void stop() {
   if (running.load()) stopped.store(true);
+  reviewing=false;
+  Mica::approval.clear(false);
 }
 
 bool active() {
@@ -437,6 +565,8 @@ Snapshot snapshot() {
   Snapshot value = status;
   portEXIT_CRITICAL(&snapshotLock);
   if (running.load() && stopped.load()) value.state = Ending, value.level = 0;
+  value.muted = muted;
+  value.push = pushMode;
   return value;
 }
 }

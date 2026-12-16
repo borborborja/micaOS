@@ -1,0 +1,68 @@
+<section class="intro" aria-labelledby="title">
+  <div class="opening">
+    <p class="eyebrow">Waveshare ESP32-S3 Touch AMOLED 1.75C</p>
+    <h1 id="title">Hola, <br>soc la Mica<span>.</span></h1>
+    <p class="lead">Et puc prendre notes, recordar-te una cita i parlar amb el teu agent OpenClaw. Per començar, només cal un cable USB-C de dades.</p>
+    <div class="actions">
+      <a class="cta" id="start" href="Installa-micaOS.html">Instal·la per USB <span aria-hidden="true">↗</span></a>
+      <a class="cta second" id="preview" href="Prova-micaOS.html">Prova el simulador</a>
+    </div>
+    <p class="note">Obre l’instal·lador amb Chrome o Edge per a ordinador.<br> Fes una còpia dels 32 MiB abans d’instal·lar.</p>
+  </div>
+  <a class="unit" href="Prova-micaOS.html" aria-label="Obre el simulador de micaOS">
+    <div aria-hidden="true" class="bezel"><img src="docs/previews/mica.png" alt="" width="466" height="466"></div>
+  </a>
+</section>
+<div class="release">
+  <span class="tag">Candidata · {{version}}</span>
+  <p>Només per a la <b>1.75C amb 32 MiB de flaix i 8 MiB de PSRAM</b>. Falta validar la placa física.</p>
+  <a href="docs/release-checks.html">Consulta les proves <span aria-hidden="true">→</span></a>
+</div>
+<section class="options" aria-labelledby="next">
+  <p class="eyebrow">Primers passos</p>
+  <h2 id="next">Tria com la vols fer servir</h2>
+  <div class="cards">
+    <section>
+      <img src="docs/previews/recording.png" width="466" height="466" alt="Nota amb marques">
+      <h3>Sense connexió</h3>
+      <p>Posa l’hora al rellotge. Llisca per veure les quatre esferes. Prem PWR dos cops per entrar a la gravadora.</p>
+      <a href="docs/guia.html">Instal·lació i gestos →</a>
+    </section>
+    <section>
+      <img src="docs/previews/voice.png" width="466" height="466" alt="Assistent mentre parla">
+      <h3>Amb OpenClaw</h3>
+      <p>A la carpeta <b>Pont</b> obre <b>Inicia-el-pont.command</b> al Mac o el fitxer <b>.cmd</b> a Windows. Pots provar la veu local sense tenir cap compte.</p>
+      <a href="docs/openclaw.html">Connecta la veu →</a>
+    </section>
+    <section>
+      <img src="docs/previews/today.png" width="466" height="466" alt="El dia al rellotge">
+      <h3>Amb Mica Pocket</h3>
+      <p>Sincronitza l’agenda i els avisos, personalitza la Mica o pregunta a les teves notes. A iPhone necessites Xcode i la teva signatura.</p>
+      <a href="docs/pocket.html">Enllaça per Bluetooth →</a>
+    </section>
+  </div>
+</section>
+<section class="downloads" aria-labelledby="downloads">
+  <div>
+    <p class="eyebrow">Dins del paquet</p>
+    <h2 id="downloads">Aplicacions i fitxers</h2>
+    <p>Les aplicacions són opcionals. La del Mac i el pont per a Apple Silicon tenen signatura local. El model de dictat multilingüe {{model}}.</p>
+    <p><a href="docs/privacitat.html">Com es tracten les dades →</a></p>
+  </div>
+  <div class="files">
+    <a href="Pocket/{{apk}}" download>Android 13 o posterior <small>APK ↓</small></a>
+    <a href="Pocket/Mica-Pocket-macOS.zip" download>macOS 14 o posterior <small>ZIP ↓</small></a>
+    <a href="micaOS-{{version}}.mica" download>Actualització Wi-Fi <small>MICA ↓</small></a>
+    {{source}}<a href="docs/desenvolupament.html">Compilació <small>GUIA →</small></a>
+  </div>
+</section>
+<details class="integrity">
+  <summary>Comprova la versió i l’autenticitat</summary>
+  <p>La primera instal·lació es fa per USB. Per actualitzar el mateix sistema amb el fitxer <b>.mica</b>, obre el panell web del rellotge, tria el paquet i comprova les primeres 16 xifres de l’empremta abans de confirmar.</p>
+  <dl>
+    <dt>SHA-256 del firmware</dt><dd><code>{{hash}}</code></dd>
+    <dt>SHA-256 de la clau pública OTA en format DER</dt><dd><code>{{key}}</code></dd>
+    <dt>Revisió del codi</dt><dd><code>{{commit}}</code></dd>
+  </dl>
+  <p>Des de la carpeta descomprimida, executa <code>python3 USB/verify.py</code> amb Python i OpenSSL. El verificador revisa la signatura i els fitxers de <a href="SHA256SUMS">SHA256SUMS</a>. Compara també l’empremta de la clau amb la que t’hagi facilitat la persona que t’ha entregat el paquet per un canal de confiança.</p>
+</details>

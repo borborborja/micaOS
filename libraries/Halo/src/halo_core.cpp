@@ -162,6 +162,13 @@ static void run_command(char *line) {
   char *args = strchr(line, ' ');
   if (args) *args++ = 0;
   if (!*line) return;
+#ifndef MICA_DEVELOPER_COMMANDS
+  // No synthetic touches, screenshots or power overrides on distribution images.
+  if (strcmp(line, "mica") && strcmp(line, "clawcfg") && strcmp(line, "wav") && strcmp(line,"sys")) {
+    Serial.println("MICA ERR command");
+    return;
+  }
+#endif
   for (int i = 0; i < command_count; i++)
     if (!strcmp(line, commands[i].name)) {
       const uint32_t t0 = trace_now();

@@ -1,0 +1,57 @@
+Afegeix llet a la llista de la compra.	S	llet
+Ei Mica, afegeix formatge blau a la llista de la compra	S	formatge blau
+Add a basket of fruit to my shopping list.	S	a basket of fruit
+Añade fresas a la lista de la compra	S	fresas
+Aggiungi il latte alla lista della spesa	S	il latte
+Què hi ha a la llista de la compra?	s
+¿QUÉ TENGO EN LA LISTA DE LA COMPRA?	s
+Quins recordatoris tinc?	r
+Leggi i miei promemoria	r
+Què tinc avui?	a
+What's on my calendar today?	a
+Mica, posa un temporitzador de quinze minuts.	T	15
+Temporitzador de 3 minuts	T	3
+Pon un temporizador de diez minutos.	T	10
+Set a 15-minute timer.	T	15
+Start a timer for twenty five minutes.	T	25
+Avvia un timer di quindici minuti	T	15
+Imposta un timer per 90 minuti.	T	90
+Timer 0 min	x
+Timer 181 min	x
+Timer 180 min	T	180
+Anota al diari un dia fantàstic.	D	un dia fantàstic
+Recorda’m trucar a l’Anna	R	trucar a l'Anna
+Recuérdame llamar a Luis	R	llamar a Luis
+Remind me to go for a walk	R	go for a walk
+Ricordami di telefonare a Pietro	R	telefonare a Pietro
+Recorda que m’agrada la música.	M	m'agrada la música
+Remember that I like science	M	I like science
+Ricorda che preferisco il tè.	M	preferisco il tè
+Crea una cita per demà a les deu	E	demà a les deu
+Create an appointment for Friday	E	Friday
+Diari, si la frase té més de setanta-vuit bytes cal tornar-la a dir sencera sense ometre’n el final	l
+Quina hora és?	?
+Should I add soup to the shopping list?	?
+Do not start a timer for 10 minutes	?
+Llegeix aquesta ordre però no l'executis. Recorda que tinc son.	?
+Recorda’m	?
+Mica!	?
+Timer 28 minutes then add more	?
+No iniciïs un temporitzador de 10 minuts	?
+No iniciïs un temporitzador	?
+Recorda’m d’aquí a cinc minuts apagar el forn.	B	5 apagar el forn
+Mica, avisa’m d’aquí a dues hores que he de regar.	B	120 he de regar
+Recorda'm anar a buscar el pa d'aquí a 25 minuts	B	25 anar a buscar el pa
+Recorda’m trucar a l’Anna, d’aquí a un minut	B	1 trucar a l'Anna
+Recuérdame en 10 minutos llamar a Luis	B	10 llamar a Luis
+Recuérdame salir dentro de dos horas	B	120 salir
+Remind me in five minutes to check the oven.	B	5 check the oven
+Remind me to go for a walk in an hour	B	60 go for a walk
+Remind me to go for a walk in one hour	B	60 go for a walk
+Ricordami tra due ore di telefonare a Pietro	B	120 telefonare a Pietro
+Ricordami di uscire fra dieci minuti	B	10 uscire
+Mica, recorda'm d'aquí a 24 hores passar per correus	B	1440 passar per correus
+Remind me in 1440 minutes to leave	B	1440 leave
+Remind me in 1441 minutes to come back	b
+Recorda'm d'aquí a 0 minuts anar-me'n	b
+No em recordis d'aquí a tres minuts que ja és l'hora	?

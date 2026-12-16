@@ -1,242 +1,58 @@
-# HaloWatch
+# micaOS
 
-**English** · [Русский](README.ru.md)
+Un rellotge de codi obert amb un assistent de veu, quatre esferes i una gravadora per a la [Waveshare ESP32-S3 Touch AMOLED 1.75C](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C). Basat en [HaloWatch](https://github.com/PopaSpinka/HaloWatch). La pantalla, el personatge i les interaccions s’executen a la placa. Pots connectar la veu a OpenClaw, a un model local o al mòbil.
 
-A watch firmware for the round **Waveshare ESP32-S3-Touch-AMOLED-1.75C** (466 × 466 AMOLED, touch, speaker,
-battery). The look and the motion are modeled on **Wear OS**, using only open sources (see [Credits](#credits)).
+**0.9.0-rc1 · Candidata per instal·lar i validar.** S’ha compilat per a l’ESP32-S3 i s’ha provat en emulació. Falta validar en una 1.75C real el panell, el tàctil, l’àudio, l’autonomia, les ràdios i l’actualització. Consulta les [proves i els criteris de producció](docs/release-checks.md).
 
-It runs on **Halo**, a small UI library written from scratch for this board: its own display driver, its own touch
-driver, its own drawing. No LVGL, no Arduino_GFX. Animations run at **60 fps with no dropped frames and no tearing**,
-and when nothing moves, no frames are drawn at all. Left alone, it dims to an **Always On** clock and sleeps until you
-touch it, press a button or pick it up.
+| Mica | OpenClaw | Gravadora | Avui |
+|:---:|:---:|:---:|:---:|
+| ![Esfera de píxels](docs/previews/mica.png) | ![Veu](docs/previews/voice.png) | ![Nota amb marques](docs/previews/recording.png) | ![Agenda](docs/previews/today.png) |
 
-<p align="center"><a href="https://www.youtube.com/watch?v=7rBIQl6EG08"><img src="https://img.youtube.com/vi/7rBIQl6EG08/hqdefault.jpg" width="480" alt="HaloWatch on the board — video review"></a><br><sub>▶ Video review on YouTube</sub></p>
+Les captures les genera el mateix codi gràfic del firmware amb dades de prova.
 
-| Watch face | Weather | Weather, page 2 | Gallery |
-| :---: | :---: | :---: | :---: |
-| ![](docs/screenshots/face.png) | ![](docs/screenshots/weather.png) | ![](docs/screenshots/weather_ny.png) | ![](docs/screenshots/gallery.png) |
-| **Gallery, end** | **Pages** | **Player** | **Volume** |
-| ![](docs/screenshots/gallery_end.png) | ![](docs/screenshots/pages.png) | ![](docs/screenshots/player.png) | ![](docs/screenshots/volume.png) |
-| **Settings** | **Display** | **Battery** | **Locked** |
-| ![](docs/screenshots/settings.png) | ![](docs/screenshots/display.png) | ![](docs/screenshots/battery.png) | ![](docs/screenshots/lock.png) |
-| **Always On** | | | |
-| ![](docs/screenshots/aod.png) | | | |
+## Instal·lació en cinc passos
 
-## What it does
+1. **Comprova la placa.** Cal la **1.75C**, ESP32-S3, 32 MiB de flaix i 8 MiB de PSRAM. L’instal·lador comprova el xip i la mida de la flaix. La referència exacta s’ha de llegir a la placa o a la caixa. No facis servir una 1.75 sense la C.
+2. Descomprimeix el paquet i obre **`Comenca-aqui.html`** per accedir als manuals. Per veure com funciona sense connectar res, obre `Prova-micaOS.html`. Per instal·lar, obre **`Installa-micaOS.html`** amb Chrome o Edge per a ordinador. Tots dos HTML funcionen sense connexió. Si només tens el repositori, [genera’ls amb aquestes instruccions](docs/desenvolupament.md).
+3. Connecta un cable USB-C de dades. Tanca els monitors sèrie. Prem **Fes una còpia** i tria el port de la Waveshare. Comprova que s’ha desat el fitxer de 32 MiB. Conserva’l amb el nom original en un lloc privat. Pot contenir àudios i credencials.
+4. Prem **Instal·la per USB**, selecciona el mateix port i espera el resultat de la verificació. L’opció de música és voluntària i substitueix la biblioteca d’exemple. Si el port no apareix, mantén premut BOOT mentre connectes l’USB amb la placa apagada. Deixa’l anar quan aparegui el port.
+5. Quan arrenqui, obre **Configura** i prem **Comprova la placa**. Envia l’hora o completa nom, idioma, esfera i Wi-Fi de 2,4 GHz. També pots configurar l’hora a mà des de la pantalla de benvinguda. A la primera arrencada espera que la gravadora acabi de preparar l’espai. Amb **Prova guiada de la 1.75C** pots verificar l’empremta activa i desar un informe dels components.
 
-- **Watch face**: digits and letters change with a rolling animation, like a mechanical counter. Tap the weather
-  chip to open the weather.
-- **Weather** for four cities, with page dots.
-- **Gallery** of cards, as on a Pixel Watch: cards shrink near the edge of the circle, the list flies on with
-  inertia and bounces back; at the end, an edge button.
-- **Transitions**: Fade between the face and the gallery, the Android 16 transition into screens, swipe back from
-  the left edge that follows the finger.
-- **Player** with real music (four 20-second public-domain excerpts), a wavy play button and a progress ring.
-- **Settings** includes brightness, a 24-hour battery chart and an **English / Castellano / Català** language selector. The watch remembers the selection and updates dates, time and labels immediately.
-- **Recorder** captures both microphones at 24 kHz and 16 bits. The watch shows both levels, plays saved clips and exports stereo WAV files over USB.
-- **OpenClaw** starts a live voice conversation over Wi-Fi. The screen displays connection progress, a reactive waveform, listening and speaking states, and a short transcript. See [setting up OpenClaw](docs/openclaw.md).
-- **Always On**: after 15 s without touches or motion the screen fades out and only the face's date and clock stay,
-  dimmed, on black. The board sleeps and wakes once a minute for a moment to change the digits (and shift them a few
-  pixels, so the AMOLED does not burn in). **Touch the screen, press BOOT or pick the watch up** — you are back where
-  you were, at full brightness, at once; the waking touch presses nothing. Upstream measured about **10 % in 8 hours**
-  on its test unit before the voice features were added.
-- **Buttons**: BOOT turns the screen fully off and puts the board to sleep (a touch, BOOT or picking it up wakes it —
-  picking up only after it has lain still, so turning it off in your hand does not wake it again); PWR locks the touch
-  screen (a lock icon appears at the top), a long press unlocks.
+L’actualització habitual per Wi-Fi utilitza `micaOS-0.9.0-rc1.mica`. Per a la primera instal·lació utilitza l’HTML per USB. [Guia del rellotge, còpies i recuperació](docs/guia.md).
 
-Wi-Fi is used for OpenClaw conversations. The clock starts from a demo date and time after a cold boot. Weather and health values are demo data, and Alarm is a gallery preview.
+## Tria l’assistent
 
-### Gestures
+| Vull… | Què he d’obrir |
+|---|---|
+| Provar la veu sense compte ni subscripció | `Pont/Inicia-el-pont.command` al Mac. Tria **Ordres de veu**. El paquet complet inclou el motor de dictat per a Apple Silicon i Whisper Base multilingüe. |
+| Parlar amb el meu agent OpenClaw | Al pont, **OpenClaw · agent amb veu local**. Vincula una identitat pròpia amb la passarel·la. Activa només les eines que vulguis donar a l’agent. |
+| Utilitzar OpenClaw Realtime Talk | Al pont, **OpenClaw · Realtime Talk**. Necessita una passarel·la amb un proveïdor de veu configurat. |
+| Conversar en local | Al pont, obre Ollama i selecciona un model instal·lat. També hi ha Apple Intelligence en sistemes i idiomes compatibles. |
+| Fer servir el telèfon fora de casa | Instal·la **Mica Pocket**, vincula’l per Bluetooth i autoritza el dictat del canell. El paquet conté l’APK d’Android i l’aplicació de macOS. El projecte d’iPhone necessita Xcode i la teva signatura. |
 
-| Where | Gesture | What happens |
-| --- | --- | --- |
-| Watch face | swipe up | gallery |
-| Watch face | tap the weather chip | weather (swipe up from the bottom edge to go back) |
-| Gallery | swipe down from the top edge | watch face |
-| Any screen | swipe right from the left edge | back |
-| Any screen | swipe up from the bottom edge | watch face |
-| Always On or dark screen | touch, BOOT or pick the watch up | back where you were, at once |
+El pont també admet OpenAI, Anthropic, OpenRouter i servidors compatibles. Els proveïdors externs poden cobrar per l’ús. L’ESP32 no executa el model de conversa. El rellotge, els gestos, les reaccions del personatge, les notes, els avisos locals, els rellotges, la música i el joc funcionen sense compte.
 
-## The board
+**[Configura el pont i OpenClaw](docs/openclaw.md)** · **[Enllaça Mica Pocket](docs/pocket.md)** · **[Dades i privacitat](docs/privacitat.md)**
 
-<p align="center"><img src="docs/board.webp" width="460" alt="Waveshare ESP32-S3-Touch-AMOLED-1.75C"><br><sub>Image: Waveshare</sub></p>
+## Un primer minut amb la Mica
 
-**[Waveshare ESP32-S3-Touch-AMOLED-1.75C](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm)** is a small
-round development board in an aluminum case: a 1.75-inch AMOLED touch screen, sound, a motion sensor and a battery
-connector. Documentation — [docs.waveshare.com](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C), examples
-and schematics — [GitHub](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C).
+- Llisca de costat per canviar d’esfera. Toca o acarona la Mica. Toca la data per veure el dia i llisca cap amunt per obrir **Apps**.
+- A **Assistent**, tria **Prem per parlar** o **Conversa en directe**. Amb el pont d’ordres de veu, prova «Posa un temporitzador de cinc minuts». Confirma al rellotge.
+- Prem PWR dos cops per entrar a la gravadora. Prem de nou per iniciar una nota. Toca la pantalla per marcar el moment i prem PWR per aturar. Les marques es poden exportar amb l’àudio.
+- Un toc a PWR bloqueja la pantalla. Mantén premut PWR per obrir-la. A **Ajustos → PIN de pantalla** pots protegir-la amb sis xifres. El PIN no xifra la flaix.
+- A **Panell web**, escaneja el primer QR per entrar a la xarxa temporal. Toca l’esfera per veure l’adreça i el PIN. Descarrega les notes o instal·la un paquet signat.
 
-| Part | What it is | In HaloWatch |
-| --- | --- | --- |
-| Processor | ESP32-S3R8: two Xtensa LX7 cores up to 240 MHz, 512 KB SRAM, 8 MB PSRAM | both cores draw every frame |
-| Flash | 32 MB | firmware, music and a dedicated recording partition |
-| Radio | Wi-Fi 2.4 GHz (802.11 b/g/n), Bluetooth 5 LE, onboard antenna | Wi-Fi for OpenClaw |
-| Screen | 1.75" AMOLED, 466 × 466, 16.7M colors, 700 cd/m², CO5300 driver over QSPI, TE signal | own driver |
-| Touch | capacitive, CST9217 (I2C) | own driver |
-| Motion sensor | QMI8658, 6 axes: accelerometer and gyroscope | wakes the watch when you pick it up (its wake-on-motion pin, INT1, goes to GPIO21) |
-| Power | AXP2101 power chip, connector for a 3.7 V Li-ion battery (MX1.25), charging over USB | battery screen, PWR button |
-| Sound | ES8311 codec with a speaker and ES7210 with two microphone channels | player, WAV recorder and OpenClaw |
-| Buttons | PWR and BOOT, both programmable | lock; screen off and sleep |
-| USB | Type-C, the ESP32-S3's own USB: flashing and a serial port | flashing, USB commands |
-| Case | one-piece CNC aluminum, anodized, lanyard holes | — |
+| Halo | Analògica | Matriu | Òrbita |
+|:---:|:---:|:---:|:---:|
+| ![Halo](docs/previews/halo.png) | ![Analògica](docs/previews/analog.png) | ![Matriu](docs/previews/matrix.png) | ![Òrbita](docs/previews/orbit-match.png) |
 
-**About the RTC.** The introduction of Waveshare's documentation mentions an RTC, but the board has **no separate
-real-time clock chip**. There is none on the [schematic](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C/blob/main/hardware/schematic/ESP32-S3-Touch-AMOLED-1.75C-schematic.pdf), and an I2C scan of the board finds only `0x18`
-ES8311, `0x34` AXP2101, `0x40` ES7210, `0x5A` CST9217 and `0x6B` QMI8658 (plus an unidentified `0x7E`, an address
-reserved by the I2C standard) — no RTC address such as `0x51` or `0x68`. The time is kept by the ESP32-S3 itself, with
-its built-in RTC timer, only while the board has power; after power-off it is lost. There is no microSD slot either.
+## Projecte obert
 
-## How it works
+- [Funcions i abast respecte a Nuv1](docs/funcions.md)
+- [Compilació, proves i estructura](docs/desenvolupament.md)
+- [Validació de placa i criteris de sortida](docs/release-checks.md)
+- [Crèdits i dependències](docs/credits.md)
 
-- **Only what changed is drawn.** Every element knows where it was and where it is now; only those parts of the
-  screen are redrawn and sent. A new minute on the face is 1–2 % of the screen, 1–4 ms.
-- **Own display driver.** The screen is drawn in bands of 16 rows. While one band goes out over QSPI by DMA, the next
-  one is already being drawn.
-- **Both cores draw each band**, left and right halves, with a moving border so they finish together.
-- **No tearing.** The display reports each refresh with its TE signal; a light frame is sent ahead of the refresh,
-  a heavy one right behind it.
-- **Own touch driver.** The touch chip raises a pin on every report; a task reads it and keeps the finger's speed,
-  so lists fly on and transitions decide whether to finish.
-- **Steady motion.** The animation clock is the moment the screen will show the frame (taken from the TE signal,
-  like Android's Choreographer), so every frame moves by the same step; and a moving screen does not switch between
-  "ahead of the refresh" and "behind it" mid-way — that used to show a frame twice or drop one.
-- **The finger, resampled.** The touch chip reports ~100 times a second, out of step with the 60 Hz screen. The
-  finger is taken at a fixed moment before each frame is shown, between two reports, as Android does: content under
-  the finger moves by even steps (on a real drag: uneven by 0.56 px instead of 3.2 px).
-- **Light sleep.** Memory and program stay, so waking takes ~20–35 ms to a picture — no boot. The AMOLED keeps the
-  Always On picture by itself while the processor sleeps. Time in sleep is counted by the fast RC oscillator / 256:
-  the default slow one ran 0.5 % fast (half a minute per hour asleep), this one 0.03–0.06 %.
-- **Springs, as in Wear OS.** Stiffness, damping, durations and how cards shrink at the edge come from the open
-  source code of Compose for Wear OS. A spring is solved exactly, so a bounce looks the same at any frame rate.
+El codi propi es distribueix amb [llicència MIT](LICENSE). Els components de tercers conserven les seves llicències. Projecte independent de Nuv1, Waveshare, Espressif, Google i OpenClaw.
 
-| What | Frame time | Missed frames |
-| --- | --- | --- |
-| Idle | no frames | — |
-| New minute on the face | 1–4 ms | 0 |
-| Paging | median 3.3 ms | 0 |
-| Scrolling the card list | median 9–11 ms | 0 |
-| Player, while music plays | median 5.7 ms | 0 |
-| Always On | one frame a minute, the rest asleep | — |
-
-The frame budget is 16.7 ms.
-
-## Install
-
-### Install over USB in Chrome
-
-Download the `HaloWatch-Chrome-installer` artifact from a successful [Firmware and Chrome installer build](../../actions/workflows/firmware.yml). Unzip it, serve that directory with `python3 -m http.server 8760 --bind 127.0.0.1`, and open `http://localhost:8760` in desktop Chrome. To build the same web installer locally, run `tools/build_installer.sh` after installing the ESP32 core below, Node.js 22, Python 3 and FFmpeg. The site goes in `build/installer`.
-
-Connect the **32 MB Waveshare ESP32-S3-Touch-AMOLED-1.75C** with a USB data cable and click **Connecta per USB**. The browser verifies the chip, flash size, package hashes and each segment written. Updates preserve HaloWatch settings and recordings. Select the music checkbox to install the four bundled tracks, replacing any existing music library. If the port fails to appear, follow the [Waveshare BOOT instructions](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C/FAQ).
-
-The original unmodified firmware is available from the [upstream releases](https://github.com/PopaSpinka/HaloWatch/releases). The upstream full image overlaps the new recording area. Export any WAVs before switching back.
-
-See the [hardware checks](docs/release-checks.md) for what needs to pass on a physical 1.75C before a production release.
-
-### From source
-
-You need [arduino-cli](https://arduino.github.io/arduino-cli/latest/installation/) (macOS: `brew install arduino-cli`)
-and the ESP32 core **3.3.11**:
-
-```bash
-arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
-arduino-cli core update-index
-arduino-cli core install esp32:esp32@3.3.11
-```
-
-Build and upload (replace the port with yours):
-
-```bash
-arduino-cli compile --upload -p /dev/cu.usbmodem101 --libraries libraries --fqbn "esp32:esp32:esp32s3:FlashSize=32M,PSRAM=opi,FlashMode=qio,PartitionScheme=app5M_fat24M_32MB,USBMode=hwcdc,CDCOnBoot=cdc" HaloWatch
-```
-
-Music for the player is written once, into the 7 MiB music partition (needs `ffmpeg` and `esptool`):
-
-```bash
-python3 tools/halo_music.py HaloWatch --flash --port /dev/cu.usbmodem101
-```
-
-Your own music works the same way: put a file into `HaloWatch/assets/music/` (any format ffmpeg reads) and add a
-line to `HaloWatch/assets/music.conf`. Rebuild any older music image larger than 7 MiB before writing it to this layout.
-
-Fonts, icons and images are already built into `HaloWatch/src/halo_assets.*`. To change them, edit
-`HaloWatch/assets/halo.conf` and run `python3 tools/halo_assets.py HaloWatch` (needs `pip install numpy pillow`; the
-fonts are downloaded from their original repositories on first run).
-
-### Voice recordings
-
-Open **Gallery → Recorder**, then tap the centre button to record or stop. Use the side buttons to play or delete the selected clip. The dedicated flash partition holds about 2 minutes and 50 seconds of stereo audio in total. Recording continues while the display is off, and a red dot stays visible on other screens when the display is on. If storage is unavailable, the recorder can prepare its own partition after you confirm clearing that area. To export a WAV, connect the USB cable and close any serial monitor.
-
-```bash
-python3 -m pip install pyserial
-python3 tools/halo_recordings.py --port /dev/cu.usbmodem101
-python3 tools/halo_recordings.py --port /dev/cu.usbmodem101 7
-```
-
-### USB commands
-
-The firmware listens on the USB serial port (115200). A few commands: `face`, `face off`, `open 0`…`7`, `back`,
-`tap X Y`, `swipe up|down|left|right [edge]`, `pwr`, `pwr long`, `boot`, `batdemo`, `log`, `sys`; Always On:
-`sleep`, `wake`, `aod on|off`, `idle N` (seconds, 0 — never).
-
-On USB power the watch does not really sleep (the USB port would go quiet and the board could not be flashed): it
-dims and wakes the same way, the processor just keeps running. On battery it really sleeps. `usb on` makes it sleep on
-USB too — then wake it by hand before flashing.
-
-## Project layout
-
-| Folder | What's inside |
-| --- | --- |
-| `HaloWatch/` | The firmware: `HaloWatch.ino` (gallery, pages), `face.h`, `weather.h`, `player.h`, `music.h`, `settings.h`, `display.h`, `battery.h`, `power.h` (Always On and sleep); `assets/` — fonts, icons and music sources |
-| `libraries/Halo/` | The Halo library: display and touch drivers, frame engine, drawing, springs, lists, screen transitions, audio, sleep and wake-up |
-| `tools/` | Asset and music tools, USB recording export, installer build and the OpenClaw Realtime Talk bridge |
-| `installer/` | Chrome USB installer source |
-
-## Versions
-
-| Version | What's new |
-| --- | --- |
-| [1.1](../../releases/tag/v1.1) | Always On and sleep (wake by touch, BOOT or picking the watch up), steadier motion, smoother dragging, BOOT puts the board to sleep |
-| [1.0](../../releases/tag/v1.0) | First release |
-
-## Credits
-
-**The interface is modeled on Wear OS, using only open sources.** The code is written from scratch. No firmware or
-app was decompiled or reverse-engineered, and no code was taken from GPL projects. The motion numbers and ideas
-come from:
-
-| Source | License | What we used |
-| --- | --- | --- |
-| [androidx](https://github.com/androidx/androidx) — Compose for Wear OS | Apache 2.0 | spring stiffness and damping, durations and easing curves, how cards shrink at the edge, swipe back, indicators |
-| [Horologist](https://github.com/google/horologist) | Apache 2.0 | player: sizes, the wavy button, the progress ring, icon animation timing |
-| [wear-os-samples](https://github.com/android/wear-os-samples) | Apache 2.0 | how a screen is put together from components |
-| [PebbleOS](https://github.com/coredevices/PebbleOS) | Apache 2.0 | screen transition techniques on a microcontroller |
-| [Material Design 3](https://m3.material.io) and Wear OS design guidelines | public guidelines | overall style: colors, corner radii, sizes |
-
-Third-party parts included in this repository:
-
-| What | Author | License |
-| --- | --- | --- |
-| Google Sans Flex font (glyphs rendered into `HaloWatch/src/halo_assets.cpp`) | Google | [SIL OFL 1.1](https://openfontlicense.org) |
-| Font Awesome Free icons (rendered into `HaloWatch/src/halo_assets.cpp`) | Fonticons, Inc. | icons [CC BY 4.0](https://fontawesome.com/license/free) |
-| ES8311 codec register sequence (`libraries/Halo/src/halo_audio.cpp`) | based on Espressif's es8311 driver | Apache 2.0 |
-| ES7210 sample clock and microphone configuration (`HaloWatch/src/watch_audio.cpp`) | based on [Espressif's ES7210 driver](https://github.com/espressif/esp-adf/blob/master/components/esp_codec_dev/device/es7210/es7210.c) and the [Waveshare schematic](https://files.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-1.75C/ESP32-S3-Touch-AMOLED-1.75C-schematic.pdf) | Apache 2.0 for the Espressif driver |
-| Board pins and display start-up sequence | based on [Waveshare examples](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C) | Apache 2.0 |
-| Board picture (`docs/board.webp`) | Waveshare, from the [product page](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm) | shown only to identify the board |
-
-Music — 20-second excerpts of [Musopen](https://musopen.org) recordings from Wikimedia Commons:
-
-| Piece | Performer | License |
-| --- | --- | --- |
-| [Erik Satie — Gymnopédie No. 1](https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg) | Robin Alciatore | public domain |
-| [J. S. Bach — Goldberg Variations, Aria](https://commons.wikimedia.org/wiki/File:Bach,_Goldberg_Variations,_Aria_(Musopen_version).ogg) | Shelley Katz | CC0 1.0 |
-| [L. van Beethoven — Sonata No. 8 "Pathétique", II. Adagio cantabile](https://commons.wikimedia.org/wiki/File:Beethoven,_Sonata_No._8_in_C_Minor_Pathetique,_Op._13_-_II._Adagio_cantabile.ogg) | Paul Pitman | CC0 1.0 |
-| [F. Chopin — Nocturne Op. 15 No. 1](https://commons.wikimedia.org/wiki/File:Chopin_-_Nocturne_Op._15_no._1_in_F_major.ogg) | Luke Faulkner | CC0 1.0 |
-
-## License
-
-The code of this repository is under the **MIT** license ([LICENSE](LICENSE)): you may use it for anything,
-including commercial projects. The third-party parts above keep their own licenses.
-
-This is an independent project. It is not affiliated with or endorsed by Google, Espressif or Waveshare. Wear OS,
-Pixel Watch, Android and Material Design are trademarks of Google LLC; ESP32 is a trademark of Espressif Systems; Waveshare is a trademark of Waveshare Electronics;
-the names are used only to describe what the interface looks like and what it runs on.
+**Si mantens la distribució**, protegeix `private-mica/` amb una còpia xifrada fora del repositori. Hi ha les identitats locals de signatura d’Android i de les actualitzacions. No les incloguis en cap paquet públic.

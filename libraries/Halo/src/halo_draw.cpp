@@ -624,18 +624,20 @@ void HALO_HOT halo_mask(const HaloMask &m, float x, float y, uint32_t rgb, float
 
 // ---------- Текст ----------
 static uint32_t utf8_next(const char *&s) {
-  const uint8_t c = *s++;
+  // Captions, events and notifications can contain invalid or truncated UTF-8.
+  const uint8_t c = *s;
+  if (!c) return 0;
+  ++s;
   if (c < 0x80) return c;
-  if ((c >> 5) == 6) return ((c & 31) << 6) | (*s++ & 63);
-  if ((c >> 4) == 14) {
-    uint32_t v = (c & 15) << 12;
-    v |= (*s++ & 63) << 6;
-    return v | (*s++ & 63);
+  if (c < 0xc2 || c > 0xf4) return '?';
+  int extra = c < 0xe0 ? 1 : c < 0xf0 ? 2 : 3;
+  uint32_t v = c & (0x7f >> (extra + 1));
+  for (int i=0;i<extra;i++) {
+    if ((uint8_t(*s) & 0xc0) != 0x80) return '?';
+    v = (v << 6) | (*s++ & 63);
   }
-  uint32_t v = (c & 7) << 18;
-  v |= (*s++ & 63) << 12;
-  v |= (*s++ & 63) << 6;
-  return v | (*s++ & 63);
+  if ((extra==2 && v<0x800) || (extra==3 && v<0x10000) || (v>=0xd800 && v<=0xdfff) || v>0x10ffff) return '?';
+  return v;
 }
 
 static const HaloMask *glyph(const HaloFont &f, uint32_t cp) {

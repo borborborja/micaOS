@@ -96,13 +96,7 @@ static void dp_set(int v) {
 
 // Every frame, whatever is on screen: the catch-up, the brightness and the lock (BOOT — power.h)
 static void display_tick(float dt) {
-  // PWR: a click locks, a long press unlocks (a long press doesn't also click: the chip reports one or the other)
-  const uint8_t pwr = halo_pwr_event();
-  if (pwr & HALO_PWR_LONG) {
-    if (dp_locked) dp_lock_set(false);
-  } else if (pwr & HALO_PWR_CLICK) {
-    if (!dp_locked) dp_lock_set(true);
-  }
+  // Button arbitration runs in power_tick before display animations.
   if (halo_finger_blocked() && dp_locked) dp_shake_at = halo_ms() | 1;
   halo_spring_run(dp_power, K_DP_POWER, dt);
   halo_spring_run(dp_lock, K_DP_LOCK, dt);
@@ -144,7 +138,7 @@ static void display_update(float dt) {
 static void display_layout(const HaloView &v) {
   const char *title = tr(UI_DISPLAY), *label = tr(UI_BRIGHTNESS);
   const char *hint = tr({"Press BOOT to turn the screen off", "Pulsa BOOT para apagar la pantalla",
-                         "Prem BOOT per apagar la pantalla"});
+                         "Prem BOOT per apagar la pantalla", "Premi BOOT per spegnere lo schermo"});
   text_mid(dp_head, t_title, title, halo_text_mid(t_title, title), CX, DP_HEAD_Y, 1, TEXT, 1, &halo_black);
   text_mid(dp_label, t20, label, halo_text_mid(t20, label), CX, DP_LABEL_Y, 1, DIM, 1, &halo_black);
   text_mid(dp_hint, t20, hint, halo_text_mid(t20, hint), CX, DP_HINT_Y, 1, DIM, 1, &halo_black);

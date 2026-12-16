@@ -1,15 +1,19 @@
 """Package the built firmware as sparse, checksummed flash segments for Web Serial."""
 
 import argparse
+import re
+import base64
 import hashlib
 import json
 from pathlib import Path
 import shutil
 import struct
-import subprocess
 
 
 from halo_music import music_partition
+import sign_ota
+import flash
+import os
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build" / "firmware"
@@ -59,25 +63,81 @@ def package(version, channel):
             raise ValueError(f"{source.name} does not fit its flash region")
         parts.append({"path": name, "offset": offset, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()})
 
+    if (partitions.get("app1") != (0x490000, 0x480000) or partitions.get("otadata") != (0xE000, 0x2000)
+            or partitions.get("coredump") != (0x1FF0000, 0x10000)):
+        raise ValueError("Invalid OTA layout")
+    if version != firmware_version() or not re.fullmatch(r"[a-zA-Z0-9._-]{1,42}",version):
+        raise ValueError("Package version must match firmware")
+    if channel == "stable" and ("-" in version or not os.environ.get("MICA_OTA_KEY")):
+        raise ValueError("Stable requires a final version and an explicit production OTA signing identity.")
     SITE.mkdir(parents=True, exist_ok=True)
+    (SITE / "openclaw.html").unlink(missing_ok=True)
     for name, source, _, _ in files:
         shutil.copyfile(source, SITE / name)
     for name in ("index.html", "style.css"):
         shutil.copyfile(ROOT / "installer" / name, SITE / name)
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    docs_url = f"https://github.com/borborborja/HaloWatch/blob/{revision}/docs/openclaw.md"
-    guide = (ROOT / "installer" / "openclaw.html").read_text(encoding="utf-8")
-    (SITE / "openclaw.html").write_text(guide.replace("SOURCE_OPENCLAW_DOCS", docs_url), encoding="utf-8")
-    shutil.copyfile(ROOT / "docs" / "screenshots" / "face.png", SITE / "face.png")
+    for name in ("mica", "voice", "recording", "today"):
+        shutil.copyfile(ROOT / "docs" / "previews" / f"{name}.png", SITE / f"{name}.png")
+    (SITE / "face.png").unlink(missing_ok=True)
     shutil.copyfile(ROOT / "LICENSE", SITE / "LICENSE")
-    manifest = {"name": "HaloWatch", "model": "ESP32-S3-Touch-AMOLED-1.75C", "version": version,
-                "channel": channel, "parts": parts}
-    (SITE / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    third = []
+    for pkg in ("esptool-js", "hash-wasm", "pako", "atob-lite"):
+        licenses = next((ROOT / "installer" / "node_modules" / pkg).glob("LICENSE*"))
+        third.append(f"{pkg}\n\n" + licenses.read_text(encoding="utf-8"))
+    (SITE / "THIRD-PARTY.txt").write_text("\n\n".join(third),encoding="utf-8")
+    public=sign_ota.OUT/"ota-public.pem"
+    shutil.copyfile(public,SITE/"ota-public.pem")
+    manifest = {"name":"micaOS","model":"ESP32-S3-Touch-AMOLED-1.75C", "version": version,
+                "channel": channel, "parts": parts,
+                "update":{"revision":sign_ota.revision(version),"algorithm":"ECDSA-P256-SHA256",
+                          "key":hashlib.sha256(sign_ota.key_der(sign_ota.private_path())).hexdigest()}}
+    (SITE / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n",encoding="utf-8")
+    # Same binary for the Web Serial installer, esptool and the staging slot.
+    image = (SITE / "firmware.bin").read_bytes()
+    if image[0] != 0xE9 or struct.unpack_from("<H",image,12)[0] != 9:
+        raise ValueError("Not an ESP32-S3 application")
+    flash.segments(SITE, True)
+    blob=sign_ota.package(image,version)
+    sign_ota.verify(blob,public,sign_ota.revision(version))
+    (ROOT / "build" / f"micaOS-{version}.mica").write_bytes(blob)
+    embed(manifest)
+
+
+def firmware_version():
+    config = (ROOT / "HaloWatch" / "src" / "model.h").read_text()
+    return re.search(r'char version\[\] = "([^"]+)"', config)[1]
+
+
+def embed(manifest):
+    """Emit a single network-independent installer that runs from file://."""
+    def encode(name):
+        return base64.b64encode((SITE / name).read_bytes()).decode("ascii")
+
+    data = {"manifest": manifest, "files": {part["path"]: encode(part["path"]) for part in manifest["parts"]}}
+    html = (SITE / "index.html").read_text(encoding="utf-8")
+    html = html.replace("connect-src 'self'", "connect-src 'none'")
+    html = html.replace('<link rel="stylesheet" href="./style.css">',
+                        "<style>" + (SITE / "style.css").read_text(encoding="utf-8") + "</style>")
+    html = re.sub(r'src="\./(\w+\.png)"', lambda m: 'src="data:image/png;base64,' + encode(m[1]) + '"', html)
+    html = html.replace('id="payload">{}</script>', 'id="payload">' + json.dumps(data, separators=(",",":")) + "</script>")
+    js = (SITE / "app.js").read_text(encoding="utf-8")
+    if "</script" in js.lower():
+        raise ValueError("Unsafe JavaScript for inline use")
+    html = html.replace('<script type="module" src="./app.js"></script>', "<script>" + js + "</script>")
+    if 'src="./' in html or 'href="./' in html or "id=\"payload\">{}" in html:
+        raise ValueError("Installer is missing embedded assets")
+    notices = "\n".join((SITE / name).read_text(encoding="utf-8") for name in ("LICENSE", "THIRD-PARTY.txt"))
+    html = html.replace("</body>", "<!--\n" + notices.replace("--","–") + "\n-->\n</body>")
+    target = ROOT / "build" / "Installa-micaOS.html"
+    target.write_text(html,encoding="utf-8")
+    print(f"{target.name} ({target.stat().st_size:,} bytes) · {manifest['version']}")
+    print(f"OTA · {manifest['parts'][3]['sha256']}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("version")
+    parser.add_argument("version", nargs="?", default=firmware_version())
+    parser.add_argument("--version", action="version", version=firmware_version())
     parser.add_argument("--channel", choices=("candidate", "stable"), default="candidate")
     options = parser.parse_args()
     package(options.version, options.channel)

@@ -3,52 +3,211 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Instal·la HaloWatch per USB a la teva Waveshare ESP32-S3-Touch-AMOLED-1.75C.">
-  <meta name="color-scheme" content="dark">
-  <title>Instal·lador de HaloWatch</title>
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>micaOS · Instal·lador USB</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.js"></script>
 </head>
 <body>
-  <header class="top">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"></span> HaloWatch</div>
-    <a href="https://github.com/borborborja/HaloWatch">Codi a GitHub <span aria-hidden="true">↗</span></a>
+  <header>
+    <a class="brand" href="#install-panel" aria-label="micaOS · Inici">
+      <svg viewBox="0 0 46 42" width="46" height="42" fill="currentColor" aria-hidden="true">
+        <path d="M19 11V8h-7V4h9v4h3V4h6V2h5v5h-6v2h-4v2h11v3h5v5h3v11h-3v5h-5v3H10v-3H5v-5H2V19h3v-5h5v-3z"/>
+        <path d="M10 15h26v3h4v11h-4v4H10v-4H6V18h4z" fill="#f6f7f2"/>
+        <path d="M13 20h4v6h-4zm16 0h4v6h-4zm-9 5h2v2h-2zm2 2h3v2h-3zm3-2h2v2h-2z"/>
+      </svg>
+      <span>mica<span>OS</span></span>
+    </a>
+    <nav aria-label="Passos">
+      <a href="#install-panel" aria-current="page">Instal·la</a>
+      <a href="#config">Configura</a>
+      <a href="#help">Ajuda</a>
+    </nav>
+    <span class="local"><i></i> Local · USB</span>
   </header>
   <main>
-    <section class="hero" aria-labelledby="page-title">
-      <div class="hero-copy">
-        <p class="hardware">Waveshare ESP32-S3-Touch-AMOLED-1.75C</p>
-        <h1 id="page-title">Instal·la<br>HaloWatch</h1>
-        <p class="description">Connecta el rellotge amb un cable USB de dades i instal·la el firmware des de Chrome a l’ordinador.</p>
-        <div class="install-panel">
-          <label class="music-option"><input id="music" type="checkbox"> Carrega les quatre peces de música de mostra</label>
-          <p class="help" id="music-help">Marca-ho en una primera instal·lació si vols la música inclosa. Aquesta opció substitueix la biblioteca musical existent.</p>
-          <button type="button" id="install" disabled aria-describedby="status music-help">Connecta per USB</button>
-          <p id="status" class="status" role="status">Carregant el paquet de firmware…</p>
-          <progress id="progress" max="100" aria-label="Progrés de la instal·lació" hidden></progress>
-          <p id="version" class="version" hidden></p>
-          <noscript>Activa JavaScript i torna a carregar la pàgina per fer servir la connexió USB.</noscript>
+    <section class="hero" id="install-panel" aria-labelledby="page-title">
+      <div class="copy">
+        <div class="eyebrow">01 &nbsp; / &nbsp; Waveshare ESP32-S3 Touch AMOLED 1.75C</div>
+        <h1 id="page-title">Instal·la <br>micaOS<span>.</span></h1>
+        <p class="lead">Un company de veu al canell. Connecta la placa amb un cable USB de dades i tria el port a Chrome o Edge per a ordinador.</p>
+        <p class="caution">Si canvies de sistema, fes primer una còpia i guarda-la en privat. Instal·la només a la placa 1.75C.</p>
+        <p class="sub" id="version">Comprovant el paquet…</p>
+        <div class="controls">
+          <button type="button" class="primary" id="install" disabled>Instal·la per USB <span aria-hidden="true">↗</span></button>
+          <button type="button" id="backup" disabled>Fes una còpia</button>
         </div>
+        <div class="progress"><progress id="progress" max="100" aria-label="Progrés" hidden></progress></div>
+        <p id="status" role="status">Comprovant la compatibilitat…</p>
+        <a class="next" id="next" href="#config" hidden>Continua amb la configuració →</a>
+        <details id="extras">
+          <summary>Opcions i dades que es conserven</summary>
+          <p>La instal·lació substitueix el sistema. Amb el mapa de micaOS es conserven els ajustos i les notes. Si vens d’un altre firmware, fes una còpia abans d’instal·lar.</p>
+          <label class="check"><input id="music" type="checkbox" disabled>Substitueix la biblioteca musical per quatre peces de mostra</label>
+          <p>La còpia completa de 32 MiB pot contenir contrasenyes i enregistraments. Desa-la en un lloc privat i conserva’n el nom.</p>
+          <div class="restore">
+            <label>Restaura una còpia del mateix dispositiu<input type="file" id="image" accept=".bin" disabled></label>
+            <p id="restoreInfo" class="small" aria-live="polite">Només s’admeten còpies completes amb l’empremta original al nom. La restauració substitueix tot el contingut de la placa.</p>
+            <label class="check"><input type="checkbox" id="overwrite" disabled>Confirmo que vull substituir el sistema, els ajustos i les notes actuals.</label>
+            <button type="button" id="restore" disabled>Restaura els 32 MiB</button>
+          </div>
+          <div class="restore">
+            <button type="button" id="showReset" aria-expanded="false" aria-controls="recoveryPanel" disabled>He oblidat el PIN de pantalla</button>
+            <div id="recoveryPanel" hidden>
+              <p>Només per recuperar una Mica amb aquesta versió instal·lada. Perdràs les notes, els avisos, les claus, els enllaços i els ajustos. Es conserven el sistema i la música. Les dades del telèfon i de l’ordinador no canvien.</p>
+              <p>Si necessites una còpia completa, fes-la abans i desa-la en privat. Restaurar-la també recupera el PIN.</p>
+              <label>Escriu <strong>ESBORRA-MICA</strong> per continuar<input id="resetWord" disabled autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="12"></label>
+              <label class="check"><input type="checkbox" id="removeData" disabled>Entenc que les dades locals s’esborraran definitivament.</label>
+              <button type="button" id="erase" disabled>Esborra les dades locals</button>
+              <p id="eraseInfo" class="small" role="status"></p>
+            </div>
+          </div>
+        </details>
+        <noscript>Activa JavaScript per utilitzar la connexió USB.</noscript>
       </div>
-      <figure aria-label="Esfera de HaloWatch" class="watch-preview">
-        <div class="orbit" aria-hidden="true"></div>
-        <div class="watch-case">
-          <img src="./face.png" width="466" height="466" alt="Esfera circular de HaloWatch amb l’hora, la data i la temperatura">
+      <figure class="preview">
+        <div class="unit">
+          <div class="case"><div class="glass">
+            <img id="face" src="./mica.png" width="466" height="466" alt="Esfera amb el personatge Mica">
+            <img src="./voice.png" alt="Assistent de veu amb OpenClaw" width="466" height="466" hidden>
+            <img src="./recording.png" alt="Gravadora amb marcador" width="466" height="466" hidden>
+            <img src="./today.png" alt="Resum del dia" width="466" height="466" hidden>
+          </div></div>
         </div>
+        <figcaption>
+          <div class="switch" aria-label="Pantalles del firmware">
+            <button type="button" aria-pressed="true">Esfera</button><button type="button" aria-pressed="false">Veu</button><button type="button" aria-pressed="false">Notes</button><button type="button" aria-pressed="false">Avui</button>
+          </div>
+          <span class="small">Vista simulada · 466 × 466</span>
+        </figcaption>
       </figure>
     </section>
-    <section class="support" aria-label="Ajuda amb la connexió i la configuració">
-      <div>
-        <h2>Chrome no detecta el rellotge?</h2>
-        <p>Apaga completament el rellotge. Mantén premut <strong>BOOT</strong> mentre reconnectes l’USB i deixa anar el botó quan aparegui el port. Tanca abans qualsevol monitor sèrie.</p>
-        <a href="https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C/FAQ">Consulta la guia de Waveshare <span aria-hidden="true">↗</span></a>
+    <section id="config" class="panel" hidden aria-labelledby="config-title">
+      <div class="left">
+        <div class="eyebrow">02 &nbsp; / &nbsp; Després d’instal·lar</div>
+        <h2 id="config-title">Fes-la teva<span>.</span></h2>
+        <p class="lead">Espera que aparegui l’esfera. Deixa la placa desbloquejada, tanca el Bluetooth i el panell web i torna a seleccionar el port USB.</p>
+        <p>Pots enviar només l’hora de l’ordinador o personalitzar també la resta. El navegador no desa les claus ni les envia a Internet.</p>
+        <button type="button" id="check" disabled>Comprova la placa</button>
+        <p id="device" class="status" role="status"></p>
+        <details id="acceptance">
+          <summary>Prova guiada de la 1.75C</summary>
+          <p>Identifica el firmware i comprova els components sense escriure res. Mantén la pantalla activa, toca l’esfera i mou la placa mentre es prenen les mostres.</p>
+          <div class="sampling">
+            <label>Durada
+              <select id="duration" disabled>
+                <option value="20">20 segons</option>
+                <option value="60" selected>1 minut</option>
+              </select>
+            </label>
+            <button type="button" class="primary" id="qualify" disabled>Inicia la prova</button>
+            <button type="button" id="stopTest" hidden>Atura</button>
+          </div>
+          <div id="observing" hidden>
+            <progress id="testProgress" max="60" value="0" aria-label="Temps de prova"></progress>
+            <p class="small" id="liveCounts"></p>
+          </div>
+          <p id="testStatus" class="status" role="status" aria-live="polite"></p>
+          <div id="testResult" hidden>
+            <ul id="testIssues"></ul>
+            <fieldset id="observations">
+              <legend>Comprova-ho a la placa</legend>
+              <p>Ja pots desconnectar l’USB. Marca només les proves que hagis fet i que hagin funcionat.</p>
+              <label class="check"><input type="checkbox" name="screen">Veig l’esfera completa i puc obrir Apps amb el dit.</label>
+              <label class="check"><input type="checkbox" name="move">En aixecar la placa en repòs es desperta.</label>
+              <label class="check"><input type="checkbox" name="sound">He gravat una nota amb una marca i la sento bé.</label>
+              <label class="check"><input type="checkbox" name="buttons">PWR bloqueja, PWR llarg desbloqueja i BOOT dos cops obre la drecera.</label>
+              <label class="check"><input type="checkbox" name="charge">Funciona amb bateria sense el cable.</label>
+            </fieldset>
+            <button type="button" id="exportTest">Desa l’informe JSON</button>
+            <p class="small">Només inclou dades tècniques i aquestes comprovacions. No conté claus, identificadors de la placa ni àudios.</p>
+          </div>
+        </details>
+        <dl id="diagnostics" hidden></dl>
       </div>
-      <div>
-        <h2>Després d’instal·lar</h2>
-        <p>Fes lliscar el dit cap amunt des de l’esfera per obrir la galeria. A <strong>Ajustos → Idioma</strong> pots triar l’anglès, el castellà o el català.</p>
-        <a href="./openclaw.html">Configura OpenClaw <span aria-hidden="true">↗</span></a>
+      <div class="sheet">
+        <form id="personal" autocomplete="off">
+          <div class="grid">
+            <label>Nom<input id="name" value="Mica" required maxlength="24" autocomplete="off"></label>
+            <label>Idioma<select id="lang"><option value="2">Català</option><option value="1">Castellano</option><option value="0">English</option><option value="3">Italiano</option></select></label>
+            <label>Fus horari<select id="zone"><option>Barcelona</option><option>UTC</option><option>Londres</option><option>Nova York</option><option>Los Angeles</option><option>Tòquio</option><option>Sydney</option><option>Chicago</option></select></label>
+            <label>Esfera<select id="dial"><option>Mica</option><option>Halo</option><option>Analògica</option><option>Matrix</option></select></label>
+            <label>Color<select id="color"><option>Menta</option><option>Préssec</option><option>Cel</option><option>Corall</option><option>Lila</option></select></label>
+            <label>Personatge<select id="pixel"><option>Halo</option><option selected>Píxel</option></select></label>
+            <label>Volum <output id="volumeLabel">55%</output><input id="volume" type="range" min="0" max="100" step="5" value="55"></label>
+          </div>
+          <details>
+            <summary>Wi-Fi i previsió del temps</summary>
+            <label>Xarxa de 2,4 GHz<input id="ssid" placeholder="En blanc per mantenir la xarxa" maxlength="32" autocomplete="off" spellcheck="false"></label>
+            <label>Contrasenya<input id="password" type="password" maxlength="64" autocomplete="new-password"></label>
+            <label class="check"><input type="checkbox" id="weather">Activa la previsió amb Open-Meteo</label>
+            <div id="coords" hidden>
+              <p>La placa consultarà <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> amb aquestes coordenades. Pots indicar les del centre del municipi.</p>
+              <label>Municipi<input id="city" maxlength="32"></label>
+              <div class="grid"><label>Latitud<input type="number" step="any" min="-90" max="90" id="lat"></label><label>Longitud<input type="number" step="any" min="-180" max="180" id="lon"></label></div>
+            </div>
+          </details>
+          <details>
+            <summary>OpenClaw i altres assistents</summary>
+            <p id="paired" role="status" hidden></p>
+            <p>Amb el pont de veu del paquet pots enllaçar directament la Mica o importar un JSON privat. Per utilitzar el mòbil com a pont, passa a Bluetooth.</p>
+            <label>Fitxer d’enllaç · JSON<input id="bridge" type="file" accept=".json,application/json"></label>
+            <button type="button" class="primary" id="pair" disabled>Enllaça el pont</button>
+            <p class="small">Aquesta acció conserva les preferències. També envia la xarxa Wi-Fi si omples els seus camps.</p>
+            <p class="small">El fitxer conté l’accés al pont. Tria només un fitxer teu. <a href="#help">Guia de connexió</a></p>
+          </details>
+          <div class="controls">
+            <button class="primary" id="save" type="submit" disabled>Desa a la Mica <span aria-hidden="true">↗</span></button>
+            <button id="time" type="button" disabled>Només l’hora</button>
+          </div>
+          <p id="saved" class="status" role="status">La configuració és opcional. També la pots canviar des del rellotge.</p>
+        </form>
+      </div>
+    </section>
+    <section id="help" class="panel" hidden aria-labelledby="help-title">
+      <div class="left">
+        <div class="eyebrow">03 &nbsp; / &nbsp; Guia ràpida</div>
+        <h2 id="help-title">Primers passos<span>.</span></h2>
+        <p class="lead">Toca la Mica per interactuar-hi i el botó de veu per parlar. Llisca cap amunt des de l’esfera per obrir les aplicacions.</p>
+        <a class="next" href="#install-panel">← Torna a l’instal·lador</a>
+      </div>
+      <div class="sheet guide">
+        <details open><summary>No apareix el port USB</summary>
+          <p>Fes servir un cable de dades i tanca els monitors sèrie. Amb la placa apagada, mantén premut BOOT mentre connectes l’USB. Deixa anar BOOT quan aparegui el port i torna a provar la instal·lació.</p>
+          <p>Si el firmware ja està escrit però l’esfera no apareix, apaga del tot i engega amb PWR. <a href="https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C/FAQ" target="_blank" rel="noopener noreferrer">Guia del fabricant ↗</a></p>
+        </details>
+        <details><summary>Com puc parlar amb OpenClaw?</summary>
+          <p>Obre la carpeta <code>Pont</code> i executa l’iniciador del teu sistema. Tria «OpenClaw · agent amb veu local» per fer servir el model de l’agent o «Realtime Talk» per enviar la veu al proveïdor configurat. Autoritza el pont i prem Continua per USB. A <a href="#config">Configura</a>, indica la Wi-Fi i prem Enllaça el pont.</p>
+          <p>Al rellotge, obre l’assistent i tria conversa en directe o prem per parlar. Pots silenciar, interrompre o penjar. Amb «Llegeix» podràs passar pàgines sense mantenir el micròfon obert. Consulta el manual del paquet per a la instal·lació del pont.</p>
+        </details>
+        <details><summary>Puc provar la veu sense configurar un compte?</summary>
+          <p>Al pont, tria «Ordres de veu». Al Mac amb xip Apple pots provar el dictat i la veu amb una frase de mostra. Quan ja estigui vinculat, digues «Recorda’m d’aquí a cinc minuts treure el pastís del forn». L’avís es programa quan toques Desa al rellotge.</p>
+          <p>Per mantenir una conversa local, obre Ollama, selecciona’l al pont i prem Cerca models instal·lats. Pots baixar Qwen si no en tens cap.</p>
+        </details>
+        <details><summary>Com enllaço el mòbil o el Mac?</summary>
+          <p>Instal·la Mica Pocket del paquet en un Android 13 o posterior o en un Mac amb macOS 14 o posterior. Per a iPhone cal compilar i signar el projecte amb Xcode. A la Mica obre Bluetooth, toca Connecta i vincula des de l’app amb el PIN. A Ajustos, activa l’enviament del dictat del canell si vols parlar amb l’assistent.</p>
+          <p>En mode Bluetooth el mòbil fa de pont i pots parlar mantenint premuda la Mica. Desactiva el Bluetooth del rellotge per tornar al Wi-Fi.</p>
+        </details>
+        <details><summary>On són les notes i les actualitzacions?</summary>
+          <p>Obre el panell web a la Mica, escaneja el QR i connecta’t a la xarxa privada. Obre <code>http://192.168.4.1</code> i entra amb el PIN de la pantalla. Descarrega els àudios en Ogg o WAV.</p>
+          <p>Per actualitzar, selecciona el fitxer signat <code>.mica</code> del paquet i compara l’empremta de la pantalla abans de confirmar. Si canvies de signant, cal una instal·lació per USB.</p>
+          <p>Petjada d’aquesta aplicació <code id="digest"></code></p>
+        </details>
+        <details><summary>Com puc protegir la pantalla?</summary>
+          <p>Ves a Ajustos → PIN de pantalla. Amb el PIN activat, la Mica es bloqueja en repòs i quan es reinicia. Mantén premut PWR i introdueix les sis xifres per entrar.</p>
+          <p>El PIN no xifra la memòria flaix ni les còpies USB. Si l’oblides, a les opcions de la pestanya Instal·la pots esborrar les dades locals i tornar a començar.</p>
+        </details>
+        <details><summary>Què verifica l’instal·lador?</summary>
+          <p>Comprova el xip ESP32-S3, els 32 MiB, el SHA-256 de cada fitxer i la coincidència de cada segment escrit. Només tu pots comprovar el model exacte, Waveshare 1.75C. No facis servir una altra placa amb el mateix xip.</p>
+          <p>Per recuperar la còpia, a Instal·la obre Opcions i dades que es conserven. Tria el fitxer original, verifica que és del mateix dispositiu i confirma la substitució. També pots utilitzar l’eina de terminal del paquet.</p>
+        </details>
       </div>
     </section>
   </main>
+  <footer><span>micaOS &nbsp; · &nbsp; Codi obert sobre HaloWatch</span><span>ESP32-S3 &nbsp; / &nbsp; 32 MiB &nbsp; / &nbsp; PSRAM 8 MiB</span></footer>
+  <script type="application/json" id="payload">{}</script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

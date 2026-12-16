@@ -1,0 +1,36 @@
+# Crèdits i llicències
+
+micaOS és una continuació oberta de [HaloWatch](https://github.com/PopaSpinka/HaloWatch) de PopaSpinka i del treball previ al [fork de borborborja](https://github.com/borborborja/HaloWatch). Conserva el motor Halo, els controladors, els gestos, recursos, pantalles i eines d’aquests projectes. El codi propi i HaloWatch es distribueixen amb la [llicència MIT](../LICENSE). Les marques pertanyen als seus titulars.
+
+## Recursos del rellotge
+
+Els dibuixos de la Mica i els seus estats es generen a partir de formes i píxels del programa. Les captures de la documentació provenen de les proves de micaOS. [Nuv1](https://nuv1.com/) ha servit de referència funcional. No se n’han incorporat el personatge, recursos, codi, serveis o comptes. Relacions i límits a [Funcions](funcions.md).
+
+- [Google Sans Flex](https://github.com/google/fonts/tree/main/ofl/googlesansflex), de Google. Glifs rasteritzats per al motor Halo. [SIL OFL 1.1](../licenses/GoogleSansFlex-OFL.txt).
+- [Font Awesome Free](https://fontawesome.com/license/free), de Fonticons, Inc. Icones convertides a màscares, redimensionades i acolorides. Icones [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) i tipografia [OFL](../licenses/FontAwesome.txt).
+- La seqüència de l’ES8311 es basa en el controlador d’Espressif. La configuració de rellotge i micròfons es basa en el [controlador ES7210 d’Espressif](https://github.com/espressif/esp-adf/blob/master/components/esp_codec_dev/device/es7210/es7210.c) i l’[esquema de la 1.75C](https://files.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-1.75C/ESP32-S3-Touch-AMOLED-1.75C-schematic.pdf). Els pins i la seqüència de pantalla provenen dels [exemples de Waveshare](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C). [Apache 2.0](../licenses/Apache-2.0.txt).
+- La fotografia `docs/board.webp` del repositori és de [Waveshare](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm) i s’hi conserva per identificar el model.
+
+HaloWatch reconeix les referències de [Compose for Wear OS](https://github.com/androidx/androidx) per a les corbes, el moviment, els indicadors i la navegació, [Horologist](https://github.com/google/horologist) per al reproductor i les animacions, [wear-os-samples](https://github.com/android/wear-os-samples) per a la composició i [PebbleOS](https://github.com/coredevices/PebbleOS) per a transicions en microcontroladors. Aquests projectes es publiquen sota Apache 2.0. Els colors i les proporcions també prenen referències de [Material Design 3](https://m3.material.io) i les guies públiques de Wear OS.
+
+## Biblioteca opcional
+
+Fragments de vint segons de gravacions de [Musopen](https://musopen.org) disponibles a Wikimedia Commons, retallats i convertits per a la reproducció local.
+
+| Obra | Intèrpret | Llicència de la gravació |
+|---|---|---|
+| [Erik Satie · Gymnopédie núm. 1](https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg) | Robin Alciatore | Domini públic |
+| [J. S. Bach · Variacions Goldberg, ària](https://commons.wikimedia.org/wiki/File:Bach,_Goldberg_Variations,_Aria_(Musopen_version).ogg) | Shelley Katz | CC0 1.0 |
+| [L. van Beethoven · Sonata núm. 8 «Patètica», II. Adagio cantabile](https://commons.wikimedia.org/wiki/File:Beethoven,_Sonata_No._8_in_C_Minor_Pathetique,_Op._13_-_II._Adagio_cantabile.ogg) | Paul Pitman | CC0 1.0 |
+| [F. Chopin · Nocturn op. 15 núm. 1](https://commons.wikimedia.org/wiki/File:Chopin_-_Nocturne_Op._15_no._1_in_F_major.ogg) | Luke Faulkner | CC0 1.0 |
+
+## Programari i serveis
+
+- [Arduino-ESP32 3.3.11](https://github.com/espressif/arduino-esp32/tree/3.3.11) i biblioteques del nucli, inclòs el codi [LGPL 2.1](../licenses/Arduino-ESP32-LGPL-2.1.md). [ESP-IDF](https://github.com/espressif/esp-idf), [Apache NimBLE](https://github.com/apache/mynewt-nimble), mbed TLS i altres components conserven les seves respectives llicències. El codi font i les [instruccions](desenvolupament.md) permeten reconstruir el firmware amb un nucli modificat i una clau pròpia, i instal·lar-lo per USB.
+- [Opus 1.6.1](https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz) de Xiph.Org i col·laboradors, [avís i llicència](../licenses/opus.txt). Còdec de les notes.
+- [esptool-js](https://github.com/espressif/esptool-js) i dependències de l’instal·lador i del simulador. El paquet inclou els avisos a `USB/THIRD-PARTY.txt`. El client Python instal·la [esptool](https://github.com/espressif/esptool) i [pySerial](../licenses/pyserial.txt) de manera independent.
+- [Whisper](https://github.com/openai/whisper) d’OpenAI, [MIT](../licenses/Whisper-MIT.txt). El paquet complet inclou el [model Base multilingüe en format GGML](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-base.bin). El motor [whisper.cpp 1.9.2](https://github.com/ggml-org/whisper.cpp/tree/v1.9.2) i les dependències de l’executable de macOS tenen els avisos a `Pont/THIRD-PARTY.txt`.
+- [Open-Meteo](https://open-meteo.com/) proporciona les previsions opcionals. Dades sota [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), amb selecció d’hores i conversió a la vista de la Mica. El servei gratuït està destinat a ús no comercial. Per a un producte comercial revisa [els termes del servei](https://open-meteo.com/en/terms) i contracta o allotja l’API que correspongui.
+- OpenClaw, Ollama, models de conversa, serveis de tercers i veus del sistema s’instal·len o es contracten separadament. [QEMU d’Espressif](https://github.com/espressif/qemu) és una eina de prova externa GPL. El pedaç per al model de 32 MiB es distribueix amb els termes de QEMU, separat del codi del rellotge.
+
+Inclou els avisos corresponents si redistribueixes el paquet o una compilació modificada. Abans d’una distribució pública, comprova els components exactes de la compilació, les seves llicències i els termes dels serveis activats.

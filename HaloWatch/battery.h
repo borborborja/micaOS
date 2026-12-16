@@ -24,8 +24,8 @@ struct BattHistory {
 };
 static BattHistory bh;
 static Preferences bh_prefs;
-static bool bh_demo, bh_known, bh_was_usb;
-static volatile bool bh_cmd_demo;
+static bool bh_known, bh_was_usb;
+
 
 static void battery_read() {
   if (bh_prefs.getBytes("hist", &bh, sizeof(bh)) != sizeof(bh)) memset(&bh, 0, sizeof(bh)), memset(bh.v, 0xFF, BH_N);
@@ -34,30 +34,17 @@ static void battery_read() {
 static void battery_load() {
   bh_prefs.begin("battery", false);
   battery_read();
-  halo_command("batdemo", [](const char *) { bh_cmd_demo = true; });
-}
 
-// A made-up day like the iPhone's chart: down overnight, charged in the morning, down through the day, a short top-up
-static void battery_demo() {
-  const uint32_t now = time(nullptr), last = now / BH_SLOT;
-  float p = 64;
-  for (int k = BH_N - 1; k >= 0; k--) {
-    const int i = BH_N - 1 - k;  // 0 — the oldest
-    const bool usb = (i >= 8 && i < 13) || (i >= 34 && i < 36);
-    p = usb ? fminf(100, p + 8.5f) : fmaxf(5, p - (i < 8 ? 1.6f : 2.1f));
-    bh.v[(last - k) % BH_N] = (uint8_t)lroundf(p) | (usb ? 0x80 : 0);
-  }
-  bh.last = last, bh.unplug = now - 5 * BH_SLOT - 1260, bh.unplug_pct = 100, bh_demo = true;
 }
 
 // From loop(): every 5 s — this slot's value; a new slot or another power source — into flash
 static void battery_poll() {
-  if (bh_cmd_demo) bh_cmd_demo = false, bh_demo ? (void)(battery_read(), bh_demo = false) : battery_demo();
+
   static uint32_t at;
   if (millis() - at < 5000) return;
   at = millis();
   const HaloBattery b = halo_battery();
-  if (!b.ok || !b.present || b.percent < 0 || !halo_clock_valid() || bh_demo) return;
+  if (!b.ok || !b.present || b.percent < 0 || !halo_clock_valid()) return;
   const uint32_t now = time(nullptr), slot = now / BH_SLOT;
   bool save = false;
   if (slot != bh.last) {
@@ -124,7 +111,7 @@ static void battery_enter() {
 
 static void bt_duration(char *out, int n, uint32_t s) {
   const uint32_t m = s / 60;
-  if (m < 1) snprintf(out, n, "%s", tr({"less than a minute", "menos de 1 min", "menys d’1 min"}));
+  if (m < 1) snprintf(out, n, "%s", tr({"less than a minute", "menos de 1 min", "menys d’1 min", "meno di un minuto"}));
   else if (m < 60) snprintf(out, n, "%lu min", (unsigned long)m);
   else snprintf(out, n, "%lu h %lu min", (unsigned long)(m / 60), (unsigned long)(m % 60));
 }
@@ -153,7 +140,7 @@ static void bt_rect(HaloItem &it, float x0, float y0, float x1, float y1, float 
 
 static void battery_layout(const HaloView &v) {
   const HaloBattery b = halo_battery();
-  const time_t now = bh_demo || halo_clock_valid() ? time(nullptr) : 0;
+  const time_t now = halo_clock_valid() ? time(nullptr) : 0;
   const float t = (halo_ms() - bt_enter_ms) / 1000.0f;
   const bool has = b.ok && b.present && b.percent >= 0;
   const int pct = has ? b.percent : 0;
@@ -175,30 +162,30 @@ static void battery_layout(const HaloView &v) {
   char dur[24];
   const char *status;
   bt_detail[0] = 0;
-  if (!b.ok) status = tr({"Reading…", "Leyendo…", "Llegint…"});
+  if (!b.ok) status = tr({"Reading…", "Leyendo…", "Llegint…", "Lettura…"});
   else if (!b.present) {
-    status = tr({"No battery", "Sin batería", "Sense bateria"});
-    snprintf(bt_detail, sizeof(bt_detail), "%s", tr({"Powered from USB", "Alimentación por USB", "Alimentació per USB"}));
+    status = tr({"No battery", "Sin batería", "Sense bateria", "Batteria assente"});
+    snprintf(bt_detail, sizeof(bt_detail), "%s", tr({"Powered from USB", "Alimentación por USB", "Alimentació per USB", "Alimentato via USB"}));
   } else if (b.charging) {
-    status = tr({"Charging", "Cargando", "Carregant"});
+    status = tr({"Charging", "Cargando", "Carregant", "In carica"});
     bt_voltage(b.mv);
   } else if (b.usb) {
-    status = pct >= 99 ? tr({"Fully charged", "Carga completa", "Càrrega completa"})
-                       : tr({"On USB, not charging", "Por USB, sin cargar", "Per USB, sense carregar"});
+    status = pct >= 99 ? tr({"Fully charged", "Carga completa", "Càrrega completa", "Carica completa"})
+                       : tr({"On USB, not charging", "Por USB, sin cargar", "Per USB, sense carregar", "USB, non in carica"});
     bt_voltage(b.mv);
   } else if (bh.unplug && now >= (time_t)bh.unplug) {
     bt_duration(dur, sizeof(dur), (uint32_t)(now - bh.unplug));
-    snprintf(bt_status, sizeof(bt_status), tr({"On battery for %s", "Con batería desde hace %s", "Amb bateria des de fa %s"}), dur);
+    snprintf(bt_status, sizeof(bt_status), tr({"On battery for %s", "Con batería desde hace %s", "Amb bateria des de fa %s", "A batteria da %s"}), dur);
     status = bt_status;
     snprintf(bt_detail, sizeof(bt_detail), tr({"Used %d%% since unplugged", "Consumo sin USB del %d%%",
-                                               "Consum sense USB del %d%%"}), max(0, bh.unplug_pct - pct));
+                                               "Consum sense USB del %d%%", "Consumo da scollegato %d%%"}), max(0, bh.unplug_pct - pct));
   } else {
-    status = tr({"On battery", "Con batería", "Amb bateria"});
+    status = tr({"On battery", "Con batería", "Amb bateria", "A batteria"});
     bt_voltage(b.mv);
   }
   bt_text(bt_status_t, t20, status, bt_mid_t20, CX, BT_STATUS_Y, b.charging ? BT_GREEN : TEXT, 1, v);
   bt_text(bt_detail_t, t20, bt_detail, bt_mid_t20, CX, BT_DETAIL_Y, DIM, 1, v);
-  bt_text(bt_cap, t20, tr({"LAST 24 HOURS", "ÚLTIMAS 24 HORAS", "DARRERES 24 HORES"}), bt_mid_t20,
+  bt_text(bt_cap, t20, tr({"LAST 24 HOURS", "ÚLTIMAS 24 HORAS", "DARRERES 24 HORES", "ULTIME 24 ORE"}), bt_mid_t20,
           BT_LEFT, BT_CAP_Y, DIM, 0, v);
   // The chart: grid at 100 / 50 / 0 %, the time on USB shaded, a bar per slot (grow left to right on opening)
   const float cw = BH_N * BT_PITCH, cr = BT_LEFT + cw, ch = BT_BOT - BT_TOP;  // the chart: width, right, height
@@ -265,7 +252,7 @@ static void battery_layout(const HaloView &v) {
   // No history yet (the clock not set, or just started): say so in the chart's middle
   bool any = false;
   for (int i = 0; i < BH_N && !any; i++) any = bh.last && bh.v[i] != 0xFF;
-  bt_text(bt_empty, t20, tr({"Collecting data", "Recopilando datos", "Recollint dades"}), bt_mid_t20,
+  bt_text(bt_empty, t20, tr({"Collecting data", "Recopilando datos", "Recollint dades", "Raccolta dati"}), bt_mid_t20,
           BT_LEFT + cw / 2, (BT_TOP + BT_BOT) / 2, DIM, 1, v, any ? 0 : 1);
   if (t < 1.2f) halo_subpixel = true;  // bars growing
 }

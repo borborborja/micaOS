@@ -1,42 +1,137 @@
-# HaloWatch and OpenClaw Realtime Talk
+# Veu i OpenClaw
 
-**Gallery → OpenClaw** opens a voice call directly from the watch. The display shows the Wi-Fi and call status, a level animation driven by the microphone or speaker, the elapsed time and the latest transcript excerpt. Pick English, Spanish or Catalan under **Settings → Language** to set the watch interface and requested voice-session language.
+La ruta que s’ha provat de punta a punta és **OpenClaw · agent amb veu local**. El rellotge obre una connexió TLS al pont. El pont transcriu l’àudio amb Whisper, detecta les ordres locals i envia les altres preguntes a la sessió d’OpenClaw que hagis triat. La resposta torna com a text i, si hi ha una veu disponible, com a àudio. El pont necessita un ordinador engegat. Si prefereixes portar només el telèfon, pots fer servir [Mica Pocket per Bluetooth](pocket.md).
 
-The watch sends 24 kHz mono audio mixed from both microphones. It pauses its microphone stream while playing a reply and briefly afterward so that the speaker does not feed its own voice back. To end the call, tap the bottom button or leave the screen. The watch enables Wi-Fi when you start a call and turns it off at the end.
+![Panell de veu i prova local](previews/bridge.png)
 
-## Set up the bridge
+## Abans d’obrir el pont
 
-The bridge runs beside the OpenClaw Gateway or on a machine that can reach it. It pairs as a device with the `operator.talk` scope and keeps the Gateway credential on the bridge host. Connect the watch to a 2.4 GHz Wi-Fi network that can reach the bridge's address and port. Use a reserved IPv4 address or a DNS name available to the watch.
+- Posa el rellotge i l’ordinador en una xarxa privada on es puguin veure. La placa necessita Wi-Fi de 2,4 GHz. Una xarxa de convidats pot impedir la comunicació entre dispositius.
+- Ajusta l’hora del rellotge. La validació del certificat TLS necessita una data correcta. Tanca Bluetooth, Òrbita i el panell web del rellotge.
+- L’ordinador rep l’àudio al port TCP `8765` per defecte. Si cal, limita l’entrada del tallafoc a la xarxa privada. Mantén el port tancat a internet. Reservar la IP de l’ordinador al router evita repetir l’enllaç quan canviï d’adreça.
+- El panell de configuració només escolta a `127.0.0.1` en un port aleatori. La seva adreça inicial conté un secret de sessió. No comparteixis l’URL ni la sortida del terminal.
 
-1. Install Python 3.9 or later and run these commands from the HaloWatch repository. Replace `192.168.1.50` with the bridge address.
+## Engega i prova el pont sense claus
 
-   ```sh
-   python3 -m venv .venv
-   .venv/bin/python -m pip install -r tools/openclaw/requirements.txt
-   .venv/bin/python tools/openclaw/bridge.py init --host 192.168.1.50
-   ```
+1. Obre `Pont/Inicia-el-pont.command` al Mac o `Pont/Inicia-el-pont.cmd` a Windows. A Linux executa `bash Pont/Inicia-el-pont.command`. Deixa oberta la finestra del terminal.
+2. En un Mac amb xip Apple, el paquet complet inclou el pont, `mica-whisper` i `ggml-base.bin`. Els executables locals tenen signatura ad hoc i no estan notaritzats. Si macOS no els autoritza, verifica l’origen i les empremtes o [compila el projecte](desenvolupament.md). No cal desactivar les proteccions del sistema.
+3. En altres sistemes, l’iniciador necessita Python amb `venv` i connexió per preparar les dependències la primera vegada. Es recomana Python 3.12. Per a veu local instal·la [whisper.cpp](https://github.com/ggml-org/whisper.cpp) amb `whisper-cli` i [FFmpeg](https://ffmpeg.org/) al PATH. A **Dictat local** pots baixar el model multilingüe si falta. L’eina comprova l’empremta abans d’acceptar-lo.
+4. Escull **Ordres de veu · sense compte**. En un Mac amb una veu instal·lada pots obrir **Prova la veu i el dictat**. Tria l’idioma i prem **Fes la prova**. Es genera i es transcriu una frase de mostra a l’ordinador. Pots reproduir-la. La prova no envia res al rellotge ni obre el micròfon.
+5. Comprova la IP local i prem **Inicia el pont**. Quan hi digui **Pont de veu actiu**, segueix l’apartat següent. Aquest estat confirma que el servei escolta. Per validar la veu real, fes una pregunta al rellotge.
 
-2. In your OpenClaw Gateway, configure a realtime voice provider for **Talk** and choose `gateway-relay` as its transport. Check the [Talk setup](https://docs.openclaw.ai/nodes/talk) for provider credentials, models and the agent consult options.
-3. Run the bridge check with the Gateway token in the environment. The first check may prompt you to pair the bridge. On the Gateway host, run `openclaw devices list`, verify the HaloWatch bridge device, and run `openclaw devices approve <request-id>`. Repeat the check. If the Gateway issues a device token, the bridge saves it for later starts. A Gateway that accepts the local bridge using the shared token can omit the device token. In that case keep `OPENCLAW_GATEWAY_TOKEN` available when running `check` or `serve`. [OpenClaw device pairing](https://docs.openclaw.ai/cli/devices)
+La veu de macOS es tria segons l’idioma. Pots escriure’n el nom o `-` per rebre només text. Si no hi ha veu disponible, consulta les instal·lades amb `say -v '?'`. La ruta de terminal també permet configurar Piper. **Realtime Talk** rep la veu del proveïdor i pot funcionar sense les eines locals de dictat.
 
-   ```sh
-   .venv/bin/python tools/openclaw/bridge.py check
-   ```
+## Vincula el rellotge
 
-   The default URL is `ws://127.0.0.1:18789`. For a remote Gateway, pass `--gateway-url wss://your-gateway.example` to both `check` and `serve`. A remote Gateway needs a trusted TLS certificate.
+**Per USB.** Al panell, prem **Continua per USB**. El navegador obre la configuració amb un permís d’un sol ús de 70 segons. Si no és Chrome o Edge per a ordinador, fes servir l’alternativa del JSON. Desbloqueja la placa, introdueix la xarxa si encara no l’has desada, prem **Enllaça el pont** i tria el port. No cal tornar a instal·lar el firmware.
 
-4. Connect the watch by USB and unlock it. Close any other program using the serial port, and replace the example serial device with your watch's port. The tool asks for the Wi-Fi password without echoing it to the terminal.
+**Amb un fitxer privat.** Prem **Descarrega el JSON privat**. A `Installa-micaOS.html`, obre **Configura → OpenClaw i altres assistents** i tria el fitxer. També pots importar-lo des del panell web temporal del rellotge. Després de confirmar, elimina la còpia del fitxer de descàrregues. Conté un accés al pont. La clau de l’agent o del proveïdor queda a l’ordinador.
 
-   ```sh
-   .venv/bin/python tools/openclaw/bridge.py provision --serial /dev/cu.usbmodem101
-   ```
+**Al rellotge.** Toca **Parla**. Amb l’assistent aturat, toca el nom del mode per canviar entre **Prem per parlar** i **Conversa en directe**. Toca **Truca**. En el primer mode, mantén premuda la Mica o BOOT i deixa anar per enviar la frase. En directe, un toc al personatge silencia el micròfon o interromp la resposta. Amb **Llegeix** pots consultar la resposta per pàgines amb el micròfon en pausa. Per acabar toca **Penja** o surt de l’aplicació.
 
-5. Launch the bridge and start a call on the watch. It normally uses the dedicated `agent:main:halowatch` OpenClaw session key. Use `--session` if your Gateway has a different agent ID or you want the call to use a specific conversation. An alternative TCP port must match in `provision` and `serve`.
+Les intervencions per polsació duren fins a 22 segons per Wi-Fi i 15 per Bluetooth. Una trucada Wi-Fi es tanca al cap de 30 minuts. Els subtítols per fragments segueixen aproximadament la durada de l’àudio. El text llarg al rellotge té un màxim de 1.840 bytes i no és un arxiu de la conversa.
 
-   ```sh
-   .venv/bin/python tools/openclaw/bridge.py serve
-   ```
+| Consulta | Text complet | Pàgina següent |
+|:---:|:---:|:---:|
+| ![Pregunta](previews/agent.png) | ![Lectura](previews/reply.png) | ![Continuació](previews/reply2.png) |
 
-`check` verifies pairing and Gateway method availability. A first call verifies the configured provider and audio path. If the watch displays a pairing or Talk error, check the bridge terminal and the Gateway's Talk configuration.
+## Configura un agent d’OpenClaw
 
-The bridge accepts one call at a time. The watch authenticates the bridge's TLS certificate against a bridge-specific CA installed over USB. Keep `~/.halowatch-openclaw` private, including the bridge key and device token. The watch stores its Wi-Fi and bridge credentials in ESP32 NVS. A new hostname or bridge identity requires provisioning the watch again.
+1. Comprova la passarel·la amb `openclaw gateway status`. Crea o tria un agent amb les eines mínimes necessàries. Recomanem una sessió separada per al rellotge. Un nom de sessió diferent separa el fil de conversa, però no redueix els permisos de l’agent.
+2. Al panell tria **OpenClaw · agent amb veu local**. Si s’executa a la mateixa màquina, utilitza `ws://127.0.0.1:18789`. Per a una passarel·la remota utilitza `wss://` amb un certificat de confiança. La sessió té forma `agent:main:mica`. Substitueix `main` per l’identificador de l’agent, si és diferent.
+3. Introdueix el token inicial al camp de contrasenya del pont i prem **Inicia el pont**. El pont negocia una identitat signada. Si demana aprovació, comprova-la a la passarel·la abans de continuar.
+
+```sh
+openclaw devices list
+openclaw devices approve ID_DE_LA_PETICIO
+```
+
+4. Compara l’identificador del dispositiu, l’hora i els permisos de la petició amb els del pont. Aprova només la petició reconeguda. Torna a prémer **Inicia el pont**. Un cop la passarel·la hagi lliurat el token propi del dispositiu, el pont el pot reutilitzar sense conservar el token inicial al formulari.
+5. Fes l’enllaç USB per al perfil escollit. Per comprovar que funciona tot el circuit, pregunta «Quant fan dos més dos?». El bon resultat inclou la transcripció, la consulta a l’agent i la resposta a la pantalla o per l’altaveu.
+6. Si vols revocar l’accés d’aquest dispositiu, consulta `openclaw devices list` i fes servir `openclaw devices revoke --device ID_DEL_DISPOSITIU --role operator` a la passarel·la correcta. Al rellotge, a **Panell web**, activa **Desvincula el pont** i desa els ajustos.
+
+El pont d’agent demana `operator.read` i `operator.write`. Fa servir `chat.send` amb `deliver=false`, correlaciona sessió i torn i intenta `chat.abort` quan interromps. Una interrupció no desfà cap acció ja executada. Configura les polítiques d’eines i els permisos a OpenClaw. La confirmació tàctil de micaOS cobreix les ordres locals de la taula següent. Les eines remotes segueixen la política de l’agent.
+
+Consulta la [gestió de dispositius](https://docs.openclaw.ai/cli/devices), la [vinculació signada](https://docs.openclaw.ai/gateway/protocol/handshake) i les [operacions de sessió](https://docs.openclaw.ai/gateway/protocol/rpc-session-control).
+
+## Altres motors
+
+| Motor | Dades i requisits |
+|---|---|
+| OpenClaw · Realtime Talk | Configura un proveïdor de veu amb transport de passarel·la `gateway-relay` a [Talk](https://docs.openclaw.ai/nodes/talk). Demana `operator.talk` i `operator.read`. Necessita àudio PCM mono de 24 kHz. El proveïdor pot rebre l’àudio i fer consultes a l’agent. Les ordres locals del pont de dictat no s’interposen en aquest mode. |
+| Ollama · local | Obre [Ollama](https://ollama.com/). L’adreça habitual és `http://127.0.0.1:11434/v1/chat/completions`. Prem **Cerca models instal·lats**. Si falta un model, el panell permet una [descàrrega explícita](https://docs.ollama.com/api/pull) de [Qwen3 4B Instruct](https://ollama.com/library/qwen3:4b-instruct), d’uns 2,5 GB. Tria un model amb pesos locals. Per restringir també el servei, consulta [el mode local d’Ollama](https://docs.ollama.com/faq). |
+| Apple Intelligence | macOS 26 o posterior amb Apple Intelligence activada, model disponible i idioma admès. La disponibilitat depèn del maquinari, el sistema i la regió. |
+| OpenAI, OpenRouter, Anthropic | Indica model i clau pròpia. La veu es transcriu al pont. El text de la pregunta i el context autoritzat van al proveïdor. |
+| Servidor compatible | Adreça HTTPS completa de Chat Completions, identificador del model i clau si cal. L’HTTP sense TLS només s’accepta a la interfície local de l’ordinador. |
+| OpenClaw · Chat Completions | Alternativa si actives expressament [l’API HTTP d’OpenClaw](https://docs.openclaw.ai/gateway/openai-http-api). El token compartit pot atorgar permisos de propietari. Mantén aquest accés privat. Per al rellotge és preferible l’agent amb vinculació revocable. |
+
+En canviar de motor, destinació, IP, sessió o model al panell, torna a enllaçar el rellotge. Cada combinació disposa del seu estat i llibreta. En el mode de terminal, utilitza un directori d’estat diferent per perfil.
+
+## Ordres locals
+
+En el pont amb dictat o en Pocket, les fraseologies reconegudes es resolen abans de consultar el model. Els exemples corresponen al català. També hi ha regles per al castellà, anglès i italià. Les preguntes que no coincideixen poden arribar al model seleccionat. **Ordres de veu** permet provar-les sense cap model de conversa.
+
+| Prova de dir… | Què passa |
+|---|---|
+| «Afegeix llet a la llista de la compra» | Confirma el contingut abans de desar. «Què hi ha a la llista de la compra?» llegeix la llista. |
+| «Recorda’m trucar a l’Anna» | Ho desa a la llista de recordatoris, sense hora ni alarma. |
+| «Recorda’m d’aquí a cinc minuts treure el pastís del forn» | Programa l’avís al rellotge després de confirmar. També pots dir la durada al final. L’avís es gestiona des de **Rellotges**. |
+| «Posa un temporitzador de quinze minuts» | Pregunta abans d’iniciar o substituir el temporitzador. |
+| «Recorda que m’agrada la música» | Desa el record al dispositiu que fa de pont. L’ús al model requereix permís explícit. |
+| «Apunta al diari un dia fantàstic» | Afegeix una entrada amb data. |
+| «Crea una cita per demà a les deu» | Prepara un esborrany. Revisa títol, data i hora abans d’afegir-lo al calendari o d’importar l’ICS. |
+| «Què tinc avui?» | Consulta l’agenda sincronitzada a Pocket. El pont de sobretaula sense agenda indica que cal fer servir Pocket. |
+
+Les escriptures locals des del rellotge requereixen confirmar l’oferta que hi veus. Caduquen als 45 segons. La resposta d’un model no s’interpreta com una ordre local. Al pont, obre la llibreta del perfil per veure, modificar o eliminar contingut. La llista d’avisos amb hora és al rellotge.
+
+## Terminal opcional
+
+Des de la carpeta `Pont` del paquet o `tools/openclaw` del repositori. Crea l’entorn una vegada. L’exemple és per a macOS i Linux, amb una passarel·la local. Substitueix la IP de mostra per la de l’ordinador.
+
+```sh
+python3 -m venv "$HOME/.micaos/cli"
+. "$HOME/.micaos/cli/bin/activate"
+python -m pip install --require-hashes -r requirements.lock
+STATE="$HOME/.micaos/agent-rellotge"
+python bridge.py --state "$STATE" init --host 192.168.1.40
+python bridge.py --state "$STATE" export --out mica-private.json
+```
+
+Per a l’alta, prepara `OPENCLAW_GATEWAY_TOKEN` amb el gestor de secrets del sistema. Evita posar-ne el valor a la línia d’ordres o dins un perfil. Executa la comprovació i aprova la petició si la passarel·la ho demana.
+
+```sh
+python bridge.py --state "$STATE" check --agent --gateway-url ws://127.0.0.1:18789
+```
+
+Un cop vinculat amb un token propi, elimina la variable inicial. Crea un fitxer `agent.json` al costat del model de dictat. Les rutes relatives es resolen a partir de la ubicació del perfil.
+
+```json
+{
+  "provider": "agent",
+  "whisper": "ggml-base.bin",
+  "tts": "say",
+  "threshold": 350,
+  "silenceMs": 820
+}
+```
+
+```sh
+unset OPENCLAW_GATEWAY_TOKEN
+python bridge.py --state "$STATE" serve --bind 192.168.1.40 --port 8765 \
+  --gateway-url ws://127.0.0.1:18789 --session agent:main:mica --pipeline agent.json
+```
+
+L’execució des del codi font necessita els executables de veu al PATH. A Linux, tria `"tts":"none"` per a text, o `"tts":"piper"` amb `"piper":"/ruta/veu.onnx"`, l’executable Piper i FFmpeg. Per a **Realtime Talk**, crea un altre estat amb `init`, fes `check` sense `--agent` i `serve` sense `--pipeline`. Per a un servei HTTP, la clau s’injecta al procés amb `MICA_CHAT_KEY`.
+
+## Si falla
+
+| Missatge o símptoma | Què cal comprovar |
+|---|---|
+| No apareix la placa | Tanca monitors sèrie, surt de Bluetooth i del panell de la placa, desbloqueja-la i torna a seleccionar el port. |
+| Enllaç caducat | Des del pont actiu prem **Continua per USB** una altra vegada. |
+| Sense connexió TLS | Revisa data, IP del pont, certificat, port i aïllament Wi-Fi. Si has canviat el perfil, torna’l a enllaçar. |
+| Falta aprovació | Confirma l’identificador a la passarel·la correcta, aprova la petició i repeteix l’inici. |
+| Hi ha text però no veu | Comprova el volum, la veu instal·lada i la prova del panell. Si ets a Pocket, revisa el sintetitzador local de l’idioma. |
+| La Mica respon en un altre idioma | Comprova l’idioma del rellotge, el model de dictat, la veu i les instruccions que té l’agent. |
+
+Per aturar el servei utilitza **Atura el pont** o Ctrl+C al terminal que l’ha iniciat. Tancar la pestanya no necessàriament atura el servei.

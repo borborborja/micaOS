@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Build the application with the same core and flags on a workstation or CI.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ -z "${ARDUINO_CLI:-}" && -x build/tools/arduino-cli && -f build/arduino/arduino-cli.yaml ]]; then
+  ARDUINO_CLI="$PWD/build/tools/arduino-cli"
+  HALOWATCH_ARDUINO_CONFIG="$PWD/build/arduino/arduino-cli.yaml"
+fi
+arduino=("${ARDUINO_CLI:-arduino-cli}")
+if [[ -n "${HALOWATCH_ARDUINO_CONFIG:-}" ]]; then
+  arduino+=(--config-file "$HALOWATCH_ARDUINO_CONFIG")
+fi
+fqbn='esp32:esp32:esp32s3:FlashSize=32M,PSRAM=opi,FlashMode=qio,PartitionScheme=app5M_fat24M_32MB,USBMode=hwcdc,CDCOnBoot=cdc'
+libs="$PWD/libraries"
+sketch="$PWD/HaloWatch"
+output="$PWD/build/firmware"
+if [[ "${1:-}" == "--test-qemu" ]]; then
+  shift
+  python3 tests/qemu/prepare.py
+  libs="$PWD/build/qemu/sim/libraries"
+  sketch="$PWD/build/qemu/sim/HaloWatch"
+  output="$PWD/build/qemu/test-firmware"
+fi
+compile=(compile --libraries "$libs" --fqbn "$fqbn")
+properties=$("${arduino[@]}" "${compile[@]}" --show-properties "$sketch")
+prop() { printf '%s\n' "$properties" | sed -n "s|^$1=||p"; }
+toolchain="$(prop compiler.path)$(prop compiler.c.cmd)"
+[[ -x "$toolchain" && "$(prop runtime.platform.path)" == */3.3.11 ]] || { echo "Install esp32:esp32@3.3.11 with arduino-cli." >&2; exit 1; }
+mkdir -p build
+python3 tools/embed.py
+archive=build/opus.tar.gz
+if [[ ! -f $archive ]]; then
+  curl -fsSL --retry 3 https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz -o "$archive.part"
+  mv "$archive.part" "$archive"
+fi
+echo "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1  $archive" | shasum -a 256 -c -
+opus="$PWD/build/opus-1.6.1"
+[[ -d $opus ]] || tar -xzf "$archive" -C build
+# Opus uses one scratch arena in PSRAM. All codec access is serialized by RecordingState.
+if [[ ! -f build/opus-s3/libopus.a || tools/firmware.sh -nt build/opus-s3/.built ]]; then
+  cmake -S "$opus" -B build/opus-s3 -DCMAKE_SYSTEM_NAME=Generic -DCMAKE_SYSTEM_PROCESSOR=xtensa \
+    -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY -DCMAKE_C_COMPILER="$toolchain" \
+    -DCMAKE_C_FLAGS="-mlongcalls -ffunction-sections -fdata-sections -fno-tree-switch-conversion -fstack-usage" \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG" \
+    -DOPUS_FIXED_POINT=ON -DOPUS_ENABLE_FLOAT_API=OFF -DOPUS_DISABLE_INTRINSICS=ON \
+    -DOPUS_NONTHREADSAFE_PSEUDOSTACK=ON -DOPUS_VAR_ARRAYS=OFF -DOPUS_USE_ALLOCA=OFF
+  cmake --build build/opus-s3 --parallel 6 --target opus
+  touch build/opus-s3/.built
+fi
+"${arduino[@]}" "${compile[@]}" --build-path "$output" \
+  --build-property "compiler.cpp.extra_flags=-I \"$opus/include\" -I \"$PWD/build/mica/include\"" \
+  --build-property "build.extra_libs=\"$PWD/build/opus-s3/libopus.a\"" "$@" "$sketch"

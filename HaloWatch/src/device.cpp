@@ -1,0 +1,503 @@
+#include "device.h"
+#include "reminders.h"
+#include "openclaw_link.h"
+#include "recordings.h"
+#include "../localization.h"
+#include <Arduino.h>
+#include <Halo.h>
+#include <WiFi.h>
+#include <Preferences.h>
+#include <cJSON.h>
+#include <esp_crt_bundle.h>
+#include <esp_system.h>
+#include <esp_heap_caps.h>
+#include <esp_http_client.h>
+#include <esp_ota_ops.h>
+#include <esp_image_format.h>
+#include <mbedtls/sha256.h>
+#include <esp_sntp.h>
+#include <mbedtls/base64.h>
+
+// Defer the Arduino core's automatic OTA acceptance until the frame loop has run.
+extern "C" bool verifyRollbackLater() { return true; }
+
+namespace Mica {
+std::atomic<Radio> radio{Radio::Off};
+std::atomic<bool> closing;
+std::atomic<Sync> sync{Sync::Waiting};
+std::atomic<bool> locked, needsSync, otaPending, storageError;
+std::atomic<uint32_t> frames;
+namespace {
+portMUX_TYPE guard = portMUX_INITIALIZER_UNLOCKED;
+Options prefs;
+Traits character;
+Wifi wifi;
+Forecast forecast;
+Card *feed[2];
+unsigned counts[2];
+constexpr int capacity = 10;
+std::atomic<uint32_t> dirty, lastSync;
+std::atomic<bool> cancelSync;
+std::atomic<uint8_t> failures;
+void finishSync(bool success) {
+  failures = success ? 0 : (failures<7 ? failures+1 : 7);
+  lastSync = millis() | 1;
+  release();
+}
+uint32_t poweredAt;
+bool displayOK, motionOK;
+String upload;
+uint32_t uploadTime;
+Preferences store;
+
+template<class T> T get(const T &obj) {
+  portENTER_CRITICAL(&guard);
+  T copy = obj;
+  portEXIT_CRITICAL(&guard);
+  return copy;
+}
+template<class T> void put(T &obj, const T &value) {
+  portENTER_CRITICAL(&guard);
+  obj = value;
+  portEXIT_CRITICAL(&guard);
+}
+bool savePrefs() {
+  const Options o = options();
+  const Traits t = traits();
+  const bool ok = store.putBytes("prefs", &o, sizeof(o)) == sizeof(o) &&
+                  store.putBytes("traits", &t, sizeof(t)) == sizeof(t);
+  storageError = !ok;
+  return ok;
+}
+void applyZone(uint8_t idx) {
+  setenv("TZ", zones[idx], 1);
+  tzset();
+}
+void stopSntp() {
+  if (esp_sntp_enabled()) esp_sntp_stop();
+}
+
+struct Body { char data[4096]; size_t len; };
+esp_err_t response(esp_http_client_event_t *event) {
+  if (event->event_id != HTTP_EVENT_ON_DATA) return ESP_OK;
+  auto *b = static_cast<Body *>(event->user_data);
+  if (event->data_len < 0 || b->len + event->data_len >= sizeof(b->data)) return ESP_FAIL;
+  memcpy(b->data + b->len, event->data, event->data_len);
+  b->len += event->data_len;
+  return ESP_OK;
+}
+bool fetchWeather(const Options &o) {
+  char url[300];
+  snprintf(url, sizeof(url),
+           "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&hourly=temperature_2m,weather_code&forecast_hours=4&timeformat=unixtime",
+           o.latE4 / 10000., o.lonE4 / 10000.);
+  auto *body = static_cast<Body *>(ps_calloc(1, sizeof(Body)));
+  if (!body) return false;
+  esp_http_client_config_t config{};
+  config.url = url;
+  config.crt_bundle_attach = esp_crt_bundle_attach;
+  config.timeout_ms = 6000;
+  config.disable_auto_redirect = true;
+  config.event_handler = response;
+  config.user_data = body;
+  esp_http_client_handle_t client = esp_http_client_init(&config);
+  bool ok = client && esp_http_client_perform(client) == ESP_OK && esp_http_client_get_status_code(client) == 200;
+  if (client) esp_http_client_cleanup(client);
+  cJSON *json = ok ? cJSON_ParseWithLength(body->data, body->len) : nullptr;
+  free(body);
+  const cJSON *hourly = cJSON_GetObjectItemCaseSensitive(json,"hourly");
+  Forecast data;
+  data.updated = time(nullptr);
+  for (int i=0;i<4;i++) {
+    auto field = [&](const char *key) { return cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(hourly, key), i); };
+    const auto *stamp = field("time"), *temp = field("temperature_2m"), *code = field("weather_code");
+    if (!cJSON_IsNumber(stamp) || !cJSON_IsNumber(temp) || !cJSON_IsNumber(code) ||
+        temp->valuedouble < -100 || temp->valuedouble > 80 || code->valueint < 0 || code->valueint > 99 ||
+        fabs(stamp->valuedouble - data.updated - i*3600.) > 4000) {
+      ok = false;
+      break;
+    }
+    data.times[i] = stamp->valuedouble;
+    data.temperature[i] = lround(temp->valuedouble);
+    data.icon[i] = weatherIcon(code->valueint);
+  }
+  cJSON_Delete(json);
+  if (ok) publishWeather(data);
+  return ok;
+}
+void syncTask(void *) {
+  const Wifi credentials = network();
+  sync = Sync::Joining;
+  WiFi.persistent(false);
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(false);
+  WiFi.begin(credentials.ssid, credentials.password[0] ? credentials.password : nullptr);
+  uint32_t start = millis();
+  while (!cancelSync && WiFi.status() != WL_CONNECTED && millis() - start < 12000) delay(50);
+  if (WiFi.status() != WL_CONNECTED) sync = Sync::WifiFailed;
+  else if (!cancelSync) {
+    sync = Sync::Clock;
+    if (!ensureClock(6500)) sync = Sync::NoTime;
+    else {
+      auto o = options();
+      sync = Sync::Forecast;
+      sync = !cancelSync && o.useWeather && !fetchWeather(o) ? Sync::WeatherFailed : Sync::Ready;
+    }
+  }
+  stopSntp();
+  WiFi.disconnect(true,false);
+  finishSync(sync==Sync::Ready && !cancelSync);
+  vTaskDelete(nullptr);
+}
+
+bool intField(cJSON *json, const char *key, long low, long high, long &val) {
+  const cJSON *f = cJSON_GetObjectItemCaseSensitive(json,key);
+  if (!f) return true;
+  if (!cJSON_IsNumber(f) || f->valuedouble < low || f->valuedouble > high || trunc(f->valuedouble)!=f->valuedouble)
+    return false;
+  val = long(f->valuedouble);
+  return true;
+}
+bool strField(cJSON *json, const char *key, char *dest, size_t n) {
+  auto *f = cJSON_GetObjectItemCaseSensitive(json,key);
+  if (!f) return true;
+  if (!cJSON_IsString(f) || strlen(f->valuestring) >= n) return false;
+  for (auto *p=f->valuestring; *p; ++p) if (uint8_t(*p)<32) return false;
+  strlcpy(dest, f->valuestring, n);
+  return true;
+}
+
+void usb(const char *arg) {
+  if (!strcmp(arg,"status")) {
+    const auto b = halo_battery();
+    const auto inputs = halo_inputs();
+    const auto *partition=esp_ota_get_running_partition();
+    const auto rec=recordings_state();
+    const uint32_t dma=heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL|MALLOC_CAP_DMA);
+    // Keep this one line anonymous, numeric and below the 512 byte USB client limit.
+    halo_serial_binary(true);
+    Serial.printf("MICA %s %s clock=%d wifi=%d ai=%d lock=%d battery=%d notes=%u heap=%u psram=%u frames=%lu ota=%d nvs=%d"
+                  " flash=%u ram=%u minheap=%u dma=%u te=%u touch=%d taps=%u pmu=%d usb=%d mv=%u mic=%d spk=%d"
+                  " imu=%d moves=%u rec=%u error=%u seconds=%u slot=%d uptime=%u reset=%d radio=%u\n",
+      version, displayOK ? "ready" : "recovery", validTime(time(nullptr)), network().ssid[0]!=0, WatchClaw::paired(),
+      int(locked.load()), b.ok && b.present ? int(b.percent) : -1, recordings_count(), ESP.getFreeHeap(), ESP.getFreePsram(),
+      (unsigned long)frames.load(), int(otaPending.load()), !storageError.load(),
+      ESP.getFlashChipSize(), ESP.getPsramSize(), ESP.getMinFreeHeap(), unsigned(dma), unsigned(halo_panel_pulses()),
+      inputs.touch, unsigned(inputs.touches), b.ok, b.usb, unsigned(b.mv), inputs.microphone, inputs.speaker,
+      motionOK, unsigned(halo_motion_count()), unsigned(rec), unsigned(recordings_error()),
+      unsigned(recordings_available(true)),partition ? int(partition->subtype)-ESP_PARTITION_SUBTYPE_APP_OTA_0 : -1,
+      unsigned(millis()/1000), int(esp_reset_reason()),unsigned(radio.load()));
+    halo_serial_binary(false);
+    return;
+  }
+  if (locked || closing || (radio != Radio::Off && radio != Radio::Sync)) {
+    uploadTime = 0;
+    upload.clear();
+    Serial.println("MICA ERR locked or busy");
+    return;
+  }
+  if (!strcmp(arg,"image")) {
+    char digest[65]={};
+    halo_serial_binary(true);
+    if (recordings_state()!=RecordingState::Idle || otaPending) Serial.println("MICA ERR busy");
+    else if (!runningDigest(digest)) Serial.println("MICA ERR image");
+    else Serial.printf("MICA IMAGE %s\n",digest);
+    halo_serial_binary(false);
+    return;
+  }
+  if (!strcmp(arg,"begin")) {
+    upload.clear();
+    uploadTime = millis() | 1;
+    Serial.println("MICA READY");
+    return;
+  }
+  if (!uploadTime || due(millis(),uploadTime+30000)) return;
+  if (*arg=='+') {
+    if (upload.length()+strlen(arg+1)>5500 || !upload.concat(arg+1)) {
+      uploadTime = 0;
+      upload.clear();
+      Serial.println("MICA ERR length");
+    } else Serial.printf("MICA CHUNK %u\n",unsigned(upload.length()));
+    return;
+  }
+  if (strcmp(arg,"end")) return;
+  uploadTime = 0;
+  auto *raw = static_cast<unsigned char *>(ps_calloc(1,4097));
+  size_t len = 0;
+  cJSON *json = nullptr;
+  if (raw && !mbedtls_base64_decode(raw,4096,&len,(const uint8_t *)upload.c_str(),upload.length()))
+    json = cJSON_ParseWithLength(reinterpret_cast<const char *>(raw),len);
+  upload.clear();
+  free(raw);
+  const bool ok = applyConfig(json);
+  cJSON_Delete(json);
+  Serial.println(ok ? "MICA SAVED" : "MICA ERR config");
+}
+}
+
+// Hash exactly the signed installer payload, including ESP-IDF's checksum.
+// Keep the flash-cache pauses short while the renderer is active.
+bool runningDigest(char (&hex)[65]) {
+  const auto *app=esp_ota_get_running_partition();
+  uint8_t bytes[32];
+  if (!app) return false;
+  const esp_partition_pos_t location={app->address,app->size};
+  esp_image_metadata_t meta={};
+  if (esp_image_get_metadata(&location,&meta)!=ESP_OK || !meta.image.hash_appended ||
+      meta.image_len<64 || meta.image_len>app->size) return false;
+  const size_t block=4096;
+  auto *data=(uint8_t*)heap_caps_malloc(block,MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT);
+  if (!data) return false;
+  mbedtls_sha256_context sha;
+  mbedtls_sha256_init(&sha);
+  bool ok=mbedtls_sha256_starts(&sha,0)==0;
+  for (size_t offset=0;ok && offset<meta.image_len;offset+=block) {
+    const auto count=min(block,size_t(meta.image_len-offset));
+    ok=esp_partition_read(app,offset,data,count)==ESP_OK && mbedtls_sha256_update(&sha,data,count)==0;
+    if ((offset&0x7fff)==0) delay(1);
+  }
+  ok=ok && mbedtls_sha256_finish(&sha,bytes)==0;
+  mbedtls_sha256_free(&sha);
+  free(data);
+  if (!ok) return false;
+  static const char digits[]="0123456789abcdef";
+  for (size_t i=0;i<sizeof(bytes);++i) {
+    hex[2*i]=digits[bytes[i]>>4];
+    hex[2*i+1]=digits[bytes[i]&15];
+  }
+  hex[64]=0;
+  return true;
+}
+
+Options options() { return get(prefs); }
+Traits traits() { return get(character); }
+Wifi network() { return get(wifi); }
+Forecast weather() { return get(forecast); }
+void publishWeather(const Forecast &data) { put(forecast,data); }
+void change(const Options &value) {
+  if (!value.valid()) return;
+  put(prefs,value);
+  dirty = millis() | 1;
+}
+void publishTraits(const Traits &value) {
+  put(character,value);
+  dirty = millis() | 1;
+}
+bool setNetwork(const Wifi &value) {
+  if (value.ssid[32] || value.password[64] || (!value.ssid[0] && value.password[0])) return false;
+  if (store.putBytes("wifi",&value,sizeof(value))!=sizeof(value)) return false;
+  put(wifi,value);
+  failures = 0;
+  sync = Sync::Waiting;
+  needsSync = value.ssid[0] != 0;
+  return true;
+}
+bool acquire(Radio purpose) {
+  if (closing) return false;
+  auto off = Radio::Off;
+  if (!radio.compare_exchange_strong(off,purpose)) {
+    if (off == Radio::Sync) cancelSync = true;
+    return false;
+  }
+  return true;
+}
+void release() { radio = Radio::Off; }
+bool setClock(time_t when) {
+  if (!validTime(when)) return false;
+  const timeval tv{when,0};
+  return settimeofday(&tv,nullptr)==0;
+}
+bool setLocalClock(const LocalClock &clock) {
+  if (locked || clock.zone<0 || clock.zone>=timezoneCount) return false;
+  auto o=options();
+  if (clock.zone!=o.zone) applyZone(clock.zone);
+  if (!setClock(clock.epoch())) {
+    if (clock.zone!=o.zone) applyZone(o.zone);
+    return false;
+  }
+  if (clock.zone!=o.zone) {
+    o.zone=clock.zone;
+    change(o);
+  }
+  return true;
+}
+bool ensureClock(unsigned timeoutMs) {
+  stopSntp();
+  esp_sntp_setoperatingmode(SNTP_OPMODE_POLL);
+  esp_sntp_setservername(0,"pool.ntp.org");
+  esp_sntp_setservername(1,"time.cloudflare.com");
+  sntp_set_sync_status(SNTP_SYNC_STATUS_RESET);
+  esp_sntp_init();
+  const uint32_t started = millis();
+  while (millis()-started < timeoutMs && !(radio==Radio::Sync && cancelSync) &&
+         sntp_get_sync_status() != SNTP_SYNC_STATUS_COMPLETED) delay(60);
+  stopSntp();
+  return validTime(time(nullptr));
+}
+
+bool applyConfig(cJSON *json) {
+  if (!cJSON_IsObject(json) || locked) return false;
+  Options next = options();
+  Wifi credentials = network();
+  long lang = long(watch_language());
+  auto number = [&](const char *key, long minv, long maxv, auto &dst) {
+    long v = dst;
+    if (!intField(json,key,minv,maxv,v)) return false;
+    dst = v;
+    return true;
+  };
+  if (!strField(json,"name",next.name,sizeof(next.name)) || !strField(json,"city",next.city,sizeof(next.city))
+      || !strField(json,"ssid",credentials.ssid,sizeof(credentials.ssid))
+      || !strField(json,"password",credentials.password,sizeof(credentials.password))
+      || !number("lang",0,int(WatchLanguage::Count)-1,lang) || !number("zone",0,timezoneCount-1,next.zone)
+      || !number("lat",-900000,900000,next.latE4) || !number("lon",-1800000,1800000,next.lonE4)
+      || !number("weather",0,1,next.useWeather) || !number("face",0,3,next.face) || !number("color",0,4,next.color)
+      || !number("pixel",0,1,next.pixel)
+      || !number("idle",0,4,next.idle) || !number("dark",0,4,next.dark) || !number("shortcut",0,3,next.shortcut)
+      || !number("volume",0,100,next.volume) || !number("dnd",0,1,next.dnd) || !number("aod",0,1,next.aod)
+      || !number("daily",0,1,next.daily) || !number("alarm",0,1439,next.alarm)
+      || !number("economy",0,1,next.economy) || !next.valid()) return false;
+  auto *when = cJSON_GetObjectItemCaseSensitive(json,"utc");
+  if (when && (!cJSON_IsNumber(when) || when->valuedouble<1704067200. || when->valuedouble>=4102444800.)) return false;
+  auto *link = cJSON_GetObjectItemCaseSensitive(json,"bridge");
+  const auto previous = network();
+  const bool changed = strcmp(previous.ssid,credentials.ssid) || strcmp(previous.password,credentials.password);
+  if (changed && (!cJSON_HasObjectItem(json,"ssid") || !cJSON_HasObjectItem(json,"password") ||
+                  (!credentials.ssid[0] && credentials.password[0]))) return false;
+  if (link && !WatchClaw::configure(link)) return false;
+  if (changed && !setNetwork(credentials)) return false;
+  if (when && !setClock(time_t(when->valuedouble))) return false;
+  const Options old = options();
+  if (old.latE4 != next.latE4 || old.lonE4 != next.lonE4 || old.useWeather != next.useWeather)
+    publishWeather({});
+  change(next);
+  applyZone(next.zone);
+  watch_set_language(WatchLanguage(lang));
+  if (changed || next.useWeather || !validTime(time(nullptr))) needsSync = credentials.ssid[0] != 0;
+  return savePrefs();
+}
+
+void pushCard(const Card &value, bool agenda) {
+  static uint32_t serial=0;
+  if (!feed[agenda] || locked || (!agenda && options().dnd)) return;
+  portENTER_CRITICAL(&guard);
+  auto &n = counts[agenda];
+  if (n < capacity) n++;
+  if (!agenda) memmove(feed[0]+1,feed[0],(n-1)*sizeof(Card));
+  auto &c = feed[agenda][agenda ? n-1 : 0];
+  c = value;
+  c.received = millis();
+  if (!++serial) ++serial;
+  c.serial=serial;
+  c.action[sizeof(c.action)-1]=0;
+  c.title[sizeof(c.title)-1] = c.body[sizeof(c.body)-1] = 0;
+  portEXIT_CRITICAL(&guard);
+}
+void removeAppleCard(uint32_t uid) {
+  portENTER_CRITICAL(&guard);
+  auto &n=counts[0];
+  for (unsigned i=0;i<n;i++) if (feed[0][i].apple && feed[0][i].uid==uid) {
+    --n;
+    memmove(feed[0]+i,feed[0]+i+1,(n-i)*sizeof(Card));
+    feed[0][n]={};
+    break;
+  }
+  portEXIT_CRITICAL(&guard);
+}
+void withdrawCall(uint32_t nonce) {
+  if (!nonce) return;
+  portENTER_CRITICAL(&guard);
+  auto &n=counts[0];
+  for (unsigned i=n;i>0;--i) if (feed[0][i-1].call==nonce) {
+    memmove(feed[0]+i-1,feed[0]+i,(n-i)*sizeof(Card));
+    feed[0][--n]={};
+  }
+  portEXIT_CRITICAL(&guard);
+}
+void clearCards(bool agenda) {
+  portENTER_CRITICAL(&guard);
+  counts[agenda] = 0;
+  if (feed[agenda]) memset(feed[agenda],0,capacity*sizeof(Card));
+  portEXIT_CRITICAL(&guard);
+}
+Card card(unsigned index,bool agenda) {
+  portENTER_CRITICAL(&guard);
+  auto value = index < counts[agenda] ? feed[agenda][index] : Card{};
+  portEXIT_CRITICAL(&guard);
+  if (value.call && millis()-value.received>=60000) value.call=0;
+  return value;
+}
+unsigned cardCount(bool agenda) { return get(counts[agenda]); }
+
+bool storeReminder(unsigned slot,const Reminder &item) {
+  if (slot>=Reminders::capacity) return false;
+  char key[]="bell0";
+  key[4]=char('0'+slot);
+  const bool ok=item.utc?store.putBytes(key,&item,sizeof(item))==sizeof(item):store.remove(key);
+  if (!ok) storageError=true;
+  return ok;
+}
+void begin() {
+  storageError = !store.begin("mica",false);
+  if (store.getBytesLength("prefs")!=sizeof(prefs) || !store.getBytes("prefs",&prefs,sizeof(prefs)) ||
+      !prefs.valid()) prefs = {};
+  if (store.getBytesLength("wifi")==sizeof(wifi)) store.getBytes("wifi",&wifi,sizeof(wifi));
+  wifi.ssid[32] = wifi.password[64] = 0;
+  if (store.getBytesLength("traits")==sizeof(character)) store.getBytes("traits",&character,sizeof(character));
+  if (!character.seed) { character.seed = esp_random() | 1; dirty = millis() | 1; }
+  for (unsigned i=0;i<Reminders::capacity;++i) {
+    char key[]="bell0";
+    key[4]=char('0'+i);
+    Reminder item;
+    if (store.getBytesLength(key)==sizeof(item) && store.getBytes(key,&item,sizeof(item))==sizeof(item))
+      reminders.restore(i,item);
+  }
+  for (auto &list : feed) list = static_cast<Card *>(ps_calloc(capacity,sizeof(Card)));
+  applyZone(prefs.zone);
+  halo_command("mica",usb);
+  needsSync = wifi.ssid[0] != 0;
+  esp_ota_img_states_t state;
+  otaPending = esp_ota_get_state_partition(esp_ota_get_running_partition(),&state)==ESP_OK &&
+               state==ESP_OTA_IMG_PENDING_VERIFY;
+}
+
+void motionProbe(bool ready) { motionOK=ready; }
+void booted(bool displayStarted) { displayOK = displayStarted; poweredAt = millis(); }
+
+bool flush() { return !dirty || savePrefs(); }
+void diagnostics(char *line,size_t capacity) {
+  const auto *partition=esp_ota_get_running_partition();
+  snprintf(line,capacity,"%s · %u MB / %u MB",partition ? partition->label : "-",
+           unsigned(ESP.getFlashChipSize()>>20),unsigned(ESP.getPsramSize()>>20));
+}
+void poll() {
+  const auto now = millis();
+  const auto age = now-poweredAt;
+  if (otaPending && age>=6000) {
+    if (!displayOK || frames<30 || !psramFound() || ESP.getPsramSize()<0x780000 || storageError ||
+        ESP.getFlashChipSize()!=0x2000000 || !halo_battery().ok || !halo_inputs().touch ||
+        halo_panel_pulses()<3 || recordings_error()==RecordingError::Memory) {
+      if (age>12000) esp_ota_mark_app_invalid_rollback_and_reboot();
+    } else if (esp_ota_mark_app_valid_cancel_rollback()==ESP_OK) otaPending = false;
+  }
+  auto stamp = dirty.load();
+  if (stamp && due(now,stamp+1200) && dirty.compare_exchange_strong(stamp,0)) {
+    if (!savePrefs()) dirty = (now+30000) | 1;
+  }
+  if (uploadTime && (locked || due(now,uploadTime+30000))) { upload.clear(); uploadTime=0; }
+  portalPoll();
+  if (closing) { cancelSync=true; return; }
+  if (!displayOK || otaPending || age < 2000 || radio!=Radio::Off || !network().ssid[0] ||
+      recordings_state()==RecordingState::Recording) return;
+  const auto opts = options();
+  const uint32_t interval = syncDelay(opts.useWeather,opts.economy,failures.load());
+  if ((needsSync || (lastSync && due(now,lastSync+interval))) && acquire(Radio::Sync)) {
+    cancelSync = false;
+    needsSync = false;
+    if (xTaskCreatePinnedToCore(syncTask,"mica_sync",10240,nullptr,2,nullptr,0)!=pdPASS) {
+      sync = Sync::WifiFailed;
+      finishSync(false);
+    }
+  }
+}
+}

@@ -14,13 +14,13 @@
 #include <Preferences.h>
 
 static constexpr int SE_LANG_N = (int)WatchLanguage::Count;
-static constexpr const char *SE_LANG_NAMES[SE_LANG_N] = {"English", "Castellano", "Català"};
+static constexpr const char *SE_LANG_NAMES[SE_LANG_N] = {"English", "Castellano", "Català", "Italiano"};
 static constexpr uint32_t SE_LANG_ACCENT = 0xA8C7FA;
 static constexpr uint32_t SE_LANG_SELECTED = 0x273953;
-static constexpr float SE_LANG_W = 328;
-static constexpr float SE_LANG_H = 68;
-static constexpr float SE_LANG_GAP = 80;
-static constexpr float SE_LANG_Y = 153;
+static constexpr float SE_LANG_W = 312;
+static constexpr float SE_LANG_H = 59;
+static constexpr float SE_LANG_GAP = 70;
+static constexpr float SE_LANG_Y = 136;
 static Press se_lang_press[SE_LANG_N];
 static HaloItem se_lang_head, se_lang_bg[SE_LANG_N], se_lang_label[SE_LANG_N], se_lang_radio[SE_LANG_N],
     se_lang_mark[SE_LANG_N];
@@ -49,7 +49,7 @@ static void language_update(float dt) {
 
 static void language_layout(const HaloView &v) {
   const char *title = tr(UI_LANGUAGE);
-  text_mid(se_lang_head, t_title, title, halo_text_mid(t_title, title), CX, 80, 1, TEXT, 1, &halo_black);
+  text_mid(se_lang_head, t_title, title, halo_text_mid(t_title, title), CX, 71, 1, TEXT, 1, &halo_black);
   se_lang_head.on_black = true;
   halo_view_commit(se_lang_head, v);
   const float mark_mid = halo_text_mid(ic24, "\uf00c");
@@ -97,9 +97,12 @@ struct SeRow {
   const HaloScreen *screen;
 };
 static const SeRow SE_ROWS[] = {
-    {UI_DISPLAY, {"brightness", "brillo", "brillantor"}, "\uf042", 0xFDD663, &DISPLAY_SCREEN},
-    {UI_BATTERY, {"level and history", "nivel e historial", "nivell i historial"}, "\uf240", 0x5CF08A, &BATTERY_SCREEN},
-    {UI_LANGUAGE, {}, "\uf0ac", SE_LANG_ACCENT, &LANGUAGE_SCREEN},
+    {MORE_TITLE, {"face, sound, power", "esfera, sonido, energía", "esfera, so, energia", "quadrante, audio, energia"}, "\uf004", 0x8BEBCC, &OPTIONS_SCREEN},
+    {UI_DISPLAY, {"brightness", "brillo", "brillantor", "luminosità"}, "\uf042", 0xFDD663, &DISPLAY_SCREEN},
+    {UI_BATTERY, {"level and history", "nivel e historial", "nivell i historial", "livello e cronologia"}, "\uf240", 0x5CF08A, &BATTERY_SCREEN},
+    {UI_LANGUAGE, {"", "", "", ""}, "\uf0ac", SE_LANG_ACCENT, &LANGUAGE_SCREEN},
+    {{"Screen PIN","PIN de pantalla","PIN de pantalla","PIN schermo"}, {"privacy","privacidad","privadesa","privacy"}, "\uf013", 0xCDB2FF, &Privacy::SETTINGS},
+    {{"System","Sistema","Sistema","Sistema"}, {"info and power","info y apagado","info i apagada","info e spegnimento"}, "\uf013", 0xFFB4AB, &SYSTEM_SCREEN},
 };
 #define SE_N (int)(sizeof(SE_ROWS) / sizeof(SE_ROWS[0]))
 static HaloList se_list;
@@ -121,13 +124,14 @@ static void settings_load() {
   if (!se_prefs_ready) return;
   dp_value = se_saved = se_seen = constrain((int)se_prefs.getUChar("bright", DP_DEFAULT), 0, DP_STEPS);
   dp_locked = se_lock_saved = se_prefs.getBool("lock", false);
-  const uint8_t language = se_prefs.getUChar("lang", (uint8_t)WatchLanguage::English);
-  se_language_saved = language < SE_LANG_N ? (WatchLanguage)language : WatchLanguage::English;
+  const uint8_t language = se_prefs.getUChar("lang", (uint8_t)WatchLanguage::Catalan);
+  se_language_saved = language < SE_LANG_N ? (WatchLanguage)language : WatchLanguage::Catalan;
   watch_set_language(se_language_saved);
 }
 static void settings_save_poll() {  // from loop()
   if (!se_prefs_ready) return;
-  if (dp_locked != se_lock_saved) se_lock_saved = dp_locked, se_prefs.putBool("lock", se_lock_saved);  // at once
+  if (!Mica::Screen::gate.enabled() && dp_locked != se_lock_saved && se_prefs.putBool("lock",dp_locked))
+    se_lock_saved = dp_locked;  // at once
   const WatchLanguage language = watch_language();
   if (language == se_language_saved) se_language_failed_at = 0;
   else if (!se_language_failed_at || millis() - se_language_failed_at >= 2000) {

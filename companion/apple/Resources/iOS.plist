@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>ca</string>
+	<key>CFBundleDisplayName</key>
+	<string>Mica Pocket</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>Mica Pocket</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.9.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Connecta amb la Mica per enviar veu, notes i els actes que triïs.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Envia els actes d’avui que queden pendents a la Mica quan demanes sincronitzar-la.</string>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Desa les cites que confirmis al teu calendari.</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>micaOS contributors · MIT</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Permet parlar amb l’assistent de la xarxa local que configuris.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Enregistra les notes i preguntes que iniciïs. L’àudio es queda en aquest dispositiu.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Transcriu al dispositiu la veu que envies des del rellotge i les notes que seleccionis.</string>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+		<string>audio</string>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+	</array>
+</dict>
+</plist>
