@@ -202,6 +202,7 @@ static bool over_update(float dt) {
   }
   if (rest && over_q.x == 0 && over_pull.x == 0) {  // закрыли: спрятать и забыть
     if (over.layout) over.layout({0, 0, 1, 0});
+    if (over.leave) over.leave();
     over = {}, over_on = false;
   }
   return over_on && (over_drag || over_q.target > 0.5f);  // закрывается — палец уже циферблату и галерее
@@ -274,8 +275,10 @@ static void face_arrived() {
   if (!main_seen) return;
   main_seen = false;
   if (view != V_HOME) {
-    for (; depth > 0; depth--)
+    for (; depth > 0; depth--) {
       if (scr[depth].layout) scr[depth].layout({0, 0, 1, 0});
+      if (scr[depth].leave) scr[depth].leave();
+    }
     view = V_HOME, back_drag = false;
   }
   if (scr[0].enter) scr[0].enter();
@@ -391,6 +394,7 @@ void halo_nav_update(float dt) {
       if (!back_drag && fabsf(back_p.x - back_p.target) < 0.002f && fabsf(back_p.v) < 0.05f) {
         if (back_p.target > 0.5f) {  // закрыли верхний: спрятать его, ниже — на уровень
           if (scr[depth].layout) scr[depth].layout({0, 0, 1, 0});
+          if (scr[depth].leave) scr[depth].leave();
           depth--;
         }
         view = depth ? V_TOP : V_HOME;

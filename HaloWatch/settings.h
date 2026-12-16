@@ -1,9 +1,9 @@
 // settings.h — the "Settings" screen: a list of sections as the gallery's cards ("Display": the screen's brightness,
-// display.h; "Battery": the level and its history, battery.h). A tap opens the section right over the settings
+// display.h; "Battery": the level and its history, battery.h; "Language": the interface language). A tap opens the section right over the settings
 // (halo_nav_open from an open screen; back — swipe from the left edge, to the face — down from the top or up from the
 // bottom edge).
 //
-// What is set here is kept in flash (NVS, namespace "halowatch": the brightness — "bright", the lock — "lock"): read in
+// The brightness, lock and language are kept in the "halowatch" NVS namespace: read in
 // setup() before halo_begin (the panel starts at the saved brightness, locked or not), written from loop() (a flash
 // write stalls the other core for a moment — not in the middle of a frame); the brightness 0.8 s after the last change
 // (not on every step of a drag), the lock at once.
@@ -13,34 +13,127 @@
 // Included from HaloWatch.ino after display.h and battery.h.
 #include <Preferences.h>
 
+static constexpr int SE_LANG_N = (int)WatchLanguage::Count;
+static constexpr const char *SE_LANG_NAMES[SE_LANG_N] = {"English", "Castellano", "Català"};
+static constexpr uint32_t SE_LANG_ACCENT = 0xA8C7FA;
+static constexpr uint32_t SE_LANG_SELECTED = 0x273953;
+static constexpr float SE_LANG_W = 328;
+static constexpr float SE_LANG_H = 68;
+static constexpr float SE_LANG_GAP = 80;
+static constexpr float SE_LANG_Y = 153;
+static Press se_lang_press[SE_LANG_N];
+static HaloItem se_lang_head, se_lang_bg[SE_LANG_N], se_lang_label[SE_LANG_N], se_lang_radio[SE_LANG_N],
+    se_lang_mark[SE_LANG_N];
+static int se_lang_armed = -1;
+
+static void language_enter() {
+  se_lang_armed = -1;
+  for (auto &p : se_lang_press) halo_spring_set(p.s, 0), p.going_down = false;
+}
+
+static void language_update(float dt) {
+  const HaloFinger &f = halo_finger;
+  if (f.pressed) {
+    se_lang_armed = -1;
+    if (!f.owner && fabsf(f.x0 - CX) < SE_LANG_W / 2) {
+      for (int i = 0; i < SE_LANG_N; ++i) {
+        if (fabsf(f.y0 - (SE_LANG_Y + i * SE_LANG_GAP)) < SE_LANG_H / 2) se_lang_armed = i;
+      }
+    }
+  }
+  if (f.dragging || f.owner) se_lang_armed = -1;
+  if (f.tap && se_lang_armed >= 0) watch_set_language((WatchLanguage)se_lang_armed);
+  for (int i = 0; i < SE_LANG_N; ++i) press_update(se_lang_press[i], i == se_lang_armed && f.down, dt);
+  if (!f.down) se_lang_armed = -1;
+}
+
+static void language_layout(const HaloView &v) {
+  const char *title = tr(UI_LANGUAGE);
+  text_mid(se_lang_head, t_title, title, halo_text_mid(t_title, title), CX, 80, 1, TEXT, 1, &halo_black);
+  se_lang_head.on_black = true;
+  halo_view_commit(se_lang_head, v);
+  const float mark_mid = halo_text_mid(ic24, "\uf00c");
+  const int selected = (int)watch_language();
+  for (int i = 0; i < SE_LANG_N; ++i) {
+    const float y = SE_LANG_Y + i * SE_LANG_GAP;
+    const bool active = i == selected;
+    const float press = halo_clamp01(se_lang_press[i].s.x);
+    HaloItem &bg = se_lang_bg[i];
+    bg.kind = HI_RRECT, bg.x = CX, bg.y = y, bg.w = SE_LANG_W, bg.h = SE_LANG_H;
+    bg.r = SE_LANG_H / 2 - 12 * press, bg.scale = 1, bg.alpha = 1;
+    bg.color = active ? SE_LANG_SELECTED : CARD_HI, bg.on_black = true;
+    halo_view_commit(bg, v);
+    text_base(se_lang_label[i], t24, SE_LANG_NAMES[i], CX - SE_LANG_W / 2 + 32, y + 8, 1, TEXT, 1, &bg);
+    halo_view_commit(se_lang_label[i], v);
+    HaloItem &radio = se_lang_radio[i];
+    radio.kind = active ? HI_CIRCLE : HI_ARC;
+    radio.x = CX + SE_LANG_W / 2 - 38, radio.y = y, radio.r = active ? 17 : 13;
+    radio.w = 2, radio.a0 = 0, radio.a1 = 2 * HALO_PI, radio.scale = 1, radio.alpha = 1;
+    radio.color = active ? SE_LANG_ACCENT : DIM, radio.on_black = false;
+    halo_view_commit(radio, v);
+    text_mid(se_lang_mark[i], ic24, "\uf00c", mark_mid, CX + SE_LANG_W / 2 - 38, y, 0.7f,
+             SE_LANG_SELECTED, active ? 1 : 0, &radio);
+    halo_view_commit(se_lang_mark[i], v);
+  }
+}
+
+static void language_draw() {
+  halo_item_draw(se_lang_head);
+  for (int i = 0; i < SE_LANG_N; ++i) {
+    halo_item_draw(se_lang_bg[i]);
+    halo_item_draw(se_lang_label[i]);
+    halo_item_draw(se_lang_radio[i]);
+    halo_item_draw(se_lang_mark[i]);
+  }
+}
+
+static const HaloScreen LANGUAGE_SCREEN = {language_enter, language_update, language_layout, language_draw,
+                                           false, HALO_HOME_BOTH};
+
 struct SeRow {
-  const char *title, *sub, *icon;  // the icon — Font Awesome (ic24)
+  LocalText title, sub;
+  const char *icon;
   uint32_t color;
   const HaloScreen *screen;
 };
 static const SeRow SE_ROWS[] = {
-    {"Display", "brightness", "", 0xFDD663, &DISPLAY_SCREEN},
-    {"Battery", "level and history", "", 0x5CF08A, &BATTERY_SCREEN},
+    {UI_DISPLAY, {"brightness", "brillo", "brillantor"}, "\uf042", 0xFDD663, &DISPLAY_SCREEN},
+    {UI_BATTERY, {"level and history", "nivel e historial", "nivell i historial"}, "\uf240", 0x5CF08A, &BATTERY_SCREEN},
+    {UI_LANGUAGE, {}, "\uf0ac", SE_LANG_ACCENT, &LANGUAGE_SCREEN},
 };
 #define SE_N (int)(sizeof(SE_ROWS) / sizeof(SE_ROWS[0]))
 static HaloList se_list;
 static Press se_press[SE_N];
 static int se_armed = -1;
-static float se_mid_head, se_mid_icon;
+static float se_mid_icon;
 static HaloItem se_head, se_bg[SE_N], se_disc[SE_N], se_icon[SE_N], se_title[SE_N], se_sub[SE_N];
 static Preferences se_prefs;
+static bool se_prefs_ready;
 static int se_saved = -1, se_seen = -1;  // the brightness in flash; the last one seen and when it changed
 static uint32_t se_changed_at;
 
 static bool se_lock_saved;
+static WatchLanguage se_language_saved;
+static uint32_t se_language_failed_at;
 
 static void settings_load() {
-  se_prefs.begin("halowatch", false);
+  se_prefs_ready = se_prefs.begin("halowatch", false);
+  if (!se_prefs_ready) return;
   dp_value = se_saved = se_seen = constrain((int)se_prefs.getUChar("bright", DP_DEFAULT), 0, DP_STEPS);
   dp_locked = se_lock_saved = se_prefs.getBool("lock", false);
+  const uint8_t language = se_prefs.getUChar("lang", (uint8_t)WatchLanguage::English);
+  se_language_saved = language < SE_LANG_N ? (WatchLanguage)language : WatchLanguage::English;
+  watch_set_language(se_language_saved);
 }
 static void settings_save_poll() {  // from loop()
+  if (!se_prefs_ready) return;
   if (dp_locked != se_lock_saved) se_lock_saved = dp_locked, se_prefs.putBool("lock", se_lock_saved);  // at once
+  const WatchLanguage language = watch_language();
+  if (language == se_language_saved) se_language_failed_at = 0;
+  else if (!se_language_failed_at || millis() - se_language_failed_at >= 2000) {
+    if (se_prefs.putUChar("lang", (uint8_t)language) == sizeof(uint8_t)) se_language_saved = language;
+    else se_language_failed_at = millis();
+  }
   const int v = dp_value;
   if (v != se_seen) se_seen = v, se_changed_at = millis();
   if (v != se_saved && millis() - se_changed_at > 800) {
@@ -54,7 +147,6 @@ static void settings_build() {
   h[0] = M_HEAD_H;
   for (int i = 0; i < SE_N; i++) h[i + 1] = M_ITEM_H;
   halo_list_init(se_list, h, SE_N + 1, 64, 330, true);
-  se_mid_head = halo_text_mid(t_title, "Settings");
   se_mid_icon = halo_text_mid(ic24, SE_ROWS[0].icon);
 }
 
@@ -80,7 +172,9 @@ static void settings_update(float dt) {
 static void settings_layout(const HaloView &v) {
   const HaloListFx &h = se_list.fx[0];
   if (se_list.moving && v.a > 0 && v.s >= 0.999f) halo_subpixel = true;
-  text_mid(se_head, t_title, "Settings", se_mid_head, CX, h.top + M_HEAD_H / 2, 1, TEXT, h.a_bg, &halo_black);
+  const char *title = tr(UI_SETTINGS);
+  text_mid(se_head, t_title, title, halo_text_mid(t_title, title), CX, h.top + M_HEAD_H / 2, 1, TEXT, h.a_bg,
+           &halo_black);
   se_head.on_black = true;
   halo_view_commit(se_head, v);
   for (int k = 0; k < SE_N; k++) {  // a card as in the gallery: a colored circle with the icon, the title, the subtitle
@@ -96,8 +190,9 @@ static void settings_layout(const HaloView &v) {
     dc.kind = HI_CIRCLE, dc.x = ix, dc.y = iy, dc.r = 32, dc.scale = s, dc.color = d.color, dc.alpha = ac;
     dc.on_black = true;
     text_mid(se_icon[k], ic24, d.icon, se_mid_icon, ix, iy, s, 0x1B1B1F, ac, &dc);
-    text_base(se_title[k], t24, d.title, x0 + 104 * s, y0 + 46 * s, s, TEXT, ac, &bg);
-    text_base(se_sub[k], t20, d.sub, x0 + 104 * s, y0 + 80 * s, s, DIM, ac, &bg);
+    text_base(se_title[k], t24, tr(d.title), x0 + 104 * s, y0 + 46 * s, s, TEXT, ac, &bg);
+    const char *sub = d.screen == &LANGUAGE_SCREEN ? watch_language_name() : tr(d.sub);
+    text_base(se_sub[k], t20, sub, x0 + 104 * s, y0 + 80 * s, s, DIM, ac, &bg);
     halo_view_commit(bg, v), halo_view_commit(dc, v), halo_view_commit(se_icon[k], v);
     halo_view_commit(se_title[k], v), halo_view_commit(se_sub[k], v);
   }

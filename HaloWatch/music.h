@@ -11,6 +11,7 @@
 // and that a track ran out (mu_ended). A track is mapped into memory when it starts (esp_partition_mmap: reading goes
 // through the flash cache, it does not stop the other core as a flash read call would).
 #include <esp_partition.h>
+#include "src/watch_audio.h"
 
 #define MU_MAX 8
 struct MuTrack {
@@ -31,6 +32,9 @@ static int16_t mu_buf[512];         // the decoded block
 static int mu_have, mu_at;          // samples in it and how far it has been played
 static uint32_t mu_next_block;
 static volatile bool mu_audio_started;
+static unsigned mu_phase;
+static int16_t mu_current_sample, mu_next_sample;
+static bool mu_sample_ready, mu_next_ready;
 
 static void music_begin() {
   mu_part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_FAT, "ffat");
@@ -39,12 +43,20 @@ static void music_begin() {
   mu_n = min((int)(head[6] | head[7] << 8), MU_MAX);
   memcpy(&mu_rate, head + 8, 4);
   mu_block = head[12] | head[13] << 8, mu_spb = head[14] | head[15] << 8;
-  if (mu_spb > 512) mu_n = 0;
+  if (mu_rate < 8000 || mu_rate > 48000 || mu_spb < 1 || mu_spb > 512 ||
+      mu_block < 4 || mu_spb != 1 + (mu_block - 4) * 2) mu_n = 0;
   for (int i = 0; i < mu_n; i++) {
     const uint8_t *t = head + 16 + i * 128;
     memcpy(&mu_tracks[i].off, t, 4), memcpy(&mu_tracks[i].bytes, t + 4, 4), memcpy(&mu_tracks[i].samples, t + 8, 4);
     memcpy(mu_tracks[i].title, t + 12, 56), memcpy(mu_tracks[i].artist, t + 68, 56);
     mu_tracks[i].title[56] = mu_tracks[i].artist[56] = 0;
+    const MuTrack &track = mu_tracks[i];
+    if (track.off < sizeof(head) || track.off > mu_part->size ||
+        track.bytes > mu_part->size - track.off || track.bytes < (unsigned)mu_block ||
+        track.bytes % mu_block || !track.samples || track.samples > (track.bytes / mu_block) * mu_spb) {
+      mu_n = 0;
+      return;
+    }
   }
 }
 
@@ -85,41 +97,63 @@ static bool mu_open(int t) {  // map the track into memory
   return true;
 }
 
-// The audio task: n samples of the current track (fewer — it ran out, or nothing is playing)
+static bool mu_take_sample(int16_t &sample) {
+  const MuTrack &t = mu_tracks[mu_cur];
+  if (mu_at >= mu_have) {
+    if ((mu_next_block + 1) * mu_block > t.bytes) return false;
+    mu_decode(mu_data + mu_next_block++ * mu_block);
+    mu_have = mu_spb;
+    mu_at = 0;
+  }
+  sample = mu_buf[mu_at++];
+  return true;
+}
+
+// The watch's shared speaker clock runs at 24 kHz. Interpolate the original 22.05 kHz music without changing pitch.
 static int mu_fill(int16_t *out, int n) {
   const int cmd = mu_cmd;
   if (cmd >= 0 && cmd < mu_n) {
     mu_cmd = -1;
     mu_cur = mu_open(cmd) ? cmd : -1;
     mu_pos = 0, mu_have = mu_at = 0, mu_next_block = 0, mu_ended = false;
+    mu_phase = 0, mu_sample_ready = mu_next_ready = false;
   }
   if (!mu_play || !mu_data || mu_ended) return 0;
-  const MuTrack &t = mu_tracks[mu_cur];
+  if (!mu_sample_ready) {
+    mu_sample_ready = mu_take_sample(mu_current_sample);
+    mu_next_ready = mu_sample_ready && mu_take_sample(mu_next_sample);
+    if (!mu_sample_ready) {
+      mu_ended = true;
+      return 0;
+    }
+  }
   int k = 0;
-  while (k < n) {
-    if (mu_at >= mu_have) {
-      if ((mu_next_block + 1) * mu_block > t.bytes) {
+  while (k < n && !mu_ended) {
+    const int32_t delta = mu_next_ready ? int(mu_next_sample) - mu_current_sample : 0;
+    out[k++] = mu_current_sample + delta * int(mu_phase) / int(WATCH_AUDIO_RATE);
+    mu_phase += mu_rate;
+    while (mu_phase >= WATCH_AUDIO_RATE) {
+      mu_phase -= WATCH_AUDIO_RATE;
+      mu_pos++;
+      if (!mu_next_ready) {
         mu_ended = true;
         break;
       }
-      mu_decode(mu_data + mu_next_block++ * mu_block);
-      mu_have = mu_spb, mu_at = 0;
+      mu_current_sample = mu_next_sample;
+      mu_next_ready = mu_take_sample(mu_next_sample);
     }
-    const int m = min(n - k, mu_have - mu_at);
-    memcpy(out + k, mu_buf + mu_at, m * 2);
-    k += m, mu_at += m;
   }
-  mu_pos += k;
   return k;
 }
 
 static void music_start_audio() {  // the first play: I2S and the codec — in a task of their own (a few ms of I2C)
   if (mu_audio_started) return;
   mu_audio_started = true;
-  xTaskCreatePinnedToCore(
+  if (xTaskCreatePinnedToCore(
       [](void *) {
-        halo_audio_begin(mu_fill, mu_rate);
+        watch_audio_music(mu_fill);
+        if (!watch_audio_begin()) mu_audio_started = false;
         vTaskDelete(nullptr);
       },
-      "audio_init", 3072, nullptr, 2, nullptr, 0);
+      "audio_init", 3072, nullptr, 2, nullptr, 0) != pdPASS) mu_audio_started = false;
 }

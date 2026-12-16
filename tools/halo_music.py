@@ -9,12 +9,13 @@ Usage / использование:
 Звук: ffmpeg → моно 22 050 Гц, срез ниже 120 Гц (маленький динамик их не играет, а запас громкости съедают),
 громкость всех треков к одной (loudnorm: −14 LUFS, пики не выше −1,5 дБ) → IMA ADPCM, 4 бита на отсчёт (блоки
 по 256 байт: 4 байта заголовка — первый отсчёт и шаг, дальше 504 отсчёта, младшая тетрада первой; так пишет
-ffmpeg adpcm_ima_wav). 22 050 Гц × 4 бита = 11 КБ в секунду: 23 МБ раздела — около 35 минут.
+ffmpeg adpcm_ima_wav). 22 050 Гц × 4 бита = 11 КБ в секунду.
 
 Образ: заголовок 4 КБ — "HWM1", версия, число треков, частота, размер блока, отсчётов в блоке; на каждый трек 128
 байт: смещение от начала раздела, байты, отсчёты, название (56 байт UTF-8), исполнитель (56). Каждый трек — с
 границы 64 КБ (плата отображает его в память страницами по 64 КБ: esp_partition_mmap).
 """
+import csv
 import glob
 import os
 import shlex
@@ -27,7 +28,17 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RATE, BLOCK = 22050, 256
 SPB = (BLOCK - 4) * 2 + 1  # отсчётов в блоке
-PART_OFFSET, PART_SIZE = 0x910000, 0x16E0000
+
+
+def music_partition(sketch):
+    with open(os.path.join(sketch, "partitions.csv"), encoding="utf-8", newline="") as table:
+        for row in csv.reader(line for line in table if line.strip() and not line.startswith("#")):
+            name, partition_type, subtype, offset, size, *_ = (cell.strip() for cell in row)
+            if (name, partition_type, subtype) == ("ffat", "data", "fat"):
+                return int(offset, 0), int(size, 0)
+    sys.exit("Music partition 'ffat' is missing from partitions.csv")
+
+
 def find_esptool():
     for name in ("esptool", "esptool.py"):
         if shutil.which(name):
@@ -95,9 +106,12 @@ def main():
         sys.exit(__doc__)
     sketch = os.path.abspath(args[0])
     name = os.path.basename(sketch.rstrip("/"))
+    part_offset, part_size = music_partition(sketch)
     tracks = read_conf(os.path.join(sketch, "assets", "music.conf"))
     if not tracks:
         sys.exit("в music.conf нет треков")
+    if len(tracks) > 8:
+        sys.exit("HaloWatch supports up to 8 music tracks")
     head = bytearray(4096)
     struct.pack_into("<4sHHIHH", head, 0, b"HWM1", 1, len(tracks), RATE, BLOCK, SPB)
     blob = bytearray()
@@ -110,15 +124,15 @@ def main():
         print(f"  {title} — {artist}: {int(samples / RATE) // 60}:{int(samples / RATE) % 60:02d}, {len(body) / 1024:.0f} КБ")
         off = (0x10000 + len(blob) + 0xFFFF) & ~0xFFFF
     image = bytes(head) + b"\xff" * (0x10000 - len(head)) + bytes(blob)
-    if len(image) > PART_SIZE:
-        sys.exit(f"образ {len(image) / 1e6:.1f} МБ больше раздела ({PART_SIZE / 1e6:.1f} МБ)")
+    if len(image) > part_size:
+        sys.exit(f"образ {len(image) / 1e6:.1f} МБ больше раздела ({part_size / 1e6:.1f} МБ)")
     os.makedirs(os.path.join(ROOT, "build", "music"), exist_ok=True)
     path = os.path.join(ROOT, "build", "music", name + ".bin")
     open(path, "wb").write(image)
     print(f"{len(tracks)} треков, {len(image) / 1e6:.1f} МБ → {path}")
     if "--flash" in sys.argv:
         subprocess.run(find_esptool() + ["--chip", "esp32s3", "--port", find_port(), "--baud", "921600", "write_flash",
-                                         hex(PART_OFFSET), path], check=True)
+                                         hex(part_offset), path], check=True)
 
 
 if __name__ == "__main__":

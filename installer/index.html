@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ca">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Instal·la HaloWatch per USB a la teva Waveshare ESP32-S3-Touch-AMOLED-1.75C.">
+  <meta name="color-scheme" content="dark">
+  <title>Instal·lador de HaloWatch</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span> HaloWatch</div>
+    <a href="https://github.com/borborborja/HaloWatch">Codi a GitHub <span aria-hidden="true">↗</span></a>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <p class="hardware">Waveshare ESP32-S3-Touch-AMOLED-1.75C</p>
+        <h1 id="page-title">Instal·la<br>HaloWatch</h1>
+        <p class="description">Connecta el rellotge amb un cable USB de dades i instal·la el firmware des de Chrome a l’ordinador.</p>
+        <div class="install-panel">
+          <label class="music-option"><input id="music" type="checkbox"> Carrega les quatre peces de música de mostra</label>
+          <p class="help" id="music-help">Marca-ho en una primera instal·lació si vols la música inclosa. Aquesta opció substitueix la biblioteca musical existent.</p>
+          <button type="button" id="install" disabled aria-describedby="status music-help">Connecta per USB</button>
+          <p id="status" class="status" role="status">Carregant el paquet de firmware…</p>
+          <progress id="progress" max="100" aria-label="Progrés de la instal·lació" hidden></progress>
+          <p id="version" class="version" hidden></p>
+          <noscript>Activa JavaScript i torna a carregar la pàgina per fer servir la connexió USB.</noscript>
+        </div>
+      </div>
+      <figure aria-label="Esfera de HaloWatch" class="watch-preview">
+        <div class="orbit" aria-hidden="true"></div>
+        <div class="watch-case">
+          <img src="./face.png" width="466" height="466" alt="Esfera circular de HaloWatch amb l’hora, la data i la temperatura">
+        </div>
+      </figure>
+    </section>
+    <section class="support" aria-label="Ajuda amb la connexió i la configuració">
+      <div>
+        <h2>Chrome no detecta el rellotge?</h2>
+        <p>Apaga completament el rellotge. Mantén premut <strong>BOOT</strong> mentre reconnectes l’USB i deixa anar el botó quan aparegui el port. Tanca abans qualsevol monitor sèrie.</p>
+        <a href="https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C/FAQ">Consulta la guia de Waveshare <span aria-hidden="true">↗</span></a>
+      </div>
+      <div>
+        <h2>Després d’instal·lar</h2>
+        <p>Fes lliscar el dit cap amunt des de l’esfera per obrir la galeria. A <strong>Ajustos → Idioma</strong> pots triar l’anglès, el castellà o el català.</p>
+        <a href="./openclaw.html">Configura OpenClaw <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -32,19 +32,19 @@ touch it, press a button or pick it up.
 - **Transitions**: Fade between the face and the gallery, the Android 16 transition into screens, swipe back from
   the left edge that follows the finger.
 - **Player** with real music (four 20-second public-domain excerpts), a wavy play button and a progress ring.
-- **Settings**: a brightness slider (remembered after a restart) and a battery screen with a 24-hour chart.
+- **Settings** includes brightness, a 24-hour battery chart and an **English / Castellano / Català** language selector. The watch remembers the selection and updates dates, time and labels immediately.
+- **Recorder** captures both microphones at 24 kHz and 16 bits. The watch shows both levels, plays saved clips and exports stereo WAV files over USB.
+- **OpenClaw** starts a live voice conversation over Wi-Fi. The screen displays connection progress, a reactive waveform, listening and speaking states, and a short transcript. See [setting up OpenClaw](docs/openclaw.md).
 - **Always On**: after 15 s without touches or motion the screen fades out and only the face's date and clock stay,
   dimmed, on black. The board sleeps and wakes once a minute for a moment to change the digits (and shift them a few
   pixels, so the AMOLED does not burn in). **Touch the screen, press BOOT or pick the watch up** — you are back where
-  you were, at full brightness, at once; the waking touch presses nothing. On our battery Always On used about
-  **10 % in 8 hours** (100 % → 90 % overnight).
+  you were, at full brightness, at once; the waking touch presses nothing. Upstream measured about **10 % in 8 hours**
+  on its test unit before the voice features were added.
 - **Buttons**: BOOT turns the screen fully off and puts the board to sleep (a touch, BOOT or picking it up wakes it —
   picking up only after it has lain still, so turning it off in your hand does not wake it again); PWR locks the touch
   screen (a lock icon appears at the top), a long press unlocks.
 
-There is no Wi-Fi in this version and the board has no separate real-time clock chip (see [The board](#the-board)),
-so the watch starts at a **random date and
-time** and keeps going from there. The weather and health numbers are demo data.
+Wi-Fi is used for OpenClaw conversations. The clock starts from a demo date and time after a cold boot. Weather and health values are demo data, and Alarm is a gallery preview.
 
 ### Gestures
 
@@ -69,13 +69,13 @@ and schematics — [GitHub](https://github.com/waveshareteam/ESP32-S3-Touch-AMOL
 | Part | What it is | In HaloWatch |
 | --- | --- | --- |
 | Processor | ESP32-S3R8: two Xtensa LX7 cores up to 240 MHz, 512 KB SRAM, 8 MB PSRAM | both cores draw every frame |
-| Flash | 32 MB | firmware and a partition for music |
-| Radio | Wi-Fi 2.4 GHz (802.11 b/g/n), Bluetooth 5 LE, onboard antenna | not used in this version |
+| Flash | 32 MB | firmware, music and a dedicated recording partition |
+| Radio | Wi-Fi 2.4 GHz (802.11 b/g/n), Bluetooth 5 LE, onboard antenna | Wi-Fi for OpenClaw |
 | Screen | 1.75" AMOLED, 466 × 466, 16.7M colors, 700 cd/m², CO5300 driver over QSPI, TE signal | own driver |
 | Touch | capacitive, CST9217 (I2C) | own driver |
 | Motion sensor | QMI8658, 6 axes: accelerometer and gyroscope | wakes the watch when you pick it up (its wake-on-motion pin, INT1, goes to GPIO21) |
 | Power | AXP2101 power chip, connector for a 3.7 V Li-ion battery (MX1.25), charging over USB | battery screen, PWR button |
-| Sound | ES8311 codec with a speaker; ES7210 with two microphones and echo cancellation | the player (ES8311) |
+| Sound | ES8311 codec with a speaker and ES7210 with two microphone channels | player, WAV recorder and OpenClaw |
 | Buttons | PWR and BOOT, both programmable | lock; screen off and sleep |
 | USB | Type-C, the ESP32-S3's own USB: flashing and a serial port | flashing, USB commands |
 | Case | one-piece CNC aluminum, anodized, lanyard holes | — |
@@ -122,26 +122,15 @@ The frame budget is 16.7 ms.
 
 ## Install
 
-### Ready file (easiest)
+### Install over USB in Chrome
 
-Download **`HaloWatch-v1.1-full.bin`** from [Releases](../../releases) — it holds the firmware and the music. Write it
-to the board at address **0x0**.
+Download the `HaloWatch-Chrome-installer` artifact from a successful [Firmware and Chrome installer build](../../actions/workflows/firmware.yml). Unzip it, serve that directory with `python3 -m http.server 8760 --bind 127.0.0.1`, and open `http://localhost:8760` in desktop Chrome. To build the same web installer locally, run `tools/build_installer.sh` after installing the ESP32 core below, Node.js 22, Python 3 and FFmpeg. The site goes in `build/installer`.
 
-**In the browser** (Chrome or Edge, any OS): open [ESP Tool](https://espressif.github.io/esptool-js/), connect the
-board by USB, press **Connect**, set the flash address to `0x0`, choose the file and press **Program**.
+Connect the **32 MB Waveshare ESP32-S3-Touch-AMOLED-1.75C** with a USB data cable and click **Connecta per USB**. The browser verifies the chip, flash size, package hashes and each segment written. Updates preserve HaloWatch settings and recordings. Select the music checkbox to install the four bundled tracks, replacing any existing music library. If the port fails to appear, follow the [Waveshare BOOT instructions](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C/FAQ).
 
-**From the command line** (macOS, Linux, Windows; needs Python 3):
+The original unmodified firmware is available from the [upstream releases](https://github.com/PopaSpinka/HaloWatch/releases). The upstream full image overlaps the new recording area. Export any WAVs before switching back.
 
-```bash
-pip install esptool
-esptool --chip esp32s3 write-flash 0x0 HaloWatch-v1.1-full.bin
-```
-
-esptool finds the board itself; if not, add `--port` with the board's port: `/dev/cu.usbmodem101` on macOS,
-`/dev/ttyACM0` on Linux, `COM5` on Windows. On Linux you may need to add yourself to the `dialout` group first.
-
-If the board doesn't connect: hold **BOOT**, plug in the cable, release **BOOT**, and try again. After writing, press
-**PWR** or replug the cable.
+See the [hardware checks](docs/release-checks.md) for what needs to pass on a physical 1.75C before a production release.
 
 ### From source
 
@@ -160,22 +149,32 @@ Build and upload (replace the port with yours):
 arduino-cli compile --upload -p /dev/cu.usbmodem101 --libraries libraries --fqbn "esp32:esp32:esp32s3:FlashSize=32M,PSRAM=opi,FlashMode=qio,PartitionScheme=app5M_fat24M_32MB,USBMode=hwcdc,CDCOnBoot=cdc" HaloWatch
 ```
 
-Music for the player is written once, into its own flash partition (needs `ffmpeg` and `esptool`):
+Music for the player is written once, into the 7 MiB music partition (needs `ffmpeg` and `esptool`):
 
 ```bash
 python3 tools/halo_music.py HaloWatch --flash --port /dev/cu.usbmodem101
 ```
 
 Your own music works the same way: put a file into `HaloWatch/assets/music/` (any format ffmpeg reads) and add a
-line to `HaloWatch/assets/music.conf`.
+line to `HaloWatch/assets/music.conf`. Rebuild any older music image larger than 7 MiB before writing it to this layout.
 
 Fonts, icons and images are already built into `HaloWatch/src/halo_assets.*`. To change them, edit
 `HaloWatch/assets/halo.conf` and run `python3 tools/halo_assets.py HaloWatch` (needs `pip install numpy pillow`; the
 fonts are downloaded from their original repositories on first run).
 
+### Voice recordings
+
+Open **Gallery → Recorder**, then tap the centre button to record or stop. Use the side buttons to play or delete the selected clip. The dedicated flash partition holds about 2 minutes and 50 seconds of stereo audio in total. Recording continues while the display is off, and a red dot stays visible on other screens when the display is on. If storage is unavailable, the recorder can prepare its own partition after you confirm clearing that area. To export a WAV, connect the USB cable and close any serial monitor.
+
+```bash
+python3 -m pip install pyserial
+python3 tools/halo_recordings.py --port /dev/cu.usbmodem101
+python3 tools/halo_recordings.py --port /dev/cu.usbmodem101 7
+```
+
 ### USB commands
 
-The firmware listens on the USB serial port (115200). A few commands: `face`, `face off`, `open 0`…`5`, `back`,
+The firmware listens on the USB serial port (115200). A few commands: `face`, `face off`, `open 0`…`7`, `back`,
 `tap X Y`, `swipe up|down|left|right [edge]`, `pwr`, `pwr long`, `boot`, `batdemo`, `log`, `sys`; Always On:
 `sleep`, `wake`, `aod on|off`, `idle N` (seconds, 0 — never).
 
@@ -189,7 +188,8 @@ USB too — then wake it by hand before flashing.
 | --- | --- |
 | `HaloWatch/` | The firmware: `HaloWatch.ino` (gallery, pages), `face.h`, `weather.h`, `player.h`, `music.h`, `settings.h`, `display.h`, `battery.h`, `power.h` (Always On and sleep); `assets/` — fonts, icons and music sources |
 | `libraries/Halo/` | The Halo library: display and touch drivers, frame engine, drawing, springs, lists, screen transitions, audio, sleep and wake-up |
-| `tools/` | `halo_assets.py` — fonts, icons and images for Halo; `halo_music.py` — music for the player |
+| `tools/` | Asset and music tools, USB recording export, installer build and the OpenClaw Realtime Talk bridge |
+| `installer/` | Chrome USB installer source |
 
 ## Versions
 
@@ -219,6 +219,7 @@ Third-party parts included in this repository:
 | Google Sans Flex font (glyphs rendered into `HaloWatch/src/halo_assets.cpp`) | Google | [SIL OFL 1.1](https://openfontlicense.org) |
 | Font Awesome Free icons (rendered into `HaloWatch/src/halo_assets.cpp`) | Fonticons, Inc. | icons [CC BY 4.0](https://fontawesome.com/license/free) |
 | ES8311 codec register sequence (`libraries/Halo/src/halo_audio.cpp`) | based on Espressif's es8311 driver | Apache 2.0 |
+| ES7210 sample clock and microphone configuration (`HaloWatch/src/watch_audio.cpp`) | based on [Espressif's ES7210 driver](https://github.com/espressif/esp-adf/blob/master/components/esp_codec_dev/device/es7210/es7210.c) and the [Waveshare schematic](https://files.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-1.75C/ESP32-S3-Touch-AMOLED-1.75C-schematic.pdf) | Apache 2.0 for the Espressif driver |
 | Board pins and display start-up sequence | based on [Waveshare examples](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C) | Apache 2.0 |
 | Board picture (`docs/board.webp`) | Waveshare, from the [product page](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm) | shown only to identify the board |
 

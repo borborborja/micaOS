@@ -78,7 +78,10 @@ bool halo_i2c_read(HaloI2c d, uint8_t reg, uint8_t *buf, int n);
 // MCLK = 256·fs (16 000 … 48 000). Нужен тач (cfg.touch): кодек на его шине. Начинать, когда звук понадобился:
 // I2S берёт ~6 КБ внутренней памяти
 typedef int (*HaloAudioFill)(int16_t *buf, int n);
-bool halo_audio_begin(HaloAudioFill fill, int sample_rate = 22050);
+bool halo_audio_begin(HaloAudioFill fill, int sample_rate = 22050, bool duplex = false);
+bool halo_audio_input(bool enabled);
+constexpr int HALO_AUDIO_OVERRUN = -2;  // DMA dropped captured audio before the consumer could read it
+int halo_audio_read(int16_t *stereo, size_t frames, uint32_t timeout_ms);
 void halo_audio_volume(int v);  // 0..100 (громкость кодека; 60 — как в AmoledAudio)
 int halo_audio_get_volume();
 // Касания: выключить (блокировка) — палец не виден никому; halo_finger_blocked() — коснулись, пока выключены (раз на
@@ -483,6 +486,7 @@ struct HaloScreen {
   // Жест с этого экрана (главного или открытого на нём) на циферблат (halo_nav_face) — под то, как экран движется:
   // HALO_HOME_*; 0 — свайп вниз от верхнего края
   uint8_t home;
+  void (*leave)() = nullptr;  // called once when navigation removes the screen
 };
 enum : uint8_t {
   HALO_HOME_DOWN = 1,  // свайп вниз от верхнего края: всё уходит вниз (списки — как у ленты галереи)

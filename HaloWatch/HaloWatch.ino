@@ -1,38 +1,17 @@
-// HaloWatch — циферблат и карусель из WearKit на своей библиотеке Halo.
-//
-// Главный — циферблат по макету (face.h): дата, время, плашка погоды; всё, что меняется, — с анимацией (цифры и буквы
-// прокручиваются, значок погоды сменяется). Нажатие — меняется всё сразу (показ), нажатие на плашку — погода прямо
-// поверх циферблата (переход Zoom, Fade или Slide — долгое нажатие; назад — свайп вверх от нижнего края:
-// halo_nav_face_open). Свайп вверх по циферблату — переход Fade к галерее, свайп вниз от её верхнего края — обратно на
-// циферблат (halo_nav_face); с любого экрана галереи — свой жест на циферблат (Pages и Weather — вверх от нижнего края,
-// Settings и заглушки — оба). Пришли на циферблат — в следующий раз галерея с начала.
-//
-// Галерея — карусель из WearKit один в один: лента карточек Wear OS
-// (TransformingLazyColumn: у краёв круга карточки уменьшаются и бледнеют, инерция, «резина» за краями), время по
-// дуге сверху (при прокрутке уезжает), индикатор прокрутки справа (гаснет через 2 с), нажатие на карточку —
-// переход Android 16, назад — свайп от левого края за пальцем. Числа — те же, что в projects/WearKit.
-//
-// Интерфейс на экране — по-английски, шрифт Google Sans Flex со скруглёнными концами (как на Wear OS 6). Пять карточек:
-// «Pages» — пример WearKit «Страницы» (точки и листание), «Weather» — погода по макету (weather.h), «Settings» —
-// разделы настроек (settings.h; «Display» — яркость ползунком из WearKit, display.h), «Alarm» и «Music» — заглушки:
-// экран с названием по центру. Кнопка BOOT гасит и включает экран (плата работает дальше), PWR — блокировка:
-// нажатие — касания не работают, яркость — самая низкая; долгое нажатие — снова как было (display.h).
-//
-// Что откуда (lib/Halo, docs/halo.md): лента — halo_list_* (перенос ленты AmoledWear), переходы — halo_nav_* (как в
-// AmoledWear, но оба экрана вживую, без снимков), дуги — HI_ARC, время по дуге — halo_text_arc. Отдельного чипа часов
-// реального времени на плате нет, а Wi-Fi эта версия не трогает: при включении часы ставят случайные дату и время
-// и идут от них (random_clock ниже). На экран уходит только изменившееся: в покое кадры не рисуются вовсе.
-// Команды: face / face off (циферблат / галерея), open N (0 — «Страницы» … 4, 5 — кнопка у края), back, page N, demo, wx N, fx N, tick [N], day,
-// tap/press/swipe/drag/fling (искусственный палец); приборы — trace, rec, shot, prof, sys, log.
+// HaloWatch watch face, gallery navigation, and sketch entry points.
+// Swipe up from the face to open the gallery. Swipe right from a screen’s left
+// edge to go back, or swipe up from its bottom edge to return to the face.
+// BOOT darkens the screen. A short press on PWR locks touch, and a long press unlocks it.
+// The watch uses Wi-Fi only for OpenClaw and starts from a demo clock on cold boot.
 #pragma GCC optimize("O3", "fast-math")
 #include <Halo.h>
 #include "src/halo_assets.h"
+#include "localization.h"
 
 #define W 466
 #define CX 233.0f
 #define DP 2.0f  // 1 dp Wear OS ≈ 2 пикселя этого экрана
-// No network and no separate real-time clock chip on the board (the ESP32 keeps time only while powered): the watch
-// starts at a random date and time in 2026 and keeps going from there (a demo; for real time, add NTP over Wi-Fi)
+// The demo clock keeps time with the ESP32 while it has power.
 static inline bool halo_clock_valid() {
   return true;
 }
@@ -78,15 +57,21 @@ static void press_update(Press &p, bool held, float dt, const HaloSpringK &k_dow
 
 // ---------- Карточки ----------
 struct Entry {
-  const char *title, *sub, *icon;  // значок — Font Awesome (шрифт ic24)
+  LocalText title, sub;
+  const char *icon;
   uint32_t color;
 };
+enum GalleryEntry { ENTRY_PAGES, ENTRY_ALARM, ENTRY_MUSIC, ENTRY_WEATHER, ENTRY_SETTINGS, ENTRY_RECORDER, ENTRY_OPENCLAW };
+static constexpr LocalText GALLERY_TITLE{"Gallery", "Galería", "Galeria"};
+static constexpr LocalText MORE_TITLE{"More", "Más", "Més"};
 static const Entry ENTRIES[] = {
-    {"Pages", "dots and paging", "", 0x78D9EC},
-    {"Alarm", "rings at 7:30", "", 0xFDD663},
-    {"Music", "piano classics", "", 0xF6B5EA},
-    {"Weather", "now and hourly", "", 0xFFB030},
-    {"Settings", "display brightness", "", 0xA8C7FA},
+    {{"Pages", "Páginas", "Pàgines"}, {"demo cards", "tarjetas de muestra", "targetes de mostra"}, "\uf054", 0x78D9EC},
+    {{"Alarm", "Alarma", "Alarma"}, {"preview", "vista previa", "vista prèvia"}, "\uf0f3", 0xFDD663},
+    {{"Music", "Música", "Música"}, {"piano classics", "clásicos de piano", "clàssics de piano"}, "\uf001", 0xF6B5EA},
+    {{"Weather", "Tiempo", "Temps"}, {"demo forecast", "previsión de muestra", "previsió de mostra"}, "\uf185", 0xFFB030},
+    {UI_SETTINGS, {"display and language", "pantalla e idioma", "pantalla i idioma"}, "\uf013", 0xA8C7FA},
+    {{"Recorder", "Grabadora", "Gravadora"}, {"voice recordings", "grabaciones de voz", "gravacions de veu"}, "\uf130", 0xFFA8A4},
+    {{"OpenClaw", "OpenClaw", "OpenClaw"}, {"live voice", "voz en directo", "veu en directe"}, "\uf0c1", 0x8DE8D2},
 };
 #define N_ENTRIES (int)(sizeof(ENTRIES) / sizeof(ENTRIES[0]))
 
@@ -115,16 +100,16 @@ static HaloSpring sc_pos;          // индикатор прокрутки: п�
 static HaloSpring sc_vis;          // и видимость: виден, пока листают, гаснет через 2 с покоя (пружина k=400)
 static uint32_t sc_idle_ms;
 static HaloMask tt_mask;           // время сверху, «запечённое» по дуге в маску (раз в минуту)
-static float tt_x, tt_y, mid_head, mid_icon, mid_time;
+static float tt_x, tt_y, mid_icon, mid_time;
 static char time_str[8] = "--:--";
 static int clock_h = -1, clock_m = -1;
+static WatchLanguage clock_language = WatchLanguage::Count;
 static HaloItem m_head, m_time, m_sc[3];
 static HaloItem m_bg[N_ENTRIES], m_disc[N_ENTRIES], m_icon[N_ENTRIES], m_title[N_ENTRIES], m_sub[N_ENTRIES];
 static HaloSpring eb_h;  // видимая высота кнопки у края, px
 static HaloSpringK K_EB;
 static Press eb_press;
 static bool eb_armed;
-static float mid_eb;
 static HaloItem m_eb, m_eb_txt;
 
 // Пришли на циферблат (halo_nav_face зовёт enter главного): в следующий раз галерея — с начала, как при запуске
@@ -170,7 +155,8 @@ static void menu_update(float dt) {
 static void menu_layout(const HaloView &v) {
   const HaloListFx &h = menu.fx[0];
   if (menu.moving && v.a > 0 && v.s >= 0.999f) halo_subpixel = true;  // лента едет — буквы с долей пикселя, иначе дрожат
-  text_mid(m_head, t_title, "Gallery", mid_head, CX, h.top + M_HEAD_H / 2, 1, TEXT, h.a_bg, &halo_black);
+  const char *heading = tr(GALLERY_TITLE);
+  text_mid(m_head, t_title, heading, halo_text_mid(t_title, heading), CX, h.top + M_HEAD_H / 2, 1, TEXT, h.a_bg, &halo_black);
   m_head.on_black = true;
   halo_view_commit(m_head, v);
   for (int k = 0; k < N_ENTRIES; k++) {
@@ -188,8 +174,8 @@ static void menu_layout(const HaloView &v) {
     dc.kind = HI_CIRCLE, dc.x = ix, dc.y = iy, dc.r = 32, dc.scale = s, dc.color = d.color, dc.alpha = ac;
     dc.on_black = true;
     text_mid(m_icon[k], ic24, d.icon, mid_icon, ix, iy, s, 0x1B1B1F, ac, &dc);
-    text_base(m_title[k], t24, d.title, x0 + 104 * s, y0 + 46 * s, s, TEXT, ac, &bg);
-    text_base(m_sub[k], t20, d.sub, x0 + 104 * s, y0 + 80 * s, s, DIM, ac, &bg);
+    text_base(m_title[k], t24, tr(d.title), x0 + 104 * s, y0 + 46 * s, s, TEXT, ac, &bg);
+    text_base(m_sub[k], t20, tr(d.sub), x0 + 104 * s, y0 + 80 * s, s, DIM, ac, &bg);
     halo_view_commit(bg, v), halo_view_commit(dc, v), halo_view_commit(m_icon[k], v);
     halo_view_commit(m_title[k], v), halo_view_commit(m_sub[k], v);
   }
@@ -198,7 +184,8 @@ static void menu_layout(const HaloView &v) {
   const float e_bg = halo_clamp01((eh - 4 * DP) / (26 * DP)), e_txt = halo_clamp01((eh - 30 * DP) / (8 * DP));
   m_eb.kind = HI_EDGE, m_eb.x = CX, m_eb.y = CX, m_eb.r = EB_R, m_eb.h = eh, m_eb.w = EB_W, m_eb.v = 48 + (32 - 48) * ep;
   m_eb.scale = 1, m_eb.color = CARD_HI, m_eb.alpha = eh > 1 ? e_bg : 0, m_eb.on_black = true;
-  text_mid(m_eb_txt, t24, "More", mid_eb, CX, e_top + fminf(eh, EB_FULL) * 0.4f, 1, TEXT, eh > 1 ? e_txt : 0,
+  const char *more = tr(MORE_TITLE);
+  text_mid(m_eb_txt, t24, more, halo_text_mid(t24, more), CX, e_top + fminf(eh, EB_FULL) * 0.4f, 1, TEXT, eh > 1 ? e_txt : 0,
            &m_eb);
   halo_view_commit(m_eb, v), halo_view_commit(m_eb_txt, v);
   // Время по дуге сверху: при прокрутке уезжает вверх на 24 dp, уменьшается и гаснет до 0,5 — и пропадает
@@ -241,9 +228,11 @@ static void clock_tick() {
   const time_t now = time(nullptr);
   struct tm t;
   localtime_r(&now, &t);
-  if (t.tm_min == clock_m && t.tm_hour == clock_h) return;
+  const WatchLanguage language = watch_language();
+  if (t.tm_min == clock_m && t.tm_hour == clock_h && language == clock_language) return;
   clock_h = t.tm_hour, clock_m = t.tm_min;
-  snprintf(time_str, sizeof(time_str), "%d:%02d", clock_h % 12 ? clock_h % 12 : 12, clock_m);  // 12 часов, как в США
+  clock_language = language;
+  snprintf(time_str, sizeof(time_str), watch_uses_24h() ? "%02d:%02d" : "%d:%02d", watch_hour(clock_h), clock_m);
   halo_text_arc(tt_mask, t24, time_str, mid_time, TT_R, 0, false, 1, &tt_x, &tt_y);
 }
 
@@ -254,10 +243,8 @@ static void menu_build() {
   // Низ последней карточки в конце ленты — 333 (было 300: лента и кнопка у края выдвигались слишком далеко; край
   // поставлен там, где его оставил пользователь, — на 33 px ниже), до кнопки — 20 px
   halo_list_init(menu, heights, N_ENTRIES + 1, 64, 333, true);
-  mid_head = halo_text_mid(t_title, "Gallery");
-  mid_icon = halo_text_mid(ic24, ENTRIES[1].icon);  // все значки — по одной середине (как в WearKit)
+  mid_icon = halo_text_mid(ic24, ENTRIES[ENTRY_ALARM].icon);
   mid_time = halo_text_mid(t24, "0123456789");
-  mid_eb = halo_text_mid(t24, "More");
   K_EB = halo_spring(halo_stiff(400), 1);
   halo_text_arc(tt_mask, t24, time_str, mid_time, TT_R, 0, false, 1, &tt_x, &tt_y);
 }
@@ -269,7 +256,7 @@ static float st_mid;
 static const char *st_text;  // название: карточки или кнопки у края
 
 static void stub_enter() {
-  st_text = cur < N_ENTRIES ? ENTRIES[cur].title : "More";
+  st_text = tr(cur < N_ENTRIES ? ENTRIES[cur].title : MORE_TITLE);
   st_mid = halo_text_mid(t_title, st_text);
 }
 static void stub_layout(const HaloView &v) {
@@ -292,18 +279,20 @@ static void stub_draw() {
 // менял оттенок ступеньками. На чёрном меняются только кружок, значок, число и подпись, и гаснут они сами (тусклым
 // цветом на чёрном): кадр листания 12,6 → 2,9 мс, шина 53 → 14 %, 0 разрывов (замеры — docs/halo.md, раздел 7).
 #define PG_N 4
-static const char *const PG_TITLE[PG_N] = {"Heart rate", "Steps", "Sleep", "Weather"};
-static const char *const PG_VALUE[PG_N] = {"72", "6,420", "7:45", "66°"};
+static constexpr LocalText PG_TITLE[PG_N] = {{"Heart rate", "Pulso", "Pols"}, {"Steps", "Pasos", "Passos"},
+    {"Sleep", "Sueño", "Son"}, {"Weather", "Tiempo", "Temps"}};
+static constexpr LocalText PG_VALUE[PG_N] = {{"72", "72", "72"}, {"6,420", "6.420", "6.420"},
+    {"7:45", "7:45", "7:45"}, {"66°", "19°", "19°"}};
 static const char *const PG_ICON[PG_N] = {"\uf004", "\uf624", "\uf186", "\uf185"};  // сердце, спидометр, луна, солнце
 static const uint32_t PG_COLOR[PG_N] = {0xFF8BCB, 0x5CF08A, 0xC58AF9, 0xFDD663};
-static float pg_mid_t, pg_mid_v, pg_mid_i;
+static float pg_mid_v, pg_mid_i;
 static HaloSpring pg;  // страница (дробная — пока листают)
 static float pg_g0;
 static bool pg_drag;
 static HaloItem pg_disc[PG_N], pg_icon[PG_N], pg_value[PG_N], pg_title[PG_N], pg_dot[PG_N], pg_worm, pg_pull;
 
 static void pages_build() {
-  pg_mid_t = halo_text_mid(t24, PG_TITLE[0]), pg_mid_v = halo_text_mid(n48, PG_VALUE[2]);  // по цифрам: запятая и градус середину не сдвигают
+  pg_mid_v = halo_text_mid(n48, tr(PG_VALUE[2]));
   pg_mid_i = halo_text_mid(ic32, PG_ICON[0]);
 }
 
@@ -347,8 +336,9 @@ static void pages_layout(const HaloView &v) {
     dc.kind = HI_CIRCLE, dc.x = X(CX), dc.y = Y(150), dc.r = 46, dc.scale = s, dc.color = PG_COLOR[i];
     dc.alpha = k * 0.25f, dc.on_black = true;
     text_mid(pg_icon[i], ic32, PG_ICON[i], pg_mid_i, X(CX), Y(150), s, PG_COLOR[i], k, &dc);
-    text_mid(pg_value[i], n48, PG_VALUE[i], pg_mid_v, X(CX), Y(250), s, TEXT, k, &halo_black);
-    text_mid(pg_title[i], t24, PG_TITLE[i], pg_mid_t, X(CX), Y(318), s, DIM, k, &halo_black);
+    const char *title = tr(PG_TITLE[i]);
+    text_mid(pg_value[i], n48, tr(PG_VALUE[i]), pg_mid_v, X(CX), Y(250), s, TEXT, k, &halo_black);
+    text_mid(pg_title[i], t24, title, halo_text_mid(t24, title), X(CX), Y(318), s, DIM, k, &halo_black);
     halo_view_commit(dc, v), halo_view_commit(pg_icon[i], v);
     halo_view_commit(pg_value[i], v), halo_view_commit(pg_title[i], v);
   }
@@ -393,6 +383,8 @@ static void pages_draw() {
 #include "battery.h"  // экран Battery: уровень, заряд, график за сутки; история — во флеше
 #include "music.h"    // музыка: треки в разделе флеша, декодер IMA ADPCM, звук через Halo
 #include "player.h"   // экран Music: плеер WearKit на Halo
+#include "recorder.h"
+#include "openclaw.h"
 #include "power.h"    // Always On и сон: 15 с без касаний и движения — тусклые часы, плата спит до следующей минуты
 #include "settings.h" // настройки: разделы (Display) и хранение во флеше
 
@@ -404,19 +396,42 @@ static const HaloScreen MENU = {menu_enter, menu_update, menu_layout, menu_draw}
 static const HaloScreen PAGES = {pages_enter, pages_update, pages_layout, pages_draw, false, HALO_HOME_UP};
 static const HaloScreen STUB = {stub_enter, nullptr, stub_layout, stub_draw, false, HALO_HOME_BOTH};
 static const HaloScreen FACE = {nullptr, face_update, face_layout, face_draw};
+static HaloItem recording_indicator;
+
+static const HaloScreen &gallery_screen(int entry) {
+  switch (entry) {
+    case ENTRY_PAGES: return PAGES;
+    case ENTRY_MUSIC: return PLAYER;
+    case ENTRY_WEATHER: return WEATHER;
+    case ENTRY_SETTINGS: return SETTINGS;
+    case ENTRY_RECORDER: return RECORDER_SCREEN;
+    case ENTRY_OPENCLAW: return OPENCLAW;
+    default: return STUB;
+  }
+}
 
 static void update(float dt) {
   halo_finger_update();  // палец — раз в кадр, в начале
   power_tick(dt);        // Always On и сон, кнопка BOOT — до циферблата: в Always On цифры сменяются без прокрутки
   clock_tick();
   face_tick(dt);  // время, дата и анимации циферблата — в каждом кадре, даже когда он закрыт галереей
+  const bool was_locked = dp_locked;
   display_tick(dt);     // яркость (плавно) и блокировка — где бы ни были
+  if (!was_locked && dp_locked) claw_stop();
   player_tick(dt);      // музыка и анимации плеера — играет и при закрытом экране
+  recording_indicator.kind = HI_CIRCLE;
+  recording_indicator.x = CX + 76;
+  recording_indicator.y = 35;
+  recording_indicator.r = 6;
+  recording_indicator.scale = 1;
+  recording_indicator.color = REC_RED;
+  recording_indicator.alpha = recordings_state() == RecordingState::Recording ? 1 : 0;
+  halo_item_commit(recording_indicator);
   if (pw_mode == PW_AOD) return power_layout();  // Always On: только тусклые дата и часы
   if (cmd_open >= 0) open_req = cmd_open, cmd_open = -1;
   if (open_req >= 0 && halo_nav_at_home()) {  // открыть: переход Android 16
     cur = open_req;
-    halo_nav_open(cur == 0 ? PAGES : cur == 2 ? PLAYER : cur == 3 ? WEATHER : cur == 4 ? SETTINGS : STUB);
+    halo_nav_open(gallery_screen(cur));
   }
   open_req = -1;
   halo_nav_update(dt);  // свайпы к циферблату и назад, переходы, update и раскладка экранов
@@ -424,22 +439,26 @@ static void update(float dt) {
 }
 
 static void draw() {  // оба ядра, каждое — свою часть пачки строк
-  if (pw_mode == PW_AOD) return power_draw();
-  halo_nav_draw();
-  display_overlay_draw();
+  if (pw_mode == PW_AOD) {
+    power_draw();
+  } else {
+    halo_nav_draw();
+    display_overlay_draw();
+  }
+  halo_item_draw(recording_indicator);
 }
 
 void setup() {
-  random_clock();  // случайные дата и время (Wi-Fi нет)
+  random_clock();
   K_M3_DEFAULT = halo_spring(HALO_M3_DEFAULT);
   K_PRESS = halo_spring(0.222f / 3, 0.70f);  // нажатие: в 3 раза быстрее expressive fast (жёсткость × 9)
   K_RELEASE = halo_spring(HALO_M3X_SLOW);    // отпускание — медленно, с лёгким отскоком
   K_SC_VIS = halo_spring(halo_stiff(400), 1);
   K_PAGER = halo_spring(HALO_M3_PAGER);
+  settings_load();
   menu_build();
   pages_build();
   weather_build();
-  settings_load();  // яркость — из флеша
   face_build();
   display_build();
   battery_load();   // история батареи — из флеша
@@ -455,6 +474,8 @@ void setup() {
   cfg.name = "HaloWatch";
   cfg.brightness = dp_start_level();  // сохранённая яркость (или самая низкая, если заблокировано) — с первого кадра
   halo_begin(update, draw, cfg);
+  recorder_begin();
+  claw_build();
   power_build();         // датчик движения (будит, когда плату берут в руки) и команды aod, idle, sleep
   Serial.println("setup done");
 }

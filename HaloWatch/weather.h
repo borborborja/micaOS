@@ -37,7 +37,12 @@ static const WxDay WX_HERE[] = {
     {12, 13, 9, WX_RAIN, {WX_RAIN, WX_CLOUD, WX_RAIN}},
 };
 #define WX_HERE_N (int)(sizeof(WX_HERE) / sizeof(WX_HERE[0]))
-static const char *const WX_CITY[WX_PAGES] = {"San Francisco", "New York", "Boston", "Seattle"};
+static constexpr LocalText WX_CITY[WX_PAGES] = {
+    {"San Francisco", "San Francisco", "San Francisco"},
+    {"New York", "Nueva York", "Nova York"},
+    {"Boston", "Boston", "Boston"},
+    {"Seattle", "Seattle", "Seattle"},
+};
 static const WxDay WX_AWAY[WX_PAGES - 1] = {
     {21, 23, 13, WX_SUN, {WX_SUN, WX_PARTLY, WX_PARTLY}},
     {15, 16, 9, WX_CLOUD, {WX_PARTLY, WX_CLOUD, WX_CLOUD}},
@@ -93,7 +98,7 @@ static const WxDay &wx_day(int page) {
   return page == 0 ? WX_HERE[wx_here] : WX_AWAY[page - 1];
 }
 
-// Strings of all pages; hours — this one and the next two, as on the mockup: "7AM" (12 hours, as everywhere)
+// Strings of all pages, with the current hour and the next two in the selected time format.
 static void wx_fill(bool animate = false) {
   for (int p = 0; p < WX_PAGES; p++) {
     const WxDay &d = wx_day(p);
@@ -112,7 +117,8 @@ static void wx_fill(bool animate = false) {
   }
   for (int i = 0; i < WX_HOURS; i++) {
     const int hh = (h + i) % 24;
-    snprintf(wx_hour[i], sizeof(wx_hour[i]), "%d%s", hh % 12 ? hh % 12 : 12, hh < 12 ? "AM" : "PM");
+    if (watch_uses_24h()) snprintf(wx_hour[i], sizeof(wx_hour[i]), "%02d:00", hh);
+    else snprintf(wx_hour[i], sizeof(wx_hour[i]), "%d%s", watch_hour(hh), hh < 12 ? "AM" : "PM");
   }
 }
 
@@ -231,7 +237,7 @@ static void weather_layout(const HaloView &v) {
     WxPage &w = wxp[i];
     const WxDay &d = wx_day(i);
     // City; the current weather icon, the temperature, today's high and low
-    wx_text(w.city, t_title, WX_CITY[i], wx_mid_city, 1, X(WX_CITY_X), Y(WX_CITY_Y), s, WX_WHITE, k, &halo_black);
+    wx_text(w.city, t_title, tr(WX_CITY[i]), wx_mid_city, 1, X(WX_CITY_X), Y(WX_CITY_Y), s, WX_WHITE, k, &halo_black);
     // The row (WX_ROW_GAP above): the temperature's digits centered at CX by their cells, then everything around it by
     // what is really drawn
     int nd = 0;

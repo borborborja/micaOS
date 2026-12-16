@@ -49,7 +49,7 @@ static int dp_sent = -1;  // the brightness last sent to the panel
 static Press dp_press[2];  // "−", "+"
 static int dp_armed;       // the finger came down on: −1 — "−", 1 — "+", 2 — the bar, 0 — nothing
 static uint32_t dp_hold_at;
-static float dp_mid_head, dp_mid_label, dp_mid_hint, dp_mid_icon;
+static float dp_mid_icon;
 static HaloItem dp_head, dp_label, dp_hint, dp_pill, dp_track, dp_fill, dp_dot[DP_STEPS - 1];
 static HaloItem dp_circle[2], dp_icon[2];
 // The lock
@@ -72,9 +72,6 @@ static uint8_t dp_start_level() {  // the first frame's brightness: the slider's
 }
 
 static void display_build() {
-  dp_mid_head = halo_text_mid(t_title, "Display");
-  dp_mid_label = halo_text_mid(t20, "Brightness");
-  dp_mid_hint = halo_text_mid(t20, "Press BOOT to turn the screen off");
   dp_mid_icon = halo_text_mid(ic32, "");
   halo_ease_make(EASE_SHARP, 0, 0, 0, 1);
   K_DP_POWER = halo_spring(0.25f, 1);
@@ -145,9 +142,12 @@ static void display_update(float dt) {
 }
 
 static void display_layout(const HaloView &v) {
-  text_mid(dp_head, t_title, "Display", dp_mid_head, CX, DP_HEAD_Y, 1, TEXT, 1, &halo_black);
-  text_mid(dp_label, t20, "Brightness", dp_mid_label, CX, DP_LABEL_Y, 1, DIM, 1, &halo_black);
-  text_mid(dp_hint, t20, "Press BOOT to turn the screen off", dp_mid_hint, CX, DP_HINT_Y, 1, DIM, 1, &halo_black);
+  const char *title = tr(UI_DISPLAY), *label = tr(UI_BRIGHTNESS);
+  const char *hint = tr({"Press BOOT to turn the screen off", "Pulsa BOOT para apagar la pantalla",
+                         "Prem BOOT per apagar la pantalla"});
+  text_mid(dp_head, t_title, title, halo_text_mid(t_title, title), CX, DP_HEAD_Y, 1, TEXT, 1, &halo_black);
+  text_mid(dp_label, t20, label, halo_text_mid(t20, label), CX, DP_LABEL_Y, 1, DIM, 1, &halo_black);
+  text_mid(dp_hint, t20, hint, halo_text_mid(t20, hint), CX, DP_HINT_Y, 1, DIM, 1, &halo_black);
   dp_head.on_black = dp_label.on_black = dp_hint.on_black = true;
   halo_view_commit(dp_head, v), halo_view_commit(dp_label, v), halo_view_commit(dp_hint, v);
   // The pill and the pressed buttons' circles under the icons

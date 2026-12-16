@@ -46,9 +46,15 @@ static inline float fsc(float v) {
 #define FACE_ICON_RISE (10 * FACE_SCALE)      // a changing icon moves up by this much
 
 static const HaloImage *const FACE_ICON[4] = {&img_partly, &img_sun, &img_cloud, &img_rain};  // by WX_PARTLY ...
-static const char *const WEEKDAY[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
-static const char *const MONTH[12] = {"JAN", "FEB", "MAR", "APR", "MAY", "JUN",
-                                      "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"};
+static constexpr LocalText WEEKDAY[] = {
+    {"SUN", "DOM", "DG"}, {"MON", "LUN", "DL"}, {"TUE", "MAR", "DT"}, {"WED", "MIÉ", "DC"},
+    {"THU", "JUE", "DJ"}, {"FRI", "VIE", "DV"}, {"SAT", "SÁB", "DS"},
+};
+static constexpr LocalText MONTH[] = {
+    {"JAN", "ENE", "GEN"}, {"FEB", "FEB", "FEB"}, {"MAR", "MAR", "MAR"}, {"APR", "ABR", "ABR"},
+    {"MAY", "MAY", "MAI"}, {"JUN", "JUN", "JUN"}, {"JUL", "JUL", "JUL"}, {"AUG", "AGO", "AGO"},
+    {"SEP", "SEP", "SET"}, {"OCT", "OCT", "OCT"}, {"NOV", "NOV", "NOV"}, {"DEC", "DIC", "DES"},
+};
 
 static HaloRoll r_time, r_date, r_temp;
 static HaloItem fc_pill, fc_icon_in, fc_icon_out;
@@ -94,12 +100,12 @@ static void face_demo() {
   const time_t real = time(nullptr), shown = real + fc_offset;
   struct tm a, b;
   localtime_r(&shown, &a);
-  const int ah = a.tm_hour % 12 ? a.tm_hour % 12 : 12;
+  const int ah = watch_hour(a.tm_hour);
   for (int k = 0; k < 100; k++) {
     const int32_t off = (int32_t)(20 + esp_random() % 300) * 86400 + (int32_t)(esp_random() % 1440) * 60;
     const time_t t = real + off;
     localtime_r(&t, &b);
-    const int bh = b.tm_hour % 12 ? b.tm_hour % 12 : 12;
+    const int bh = watch_hour(b.tm_hour);
     if (bh / 10 != ah / 10 && bh % 10 != ah % 10 && b.tm_min / 10 != a.tm_min / 10 && b.tm_min % 10 != a.tm_min % 10 &&
         b.tm_wday != a.tm_wday && b.tm_mon != a.tm_mon && b.tm_mday % 10 != a.tm_mday % 10) {
       fc_offset = off;
@@ -133,28 +139,32 @@ static void face_build() {
 // Every frame, whatever is on screen: the clock and the date, the rolls and the icon spring
 static void face_tick(float dt) {
   static uint32_t checked;
+  static WatchLanguage checked_language = WatchLanguage::English;
   if (fc_cmd_wx >= 0) face_weather(fc_cmd_wx), fc_cmd_wx = -1;
   if (fc_cmd_fx >= 0) fc_fx = fc_cmd_fx % HALO_FX_COUNT, fc_cmd_fx = -1;
   if (fc_cmd_demo) face_demo(), fc_cmd_demo = false;
-  bool now_check = halo_ms() - checked >= 250 || fc_check;
+  const WatchLanguage language = watch_language();
+  const bool language_changed = language != checked_language;
+  bool now_check = halo_ms() - checked >= 250 || fc_check || language_changed;
   fc_check = false;
   if (fc_cmd_shift) fc_offset += fc_cmd_shift, fc_cmd_shift = 0, now_check = true;
   if (fc_demo_until && (int32_t)(halo_ms() - fc_demo_until) > 0) fc_offset = 0, fc_demo_until = 0, now_check = true;
   if (now_check && halo_clock_valid()) {
     checked = halo_ms();
+    checked_language = language;
     const time_t now = time(nullptr) + fc_offset;
     struct tm t;
     localtime_r(&now, &t);
     char s[20];
-    if (t.tm_min != fc_min || t.tm_hour != fc_hour) {
+    if (language_changed || t.tm_min != fc_min || t.tm_hour != fc_hour) {
       fc_min = t.tm_min, fc_hour = t.tm_hour;
-      snprintf(s, sizeof(s), "%02d:%02d", fc_hour % 12 ? fc_hour % 12 : 12, fc_min);  // 12 hours, as on the gallery
-      halo_roll_set(r_time, s, !fc_still);
+      snprintf(s, sizeof(s), "%02d:%02d", watch_hour(fc_hour), fc_min);
+      halo_roll_set(r_time, s, !fc_still && !language_changed);
     }
-    if (t.tm_yday != fc_yday) {  // "THU, 29 OCT" — the mockup's format
+    if (language_changed || t.tm_yday != fc_yday) {
       fc_yday = t.tm_yday;
-      snprintf(s, sizeof(s), "%s, %d %s", WEEKDAY[t.tm_wday], t.tm_mday, MONTH[t.tm_mon]);
-      halo_roll_set(r_date, s, !fc_still);
+      snprintf(s, sizeof(s), "%s, %d %s", tr(WEEKDAY[t.tm_wday]), t.tm_mday, tr(MONTH[t.tm_mon]));
+      halo_roll_set(r_date, s, !fc_still && !language_changed);
     }
   }
   halo_roll_update(r_time, dt), halo_roll_update(r_date, dt), halo_roll_update(r_temp, dt);

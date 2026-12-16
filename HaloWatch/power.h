@@ -27,7 +27,7 @@ static bool pw_to_aod;        // where the fade goes: Always On or dark
 static float pw_k;            // Always On brightness ramp, 0..1
 static int64_t pw_active_us;  // the last touch or motion
 static uint32_t pw_motion;
-static bool pw_held;          // halo_stay_awake held for the music
+static bool pw_held;          // halo_stay_awake held for audio
 static volatile bool pw_cmd_sleep, pw_cmd_wake, pw_aod_on = true;
 static volatile int pw_idle_s = PW_IDLE_S;
 
@@ -56,12 +56,16 @@ static void power_tick(float dt) {
   const HaloFinger &f = halo_finger;
   const int64_t now = esp_timer_get_time();
   const bool moved = halo_motion_count() != pw_motion;
-  if (f.down || moved) pw_active_us = now;  // touched or moved — not idle
+  const bool in_call = claw_active();
+  const bool in_recorder = recorder_busy();
+  if (f.down || moved || in_recorder || in_call) pw_active_us = now;
   pw_motion = halo_motion_count();
-  if (pl_playing != pw_held) pw_held = pl_playing, halo_stay_awake(pw_held);
+  const bool keep_awake = pl_playing || in_call || in_recorder;
+  if (keep_awake != pw_held) pw_held = keep_awake, halo_stay_awake(pw_held);
   uint8_t w = halo_woke();
   if (pw_cmd_wake) pw_cmd_wake = false, w = w ? w : (pw_mode == PW_AOD || pw_mode == PW_DARK) ? HALO_WAKE_TOUCH : 0;
   const bool boot = halo_boot_click();
+  if (boot || pw_cmd_sleep) claw_stop();
   switch (pw_mode) {
     case PW_ACTIVE:
       if (boot) pw_fade(false);

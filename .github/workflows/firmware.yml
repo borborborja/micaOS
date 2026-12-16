@@ -1,0 +1,77 @@
+name: Firmware and Chrome installer
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified installer to GitHub Pages from main
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: installer/package-lock.json
+      - uses: arduino/setup-arduino-cli@b3cda96fddef6af6c56b4c5efb5c47e2357935db # v2.1.0
+        with:
+          version: '1.6.0'
+      - name: Set up ESP32 and music tools
+        run: |
+          arduino-cli config init
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@3.3.11 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Build firmware and installer
+        env:
+          HALOWATCH_RELEASE_CHANNEL: ${{ inputs.publish && github.ref == 'refs/heads/main' && 'stable' || 'candidate' }}
+        run: tools/build_installer.sh "$(git rev-parse --short HEAD)"
+      - name: Test translations and installer
+        run: |
+          python3 tools/check_halo_locales.py
+          if command -v google-chrome >/dev/null; then
+            CHROME_BIN="$(command -v google-chrome)" npm test --prefix installer
+          else
+            npm exec --prefix installer -- playwright-core install --with-deps chromium
+            npm test --prefix installer
+          fi
+      - name: Test OpenClaw relay over TLS
+        run: |
+          python3 -m venv build/openclaw-tests
+          build/openclaw-tests/bin/python -m pip install -r tools/openclaw/requirements.txt
+          build/openclaw-tests/bin/python -m unittest discover -s tools/openclaw -p 'test_*.py'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: HaloWatch-Chrome-installer
+          path: build/installer/
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
+        if: inputs.publish && github.ref == 'refs/heads/main'
+        with:
+          path: build/installer/
+
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy installer
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
