@@ -35,7 +35,7 @@ El repositori ja inclou els glifs i les màscares generades. No és necessari re
 
 - `tools/firmware.sh` compila només el firmware. Requereix la versió concreta del nucli, comprova el SHA-256 d’Opus 1.6.1 i en construeix una biblioteca de punt fix per a Xtensa. L’ús del còdec es serialitza perquè comparteix espai de treball a la PSRAM.
 - `ARDUINO_CLI` i `HALOWATCH_ARDUINO_CONFIG` permeten indicar un executable i un fitxer de configuració específics. Sense aquestes variables, si existeix el conjunt local `build/tools/arduino-cli` i `build/arduino/arduino-cli.yaml`, té preferència.
-- `tools/build_installer.sh` també genera la música, instal·la els paquets de `installer/package-lock.json` amb `npm ci`, comprova el mapa, signa l’OTA i crea `build/Installa-micaOS.html`, `build/installer/` i `build/micaOS-0.9.0-rc3.mica`.
+- `tools/build_installer.sh` també genera la música, instal·la els paquets de `installer/package-lock.json` amb `npm ci`, comprova el mapa, signa l’OTA i crea `build/Installa-micaOS.html`, `build/installer/` i `build/micaOS-0.9.0-rc4.mica`.
 - `tools/simulator.sh` obté una versió verificada de [WASI SDK 35](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35) i crea `build/Prova-micaOS.html`. No necessita la cadena de l’ESP32.
 
 La partició efectiva la defineix `HaloWatch/partitions.csv`. La compilació tria ESP32-S3, flaix de 32 MiB en QIO, PSRAM OPI i consola CDC per USB. El paquet comprova els desplaçaments del binari compilat abans d’acceptar-lo.
@@ -71,7 +71,7 @@ python tools/flash.py info --port "$PORT"
 python tools/flash.py install --port "$PORT"
 python tools/flash.py verify --port "$PORT"
 python tools/flash.py status --port "$PORT"
-python tools/qualify.py --port "$PORT" --seconds 60 --manual --version 0.9.0-rc3 --out board.json
+python tools/qualify.py --port "$PORT" --seconds 60 --manual --version 0.9.0-rc4 --out board.json
 deactivate
 ```
 
@@ -83,7 +83,7 @@ La primera compilació local genera `private-mica/ota-signing.pem` amb permisos 
 
 ```sh
 python3 tools/sign_ota.py --public build/installer/ota-public.pem \
-  --minimum 0.9.0-rc3 build/micaOS-0.9.0-rc3.mica
+  --minimum 0.9.0-rc4 build/micaOS-0.9.0-rc4.mica
 ```
 
 La capçalera OTA de 132 bytes conté la marca del dispositiu, la longitud, SHA-256 de la imatge, la marca `SIG2`, la revisió i una signatura DER sobre els primers 56 bytes. El firmware en valida l’estructura i la signatura, escriu a la ranura inactiva, verifica el contingut i espera confirmació al rellotge. La [validació d’arrencada](release-checks.md) decideix si es confirma la nova ranura.
