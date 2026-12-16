@@ -40,11 +40,19 @@ function workshopDemo(g,el,go,canvas){
   const tip=el("studioTip"),normalTip=tip.textContent;
   const cameraTip="Càmera de mostra. Toca «Mira» al rellotge i després «Usa el Wi-Fi». Toca la imatge per ampliar-la. Atura el vídeo i llisca a l’esquerra per provar les captures del pati.";
   let page=null,launched=false,before=false,leavingApp=false;
+  let initial=location.hash.match(/^#crea\/([a-z][a-z0-9_]{0,11})$/)?.[1];
   const bringWatch=()=>{
     if(matchMedia("(max-width:880px)").matches)canvas.scrollIntoView({block:"center",behavior:"smooth"});
   };
   function toggle(value){
     el("leaveStudio").disabled=el("showFace").disabled=el("showApps").disabled=value;
+    // The local inventory is read first. Deep links can only select a
+    // bundled example once, never fetch a file or install it.
+    if(!value && initial){
+      const choice=[...host.shadowRoot.querySelectorAll("[data-design]")].find(b=>b.dataset.design===initial);
+      initial=null;
+      choice?.click();
+    }
   }
   function start(tab) {
     if(g.pocketState()&1)g.pocketAction(0,0);

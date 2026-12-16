@@ -217,6 +217,21 @@ do
 done
 ```
 
+## Prepara el kit de creació MICA2
+
+El kit és una carpeta autònoma. Funciona sense xarxa i sense el pont del Mac. Per generar una còpia de prova des del codi font calen Node.js, les dependències Python de `tools/requirements-flash.txt` i el simulador. La prova de navegador utilitza les dependències de `installer/` i Chrome. El directori de sortida ha d’estar lliure.
+
+```sh
+tools/simulator.sh
+build/flash/env/bin/python tools/package_release.py --sdk --preview --output build/prova
+CHROME_BIN='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+  node installer/fixtures/sdk.mjs build/prova/Mica-SDK-0.9.0-rc7-preview
+```
+
+Obre `Comenca-aqui.html`. Els enllaços `#crea/marea`, `#crea/meridia`, `#crea/radar`, `#crea/refugi`, `#crea/ritme` i `#crea/pot` seleccionen una plantilla local dins `Prova-micaOS.html`. El test desactiva la xarxa, revisa les cinc pàgines en quatre amplades i comprova byte a byte cada disseny exportat.
+
+Per generar el ZIP i les sumes signades utilitza `tools/package_release.py --sdk` amb l’arbre Git net, la clau privada de distribució i la seva clau pública a `build/installer/ota-public.pem`. El kit no inclou instal·lador, aplicacions natives ni model de veu.
+
 ## Prepara el paquet complet
 
 Executa les compilacions anteriors, deixa l’arbre de Git net i posa el model multilingüe [Whisper Large v3 Turbo Q5](https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin) a `build/voice-test/ggml-large-v3-turbo-q5_0.bin`. L’eina valida l’empremta SHA-256 `394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2` del model abans de copiar-lo. Les versions i empremtes alternatives són a `tools/openclaw/dictation.py`. Les dependències de l’eina de flaix ja inclouen el motor Markdown necessari per als manuals.

@@ -22,6 +22,8 @@ Quan tinguis el rellotge, instal·la el firmware per USB. Des de la mateixa pest
 
 ![Captures de Meridià, Marea, Refugi i Radar generades amb el motor del rellotge](docs/previews/esferes-mica2.png)
 
+Si només vols crear esferes i apps, descomprimeix `Mica-SDK-0.9.0-rc7.zip` i obre `Comenca-aqui.html`. Toca una plantilla per editar-la al navegador sense connexió. El kit inclou el simulador, les sis fonts, l’esquema, el compilador i els manuals. Desa els dissenys abans de tancar. Per enviar-los a la placa utilitza Mica Web o Mica Pocket.
+
 A **Mica Web → Taller → Crea** o al botó **Crea esferes i apps** de la demo, tria una de les sis plantilles, edita les capes a la vista prèvia i guarda la font. El Taller compila el JSON a un programa de dibuix de fins a 12 KiB. Hi ha quatre places per a esferes d’usuari, a més de les quatre integrades, i vuit per a apps. [Guia MICA2](docs/mica2.md) · [Exemples](designs/) · [Esquema JSON](sdk/mica.schema.json) · [Protocol](docs/mic2.md).
 
 ```sh

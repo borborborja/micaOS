@@ -87,21 +87,26 @@ def substitute(template, **fields):
     return result
 
 
-def page(folder, version, title, relative, body):
+def page(folder, version, title, relative, body, *, sdk=False):
     installer = (ROOT / "installer/index.html").read_text()
     brand = re.search(r"<svg .*?</svg>", installer, re.DOTALL)[0]
-    html = substitute((TEMPLATES / "page.html").read_text(), version=version, title=escape(title),
-                      css=(TEMPLATES / "style.css").read_text(), brand=brand, content=body,
+    shell = "sdk-page.html" if sdk else "page.html"
+    css = (TEMPLATES / "style.css").read_text()
+    if sdk:
+        css += (TEMPLATES / "sdk.css").read_text()
+    html = substitute((TEMPLATES / shell).read_text(), version=version, title=escape(title),
+                      css=css, brand=brand, content=body,
                       prefix="../" if "/" in relative else "")
     target = folder / relative
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(html, encoding="utf-8")
 
 
-def manuals(folder, info, commit, apk, with_model, archive):
+def manuals(folder, info, commit, apk, with_model, archive, *, sdk=False):
     md = MarkdownIt("commonmark", {"html": False}).enable("table")
     images = set()
-    for doc, title in DOCS.items():
+    chapters = {k: DOCS[k] for k in ("mica2", "mic2", "boto", "credits")} if sdk else DOCS
+    for doc, title in chapters.items():
         source = ROOT / ("tests/qemu/README.md" if doc == "qemu" else f"docs/{doc}.md")
         tokens = md.parse(source.read_text(encoding="utf-8"))
         headers = []
@@ -135,16 +140,24 @@ def manuals(folder, info, commit, apk, with_model, archive):
         article = article.replace("<table>", '<div class="tab"><table>').replace("</table>", "</table></div>")
         images.update(re.findall(r'src="(previews/[\w-]+\.png)"', article))
         links = []
-        for slug, label in DOCS.items():
+        if sdk:
+            # Keep contextual references to the full product as ordinary
+            # text. Only manuals actually included in the kit are linked.
+            for other in DOCS.keys() - chapters.keys():
+                article = re.sub(r'<a href="' + other + r'\.html(#[^"]+)?">(.*?)</a>', r'\2', article)
+        for slug, label in chapters.items():
             current = ' aria-current="page"' if slug == doc else ""
             links.append(f'<a href="{slug}.html"{current}>{label}</a>')
         body = ('<div class="manual"><aside aria-label="Manual de micaOS"><span class="eyebrow">Manual de micaOS</span>'
                 + "".join(links) + '</aside><article>' + article + '</article></div>')
-        page(folder, info["version"], title, f"docs/{doc}.html", body)
-    source = (TEMPLATES / "home.html").read_text()
+        page(folder, info["version"], title, f"docs/{doc}.html", body, sdk=sdk)
+    source = (TEMPLATES / ("sdk.html" if sdk else "home.html")).read_text()
     images.update(re.findall(r'src="docs/(previews/[\w-]+\.png)"', source))
     for image in sorted(images):
         copy_file(ROOT / "docs" / image, folder / "docs" / image)
+    if sdk:
+        page(folder, info["version"], "Taller MICA2", "Comenca-aqui.html", source, sdk=True)
+        return
     download = f'<a href="{archive.name}" download>Codi font <small>ZIP ↓</small></a>' if archive else ""
     home = substitute(source, version=info["version"], key=info["update"]["key"], source=download,
                       hash=info["parts"][3]["sha256"], commit=commit, apk=apk,
@@ -173,6 +186,14 @@ class Links(HTMLParser):
                 member(self.base, name)
 
 
+def check_simulator(simulator):
+    expected = (workshop(visual=True), (ROOT / "simulator/app.js").read_text(),
+                (ROOT / "simulator/workshop.js").read_text(),
+                base64.b64encode((BUILD / "simulator/mica.wasm").read_bytes()).decode())
+    if not all(part in simulator for part in expected):
+        raise ValueError("Rebuild the offline simulator with the current workshop.")
+
+
 def check_workshop(folder, apk, mac):
     """Refuse to mix a new catalogue with any prebuilt copy of an earlier workshop."""
     expected = (native_document() + "\n").encode("utf-8")
@@ -183,8 +204,7 @@ def check_workshop(folder, apk, mac):
                     require_portable_binary(archive.read(entry), package)
             if archive.namelist().count(key) != 1 or archive.read(key) != expected:
                 raise ValueError(f"Stale Pocket workshop in {package}")
-    if workshop(visual=True) not in (folder / "Prova-micaOS.html").read_text(encoding="utf-8"):
-        raise ValueError("Rebuild the simulator with the current workshop.")
+    check_simulator((folder / "Prova-micaOS.html").read_text(encoding="utf-8"))
     image = (folder / "USB/images/firmware.bin").read_bytes()
     target = portal().encode("utf-8")
     # Compare text, independent of the deflate version and gzip OS byte.
@@ -261,6 +281,35 @@ def files_in(folder):
     return sorted(p for p in folder.rglob("*") if p.is_file())
 
 
+def creator_files(folder):
+    for name in DESIGN_FILES:
+        path = Path("designs") / name
+        copy_file(ROOT / path, folder / path)
+    for name in ("mica.js", "mica.cjs", "buttons.js", "mica.schema.json", "schema.cjs"):
+        path = Path("sdk") / name
+        copy_file(ROOT / path, folder / path)
+
+
+def stage_sdk(folder, info):
+    creator_files(folder)
+    copy_file(ROOT / "LICENSE", folder / "LICENSE")
+    for filename in LICENSES:
+        copy_file(ROOT / "licenses" / filename, folder / "licenses" / filename)
+    simulator = (BUILD / "Prova-micaOS.html").read_text(encoding="utf-8")
+    link = 'href="./Installa-micaOS.html">Instal·la per USB'
+    check_simulator(simulator)
+    if simulator.count(link) != 1:
+        raise ValueError("Missing simulator link to the installer.")
+    simulator = simulator.replace(link, 'href="./Comenca-aqui.html">Taller MICA2')
+    (folder / "Prova-micaOS.html").write_text(simulator, encoding="utf-8")
+    manuals(folder, info, None, None, False, None, sdk=True)
+    for file in folder.rglob("*.html"):
+        Links(folder, file)
+    subprocess.run(["node", "sdk/schema.cjs", "--check"], cwd=folder, check=True)
+    examples = ["designs/" + n for n in DESIGN_FILES]
+    subprocess.run(["node", "sdk/mica.cjs", "check", *examples], cwd=folder, check=True)
+
+
 def stage(folder, manifest, commit, whisper, source):
     version = manifest["version"]
     apk = "Mica.apk" if manifest["channel"] == "stable" else "Mica-candidate.apk"
@@ -311,12 +360,7 @@ def stage(folder, manifest, commit, whisper, source):
     for app_id in APP_IDS:
         path = Path("apps") / f"{app_id}.micaapp"
         copy_file(ROOT / path, folder / path)
-    for name in DESIGN_FILES:
-        path = Path("designs") / name
-        copy_file(ROOT / path, folder / path)
-    for name in ("mica.js", "mica.cjs", "buttons.js", "mica.schema.json", "schema.cjs"):
-        path = Path("sdk") / name
-        copy_file(ROOT / path, folder / path)
+    creator_files(folder)
     for name in EXAMPLE_FILES:
         path = Path("mascotes") / name
         copy_file(ROOT / path, folder / path)
@@ -336,7 +380,7 @@ def stage(folder, manifest, commit, whisper, source):
     print(f"Verified the signature and {len(checked)} files. OTA public key SHA-256 {fingerprint}")
 
 
-def bundle(folder, path, *, web_only=False):
+def bundle(folder, path, *, web_only=False, sdk=False):
     with zipfile.ZipFile(path, "x", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for entry in files_in(folder):
             compression = zipfile.ZIP_STORED if entry.suffix == ".zip" or entry.name.startswith("ggml-") else zipfile.ZIP_DEFLATED
@@ -346,7 +390,9 @@ def bundle(folder, path, *, web_only=False):
             raise ValueError("Distribution CRC mismatch.")
         helpers = ("Mica-Pont-arm64", "mica-whisper", "mica-unpack", "mica-apple")
         programs = ["Contents/MacOS/MicaWeb", *("Contents/Helpers/" + name for name in helpers)]
-        if not web_only:
+        if sdk:
+            programs = ["sdk/mica.cjs"]
+        elif not web_only:
             programs = ["Obre-micaOS.command", "Obre-Mica-Web.command", "Pont/Inicia-el-pont.command",
                         *("Pont/" + name for name in helpers), *("Mica Web.app/" + name for name in programs)]
         for name in programs:
@@ -356,16 +402,21 @@ def bundle(folder, path, *, web_only=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sdk", action="store_true", help="Build just the offline MICA2 creator kit")
     parser.add_argument("--model", type=Path, default=BUILD / "voice-test" / MODELS["turbo"][1])
     parser.add_argument("--without-model", action="store_true", help="Download the dictation model in the panel later")
     parser.add_argument("--output", type=Path, default=BUILD)
     parser.add_argument("--preview", action="store_true", help="Local staging only, working tree may be dirty, no ZIP")
     opts = parser.parse_args()
-    info = check_images()
-    identity = git("rev-parse", "HEAD").decode("ascii").strip()
+    if opts.sdk and opts.without_model:
+        parser.error("--sdk already omits the model and all native applications")
+    info = {"version": firmware_version()} if opts.sdk else check_images()
+    identity = None if opts.preview else git("rev-parse", "HEAD").decode("ascii").strip()
     if not opts.preview and git("status", "--porcelain"):
         parser.error("Commit the tested sources before packaging, or run --preview for a local test.")
     version = "micaOS-" + info["version"] + ("-light" if opts.without_model else "")
+    if opts.sdk:
+        version = "Mica-SDK-" + info["version"]
     if opts.preview:
         version += "-preview"
     target = opts.output.resolve()
@@ -374,10 +425,17 @@ def main():
         tmp = Path(base)
         folder = tmp / version
         source = None
-        if not opts.preview:
-            source = tmp / f"{version}-source.zip"
-            source_zip(source, identity)
-        stage(folder, info, identity if source else "prova local", None if opts.without_model else opts.model, source)
+        if opts.sdk:
+            stage_sdk(folder, info)
+            if not opts.preview:
+                dist = tmp / (version + ".zip")
+                bundle(folder, dist, sdk=True)
+                sums(tmp, version + ".sha256", [dist])
+        else:
+            if not opts.preview:
+                source = tmp / f"{version}-source.zip"
+                source_zip(source, identity)
+            stage(folder, info, identity if source else "prova local", None if opts.without_model else opts.model, source)
         if source:
             dist = tmp / (version + ".zip")
             bundle(folder, dist)
@@ -387,8 +445,8 @@ def main():
                 application = tmp / (web + ".zip")
                 bundle(folder / "Mica Web.app", application, web_only=True)
                 sums(tmp, web + ".sha256", [application])
-            if git("status", "--porcelain") or git("rev-parse", "HEAD").decode().strip() != identity:
-                raise ValueError("Sources changed during release.")
+        if not opts.preview and (git("status", "--porcelain") or git("rev-parse", "HEAD").decode().strip() != identity):
+            raise ValueError("Sources changed during release.")
         for file in tmp.iterdir():
             if os.path.lexists(target / file.name):
                 raise FileExistsError(f"Use --output with a new directory. Already present · {file.name}")
