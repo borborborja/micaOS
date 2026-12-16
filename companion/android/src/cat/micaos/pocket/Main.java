@@ -1252,7 +1252,7 @@ public final class Main extends Activity {
       try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
       catch(ActivityNotFoundException e){status("Obre els permisos especials d’Android.");}
     });
-    label(body,"micaOS Pocket    0.9.0-rc4    ·    Android 13+",13,MUTED);
+    label(body,"micaOS Pocket    0.9.0-rc5    ·    Android 13+",13,MUTED);
   }
   private void chooseApps(){
     Intent app=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);

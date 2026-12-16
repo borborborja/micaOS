@@ -2,6 +2,10 @@
 # Build the application with the same core and flags on a workstation or CI.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Keep the release date and diagnostic __FILE__ values independent of
+# the checkout, developer account and local clock. The build timestamp
+# is metadata only. The OTA revision is derived from the version string.
+export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-1797379200}"
 if [[ -z "${ARDUINO_CLI:-}" && -x build/tools/arduino-cli && -f build/arduino/arduino-cli.yaml ]]; then
   ARDUINO_CLI="$PWD/build/tools/arduino-cli"
   HALOWATCH_ARDUINO_CONFIG="$PWD/build/arduino/arduino-cli.yaml"
@@ -26,6 +30,13 @@ properties=$("${arduino[@]}" "${compile[@]}" --show-properties "$sketch")
 prop() { printf '%s\n' "$properties" | sed -n "s|^$1=||p"; }
 toolchain="$(prop compiler.path)$(prop compiler.c.cmd)"
 [[ -x "$toolchain" && "$(prop runtime.platform.path)" == */3.3.11 ]] || { echo "Install esp32:esp32@3.3.11 with arduino-cli." >&2; exit 1; }
+maps="\"-ffile-prefix-map=$PWD=/micaos\""
+for spec in runtime.platform.path:arduino-esp32 compiler.sdk.path:esp-idf compiler.path:xtensa-tools; do
+  directory="$(prop "${spec%:*}")"
+  if [[ -n "$directory" ]]; then
+    maps+=" \"-ffile-prefix-map=${directory%/}=/${spec#*:}\""
+  fi
+done
 mkdir -p build
 python3 tools/embed.py
 archive=build/opus.tar.gz
@@ -40,7 +51,7 @@ opus="$PWD/build/opus-1.6.1"
 if [[ ! -f build/opus-s3/libopus.a || tools/firmware.sh -nt build/opus-s3/.built ]]; then
   cmake -S "$opus" -B build/opus-s3 -DCMAKE_SYSTEM_NAME=Generic -DCMAKE_SYSTEM_PROCESSOR=xtensa \
     -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY -DCMAKE_C_COMPILER="$toolchain" \
-    -DCMAKE_C_FLAGS="-mlongcalls -ffunction-sections -fdata-sections -fno-tree-switch-conversion -fstack-usage" \
+    -DCMAKE_C_FLAGS="-mlongcalls -ffunction-sections -fdata-sections -fno-tree-switch-conversion -fstack-usage \"-ffile-prefix-map=$opus=/opus\"" \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_FLAGS_RELEASE="-O3 -DNDEBUG" \
     -DOPUS_FIXED_POINT=ON -DOPUS_ENABLE_FLOAT_API=OFF -DOPUS_DISABLE_INTRINSICS=ON \
     -DOPUS_NONTHREADSAFE_PSEUDOSTACK=ON -DOPUS_VAR_ARRAYS=OFF -DOPUS_USE_ALLOCA=OFF
@@ -48,5 +59,7 @@ if [[ ! -f build/opus-s3/libopus.a || tools/firmware.sh -nt build/opus-s3/.built
   touch build/opus-s3/.built
 fi
 "${arduino[@]}" "${compile[@]}" --build-path "$output" \
-  --build-property "compiler.cpp.extra_flags=-I \"$opus/include\" -I \"$PWD/build/mica/include\"" \
+  --build-property "compiler.c.extra_flags=$maps" \
+  --build-property "compiler.S.extra_flags=$maps" \
+  --build-property "compiler.cpp.extra_flags=$maps -I \"$opus/include\" -I \"$PWD/build/mica/include\"" \
   --build-property "build.extra_libs=\"$PWD/build/opus-s3/libopus.a\"" "$@" "$sketch"

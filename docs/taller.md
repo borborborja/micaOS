@@ -62,7 +62,7 @@ Al rellotge hi ha una sola mascota personalitzada. Enviar-ne una altra substitue
 
 ### Importa un dibuix propi
 
-A **Importa → Tria un fitxer**, obre [la Xispa](../mascotes/Xispa.micapet), [en Troc](../mascotes/Troc.micapet) o un `.micapet` exportat. Les versions amb peces editables dels dos exemples també són dins de **Col·lecció**. Un fitxer `.micapet` conté els píxels de l’animació.
+A **Importa → Tria un fitxer**, obre [la Xispa](../mascotes/Xispa.micapet), [en Troc](../mascotes/Troc.micapet), [en Nuc](../mascotes/Nuc.micapet) o un `.micapet` exportat. Les versions amb peces editables dels tres exemples també són dins de **Col·lecció**. Un fitxer `.micapet` conté els píxels de l’animació.
 
 Si disposes del full d’animacions d’una mascota pròpia de Pets, pots importar-lo com a PNG o WebP estàtic de fins a 20 MiB. El full ha de tenir fons transparent, vuit columnes i cel·les de 192 × 208 píxels.
 

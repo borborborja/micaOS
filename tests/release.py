@@ -10,6 +10,7 @@ from unittest import TestCase
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
 from verify import member, verify
+from package_installer import require_portable_binary
 
 
 def check(folder, expected=None):
@@ -31,6 +32,10 @@ def check(folder, expected=None):
     subprocess.run([sys.executable,"USB/sign_ota.py","--public","USB/images/ota-public.pem",
                     str(next(folder.glob("*.mica")).resolve())],cwd=folder,check=True)
     must_fail=TestCase().assertRaises
+    for test in (b"/Users/person/code/foo.c",b"/home/person/code/foo.c",rb"C:\Users\person\foo.c"):
+        with must_fail(ValueError):
+            require_portable_binary(b"\x00" + test + b"\x00","test")
+    require_portable_binary(b"/opus/src/opus_decoder.c\x00/arduino-esp32/hal.c","test")
     with must_fail(ValueError):
         verify(folder,"0"*64)
     for traversal in ["", "/", "../openclaw", "USB/../LICENSE", "USB/./verify.py", "C:\\firmware.bin"]:

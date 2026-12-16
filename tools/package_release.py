@@ -25,7 +25,7 @@ from markdown_it import MarkdownIt
 
 import flash
 from atelier import APP_IDS, EXAMPLE_FILES, native_document, portal, workshop
-from package_installer import firmware_version
+from package_installer import firmware_version, require_portable_binary
 from openclaw.dictation import MODELS
 import sign_ota
 from verify import digest, member, verify
@@ -174,6 +174,9 @@ def check_workshop(folder, apk, mac):
     expected = (native_document() + "\n").encode("utf-8")
     for package, key in ((apk, "assets/Taller.html"), (mac, "Mica Pocket.app/Contents/Resources/Taller.html")):
         with zipfile.ZipFile(folder / "Pocket" / package) as archive:
+            for entry in archive.infolist():
+                if not entry.is_dir():
+                    require_portable_binary(archive.read(entry), package)
             if archive.namelist().count(key) != 1 or archive.read(key) != expected:
                 raise ValueError(f"Stale Pocket workshop in {package}")
     if workshop() not in (folder / "Prova-micaOS.html").read_text(encoding="utf-8"):
@@ -201,6 +204,7 @@ def check_images():
     sequence = sign_ota.revision(version)
     public = SITE / "ota-public.pem"
     image = (SITE / "firmware.bin").read_bytes()
+    require_portable_binary(image, "firmware.bin")
     if (BUILD / "firmware" / "HaloWatch.ino.bin").read_bytes() != image:
         raise ValueError("The Arduino output and installer firmware differ.")
     blob = (BUILD / f"micaOS-{version}.mica").read_bytes()
@@ -267,6 +271,8 @@ def stage(folder, manifest, commit, whisper, source):
     for name in PANEL_FILES:
         copy_file(PONT / name, folder / "Pont" / name)
     for name in ("Mica-Pont-arm64", "mica-apple", "mica-unpack", "mica-whisper", "THIRD-PARTY.txt"):
+        if name != "THIRD-PARTY.txt":
+            require_portable_binary((NATIVE / name).read_bytes(), name)
         copy_file(NATIVE / name, folder / "Pont" / name)
     if whisper:
         checksum=digest(whisper)

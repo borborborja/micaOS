@@ -1,4 +1,4 @@
-# Validació de la candidata 0.9.0-rc4
+# Validació de la candidata 0.9.0-rc5
 
 **Decisió del 16 de desembre de 2026. Apta per començar les proves d’instal·lació en una Waveshare 1.75C de 32 MiB. Validació de producció pendent.** No hi ha una placa d’aquest model connectada a l’entorn de compilació. Per tant, les proves no acrediten la pantalla, el so, les ràdios, la càrrega, la temperatura ni l’autonomia de la unitat final.
 
@@ -60,7 +60,7 @@ python3 -m venv ../mica-usb-env
 . ../mica-usb-env/bin/activate
 python -m pip install -r USB/requirements-flash.txt
 python USB/flash.py list
-python USB/qualify.py --port "$PORT" --seconds 60 --manual --version 0.9.0-rc4 --out board.json
+python USB/qualify.py --port "$PORT" --seconds 60 --manual --version 0.9.0-rc5 --out board.json
 ```
 
 4. Durant els 60 segons mou la placa, fes tocs a l’esfera i torna a la pantalla principal. En acabar el mostreig segueix les preguntes. Cal que els fotogrames i els comptadors de tàctil i moviment avancin, que els components declarin disponibilitat, que la gravadora estigui en repòs i que no hi hagi reinicis ni una actualització pendent. Si falta un criteri, conserva l’informe, corregeix la causa i genera un altre informe amb un nom diferent.

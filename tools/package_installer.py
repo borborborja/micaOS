@@ -20,6 +20,17 @@ BUILD = ROOT / "build" / "firmware"
 SITE = ROOT / "build" / "installer"
 
 
+def require_portable_binary(data, name):
+    """Keep local source and user paths out of shipped diagnostics."""
+    for folder in (ROOT, Path.home()):
+        if folder != folder.parent:
+            native = str(folder).encode()
+            if native + b"/" in data or native + b"\\" in data:
+                raise ValueError(f"{name} contains a local build path. Rebuild with prefix maps.")
+    if re.search(rb"(?:/Users/|/home/|[A-Za-z]:\\Users\\)[^/\\\x00\r\n]{1,80}[/\\]", data):
+        raise ValueError(f"{name} contains a home directory. Rebuild with prefix maps.")
+
+
 def partition_table(data):
     partitions = {}
     for pos in range(0, len(data), 32):
@@ -59,6 +70,7 @@ def package(version, channel):
     parts = []
     for name, source, offset, capacity in files:
         data = source.read_bytes()
+        require_portable_binary(data, name)
         if not 0 < len(data) <= capacity:
             raise ValueError(f"{source.name} does not fit its flash region")
         parts.append({"path": name, "offset": offset, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()})
