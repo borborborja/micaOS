@@ -16,7 +16,7 @@ static void captureScreen(const char *name,void(*paint)()) {
   fclose(out);
 }
 static void tick(int n){
-  while(n--){Mica::Screen::gate.process();hostms+=17;hf_finger_t=halo_us();update(1.f/60);}
+  while(n--){Studio::poll();Mica::Screen::gate.process();hostms+=17;hf_finger_t=halo_us();update(1.f/60);}
 }
 static void gesture(const char *command,const char *args,int n=68) {
   commands.at(command)(args);
@@ -323,6 +323,46 @@ int main() {
   gesture("swipe","up");
   assert(halo_nav_at_home());
   captureScreen("apps",draw);
+  {
+    auto link=Studio::Link::Demo;
+    auto input=[&](const std::string &text){assert(Studio::input(link,text.data(),text.size()));};
+    auto response=[&](const char *expect){
+      char out[Studio::replySize];assert(Studio::response(link,out) && !strcmp(out,expect));
+    };
+    FILE *source=fopen("../../apps/aigua.micaapp","rb");
+    assert(source);
+    char bytes[2049]={},command[64];
+    auto size=fread(bytes,1,2048,source);fclose(source);
+    uint32_t crc=Studio::checksum(bytes,size);
+    snprintf(command,sizeof(command),"@+deadda01A%04x%08x",unsigned(size),unsigned(crc));
+    input(command);
+    input("@:deadda010000"+std::string(bytes,99));input("@:deadda010063"+std::string(bytes+99));
+    input("@=deadda01");tick(40);
+    response("@deadda01?");assert(Workshop::overlay);
+    captureScreen("app-approve",draw);
+    gesture("tap","318 335");
+    response("@deadda01+");assert(!Workshop::overlay && menuArt->ids[1]==FIRST_MINI);
+    captureScreen("app-menu",draw);
+    gesture("tap","233 276");
+    assert(Workshop::active && !strcmp(Workshop::current.title,"Gots d’aigua"));
+    for(int i=0;i<5;i++)gesture("tap","230 264",12);
+    assert(!strcmp(Workshop::current.detail,"1250 ml"));
+    captureScreen("app-open",draw);
+    gesture("swipe","right edge");
+    assert(!Workshop::active && halo_nav_at_home());
+    gesture("tap","233 276");
+    assert(Workshop::active && !strcmp(Workshop::current.detail,"1250 ml"));
+    gesture("swipe","right edge");
+    snprintf(command,sizeof(command),"@-deadda020%08x",unsigned(crc));
+    input(command);tick(42);response("@deadda02?");
+    captureScreen("app-delete",draw);
+    gesture("tap","318 340");
+    response("@deadda02+");assert(menuArt->ids[1]==ENTRY_RECORDER);
+    input("@Mdeadda03003");tick(26);response("@deadda03+");
+    assert(menuArt->ids[0]==ENTRY_TODAY && menuArt->rows==N_ENTRIES-2);
+    input("@Mdeadda04000");tick(25);response("@deadda04+");
+    assert(menuArt->ids[0]==ENTRY_OPENCLAW && menuArt->rows==N_ENTRIES);
+  }
   gesture("tap","233 278");
   tick(20);
   show(WEATHER,"weather");

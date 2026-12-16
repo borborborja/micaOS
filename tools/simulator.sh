@@ -23,7 +23,7 @@ fi
 "$folder/$sdk/bin/clang++" -std=c++17 -O3 -DNDEBUG -flto -mexec-model=reactor -fno-exceptions \
  -Wl,--strip-all -Wl,-z,stack-size=524288 -Wl,--initial-memory=16777216 \
  -Wno-unknown-pragmas -Itests/host -Ilibraries/Halo/src -IHaloWatch \
- simulator/main.cpp libraries/Halo/src/halo_{draw,ui,list,nav,roll}.cpp HaloWatch/src/halo_assets.cpp -o "$folder/mica.wasm"
+ simulator/main.cpp libraries/Halo/src/halo_{draw,ui,list,nav,roll}.cpp HaloWatch/src/halo_assets.cpp HaloWatch/src/studio.cpp -o "$folder/mica.wasm"
 
 
 python3 - <<'PY'

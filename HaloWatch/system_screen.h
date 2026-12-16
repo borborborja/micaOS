@@ -36,7 +36,7 @@ static void finish_shutdown() {
   const uint32_t age=millis()-finishAt;
   if (age<1700) return;
   if (!sent && !recorder_busy() && !claw_active() && Mica::radio==Mica::Radio::Off) {
-    if (Mica::flush() && halo_power_off()) { sent=millis(); return; }
+    if (Studio::flush() && Mica::flush() && halo_power_off()) { sent=millis(); return; }
   } else if (age<14000 && (!sent || millis()-sent<2600)) return;
   // A PMU NACK or a still-running CPU after 2.6 s is not a successful shutdown.
   stopFailed=true;

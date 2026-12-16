@@ -39,6 +39,20 @@ static void draw_spirit(Layer &out, float x, float y, float s, Mica::Mood mood,
       dot(133*sinf(a),83*cosf(a),6-i,color);
     }
   }
+  int direction=-1;
+  if(halo_finger.down && !Mica::locked && s>.75f) {
+    const auto dx=halo_finger.x-x,dy=halo_finger.y-y;
+    if(dx*dx+dy*dy>400)direction=int(lroundf(atan2f(dx,-dy)*8/HALO_PI)+16)%16;
+  }
+  if(ui.pixel && out.companion(x,y,4.9f*s,mood,tone,ms,direction)) {
+    if(mood==Speaking || mood==Listening) {
+      for(int i=-2;i<=2;++i) {
+        const float h=4+level*(9+6*sinf(t*19+i));
+        box(105+i*7,62,4,h,color,0);
+      }
+    }
+    return;
+  }
   const float ey=-8+up;
   if (ui.pixel) {
     // All four edges snap together at any scale, including the small mascot.

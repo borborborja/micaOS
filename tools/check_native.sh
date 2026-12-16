@@ -39,11 +39,15 @@ mbed=(-Ibuild/mbedtls-3.6.6/include -Lbuild/mbed-host/library)
 ble=(-Itests/ble -Itests/host)
 "${check[@]}" "${mbed[@]}" tests/model.cpp -lmbedcrypto -o build/model
 build/model
+"${check[@]}" tests/mini.cpp -o build/mini
+build/mini
+"${check[@]}" -Itests/host tests/studio.cpp HaloWatch/src/studio.cpp -o build/studio
+build/studio
 "${check[@]}" "${mbed[@]}" tests/access.cpp -lmbedcrypto -o build/access
 build/access
 "${check[@]}" "${ble[@]}" tests/ancs.cpp HaloWatch/src/ancs.cpp -o build/ancs
 build/ancs
-"${check[@]}" "${ble[@]}" tests/phone.cpp -lz -o build/phone
+"${check[@]}" "${ble[@]}" tests/phone.cpp HaloWatch/src/studio.cpp -lz -o build/phone
 build/phone
 "${check[@]}" -Itests/net "${ble[@]}" "${mbed[@]}" tests/net/terminal.cpp -lmbedtls -lmbedx509 -lmbedcrypto -pthread -o build/terminal
 "$py" tests/net/check.py

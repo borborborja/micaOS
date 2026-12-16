@@ -32,7 +32,7 @@ bool replaceAgenda(const Card *list,unsigned count) {
 }
 std::atomic<Radio> radio;
 std::atomic<Sync> sync;
-std::atomic<bool> locked;
+std::atomic<bool> locked,closing,otaPending;
 Forecast recent;
 time_t clockSet;
 uint32_t withdrawn=0;
@@ -48,6 +48,7 @@ void publishWeather(const Forecast &value){recent=value;}
 bool acquire(Radio r){if(radio!=Radio::Off)return false;radio=r;return true;}
 void release(){radio=Radio::Off;}
 }
+RecordingState recordings_state(){return RecordingState::Idle;}
 unsigned recordings_count(){return 1;}
 VoiceClip recordings_clip(unsigned index){return index==0?VoiceClip{42,72000,1780000000,2}:VoiceClip{};}
 VoiceClip recordings_find(uint32_t id){return recordings_clip(id!=42);}
@@ -106,6 +107,31 @@ void start(){
   assert(command("H?")==0);poll();assert(value(writes.back())=="H1432:L·luna");
   assert(command("H1531:Corall") && Mica::settings.color==4 && !strcmp(watch_language_code(),"ca"));
   puts("BLE · authenticated link, lock gate, clock, profile echo and invalid fields OK");
+}
+void modules() {
+  using namespace Phone;
+  assert(Studio::begin());Studio::poll();
+  Mica::locked=true;assert(command("@?98124567"));
+  Mica::locked=false;assert(!command("@?98124567"));
+  Studio::poll();poll();assert(value(writes.back()).find("@98124567H|")==0);
+  poll();assert(value(writes.back())=="@98124567=");
+  std::ifstream file("apps/aigua.micaapp");
+  std::string app(std::istreambuf_iterator<char>(file),{});
+  char header[64];
+  snprintf(header,sizeof(header),"@+98124567A%04x%08x",unsigned(app.size()),Studio::checksum(app.data(),app.size()));
+  assert(!command(header) && command("@=98124567"));
+  assert(!command("@:981245670000"+app.substr(0,128)));
+  assert(!command("@:981245670080"+app.substr(128)));
+  assert(!command("@=98124567"));
+  Studio::poll();poll();assert(value(writes.back())=="@98124567?");
+  Studio::Ticket offer;assert(Studio::pending(offer) && !strcmp(offer.title,"Gots d’aigua"));
+  hostms+=500;assert(Studio::decide(offer.token,true));
+  auto pos=writes.size();Studio::poll();poll();assert(value(writes[pos])=="@98124567+");
+  assert(Studio::open(0));
+  Studio::Screen screen;
+  assert(Studio::show(screen,0) && !strcmp(screen.detail,"250 ml"));
+  Studio::close();Studio::poll();
+  puts("BLE · authenticated catalog, module transfer, on-wrist review and first interaction OK");
 }
 void cards(){
   using namespace Phone;
@@ -313,7 +339,8 @@ void unpair(){
   ble_gap_event stale;
   stale.type=BLE_GAP_EVENT_DISCONNECT;stale.disconnect.conn.conn_handle=17;
   assert(!Phone::event(&stale,nullptr)&&snapshot().access);
-  event(BLE_GAP_EVENT_DISCONNECT);
+  assert(!command("@+01020304A002000000000"));assert(Studio::busy());
+  event(BLE_GAP_EVENT_DISCONNECT);Studio::poll();assert(!Studio::busy());
   assert(!snapshot().access && snapshot().mode==Advertising && !Mica::agenda.title[0]);
   event(BLE_GAP_EVENT_CONNECT);event(BLE_GAP_EVENT_SUBSCRIBE);
   authenticated=false;
@@ -328,5 +355,5 @@ int main(){
   Bytes clip((std::istreambuf_iterator<char>(ogg)),std::istreambuf_iterator<char>());
   assert(!clip.empty());
   for(int i=0;i<10;i++)recordingData.insert(recordingData.end(),clip.begin(),clip.end());
-  start();cards();calendar();transfers();conversation();unpair();
+  start();modules();cards();calendar();transfers();conversation();unpair();
 }

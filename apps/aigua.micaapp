@@ -1,0 +1,5 @@
+MICA1|aigua|1|2|Gots d’aigua|El meu objectiu
+S|00183c3c7e76663c|{a} / 8|{b} ml|a|8
+B|Un got|a+1 a<8 b=a b*250
+B|Desfés|a-1 b=a b*250
+B|Un altre dia|a=0 b=0

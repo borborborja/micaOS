@@ -1,0 +1,18 @@
+MICA1|llengua|1|4|Paraules|Targetes d’italià
+S|007e425a5a427e00|Occhio|Què vol dir en català?|-|0
+B|Gira la targeta|:2
+S|003c42a599423c00|Ull|Occhio|a|3
+B|Ho sabia|a=1 :3
+B|Em cal repassar|a=0 :3
+S|00187e3c3c7e1800|Finestra|Què vol dir en català?|-|0
+B|Gira la targeta|:4
+S|007e5a7e5a7e0000|Finestra|Finestra|a|3
+B|Ho sabia|a+1 :5
+B|Em cal repassar|:5
+S|007e425a5a427e00|Nuvola|Què vol dir en català?|-|0
+B|Gira la targeta|:6
+S|001c225182817e00|Núvol|Nuvola|a|3
+B|Ho sabia|a+1 :7
+B|Em cal repassar|:7
+S|000103864c783000|{a} / 3|Targetes recordades|a|3
+B|Repeteix|a=0 :1

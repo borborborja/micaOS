@@ -286,6 +286,7 @@ void halo_item_commit(HaloItem &it) {
     // Маска, сделанная на ходу (halo_text_arc): новая — новые пиксели по новому адресу
     if (it.mask) h = mix(h, (uint32_t)(uintptr_t)it.mask->bits), h = mix(h, it.mask->w), h = mix(h, it.mask->h);
     h = mix(h, (uint32_t)(uintptr_t)it.image);
+    if (it.kind==HI_IMAGE && it.image) h=mix(h,it.image->stamp);
     if (it.text)
       for (const char *p = it.text; *p; p++) h = mix(h, (uint8_t)*p);
   }

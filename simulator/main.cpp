@@ -221,7 +221,7 @@ API(action) void action(int page) {
   }
 }
 static void updateTime(uint32_t dt){
-  panelTick();pocketTick();
+  Studio::poll();panelTick();pocketTick();
   Demo::elapsed+=dt;
   if(Demo::elapsed>=1000){if(hostTime)++hostTime;Demo::elapsed-=1000;}
   if(recstate==RecordingState::Recording || recstate==RecordingState::Playing){

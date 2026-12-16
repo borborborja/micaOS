@@ -32,7 +32,7 @@ constexpr size_t pcmBytes = block * 4;
 
 std::atomic<RecordingState> state{RecordingState::Loading};
 std::atomic<RecordingError> error{RecordingError::None};
-std::atomic<uint32_t> position_frames, sample_peaks, availableBytes;
+std::atomic<uint32_t> position_frames, sample_peaks, availableBytes, writableBytes;
 std::atomic<bool> stop_requested, marker;
 std::atomic<unsigned> marks;
 std::atomic<uint32_t> recentMarkers[16],seekTo{UINT32_MAX};
@@ -63,6 +63,13 @@ uint32_t file_id(const char *path, bool &compact) {
   return id > 0 && id < UINT32_MAX && (compact || strcmp(end, ".pcm") == 0) ? uint32_t(id) : 0;
 }
 
+void refresh_free(unsigned count) {
+  const size_t total = LittleFS.totalBytes(), used = LittleFS.usedBytes();
+  const auto left = total <= used + FREE_RESERVE ? 0u : uint32_t(total - used - FREE_RESERVE);
+  writableBytes = left;
+  availableBytes = count >= MAX_CLIPS ? 0 : left;
+}
+
 void refresh_clips() {
   VoiceClip found[MAX_CLIPS];
   unsigned count = 0;
@@ -85,8 +92,7 @@ void refresh_clips() {
     if (clip.frames) found[count++] = clip;
   }
   std::sort(found, found + count, [](const VoiceClip &a, const VoiceClip &b) { return a.id > b.id; });
-  const size_t total = LittleFS.totalBytes(), used = LittleFS.usedBytes();
-  availableBytes = count >= MAX_CLIPS || total <= used + FREE_RESERVE ? 0 : total - used - FREE_RESERVE;
+  refresh_free(count);
   portENTER_CRITICAL(&catalog_lock);
   memcpy(clips, found, count * sizeof(VoiceClip));
   clip_count = count;
@@ -516,6 +522,16 @@ VoiceClip recordings_find(uint32_t id) {
   portEXIT_CRITICAL(&catalog_lock);
   return clip;
 }
+
+bool recordings_lock_files() {
+  auto idle=RecordingState::Idle;
+  return state.compare_exchange_strong(idle,RecordingState::Exporting);
+}
+void recordings_unlock_files(bool dirty) {
+  if(dirty)refresh_free(recordings_count());
+  state=RecordingState::Idle;
+}
+uint32_t recordings_free_bytes() {return writableBytes.load();}
 
 bool recordings_export(uint32_t id, ClipFormat format, ClipWriter send, void *ctx) {
   auto idle = RecordingState::Idle;

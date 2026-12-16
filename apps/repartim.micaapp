@@ -1,0 +1,9 @@
+MICA1|repartim|1|1|Repartim|Divideix el compte
+S|003c42f87c423c00|{a} EUR|{b} persones · {c} EUR cadascú|-|0
+B|Suma 5 EUR|a+5 b>1 c=a c/b
+B|Una persona|b+1 c=a c/b
+B|Ajusta|:2
+S|0018187e7e181800|{a} EUR|{b} persones · EUR sencers|-|0
+B|Suma 1 EUR|a+1 b>1 c=a c/b :1
+B|Des de zero|a=0 b=0 c=0 :1
+B|Torna|:1

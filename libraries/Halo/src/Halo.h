@@ -221,6 +221,10 @@ struct HaloImage {
   const uint16_t *px;
   const uint8_t *alpha;  // как bits у маски
   const uint8_t *ext;
+  // Optional 4-bit pixel-art plane. px points at a 16-entry RGB565 palette.
+  // Entry zero is transparent. Use a new stamp when reusing the same storage.
+  const uint8_t *indexed = nullptr;
+  uint32_t stamp = 0;
 };
 // Ширина строки текста (UTF-8), пиксели
 const HaloMask *halo_glyph(const HaloFont &f, uint32_t code);  // буква шрифта (nullptr — нет такой)

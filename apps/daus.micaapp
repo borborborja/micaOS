@@ -1,0 +1,4 @@
+MICA1|daus|1|4|Daus|Dues tirades de sis
+S|7e81a58991a5817e|{a} + {b}|Total · {c}|c|12
+B|Tira els daus|a?6 b?6 c=a c+b
+B|Torna a zero|a=0 b=0 c=0

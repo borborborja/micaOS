@@ -1,0 +1,131 @@
+#pragma once
+#include "layer.h"
+#include "src/studio.h"
+
+namespace Workshop {
+static Layer app,confirmation;
+static Studio::Screen current;
+static unsigned slot;
+static bool active,overlay;
+static uint32_t opened;
+
+static void icon(Layer &out,const uint8_t (&pixels)[8],float y,float size,uint32_t color) {
+  for(int j=0;j<8;++j) {
+    for(int x=0;x<8;) {
+      const auto from=x;
+      while(x<8 && (pixels[j]&(128u>>x)))++x;
+      if(x==from){++x;continue;}
+      out.pill(CX+((x+from)*.5f-4)*size,y+(j-3.5f)*size,(x-from)*size,size,color,1,0);
+    }
+  }
+}
+static float buttonY(unsigned i) {
+  return current.count==1 ? 334 : (current.count==2?297.f:264.f)+65*i;
+}
+static float buttonW(unsigned i) {return current.count==3 && i==2?224:276;}
+static void enter() {
+  opened=millis();
+  current={};
+  active=Studio::open(slot);
+  if(active)Studio::show(current);
+  halo_damage_all();
+}
+static void leave(){if(active)Studio::close();active=false;}
+static void update(float) {
+  if(!active)return;
+  int pressed=-1;
+  for(unsigned i=0;i<current.count;i++) {
+    if(tapped(CX,buttonY(i),buttonW(i),56))pressed=int(i);
+  }
+  if(pressed>=0)opened=millis();
+  if(!Studio::show(current,pressed)){active=false;Studio::close();return;}
+  if(current.timed && millis()-opened<120000)pw_active_us=esp_timer_get_time();
+}
+static void layout(const HaloView &v) {
+  auto &l=app;
+  if(!l.begin(v))return;
+  if(!active) {
+    l.label(t24,tr({"App unavailable","App no disponible","App no disponible","App non disponibile"}),CX,215,TEXT);
+    l.label(t20,tr({"Go back","Vuelve atrás","Torna enrere","Torna indietro"}),CX,257,DIM);
+    l.finish();
+    return;
+  }
+  const auto color=Mica::accents[current.color];
+  icon(l,current.icon,54,6,color);
+  l.label(t24,current.title,CX,104,color,1,306);
+  l.label(t_title,current.value,CX,153,TEXT,1.52f,368);
+  l.label(t20,current.detail,CX,199,0xC6D0D0,1.06f,350);
+  if(current.progress>=0) {
+    l.pill(CX,223,174,6,0x2B3337);
+    float w=current.progress*174;
+    if(w>0)l.pill(CX-87+w*.5f,223,w,6,color);
+  }
+  for(unsigned i=0;i<current.count;i++)
+    l.button(CX,buttonY(i),buttonW(i),56,current.button[i],i?CARD_HI:color,i?TEXT:0x10201C);
+  if(current.storageError)l.label(t20,tr({"Unsaved","Sin guardar","Sense desar","Non salvata"}),CX,436,0xFFABA0,.87f,155);
+  l.finish();
+}
+static void draw(){app.draw();}
+static const HaloScreen MINI={enter,update,layout,draw,false,HALO_HOME_BOTH,leave};
+
+// An install is valid only after a new press on this exact prompt. Never
+// accept the release of a finger that was already touching the old screen.
+static bool review() {
+  static uint32_t shown,firstFrame;
+  Studio::Ticket offer;
+  if(!Studio::pending(offer)) {
+    if(shown){shown=0;halo_damage_all();}
+    return false;
+  }
+  if(pw_mode!=PW_ACTIVE)pw_wake(HALO_WAKE_TIMER);
+  pw_active_us=esp_timer_get_time();
+  if(shown!=offer.token) {
+    firstFrame=halo_ms();shown=offer.token;
+    m_armed=-1;eb_armed=false;open_req=cmd_open=shortcutTarget=-1;
+    halo_damage_all();
+  }
+  using Studio::Kind;
+  const bool remove=offer.kind==Kind::Remove || offer.kind==Kind::Restore;
+  const bool pet=offer.kind==Kind::Adopt || offer.kind==Kind::Restore;
+  const char *verb=offer.kind==Kind::Adopt ? tr({"Adopt","Adoptar","Adopta","Adotta"}) :
+      offer.kind==Kind::Upgrade ? tr({"Update","Actualizar","Actualitza","Aggiorna"}) :
+      offer.kind==Kind::Restore ? tr({"Restore","Restaurar","Restaura","Ripristina"}) :
+      remove ? tr({"Delete","Eliminar","Esborra","Elimina"}) :
+      tr({"Install","Instalar","Instal·la","Installa"});
+  const bool ready=halo_ms()-firstFrame>=450;
+  if(ready && Mica::due(halo_finger.t0,firstFrame+450)) {
+    const bool yes=tapped(315,338,155,64);
+    if(yes || tapped(149,338,155,64)) {
+      Studio::decide(shown,yes);
+      halo_finger.tap=false;
+    }
+  }
+  auto &l=confirmation;
+  if(!l.begin({}))return false;
+  overlay=true;
+  const uint32_t color=remove?0xFFABA0:Mica::accents[offer.color];
+  const uint32_t remaining=45000u-min(45000u,unsigned(millis()-offer.stamp));
+  l.arc(CX,CX,226,5,0,HALO_PI*2.f*(remaining/45000.f),color,.84f);
+  l.label(t20,pet?tr({"Companion","Mascota","Mascota","Mascotte"}):"Mica Pocket",CX,43,color,.95f,215);
+  if(pet && offer.bytes)l.companion(CX,112,2.4f,Mica::Spark,Mica::Tone::Calm,halo_ms()-firstFrame,-1,!remove);
+  else if(offer.bytes)icon(l,offer.icon,108,9,color);
+  else l.label(t_title,"!",CX,113,color,1.7f);
+  l.label(t_title,offer.title,CX,181,TEXT,1,354);
+  char detail[92];
+  if(!offer.bytes)strcpy(detail,tr({"Damaged file","Archivo dañado","Fitxer malmès","File danneggiato"}));
+  else if(pet)snprintf(detail,sizeof(detail),"%u B · %08lx",unsigned(offer.bytes),(unsigned long)offer.crc);
+  else snprintf(detail,sizeof(detail),"%s · v%u · %u B · %08lx",offer.id,unsigned(offer.revision),
+                unsigned(offer.bytes),(unsigned long)offer.crc);
+  l.label(t20,detail,CX,224,DIM,.97f,369);
+  const char *note=offer.kind==Kind::Restore ? tr({"Back to Mica","Vuelve a Mica","Torna a la Mica","Torna a Mica"}) :
+      pet ? tr({"Replaces your companion","Sustituye a tu mascota","Canvia la mascota actual","Sostituisce la mascotte"}) :
+      remove ? tr({"Also deletes its data","También elimina sus datos","També esborra les dades","Elimina anche i dati"}) :
+      offer.kind==Kind::Upgrade ? tr({"Resets this app","Reinicia esta app","Reinicia aquesta app","Reimposta questa app"}) :
+      tr({"Local app · No permissions","App local · Sin permisos","App local · Sense permisos","App locale · Nessun permesso"});
+  l.label(t24,note,CX,267,color,.95f,385);
+  l.button(149,338,155,64,tr({"Cancel","Cancelar","Cancel·la","Annulla"}),CARD_HI,TEXT);
+  l.button(315,338,155,64,verb,ready?color:0x46534F);
+  l.finish();
+  return true;
+}
+}

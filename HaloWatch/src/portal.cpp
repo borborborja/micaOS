@@ -1,6 +1,7 @@
 #include "device.h"
 #include "ota.h"
 #include "recordings.h"
+#include "studio.h"
 #include "note_format.h"
 #include "openclaw_link.h"
 #include "../localization.h"
@@ -178,6 +179,48 @@ esp_err_t update(httpd_req_t *r) {
   return httpd_resp_sendstr(r,p.digest);
 }
 
+// The panel transports one complete file in a single request. Feed it in
+// the same bounded, nonce-checked fragments used by Pocket over Bluetooth.
+esp_err_t workshop(httpd_req_t *r) {
+  constexpr auto source=Studio::Link::Panel;
+  if(r->method==HTTP_GET) {
+    char reply[Studio::replySize];
+    httpd_resp_set_type(r,"text/plain; charset=UTF-8");
+    while(allowed() && Studio::response(source,reply)) {
+      const auto n=strlen(reply);
+      reply[n]='\n';
+      if(httpd_resp_send_chunk(r,reply,n+1)!=ESP_OK)return ESP_FAIL;
+    }
+    return httpd_resp_send_chunk(r,nullptr,0);
+  }
+  if(r->content_len<10 || r->content_len>23+Pet::maxBytes)
+    return fail(r,"413 Payload Too Large","Mida incorrecta");
+  char frame[14+Studio::chunkSize];
+  if(!receive(r,frame,10) || frame[0]!='@' || !strchr("?M+-X",frame[1]) || !frame[1])
+    return fail(r,"400 Bad Request","Petició incorrecta");
+  const auto remaining=r->content_len-10;
+  if(frame[1]=='+') {
+    if(remaining<=13 || !receive(r,frame+10,13) || !Studio::input(source,frame,23))
+      return fail(r,"409 Conflict","Comprova la Mica i la mida del fitxer");
+    bool valid=true;
+    frame[1]=':';
+    for(size_t pos=0;valid && pos<remaining-13;) {
+      const auto n=min(Studio::chunkSize,size_t(remaining-13-pos));
+      snprintf(frame+10,5,"%04x",unsigned(pos));
+      valid=receive(r,frame+14,n) && allowed() && Studio::input(source,frame,14+n);
+      pos+=n;
+    }
+    frame[1]='=';
+    if(!valid || !allowed() || !Studio::input(source,frame,10)) {
+      Studio::cancel(source);
+      return fail(r,"400 Bad Request","Transferència incompleta");
+    }
+  } else if(remaining>9 || !receive(r,frame+10,remaining) || !allowed() ||
+            !Studio::input(source,frame,r->content_len))
+    return fail(r,"409 Conflict","El taller està ocupat");
+  return httpd_resp_sendstr(r,"OK");
+}
+
 esp_err_t request(httpd_req_t *r) {
   char host[48];
   if (!allowed() || httpd_req_get_hdr_value_str(r,"Host",host,sizeof(host))!=ESP_OK ||
@@ -219,6 +262,8 @@ esp_err_t request(httpd_req_t *r) {
     portalClose();
     return sent;
   }
+  if (!strcmp(r->uri,"/studio"))return workshop(r);
+  if (Studio::busy() && r->method==HTTP_POST)return fail(r,"409 Conflict","Acaba primer el canvi del taller");
   if (r->method==HTTP_POST && !strcmp(r->uri,"/networks")) return networks(r);
   if (r->method==HTTP_GET && !strcmp(r->uri,"/state")) return details(r);
   if (r->method==HTTP_POST && !strcmp(r->uri,"/update")) return update(r);
@@ -299,6 +344,7 @@ bool start() {
 void closeServer(bool failed) {
   if (server) httpd_stop(server);
   server = nullptr;
+  Studio::cancel(Studio::Link::Panel);
   staged = nullptr;
   PanelRadio::end();
   memset(sessionTag,0,sizeof(sessionTag));
@@ -317,7 +363,7 @@ PortalInfo portal() {
   return copy;
 }
 void portalOpen() { wanted = true; }
-void portalClose() { wanted = false; }
+void portalClose() { wanted = false; Studio::cancel(Studio::Link::Panel); }
 void portalConfirm(bool ok) {
   if (portal().phase!=PortalInfo::Review || !allowed() || (ok && millis()-activity<450)) return;
   int pending=0;

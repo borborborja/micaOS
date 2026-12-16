@@ -823,6 +823,29 @@ static inline void img_put(uint16_t *p, uint16_t src, int a, int A) {  // a — 
 void HALO_HOT halo_image(const HaloImage &im, float x, float y, float alpha, float scale) {
   if (alpha <= 0 || !halo_hits(x - 1, y - 1, x + im.w * scale + 1, y + im.h * scale + 1)) return;
   const int A = (int)(halo_clamp01(alpha) * 256 + 0.5f), stride = (im.w + 1) / 2;
+  if (im.indexed) {
+    // Nearest-neighbour palette sampling. Read only the current DMA band,
+    // with an integer step along the row and no expanded framebuffer.
+    if(scale<.01f || !im.px || im.w<=0 || im.h<=0)return;
+    const int xa=max(hb.x0,ceil_i(x-.5f)),xb=min(hb.x1,ceil_i(x+im.w*scale-.5f)-1);
+    const int ya=max(hb.y,ceil_i(y-.5f)),yb=min(hb.y+hb.rows-1,ceil_i(y+im.h*scale-.5f)-1);
+    if(xb<xa || yb<ya)return;
+    const float inv=1/scale;
+    const int step=int(65536.f*inv+.5f),u0=halo_floor((xa+.5f-x)*inv*65536.f);
+    for(int yy=ya;yy<=yb;++yy) {
+      const int j=halo_floor((yy+.5f-y)*inv);
+      if(j<0 || j>=im.h)continue;
+      auto *out=halo_row(yy);
+      const auto *pixels=im.indexed+j*stride;
+      for(int xx=xa,u=u0;xx<=xb;++xx,u+=step) {
+        const int i=u>>16;
+        if(i<0 || i>=im.w)continue;
+        const int k=nib(pixels,i);
+        if(k)img_put(out+xx,im.px[k],15,A);
+      }
+    }
+    return;
+  }
   if (fabsf(scale - 1) < 0.002f) {
     const int X = halo_floor(x + 0.5f), Y = halo_floor(y + 0.5f);
     const int ya = max(Y, hb.y), yb = min(Y + im.h - 1, hb.y + hb.rows - 1);

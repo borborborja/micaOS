@@ -7,6 +7,7 @@ SET_LOOP_TASK_STACK_SIZE(16384);
 #include "src/halo_assets.h"
 #include "localization.h"
 #include "src/device.h"
+#include "src/studio.h"
 
 #define W 466
 #define CX 233.0f
@@ -86,7 +87,9 @@ static const Entry ENTRIES[] = {
 #define EB_W 300.0f
 #define EB_ID N_ENTRIES        // open N_ENTRIES — экран кнопки
 static HaloList menu;
-static Press m_press[N_ENTRIES];
+static constexpr int FIRST_MINI=EB_ID+1, MAX_ROWS=N_ENTRIES+Mini::slots;
+static_assert(MAX_ROWS+1<=HALO_LIST_MAX && N_ENTRIES==10);
+static Press m_press[MAX_ROWS];
 static int m_armed = -1, open_req = -1, cur;  // cur — открытый пункт
 static volatile int cmd_open = -1;
 static float tt_k = 1;             // время сверху: 1 — на месте, 0 — уехало (ScrollAway)
@@ -105,7 +108,24 @@ static HaloItem m_head, m_time, m_sc[3];
 template<int Count> struct CardArt {
   HaloItem bg[Count], disc[Count], icon[Count], title[Count], sub[Count];
 };
-static CardArt<N_ENTRIES> *menuArt;
+struct MenuArt : CardArt<MAX_ROWS> {
+  struct Tile {
+    uint16_t colors[2]={0,halo_565(0x152124)};
+    uint8_t cells[32]{};
+    HaloImage image{8,8,colors,nullptr,nullptr,cells,0};
+    void set(const Mini::Info &app) {
+      for(unsigned j=0;j<8;++j)
+        for(unsigned x=0;x<8;x+=2)cells[4*j+x/2]=
+          ((app.icon[j]&(128u>>x))?16:0)|((app.icon[j]&(64u>>x))?1:0);
+      image.stamp=app.crc;
+    }
+  } tiles[Mini::slots];
+  Studio::Catalog catalog;
+  uint8_t ids[MAX_ROWS]{};
+  int rows=0;
+  uint32_t version=UINT32_MAX;
+};
+static MenuArt *menuArt;
 static HaloSpring eb_h;  // видимая высота кнопки у края, px
 static HaloSpringK K_EB;
 static Press eb_press;
@@ -113,7 +133,31 @@ static bool eb_armed;
 static HaloItem m_eb, m_eb_txt;
 
 // Пришли на циферблат (halo_nav_face зовёт enter главного): в следующий раз галерея — с начала, как при запуске
+static void menu_refresh() {
+  auto &art=*menuArt;
+  art.version=Studio::revision();
+  Studio::catalog(art.catalog);
+  art.rows=0;
+  for(unsigned i=0;i<N_ENTRIES;++i) {
+    if(!(art.catalog.hidden&(1u<<i)))art.ids[art.rows++]=uint8_t(i);
+    if(i==ENTRY_OPENCLAW) {
+      for(unsigned j=0;j<Mini::slots;++j) {
+        const auto &app=art.catalog.apps[j];
+        if(!app.bytes)continue;
+        art.tiles[j].set(app);
+        art.ids[art.rows++]=uint8_t(FIRST_MINI+j);
+      }
+    }
+  }
+  float heights[MAX_ROWS+1];
+  heights[0]=M_HEAD_H;
+  for(int i=1;i<=art.rows;++i)heights[i]=M_ITEM_H;
+  halo_list_init(menu,heights,art.rows+1,64,333,true);
+  m_armed=-1;eb_armed=false;
+  halo_damage_all();
+}
 static void menu_enter() {
+  if(menuArt->version!=Studio::revision())menu_refresh();
   halo_list_reset(menu);
   m_armed = -1, tt_k = 1;
   halo_spring_set(sc_pos, 0), halo_spring_set(sc_vis, 0);
@@ -123,6 +167,7 @@ static void menu_enter() {
 
 static void menu_update(float dt) {
   HaloFinger &f = halo_finger;
+  if(menuArt->version!=Studio::revision() && !f.down)menu_enter();
   halo_list_update(menu, dt);
   // Кнопка у края: во весь рост в конце ленты, ниже — на сколько не долистали (за краем, в «резине», — во весь рост)
   eb_h.target = halo_clamp01(1 - (menu.scroll - halo_list_min(menu)) / EB_FULL) * EB_FULL;
@@ -138,9 +183,9 @@ static void menu_update(float dt) {
     if (eb_armed) m_armed = -1;
   }
   if (f.dragging) m_armed = -1, eb_armed = false;
-  if (f.tap && m_armed >= 0) open_req = m_armed;
+  if (f.tap && m_armed >= 0 && m_armed<menuArt->rows) open_req=menuArt->ids[m_armed];
   if (f.tap && eb_armed) open_req = EB_ID;
-  for (int i = 0; i < N_ENTRIES; i++) press_update(m_press[i], i == m_armed && f.down, dt);
+  for (int i = 0; i < menuArt->rows; i++) press_update(m_press[i], i == m_armed && f.down, dt);
   press_update(eb_press, eb_armed && f.down, dt);
   if (!f.down) m_armed = -1, eb_armed = false;
   // Время сверху уезжает и уменьшается за первые 36 dp прокрутки (ScrollAway: сдвиг 24 dp, до 0,5)
@@ -159,9 +204,11 @@ static void menu_layout(const HaloView &v) {
   text_mid(m_head, t_title, heading, halo_text_mid(t_title, heading), CX, h.top + M_HEAD_H / 2, 1, TEXT, h.a_bg, &halo_black);
   m_head.on_black = true;
   halo_view_commit(m_head, v);
-  for (int k = 0; k < N_ENTRIES; k++) {
+  for (int k = 0; k < menuArt->rows; k++) {
     const HaloListFx &f = menu.fx[k + 1];
-    const Entry &d = ENTRIES[k];
+    const auto id=menuArt->ids[k];
+    const auto *app=id>=FIRST_MINI ? &menuArt->catalog.apps[id-FIRST_MINI]:nullptr;
+    const Entry &d=ENTRIES[app?0:id];
     const bool vis = halo_list_item_visible(menu, k + 1);
     const float s = f.s, h = M_ITEM_H * s, w = M_ITEM_W * s, x0 = CX - w / 2, y0 = f.top;
     const float p = halo_clamp01(m_press[k].s.x), ac = vis ? f.a_c : 0, ix = x0 + 56 * s, iy = y0 + h / 2;
@@ -171,11 +218,23 @@ static void menu_layout(const HaloView &v) {
     bg.r = 52 + (36 - 52) * p, bg.color = CARD_HI, bg.alpha = vis ? f.a_bg : 0, bg.on_black = true;
     // Круг значка — непрозрачный поверх карточки, значок и текст — с прозрачностью содержимого
     HaloItem &dc = menuArt->disc[k];
-    dc.kind = HI_CIRCLE, dc.x = ix, dc.y = iy, dc.r = 32, dc.scale = s, dc.color = d.color, dc.alpha = ac;
+    dc.kind = HI_CIRCLE, dc.x = ix, dc.y = iy, dc.r = 32, dc.scale = s, dc.color = app?Mica::accents[app->tint]:d.color, dc.alpha = ac;
     dc.on_black = true;
-    text_mid(menuArt->icon[k], ic24, d.icon, mid_icon, ix, iy, s, 0x1B1B1F, ac, &dc);
-    text_base(menuArt->title[k], t24, tr(d.title), x0 + 104 * s, y0 + 46 * s, s, TEXT, ac, &bg);
-    text_base(menuArt->sub[k], t20, tr(d.sub), x0 + 104 * s, y0 + 80 * s, s, DIM, ac, &bg);
+    auto &icon=menuArt->icon[k];
+    if(app) {
+      icon.kind=HI_IMAGE;icon.image=&menuArt->tiles[id-FIRST_MINI].image;
+      icon.x=ix;icon.y=iy;icon.alpha=ac;icon.scale=s*4.5f;
+      icon.text=nullptr;icon.font=nullptr;icon.on=nullptr;icon.on_black=false;
+    } else {
+      icon.image=nullptr;
+      text_mid(icon,ic24,d.icon,mid_icon,ix,iy,s,0x1B1B1F,ac,&dc);
+    }
+    const auto *name=app ? app->title:tr(d.title);
+    const auto *detail=app ? app->subtitle:tr(d.sub);
+    const float topScale=app?fminf(1,270.f/max(1,halo_text_width(t24,name))):1;
+    const float subScale=app?fminf(1,270.f/max(1,halo_text_width(t20,detail))):1;
+    text_base(menuArt->title[k],t24,name,x0+104*s,y0+46*s,s*topScale,TEXT,ac,&bg);
+    text_base(menuArt->sub[k],t20,detail,x0+104*s,y0+80*s,s*subScale,DIM,ac,&bg);
     halo_view_commit(bg, v), halo_view_commit(dc, v), halo_view_commit(menuArt->icon[k], v);
     halo_view_commit(menuArt->title[k], v), halo_view_commit(menuArt->sub[k], v);
   }
@@ -211,7 +270,7 @@ static void menu_layout(const HaloView &v) {
 
 static void menu_draw() {
   halo_item_draw(m_head);
-  for (int k = 0; k < N_ENTRIES; k++) {
+  for (int k = 0; k < menuArt->rows; k++) {
     halo_item_draw(menuArt->bg[k]), halo_item_draw(menuArt->disc[k]), halo_item_draw(menuArt->icon[k]);
     halo_item_draw(menuArt->title[k]), halo_item_draw(menuArt->sub[k]);
   }
@@ -237,12 +296,7 @@ static void clock_tick() {
 }
 
 static void menu_build() {
-  float heights[N_ENTRIES + 1];
-  heights[0] = M_HEAD_H;
-  for (int i = 0; i < N_ENTRIES; i++) heights[i + 1] = M_ITEM_H;
-  // Низ последней карточки в конце ленты — 333 (было 300: лента и кнопка у края выдвигались слишком далеко; край
-  // поставлен там, где его оставил пользователь, — на 33 px ниже), до кнопки — 20 px
-  halo_list_init(menu, heights, N_ENTRIES + 1, 64, 333, true);
+  menu_refresh();
   mid_icon = halo_text_mid(ic24, ENTRIES[ENTRY_ALARM].icon);
   mid_time = halo_text_mid(t24, "0123456789");
   K_EB = halo_spring(halo_stiff(400), 1);
@@ -265,12 +319,17 @@ static void menu_build() {
 #include "power.h"
 #include "system_screen.h"
 #include "settings.h"
+#include "workshop.h"
 
 static const HaloScreen MENU = {menu_enter, menu_update, menu_layout, menu_draw};
 static const HaloScreen FACE = {nullptr, face_update, face_layout, face_draw};
 static HaloItem recording_indicator;
 
 static const HaloScreen &gallery_screen(int entry) {
+  if(entry>=FIRST_MINI && entry<FIRST_MINI+int(Mini::slots)) {
+    Workshop::slot=unsigned(entry-FIRST_MINI);
+    return Workshop::MINI;
+  }
   switch (entry) {
     case ENTRY_ALARM: return CLOCKS;
     case ENTRY_TODAY: return TODAY;
@@ -291,6 +350,7 @@ static void launch_from_face(int entry) {
     halo_nav_face_open(gallery_screen(entry),HALO_FX_FADE,CX,370,240,64);
 }
 static void update(float dt) {
+  Workshop::overlay=false;
   Privacy::overlay=false;
   Privacy::finish();
   ui=Mica::options();
@@ -337,6 +397,7 @@ static void update(float dt) {
       if (ringing) { bell_layout();return; }
     } else { bell_layout(); return; }
   }
+  if (!dp_locked && Workshop::review())return;
   player_tick(dt);      // музыка и анимации плеера — играет и при закрытом экране
   recording_indicator.kind = HI_CIRCLE;
   recording_indicator.x = CX + 76;
@@ -363,6 +424,7 @@ static void draw() {  // оба ядра, каждое — свою часть �
   if (Mica::closing) { stopLayer.draw(); return; }
   if (Privacy::overlay) { Privacy::draw();return; }
   if (ringing) { bellLayer.draw(); return; }
+  if (Workshop::overlay) { Workshop::confirmation.draw();return; }
   if (pw_mode==PW_RECORD) { recordingSleep.draw(); return; }
   if (pw_mode == PW_AOD) {
     power_draw();
@@ -377,7 +439,7 @@ static void draw() {  // оба ядра, каждое — свою часть �
 // Retained layout state is accessed in the render tasks, never in the
 // display DMA or touch interrupt. Keep internal memory for radios and audio.
 struct WatchArt {
-  CardArt<N_ENTRIES> menuCards;
+  MenuArt menuCards;
   CardArt<SE_N> settingsCards;
   ClockArt clock;
   BatteryArt battery;
@@ -406,6 +468,7 @@ void setup() {
     Serial.println("MICA PSRAM unavailable");
     return;
   }
+  if(!Studio::begin())Mica::storageError=true;
   K_M3_DEFAULT = halo_spring(HALO_M3_DEFAULT);
   K_PRESS = halo_spring(0.222f / 3, 0.70f);  // нажатие: в 3 раза быстрее expressive fast (жёсткость × 9)
   K_RELEASE = halo_spring(HALO_M3X_SLOW);    // отпускание — медленно, с лёгким отскоком
@@ -444,6 +507,7 @@ void loop() {
   if (!art) { Mica::poll(); delay(10); return; }
   halo_loop();
   Mica::poll();
+  Studio::poll();
   Mica::Screen::gate.process();
   Phone::poll();
   Nearby::poll();

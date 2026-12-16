@@ -1,4 +1,5 @@
 #include "phone.h"
+#include "studio.h"
 #include "ancs.h"
 #include "approval.h"
 #include "facts.h"
@@ -106,6 +107,7 @@ int event(ble_gap_event *ev,void *) {
       break;
     case BLE_GAP_EVENT_DISCONNECT:
       if (ev->disconnect.conn.conn_handle!=conn) break;
+      Studio::cancel(Studio::Link::Phone);
       Ancs::disconnect();
       agendaBatch.discard();recheckAgenda=false;
       conn=BLE_HS_CONN_HANDLE_NONE;
@@ -125,6 +127,7 @@ int event(ble_gap_event *ev,void *) {
       if (ev->subscribe.conn_handle==conn && ev->subscribe.attr_handle==outHandle) {
         subscribed=ev->subscribe.cur_notify;
         if (!subscribed) {
+          Studio::cancel(Studio::Link::Phone);
           Ancs::disconnect();
           agendaBatch.discard();recheckAgenda=false;
           permission=pressed=profileWanted=false;
@@ -247,6 +250,11 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
     return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
   }
   char *data=buf+1;
+  if (buf[0]=='@') {
+    if (ble_att_mtu(handle)<177 || recording || exporting || audioReady)
+      return BLE_ATT_ERR_INSUFFICIENT_RES;
+    return Studio::input(Studio::Link::Phone,buf,n) ? 0 : BLE_ATT_ERR_UNLIKELY;
+  }
   if (buf[0]!='P' && memchr(data,0,n-1)) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
   switch (buf[0]) {
     case 'H': {
@@ -380,7 +388,7 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
       if (audioReady) { speaking=true; endVoice=true; replyUntil=0; }
       break;
     case 'L': case 'G': {
-      if (!canExport() || ble_att_mtu(handle)<177 || recording || audioReady)
+      if (!canExport() || ble_att_mtu(handle)<177 || recording || audioReady || Studio::busy())
         return BLE_ATT_ERR_INSUFFICIENT_AUTHOR;
       uint32_t id=0;
       if ((buf[0]=='L' && n!=1) || (buf[0]=='G' && (!decimal(data,n-1,id) || !id || !recordings_find(id).id)))
@@ -561,6 +569,7 @@ void poll() {
   if (Mica::locked && recording) cancel();
   if (Mica::locked || (permission && Mica::due(millis(),permissionUntil))) permission=false;
   if (!wanted) {
+    Studio::cancel(Studio::Link::Phone);
     permission=pressed=false;
     endVoice=true;
     if (recording || exporting) return;
@@ -584,6 +593,13 @@ void poll() {
   if (!linked()) return;
   started=millis();
   mode(Connected);
+  if (!Mica::locked && !recording && !exporting) {
+    char packet[Studio::replySize];
+    if(Studio::response(Studio::Link::Phone,packet)) {
+      if(!text(packet))Studio::cancel(Studio::Link::Phone);
+      else if(packet[9]=='+')profileWanted=true;
+    }
+  }
   if (Mica::locked) recheckAgenda=true;
   else if (!recording && !exporting && recheckAgenda.exchange(false)) text("C?");
   if (!Mica::locked && !recording && !exporting && profileWanted.exchange(false)) {
@@ -619,6 +635,7 @@ void poll() {
     snprintf(cmd,sizeof(cmd),"R%lu",(unsigned long)id);
     text(cmd);
   }
+  if (pressed && Studio::busy())pressed=false;
   if (pressed && !recording && !exporting && !Mica::locked) {
     if (ble_att_mtu(conn)<VoicePacket::bytes+3) { caption("Bluetooth MTU < 168"); pressed=false; return; }
     cancelled=false;

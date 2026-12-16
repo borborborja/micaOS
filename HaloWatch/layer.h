@@ -1,6 +1,7 @@
 #pragma once
 #include <new>
 #include "src/device.h"
+#include "src/studio.h"
 
 // Retained Halo items. The frame task owns layout, both cores read the
 // resulting immutable snapshot. Reserve storage in PSRAM, never per frame.
@@ -9,6 +10,12 @@ class Layer {
     HaloItem items[96];
     char chars[1280];
   };
+  struct PixelPose {
+    Pet::Pose frame;
+    uint16_t palette[16]{};
+    HaloImage im{Pet::width,Pet::height,palette,nullptr,nullptr,frame.pixels,0};
+  };
+  PixelPose *pose = nullptr;
   Pool *pool = nullptr;
   unsigned n = 0, last = 0, bytes = 0;
   HaloView view;
@@ -66,6 +73,18 @@ public:
     auto &it=next(HI_IMAGE,x,y,0xffffff,a,scale);
     it.image=&im; it.on_black=false;
     halo_view_commit(it,view);
+  }
+  bool companion(float x,float y,float scale,Mica::Mood mood,Mica::Tone tone,uint32_t ms,int direction=-1,bool preview=false) {
+    if(!pose) {
+      auto *ptr=ps_malloc(sizeof(PixelPose));
+      if(!ptr)return false;
+      pose=new(ptr) PixelPose{};
+    }
+    if(!Studio::pose(pose->frame,mood,tone,ms,direction,preview))return false;
+    for(unsigned i=0;i<16;++i)pose->palette[i]=halo_565(pose->frame.color[i]);
+    pose->im.stamp=pose->frame.key;
+    image(x,y,pose->im,scale);
+    return true;
   }
   void label(const HaloFont &font, const char *text, float x,float y,uint32_t color,
              float scale=1,float width=420,float a=1) {

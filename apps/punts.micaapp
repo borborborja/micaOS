@@ -1,0 +1,9 @@
+MICA1|punts|1|3|Marcador|Dos equips
+S|00c3663c3c66c300|{a} – {b}|Casa · Fora|-|0
+B|Punt de casa|a+1
+B|Punt de fora|b+1
+B|Corregeix|:2
+S|182448ff48241800|{a} – {b}|Corregeix el marcador|-|0
+B|Resta a casa|a-1 :1
+B|Resta a fora|b-1 :1
+B|Partit nou|a=0 b=0 :1

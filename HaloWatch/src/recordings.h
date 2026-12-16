@@ -32,6 +32,12 @@ bool recordings_delete(uint32_t id);
 bool recordings_initialize();
 void recordings_stop();
 
+// The workshop shares the recordings partition. Only the loop task holds
+// this reservation, never a renderer, BLE callback or HTTP request.
+bool recordings_lock_files();
+void recordings_unlock_files(bool dirty);
+uint32_t recordings_free_bytes();
+
 enum class ClipFormat { Wav, Ogg, Marks, Raw };
 using ClipWriter = bool (*)(void *, const uint8_t *, size_t);
 bool recordings_export(uint32_t id, ClipFormat format, ClipWriter send, void *ctx);
