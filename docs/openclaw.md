@@ -1,6 +1,6 @@
 # Veu i OpenClaw
 
-La ruta que s’ha provat de punta a punta és **OpenClaw · agent amb veu local**. El rellotge obre una connexió TLS al pont. El pont transcriu l’àudio amb Whisper, detecta les ordres locals i envia les altres preguntes a la sessió d’OpenClaw que hagis triat. La resposta torna com a text i, si hi ha una veu disponible, com a àudio. El pont necessita un ordinador engegat. Si prefereixes portar només el telèfon, pots fer servir [Mica Pocket per Bluetooth](pocket.md).
+La ruta **OpenClaw · agent amb veu local** s’ha provat de punta a punta amb el client C++ del rellotge executat al Mac i àudio de mostra. El rellotge obre una connexió TLS al pont. El pont transcriu l’àudio amb Whisper, detecta les ordres locals i envia les altres preguntes a la sessió d’OpenClaw que hagis triat. La resposta torna com a text i, si hi ha una veu disponible, com a àudio. El pont necessita un ordinador engegat. Si prefereixes portar només el telèfon, pots fer servir [Mica Pocket per Bluetooth](pocket.md).
 
 ![Panell de veu i prova local](previews/bridge.png)
 
@@ -14,10 +14,12 @@ La ruta que s’ha provat de punta a punta és **OpenClaw · agent amb veu local
 ## Engega i prova el pont sense claus
 
 1. Obre `Pont/Inicia-el-pont.command` al Mac o `Pont/Inicia-el-pont.cmd` a Windows. A Linux executa `bash Pont/Inicia-el-pont.command`. Deixa oberta la finestra del terminal.
-2. En un Mac amb xip Apple, el paquet complet inclou el pont, `mica-whisper` i `ggml-base.bin`. Els executables locals tenen signatura ad hoc i no estan notaritzats. Si macOS no els autoritza, verifica l’origen i les empremtes o [compila el projecte](desenvolupament.md). No cal desactivar les proteccions del sistema.
+2. En un Mac amb xip Apple, el paquet complet inclou el pont, `mica-whisper` i `ggml-large-v3-turbo-q5_0.bin`. Els executables locals tenen signatura ad hoc i no estan notaritzats. Si macOS no els autoritza, verifica l’origen i les empremtes o [compila el projecte](desenvolupament.md). No cal desactivar les proteccions del sistema.
 3. En altres sistemes, l’iniciador necessita Python amb `venv` i connexió per preparar les dependències la primera vegada. Es recomana Python 3.12. Per a veu local instal·la [whisper.cpp](https://github.com/ggml-org/whisper.cpp) amb `whisper-cli` i [FFmpeg](https://ffmpeg.org/) al PATH. A **Dictat local** pots baixar el model multilingüe si falta. L’eina comprova l’empremta abans d’acceptar-lo.
 4. Escull **Ordres de veu · sense compte**. En un Mac amb una veu instal·lada pots obrir **Prova la veu i el dictat**. Tria l’idioma i prem **Fes la prova**. Es genera i es transcriu una frase de mostra a l’ordinador. Pots reproduir-la. La prova no envia res al rellotge ni obre el micròfon.
 5. Comprova la IP local i prem **Inicia el pont**. Quan hi digui **Pont de veu actiu**, segueix l’apartat següent. Aquest estat confirma que el servei escolta. Per validar la veu real, fes una pregunta al rellotge.
+
+A **Dictat local amb Whisper** tens tres opcions multilingües. **Large v3 Turbo · Q5** és el model que s’inclou al paquet complet. Ocupa uns 574 MB. **Small · Q5** ocupa uns 190 MB i **Base** uns 148 MB. El pont només baixa el model que triïs i comprova la mida i l’empremta. Si fas servir el paquet lleuger, descarrega’l abans de voler treballar sense xarxa. El reconeixement de veu pot equivocar-se amb noms propis o hores. Revisa les propostes abans de confirmar.
 
 La veu de macOS es tria segons l’idioma. Pots escriure’n el nom o `-` per rebre només text. Si no hi ha veu disponible, consulta les instal·lades amb `say -v '?'`. La ruta de terminal també permet configurar Piper. **Realtime Talk** rep la veu del proveïdor i pot funcionar sense les eines locals de dictat.
 
@@ -27,13 +29,21 @@ La veu de macOS es tria segons l’idioma. Pots escriure’n el nom o `-` per re
 
 **Amb un fitxer privat.** Prem **Descarrega el JSON privat**. A `Installa-micaOS.html`, obre **Configura → OpenClaw i altres assistents** i tria el fitxer. També pots importar-lo des del panell web temporal del rellotge. Després de confirmar, elimina la còpia del fitxer de descàrregues. Conté un accés al pont. La clau de l’agent o del proveïdor queda a l’ordinador.
 
-**Al rellotge.** Toca **Parla**. Amb l’assistent aturat, toca el nom del mode per canviar entre **Prem per parlar** i **Conversa en directe**. Toca **Truca**. En el primer mode, mantén premuda la Mica o BOOT i deixa anar per enviar la frase. En directe, un toc al personatge silencia el micròfon o interromp la resposta. Amb **Llegeix** pots consultar la resposta per pàgines amb el micròfon en pausa. Per acabar toca **Penja** o surt de l’aplicació.
+**Al rellotge.** A l’esfera de la Mica, toca el botó del micròfon amb el seu nom. També pots obrir **Apps → Assistent**. Amb l’assistent aturat, toca el nom del mode per canviar entre **Prem per parlar** i **Conversa en directe**. Toca **Truca**. En el primer mode, mantén premuda la Mica o BOOT i deixa anar per enviar la frase. En directe, un toc al personatge silencia el micròfon o interromp la resposta. Amb **Llegeix** pots consultar la resposta per pàgines amb el micròfon en pausa. Per acabar toca **Penja** o surt de l’aplicació.
 
 Les intervencions per polsació duren fins a 22 segons per Wi-Fi i 15 per Bluetooth. Una trucada Wi-Fi es tanca al cap de 30 minuts. Els subtítols per fragments segueixen aproximadament la durada de l’àudio. El text llarg al rellotge té un màxim de 1.840 bytes i no és un arxiu de la conversa.
 
 | Consulta | Text complet | Pàgina següent |
 |:---:|:---:|:---:|
 | ![Pregunta](previews/agent.png) | ![Lectura](previews/reply.png) | ![Continuació](previews/reply2.png) |
+
+### Amb el rellotge connectat al telèfon
+
+Pots fer servir el mateix agent mantenint l’enllaç Bluetooth del mòbil. Al pont, amb **OpenClaw · agent amb veu local**, **Ollama** o **Apple Intelligence**, obre **Enllaça el telèfon amb Mica Pocket**. Confirma la invitació només si vols substituir l’accés d’un altre telèfon del mateix perfil. La invitació `mica-pocket.json` caduca als deu minuts. A Pocket importa-la a **Ajustos → Vincula el pont** i comprova l’empremta que tens davant. [Passos i captures del mòbil](pocket.md).
+
+El telèfon pot demanar el dictat de la pregunta del canell a Whisper del pont. Cal activar-ho expressament. Les ordres locals les interpreta Pocket. L’accés del telèfon permet consultar el mateix model i, en el cas d’OpenClaw, la mateixa sessió d’agent. Mantén l’ordinador engegat i accessible per la xarxa privada. L’adreça `127.0.0.1` només funciona al mateix ordinador.
+
+Si ja tenies un perfil de la candidata anterior, el panell pot oferir **Canvia el certificat**. Fes-ho des d’un ordinador de confiança, reinicia el servei i torna a enllaçar la Mica i Pocket amb la nova identitat. Les notes del perfil es conserven. Els certificats nous del servei es renoven amb la mateixa autoritat local.
 
 ## Configura un agent d’OpenClaw
 
@@ -69,7 +79,7 @@ En canviar de motor, destinació, IP, sessió o model al panell, torna a enllaç
 
 ## Ordres locals
 
-En el pont amb dictat o en Pocket, les fraseologies reconegudes es resolen abans de consultar el model. Els exemples corresponen al català. També hi ha regles per al castellà, anglès i italià. Les preguntes que no coincideixen poden arribar al model seleccionat. **Ordres de veu** permet provar-les sense cap model de conversa.
+En el pont amb dictat o en Pocket, les frases reconegudes es resolen abans de consultar el model. Els exemples corresponen al català. També hi ha regles per al castellà, anglès i italià. Les preguntes que no coincideixen poden arribar al model seleccionat. **Ordres de veu** permet provar-les sense cap model de conversa.
 
 | Prova de dir… | Què passa |
 |---|---|
@@ -77,12 +87,29 @@ En el pont amb dictat o en Pocket, les fraseologies reconegudes es resolen abans
 | «Recorda’m trucar a l’Anna» | Ho desa a la llista de recordatoris, sense hora ni alarma. |
 | «Recorda’m d’aquí a cinc minuts treure el pastís del forn» | Programa l’avís al rellotge després de confirmar. També pots dir la durada al final. L’avís es gestiona des de **Rellotges**. |
 | «Posa un temporitzador de quinze minuts» | Pregunta abans d’iniciar o substituir el temporitzador. |
+| «Desperta’m a dos quarts de nou» | Una sola alarma per a la pròxima vegada que siguin les 08.30. Comparteix els sis espais dels avisos locals. |
+| «Desperta’m cada dia a les 6.45» | Configura l’alarma diària. «Desactiva l’alarma diària» la desactiva després de confirmar. |
+| «Quina bateria em queda?» | El rellotge respon amb la dada actual. També pots preguntar per l’hora, el dia i la previsió si està actualitzada. |
+| «Busca a les meves notes la biblioteca» | Cerca local de text entre les transcripcions autoritzades. |
 | «Recorda que m’agrada la música» | Desa el record al dispositiu que fa de pont. L’ús al model requereix permís explícit. |
 | «Apunta al diari un dia fantàstic» | Afegeix una entrada amb data. |
 | «Crea una cita per demà a les deu» | Prepara un esborrany. Revisa títol, data i hora abans d’afegir-lo al calendari o d’importar l’ICS. |
-| «Què tinc avui?» | Consulta l’agenda sincronitzada a Pocket. El pont de sobretaula sense agenda indica que cal fer servir Pocket. |
+| «Què tinc avui?», «Què tinc ara mateix?» o «Quina és la pròxima cita?» | Consulta l’agenda sincronitzada a Pocket. El pont de sobretaula sense agenda indica que cal fer servir Pocket. |
 
 Les escriptures locals des del rellotge requereixen confirmar l’oferta que hi veus. Caduquen als 45 segons. La resposta d’un model no s’interpreta com una ordre local. Al pont, obre la llibreta del perfil per veure, modificar o eliminar contingut. La llista d’avisos amb hora és al rellotge.
+
+![Alarma puntual, alarma diària i confirmació al rellotge](previews/alarm-demo.png)
+
+## Notes de veu i transcripcions
+
+1. Obre **Panell web → Notes** a la Mica i descarrega l’Ogg o el WAV. Surt de la xarxa temporal. Al pont de l’ordinador inicia un perfil amb dictat local i obre **Notes de veu i transcripcions**.
+2. Tria el fitxer, selecciona l’idioma i prem **Importa i transcriu**. Es pot importar text, Ogg de micaOS o WAV PCM de 16 bits de fins a 400 MiB. El pont processa l’àudio a l’ordinador i l’elimina de la seva carpeta temporal en acabar. Pots cancel·lar el procés. Si recarregues la pàgina durant el dictat, torna al mateix perfil i prem **Recupera el dictat** abans que passin quinze minuts des que s’ha acabat.
+3. Revisa el text i el títol. Marca **Inclou la nota en les cerques per veu** només a les que vulguis consultar i prem **Desa la nota**. A **Prova la cerca local**, introdueix una paraula del text. Per exemple, si apareix «biblioteca», també podràs dir al canell «Busca a les meves notes la biblioteca».
+4. El pont retorna un fragment literal de la millor coincidència. El pots corregir, exportar com a TXT o retirar de les cerques obrint la nota original. No s’incorpora el text d’aquesta cerca a la conversa amb el model. Per resumir i combinar notes amb IA, obre-les a [Mica Pocket](pocket.md).
+
+| Dictat local a l’ordinador | Fragment de la nota a Pocket |
+|---|---|
+| ![Transcripció de mostra al panell](previews/bridge-note.png) | ![Text amb accés a la nota local al telèfon](previews/phone-lookup-answer.png) |
 
 ## Terminal opcional
 
@@ -108,7 +135,7 @@ Un cop vinculat amb un token propi, elimina la variable inicial. Crea un fitxer 
 ```json
 {
   "provider": "agent",
-  "whisper": "ggml-base.bin",
+  "whisper": "ggml-large-v3-turbo-q5_0.bin",
   "tts": "say",
   "threshold": 350,
   "silenceMs": 820

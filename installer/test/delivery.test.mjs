@@ -34,6 +34,11 @@ if(dir){
     await page.goto(url);
     await page.click("#preview");
     await page.waitForSelector("#screen[data-state]",{timeout:8000});
+    for(const [id,view] of [["tryAP","#ap:not([hidden])"],["tryPhone","#pocket:not([hidden])"]]){
+      await page.goto(url);
+      await page.click("#"+id);
+      await page.locator(view).waitFor({state:"visible",timeout:8000});
+    }
     await page.goto(url);
     await page.click("#start");
     assert.ok(new URL(page.url()).pathname.endsWith("Installa-micaOS.html"));

@@ -4,15 +4,15 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 
 | Android | Notes | Gravació |
 |---|---|---|
-| ![Inici de Pocket](previews/phone-home.png) | ![Detall de la nota](previews/phone-note.png) | ![Gravació en curs](previews/phone-recording.png) |
+| ![Inici de Pocket](previews/phone-home-sync.png) | ![Detall de la nota](previews/phone-note.png) | ![Gravació en curs](previews/phone-recording.png) |
 
 ## Instal·la l’aplicació
 
 - **Android 13 o posterior.** Copia `Pocket/Mica-candidate.apk` al telèfon. Obre el fitxer, comprova que el sistema t’ofereix instal·lar **Mica** i accepta el permís per a aquesta font si cal. Retira’l després de la instal·lació. Per conservar les dades, actualitza amb la mateixa identitat de signatura. El paquet s’ha provat en un emulador Android 14.
 - **macOS 14 o posterior, Intel o Apple Silicon.** Descomprimeix `Pocket/Mica-Pocket-macOS.zip` i mou **Mica Pocket** a Aplicacions. La candidata té signatura local i no està notaritzada. Verifica la procedència i l’empremta del paquet. Si la teva política de seguretat exigeix una aplicació notaritzada, pots [compilar-la localment](desenvolupament.md). Mantén l’aplicació oberta per utilitzar l’enllaç.
-- **iPhone amb iOS 17 o posterior.** Descomprimeix el codi font. En un Mac amb Xcode 26, obre `companion/apple/MicaPocket.xcodeproj` i selecciona **MicaPocket → Signing & Capabilities**. Tria el teu equip i un identificador d’app propi. Selecciona l’iPhone autoritzat i executa **Product → Run**. Aquest camí requereix signatura de desenvolupament. No s’ha compilat per a iPhone ni s’ha publicat a TestFlight.
+- **iPhone amb iOS 17 o posterior.** Descomprimeix el codi font. En un Mac amb Xcode 26, obre `companion/apple/MicaPocket.xcodeproj`. A **Project → Build Settings** canvia `MICA_APP_ID` per un identificador teu. Tria el teu equip a **Signing & Capabilities** dels dos objectius, **MicaPocket** i **MicaWrist**. Si no utilitzes HealthKit o el teu equip no el pot signar, posa `MICA_HEALTH=NO` al projecte. Selecciona l’esquema MicaPocket, l’iPhone autoritzat i **Product → Run**. Els dos projectes necessiten signatura de desenvolupament. No hi ha cap IPA ni distribució a TestFlight. L’entorn de preparació no disposava dels SDK d’iOS i watchOS.
 
-![Aplicació de macOS](previews/apple.png)
+![Aplicació de macOS](previews/apple-sm.png)
 
 ## Enllaça el rellotge
 
@@ -21,6 +21,30 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 3. Amb la connexió establerta comprova l’hora. Canvia el color o el nom a Pocket i espera el retorn de la Mica. Si falla l’enllaç, desconnecta els altres telèfons que el puguin estar utilitzant. Si has restaurat o reiniciat les dades del rellotge, oblida l’antic enllaç als ajustos del sistema i torna’l a crear.
 4. Activa només les funcions que faràs servir. Mantén Pocket oberta durant les primeres proves. El sistema operatiu pot suspendre-la en segon pla. L’enllaç Bluetooth real encara s’ha de validar a la placa.
 
+## Agenda del telèfon i avisos al canell
+
+1. A **Agenda de les pròximes 24 h**, prem **Tria calendaris**. Autoritza l’accés i marca només els calendaris que vols veure. S’envien **fins a deu cites** amb l’hora d’inici, el final i el títol. Pots afegir-hi el lloc. Els assistents i les notes de l’esdeveniment queden fora de l’enviament.
+2. Tria **Sincronitza automàticament amb aquesta Mica** per actualitzar l’agenda en connectar, quan es modifiqui una cita i quan desbloquegis la Mica. Pocket també la revisa cada deu minuts mentre el sistema li permet executar-se. Per enviar-la puntualment pots prémer **Sincronitza ara**.
+3. Amb **Avís al canell**, tria 5, 10, 15 o 30 minuts abans, o deixa **Cap avís**. L’avís visual requereix que el rellotge continuï connectat i desbloquejat. Respecta **No molestis** i no apareix per als actes de tot el dia. Si canvia l’hora, es torna a calcular. Toca l’avís a l’esfera per veure la cita.
+4. Desa la selecció. Comprova l’agenda a **Avui** al rellotge. **Retira l’agenda de la Mica** atura l’enviament automàtic i buida l’agenda del rellotge. En tallar l’enllaç, el rellotge elimina les dades de calendari de la memòria. Els calendaris originals queden intactes.
+
+![Calendaris de prova i hora de la trobada al canell](previews/companion-sync.png)
+
+**Prova sense placa.** Obre `Prova-micaOS.html` i prem **Mica Pocket**. Escriu les sis xifres de l’esfera. Selecciona **Feina**, **Sincronització automàtica** i **Avisa’m 10 min abans**. Mou la reunió i comprova que canvia l’hora. Prem **Avança a l’avís** i toca’l al rellotge. Els calendaris i les notificacions d’aquesta prova són ficticis.
+
+![Avís abans de començar la reunió i vista dels detalls](previews/demo-cue.png)
+
+### Notificacions i connexió en segon pla
+
+- **Android.** A **Ajustos → Tria aplicacions**, marca les fonts que et convingui compartir. Prem **Envia els avisos a aquesta Mica** i concedeix l’accés a les notificacions als ajustos del sistema. És un permís ampli. Pocket limita què transmet segons la teva selecció. Pots protegir el text i autoritzar el rebuig de trucades quan l’app d’origen ofereix l’acció. Si vols apagar la pantalla del mòbil, prem **Mantén l’enllaç en segon pla**. La notificació permanent permet desconnectar. El servei pot consumir més bateria.
+- **iPhone.** Permet compartir les notificacions del sistema als ajustos de Bluetooth de l’iPhone. A Pocket, tria les aplicacions, activa **Comparteix amb aquesta Mica** i escull si vols previsualitzacions i rebuig de trucades. El rellotge demana els avisos a iOS per ANCS. Per rebutjar una trucada cal que iOS ofereixi l’acció. En segon pla, iOS decideix quan activa l’app. Cal comprovar-ho en un iPhone real.
+- **macOS.** El client admet veu, notes, agenda i personalització. No reenvia les notificacions de les altres aplicacions.
+- **Una Mica diferent.** Revisa els permisos de calendari automàtic, avisos i veu quan canviïs de dispositiu. Cada autorització identifica el rellotge que tens connectat.
+
+### Temps
+
+Autoritza la previsió del lloc configurat a la Mica. Es fan servir les coordenades desades al rellotge per consultar [Open-Meteo](https://open-meteo.com/). No cal accés al GPS. La Mica deixa de mostrar les hores que ja han passat. La previsió necessita accés a internet des del telèfon o una connexió Wi-Fi de la placa.
+
 ## Veu i conversa
 
 Tria l’idioma de dictat. Instal·la el reconeixement de veu local i una veu per a aquest idioma si el sistema en disposa. Accepta micròfon i reconeixement de veu quan s’indiqui. Alguns telèfons no tenen un motor local capaç de llegir àudio extern. En aquest cas fes servir el xat escrit o el [pont amb Whisper](openclaw.md).
@@ -28,9 +52,25 @@ Tria l’idioma de dictat. Instal·la el reconeixement de veu local i una veu pe
 A **Ajustos**, escull el proveïdor, el model i, quan calgui, la URL i la clau. Les credencials es guarden al dispositiu. Per a Apple Intelligence cal un equip i un idioma compatibles amb el model local i la funció activada. Si tries OpenClaw per HTTPS, necessites l’API de conversa activada i protegida en una xarxa privada. La clau de la passarel·la té permisos amplis. Per limitar permisos i revocar el dispositiu de forma independent, és preferible l’enllaç d’agent del pont.
 
 - A **Xat** o **Conversa**, escriu o parla i envia la pregunta. Abans d’afegir una compra o guardar un record, revisa i accepta la proposta. Pots editar la memòria i decidir si vols incloure-la a les preguntes.
-- Per parlar des del canell, activa el permís de veu del rellotge. Obre **Assistent**, mantén premut per parlar i deixa anar abans de quinze segons. Mira la transcripció i espera la resposta. Si l’ordre requereix una confirmació, la veuràs al rellotge.
+- Per parlar des del canell, activa **Activa la veu en aquesta Mica** a Android o **Envia el dictat d’aquesta Mica a l’assistent** a Apple i desa els ajustos. Obre **Assistent**, mantén premut per parlar i deixa anar abans de quinze segons. Mira la transcripció i espera la resposta. Si l’ordre requereix una confirmació, la veuràs al rellotge.
 - Prova «Afegeix llet a la llista de la compra» i després «Què tinc a la llista de la compra?». La llista es manté al dispositiu que ha processat l’ordre. Un recordatori sense hora queda a la llista. Els avisos amb compte enrere del rellotge necessiten l’hora configurada i la teva confirmació al canell.
+- Pregunta «Quina és la pròxima cita?» o «Què tinc ara mateix?». Pocket llegeix l’última agenda confirmada. La cerca de cita actual o següent omet els actes de tot el dia. El lloc només es llegeix si el comparteixes. També pots preguntar per l’hora, el dia, la bateria i la previsió disponibles a la Mica.
 - Si canvies de destí de la conversa, comprova el proveïdor abans d’enviar el missatge següent. El pont, el telèfon i l’agent tenen memòries separades.
+
+### Vincula el pont de casa al mòbil
+
+Amb el rellotge per Bluetooth, Pocket pot fer arribar la conversa al mateix OpenClaw que fas servir per Wi-Fi. També s’admeten els models locals d’Ollama i Apple Intelligence del pont. Cal que el telèfon pugui arribar a l’ordinador a través de la xarxa privada.
+
+1. Al panell de l’ordinador configura una adreça local accessible des del telèfon. Inicia el pont. A **Enllaça el telèfon amb Mica Pocket**, descarrega la invitació `mica-pocket.json`. Transfereix-la en privat al telèfon. És vàlida per a un sol ús durant deu minuts.
+2. A **Ajustos → Vincula el pont**, tria el fitxer. Comprova l’adreça, el model o sessió i els **16 dígits de l’empremta** amb el que mostra l’ordinador. Si no coincideixen, cancel·la. En vincular se substitueix l’assistent i cal reactivar expressament la memòria compartida i la veu del canell. Elimina la invitació de totes dues bandes.
+3. Prova una pregunta escrita. Si el telèfon no disposa de dictat local adequat, pots activar **Envia la veu del canell a Whisper del meu pont** i desar. Cada pregunta del canell envia fins a 15 segons d’àudio al pont. El text torna a Pocket, que comprova les ordres locals abans de consultar el model. Les notes llargues no s’envien per aquesta opció.
+4. Al panell de l’ordinador pots revocar l’accés del telèfon. Cada perfil admet un telèfon autoritzat alhora. L’enllaç directe entre el rellotge i el pont té una credencial pròpia.
+
+| Revisa l’empremta | Accés activat | Pregunta de prova |
+|---|---|---|
+| ![Confirmació de la invitació](previews/phone-relay-authorization.png) | ![Configuració amb veu opcional](previews/phone-relay-authorized.png) | ![Resposta al telèfon](previews/phone-relay-response-format.png) |
+
+Les captures corresponen a un emulador amb una adreça i un certificat de prova. Si tries OpenClaw, el telèfon i el rellotge poden compartir la mateixa sessió, l’historial i les eines que hi has autoritzat. Consulta [Veu i OpenClaw](openclaw.md).
 
 ## Notes de veu
 
@@ -40,12 +80,19 @@ A **Ajustos**, escull el proveïdor, el model i, quan calgui, la URL i la clau. 
 4. Demana un resum o tria fins a quatre transcripcions per fer-hi una pregunta. El resum passa pel text per parts. Per a les preguntes es busquen localment els fragments més relacionats. Revisa el destí i el nombre de peticions abans d’acceptar. Fes servir les referències per comprovar les respostes contra la font original. Una transcripció incompleta o una pregunta molt genèrica poden deixar fragments fora.
 5. Esborrar una còpia del telèfon no esborra l’original del rellotge ni les còpies que hagis exportat.
 
-## Agenda, temps i avisos
+### Cerca privada per veu
 
-- **Agenda.** Envia els pròxims actes del dia amb permís de lectura. Revisa la data i confirma les noves cites al calendari. El rellotge conserva l’agenda rebuda en memòria durant l’enllaç.
-- **Temps.** Autoritza la previsió de la població configurada a la Mica. Les coordenades es consulten a [Open-Meteo](https://open-meteo.com/). No cal donar accés al GPS del telèfon.
-- **Android.** A Ajustos, permet l’accés a notificacions i selecciona les aplicacions. Aquest permís del sistema és ampli. La selecció de Pocket restringeix què es transmet. Només pots rebutjar una trucada si l’app d’origen ofereix l’acció corresponent i l’has autoritzat.
-- **iPhone.** Comparteix les notificacions del sistema amb la Mica als ajustos Bluetooth de l’iPhone, activa els avisos a Pocket i tria les aplicacions. Les previsualitzacions i el rebuig de trucades són independents. iOS ha d’exposar l’acció negativa mitjançant ANCS. Falta comprovar aquesta funció amb un iPhone real.
-- **macOS.** El client no reenvia les notificacions d’altres aplicacions. Pots utilitzar veu, notes, agenda i personalització.
+Obre una nota transcrita, marca **Inclou la nota en les cerques per veu** i desa. Pregunta «Busca a les meves notes la biblioteca». Pocket cerca paraules al text autoritzat i retorna un fragment literal amb l’accés a l’original. Aquesta consulta local no passa pel model de conversa. Desactiva l’opció per retirar una nota. L’autorització és independent a Pocket i al pont.
+
+## Mica en 3D i Apple Watch
+
+- A iPhone o Mac, obre **Parla amb la Mica en 3D**. Gira la figura i fes zoom. Mantén premut per parlar i llisca cap amunt si vols descartar l’àudio. En un iPhone compatible, toca **A la taula**, concedeix accés a la càmera i toca una superfície horitzontal per situar-hi la figura. Prem **Sense càmera** per sortir de la realitat augmentada.
+- Amb un Apple Watch amb watchOS 10 o posterior, compila **MicaWrist** i envia l’aparença des de **Mica a l’Apple Watch**. Només se sincronitzen el nom, el color, l’estil, l’idioma i l’esfera. Al rellotge, toca o acarona la Mica, gira la corona o mantén premut per editar-la. Amb HealthKit habilitat pots permetre que el son recent influeixi en l’animació. Les dades de son es processen a l’Apple Watch. Aquesta aplicació mostra el personatge i l’hora. La gravadora i el terminal de veu del firmware corresponen a la Waveshare.
+
+![Model de RealityKit en un Mac, amb la càmera desactivada](previews/scene-s-0.png)
+
+![Vistes de la interfície de rellotge renderitzades a macOS](previews/apple-wrist-sm.png)
+
+Les imatges s’han generat al Mac amb el codi de la interfície. Queden pendents les proves amb ARKit en un iPhone i amb l’aplicació en un Apple Watch real.
 
 Consulta la [guia de privacitat](privacitat.md) abans de sincronitzar dades sensibles.

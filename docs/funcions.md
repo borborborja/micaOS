@@ -19,7 +19,7 @@ Funcions de referència a [On its own](https://nuv1.com/on-its-own/), [Character
 | Rellotges | Alarma diària, compte enrere, cronòmetre amb parcials, ajust de data, hora i zona, sis avisos locals persistents amb opció d’ajornar-los. |
 | Notes | Veu, reunió, idea, somni i estèreo. Marques, forma d’ona, indicador de temps i espai, reproducció, salts de quinze segons en Opus, esborrament i intent de recuperació si es talla l’alimentació. |
 | Capacitat | Fins a 99 notes. Aproximadament dues hores en total amb la partició buida i el format de veu comprimit. L’estèreo PCM ocupa molt més. |
-| Panell temporal | Xarxa privada, QR, PIN, ajustos, Ogg Opus, WAV, marques, eliminació i actualització OTA signada amb confirmació i doble ranura. |
+| Panell temporal | Punt d’accés Wi-Fi amb dues pantalles QR, PIN, cerca de xarxes, ajustos, escolta, descàrrega Ogg Opus o WAV, marques, eliminació i actualització OTA signada amb confirmació i doble ranura. |
 | Dues plaques | Òrbita per ESP-NOW, comparació d’un codi amb l’altra persona, salutació, record de l’última amistat i partida compartida. Mode d’entrenament amb una sola placa. |
 | Reproductor | Biblioteca local opcional de música de HaloWatch. |
 | Protecció | Bloqueig físic, PIN opcional, text privat ocult en repòs i recuperació USB. La memòria flaix no està xifrada. |
@@ -38,16 +38,18 @@ Funcions de referència a [The app](https://nuv1.com/app/) i [AI and privacy](ht
 | OpenClaw | Agent per WebSocket amb identitat revocable, Realtime Talk amb passarel·la i alternativa HTTP de conversa. Configura eines i límits a la passarel·la. |
 | Sense model de conversa | Dictat amb Whisper i ordres locals al pont. A Pocket pots escriure ordres i utilitzar el dictat local si el sistema el proporciona. |
 | Models i claus | Ollama local al pont, Apple Intelligence en entorns compatibles, OpenAI, OpenRouter, Anthropic, OpenClaw o servei compatible. No s’hi inclou cap subscripció ni clau d’API. |
-| Accions | Temporitzadors, avisos amb termini, compra, recordatoris, memòria, diari i esborrany de cita. Les ordres locals que escriuen dades demanen confirmació. Les eines d’un agent tenen els permisos configurats a l’agent. |
-| Aplicacions | Android, macOS i projecte per a iPhone. Ajustos de nom, estil, esfera, color i idioma del rellotge. |
-| Notes i consultes | Gravació també al telèfon, importació Bluetooth o fitxer, transcripció local, marques, edició, etiquetes, resum i consultes sobre fins a quatre notes amb referències. |
-| Agenda i avisos | Actes del dia, previsió, selecció d’aplicacions, control del text visible i rebuig de trucades quan el sistema ho permet. Android utilitza el servei d’avisos i iOS utilitza ANCS. |
+| Accions | Temporitzadors, alarmes puntuals i diàries, avisos amb termini, compra, recordatoris, memòria, diari i esborrany de cita. Les ordres locals que escriuen dades demanen confirmació. Les eines d’un agent tenen els permisos configurats a l’agent. |
+| Aplicacions | Android, macOS i projectes per a iPhone i Apple Watch. Ajustos de nom, estil, esfera, color i idioma del rellotge. |
+| Informació del rellotge | Preguntes sobre l’hora, la data, la bateria o el temps. El rellotge només facilita la dada demanada dins del torn de veu. |
+| Accés des del mòbil | Invitació privada per accedir al pont amb certificat verificat. Dictat opcional de les preguntes del canell al pont i conversa amb l’agent. |
+| Notes i consultes | Gravació també al telèfon, importació Bluetooth o fitxer, transcripció local, marques, edició, etiquetes, cerca local per veu en notes autoritzades, resum per parts i consultes sobre fins a quatre notes amb referències. |
+| Agenda i avisos | Fins a deu cites de les pròximes 24 hores amb selecció de calendaris, lloc opcional, actualització automàtica, avís previ de 5, 10, 15 o 30 minuts i consulta de veu. Previsió, selecció d’aplicacions, control del text visible i rebuig de trucades quan el sistema ho permet. Android utilitza el servei d’avisos i iOS utilitza ANCS. |
 | Còpies i configuració | Eines obertes de navegador i terminal. Còpia i restauració completa, comprovació d’escriptura i diagnòstic de placa. |
 
 ## Diferències que convé conèixer
 
 La Mica es dibuixa amb píxels i formes simples. Les expressions es calculen amb l’estat de la conversa i el contingut del text. La temporització dels subtítols és aproximada. El model lleuger del personatge no pot mantenir converses per si sol. Cal tenir a l’abast el pont o Pocket amb un motor compatible.
 
-El firmware no necessita iniciar sessió. Les dades de cada client es mantenen per separat. Els tipus de notes es poden triar en gravar i les etiquetes són editables. L’edició actual no inclou la vista d’iPhone en realitat augmentada ni l’aplicació independent d’Apple Watch. Els comprovants d’instal·lació i els límits de les proves són a la [fitxa de validació](release-checks.md).
+El firmware no necessita iniciar sessió. Les dades de cada client es mantenen per separat. Els tipus de notes es poden triar en gravar i les etiquetes són editables. A macOS hi ha una vista tridimensional amb RealityKit. El projecte iOS incorpora la col·locació de la figura a l’espai amb ARKit. El de watchOS té gestos, corona, activitats i adaptació opcional a les dades de son. L’aplicació d’Apple Watch comparteix l’aparença amb l’iPhone. No substitueix les funcions del firmware de la Waveshare. Cal compilar i provar les versions d’iOS i watchOS amb Xcode. Els comprovants d’instal·lació i els límits de les proves són a la [fitxa de validació](release-checks.md).
 
 [Primera instal·lació](guia.md) · [Veu i OpenClaw](openclaw.md) · [Mica Pocket](pocket.md) · [Privacitat](privacitat.md)

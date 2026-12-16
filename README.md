@@ -2,7 +2,7 @@
 
 Un rellotge de codi obert amb un assistent de veu, quatre esferes i una gravadora per a la [Waveshare ESP32-S3 Touch AMOLED 1.75C](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C). Basat en [HaloWatch](https://github.com/PopaSpinka/HaloWatch). La pantalla, el personatge i les interaccions s’executen a la placa. Pots connectar la veu a OpenClaw, a un model local o al mòbil.
 
-**0.9.0-rc1 · Candidata per instal·lar i validar.** S’ha compilat per a l’ESP32-S3 i s’ha provat en emulació. Falta validar en una 1.75C real el panell, el tàctil, l’àudio, l’autonomia, les ràdios i l’actualització. Consulta les [proves i els criteris de producció](docs/release-checks.md).
+**0.9.0-rc2 · Candidata per instal·lar i validar.** S’ha compilat per a l’ESP32-S3 i s’ha provat en emulació. Falta validar en una 1.75C real el panell, el tàctil, l’àudio, l’autonomia, les ràdios i l’actualització. Consulta les [proves i els criteris de producció](docs/release-checks.md).
 
 | Mica | OpenClaw | Gravadora | Avui |
 |:---:|:---:|:---:|:---:|
@@ -18,17 +18,25 @@ Les captures les genera el mateix codi gràfic del firmware amb dades de prova.
 4. Prem **Instal·la per USB**, selecciona el mateix port i espera el resultat de la verificació. L’opció de música és voluntària i substitueix la biblioteca d’exemple. Si el port no apareix, mantén premut BOOT mentre connectes l’USB amb la placa apagada. Deixa’l anar quan aparegui el port.
 5. Quan arrenqui, obre **Configura** i prem **Comprova la placa**. Envia l’hora o completa nom, idioma, esfera i Wi-Fi de 2,4 GHz. També pots configurar l’hora a mà des de la pantalla de benvinguda. A la primera arrencada espera que la gravadora acabi de preparar l’espai. Amb **Prova guiada de la 1.75C** pots verificar l’empremta activa i desar un informe dels components.
 
-L’actualització habitual per Wi-Fi utilitza `micaOS-0.9.0-rc1.mica`. Per a la primera instal·lació utilitza l’HTML per USB. [Guia del rellotge, còpies i recuperació](docs/guia.md).
+L’actualització habitual per Wi-Fi utilitza `micaOS-0.9.0-rc2.mica`. Per a la primera instal·lació utilitza l’HTML per USB. [Guia del rellotge, còpies i recuperació](docs/guia.md).
+
+## Amb el telèfon o sense?
+
+Pots fer servir la Mica de dues maneres. **Mica Pocket** manté l’enllaç Bluetooth amb el telèfon. En triar els calendaris i les aplicacions, pots veure fins a deu cites de les pròximes 24 hores, rebre avisos i parlar des del canell. El **Panell web** és una xarxa Wi-Fi temporal que crea el mateix rellotge. Serveix per configurar-lo, escoltar i baixar les notes o instal·lar una actualització. El primer QR et connecta a la xarxa i el segon obre `http://192.168.4.1/`. Introdueix el PIN que mostra el rellotge. La xarxa es tanca després de cinc minuts sense activitat.
+
+![Els dos codis de la sessió de prova en la pantalla emulada](docs/previews/qr-pair.png)
+
+El dispositiu fa servir una connexió cada vegada. En sortir del panell pots reactivar el Bluetooth. Amb la Wi-Fi de casa pots parlar amb l’assistent per mitjà del pont de l’ordinador sense necessitar el mòbil. Al simulador, els botons **Mica Pocket** i **Panell web** permeten provar els dos recorreguts amb dades de mostra.
 
 ## Tria l’assistent
 
 | Vull… | Què he d’obrir |
 |---|---|
-| Provar la veu sense compte ni subscripció | `Pont/Inicia-el-pont.command` al Mac. Tria **Ordres de veu**. El paquet complet inclou el motor de dictat per a Apple Silicon i Whisper Base multilingüe. |
-| Parlar amb el meu agent OpenClaw | Al pont, **OpenClaw · agent amb veu local**. Vincula una identitat pròpia amb la passarel·la. Activa només les eines que vulguis donar a l’agent. |
+| Provar la veu sense compte ni subscripció | `Pont/Inicia-el-pont.command` al Mac. Tria **Ordres de veu**. El paquet complet inclou el motor de dictat per a Apple Silicon i Whisper Large v3 Turbo multilingüe en Q5. |
+| Parlar amb el meu agent OpenClaw | Al pont, **OpenClaw · agent amb veu local**. Vincula una identitat pròpia amb la passarel·la. Activa només les eines que vulguis donar a l’agent. També pots vincular-hi Pocket amb una invitació d’un sol ús. |
 | Utilitzar OpenClaw Realtime Talk | Al pont, **OpenClaw · Realtime Talk**. Necessita una passarel·la amb un proveïdor de veu configurat. |
 | Conversar en local | Al pont, obre Ollama i selecciona un model instal·lat. També hi ha Apple Intelligence en sistemes i idiomes compatibles. |
-| Fer servir el telèfon fora de casa | Instal·la **Mica Pocket**, vincula’l per Bluetooth i autoritza el dictat del canell. El paquet conté l’APK d’Android i l’aplicació de macOS. El projecte d’iPhone necessita Xcode i la teva signatura. |
+| Fer servir el telèfon fora de casa | Instal·la **Mica Pocket**, vincula’l per Bluetooth i autoritza el dictat del canell. El paquet conté l’APK d’Android i l’aplicació de macOS. Els projectes d’iPhone i Apple Watch necessiten Xcode i la teva signatura. |
 
 El pont també admet OpenAI, Anthropic, OpenRouter i servidors compatibles. Els proveïdors externs poden cobrar per l’ús. L’ESP32 no executa el model de conversa. El rellotge, els gestos, les reaccions del personatge, les notes, els avisos locals, els rellotges, la música i el joc funcionen sense compte.
 

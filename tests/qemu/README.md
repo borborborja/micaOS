@@ -14,7 +14,7 @@ tools/build_installer.sh
 MICA_QEMU_EXISTING_BUILD=1 tools/check_qemu.sh
 ```
 
-`tools/check_qemu.sh` clona la revisió a `build/qemu/source`, comprova el commit, aplica el pedaç i construeix `qemu-system-xtensa` a `build/qemu/out`. El mode de reutilització compara l’aplicació amb la de `build/installer` i reutilitza la seva clau pública. També es pot executar `tools/check_qemu.sh` sense variable per generar un firmware nou. Es pot especificar una còpia pròpia de l’emulador modificat amb `MICA_QEMU_BIN`.
+`tools/check_qemu.sh` clona la revisió a `build/qemu/source`, comprova el commit, aplica el pedaç i construeix `qemu-system-xtensa` a `build/qemu/out`. El mode de reutilització compara l’aplicació amb la de `build/installer` i reutilitza la seva clau pública. També es pot executar `tools/check_qemu.sh` sense variable per generar un firmware nou. Per al lector de QR cal haver executat `npm ci --prefix installer`. Ja s’executa durant `tools/build_installer.sh`. Es pot especificar una còpia pròpia de l’emulador modificat amb `MICA_QEMU_BIN`.
 
 Les proves fan servir imatges temporals de 32 MiB i QMP. No obren el port USB. L’emulador arrenca amb `-machine esp32s3 -m 8M -nographic -global driver=ssi_psram,property=is_octal,value=on`. El programari s’executa a les CPU emulades. Els temps observats a l’emulador no mesuren el rendiment de la placa.
 
@@ -22,8 +22,9 @@ Les proves fan servir imatges temporals de 32 MiB i QMP. No obren el port USB. L
 |---|---|---|
 | `smoke.py` | Carregador, particions i firmware sense modificacions | Arrencada SPI, OPI de 8 MiB, NVS, inicialització de LittleFS per sobre de 16 MiB, segon muntatge sense canvis i conservació d’un volum desconegut. L’arrencada arriba a la inicialització de la pantalla. |
 | `scenario.py` | Una segona compilació en una carpeta temporal amb dispositius simulats a `hardware.cpp` | Renderització de fotogrames, nota amb marca, còdec Opus, desplaçament i lectura, tall durant una altra gravació, recuperació, preferències, PIN i avís persistent quan torna l’hora. |
+| `portal.py` | Servidor del firmware i client d’ESP-IDF sobre TCP intern. Només se substitueix el controlador de ràdio i els perifèrics de la placa de prova. | Dos QR recuperats per QMP i llegits amb jsQR, PIN, rebutjos, ajustos, àudio, codificació i marques. Enviament del paquet signat a la ranura inactiva, comprovació byte a byte, cancel·lació, segon enviament, aprovació, arrencada de l’aplicació original, tall i recuperació amb notes i ajustos. |
 | `rollback.py` | Carregador original, API OTA d’ESP-IDF, aplicació de prova i, en el cas del tall, candidata sense modificar a `app1` | Validació després d’arrencar, retorn explícit quan falla el tàctil i retorn automàtic del carregador després d’interrompre l’arrencada abans de confirmar la candidata. |
 
-Els registres queden a `build/qemu/smoke.log`, `scenario.log` i `rollback.log`. Un primer muntatge de LittleFS sense cap volum pot mostrar un error abans de la inicialització. El cas de disc desconegut comprova que no es formati si hi ha informació a conservar.
+Els registres queden a `build/qemu/smoke.log`, `scenario.log`, `portal.log` i `rollback.log`. Un primer muntatge de LittleFS sense cap volum pot mostrar un error abans de la inicialització. El cas de disc desconegut comprova que no es formati si hi ha informació a conservar.
 
 Les simulacions no cobreixen el bus i el panell reals, la RF, la captura i l’altaveu físics ni la bateria. Aquestes proves es fan sobre una 1.75C seguint el [protocol de validació](../../docs/release-checks.md).

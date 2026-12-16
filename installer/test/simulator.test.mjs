@@ -212,8 +212,14 @@ test("closed portal can reopen after five failed pins on narrow touch displays",
   await page.locator('#ap[data-step="3"]').waitFor();
   const frame=page.frameLocator("#preview");
   const pin=(await canvas.getAttribute("aria-label")).match(/\d{6}/)[0];
-  await frame.locator("#pin").fill(pin==="000000"?"000001":"000000");
-  for(let n=0;n<5;n++)await frame.locator("#login button").click();
+  for(let n=0;n<5;n++){
+    await frame.locator("#pin").fill(pin==="000000"?"000001":"000000");
+    await frame.locator("#login button").click();
+    if(n<4){
+      await frame.locator("#login button:enabled").waitFor();
+      assert.equal(await frame.locator("#pin").inputValue(),"");
+    }
+  }
   await page.locator('#ap[data-step="5"] #proceed').click();
   await page.locator('#ap[data-step="2"] #proceed').click();
   await page.locator('#ap[data-step="3"]').waitFor();

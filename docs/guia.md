@@ -11,8 +11,8 @@ Amb l’HTML autònom només necessites una **Waveshare ESP32-S3 Touch AMOLED 1.
 | `Installa-micaOS.html` | Fes una còpia, instal·la per USB, configura el rellotge i llegeix el diagnòstic. |
 | `Pont/Inicia-el-pont.command` | Engega l’assistent en un Mac. A Linux fes servir `bash Pont/Inicia-el-pont.command`. |
 | `Pont/Inicia-el-pont.cmd` | Engega el pont a Windows amb Python. |
-| `Pocket/` | Aplicacions d’Android i macOS. El projecte iOS és a `companion/apple` del codi font. |
-| `micaOS-0.9.0-rc1.mica` | Actualitza per Wi-Fi un rellotge que ja tingui micaOS i la mateixa clau pública. |
+| `Pocket/` | Aplicacions d’Android i macOS. Els projectes d’iOS i watchOS són a `companion/apple` del codi font. |
+| `micaOS-0.9.0-rc2.mica` | Actualitza per Wi-Fi un rellotge que ja tingui micaOS i la mateixa clau pública. |
 | `USB/` | Eines de terminal, imatges per segments i manifest de verificació. |
 
 Els ponts d’IA i les aplicacions són opcionals. No cal configurar cap compte per tenir hora, personatge, gravadora, alarma, temporitzador o joc.
@@ -44,6 +44,28 @@ Si tens Python i OpenSSL, obre un terminal a la carpeta descomprimida i executa 
 
 A **Ajustos → Personalitza**, llisca per canviar d’opció. Toca els costats del control per ajustar esfera, color, volum, espera, sempre activa, apagada, silenci, estalvi, drecera de BOOT i personatge. **Pantalla** permet ajustar la brillantor. A **Idioma** pots escollir català, anglès, castellà o italià.
 
+### Com funciona el panell web del rellotge
+
+El rellotge crea un **punt d’accés Wi-Fi propi**. Pots configurar-lo a casa, al carrer o amb un telèfon sense targeta SIM. No cal instal·lar cap aplicació. Aquesta xarxa només dona accés a la Mica.
+
+1. Obre **Apps → Panell web**. Si tens el telèfon vinculat, confirma que vols passar de Bluetooth a Wi-Fi. S’atura la sincronització de l’agenda i els avisos mentre fas servir el panell.
+2. Escaneja el primer QR. Tria quedar-te a la xarxa `micaOS-…` encara que el mòbil t’avisi que no té internet. La contrasenya és nova a cada sessió. Només s’hi admet un client.
+3. Al rellotge, toca el QR o llisca. Escaneja el segon QR o escriu `http://192.168.4.1/` al navegador mentre continuïs en aquesta xarxa. Introdueix el **PIN del panell**. No hi facis servir el PIN de bloqueig ni el codi Bluetooth. El cinquè intent incorrecte tanca la xarxa.
+
+![Dues pantalles de prova amb el primer QR de connexió i el segon d’accés al panell](previews/qr-pair.png)
+
+4. A **Ajustos**, canvia el nom, el color, l’esfera, la brillantor o el volum. Si vols connectar la Mica al router, activa el canvi de xarxa, prem **Cerca xarxes** i tria la de 2,4 GHz o escriu-ne el nom. Introdueix la contrasenya i desa els ajustos. Si ja n’hi ha una de desada, pots mantenir-la sense haver de tornar a escriure’n la clau. En aquest formulari també pots importar `mica-private.json` del [pont de veu](openclaw.md).
+5. A **Notes**, escolta una gravació, salta a una marca, descarrega’n una còpia o suprimeix-la. A **Sistema**, envia un paquet signat per actualitzar el firmware. L’aprovació de la instal·lació es fa a la pantalla de la Mica.
+6. Prem **Tanca la xarxa**. També es tanca en sortir de la pantalla del rellotge, quan es bloqueja o després de cinc minuts sense activitat. Si has desat la Wi-Fi, deixa que la Mica comprovi si s’hi pot connectar. Si falla, comprova el nom, la contrasenya i la banda del router. Torna a activar Bluetooth si vols rebre els avisos del telèfon.
+
+![Simulació dels ajustos de la Mica amb el navegador del telèfon](previews/demo-portal.png)
+
+**Prova sense placa.** A `Prova-micaOS.html` prem **Panell web**, obre el segon QR i copia les sis xifres al telèfon de mostra. Els canvis s’apliquen al rellotge simulat. Els QR del simulador són de demostració. No hi introdueixis claus reals. Per veure com es connecta després de desar els ajustos, prem **Tanca la xarxa**.
+
+![Resultat simulat després de desar la xarxa](previews/demo-wifi-done.png)
+
+El tauler **Mica Pont** que s’obre a l’ordinador configura la veu, el model, OpenClaw i les transcripcions. Té una adreça local pròpia. El pots tancar quan hagis acabat, però cal mantenir el procés del pont en funcionament per atendre consultes.
+
 ## 4. Mou-te pel rellotge
 
 | Gest | Resultat |
@@ -51,7 +73,7 @@ A **Ajustos → Personalitza**, llisca per canviar d’opció. Toca els costats 
 | Lliscar lateralment a l’esfera | Canvia entre Mica, Halo, analògica i matriu. Cada esfera té versió de repòs. |
 | Tocar o acaronar la Mica | Reacció del personatge. El comportament també té en compte l’hora, el moviment i la bateria. |
 | Tocar la data | Obre **Avui**. Si falta l’hora pots entrar a la configuració. |
-| Tocar **Parla** | Obre l’assistent. [Modes de veu i OpenClaw](openclaw.md). |
+| Tocar el botó amb el micròfon i el nom de la Mica | Obre l’assistent. [Modes de veu i OpenClaw](openclaw.md). |
 | Lliscar amunt des de l’esfera | Obre **Apps**. Desplaça la llista i toca una aplicació. |
 | Arrossegar des de la vora esquerra cap a la dreta | Torna enrere. |
 | Lliscar des de la vora inferior cap amunt | Torna a l’esfera. |
@@ -69,7 +91,9 @@ Obre **Gravadora**. Amb un PIN configurat la pantalla es bloqueja en repòs. Pre
 1. Prem el botó vermell o PWR. Durant la gravació, toca **la meitat superior** per fer una marca en una nota Opus.
 2. Prem PWR o el botó d’aturar. Espera que s’acabi de desar. Si es talla l’alimentació, el sistema intenta recuperar els blocs complets que ja s’hagin escrit. Els últims segons es poden perdre.
 3. Selecciona una nota amb les fletxes i toca reproduir. Amb una nota Opus en marxa pots avançar o retrocedir 15 segons. Per eliminar la nota cal tocar dues vegades el control d’esborrar.
-4. Per baixar-la, obre **Panell web**. Descarrega Ogg Opus o WAV i el fitxer de marques. Per Bluetooth, prem **Comparteix les notes** al rellotge i tria les que vulguis importar des de Pocket. El permís caduca al cap de deu minuts i es revoca quan es bloqueja el rellotge.
+4. Per baixar-la, obre **Panell web**. A **Notes → Escolta**, prem una marca per reprendre l’àudio en aquell punt. Descarrega Ogg Opus o WAV i el fitxer de marques. El WAV d’una nota llarga pot ocupar centenars de MiB. Si el navegador no llegeix Opus i la nota supera deu minuts, obre l’Ogg a Pocket. Per Bluetooth, prem **Comparteix les notes** al rellotge i tria les que vulguis importar des de Pocket. El permís caduca al cap de deu minuts i es revoca quan es bloqueja el rellotge.
+
+![Reproductor de notes del punt d’accés, amb àudio de mostra](previews/demo-listen.png)
 
 Si la gravadora mostra **Espai no disponible**, fes una còpia de la placa. El sistema només inicialitza automàticament una partició verge. La inicialització manual, amb doble confirmació, esborra els enregistraments d’aquella partició.
 
@@ -77,8 +101,8 @@ Si la gravadora mostra **Espai no disponible**, fes una còpia de la placa. El s
 
 - **Rellotges** té cinc pàgines. L’alarma es repeteix cada dia. El temporitzador de fins a tres hores es pot aturar i reprendre. El cronòmetre permet parcials. La quarta pàgina ajusta la data i l’hora. La cinquena permet consultar i esborrar els avisos de veu.
 - Prova «Recorda’m d’aquí a cinc minuts treure el pastís del forn». Comprova el text i la durada i toca **Desa**. El rellotge admet sis avisos d’entre un minut i 24 hores. Pots ajornar-ne un cinc minuts. Els avisos persisteixen en reiniciar. Si falta l’hora, esperen a recuperar-la. El cronòmetre i el temporitzador són volàtils. Amb el dispositiu apagat no hi ha alertes.
-- L’avís amb hora pot sonar sense xarxa. **No molestis** el silencia. Una alarma diària o un temporitzador són independents d’aquesta preferència. Durant una gravació l’avís és visual. La pantalla bloquejada n’oculta el contingut.
-- **Temps** mostra quatre hores de previsió si has activat Open-Meteo amb el municipi i les coordenades. Sense dades vigents indica que falta actualitzar. **Avui** inclou l’agenda i els avisos que hagis autoritzat al mòbil.
+- L’avís amb hora pot sonar sense xarxa. **No molestis** el silencia. Les alarmes i el temporitzador són independents d’aquesta preferència. Prova «Desperta’m a dos quarts de nou» per al pròxim cop que siguin les 08.30 o «Desperta’m cada dia a les 6.45» per canviar l’alarma diària. Comprova l’hora abans de confirmar. Durant una gravació l’avís és visual. La pantalla bloquejada n’oculta el contingut.
+- **Temps** mostra quatre hores de previsió si has activat Open-Meteo amb el municipi i les coordenades. Sense dades vigents indica que falta actualitzar. **Avui** inclou l’agenda i els avisos que hagis autoritzat al mòbil. Amb [Mica Pocket](pocket.md) pots fer aparèixer un avís visual abans de cada cita amb hora. Toca’l per obrir l’agenda.
 - **Òrbita** té un mode d’entrenament. Amb dues plaques, desconnecta el Bluetooth i tanca el panell i la conversa. A totes dues toca **Cerca un rellotge**. Comprova que coincideixen les sis xifres abans de compartir el nom. Un cop acceptada la trobada, toca la Mica per saludar o tria jugar. Mou el dit amunt i avall. Guanya qui arriba a dos punts.
 
 ## 7. Actualitza i recupera

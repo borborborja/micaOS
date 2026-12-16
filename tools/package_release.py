@@ -46,7 +46,7 @@ DOCS = {
 }
 PANEL_FILES = ("Inicia-el-pont.command", "Inicia-el-pont.cmd", "start.py", "panel.py",
                "panel.html", "pocket_link.py", "bridge.py", "assistant.py", "intents.py", "mica_book.py", "notes.py", "transcription.py", "dictation.py",
-               "AppleModel.swift", "requirements.lock", "requirements.txt")
+               "AppleModel.swift", "Unpack.swift", "requirements.lock", "requirements.txt")
 CLI_FILES = ("flash.py", "verify.py", "qualify.py", "sign_ota.py", "halo_recordings.py",
              "requirements-flash.txt")
 LICENSES = ("Apache-2.0.txt", "Arduino-ESP32-LGPL-2.1.md", "FontAwesome.txt", "GoogleSansFlex-OFL.txt",
