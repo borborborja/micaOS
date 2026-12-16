@@ -38,6 +38,24 @@ El repositori ja inclou els glifs i les màscares generades. No és necessari re
 - `tools/build_installer.sh` també genera la música, instal·la els paquets de `installer/package-lock.json` amb `npm ci`, comprova el mapa, signa l’OTA i crea `build/Installa-micaOS.html`, `build/installer/` i `build/micaOS-0.9.0-rc5.mica`.
 - `tools/simulator.sh` obté una versió verificada de [WASI SDK 35](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35) i crea `build/Prova-micaOS.html`. No necessita la cadena de l’ESP32.
 
+### Comprova la còpia del firmware
+
+Per contrastar el binari publicat amb el codi font, extreu els dos ZIP de la mateixa versió a la mateixa carpeta. Des de l’arrel del codi extret, amb el nucli i la cadena d’eines indicats, executa aquestes ordres. Si tens el paquet lleuger, afegeix `-light` al nom de la carpeta de la primera línia.
+
+```sh
+paquet="$(cd ../micaOS-0.9.0-rc5 && pwd)"
+export MICA_OTA_PUBLIC_KEY="$paquet/USB/images/ota-public.pem"
+SOURCE_DATE_EPOCH=1797379200 tools/firmware.sh
+cmp build/firmware/HaloWatch.ino.bin "$paquet/USB/images/firmware.bin"
+shasum -a 256 build/firmware/HaloWatch.ino.bin
+```
+
+Si `cmp` acaba amb codi zero, el binari és idèntic. Comprova també la [signatura del paquet](guia.md) amb l’empremta obtinguda per una via de confiança. Compilar amb la clau pública funciona sense la clau privada. Quan acabis, executa `unset MICA_OTA_PUBLIC_KEY` abans de preparar versions amb una altra identitat.
+
+El procés fixa la data de compilació amb `SOURCE_DATE_EPOCH` i substitueix els camins del projecte, les capçaleres del compilador, Arduino, ESP-IDF i Opus per noms comuns. D’aquesta manera les dues còpies provades coincideixen fins i tot en el resum de l’ELF que l’ESP32 incorpora a la imatge. L’empaquetador comprova els binaris per evitar exposar rutes personals. La comprovació de reproducibilitat se centra en el firmware. Les signatures ECDSA, l’APK i les aplicacions de l’ordinador es verifiquen per separat.
+
+### Distribució de la memòria flaix
+
 La partició efectiva la defineix `HaloWatch/partitions.csv`. La compilació tria ESP32-S3, flaix de 32 MiB en QIO, PSRAM OPI i consola CDC per USB. El paquet comprova els desplaçaments del binari compilat abans d’acceptar-lo.
 
 | Inici | Reserva | Contingut |

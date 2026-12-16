@@ -42,7 +42,7 @@ Al simulador, prem **Crea una mascota** i obre **Col·lecció** per provar en Tr
 
 ## Home Assistant i càmeres
 
-Instal·la **Casa** des de Pocket o des del panell. Amb **Configura → Afegeix a l’inici** tindràs un giny a l’esquerra de l’esfera. Consulta sensors, confirma l’encesa o l’apagada d’un llum i mira una càmera sense necessitar el telèfon. El vídeo només s’obre quan ho demanes i es tanca als 45 segons.
+Instal·la **Casa** des de Pocket o des del panell. Tria **Configura → Afegeix a l’inici** i desa els canvis. Llisca cap a l’esquerra des de l’esfera per obrir el giny. Consulta sensors, confirma l’encesa o l’apagada d’un llum i mira una càmera sense necessitar el telèfon. El vídeo només s’obre quan ho demanes i es tanca als 45 segons.
 
 ![Entrada, vídeo, ampliació i captures de la càmera de mostra](docs/previews/camera-pantalles.png)
 

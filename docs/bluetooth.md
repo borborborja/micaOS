@@ -17,7 +17,9 @@ tools/check_android_ble.sh
 
 El darrer missatge d’èxit és `MICA NETSIM PASS`. Per defecte es genera un APK local. Per provar exactament el que s’ha empaquetat, passa el camí absolut del fitxer a `MICA_TEST_APK`. La identitat de signatura local de la instrumentació i la de l’APK han de coincidir. Cada persona que compili el projecte des de zero ha de tenir la seva pròpia clau. Les claus de signatura del projecte no es distribueixen.
 
-Per executar només la instrumentació local de Pocket en un emulador nou, utilitza `tools/check_android_ble.sh --local`. Inclou el taller, els calendaris i el servei de rellotge amb transport simulat. En tots dos modes la carpeta de l’emulador es retira quan acaba la prova.
+Per executar només la instrumentació local de Pocket en un emulador nou, utilitza `tools/check_android_ble.sh --local`. Inclou el taller, els calendaris i el servei de rellotge amb transport simulat. En tots dos modes la carpeta de l’emulador es retira quan acaba la prova. En repetir-la, l’eina espera que ADB deixi de mostrar l’emulador anterior.
+
+La instrumentació local s’ha d’acabar amb `MICA CALENDAR PASS`, `MICA ANDROID PASS`, `MICA WRIST PASS` i `MICA WORKSHOP PASS`. La línia `INSTRUMENTATION_CODE: 0` tota sola no confirma aquests resultats. Si Android retorna `Process crashed.`, l’eina recull el motiu de sortida de Pocket i els errors del procés abans d’eliminar l’emulador. Conserva’ls amb la versió de l’APK i de la imatge de prova.
 
 ## Què ha de passar
 

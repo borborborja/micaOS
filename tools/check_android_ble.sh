@@ -40,6 +40,12 @@ cleanup(){
       kill "$emulator_pid" 2>/dev/null || true
     fi
     wait "$emulator_pid" || true
+    # adb can list the previous emulator briefly after its process exits.
+    # Let that registration disappear before the next cold boot.
+    for ((attempt=0;attempt<25;attempt++)); do
+      if ! adb devices | grep -q "^${serial}[[:space:]]"; then break; fi
+      sleep 0.2
+    done
   fi
   rm -rf "$ANDROID_AVD_HOME"
 }

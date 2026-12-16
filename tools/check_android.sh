@@ -46,6 +46,20 @@ jar cf test.jar -C test .
 "$bt/apksigner" sign --ks "$base/private-mica/android-candidate.p12" --ks-pass "file:$base/private-mica/android-candidate.pass" --out test.apk aligned.apk
 "${adb[@]}" install -r --no-incremental "$apk"
 "${adb[@]}" install -r --no-incremental test.apk
+report_crash() {
+  local status=$? transcript
+  # The instrumentation service can report a killed process with exit 0.
+  # Check the final assertions and keep the OS reason before discarding the AVD.
+  for transcript in result.log pocket.log; do
+    if [[ -f $transcript ]] && grep -q 'Process crashed\.' "$transcript"; then
+      "${adb[@]}" shell dumpsys activity exit-info cat.micaos.pocket | head -24 >&2 || true
+      "${adb[@]}" logcat -d -b crash -t 64 AndroidRuntime:E '*:S' >&2 || true
+      break
+    fi
+  done
+  return "$status"
+}
+trap report_crash ERR
 if [[ -n "${MICA_NETSIM:-}" ]]; then
   cd "$base"
   "$MICA_BLE_PYTHON" -u tests/ble/netsim.py

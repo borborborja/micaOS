@@ -34,7 +34,13 @@ maps="\"-ffile-prefix-map=$PWD=/micaos\""
 for spec in runtime.platform.path:arduino-esp32 compiler.sdk.path:esp-idf compiler.path:xtensa-tools; do
   directory="$(prop "${spec%:*}")"
   if [[ -n "$directory" ]]; then
-    maps+=" \"-ffile-prefix-map=${directory%/}=/${spec#*:}\""
+    # GCC's standard headers are siblings of bin/. Their paths also affect
+    # .debug_line and therefore the ELF digest written into the ESP image.
+    directory="${directory%/}"
+    if [[ "${spec%:*}" == compiler.path && "$directory" == */bin ]]; then
+      directory="${directory%/bin}"
+    fi
+    maps+=" \"-ffile-prefix-map=$directory=/${spec#*:}\""
   fi
 done
 mkdir -p build
