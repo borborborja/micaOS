@@ -320,3 +320,15 @@ test("draw one mark on a moving face, undo it, revise a single pose, zoom and ca
   await click("#paintBack");
   assert.deepEqual(await exportPet(page,click),revised);
 });
+
+test("editable examples reproduce the real Android MPX1 exports byte for byte",async t=>{
+  const {page,click,get}=await workshop(t);
+  for(const [name,index] of [["Xispa",0],["Troc",1]]){
+    await click("#petsSaved");
+    await get("#samples .row").nth(index).locator("button").click();
+    assert.equal(await get("#petName").inputValue(),name);
+    assert.ok(await get("#parts").isVisible());
+    const backup=await readFile(new URL("../../mascotes/"+name+".micapet",import.meta.url));
+    assert.deepEqual(await exportPet(page,click),backup);
+  }
+});

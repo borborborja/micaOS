@@ -23,7 +23,7 @@ inline bool validSize(unsigned slot,unsigned n) {
   if(slot==petSlot)return n==Pet::smallBytes || n==Pet::maxBytes;
   return slot==menuSlot?n==2:slot<Mini::slots && n && n<=Mini::maxBytes;
 }
-enum Read { Missing, Ok, Invalid, NoMemory };
+enum Read { Missing, Ok, Invalid, Retry };
 struct Record {
   Buffer body;
   uint16_t size=0;
@@ -63,10 +63,14 @@ inline Read load(unsigned slot,Record &out) {
   if(!LittleFS.exists(file))return Missing;
   auto f=LittleFS.open(file,FILE_READ);
   uint8_t h[header];
-  if(!f || f.isDirectory() || f.read(h,header)!=header || !unpack(out,slot,h,f.size()))return Invalid;
+  if(!f)return Retry;
+  if(f.isDirectory() || f.size()<header)return Invalid;
+  if(f.read(h,header)!=header)return Retry;
+  if(!unpack(out,slot,h,f.size()))return Invalid;
   out.body=allocate(out.size);
-  if(!out.body)return NoMemory;
-  if(f.read(out.body.get(),out.size)!=out.size || checksum(out.body.get(),out.size)!=out.crc)return Invalid;
+  if(!out.body)return Retry;
+  if(f.read(out.body.get(),out.size)!=out.size)return Retry;
+  if(checksum(out.body.get(),out.size)!=out.crc)return Invalid;
   return Ok;
 }
 inline bool drop(unsigned slot) {
@@ -101,6 +105,7 @@ inline bool commit(unsigned slot,const uint8_t (&h)[header],const uint8_t *body,
 constexpr bool simulated=true;
 inline std::vector<uint8_t> disk[menuSlot+1];
 inline bool failWrite=false,noRoom=false;
+inline int retrySlot=-1;
 inline unsigned used(){
   unsigned total=0;
   for(const auto &entry:disk)total+=unsigned(entry.size());
@@ -114,6 +119,7 @@ inline bool lock(){return recordings_state()==RecordingState::Idle;}
 inline void unlock(bool){}
 inline bool sweep(){return false;}
 inline Read load(unsigned slot,Record &out) {
+  if(int(slot)==retrySlot)return Retry;
   const auto &src=disk[slot];
   if(src.empty())return Missing;
   uint8_t h[header];
@@ -121,7 +127,7 @@ inline Read load(unsigned slot,Record &out) {
   memcpy(h,src.data(),header);
   if(!unpack(out,slot,h,src.size()))return Invalid;
   out.body=allocate(out.size);
-  if(!out.body)return NoMemory;
+  if(!out.body)return Retry;
   memcpy(out.body.get(),src.data()+header,out.size);
   return checksum(out.body.get(),out.size)==out.crc?Ok:Invalid;
 }

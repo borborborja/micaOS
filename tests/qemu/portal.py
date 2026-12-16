@@ -4,6 +4,8 @@ from pathlib import Path
 import tempfile
 import subprocess
 import hashlib
+import struct
+import zlib
 import sys
 from smoke import APP, BUILD, Machine, QEMU, ROOT, image, symbols
 
@@ -27,19 +29,32 @@ def run():
         image(path,sim)
         with path.open("r+b") as output:
             # Populate the optional music slot only on the disposable VM.
-            assert len(blob)<0x700000
+            assert len(blob)<0x500000
             output.seek(0x910000)
             output.write(blob)
+            # Exercise the actual catalogue and the byte-exact Pocket exports.
+            apps=sorted((ROOT/"apps").glob("*.micaapp"))
+            assert len(apps)==8 and apps[0].name=="aigua.micaapp"
+            contents=[app.read_bytes() for app in apps]
+            for name,crc in (("Troc",0x972bc072),("Xispa",0x31594954)):
+                pet=(ROOT/"mascotes"/f"{name}.micapet").read_bytes()
+                assert len(pet)==51326 and zlib.crc32(pet)==crc
+                contents.append(pet)
+            output.seek(0x910000+0x500000)
+            for item in contents:
+                output.write(struct.pack("<I",len(item)))
+                output.write(item)
+            assert output.tell()<0x1010000
         with Machine(path,sim) as vm:
             try:
-                vm.wait(lambda: "MICA WEB first session checked" in vm.trace(),seconds=300)
+                vm.wait(lambda: "MICA WEB first session checked" in vm.trace(),seconds=420)
                 vm.request("stop")
                 frames=Path(work)/"screens.raw"
                 address=vm.read("testQRFrames")
                 assert 0x3c000000<address<0x3e000000
                 vm.request("pmemsave",val=address,size=2*466*466*2,filename=str(frames))
                 subprocess.run(["node",ROOT / "installer/qr-check.mjs",frames,QEMU],check=True)
-                for check in ("PIN lockout", "profile OK", "Opus transfer", "app v2, state and pet installed", "signature rejected",
+                for check in ("PIN lockout", "profile OK", "Opus transfer", "app v2, state and pet installed", "8 apps, 2 Android pets", "signature rejected",
                               f"review {fingerprint}", "cancellation kept app0"):
                     assert check in vm.trace(),check
                 with path.open("rb") as f:

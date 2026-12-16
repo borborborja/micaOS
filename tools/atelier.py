@@ -22,6 +22,7 @@ def workshop():
     for marker, value in {
         "LAYOUT": "<style>\n" + read("style.css") + "\n</style>\n" + read("layout.html"),
         "CATALOG": catalog,
+        "EXAMPLES": json.loads((ROOT / "mascotes/receptes.json").read_text(encoding="utf-8")),
     }.items():
         script = script.replace("/*" + marker + "*/", json.dumps(value, ensure_ascii=False).replace("<", "\\u003c"))
     for name in ("wire", "apps", "pixels", "import", "creator", "paint"):

@@ -367,6 +367,18 @@ function setupCreator(){
       root.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),45000);
     }
   });
+  for(const sample of samples){
+    const checked=validateRecipe(sample),image=el("canvas","miniPet");
+    image.width=72;image.height=78;
+    drawPose(image,generate(checked),0);
+    const detail=choices.species.find(x=>x[0]===checked.species)[1];
+    const card=row(checked.name,detail,"",image);
+    card.add("Tria",()=>{
+      changeDesign(checked);editView("edit");revealDesign();
+      report("Pots canviar-ne les peces o pintar-hi al damunt.");
+    });
+    $("samples").append(card.card);
+  }
   $("keep").onclick=()=>petTask(storePet);
   $("petsSaved").onclick=()=>showCollection(true);
   setupPainter();

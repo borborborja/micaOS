@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Xispa",
+    "species": "gat",
+    "pattern": "llis",
+    "hat": "cap",
+    "wear": "mocador",
+    "eyes": "ulleres",
+    "mark": "cap",
+    "nature": "0",
+    "bodyColor": "#f58d42",
+    "accentColor": "#6caff2"
+  },
+  {
+    "name": "Troc",
+    "species": "drac",
+    "pattern": "llis",
+    "hat": "corona",
+    "wear": "capa",
+    "eyes": "oberts",
+    "mark": "cor",
+    "nature": "1",
+    "bodyColor": "#00aaff",
+    "accentColor": "#ffaa00"
+  }
+]

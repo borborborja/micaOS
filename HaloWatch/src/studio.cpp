@@ -49,6 +49,8 @@ struct Transfer {
 };
 struct Desk {
   Catalog index;
+  bool retry=false;
+  uint32_t mountAt=0;
   Entry slot[Mini::slots];
   Buffer pet;
   Transfer tx;
@@ -78,7 +80,17 @@ bool hex(const char *p,unsigned width,uint32_t &out) {
   return true;
 }
 void mount() {
+  if(desk->retry && !Mica::due(millis(),desk->mountAt))return;
   if(!Files::lock())return;
+  // A transient read or allocation failure is not proof of corruption.
+  // Never offer to delete a valid slot on account of memory pressure.
+  const auto retry=[](bool cleaned) {
+    Files::unlock(cleaned);
+    for(auto &entry:desk->slot)entry=Entry{};
+    desk->pet.reset();
+    desk->retry=true;
+    desk->mountAt=millis()+5000;
+  };
   const bool cleaned=Files::sweep();
   Catalog index;
   // Do not publish partially loaded slots. No input can open them before
@@ -87,6 +99,7 @@ void mount() {
     Files::Record record;
     auto read=Files::load(i,record);
     if(read==Files::Missing)continue;
+    if(read==Files::Retry)return retry(cleaned);
     bool ok=read==Files::Ok;
     if(ok && i==menuSlot) {
       auto hidden=Files::read16(record.body.get());
@@ -97,7 +110,8 @@ void mount() {
       if(ok)desk->pet=std::move(record.body);
     } else if(ok) {
       auto p=parser();
-      ok=p && p->load(record.body.get(),record.size,record.crc) && p->valid(record.saved);
+      if(!p)return retry(cleaned);
+      ok=p->load(record.body.get(),record.size,record.crc) && p->valid(record.saved);
       for(unsigned j=0;j<i && ok;++j)
         if(!strcmp(index.apps[j].id,p->info.id))ok=false;
       if(ok) {
@@ -110,7 +124,7 @@ void mount() {
   }
   Files::unlock(cleaned);
   Guard hold(mutex);
-  index.available=true;
+  index.available=true;desk->retry=false;
   desk->index=index;
   ++generation;
 }
@@ -498,6 +512,7 @@ void damage(unsigned slot) {
   if(slot<=menuSlot && !Files::disk[slot].empty())Files::disk[slot].back()^=0x40;
 }
 void writeFailure(bool on){Files::failWrite=on;}
+void readFailure(int slot){Files::retrySlot=slot;}
 void full(bool on){Files::noRoom=on;}
 unsigned bytes(){return Files::used();}
 }

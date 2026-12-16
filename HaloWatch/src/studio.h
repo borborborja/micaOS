@@ -48,6 +48,7 @@ namespace Fixture {
 void reboot();
 void damage(unsigned slot);
 void writeFailure(bool on);
+void readFailure(int slot);
 void full(bool on);
 unsigned bytes();
 }

@@ -159,28 +159,44 @@ static bool studioChange(char type,const uint8_t *raw,unsigned n) {
 }
 static bool installStudio() {
   const auto left=recordings_free_bytes();
-  const char initial[]="MICA1|got|1|0|Got|Aigua\nS|00183c7e7e7e3c00|{a} / 8|Gots|a|8\nB|Suma|a+1";
-  char replacement[sizeof(initial)];
-  memcpy(replacement,initial,sizeof(initial));
-  replacement[10]='2';
+  const auto psram=ESP.getFreePsram();
+  unsigned offset=0x500000,appBytes=0;
   if(call("/studio","@?a1234123")!=200 || !studioResult("@a1234123H|0|"))return false;
   if(call("/studio","@M11223344080")!=200 || !studioResult("@11223344+"))return false;
-  if(!studioChange('A',reinterpret_cast<const uint8_t *>(initial),sizeof(initial)-1) ||
-     !studioChange('A',reinterpret_cast<const uint8_t *>(replacement),sizeof(replacement)-1))return false;
-  Studio::Screen page;
-  if(!Studio::open(0) || !Studio::show(page,0) || !Studio::show(page,0) || strcmp(page.value,"2 / 8"))return false;
-  Studio::close();
-  if(!Studio::flush())return false;
-  const auto n=Pet::maxBytes;
-  auto *pet=static_cast<uint8_t *>(ps_calloc(1,n));
-  if(!pet)return false;
-  memcpy(pet,"MPX1",4);pet[4]=73;pet[6]=strlen("Prèssec");memcpy(pet+8,"Prèssec",pet[6]);
-  pet[35]=0x81;pet[36]=0xed;pet[37]=0xa1;
-  for(unsigned f=0;f<73;++f)memset(pet+80+f*Pet::stride+120,0x11,43);
-  const bool ok=studioChange('P',pet,n);
-  free(pet);
+  bool ok=true;
+  for(unsigned i=0;i<Mini::slots+2 && ok;++i) {
+    uint32_t n=0;
+    if(esp_partition_read(mu_part,offset,&n,4)!=ESP_OK || n<1 || n>Pet::maxBytes)return false;
+    auto *item=static_cast<uint8_t *>(ps_calloc(1,n+1));
+    if(!item)return false;
+    const bool app=i<Mini::slots;
+    if(app)appBytes+=n;
+    ok=esp_partition_read(mu_part,offset+4,item,n)==ESP_OK && studioChange(app?'A':'P',item,n);
+    offset+=4+n;
+    if(i==0 && ok) {
+      auto *revision=strstr(reinterpret_cast<char *>(item),"|1|");
+      if(revision)revision[1]='2';
+      ok=revision && studioChange('A',item,n);
+    }
+    free(item);
+    if(app && ok) {
+      Studio::Screen page;
+      ok=Studio::open(i) && Studio::show(page) && page.title[0] && page.count;
+      if(i==0)ok=ok && Studio::show(page,0) && Studio::show(page,0) && !strcmp(page.value,"2 / 8");
+      Studio::close();
+      ok=ok && Studio::flush();
+    }else if(ok) {
+      Pet::Pose pose;
+      const uint32_t crc=i==Mini::slots?0x972bc072:0x31594954;
+      ok=Studio::pose(pose,Mica::Idle,Mica::Tone::Calm,400,9) && pose.key==(crc^(57u+9u));
+    }
+    if(!ok)esp_rom_printf("MICA FAIL catalogue slot %u\n",i);
+  }
+  if(!ok || !heap_caps_check_integrity_all(true))return false;
+  esp_rom_printf("MICA WEB 8 apps, 2 Android pets, source=%u PSRAM before=%u after=%u\n",appBytes,psram,ESP.getFreePsram());
   if(!ok || recordings_free_bytes()>=left || call("/studio","@?a1234124")!=200 ||
-     !studioResult("@a1234124A|0|got|2") || !strstr(data,"@a1234124P|51326|"))return false;
+     !studioResult("@a1234124A|0|aigua|2") || !strstr(data,"@a1234124A|7|series|1") ||
+     !strstr(data,"@a1234124P|51326|31594954|73|Xispa"))return false;
   esp_rom_printf("MICA WEB app v2, state and pet installed on LittleFS before=%u after=%u internal=%u min=%u\n",
                  unsigned(left),unsigned(recordings_free_bytes()),heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT),
                  heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
@@ -192,20 +208,23 @@ static bool restoreStudio(){
   Studio::catalog(idx);
   Studio::Screen page;
   Pet::Pose out;
-  if(idx.hidden!=128 || idx.damaged || idx.apps[0].revision!=2 || idx.pet.frames!=73 ||
-     !Studio::pose(out,Mica::Idle,Mica::Tone::Calm,400,9) || out.pixels[120]!=0x11 ||
+  for(const auto &item:idx.apps)if(!item.bytes || !item.id[0])return false;
+  if(idx.hidden!=128 || idx.damaged || idx.apps[0].revision!=2 || idx.pet.frames!=73 || idx.pet.crc!=0x31594954 ||
+     !Studio::pose(out,Mica::Idle,Mica::Tone::Calm,400,9) || out.color[4]!=0xf58d42 ||
      !Studio::open(0) || !Studio::show(page) || strcmp(page.value,"2 / 8"))return false;
   Studio::close();
   const auto left=recordings_free_bytes();
-  for(unsigned slot:{0u,Studio::petSlot}) {
+  for(unsigned slot=0;slot<=Studio::petSlot;++slot) {
     char packet[40],reply[Studio::replySize];
-    snprintf(packet,sizeof(packet),"@-44332211%u%08x",slot,unsigned(slot?idx.pet.crc:idx.apps[0].crc));
+    snprintf(packet,sizeof(packet),"@-44332211%u%08x",slot,unsigned(slot==Studio::petSlot?idx.pet.crc:idx.apps[slot].crc));
     if(!Studio::input(Studio::Link::Phone,packet,strlen(packet)))return false;
     Studio::poll();delay(510);
     if(!Studio::decide(0x44332211,true))return false;
     Studio::poll();
     if(!Studio::response(Studio::Link::Phone,reply) || strcmp(reply,"@44332211+"))return false;
   }
+  Studio::catalog(idx);
+  for(const auto &item:idx.apps)if(item.bytes)return false;
   esp_rom_printf("MICA WEB removed app and pet before=%u after=%u\n",unsigned(left),unsigned(recordings_free_bytes()));
   return !LittleFS.exists("/.mica-0") && !LittleFS.exists("/.mica-8") && !LittleFS.exists("/.mica-new") &&
       recordings_free_bytes()>left && recordings_count()==2 && heap_caps_check_integrity_all(true);
@@ -348,7 +367,7 @@ static bool scenario(){
       if(state!=RecordingState::Idle || Mica::frames<5)break;
       WEB_CHECK(!Mica::otaPending && !strcmp(esp_ota_get_running_partition()->label,"app0"));
       WEB_CHECK(recordings_count()==2 && recordings_find(1).id==1 && !recordings_find(3).id);
-      WEB_CHECK(Mica::brightness==3 && !strcmp(Mica::options().name,"Prèssec") && !Mica::network().ssid[0]);
+      WEB_CHECK(Mica::brightness==3 && !strcmp(Mica::options().name,"Xispa") && !Mica::network().ssid[0]);
       WEB_CHECK(restoreStudio());
       esp_rom_printf("MICA WEB automatic rollback to app0 kept two notes and settings\n");
       stage=99;

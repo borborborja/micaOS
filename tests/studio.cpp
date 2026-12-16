@@ -137,7 +137,12 @@ int main() {
   assert(decide(ticket.token,true) && next()=="+");
   auto petCRC=all().pet.crc;
   assert(!strcmp(Mica::prefs.name,"Gat") && Mica::prefs.pixel && !Mica::prefs.face);
-  Fixture::reboot();
+  const auto installed=Fixture::bytes();
+  Fixture::readFailure(petSlot);Fixture::reboot();
+  assert(!all().available && !all().damaged && !open(0) && !all().apps[0].bytes);
+  assert(send(drop(0,0)) && next()=="!storage" && Fixture::bytes()==installed);
+  Fixture::readFailure(-1);hostms+=4900;poll();assert(!all().available);
+  hostms+=100;poll();assert(all().available && !all().damaged && Fixture::bytes()==installed);
   assert(pose(out,Mica::Idle,Mica::Tone::Calm,500,0) && out.pixels[0]==0x21 && out.key==(petCRC^57));
   transfer(atlas,'P');assert(next()=="!same");
   assert(send("@?deadbeef") && next().find("H|415|")==0);

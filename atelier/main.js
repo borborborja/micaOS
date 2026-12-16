@@ -104,6 +104,7 @@ function makeWorkshop(host,service) {
     if(online && active && !busy)transact("?");
     else if(!online)report("Pots crear i previsualitzar una mascota sense connexió.");
   }
+  const samples=/*EXAMPLES*/;
   programs=(/*CATALOG*/).map(raw=>parseApp(enc.encode(raw)));
   setupApps();setupCreator();
   changeTab(service.tab||"apps");
