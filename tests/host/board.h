@@ -4,6 +4,7 @@
 static time_t hostTime=1797675240;
 static time_t simulated_time(time_t *) { return hostTime; }
 #define time simulated_time
+inline void delay(unsigned ms) { hostms+=ms; }
 #include "HaloWatch.ino"
 #undef time
 

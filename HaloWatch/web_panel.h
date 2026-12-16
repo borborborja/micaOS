@@ -5,7 +5,8 @@
 
 static void shortcut(int entry);
 static Layer webLayer;
-static uint8_t qrMap[45][45];
+struct QRArt { uint8_t map[45][45]; };
+static QRArt *qrArt;
 static int qrSize, webPage;
 enum class WebSwitch { Idle, Ask, Waiting };
 static WebSwitch webSwitch;
@@ -17,7 +18,7 @@ static void read_qr(esp_qrcode_handle_t code) {
   const int n=esp_qrcode_get_size(code);
   if (n>45) return;
   for (int j=0;j<n;j++)
-    for (int i=0;i<n;i++) qrMap[j][i]=esp_qrcode_get_module(code,i,j);
+    for (int i=0;i<n;i++) qrArt->map[j][i]=esp_qrcode_get_module(code,i,j);
   qrSize=n;
 }
 static void web_enter() {
@@ -33,7 +34,7 @@ static void web_leave() {
   webSwitch=WebSwitch::Idle;
   Mica::portalClose();
   memset(qrText,0,sizeof(qrText));
-  memset(qrMap,0,sizeof(qrMap));
+  memset(qrArt->map,0,sizeof(qrArt->map));
 }
 static void web_switch_confirm() {
   webSwitch=WebSwitch::Waiting;
@@ -153,7 +154,7 @@ static void web_draw() {
   const float y=halo_view_y(qrView,189)-step*qrSize*.5f;
   for (int j=0;j<qrSize;j++) {
     if (y+j*step>=hb.y+hb.rows || y+(j+1)*step<hb.y) continue;
-    for (int i=0;i<qrSize;i++) if (qrMap[j][i])
+    for (int i=0;i<qrSize;i++) if (qrArt->map[j][i])
       halo_rect(roundf(x+i*step),roundf(y+j*step),roundf(x+(i+1)*step)-1,roundf(y+(j+1)*step)-1,0);
   }
 }

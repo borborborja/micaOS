@@ -14,7 +14,8 @@ static constexpr LocalText MONTH[] = {
     {"SEP", "SEP", "SET", "SET"}, {"OCT", "OCT", "OCT", "OTT"}, {"NOV", "NOV", "NOV", "NOV"}, {"DEC", "DIC", "DES", "DIC"},
 };
 
-static HaloRoll r_time, r_date;
+struct ClockArt { HaloRoll time, date; };
+static ClockArt *clockArt;
 static bool fc_check = true, fc_still;
 static int fc_min=-1, fc_hour=-1, fc_yday=-1;
 static Layer homeLayer;
@@ -32,9 +33,9 @@ static Mica::Card notice;
 static uint16_t dotDigits[5];
 
 static void face_build() {
-  halo_roll_init(r_time,f_time,"0123456789",1,-1);
-  halo_roll_init(r_date,f_date,"HOT0123");
-  halo_roll_set(r_time,faceTime,false);
+  halo_roll_init(clockArt->time,f_time,"0123456789",1,-1);
+  halo_roll_init(clockArt->date,f_date,"HOT0123");
+  halo_roll_set(clockArt->time,faceTime,false);
   sprite.traits=Mica::traits();
   sprite.traits.seed|=1;
 }
@@ -55,12 +56,12 @@ static void face_tick(float dt) {
       faceSeconds=t.tm_sec;
       if (t.tm_min!=fc_min || t.tm_hour!=fc_hour || language || fc_check) {
         snprintf(faceTime,sizeof(faceTime),"%02d:%02d",watch_hour(t.tm_hour),t.tm_min);
-        halo_roll_set(r_time,faceTime,fc_min>=0 && !fc_still && !language);
+        halo_roll_set(clockArt->time,faceTime,fc_min>=0 && !fc_still && !language);
         fc_min=t.tm_min; fc_hour=t.tm_hour;
       }
       if (fc_yday!=t.tm_yday || language || fc_check) {
         snprintf(dateText,sizeof(dateText),"%s, %d %s",tr(WEEKDAY[t.tm_wday]),t.tm_mday,tr(MONTH[t.tm_mon]));
-        halo_roll_set(r_date,dateText,fc_yday>=0 && !fc_still && !language);
+        halo_roll_set(clockArt->date,dateText,fc_yday>=0 && !fc_still && !language);
         fc_yday=t.tm_yday;
         sprite.traits.nextDay(t.tm_year*366+t.tm_yday);
       }
@@ -81,8 +82,8 @@ static void face_tick(float dt) {
     lastSavedTraits=ms;
     Mica::publishTraits(sprite.traits);
   }
-  halo_roll_update(r_time,dt);
-  halo_roll_update(r_date,dt);
+  halo_roll_update(clockArt->time,dt);
+  halo_roll_update(clockArt->date,dt);
 }
 static bool setup_needed() {
   return ui.face==0 && !halo_clock_valid() && !Mica::network().ssid[0] && Mica::radio==Mica::Radio::Off;
@@ -176,9 +177,9 @@ static void face_layout(const HaloView &v) {
     return;
   }
   if (ui.face==1) {
-    if (valid) halo_roll_layout(r_date,CX,FACE_DATE_Y,0xC2C3CB,1,&halo_black,v);
+    if (valid) halo_roll_layout(clockArt->date,CX,FACE_DATE_Y,0xC2C3CB,1,&halo_black,v);
     else l.label(t_title,tr({"Set time","Ajusta la hora","Ajusta l’hora", "Imposta l’ora"}),CX,FACE_DATE_Y,color);
-    halo_roll_layout(r_time,CX,FACE_TIME_Y,TEXT,1,&halo_black,v);
+    halo_roll_layout(clockArt->time,CX,FACE_TIME_Y,TEXT,1,&halo_black,v);
   } else {
     const char *top=valid ? dateText : tr({"Tap to set up","Toca para configurar","Toca per configurar", "Tocca per configurare"});
     l.label(t24,top,CX,50,valid ? 0xC9D1D1 : color,.96f,244);
@@ -287,8 +288,8 @@ static void draw_extras(bool ambient=false) {
 static void face_draw() {
   homeLayer.draw();
   if (extraFace==1) {
-    if (fc_hour>=0) halo_roll_draw(r_date);
-    halo_roll_draw(r_time);
+    if (fc_hour>=0) halo_roll_draw(clockArt->date);
+    halo_roll_draw(clockArt->time);
   }
   draw_extras();
 }

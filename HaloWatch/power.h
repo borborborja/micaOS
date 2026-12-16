@@ -323,8 +323,8 @@ static void power_layout() {
     l.label(t20,"Z",CX+68,279,PW_DATE,.8f);
     l.label(t20,"z",CX+56,291,PW_DATE,.8f);
   } else if (ui.face==1) {
-    halo_roll_layout(r_date,CX,FACE_DATE_Y,PW_DATE,1,&halo_black,v);
-    halo_roll_layout(r_time,CX,FACE_TIME_Y,PW_TIME,1,&halo_black,v);
+    halo_roll_layout(clockArt->date,CX,FACE_DATE_Y,PW_DATE,1,&halo_black,v);
+    halo_roll_layout(clockArt->time,CX,FACE_TIME_Y,PW_TIME,1,&halo_black,v);
   } else if (ui.face==2) {
     for (int j=0;j<12;j++) {
       const auto a=j*HALO_PI/6;
@@ -339,7 +339,7 @@ static void power_layout() {
 }
 static void power_draw() {
   ambientLayer.draw();
-  if (extraFace==1) { halo_roll_draw(r_date); halo_roll_draw(r_time); }
+  if (extraFace==1) { halo_roll_draw(clockArt->date); halo_roll_draw(clockArt->time); }
   else draw_extras(true);
 }
 

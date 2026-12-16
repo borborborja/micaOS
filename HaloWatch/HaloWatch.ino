@@ -2,6 +2,7 @@
 // on two cores. UI state belongs to update(), blocking work to loop/tasks.
 #pragma GCC optimize("O3", "fast-math")
 #include <Halo.h>
+#include <new>
 SET_LOOP_TASK_STACK_SIZE(16384);
 #include "src/halo_assets.h"
 #include "localization.h"
@@ -101,7 +102,10 @@ static char time_str[8] = "--:--";
 static int clock_h = -1, clock_m = -1;
 static WatchLanguage clock_language = WatchLanguage::Count;
 static HaloItem m_head, m_time, m_sc[3];
-static HaloItem m_bg[N_ENTRIES], m_disc[N_ENTRIES], m_icon[N_ENTRIES], m_title[N_ENTRIES], m_sub[N_ENTRIES];
+template<int Count> struct CardArt {
+  HaloItem bg[Count], disc[Count], icon[Count], title[Count], sub[Count];
+};
+static CardArt<N_ENTRIES> *menuArt;
 static HaloSpring eb_h;  // видимая высота кнопки у края, px
 static HaloSpringK K_EB;
 static Press eb_press;
@@ -162,18 +166,18 @@ static void menu_layout(const HaloView &v) {
     const float s = f.s, h = M_ITEM_H * s, w = M_ITEM_W * s, x0 = CX - w / 2, y0 = f.top;
     const float p = halo_clamp01(m_press[k].s.x), ac = vis ? f.a_c : 0, ix = x0 + 56 * s, iy = y0 + h / 2;
     // Фон: нажатая кнопка — меньше скругление (форма «сжимается»: 26 dp → 18 dp)
-    HaloItem &bg = m_bg[k];
+    HaloItem &bg = menuArt->bg[k];
     bg.kind = HI_RRECT, bg.x = CX, bg.y = y0 + h / 2, bg.w = M_ITEM_W, bg.h = M_ITEM_H, bg.scale = s;
     bg.r = 52 + (36 - 52) * p, bg.color = CARD_HI, bg.alpha = vis ? f.a_bg : 0, bg.on_black = true;
     // Круг значка — непрозрачный поверх карточки, значок и текст — с прозрачностью содержимого
-    HaloItem &dc = m_disc[k];
+    HaloItem &dc = menuArt->disc[k];
     dc.kind = HI_CIRCLE, dc.x = ix, dc.y = iy, dc.r = 32, dc.scale = s, dc.color = d.color, dc.alpha = ac;
     dc.on_black = true;
-    text_mid(m_icon[k], ic24, d.icon, mid_icon, ix, iy, s, 0x1B1B1F, ac, &dc);
-    text_base(m_title[k], t24, tr(d.title), x0 + 104 * s, y0 + 46 * s, s, TEXT, ac, &bg);
-    text_base(m_sub[k], t20, tr(d.sub), x0 + 104 * s, y0 + 80 * s, s, DIM, ac, &bg);
-    halo_view_commit(bg, v), halo_view_commit(dc, v), halo_view_commit(m_icon[k], v);
-    halo_view_commit(m_title[k], v), halo_view_commit(m_sub[k], v);
+    text_mid(menuArt->icon[k], ic24, d.icon, mid_icon, ix, iy, s, 0x1B1B1F, ac, &dc);
+    text_base(menuArt->title[k], t24, tr(d.title), x0 + 104 * s, y0 + 46 * s, s, TEXT, ac, &bg);
+    text_base(menuArt->sub[k], t20, tr(d.sub), x0 + 104 * s, y0 + 80 * s, s, DIM, ac, &bg);
+    halo_view_commit(bg, v), halo_view_commit(dc, v), halo_view_commit(menuArt->icon[k], v);
+    halo_view_commit(menuArt->title[k], v), halo_view_commit(menuArt->sub[k], v);
   }
   // Кнопка у края: фон гаснет ниже 30 dp высоты, надпись — ниже 38 dp; нажатие «сжимает» верхние углы 48 → 32
   const float eh = eb_h.x, ep = halo_clamp01(eb_press.s.x), e_top = CX + EB_R - eh;
@@ -208,8 +212,8 @@ static void menu_layout(const HaloView &v) {
 static void menu_draw() {
   halo_item_draw(m_head);
   for (int k = 0; k < N_ENTRIES; k++) {
-    halo_item_draw(m_bg[k]), halo_item_draw(m_disc[k]), halo_item_draw(m_icon[k]);
-    halo_item_draw(m_title[k]), halo_item_draw(m_sub[k]);
+    halo_item_draw(menuArt->bg[k]), halo_item_draw(menuArt->disc[k]), halo_item_draw(menuArt->icon[k]);
+    halo_item_draw(menuArt->title[k]), halo_item_draw(menuArt->sub[k]);
   }
   halo_item_draw(m_eb), halo_item_draw(m_eb_txt);
   halo_item_draw(m_time);
@@ -370,8 +374,38 @@ static void draw() {  // оба ядра, каждое — свою часть �
   halo_item_draw(recording_indicator);
 }
 
+// Retained layout state is accessed in the render tasks, never in the
+// display DMA or touch interrupt. Keep internal memory for radios and audio.
+struct WatchArt {
+  CardArt<N_ENTRIES> menuCards;
+  CardArt<SE_N> settingsCards;
+  ClockArt clock;
+  BatteryArt battery;
+  WaveArt wave;
+  QRArt qr;
+};
+static WatchArt *art;
+static bool prepareArt() {
+  void *memory=ps_malloc(sizeof(WatchArt));
+  if (!memory) return false;
+  art=new(memory) WatchArt{};
+  menuArt=&art->menuCards;
+  settingsArt=&art->settingsCards;
+  clockArt=&art->clock;
+  batteryArt=&art->battery;
+  waveArt=&art->wave;
+  qrArt=&art->qr;
+  return true;
+}
+
 void setup() {
   Mica::begin();
+  if (!prepareArt()) {
+    Mica::storageError=true;
+    Mica::booted(false);  // allow a pending update to roll back
+    Serial.println("MICA PSRAM unavailable");
+    return;
+  }
   K_M3_DEFAULT = halo_spring(HALO_M3_DEFAULT);
   K_PRESS = halo_spring(0.222f / 3, 0.70f);  // нажатие: в 3 раза быстрее expressive fast (жёсткость × 9)
   K_RELEASE = halo_spring(HALO_M3X_SLOW);    // отпускание — медленно, с лёгким отскоком
@@ -407,6 +441,7 @@ void setup() {
 }
 
 void loop() {
+  if (!art) { Mica::poll(); delay(10); return; }
   halo_loop();
   Mica::poll();
   Mica::Screen::gate.process();

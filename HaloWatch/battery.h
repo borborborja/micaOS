@@ -93,7 +93,9 @@ static HaloEase EASE_EMPH;
 static char bt_pct[8], bt_status[56], bt_detail[48];
 static float bt_mid_t20, bt_mid_pct, bt_mid_icon, bt_mid_bolt;
 static HaloItem bt_head, bt_out, bt_in, bt_fill, bt_nub, bt_bolt, bt_pct_t, bt_status_t, bt_detail_t, bt_cap;
-static HaloItem bt_grid[3], bt_ylab[3], bt_bar[BH_N], bt_shade[BT_RUNS], bt_strip[BT_RUNS], bt_sbolt_bg, bt_sbolt;
+static HaloItem bt_grid[3], bt_ylab[3], bt_sbolt_bg, bt_sbolt;
+struct BatteryArt { HaloItem bar[BH_N], shade[BT_RUNS], strip[BT_RUNS]; };
+static BatteryArt *batteryArt;
 static HaloItem bt_vline[BT_MARKS], bt_hour[BT_MARKS], bt_empty;
 static const char *const BT_YLAB[3] = {"100%", "50%", "0%"};
 
@@ -210,16 +212,16 @@ static void battery_layout(const HaloView &v) {
     }
     if (runs < BT_RUNS) {
       const float a = BT_LEFT + i * BT_PITCH, z = BT_LEFT + j * BT_PITCH;
-      bt_rect(bt_shade[runs], a, BT_TOP, z, BT_BOT, 0, BT_SHADE, k, v);
-      bt_rect(bt_strip[runs], a + 0.75f, BT_STRIP_Y - 4, z - 0.75f, BT_STRIP_Y + 4, 4, BT_GREEN, k, v);
+      bt_rect(batteryArt->shade[runs], a, BT_TOP, z, BT_BOT, 0, BT_SHADE, k, v);
+      bt_rect(batteryArt->strip[runs], a + 0.75f, BT_STRIP_Y - 4, z - 0.75f, BT_STRIP_Y + 4, 4, BT_GREEN, k, v);
       if (z - a > best_w) best_w = z - a, best = runs;
       runs++;
     }
     i = j;
   }
-  for (int r = runs; r < BT_RUNS; r++) bt_rect(bt_shade[r], 0, 0, 0, 0, 0, 0, 0, v), bt_rect(bt_strip[r], 0, 0, 0, 0, 0, 0, 0, v);
+  for (int r = runs; r < BT_RUNS; r++) bt_rect(batteryArt->shade[r], 0, 0, 0, 0, 0, 0, 0, v), bt_rect(batteryArt->strip[r], 0, 0, 0, 0, 0, 0, 0, v);
   // The bolt on the longest strip (on a black disc, as cut out of it)
-  const float bx = best >= 0 ? bt_strip[best].x : CX, show = best >= 0 && best_w >= 20 ? k : 0;
+  const float bx = best >= 0 ? batteryArt->strip[best].x : CX, show = best >= 0 && best_w >= 20 ? k : 0;
   bt_sbolt_bg.kind = HI_CIRCLE, bt_sbolt_bg.x = bx, bt_sbolt_bg.y = BT_STRIP_Y, bt_sbolt_bg.r = 11, bt_sbolt_bg.scale = 1;
   bt_sbolt_bg.color = 0, bt_sbolt_bg.alpha = show, bt_sbolt_bg.on_black = false;
   halo_view_commit(bt_sbolt_bg, v);
@@ -228,7 +230,7 @@ static void battery_layout(const HaloView &v) {
     const uint8_t s = bh.last ? bh.v[(bh.last - (BH_N - 1 - i)) % BH_N] : 0xFF;
     const float g = halo_ease(EASE_EMPH, (t - 0.25f * i / (BH_N - 1)) / 0.5f), p = s == 0xFF ? 0 : (s & 0x7F) / 100.0f;
     const float x = BT_LEFT + i * BT_PITCH + BT_PITCH / 2, h = fmaxf(p * ch * g, s == 0xFF ? 0 : 2 * g);
-    bt_rect(bt_bar[i], x - 2, BT_BOT - h, x + 2, BT_BOT, 2, (s & 0x7F) <= 20 ? BT_RED : BT_GREEN, 1, v);
+    bt_rect(batteryArt->bar[i], x - 2, BT_BOT - h, x + 2, BT_BOT, 2, (s & 0x7F) <= 20 ? BT_RED : BT_GREEN, 1, v);
   }
   // Hours under the chart: every 6 hours of local time, with a faint line up through the chart
   const time_t right = (time_t)(bh.last + 1) * BH_SLOT, left = right - BH_N * BH_SLOT;
@@ -262,12 +264,12 @@ static void battery_draw() {
   halo_item_draw(bt_out), halo_item_draw(bt_in), halo_item_draw(bt_fill), halo_item_draw(bt_nub);
   halo_item_draw(bt_bolt), halo_item_draw(bt_pct_t), halo_item_draw(bt_status_t), halo_item_draw(bt_detail_t);
   halo_item_draw(bt_cap);
-  for (auto &it : bt_shade) halo_item_draw(it);
+  for (auto &it : batteryArt->shade) halo_item_draw(it);
   for (auto &it : bt_grid) halo_item_draw(it);
   for (auto &it : bt_vline) halo_item_draw(it);
-  for (auto &it : bt_bar) halo_item_draw(it);
+  for (auto &it : batteryArt->bar) halo_item_draw(it);
   for (auto &it : bt_ylab) halo_item_draw(it);
-  for (auto &it : bt_strip) halo_item_draw(it);
+  for (auto &it : batteryArt->strip) halo_item_draw(it);
   halo_item_draw(bt_sbolt_bg), halo_item_draw(bt_sbolt);
   for (auto &it : bt_hour) halo_item_draw(it);
   halo_item_draw(bt_empty);

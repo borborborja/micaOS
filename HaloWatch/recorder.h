@@ -23,7 +23,8 @@ static int rec_armed = -1;
 static bool rec_pressing,recShown;
 static Press rec_press[5];
 static HaloItem rec_title, rec_status, rec_time, rec_clip, rec_live_dot;
-static HaloItem rec_wave[2][REC_BARS];
+struct WaveArt { HaloItem bars[2][REC_BARS]; };
+static WaveArt *waveArt;
 static HaloItem rec_buttons[5], rec_icons[5];
 static char rec_time_text[12], rec_clip_text[24];
 
@@ -317,7 +318,7 @@ static void rec_layout(const HaloView &view) {
 
   for (int channel = 0; channel < 2; ++channel) {
     for (int bar = 0; bar < REC_BARS; ++bar) {
-      HaloItem &item = rec_wave[channel][bar];
+      HaloItem &item = waveArt->bars[channel][bar];
       const float level = rec_peaks[channel][bar];
       item.kind = HI_RRECT;
       item.x = CX + (bar - (REC_BARS - 1) / 2.0f) * 13.0f;
@@ -362,7 +363,7 @@ static void rec_draw() {
   halo_item_draw(rec_time);
   halo_item_draw(rec_clip);
   halo_item_draw(rec_live_dot);
-  for (auto &row : rec_wave) for (auto &bar : row) halo_item_draw(bar);
+  for (auto &row : waveArt->bars) for (auto &bar : row) halo_item_draw(bar);
   for (int i = 0; i < 5; ++i) {
     halo_item_draw(rec_buttons[i]);
     halo_item_draw(rec_icons[i]);

@@ -468,10 +468,14 @@ static void player_build() {
   halo_ease_make(EASE_PL_SKIP_IN, 0.632f, 0, 0.478f, 1);
   halo_ease_make(EASE_PL_STD, 0.2f, 0, 0, 1);
   poly_make(play_half[0], PLAY_V[0]), poly_make(play_half[1], PLAY_V[1]);
-  static uint8_t cv[PL_IC * PL_IC];
-  for (int i = 0; i <= 10; i++) memset(cv, 0, sizeof(cv)), cv_playpause(cv, i / 10.0f), cv_mask(pl_m_pp[i], cv);
-  for (int d = 0; d < 2; d++)
-    for (int f = 0; f <= 30; f++) memset(cv, 0, sizeof(cv)), cv_skip(cv, f < 30 ? f / 60.0f : 9, d == 0), cv_mask(pl_m_skip[d][f], cv);
+  // Scratch is needed only while rasterizing the play and skip masks.
+  constexpr size_t pixels=PL_IC * PL_IC;
+  if (auto *cv=static_cast<uint8_t *>(ps_malloc(pixels))) {
+    for (int i = 0; i <= 10; i++) memset(cv,0,pixels), cv_playpause(cv,i/10.0f), cv_mask(pl_m_pp[i],cv);
+    for (int d=0; d<2; d++)
+      for (int f=0; f<=30; f++) memset(cv,0,pixels), cv_skip(cv,f<30 ? f/60.0f : 9,d==0), cv_mask(pl_m_skip[d][f],cv);
+    free(cv);
+  } else Mica::storageError=true;
   for (int i = 0; i < mu_n; i++) {
     pl_len[i] = fmaxf(0.1f, mu_tracks[i].samples / (float)mu_rate);
     pl_tw[i] = halo_text_width(t_title, mu_tracks[i].title), pl_aw[i] = halo_text_width(t24, mu_tracks[i].artist);

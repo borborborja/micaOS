@@ -109,7 +109,8 @@ static HaloList se_list;
 static Press se_press[SE_N];
 static int se_armed = -1;
 static float se_mid_icon;
-static HaloItem se_head, se_bg[SE_N], se_disc[SE_N], se_icon[SE_N], se_title[SE_N], se_sub[SE_N];
+static HaloItem se_head;
+static CardArt<SE_N> *settingsArt;
 static Preferences se_prefs;
 static bool se_prefs_ready;
 static int se_saved = -1, se_seen = -1;  // the brightness in flash; the last one seen and when it changed
@@ -189,26 +190,26 @@ static void settings_layout(const HaloView &v) {
     const bool vis = halo_list_item_visible(se_list, k + 1);
     const float s = f.s, hh = M_ITEM_H * s, w = M_ITEM_W * s, x0 = CX - w / 2, y0 = f.top;
     const float p = halo_clamp01(se_press[k].s.x), ac = vis ? f.a_c : 0, ix = x0 + 56 * s, iy = y0 + hh / 2;
-    HaloItem &bg = se_bg[k];  // pressed — the corners squeeze (26 dp -> 18 dp)
+    HaloItem &bg = settingsArt->bg[k];  // pressed — the corners squeeze (26 dp -> 18 dp)
     bg.kind = HI_RRECT, bg.x = CX, bg.y = y0 + hh / 2, bg.w = M_ITEM_W, bg.h = M_ITEM_H, bg.scale = s;
     bg.r = 52 + (36 - 52) * p, bg.color = CARD_HI, bg.alpha = vis ? f.a_bg : 0, bg.on_black = true;
-    HaloItem &dc = se_disc[k];
+    HaloItem &dc = settingsArt->disc[k];
     dc.kind = HI_CIRCLE, dc.x = ix, dc.y = iy, dc.r = 32, dc.scale = s, dc.color = d.color, dc.alpha = ac;
     dc.on_black = true;
-    text_mid(se_icon[k], ic24, d.icon, se_mid_icon, ix, iy, s, 0x1B1B1F, ac, &dc);
-    text_base(se_title[k], t24, tr(d.title), x0 + 104 * s, y0 + 46 * s, s, TEXT, ac, &bg);
+    text_mid(settingsArt->icon[k], ic24, d.icon, se_mid_icon, ix, iy, s, 0x1B1B1F, ac, &dc);
+    text_base(settingsArt->title[k], t24, tr(d.title), x0 + 104 * s, y0 + 46 * s, s, TEXT, ac, &bg);
     const char *sub = d.screen == &LANGUAGE_SCREEN ? watch_language_name() : tr(d.sub);
-    text_base(se_sub[k], t20, sub, x0 + 104 * s, y0 + 80 * s, s, DIM, ac, &bg);
-    halo_view_commit(bg, v), halo_view_commit(dc, v), halo_view_commit(se_icon[k], v);
-    halo_view_commit(se_title[k], v), halo_view_commit(se_sub[k], v);
+    text_base(settingsArt->sub[k], t20, sub, x0 + 104 * s, y0 + 80 * s, s, DIM, ac, &bg);
+    halo_view_commit(bg, v), halo_view_commit(dc, v), halo_view_commit(settingsArt->icon[k], v);
+    halo_view_commit(settingsArt->title[k], v), halo_view_commit(settingsArt->sub[k], v);
   }
 }
 
 static void settings_draw() {
   halo_item_draw(se_head);
   for (int k = 0; k < SE_N; k++) {
-    halo_item_draw(se_bg[k]), halo_item_draw(se_disc[k]), halo_item_draw(se_icon[k]);
-    halo_item_draw(se_title[k]), halo_item_draw(se_sub[k]);
+    halo_item_draw(settingsArt->bg[k]), halo_item_draw(settingsArt->disc[k]), halo_item_draw(settingsArt->icon[k]);
+    halo_item_draw(settingsArt->title[k]), halo_item_draw(settingsArt->sub[k]);
   }
 }
 
