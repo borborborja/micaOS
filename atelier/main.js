@@ -55,7 +55,7 @@ function makeWorkshop(host,service) {
   function setBusy(value) {
     busy=value;
     $("sync").disabled=value||!online||!$("homeEditor").hidden;
-    for(const k of ["pets","apps","menu"]) {
+    for(const k of ["pets","apps","designs","menu"]) {
       $(k).inert=value;
       $(k+"Tab").disabled=value;
     }
@@ -69,18 +69,20 @@ function makeWorkshop(host,service) {
     }
   }
   function changeTab(which) {
-    if(removed || busy || !["pets","apps","menu"].includes(which))return;
+    if(removed || busy || !["pets","apps","designs","menu"].includes(which))return;
     if(tab!==which){report("");closeHome()}
     if(matching && which!=="pets")dismissCoat();
     tab=which;
-    for(const k of ["pets","apps","menu"]) {
+    for(const k of ["pets","apps","designs","menu"]) {
       $(k).hidden=k!==tab;
       $(k+"Tab").setAttribute("aria-pressed",k===tab);
     }
+    if(tab==="designs")openDesign();else clearTimeout(designTick);
     animate();
   }
   /*wire*/
   /*apps*/
+  /*design*/
   /*casa*/
   /*pixels*/
   /*import*/
@@ -93,9 +95,9 @@ function makeWorkshop(host,service) {
     $("connection").textContent=device ?
       (device.demo?(service.live?"Web · ":"Mostra · "):"")+(device.ready?format(device.free)+" per a apps i notes":"Espai no disponible") :
       online?"Mica · "+(busy?"Consultant…":"Sense dades"):"Connecta la Mica per enviar-hi canvis";
-    renderApps();renderMenu();renderPetStatus();
+    renderApps();renderMenu();renderPetStatus();renderDesigns();
   }
-  for(const name of ["pets","apps","menu"])$(name+"Tab").onclick=()=>changeTab(name);
+  for(const name of ["pets","apps","designs","menu"])$(name+"Tab").onclick=()=>changeTab(name);
   $("cancel").onclick=()=>{if(current){current.cancel=true;report("Cancel·lant…")}};
   $("sync").onclick=()=>transact("?");
   function connect(flag) {
@@ -111,25 +113,29 @@ function makeWorkshop(host,service) {
   const builtinApps=/*CATALOG*/;
   programs=builtinApps.map(raw=>parseApp(enc.encode(raw)));
   if(service.casaFirst)programs.sort((a,b)=>Number(b.id==="casa")-Number(a.id==="casa"));
-  setupApps();setupCasa();setupCreator();setupCoat();
+  setupApps();setupDesigns();setupCasa();setupCreator();setupCoat();
+  if(designGuest)document.addEventListener("visibilitychange",previewTick);
   changeTab(service.tab||"apps");
   repaint();
   if(online)transact("?");
   return {
     receive(line) {
-      if(!removed && current && typeof line==="string" && line.startsWith("@"+current.id) && line.length<=143 && current.inbox.length<14)
+      if(!removed && current && typeof line==="string" && line.startsWith("@"+current.id) && line.length<=143 && current.inbox.length<16)
         current.inbox.push(line);
     },
     connect,changeTab,
     visible(flag) {
       active=!!flag;if(!active)closeHome();
+      if(tab==="designs")previewTick();
       if(active && !removed){animate();if(online && !busy)transact("?")}
     },
     close() {
       if(removed)return;
       closeHome();removed=true;active=false;
+      layerEditor?.reset();
+      if(designGuest)document.removeEventListener("visibilitychange",previewTick);
       if(current)current.cancel=true;
-      clearTimeout(hideTimer);stopAnimation();releasePhoto();
+      clearTimeout(hideTimer);clearTimeout(designTick);clearTimeout(sourceTimer);stopAnimation();releasePhoto();
       root.replaceChildren();
     },
     get busy(){return busy}

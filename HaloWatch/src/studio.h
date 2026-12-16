@@ -1,23 +1,26 @@
 #pragma once
-#include "mini.h"
+#include "scene.h"
 #include "pet.h"
 #include "casa.h"
 
 namespace Studio {
 enum class Link : uint8_t { Phone, Panel, Demo, Usb };
-constexpr unsigned petSlot=Mini::slots, menuSlot=petSlot+1;
+constexpr unsigned petSlot=Mini::slots, menuSlot=petSlot+1,firstFace=menuSlot+1,
+                   storageSlots=firstFace+Scene::faces;
+inline bool isFace(unsigned slot){return slot>=firstFace && slot<storageSlots;}
 constexpr size_t replySize=144,chunkSize=158;
 struct Catalog {
-  Mini::Info apps[Mini::slots];
+  Mini::Info apps[Mini::slots],faces[Scene::faces];
   Pet::Info pet;
   uint16_t hidden=0,damaged=0;
   bool available=false;
 };
-enum class Kind : uint8_t { Install, Upgrade, Remove, Adopt, Restore, Home, Profile };
+enum class Kind : uint8_t { Install, Upgrade, Remove, Adopt, Restore, Home, Profile, Select };
 enum ProfilePart : uint8_t { Preferences=1, Network=2, Assistant=4 };
 struct Ticket {
   Kind kind{};
   uint8_t slot=0;
+  bool face=false,graphic=false,seconds=false;
   uint16_t bytes=0,revision=0;
   uint32_t token=0,stamp=0,crc=0;
   char host[81]{};
@@ -59,6 +62,14 @@ bool openHome(unsigned slot,Casa::View &out);
 bool readHome(Casa::Profile &out);
 bool pinHome(bool pinned);
 bool show(Screen &out,int button=-1);
+// Active graphic apps are owned by the UI task until close(). Faces are
+// copied on a revision change, so deletion cannot invalidate a DMA snapshot.
+const Scene::Program *graphic(Scene::Session &session);
+bool action(Scene::Session &session,const Scene::Data &data,int x,int y,Scene::Route &out);
+bool faceInfo(unsigned dial,Mini::Info &info);
+bool copyFace(unsigned dial,const Mini::Info &info,uint8_t *out);
+unsigned nextFace(unsigned dial,int direction);
+int findApp(const char *id);
 void close();
 bool pose(Pet::Pose &out,Mica::Mood mood,Mica::Tone tone,uint32_t ms,int direction,bool preview=false);
 #ifndef ARDUINO_ARCH_ESP32

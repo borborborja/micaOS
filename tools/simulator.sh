@@ -39,7 +39,7 @@ import base64
 
 src = Path("simulator")
 page = (src / "index.html").read_text()
-js = workshop()+"\n"+"\n".join((src / f).read_text() for f in ("runtime.js","workshop.js","panel.js","pocket.js","app.js"))
+js = workshop(visual=True)+"\n"+"\n".join((src / f).read_text() for f in ("runtime.js","workshop.js","panel.js","pocket.js","app.js"))
 js=js.replace("CHIME_DATA",base64.b64encode((src/"chime.ogg").read_bytes()).decode())
 assert "</script" not in js.lower()
 # Use the shipped portal document, intercept only its transport and disable

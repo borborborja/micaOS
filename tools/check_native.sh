@@ -46,6 +46,15 @@ build/mini
 ffmpeg -v error -y -f lavfi -i 'testsrc2=s=640x480:r=1' -frames:v 1 -c:v mjpeg -q:v 3 -pix_fmt yuvj420p -f image2 build/camera-test.jpeg
 "${check[@]}" -Itests/host tests/camera.cpp -pthread -o build/camera-test
 build/camera-test build/camera-test.jpeg
+node sdk/schema.cjs --check
+node sdk/mica.cjs build build/designs designs/faces/*.micaface designs/apps/*.micaapp
+node tests/design.cjs
+"${check[@]}" tests/design.cpp -o build/test-design
+build/test-design
+"${cxx[@]}" -fsanitize=undefined -fno-sanitize-recover=all -Wno-unknown-pragmas -Itests/host -Ilibraries/Halo/src -IHaloWatch \
+  tests/host/render_design.cpp libraries/Halo/src/halo_{draw,ui,list,nav,roll}.cpp \
+  HaloWatch/src/halo_assets.cpp HaloWatch/src/studio.cpp -o build/render-design
+build/render-design
 "${check[@]}" -Itests/host tests/studio.cpp HaloWatch/src/studio.cpp -o build/studio
 build/studio
 "${check[@]}" "${mbed[@]}" tests/access.cpp -lmbedcrypto -o build/access

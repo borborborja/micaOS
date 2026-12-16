@@ -2,6 +2,7 @@
   <div class="seg" role="group" aria-label="Taller de la Mica">
     <button id="petsTab" type="button" aria-pressed="false">Mascotes</button>
     <button id="appsTab" type="button" aria-pressed="true">Apps</button>
+    <button id="designsTab" type="button" aria-pressed="false">Crea</button>
     <button id="menuTab" type="button" aria-pressed="false">Menú</button>
   </div>
   <div class="connection"><i id="dot"></i><span id="connection"></span><button class="link" id="sync" type="button">Actualitza</button></div>
@@ -60,7 +61,57 @@
     </details>
     </div>
   </section>
+  <section id="designs" hidden>
+    <div class="heading"><h2>Esferes i apps</h2><button id="designImport" type="button" class="link">Importa</button></div>
+    <input id="designFile" type="file" aria-label="Tria un fitxer .micaface o .micaapp" hidden>
+    <div id="designSamples" role="group" aria-label="Plantilles"></div>
+    <div id="designRestore" class="flex" hidden><span>Has canviat de projecte.</span><button type="button" class="link" id="designUndo">Recupera l’anterior</button></div>
+    <div class="drawing card">
+      <div id="designDisplay">
+        <canvas id="designPreview" tabindex="0" role="application" aria-label="Prova tàctil del disseny" width="466" height="466"></canvas>
+        <div class="flex"><select id="designPage" aria-label="Pantalla del disseny"></select><button class="link" id="designReset" type="button">Reinicia</button></div>
+        <p id="designHit" class="tip" role="status"></p>
+        <details id="designInputs">
+          <summary>Dades de prova</summary>
+          <div class="pair"><label>Hora<input id="designHour" type="time" value="10:08"></label>
+          <label>Bateria<input id="designPower" type="number" step="1" min="-1" max="100" value="73"></label></div>
+          <label class="switch">Estalvi de bateria<input id="designSaver" type="checkbox"></label>
+          <label class="switch">Previsió del temps<input id="designWeather" type="checkbox" checked></label>
+          <p class="tip">El valor −1 simula un rellotge sense bateria. Aquestes dades només afecten la prova.</p>
+        </details>
+      </div>
+      <div class="designFields">
+        <div class="flex"><b id="designKind">MICA2</b><span id="designBytes" class="code"></span></div>
+        <label>Títol<input id="designTitle" type="text" maxlength="22" spellcheck="false" autocomplete="off"></label>
+        <div class="pair"><label>Identificador<input id="designId" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+          <label>Versió<input id="designVersion" type="number" min="1" max="65535"></label></div>
+        <div id="designPalette"></div>
+      </div>
+    </div>
+    <p id="designIssue" class="tip" role="status"></p>
+    <details class="designCode" id="designAdvanced">
+      <summary>Codi del disseny · JSON</summary>
+      <textarea id="designSource" rows="14" maxlength="65536" aria-label="Codi MICA2" wrap="off" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <p class="tip">La pantalla fa 466 × 466 píxels. El centre és (233, 233). Edita les capes a <code>layers</code> i les accions a <code>taps</code>. Per provar canvis sense substituir l’original, dona-li un altre identificador.</p>
+    </details>
+    <div class="designActions">
+      <button id="designSave" type="button" class="ghost">Desa el fitxer</button>
+      <button id="designInstall" type="button" class="primary">Instal·la</button>
+    </div>
+    <p id="designStatus" class="tip"></p>
+    <div class="heading"><h3>Esferes instal·lades</h3><span class="code" id="faceCapacity"></span></div>
+    <div id="faceShelf"></div>
+    <p class="tip">Les quatre esferes de fàbrica sempre estan disponibles. Per obrir o retirar una aplicació, entra a Apps. El rellotge conserva la versió compilada. Desa el fitxer per continuar editant el disseny.</p>
+  </section>
   <section id="menu" hidden>
+    <div id="physicalKeys" class="card" hidden>
+      <h3>Botó BOOT</h3>
+      <label>Dos clics<select id="key-shortcut"></select></label>
+      <label>Tres clics<select id="key-triple"></select></label>
+      <label>Pulsació llarga · 0,95 s<select id="key-hold"></select></label>
+      <button class="primary wide" id="keySave" type="button">Desa les dreceres</button>
+      <p class="tip">Amb «Ordre de veu», torna a clicar per enviar o deixa anar el botó si l’has mantingut premut. El micròfon requereix una connexió amb l’assistent.</p>
+    </div>
     <h2>El teu menú</h2>
     <p>Tria quines dreceres veuràs en lliscar amunt des de l’esfera.</p>
     <div id="switches" class="card"></div>

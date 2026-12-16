@@ -27,12 +27,13 @@ El Taller de [Mica Web](mica-web.md) comparteix l’editor i els paquets amb Poc
 
 ## Apps i mascotes
 
-Obre **Mica → Apps i mascotes** a la portada. El [taller](taller.md) té tres apartats.
+Obre **Mica → Apps i mascotes** a la portada. El [taller](taller.md) té quatre apartats.
 
+- **Crea** permet importar, editar, exportar i enviar [esferes i apps MICA2](mica2.md). Per arrossegar les capes i provar un disseny sobre el motor virtual, utilitza Mica Web o la demo.
 - **Mascotes** permet crear-ne una amb una descripció o una foto, editar-la, dibuixar a mà, importar un full d’animacions i exportar els píxels. Pots desar fins a vuit dissenys a Pocket. **Mostra-la a la portada de Pocket** funciona sense rellotge. Per adoptar-la també a l’esfera, connecta el Bluetooth, prem **Envia al rellotge** i confirma-ho al canell.
 - **Apps** instal·la i retira miniaplicacions connectant amb la Mica. **Memòria i espai** mostra el que queda lliure. Tens els fitxers del catàleg a la carpeta `apps` del paquet.
-- **Casa** és al catàleg d’Apps. Després d’instal·lar-la, prem **Configura** i tria les entitats de Home Assistant. Pots afegir un giny i escollir vídeo o captures per càmera. Les imatges passen del servidor al rellotge per Wi-Fi. [Configura Casa](casa.md).
-- **Menú** permet amagar o recuperar dreceres del sistema. Les funcions integrades continuen al firmware.
+  - **Casa** és al catàleg d’Apps. Després d’instal·lar-la, prem **Configura** i tria les entitats de Home Assistant. Pots afegir un giny i escollir vídeo o captures per càmera. Les imatges passen del servidor al rellotge per Wi-Fi. [Configura Casa](casa.md).
+- **Menú** permet amagar o recuperar dreceres del sistema i [assignar les tres accions del botó BOOT](boto.md). Les funcions integrades continuen al firmware.
 
 Amb **Crea-la en local** n’hi ha prou per començar. **Amb IA** només apareix si tens configurat un motor. Et demanarà permís per enviar-li la descripció. El resultat utilitza els mateixos píxels a Pocket i al canell.
 

@@ -1,6 +1,6 @@
 // The watch and USB installer share these settings. Only the SSID and its
 // key live outside the simulated radio, so the watch cannot change Mac Wi-Fi.
-const prefsKeys=["pixel","color","face","lang","zone","idle","dark","shortcut","volume","alarm","daily","aod","economy","dnd","weather","lat","lon","brightness","speech"];
+const prefsKeys=["pixel","color","face","lang","zone","idle","dark","shortcut","volume","alarm","daily","aod","economy","dnd","weather","lat","lon","brightness","speech","triple","hold"];
 const zones=["Europe/Madrid","UTC","Europe/London","America/New_York","America/Los_Angeles","Asia/Tokyo","Australia/Sydney","America/Chicago"].map(timeZone=>
   new Intl.DateTimeFormat("en-GB",{timeZone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}));
 const localTime=zone=>{
@@ -12,7 +12,8 @@ let wifi={ssid:"",password:""},collection={items:{},selected:""},prefsDirty=fals
 function settings(guest=g){
   const ptr=guest.getSettings();
   const data=new Int32Array(guest.memory.buffer,ptr,prefsKeys.length);
-  return {...Object.fromEntries(prefsKeys.map((k,i)=>[k,data[i]])),name:cText(guest,guest.nickname(),25),city:cText(guest,guest.cityName(),33)};
+  return {...Object.fromEntries(prefsKeys.map((k,i)=>[k,data[i]])),
+    ...Object.fromEntries(MicaButtons.ids.map((k,i)=>[k,cText(guest,guest.keyApp(i),13)])),name:cText(guest,guest.nickname(),25),city:cText(guest,guest.cityName(),33)};
 }
 function putSettings(guest,o){
   const ptr=guest.getSettings();
@@ -22,6 +23,8 @@ function putSettings(guest,o){
      o.alarm<0||o.alarm>=1440||Math.abs(o.lat)>900000||Math.abs(o.lon)>1800000 ||
      ["daily","aod","economy","dnd","weather"].some(k=>o[k]>1))
     throw Error("Revisa el nom i els valors del rellotge.");
+  MicaButtons.checked(o);
+  MicaButtons.ids.forEach((key,i)=>putText(guest,guest.keyApp(i),13,o[key]));
   putText(guest,guest.nickname(),25,o.name);putText(guest,guest.cityName(),33,o.city);
   const fields=new Int32Array(guest.memory.buffer,ptr,prefsKeys.length);
   prefsKeys.forEach((key,i)=>fields[i]=o[key]);
@@ -55,6 +58,8 @@ function loadSettings(){
     else if(c.tagName==="SELECT")c.selectedIndex=o[key];
     else c.value=key==="lat"||key==="lon"?o[key]/10000:o[key];
   }
+  const catalog=MicaButtons.catalog(g,(p,n)=>cText(g,p,n));
+  MicaButtons.show($,o,catalog.apps,catalog.faces);
   $("ptt").checked=!!(o.speech&2);$("name").value=o.name;$("city").value=o.city;
   $("ssid").value=wifi.ssid;$("wifiKey").value=wifi.password;
   $("openNetwork").checked=!!wifi.ssid&&!wifi.password;
@@ -74,6 +79,7 @@ function applyPreferences(){
       o[key]=Math.round(Number(c.value)*10000);
     }else o[key]=+c.value;
   }
+  MicaButtons.read($,o);
   o.name=trimName($("name").value);o.city=trimName($("city").value);
   o.color=chosenColor;o.speech=(o.speech&1)|($("ptt").checked?2:0);
   const network=checkWifi($("ssid").value,$("wifiKey").value,$("openNetwork").checked);
@@ -133,7 +139,7 @@ function openStudio(sub,physical=false){
   if(physical){
     const dev=radio;
     studio=makeWorkshop($("studio"),{
-      tab:sub||"apps",online:true,library:petLibrary,...bleService(dev),
+      tab:sub||"apps",preview:g,online:true,library:petLibrary,keys:true,...bleService(dev),
       busy(){queueMicrotask(micUI)},
       approval(){notify("Comprova el codi i confirma al rellotge físic.",false,10000)},
       changed(){notify("Canvi verificat al rellotge físic.")}
@@ -141,7 +147,7 @@ function openStudio(sub,physical=false){
     return;
   }
   studio=makeWorkshop($("studio"),{
-    tab:sub||"apps",online:true,live:true,library:petLibrary,
+    tab:sub||"apps",preview:g,online:true,live:true,library:petLibrary,
     send:source.send,read:source.read,wait:50,
     open(slot){go(11+slot);bringWatch()},
     configureHome(){showTab("home")},
@@ -150,7 +156,7 @@ function openStudio(sub,physical=false){
     changedPet(){if(!prefsDirty)loadSettings()},
     changed(op){
       if(op==="-"&&g.webHome()<0&&previousHost){clearEditor();tickets.clear()}
-      if(op==="P"||op==="-")go(20);
+      if(["P","F","S","-"].includes(op))go(20);
       else if(op==="A"||op==="M")go(21);
       touchProfile();updateOverview();
     }
@@ -160,7 +166,7 @@ const canvas=$("screen"),ctx=canvas.getContext("2d",{alpha:false});
 let frame,buffer,prev=0,display=0,clockAt=0,viewKey="",readyWatch=false,seenSettings="",seenRevision=0;
 function view(state){
   const voice=g.voiceState(),page=g.shopPage(),tile=g.webHomePage();
-  const key=[state&0x6fff_ff03,voice,page,tile,!!g.shopFrame(),g.webHomeTask(),!!call,!!media,!!bridgeState.running,tab].join();
+  const key=[g.dial(),g.inventoryRevision(),state&0x6fff_ff03,voice,page,tile,!!g.shopFrame(),g.webHomeTask(),!!call,!!media,!!bridgeState.running,tab].join();
   if(key===viewKey)return;viewKey=key;
   let title="Rellotge",tip="Llisca des de la vora esquerra per tornar enrere.";
   if(state&(1<<19)){title="Apagat";tip="Prem Reinicia per tornar a engegar la Mica."}
@@ -186,7 +192,9 @@ function view(state){
   }else if(state&2048){title="Gravadora";tip="Les notes de la gravadora requereixen el dispositiu. Per parlar al Mac, obre Veu."}
   else if(g.portalStage()){title="Punt d’accés";tip="El punt d’accés requereix la placa. Pots personalitzar la Mica des d’Ajustos."}
   else if(state&256){
-    title=["Esfera · Mica","Esfera · Halo","Esfera · Agulles","Esfera · Matriu"][state&3];
+    const face=g.dial();
+    title=face<4?["Esfera · Mica","Esfera · Halo","Esfera · Agulles","Esfera · Matriu"][face]:
+      "Esfera · "+(MicaButtons.catalog(g,source.string).faces[face-4]||"Mica");
     tip=homeConfigured()&&currentHome()?.pin?"Llisca a l’esquerra per obrir Casa o des de baix per veure les apps.":
       "Llisca pels costats per canviar d’esfera o des de baix per obrir les apps.";
   }else if(state&512){title="Aplicacions";tip="Desplaça el menú amunt o avall i toca una aplicació."}

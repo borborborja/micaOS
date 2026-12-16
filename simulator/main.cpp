@@ -172,6 +172,7 @@ void poll(){
 }
 
 #include "portal.h"
+#include "preview.h"
 
 API(init) void init(uint32_t epoch,int camera) {
   hostTime=epoch;
@@ -228,12 +229,25 @@ API(shopValue) const char *shopValue(){
   return v.at?v.text:s.view.tiles[s.page].label;
 }
 API(shopFrame) unsigned shopFrame(){return House::live?House::live->picture.stamp:0;}
+API(sceneReads) unsigned sceneReads(unsigned app){
+  if(app)return Workshop::surface?Workshop::surface->evaluations:0;
+  return Design::dial?Design::dial->surface.evaluations:0;
+}
+API(scenePage) int scenePage(){return Workshop::program?Workshop::session.state.page:-1;}
+API(sceneVar) int sceneVar(unsigned i){return Workshop::program && i<Workshop::program->vars?Workshop::session.state.reg[i]:-1;}
 API(shopName) char *shopName(){return ui.name;}
 API(pointer) void pointer(int x,int y,int down) {
   Demo::finger=down;
   Demo::px=constrain(x,0,465);Demo::py=constrain(y,0,465);
   if (down && (pw_mode==PW_DARK || pw_mode==PW_AOD)) {pw_cmd_wake=true;hu_swallow_touch();}
 }
+API(cancelButtons) void cancelButtons(){
+  hostBootHeld=hostBoot=false;
+  cancel_keys();
+  if(pressBoot)claw_stop();
+}
+API(inventoryRevision) unsigned inventoryRevision(){return Studio::revision();}
+API(dial) unsigned dial(){return Mica::options().face;}
 API(key) void key(int id,int down) {
   if (!id) {hostBootHeld=down;hostBoot=down;}
   else if (down) hostSide=down==1?HALO_PWR_CLICK:HALO_PWR_LONG;
@@ -296,7 +310,7 @@ API(action) void action(int page) {
   if(dp_locked)return;
   #endif
   if(page==20 || page==21){
-    shortcutTarget=-1;
+    cancel_keys();
     halo_nav_to_face(page==20);
     if(!halo_nav_at_home() && !halo_nav_on_face())halo_nav_back();
     Demo::nextPage=page;
@@ -368,7 +382,7 @@ API(voiceState) uint32_t voiceState() {
     (assistant_mobile()<<5)|(Mica::answer.ready()<<6)|(Phone::sample.mode==Phone::Connected?128u:0);
 }
 API(state) uint32_t state() {
-  return ui.face|(ui.pixel<<2)|(ui.color<<3)|(uint32_t(watch_language())<<6)|(halo_nav_on_face()<<8)|
+  return (ui.face&3)|(ui.pixel<<2)|(ui.color<<3)|(uint32_t(watch_language())<<6)|(halo_nav_on_face()<<8)|
     (halo_nav_at_home()<<9)|(assistantShown<<10)|(recShown<<11)|(dp_locked<<12)|
     (pw_mode<<13)|(Phone::sample.streaming<<16)|(Phone::sample.speaking<<17)|
     ((recstate==RecordingState::Recording)<<18)|(Mica::closing.load()<<19)|

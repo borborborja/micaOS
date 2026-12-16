@@ -14,7 +14,7 @@ Amb l’HTML autònom només necessites una **Waveshare ESP32-S3 Touch AMOLED 1.
 | `Pont/Inicia-el-pont.command` | Engega l’assistent en un Mac. A Linux fes servir `bash Pont/Inicia-el-pont.command`. |
 | `Pont/Inicia-el-pont.cmd` | Engega el pont a Windows amb Python. |
 | `Pocket/` | Aplicacions d’Android i macOS. Els projectes d’iOS i watchOS són a `companion/apple` del codi font. |
-| `micaOS-0.9.0-rc6.mica` | Actualitza per Wi-Fi un rellotge que ja tingui micaOS i la mateixa clau pública. |
+| `micaOS-0.9.0-rc7.mica` | Actualitza per Wi-Fi un rellotge que ja tingui micaOS i la mateixa clau pública. |
 | `USB/` | Eines de terminal, imatges per segments i manifest de verificació. |
 
 Els ponts d’IA i les aplicacions són opcionals. No cal configurar cap compte per tenir hora, personatge, gravadora, alarma, temporitzador o joc.
@@ -46,7 +46,9 @@ Si tens Python i OpenSSL, obre un terminal a la carpeta descomprimida i executa 
 - **Bluetooth.** Obre **Bluetooth → Connecta**. Vincula [Mica Pocket](pocket.md) i copia el PIN al diàleg del sistema. El rellotge rep l’hora en connectar-se.
 - **Sense xarxa.** Toca **Data i hora** a la benvinguda o obre **Rellotges** i llisca fins a l’editor. Selecciona l’hora, els minuts, el dia, el mes, l’any o el fus. Prem `+` o `−` i després **Desa**. L’hora de Barcelona correspon a Madrid. Si la placa es queda sense alimentació, revisa l’hora en tornar a engegar.
 
-A **Ajustos → Personalitza**, llisca per canviar d’opció. Toca els costats del control per ajustar esfera, color, volum, espera, sempre activa, apagada, silenci, estalvi, drecera de BOOT i personatge. **Pantalla** permet ajustar la brillantor. A **Idioma** pots escollir català, anglès, castellà o italià.
+A **Ajustos → Personalitza**, llisca per canviar d’opció. Toca els costats del control per ajustar esfera, color, volum, espera, sempre activa, apagada, silenci, estalvi, dreceres de BOOT i personatge. **Pantalla** permet ajustar la brillantor. A **Idioma** pots escollir català, anglès, castellà o italià.
+
+Per exemple, a **Ajustos → Botó BOOT** pots triar l’app **El pot** amb dos clics, **Esfera següent** amb tres i **Ordre de veu** amb una pulsació llarga. També ho pots configurar a Mica Web, a Pocket, al panell Wi-Fi i a l’instal·lador USB. [Consulta les dreceres i els modes de veu](boto.md).
 
 ### Com funciona el panell web del rellotge
 
@@ -75,21 +77,27 @@ El tauler **Mica Pont** que s’obre a l’ordinador configura la veu, el model,
 
 | Gest | Resultat |
 |---|---|
-| Lliscar lateralment a l’esfera | Canvia entre Mica, Halo, analògica i matriu. Amb el giny de Casa activat, llisca cap a l’esquerra per obrir-lo i cap a la dreta per canviar d’esfera. |
+| Lliscar lateralment a l’esfera | Canvia entre Mica, Halo, analògica, matriu i les esferes instal·lades. Amb el giny de Casa activat, llisca cap a l’esquerra per obrir-lo i cap a la dreta per canviar d’esfera. |
 | Tocar o acaronar la Mica | Reacció del personatge. El comportament també té en compte l’hora, el moviment i la bateria. |
-| Tocar la data | Obre **Avui**. Si falta l’hora pots entrar a la configuració. |
+| Tocar la data a Mica | Obre **Avui**. Si falta l’hora pots entrar a la configuració. |
+| Tocar una esfera d’autor | Cada disseny defineix les zones tàctils. Al Taller obre la plantilla i prova els tocs abans d’instal·lar-la. |
 | Tocar el botó amb el micròfon i el nom de la Mica | Obre l’assistent. [Modes de veu i OpenClaw](openclaw.md). |
 | Lliscar amunt des de l’esfera | Obre **Apps**. Desplaça la llista i toca una aplicació. |
 | Arrossegar des de la vora esquerra cap a la dreta | Torna enrere. |
 | Lliscar des de la vora inferior cap amunt | Torna a l’esfera. |
 | BOOT una vegada | Apaga la pantalla. En una conversa, el botó té una funció específica d’àudio. |
-| BOOT dues vegades | Obre la drecera assignada. Pots escollir assistent, gravadora, avui o rellotges. |
-| Mantenir BOOT uns tres segons fora de la conversa | Activa o desactiva **No molestis**. |
+| BOOT dues vegades | Drecera configurable. Inicialment obre l’assistent. Espera 360 ms per distingir el tercer clic. |
+| BOOT tres vegades | Drecera configurable. Inicialment obre el menú d’apps. |
+| BOOT durant 0,95 s | Drecera configurable. Inicialment activa o desactiva **No molestis**. Si assignes **Ordre de veu**, espera l’indicador, parla i deixa’l anar per enviar. |
 | PWR una vegada des de l’esfera | Bloqueja el tàctil. Mantén-lo premut per desbloquejar. Si hi ha PIN, introdueix-lo. |
 | PWR dues vegades des de l’esfera | Obre la gravadora. Una altra pulsació inicia la nota. |
 | Tocar, prémer BOOT o aixecar la placa en repòs | Desperta la pantalla. Amb el PIN activat cal desbloquejar-la. |
 
 ### Personalitza les apps i l’esfera
+
+Obre **Taller → Crea**. Pots instal·lar quatre esferes pròpies a més de les quatre integrades. Les apps gràfiques comparteixen les vuit places de les miniaplicacions. Per fer el primer disseny, [tria una plantilla](../build/Prova-micaOS.html#crea), canvia el nom, mou les capes i desa la font. [Guia dels formats .micaface i .micaapp](mica2.md).
+
+![Les quatre esferes MICA2 d’exemple](previews/esferes-mica2.png)
 
 Al [taller](taller.md), prem **Mascotes → Col·lecció → Troc → Tria** per començar amb un exemple. Prem **Envia al rellotge**, compara el codi i toca **Adopta** a la pantalla de la Mica. En triar l’estil arrodonit veuràs el personatge original. Torna a **Píxel** a l’esfera **Mica** per veure la mascota adoptada.
 

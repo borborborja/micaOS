@@ -36,6 +36,9 @@ pcm=b"\x21\x01"*960
 observed=[]
 turns=[]
 requests=[]
+# The browser tests can hold a synthetic reply until the operator explicitly
+# finishes speaking. Otherwise the fixture responds to the first audio frame.
+voice_gate=None
 
 async def provider(ws):
     async def emit(kind,**extra):
@@ -63,6 +66,8 @@ async def provider(ws):
                 if block==b"\x00\x06"*960:
                     await ws.close(code=1011,reason="temporary lab outage")
                     return
+                if voice_gate is not None:
+                    await asyncio.wait_for(voice_gate.wait(),15)
                 await emit("input_audio_buffer.speech_started",item_id="item-1",audio_start_ms=0)
                 await emit("input_audio_buffer.speech_stopped",item_id="item-1",audio_end_ms=40)
                 await emit("input_audio_buffer.committed",item_id="item-1")
@@ -140,6 +145,7 @@ async def native_turns(directory,options,client,binary):
 
 async def browser_turns(cli,url,token):
     """Test the actual browser and launcher against this isolated Gateway only."""
+    global voice_gate
     script=Path(__file__).resolve().parents[1]/"installer/fixtures/voice.mjs"
     compiler=await asyncio.create_subprocess_exec("c++","-std=c++17","-Wall","-Wextra","-Werror","-O2",
         "-Itests/ble","-Itests/host","-IHaloWatch/src","tests/ble/watch_peer.cpp","HaloWatch/src/studio.cpp",
@@ -151,7 +157,15 @@ async def browser_turns(cli,url,token):
     try:
         job.stdin.write(json.dumps(data).encode()+b"\n")
         while line:=await asyncio.wait_for(job.stdout.readline(),90):
-            if line.strip()==b"PAIR-LAB":
+            if line.strip()==b"ARM-BOOT":
+                assert voice_gate is None
+                voice_gate=asyncio.Event()
+                job.stdin.write(b"ok\n")
+            elif line.strip()==b"SEND-BOOT":
+                assert voice_gate is not None
+                voice_gate.set()
+                voice_gate=None
+            elif line.strip()==b"PAIR-LAB":
                 assert url.startswith("ws://127.0.0.1:")
                 approval=await cli("devices","approve","--latest","--url",url)
                 await approval.communicate()
@@ -159,7 +173,7 @@ async def browser_turns(cli,url,token):
                 job.stdin.write(b"ok\n")
             else:print(line.decode(errors="replace").strip(),flush=True)
         assert not await job.wait(),"The browser did not complete the OpenClaw checks."
-        assert len(turns)-count==4 and all(any(chunk) for chunk in turns[count:])
+        assert voice_gate is None and len(turns)-count==7 and all(any(chunk) for chunk in turns[count:])
     finally:
         if job.returncode is None:
             job.terminate()

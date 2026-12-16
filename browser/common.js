@@ -106,13 +106,15 @@ function clip(value,max){
   return text.decode(out.subarray(0,written));
 }
 function record(guest,slot,body=true){
-  if(slot<0||slot>=10)return null;
-  const n=guest.webSize(slot),skip=body?24:0;
+  if(slot<0||slot>=14)return null;
+  const n=guest.webSize(slot);
+  const skip=body&&n>24?(new Uint8Array(guest.memory.buffer,guest.webFile(slot),3)[2]===50?36:24):0;
   if(n<=skip)return null;
   return new Uint8Array(guest.memory.buffer,guest.webFile(slot)+skip,n-skip);
 }
 const isHome=bytes=>bytes?.length>=5&&bytes[0]===77&&bytes[1]===72&&bytes[2]===65&&bytes[3]===49&&bytes[4]===10;
 function snapshotRecord(guest){
   if(!guest.webFlush())throw Error("Acaba el canvi pendent al rellotge abans de desar.");
-  return Array.from({length:10},(_,i)=>{const a=record(guest,i,false);return a?base64(a):""});
+  const files=Array.from({length:14},(_,i)=>{const a=record(guest,i,false);return a?base64(a):""});
+  return files.slice(10).some(Boolean)?files:files.slice(0,10);
 }

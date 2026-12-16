@@ -62,7 +62,7 @@ function receivedBLE(dev,event){
     if(dev.inbox.length<20&&/^@[0-9a-f]{8}/.test(line))dev.inbox.push(line);
     return;
   }
-  if(!/^H[01][0-4][0-3][0-3]:/.test(line)||!label(line.slice(6),24))return;
+  if(!/^H[01][0-4][0-7][0-3]:/.test(line)||!label(line.slice(6),24))return;
   dev.appearance={pixel:+line[1],color:+line[2],face:+line[3],lang:+line[4],name:line.slice(6)};
   dev.seen++;
   if(dev.verified)displayBLE(dev);
@@ -91,7 +91,7 @@ function displayBLE(dev){
   if(physicalStudio)$("studioTip").textContent=physicalTip(dev);
   $("bleLink").textContent=dev.appearance.name+" · Bluetooth";
   const state=dev.info;
-  const face=["Mica","Halo","Agulles","Matriu"][dev.appearance.face];
+  const face=["Mica","Halo","Agulles","Matriu"][dev.appearance.face]||"personalitzada "+(dev.appearance.face-3);
   $("bleInfo").textContent="Esfera "+face+(state.battery>=0?" · "+state.battery+" % de bateria":"")+" · micaOS "+state.version;
   $("bleMeta").textContent=[state.wifi==="1"?"Wi-Fi desat":"Sense Wi-Fi",state.ai==="1"?"Pont vinculat":"Sense pont",
     state.clock==="1"?"Hora configurada":"Falta l’hora"].join(" · ");
@@ -114,7 +114,7 @@ function controlsBLE(){
   show("bleIntro",!ready);show("bleDevice",ready);show("previewTag",ready);
   $("bleTab").classList.toggle("paired",ready);
   $("connectBLE").disabled=!!radio||!navigator.bluetooth?.requestDevice||!BOARD_HASH;
-  for(const id of ["refreshBLE","bleTime","bleRead","bleWear","bleStudio","reviewBLE","bt-selections"])
+  for(const id of ["refreshBLE","bleTime","bleRead","bleWear","bleStudio","bleKeys","reviewBLE","bt-selections"])
     $(id).disabled=working||review||!!call?.wrist;
   wristUI();
   show("bt-review",review);show("writeBLE",review&&!working);show("cancelBLE",review);
@@ -253,6 +253,7 @@ function setupBluetooth(){
     feedback("bleReport",!BOARD_HASH?"Falta generar la imatge d’aquesta edició de micaOS.":missingBLE,true);
   $("connectBLE").onclick=()=>connectBLE().catch(e=>feedback("bleReport",describeBLE(e),true));
   $("disconnectBLE").onclick=()=>disconnectBLE(radio,"Bluetooth desconnectat.");
+  $("bleKeys").onclick=()=>showTab("studio","menu",true);
   $("bleStudio").onclick=()=>showTab("studio","apps",true);
   $("toVirtual").onclick=()=>switchStudio(false);
   $("toWrist").onclick=()=>radio?.verified?switchStudio(true):showTab("ble");
@@ -268,14 +269,16 @@ function setupBluetooth(){
   });
   button("bleRead",async dev=>{
     if(prefsDirty)throw Error("Aplica o descarta els canvis pendents a Ajustos.");
-    const appearance=await queryAppearance(dev);
+    let appearance=await queryAppearance(dev);
+    if(appearance.face>=4)appearance=mappedDial(appearance,(await dev.client.request("?")).faces,localFaces());
     if(!confirm("Aplica el nom, el personatge, l’esfera, el color i l’idioma de "+appearance.name+" a la Mica virtual?"))return "Sense canvis.";
     putSettings(g,{...settings(),...appearance});loadSettings();go(20);touchProfile();
     return "Aparença copiada a la Mica virtual.";
   });
   button("bleWear",async dev=>{
     if(prefsDirty)throw Error("Aplica o descarta els canvis pendents a Ajustos.");
-    const o=settings();
+    let o=settings();
+    if(o.face>=4)o=mappedDial(o,localFaces(),(await dev.client.request("?")).faces);
     if(!confirm("Aplica el nom «"+o.name+"», el personatge, l’esfera, el color i l’idioma al rellotge físic «"+dev.appearance.name+"»?"))return "Sense canvis.";
     await queryAppearance(dev,o);await verifyAppearance(dev,o);
     return "Aparença verificada al rellotge físic.";

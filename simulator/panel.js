@@ -7,7 +7,7 @@ function panelDemo(g,el,go,canvas){
   const source=new TextDecoder().decode(Uint8Array.from(atob(el("demoPanel").textContent),c=>c.charCodeAt(0)));
   el("demoPanel").remove();
   const dec=new TextDecoder(),enc=new TextEncoder();
-  const keys="pixel color face lang zone idle dark shortcut volume alarm daily aod economy dnd weather lat lon brightness speech".split(" ");
+  const keys="pixel color face lang zone idle dark shortcut volume alarm daily aod economy dnd weather lat lon brightness speech triple hold".split(" ");
   let stage=0,loaded=false,lastPin="",attempts=0,loggedIn=false,ssid="",pending=false;
   function string(ptr,length){
     const value=new Uint8Array(g.memory.buffer,ptr,length);
@@ -25,6 +25,8 @@ function panelDemo(g,el,go,canvas){
     const base=g.getSettings();
     const settings=new Int32Array(g.memory.buffer,base,keys.length);
     const data=Object.fromEntries(keys.map((k,i)=>[k,settings[i]]));
+    MicaButtons.ids.forEach((k,i)=>data[k]=string(g.keyApp(i),13));
+    Object.assign(data,MicaButtons.catalog(g,string));
     const library=new Uint32Array(g.memory.buffer,g.clips(),g.clipCount()*4);
     const clips=[];
     for(let i=0;i<library.length;i+=4){
@@ -37,6 +39,8 @@ function panelDemo(g,el,go,canvas){
   }
   function apply(data){
     const base=g.getSettings();
+    MicaButtons.checked(data);
+    MicaButtons.ids.forEach((k,i)=>put(g.keyApp(i),13,data[k]));
     put(g.nickname(),25,data.name);put(g.cityName(),33,data.city);
     const fields=new Int32Array(g.memory.buffer,base,keys.length);
     for(const [i,name] of keys.entries()){

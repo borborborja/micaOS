@@ -16,7 +16,7 @@ let commandCount=0,config=0,approvals=0,mode="bad-hash",links=0;
 try{
   await laboratory(async({page,tap,screen,tab})=>{
     await provision({page,tap,tab});
-    await tab("transfer");await page.check("#copy-wifi");await page.check("#copy-house");await page.check("#copy-bridge");
+    await tab("transfer");await page.uncheck("#copy-face10");await page.check("#copy-wifi");await page.check("#copy-house");await page.check("#copy-bridge");
     const review=async()=>{
       await page.click("#inspect");
       await page.waitForFunction(()=>!document.querySelector("#review").hidden||document.querySelector("#usbReport").classList.contains("bad"));
@@ -34,8 +34,8 @@ try{
     await page.locator("#inspect").waitFor({timeout:118000});
     const result=await page.textContent("#usbReport");
     assert.match(result,/Configuració rebuda/);
-    assert.equal(config,2);assert.equal(approvals,4);assert.equal(links,1);
-    console.log("Serial console ·",commandCount,"writes, modified digest refused, preview cancelled, four approved updates and readback OK");
+    assert.equal(config,2);assert.equal(approvals,6);assert.equal(links,1);
+    console.log("Serial console ·",commandCount,"writes, modified digest refused, preview cancelled, six approved updates including a MICA2 app, remapped face and BOOT readback OK");
     await screen("usb-done");
   },{timeout:17000,before:async page=>{
     await labRoutes(page,digest,link,()=>links++);

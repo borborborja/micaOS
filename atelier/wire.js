@@ -11,6 +11,7 @@ const reasons={
   format:"La Mica no reconeix aquest fitxer. Comprova el format i els textos.",
   version:"Ja tens aquesta versió o una de posterior.",
   same:"Aquesta mascota ja és al rellotge.",
+  faces:"Ja tens quatre esferes. Retira’n una per fer lloc.",
   slots:"Tens vuit apps. Desinstal·la’n una per fer lloc.",
   ram:"Falta memòria temporal. Tanca les funcions que estiguis utilitzant.",
   active:"Primer surt d’aquesta app al rellotge.",
@@ -23,23 +24,34 @@ function inventory(lines) {
   const parts=lines.shift()?.split("|")||[];
   if(parts.length!==11 || parts.shift()!=="H" || parts.some(x=>!/^\d{1,9}$/.test(x)))throw err();
   const [mask,free,heap,minimum,psram,count,pet,demo,available,damage]=parts.map(Number);
-  const items=[],slots=new Set();let custom=null;
-  if(mask>1023 || (mask&~415) || count>8 || pet>1 || damage>1023)throw err();
+  const items=[],faces=[],slots=new Set();let custom=null;
+  if(mask>1023 || (mask&~415) || count>8 || pet>1 || damage>16383 || available>1 || demo>1)throw err();
   for(const line of lines) {
-    const f=line.split("|");
-    if(f[0]==="A" && f.length===8 && /^[0-7]$/.test(f[1]) && /^[a-z][a-z0-9_]{0,11}$/.test(f[2]) &&
-       /^\d{1,5}$/.test(f[3]) && +f[3]>0 && +f[3]<=65535 && /^\d{1,4}$/.test(f[4]) && +f[4]>0 && +f[4]<=(f[2]==="casa"?4096:2048) &&
+    const f=line.split("|"),face=f[0]==="F",list=face?faces:items;
+    const graphic=face||f.length===9;
+    if((face ? f.length===9 && /^1[0-3]$/.test(f[1]) && /^[01]$/.test(f[8]) :
+       f[0]==="A" && (f.length===8 || (f.length===9 && f[8]==="2")) && /^[0-7]$/.test(f[1])) &&
+       /^[a-z][a-z0-9_]{0,11}$/.test(f[2]) && !(graphic&&f[2]==="casa") &&
+       /^\d{1,5}$/.test(f[3]) && +f[3]>0 && +f[3]<=65535 && /^\d{1,5}$/.test(f[4]) && +f[4]>0 &&
+       +f[4]<=(graphic?MicaDesign.maxBytes:f[2]==="casa"?4096:2048) &&
        /^[a-f0-9]{8}$/.test(f[5]) && label(f[6],22) && /^[0-4]$/.test(f[7]) &&
-       !items.some(a=>a.id===f[2]) && !slots.has(f[1])) {
+       !list.some(a=>a.id===f[2]) && !slots.has(f[1]) && !(damage & (1<<Number(f[1])))) {
       slots.add(f[1]);
-      items.push({slot:+f[1],id:f[2],revision:+f[3],size:+f[4],crc:f[5],title:f[6],tint:+f[7]});
+      list.push({slot:+f[1],id:f[2],revision:+f[3],size:+f[4],crc:f[5],title:f[6],tint:+f[7],graphic,active:face&&f[8]==="1"});
     } else if(f[0]==="P" && !custom && f.length===5 && /^(57|73)$/.test(f[3]) &&
               +f[1]===80+702*(+f[3]) && /^[a-f0-9]{8}$/.test(f[2]) && label(f[4],24))
       custom={slot:8,size:+f[1],crc:f[2],frames:+f[3],title:f[4]};
     else throw err();
   }
-  if(items.length!==count || +!!custom!==pet)throw err();
-  return {mask,free,heap,minimum,psram,items,custom,demo:!!demo,ready:!!available,damage};
+  if(items.length!==count || +!!custom!==pet || faces.filter(f=>f.active).length>1)throw err();
+  return {mask,free,heap,minimum,psram,items,faces,custom,demo:!!demo,ready:!!available,damage};
+}
+function readKeys(lines){
+  const f=lines[0]?.split("|")||[];
+  if(lines.length!==1 || f.length!==9 || f[0]!=="K" || f[1]!=="1" ||
+     ![2,4,6].every(i=>/^(?:[0-9]|1[0-6])$/.test(f[i])) || !/^[0-7]$/.test(f[8]))
+    throw Error("El rellotge no ha confirmat les dreceres.");
+  return MicaButtons.checked({shortcut:+f[2],doubleApp:f[3],triple:+f[4],tripleApp:f[5],hold:+f[6],holdApp:f[7],face:+f[8]});
 }
 async function requestStudio(op,detail="",bytes=null) {
   const id=hex(crypto.getRandomValues(new Uint32Array(1))[0]||1);
@@ -53,7 +65,7 @@ async function requestStudio(op,detail="",bytes=null) {
     if(bytes) {
       const digest=crc(bytes);
       const header=enc.encode("@+"+id+op+hex(bytes.length,4)+digest);
-      report("Enviant "+(op==="P"?"la mascota":op==="H"?"Casa":op==="B"?"els ajustos":"l’app")+"…",false,0);
+      report("Enviant "+(op==="P"?"la mascota":op==="F"?"l’esfera":op==="H"?"Casa":op==="B"?"els ajustos":"l’app")+"…",false,0);
       if(service.wide)await sender(concat(header,bytes));
       else {
         await sender(header);
@@ -66,7 +78,7 @@ async function requestStudio(op,detail="",bytes=null) {
         await sender(enc.encode("@="+id));
       }
     } else {
-      if(op!=="?" && op!=="D" && op!=="I")report("Esperant la Mica…");
+      if(op!=="?" && op!=="D" && op!=="I" && op!=="K")report("Esperant la Mica…");
       await sender(enc.encode("@"+op+id+detail));
     }
     const lines=[];
@@ -77,14 +89,14 @@ async function requestStudio(op,detail="",bytes=null) {
       if(!ticket.inbox.length && service.read) {
         const batch=await service.read();
         verify();
-        for(const s of batch)if(s.startsWith("@"+id) && s.length<=143 && ticket.inbox.length<14)ticket.inbox.push(s);
+        for(const s of batch)if(s.startsWith("@"+id) && s.length<=143 && ticket.inbox.length<16)ticket.inbox.push(s);
       }
       while(ticket.inbox.length) {
         const row=ticket.inbox.shift().slice(9);
         if(row[0]==="!")throw Error(reasons[row.slice(1)]||"El rellotge ha rebutjat el canvi.");
-        if(op==="?" || op==="D" || op==="I") {
-          if(row==="=")return op==="I"?lines:op==="D"?readHome(lines):inventory(lines);
-          if(lines.length>=10)throw Error("Resposta inesperada.");
+        if(op==="?" || op==="D" || op==="I" || op==="K") {
+          if(row==="=")return op==="K"?readKeys(lines):op==="I"?lines:op==="D"?readHome(lines):inventory(lines);
+          if(lines.length>=(op==="?"?14:10))throw Error("Resposta inesperada.");
           lines.push(row);
         } else if(row==="?" && !review && op!=="M") {
           review=true;expiry=Date.now()+52000;
@@ -112,10 +124,14 @@ function reflectsChange(op,detail,bytes) {
     const app=parseApp(bytes);
     return device.items.some(x=>x.id===app.id && x.revision===app.revision && x.crc===app.crc);
   }
+  if(op==="F" || op==="S"){
+    const id=op==="F"?MicaDesign.info(bytes):null;
+    return device.faces.some(x=>x.active && (id?x.id===id.id&&x.crc===id.crc:hex(x.slot,1)+x.crc===detail));
+  }
   if(op==="M")return device.mask===parseInt(detail,16);
   if(op!=="-")return false;
-  const slot=+detail[0];
-  return !(device.damage & (1<<slot)) && (slot===8?!device.custom:!device.items.some(x=>x.slot===slot));
+  const slot=parseInt(detail[0],16);
+  return !(device.damage & (1<<slot)) && (slot===8?!device.custom:!(slot>=10?device.faces:device.items).some(x=>x.slot===slot));
 }
 async function transact(op,detail="",bytes=null,home=null) {
   if(busy || removed)return;
@@ -128,12 +144,17 @@ async function transact(op,detail="",bytes=null,home=null) {
       changed=true;
       final=op==="H"?(home.pin?"Casa desada. Llisca cap a l’esquerra des de l’esfera.":"Casa desada. Obre-la des del menú del rellotge."):
         op==="A"?(parseApp(bytes).id==="casa"?"Casa instal·lada. Toca Configura per vincular Home Assistant.":"App instal·lada. La tens al menú del rellotge."):
+        op==="B"?"Dreceres de BOOT verificades al rellotge.":
+        op==="F"?"Esfera instal·lada i activa. La pots canviar lliscant des de l’inici.":
+        op==="S"?"Esfera activa al rellotge.":op==="-"&&parseInt(detail[0],16)>=10?"Esfera retirada.":
         op==="P"?"La nova mascota ja viu al rellotge.":op==="M"?"Menú desat.":
         detail[0]==="8"?"Has recuperat el personatge original.":"App desinstal·lada i dades esborrades.";
     }
     device=await requestStudio("?");
+    if(service.keys && device.ready)device.keys=await requestStudio("K");
     if(changed) {
-      const matches=op==="H"?device?.ready && device.items.some(x=>x.id==="casa") &&
+      const matches=op==="B"?device?.keys&&Object.entries(JSON.parse(text.decode(bytes))).every(([k,v])=>v===device.keys[k]):
+        op==="H"?device?.ready && device.items.some(x=>x.id==="casa") &&
           matchesHome(await requestStudio("D"),home):reflectsChange(op,detail,bytes);
       if(!matches) {
         bad=true;
@@ -153,4 +174,4 @@ async function transact(op,detail="",bytes=null,home=null) {
     if(!removed){setBusy(false);repaint();report(final,bad)}
   }
 }
-function discard(item){transact("-",String(item.slot)+item.crc)}
+function discard(item){transact("-",hex(item.slot,1)+item.crc)}

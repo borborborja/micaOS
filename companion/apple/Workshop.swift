@@ -3,6 +3,8 @@ import UniformTypeIdentifiers
 import WebKit
 
 extension UTType {
+    static let micaFace=UTType(exportedAs:"cat.micaos.micaface",conformingTo:.json)
+    static let micaApp=UTType(exportedAs:"cat.micaos.micaapp",conformingTo:.data)
     static let micaPet=UTType(exportedAs:"cat.micaos.micapet",conformingTo:.data)
 }
 
@@ -10,6 +12,13 @@ struct PetFile:Transferable {
     let name:String,bytes:Data
     static var transferRepresentation:some TransferRepresentation {
         DataRepresentation(exportedContentType:.micaPet){item in item.bytes}
+        DataRepresentation(exportedContentType:.micaFace){item in item.bytes}
+        DataRepresentation(exportedContentType:.micaApp){item in item.bytes}
+    }
+    var type:UTType {
+        if name.hasSuffix(".micaface") {return .micaFace}
+        if name.hasSuffix(".micaapp") {return .micaApp}
+        return .micaPet
     }
     static func validate(_ encoded:String,id:String)throws->Data {
         let invalid=PocketError("Aquesta mascota no és vàlida.")
@@ -274,7 +283,7 @@ struct PocketPortrait:View {
         let invalid=PocketError("Revisa l’enllaç amb la Mica.")
         guard channel.studio===self,let watch,watch==channel.peer,frame.utf8.count<=232,
               let data=Data(base64Encoded:frame),(10...172).contains(data.count),data[0]==64,
-              "?D+:=-MX".utf8.contains(data[1]) else {throw invalid}
+              "?DKS+:=-MX".utf8.contains(data[1]) else {throw invalid}
         let id=String(decoding:data[2..<10],as:UTF8.self)
         guard id.utf8.count==8,let token=UInt32(id,radix:16),token != 0,
               id==String(format:"%08x",token) else {throw invalid}
@@ -291,7 +300,7 @@ struct PocketPortrait:View {
         guard let key=exportKey else {return}
         exportKey=nil;file=nil
         if success {ok(key)}
-        else {reject(key,"La mascota no s’ha exportat.")}
+        else {reject(key,"El fitxer no s’ha exportat.")}
     }
     func confirmDesign(_ accepted:Bool) {
         guard let (key,prompt)=idea else {return}
@@ -308,7 +317,7 @@ struct PocketPortrait:View {
     }
     func userContentController(_ handler:WKUserContentController,didReceive message:WKScriptMessage) {
         guard message.name=="studio",message.frameInfo.isMainFrame,browser != nil,
-              message.webView===browser,opened,let raw=message.body as? String,raw.utf8.count<=80000 else {return}
+              message.webView===browser,opened,let raw=message.body as? String,raw.utf8.count<=90000 else {return}
         let packet=Data(raw.utf8)
         guard let item=try? JSONSerialization.jsonObject(with:packet) as? [String:Any],
               let key=item["key"] as? Int,key>0,let action=item["action"] as? String else {return}
@@ -329,6 +338,15 @@ struct PocketPortrait:View {
                         self?.ok(key,result)
                     } catch { self?.reject(key,"No s’ha pogut accedir a la col·lecció. Comprova l’espai del dispositiu.") }
                 }
+            case "design":
+                guard exportKey==nil,let name=item["name"] as? String,let content=item["content"] as? String,
+                      name.range(of:"^[a-z][a-z0-9_]{0,11}\\.mica(face|app)$",options:.regularExpression) != nil,
+                      let bytes=Data(base64Encoded:content),bytes.count<=65536,
+                      let json=try JSONSerialization.jsonObject(with:bytes) as? [String:Any],
+                      json["format"] as? String=="MICA2",let id=json["id"] as? String,let kind=json["kind"] as? String,
+                      name==id+".mica"+kind else {throw PocketError("Revisa el fitxer MICA2.")}
+                file=PetFile(name:name,bytes:bytes);exportKey=key
+                exporting=true
             case "export":
                 guard exportKey==nil,let name=item["name"] as? String,let content=item["content"] as? String,
                       name.range(of:"^mica-[0-9a-f]{8}\\.micapet$",options:.regularExpression) != nil
@@ -392,7 +410,7 @@ struct Workshop:View {
         } message:{
             Text("Comparteix la descripció i les opcions de disseny amb \(engine.profile.provider.rawValue). Pocket no hi afegeix fotos, converses ni notes. Un agent remot pot tenir historial o eines propis.")
         }
-        .fileExporter(isPresented:$engine.exporting,item:engine.file,contentTypes:[.micaPet],
+        .fileExporter(isPresented:$engine.exporting,item:engine.file,contentTypes:[engine.file?.type ?? .micaPet],
                       defaultFilename:engine.file?.name,onCompletion:{result in
             switch result {case .success:engine.finishExport(true);case .failure:engine.finishExport(false)}
         },onCancellation:{engine.finishExport(false)})

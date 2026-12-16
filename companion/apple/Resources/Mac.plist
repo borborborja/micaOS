@@ -6,6 +6,32 @@
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
+			<string>cat.micaos.micaface</string>
+			<key>UTTypeDescription</key>
+			<string>Esfera de micaOS</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.json</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array><string>micaface</string></array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>cat.micaos.micaapp</string>
+			<key>UTTypeDescription</key>
+			<string>Miniaplicació de micaOS</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array><string>micaapp</string></array>
+			</dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
 			<string>cat.micaos.micapet</string>
 			<key>UTTypeDescription</key>
 			<string>Mascota de micaOS</string>
@@ -37,7 +63,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>0.9.0</string>
 	<key>CFBundleVersion</key>
-	<string>6</string>
+	<string>7</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>

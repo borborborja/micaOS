@@ -46,7 +46,11 @@ input:not([type=checkbox]),select{font-size:16px}nav button{flex:1;padding-inlin
 <div class="row"><label>Esfera<select name="face"><option>Mica</option><option>Halo</option><option>Agulles</option><option>Matriu</option></select></label>
 <label>Color<select name="color"><option>Menta</option><option>Préssec</option><option>Cel</option><option>Corall</option><option>Lavanda</option></select></label></div>
 <label>Personatge<select name="pixel"><option>Halo</option><option>Píxel</option></select></label>
-<label>Accés ràpid amb dos clics a BOOT<select name="shortcut"><option>Assistent</option><option>Gravadora</option><option>Avui</option><option>Rellotges</option></select></label>
+<h3>Botó BOOT · dreceres</h3>
+<div class="row"><label>Dos clics<select name="shortcut"></select></label>
+      <label>Tres clics<select name="triple"></select></label></div>
+<label>Pulsació llarga · 0,95 s<select name="hold"></select></label>
+      <p class="small">Ordre de veu amb el telèfon o el Mac connectat. Amb dos o tres clics, parla i torna a clicar per enviar. Amb una pulsació llarga, deixa anar el botó per enviar. Sense telèfon, la Mica et demanarà confirmar el Wi-Fi configurat.</p>
 <div class="row"><label>Brillantor · <span id="light"></span><input type="range" min="0" max="8" value="7" name="brightness"></label>
 <label>Volum · <span id="sound"></span><input type="range" min="0" max="100" name="volume"></label></div>
 <label><input name="dnd" type="checkbox">No molestis</label><label><input name="economy" type="checkbox">Estalvi de bateria</label>
@@ -128,7 +132,10 @@ function enterWorkshop(){
       const fresh=JSON.parse(await exchange(undefined,"/state"));
       if(fresh.session!==session || !info || info.session!==session)throw Error("La sessió ha canviat.");
       // Keep any edits in progress when the workshop updates the watch.
-      for(const key of ["name","face","pixel"]){
+      const pending=MicaButtons.read(field);
+      pending.face=field("face").selectedIndex===info.face ? fresh.face : field("face").selectedIndex;
+      MicaButtons.show(field,pending,fresh.apps,fresh.faces);
+      for(const key of ["name","pixel"]){
         const f=field(key),select=f.tagName==="SELECT";
         if((select?f.selectedIndex:f.value)!==info[key])continue;
         if(select)f.selectedIndex=fresh[key];else f.value=fresh[key];
@@ -321,6 +328,7 @@ function load(){
     else if(k==='alarm')f.value=String(Math.floor(info[k]/60)).padStart(2,'0')+':'+String(info[k]%60).padStart(2,'0');
     else f.value=(k==='lat'||k==='lon')?info[k]/10000:info[k]
   }
+  MicaButtons.show(field,info,info.apps,info.faces);
   $('expiry').textContent='Caduca en 5:00';resetScanner();levels();
   notes();$('login').hidden=true;$('panel').hidden=false
 }
@@ -364,6 +372,7 @@ form.onsubmit=e=>{e.preventDefault();run($('save'),async()=>{
     else if(f.type==='range')data[k]=Number(f.value);
     else data[k]=f.value
   }
+  MicaButtons.read(field,data);
   data.name=data.name.trim();
   if(!/^[ -~ÀÁÈÉÌÍÏÒÓÙÚÜÇÑàáèéìíïòóùúüçñ’¡¿–—−°«»…·]+$/u.test(data.name)||enc.encode(data.name).length>24)
     throw Error('Fes servir un nom curt amb lletres, números o signes del teclat.');

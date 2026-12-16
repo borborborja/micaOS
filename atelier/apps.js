@@ -1,6 +1,11 @@
 const accents=["#8bebcc","#ffb36c","#adc8ff","#ff99ac","#cdb2ff"];
 const systemApps=["Assistent","Gravadora","Avui","Rellotges","Temps","Bluetooth","Panell web","Òrbita","Música","Ajustos"];
 function parseApp(bytes) {
+  if(MicaDesign.packed(bytes)){
+    const info=MicaDesign.info(bytes);
+    if(info.kind!=="app")throw Error("Tria una app. Les esferes s’instal·len des de Crea.");
+    return info;
+  }
   if(!bytes.length || bytes.length>2048 || bytes.includes(0))throw Error("La miniaplicació ha de ser un fitxer de text de fins a 2.048 bytes.");
   const bad=()=>new Error("No s’ha pogut llegir el paquet MICA1. Comprova les pantalles, els botons i els textos.");
   let raw;
@@ -65,7 +70,7 @@ function row(name,subtitle,caption,art=null) {
   return {card,add};
 }
 function failedSlot(slot,where) {
-  const item=row(slot===8?"Mascota malmesa":"App malmesa · "+(slot+1),"No s’ha pogut verificar el fitxer.","");
+  const item=row(slot>=10?"Esfera malmesa · "+(slot-9):slot===8?"Mascota malmesa":"App malmesa · "+(slot+1),"No s’ha pogut verificar el fitxer.","");
   item.add("Retira",()=>discard({slot,crc:"00000000"}),"danger");
   where.append(item.card);
 }
@@ -89,7 +94,7 @@ function renderApps() {
     list.append(el("p","empty",device?.ready?"Encara no hi ha miniaplicacions. Tria’n una per començar.":"Aquí veuràs les miniaplicacions instal·lades quan la Mica estigui connectada i disponible."));
   for(const item of device?.items||[]) {
     const source=programs.find(x=>x.crc===item.crc);
-    const card=row(item.title,source?.subtitle||item.id,"v"+item.revision+" · "+format(item.size),tile({...item,icon:source?.icon}));
+    const card=row(item.title,source?.subtitle||(item.graphic?"MICA2 · ":"")+item.id,"v"+item.revision+" · "+format(item.size),tile({...item,icon:source?.icon}));
     if(source?.id==="casa" && item.id==="casa")card.add("Configura",service.configureHome||configureHome);
     if(service.open)card.add("Obre",()=>service.open(item.slot));
     card.add("Desinstal·la",()=>discard(item),"danger");
@@ -115,7 +120,10 @@ function renderApps() {
   }
   if(device.demo)metrics.append(el("p","tip","Espai simulat. A la placa també es mostra la memòria RAM lliure."));
 }
+const keyField=k=>$("key-"+k);
 function renderMenu(){
+  $("physicalKeys").hidden=!device?.keys;
+  if(device?.keys)MicaButtons.show(keyField,device.keys,device.items);
   const target=$("switches");
   target.replaceChildren();
   const mask=device?.mask||0;
@@ -132,14 +140,20 @@ function renderMenu(){
   $("applyMenu").disabled=$("restoreMenu").disabled=!device?.ready;
 }
 function setupApps(){
+  $("keySave").onclick=()=>transact("B","",enc.encode(JSON.stringify(MicaButtons.read(keyField))));
   $("fromDisk").onclick=()=>$("appFile").click();
   $("appFile").onchange=async e=>{
     const f=e.target.files[0];e.target.value="";
     if(!f || busy)return;
     try{
       imported=null;
-      if(f.size>2048)throw Error("Tria una miniaplicació de fins a 2.048 bytes.");
-      imported=parseApp(new Uint8Array(await f.arrayBuffer()));
+      if(f.size>MicaDesign.maxSource)throw Error("El codi pot ocupar fins a 64 KiB.");
+      const bytes=new Uint8Array(await f.arrayBuffer());
+      if(text.decode(bytes).trimStart().startsWith("{")){
+        if(!removed)importDesign(text.decode(bytes));
+        return;
+      }
+      imported=parseApp(bytes);
       report("Revisa el nom i la versió. Només s’instal·larà quan ho confirmis al canell.");
     }catch(error){report(error.message,true)}
     if(!removed)renderApps();

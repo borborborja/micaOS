@@ -61,10 +61,49 @@ try{
       await page.waitForTimeout(450);
     }
     assert.equal(liveRequests,2);assert.equal(leak,false);
+    // Start from the face for every gesture. In an open conversation BOOT
+    // deliberately remains a push-to-talk control.
+    for(const gesture of ["shortcut","triple","hold"]){
+      await tab("settings");
+      const details=page.locator("#buttonOptions");
+      if(!await details.evaluate(d=>d.open))await details.locator("summary").click();
+      await page.selectOption("#shortcut","4");
+      await page.selectOption("#triple","4");
+      await page.selectOption("#hold","4");
+      await page.click("#apply");
+      await page.locator("#view").filter({hasText:"Esfera"}).waitFor();
+      await tab("voice");
+      await page.waitForTimeout(460);
+      const n=audioCalls,opened=await check(()=>window.micTests.opened);
+      const first=page.waitForRequest(r=>r.url().endsWith("/web/input")&&r.postDataJSON().kind==="M",{timeout:12500});
+      const boot=page.locator("#boot");
+      console.log("ARM-BOOT");assert.equal((await reader.next()).value,"ok");
+      if(gesture==="hold"){
+        const b=await boot.boundingBox();
+        await page.mouse.move(b.x+b.width/2,b.y+b.height/2);
+        await page.mouse.down();
+      }else await boot.click({clickCount:gesture==="triple"?3:2,delay:58});
+      await first;
+      // Give the fake microphone time to produce a full utterance.
+      await page.waitForTimeout(600);
+      const sent=page.waitForRequest(r=>r.url().endsWith("/web/input")&&r.postDataJSON().kind==="F",{timeout:6000});
+      if(gesture==="hold")await page.mouse.up();
+      else await boot.click({delay:80});
+      await sent;
+      assert(await check(()=>window.micTests.tracks.every(t=>t.readyState==="ended")));
+      console.log("SEND-BOOT");
+      await page.waitForFunction(()=>document.querySelector("#inUse").hidden&&
+        document.querySelector("#voiceReport").textContent.length>0,undefined,{timeout:16500});
+      assert.equal(await page.textContent("#answer"),"Hola, Mica!",gesture+" · "+await report());
+      assert.equal(await check(()=>window.micTests.opened),opened+1);
+      assert(audioCalls>n);assert(await check(()=>window.micTests.tracks.every(t=>t.readyState==="ended")));
+      console.log("Mica Web · BOOT "+gesture+" · one synthetic mic turn, answer and input closed");
+    }
+    assert.equal(liveRequests,5);assert.equal(leak,false);
     await page.evaluate(()=>window.micTests.deny=true);
     await page.click("#speak");await page.locator("#voiceReport").filter({hasText:/Permet el micròfon/}).waitFor();
-    assert.equal(liveRequests,2);
-    await wrist.exercise(tab);assert.equal(liveRequests,4);assert.equal(leak,false);
+    assert.equal(liveRequests,5);
+    await wrist.exercise(tab);assert.equal(liveRequests,7);assert.equal(leak,false);
     await tab("voice");await page.click("#disconnect");await page.locator("#connect").waitFor();
     console.log("Mica Web · Chromium, fake Mac microphone, real OpenClaw relay + local provider, captions, spoken and text-only responses OK");
   },{

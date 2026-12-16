@@ -6,7 +6,9 @@ Mica::PortalInfo hotspot;
 uint32_t traffic,sequence;
 int review=0;
 char city[33]{};
-int32_t fields[19]{};
+int32_t fields[21]{};
+char targets[3][13]{};
+Studio::Catalog available;
 }
 namespace Mica {
 PortalInfo portal(){return Demo::hotspot;}
@@ -78,12 +80,23 @@ API(removeClip) bool removeClip(int id){
 }
 API(savedNetwork) char *savedNetwork(){return Mica::sampleWifi.ssid;}
 API(cityName) char *cityName(){return Demo::city;}
+API(keyApp) char *keyApp(unsigned i){return i<3 ? Demo::targets[i] : nullptr;}
+API(slotId) const char *slotId(unsigned i){
+  if (!i)Studio::catalog(Demo::available);
+  return i<Mini::slots ? Demo::available.apps[i].id : "";
+}
+API(slotTitle) const char *slotTitle(unsigned i){
+  if (i<Mini::slots)return Demo::available.apps[i].title;
+  if (Studio::isFace(i))return Demo::available.faces[i-Studio::firstFace].title;
+  return "";
+}
 API(getSettings) int32_t *getSettings(){
   const auto o=Mica::options();
   const int32_t fields[]={o.pixel,o.color,o.face,int(watch_language()),o.zone,o.idle,o.dark,o.shortcut,
-                         o.volume,o.alarm,o.daily,o.aod,o.economy,o.dnd,o.useWeather,o.latE4,o.lonE4,Mica::brightness.load(),o.speech};
+                         o.volume,o.alarm,o.daily,o.aod,o.economy,o.dnd,o.useWeather,o.latE4,o.lonE4,Mica::brightness.load(),o.speech,o.triple,o.hold};
   static_assert(sizeof(fields)==sizeof(Demo::fields));
   memcpy(Demo::fields,fields,sizeof(fields));
+  memcpy(Demo::targets,o.targets,sizeof(o.targets));
   strlcpy(Demo::nickname,o.name,sizeof(Demo::nickname));
   strlcpy(Demo::city,o.city,sizeof(Demo::city));
   return Demo::fields;
@@ -96,10 +109,15 @@ API(applySettings) bool applySettings(uint32_t local){
 #endif
   const auto *v=Demo::fields;
   auto o=Mica::options();
+  for(unsigned i=0;i<21;i++)if(i!=15 && i!=16 && (v[i]<0 || v[i]>(i==9?1439:255)))return false;
+  o.triple=v[19];o.hold=v[20];
+  memcpy(o.targets,Demo::targets,sizeof(o.targets));
   o.pixel=v[0];o.color=v[1];o.face=v[2];o.zone=v[4];o.idle=v[5];o.dark=v[6];o.shortcut=v[7];
   o.volume=v[8];o.alarm=v[9];o.daily=v[10];o.aod=v[11];o.economy=v[12];o.dnd=v[13];
   o.useWeather=v[14];o.latE4=v[15];o.lonE4=v[16];o.speech=v[18];
   strlcpy(o.name,Demo::nickname,sizeof(o.name));strlcpy(o.city,Demo::city,sizeof(o.city));
+  Mini::Info selected;
+  if(o.face>=4 && !Studio::faceInfo(o.face,selected))return false;
   if(!o.valid() || v[3]<0 || v[3]>3 || v[17]<0 || v[17]>8)return false;
   Mica::brightness=v[17];
   Demo::hotspot.saved=true;Mica::sync=Mica::Sync::Ready;

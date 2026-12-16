@@ -1,0 +1,52 @@
+{
+  "$schema":"../../sdk/mica.schema.json",
+  "format":"MICA2", "kind":"face", "id":"refugi", "version":1,
+  "title":"Refugi", "subtitle":"Paisatge de dia i nit", "tint":3,
+  "palette":{"plum":"#362946","lilac":"#A69FD7","apricot":"#FFB579","cream":"#FFF2D6","night":"#172243"},
+  "images":{
+    "valley":{
+      "colors":["#745788","#BE7692","cream","#463864","#212439","#FFBF74","#101622","#8E4B59"],
+      "rows":[
+        "......3.............3.......",
+        ".....333...........333......",
+        "....33331.........31333.....",
+        "...3313111.......3111311....",
+        "..311111111.....111111111...",
+        ".31111111111...11111111111..",
+        "1111111111111.1111111111111.",
+        "1111111444111211111111111111",
+        "1111144444412221111111114411",
+        "1114444444422222111111144441",
+        "1144444444442222211114444444",
+        "4444444444444882221444444444",
+        "4444444444448888224444444444",
+        "4444444444488888844444444444",
+        "5554554444477667744445555544",
+        "5555555555577667755555555555",
+        "7777555555577777755555577777",
+        "7777777755555555557777777777",
+        "7777777777777777777777777777"
+      ]
+    }
+  },
+  "layers":[
+    {"type":"rect","w":336,"h":176,"y":246,"radius":24,"fill":"night"},
+    {"type":"rect","w":336,"h":176,"y":246,"radius":24,"fill":"plum","when":"hour24>=7 && hour24<20"},
+    {"type":"circle","x":"110+((hour24+17)%24)*19","y":"217-sin((hour24-7)*14)*27","r":26,"fill":"apricot","when":"hour24>=7 && hour24<20"},
+    {"type":"circle","x":262,"y":201,"r":21,"fill":"cream","when":"hour24<7 || hour24>=20"},
+    {"type":"circle","x":251,"y":194,"r":20,"fill":"night","when":"hour24<7 || hour24>=20"},
+    {"type":"image","source":"valley","y":279,"scale":12},
+    {"type":"text","text":"{time}","y":99,"size":71,"width":291,"font":"pixel","fill":"cream"},
+    {"type":"rect","y":330,"w":184,"h":39,"radius":11,"fill":"night"},
+    {"type":"text","text":"{date}","y":330,"size":21,"font":"bold","fill":"cream"},
+    {"type":"text","text":"PARLA","y":395,"size":18,"fill":"lilac"},
+    {"type":"rect","y":419,"w":137,"h":5,"radius":2,"fill":"plum"},
+    {"type":"bar","y":419,"w":137,"h":5,"radius":2,"fill":"lilac","value":"battery","when":"battery>=0"}
+  ],
+  "ambient":[{"type":"text","text":"{time}","font":"pixel","size":55,"fill":"apricot"}],
+  "taps":[
+    {"x":233,"y":100,"w":280,"h":90,"do":[{"open":"alarms"}]},
+    {"x":233,"y":337,"w":192,"h":42,"do":[{"open":"today"}]},
+    {"x":233,"y":389,"w":153,"h":56,"do":[{"open":"assistant"}]}
+  ]
+}

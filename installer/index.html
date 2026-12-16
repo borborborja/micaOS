@@ -118,7 +118,7 @@
               <label class="check"><input type="checkbox" name="screen">Veig l’esfera completa i puc obrir Apps amb el dit.</label>
               <label class="check"><input type="checkbox" name="move">En aixecar la placa en repòs es desperta.</label>
               <label class="check"><input type="checkbox" name="sound">He gravat una nota amb una marca i la sento bé.</label>
-              <label class="check"><input type="checkbox" name="buttons">PWR bloqueja, PWR llarg desbloqueja i BOOT dos cops obre la drecera.</label>
+              <label class="check"><input type="checkbox" name="buttons">PWR bloqueja i desbloqueja. BOOT distingeix dos clics, tres clics i pulsació llarga.</label>
               <label class="check"><input type="checkbox" name="charge">Funciona amb bateria sense el cable.</label>
             </fieldset>
             <button type="button" id="exportTest">Desa l’informe JSON</button>
@@ -133,7 +133,7 @@
             <label>Nom<input id="name" value="Mica" required maxlength="24" autocomplete="off"></label>
             <label>Idioma<select id="lang"><option value="2">Català</option><option value="1">Castellano</option><option value="0">English</option><option value="3">Italiano</option></select></label>
             <label>Fus horari<select id="zone"><option>Barcelona</option><option>UTC</option><option>Londres</option><option>Nova York</option><option>Los Angeles</option><option>Tòquio</option><option>Sydney</option><option>Chicago</option></select></label>
-            <label>Esfera<select id="dial"><option>Mica</option><option>Halo</option><option>Analògica</option><option>Matrix</option></select></label>
+            <label>Esfera<select id="dial"><option>Mica</option><option>Halo</option><option>Analògica</option><option>Matriu</option><option selected>Conserva l’actual</option></select></label>
             <label>Color<select id="color"><option>Menta</option><option>Préssec</option><option>Cel</option><option>Corall</option><option>Lila</option></select></label>
             <label>Personatge<select id="pixel"><option>Halo</option><option selected>Píxel</option></select></label>
             <label>Volum <output id="volumeLabel">55%</output><input id="volume" type="range" min="0" max="100" step="5" value="55"></label>
@@ -148,6 +148,12 @@
               <label>Municipi<input id="city" maxlength="32"></label>
               <div class="grid"><label>Latitud<input type="number" step="any" min="-90" max="90" id="lat"></label><label>Longitud<input type="number" step="any" min="-180" max="180" id="lon"></label></div>
             </div>
+          </details>
+          <details id="usbButtons">
+            <summary>Botó BOOT · dreceres</summary>
+            <div class="grid" id="gestureFields"></div>
+            <p class="small">Només es canvien els gestos que triïs. Per obrir una app escriu el seu identificador, per exemple <code>pot</code>. Per triar-la pel nom, obre Mica Web o el panell del rellotge.</p>
+            <p class="small">Amb «Ordre de veu», parla quan aparegui l’indicador. Torna a clicar per enviar o deixa anar el botó si l’has mantingut premut.</p>
           </details>
           <details>
             <summary>OpenClaw i altres assistents</summary>

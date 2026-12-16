@@ -33,7 +33,11 @@ static bool scenario(){
         !strcmp(p.view.host,"example.invalid") && !strcmp(p.view.tiles[0].entity,"camera.entrada") &&
         !strcmp(p.token,"micaOStest.localOnly.AAAAAAAAAAAAAAAAAAAAA") &&
         !strcmp(w.ssid,"LabWifi") && !strcmp(w.password,"ExampleOnly") &&
-        !strcmp(o.name,"Mica lluna") && o.face==3 && o.speech==1 && o.daily && o.alarm==427 &&
+        !strcmp(idx.apps[2].id,"pot") && idx.apps[2].graphic &&
+        !strcmp(idx.faces[0].id,"meridia") && idx.faces[0].seconds && !idx.faces[1].bytes &&
+        o.shortcut==Mica::Buttons::App && !strcmp(o.targets[0],"pot") && o.hold==Mica::Buttons::Voice &&
+        o.triple==(gatt?Mica::Buttons::Face:Mica::Buttons::Menu) &&
+        !strcmp(o.name,"Mica lluna") && o.face==4 && o.speech==1 && o.daily && o.alarm==427 &&
         WatchClaw::paired() && heap_caps_check_integrity_all(true);
       Studio::close();
       if(!valid)esp_rom_printf("USB check flags · mask=%d damaged=%d face=%d speech=%d alarm=%d count=%d paired=%d\n",

@@ -20,16 +20,17 @@ API(webAwake) void webAwake(){
   if(pw_mode!=PW_ACTIVE && !dp_locked)pw_cmd_wake=true;
 }
 API(webFile) const uint8_t *webFile(unsigned i) {
-  return i<=Studio::menuSlot ? Studio::Files::disk[i].data():nullptr;
+  return i<Studio::storageSlots ? Studio::Files::disk[i].data():nullptr;
 }
 API(webSize) unsigned webSize(unsigned i){
-  return i<=Studio::menuSlot ? Studio::Files::disk[i].size():0;
+  return i<Studio::storageSlots ? Studio::Files::disk[i].size():0;
 }
 API(webFlush) bool webFlush(){return Studio::flush();}
 API(webRevision) uint32_t webRevision(){return Studio::revision();}
 API(webLoad) bool webLoad(unsigned i,unsigned n) {
-  if(i>Studio::menuSlot || n>sizeof(Live::bytes) || n<=Studio::Files::header ||
-      !Studio::Files::validSize(i,n-Studio::Files::header))return false;
+  if(i>=Studio::storageSlots || n>sizeof(Live::bytes) || n<=Studio::Files::header)return false;
+  const auto header=Studio::Files::prefix(Live::bytes);
+  if(n<=header || !Studio::Files::validSize(i,n-header))return false;
   Studio::Files::disk[i].assign(Live::bytes,Live::bytes+n);
   Casa::wipe(Live::bytes,n);
   return true;
@@ -134,7 +135,8 @@ API(webEnd) void webEnd(bool clear){
   auto &p=Phone::sample;
   p.speaking=p.streaming=p.answering=false;
   p.listeningAt=p.level=0;
-  pressing=pressBoot=false;
+  pressing=pressBoot=bootLatched=false;
+  bootVoice=BootVoice::Off;
   WatchClaw::push(false);
   Mica::approval.clear(true);
   Live::mayReport=false;

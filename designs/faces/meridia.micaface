@@ -1,0 +1,40 @@
+{
+  "$schema": "../../sdk/mica.schema.json",
+  "format": "MICA2", "kind": "face", "id": "meridia", "version": 1,
+  "title": "Meridià", "subtitle": "Precisió de taller", "tint": 1,
+  "refresh": "second",
+  "palette": {"carbon": "#101413", "paper": "#F8EDD4", "brass": "#E8AE69", "red": "#FF6347", "grey": "#55605E"},
+  "styles": {
+    "marker": {"font": "bold", "size": 28, "fill": "paper"},
+    "small": {"font": "sans", "size": 18, "fill": "brass"}
+  },
+  "layers": [
+    {"type":"circle", "r":217, "fill":"carbon"},
+    {"type":"arc", "r":218, "stroke":2, "fill":"grey"},
+    {"type":"ticks", "count":60, "r":203, "length":9, "stroke":2, "fill":"grey"},
+    {"type":"ticks", "count":12, "r":203, "length":21, "stroke":6, "fill":"brass"},
+    {"type":"text", "style":"marker", "text":"12", "y":79},
+    {"type":"text", "style":"marker", "text":"3", "x":388},
+    {"type":"text", "style":"marker", "text":"6", "y":388},
+    {"type":"text", "style":"marker", "text":"9", "x":78},
+    {"type":"text", "style":"small", "text":"M E R I D I À", "y":144},
+    {"type":"text", "style":"small", "text":"{dayName} · {day}", "y":324, "fill":"paper"},
+    {"type":"arc", "when":"battery>=0", "y":285, "r":16, "start":-150, "sweep":"max(1, battery*3)", "stroke":4, "fill":"brass"},
+    {"type":"hand", "length":92, "angle":"hour*30 + minute/2", "stroke":16, "tail":18, "fill":"paper", "when":"valid"},
+    {"type":"hand", "length":158, "angle":"minute*6 + second/10", "stroke":9, "tail":23, "fill":"paper", "when":"valid"},
+    {"type":"hand", "length":181, "angle":"second*6", "stroke":3, "tail":47, "fill":"red", "when":"live && valid"},
+    {"type":"circle", "r":10, "fill":"brass"},
+    {"type":"circle", "r":4, "fill":"carbon"},
+    {"type":"text", "text":"--:--", "y":181, "when":"!valid"}
+  ],
+  "ambient": [
+    {"type":"ticks", "count":12, "r":170, "length":9, "stroke":3, "fill":"paper"},
+    {"type":"hand", "length":84, "angle":"hour*30+minute/2", "stroke":7, "fill":"paper", "when":"valid"},
+    {"type":"hand", "length":141, "angle":"minute*6", "stroke":4, "fill":"brass", "when":"valid"},
+    {"type":"text", "text":"--:--", "when":"!valid", "size":45}
+  ],
+  "taps": [
+    {"x":233,"y":323,"w":148,"h":54,"do":[{"open":"today"}]},
+    {"x":233,"y":210,"w":250,"h":150,"do":[{"open":"assistant"}]}
+  ]
+}

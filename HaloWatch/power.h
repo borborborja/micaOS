@@ -49,10 +49,21 @@ static void pw_wake(uint8_t w) {  // the screen where it was, at full brightness
 
 // Every frame, first (before the face: Always On wants its digits without rolling)
 static int shortcutTarget=-1;
+static constexpr int showApps=FIRST_MINI+Mini::slots;
+static Mica::Buttons::Recognizer bootKey;
+static const char *quietMessage;
+static char shortcutApp[13];
+static void cancel_keys(){
+  bootKey.reset();
+  bootVoice=BootVoice::Off;
+  shortcutTarget=-1;
+  shortcutApp[0]=0;
+}
 static uint32_t quietUntil;
 static Layer quietLayer;
 static uint32_t shortcutDeadline;
 static void shortcut(int entry) {
+  cancel_keys();
   shortcutTarget=entry;
   shortcutDeadline=halo_ms()+1900;
   if (!halo_nav_on_face() && !halo_nav_at_home()) {
@@ -62,14 +73,30 @@ static void shortcut(int entry) {
 }
 static void shortcut_tick() {
   if (shortcutTarget<0) return;
-  if (pw_mode!=PW_ACTIVE || dp_locked || Mica::due(halo_ms(),shortcutDeadline)) shortcutTarget=-1;
-  else if (halo_nav_on_face()) { launch_from_face(shortcutTarget); shortcutTarget=-1; }
-  else if (halo_nav_at_home()) { open_req=shortcutTarget; shortcutTarget=-1; }
+  if (pw_mode!=PW_ACTIVE || dp_locked || ringing || Mica::due(halo_ms(),shortcutDeadline)) {cancel_keys();return;}
+  if (!halo_nav_on_face() && !halo_nav_at_home())return;
+  if (shortcutApp[0]) {
+    const int slot=Studio::findApp(shortcutApp);
+    if(slot<0){cancel_keys();return;}
+    shortcutTarget=FIRST_MINI+slot;
+    shortcutApp[0]=0;
+  }
+  // Settings has child screens. They need the menu's navigation stack,
+  // since a face overlay only displays one screen.
+  if(shortcutTarget==ENTRY_SETTINGS && halo_nav_on_face()){
+    halo_nav_to_face(false);
+    return;
+  }
+  if (shortcutTarget==showApps)halo_nav_to_face(false);
+  else if (halo_nav_on_face()) launch_from_face(shortcutTarget);
+  else open_req=shortcutTarget;
+  shortcutTarget=-1;
 }
 static void side_button() {
   static uint32_t first;
   static bool waiting;
   const auto event=halo_pwr_event();
+  if(event)cancel_keys();
   const auto ms=halo_ms();
   if (event & HALO_PWR_LONG) {
     waiting=false;
@@ -117,51 +144,89 @@ static void side_button() {
   if (waiting && ms-first>420) { waiting=false; dp_lock_set(true); }
 }
 
-static bool boot_action() {
-  static uint32_t first;
-  static bool waiting;
-  const bool click=halo_boot_click();
-  const auto now=halo_ms();
-  if (pressBoot && digitalRead(0)) {
-    assistant_hold(false);
-    pressBoot=false;
-  }
-  if (pw_mode!=PW_ACTIVE || dp_locked) {
-    if (click && dp_locked && ringing) { bell_dismiss();return false; }
-    waiting=false; return click;
-  }
-  if (click && ringing) {
-    bell_dismiss();
-    return false;
-  }
-  if (click && assistantShown && (assistant_mobile() ||
-      (ptMode && WatchClaw::active()))) {
-    pressBoot=true;
-    assistant_hold(true);
-    return false;
-  }
-  if (click && (claw_active() || webShown)) { claw_stop(); if (webShown) halo_nav_back(); return true; }
-  if (click && waiting && now-first<=360) {
-    waiting=false;
-    const int shortcuts[]={ENTRY_OPENCLAW,ENTRY_RECORDER,ENTRY_TODAY,ENTRY_ALARM};
-    shortcut(shortcuts[ui.shortcut]);
-    return false;
-  }
-  if (click) { first=now; waiting=true; }
-  if (waiting && now-first>360) {
-    if (!digitalRead(0)) {
-      if (now-first>=3000) {
-        waiting=false;
-        ui.dnd=!ui.dnd;
-        if (ui.dnd) Mica::clearCards(false);
-        Mica::change(ui);
-        quietUntil=now+2000;
-        pw_active_us=esp_timer_get_time();
-      }
-      return false;
+static void key_message(const char *text) {
+  quietMessage=text;
+  quietUntil=halo_ms()+2000;
+}
+static void run_key(unsigned index) {
+  namespace B=Mica::Buttons;
+  pw_active_us=esp_timer_get_time();
+  const auto action=ui.action(index);
+  switch(action) {
+    case B::Voice:
+      shortcut(ENTRY_OPENCLAW);
+      bootVoice=index==2 ? BootVoice::Hold : BootVoice::Tap;
+      voiceDeadline=shortcutDeadline;
+      return;
+    case B::Menu:shortcut(showApps);return;
+    case B::Face:
+      ui.face=Studio::nextFace(ui.face,1);
+      Mica::change(ui);
+      if(!halo_nav_on_face()) {halo_nav_to_face(true);halo_nav_back();}
+      halo_damage_all();return;
+    case B::Quiet:
+      ui.dnd=!ui.dnd;
+      if (ui.dnd) Mica::clearCards(false);
+      Mica::change(ui);
+      key_message(ui.dnd ? tr({"Do not disturb","No molestar","No molestis","Non disturbare"}) :
+         tr({"Alerts on","Avisos activos","Avisos activats","Avvisi attivi"}));
+      return;
+    case B::Economy:
+      ui.economy=!ui.economy;
+      Mica::change(ui);
+      key_message(ui.economy ? tr({"Battery saver","Ahorro","Estalvi","Risparmio"}) :
+           tr({"Saver off","Ahorro desactivado","Estalvi desactivat","Risparmio disattivato"}));
+      return;
+    case B::None:return;
+    case B::App:{
+      const int slot=Studio::findApp(ui.targets[index]);
+      if (slot<0) {key_message(tr({"App missing","Falta la app","Falta l’app","App mancante"}));return;}
+      shortcut(FIRST_MINI+slot);
+      memcpy(shortcutApp,ui.targets[index],sizeof(shortcutApp));
+      return;
     }
-    waiting=false;
-    return true;
+    default:shortcut(ButtonSettings::entries[action]);
+  }
+}
+static bool boot_action() {
+  const bool click=halo_boot_click(),down=!digitalRead(0);
+  const auto now=halo_ms();
+  if (ringing || dp_locked || pw_mode!=PW_ACTIVE || pw_cmd_sleep) {
+    cancel_keys();
+    if (click && ringing) {bell_dismiss();return false;}
+    return click;
+  }
+  if (click || bootKey.active)pw_active_us=esp_timer_get_time();
+  if (bootVoice!=BootVoice::Off && (Mica::due(now,voiceDeadline) || (bootVoice==BootVoice::Hold && !down)))
+    bootVoice=BootVoice::Off;
+  if (pressBoot && (!pressing || (bootLatched ? click : !down))) {
+    if(pressing)assistant_hold(false);
+    pressBoot=bootLatched=false;
+    bootKey.reset();
+    return false;
+  }
+  if (Privacy::waiting || Mica::approval.view().token || Mica::Wake::shared.pending() ||
+      Mica::otaPending || Studio::busy() || voiceWifi.active() || assistantSettings || answerView.active()) {
+    cancel_keys();
+    return false;
+  }
+  if (assistantShown && (assistant_mobile() || (ptMode && WatchClaw::active()))) {
+    bootKey.reset();
+    if (click && !pressing) {assistant_hold(true);pressBoot=pressing;bootLatched=false;}
+    return false;
+  }
+  if (claw_active() || webShown) {
+    bootKey.reset();
+    if (click) {claw_stop();if (webShown)halo_nav_back();}
+    return click;
+  }
+  using G=Mica::Buttons::Gesture;
+  switch(bootKey.update(now,click,down)){
+    case G::Single:return true;
+    case G::Double:run_key(0);break;
+    case G::Triple:run_key(1);break;
+    case G::Long:run_key(2);break;
+    default:break;
   }
   return false;
 }
@@ -170,8 +235,7 @@ static void quiet_label() {
   if (Mica::due(halo_ms(),quietUntil)) quietUntil=0;
   else {
     quietLayer.pill(CX,CX,388,90,0x263230);
-    quietLayer.label(t24,ui.dnd ? tr({"Do not disturb","No molestar","No molestis","Non disturbare"}) :
-         tr({"Alerts on","Avisos activos","Avisos activats","Avvisi attivi"}),CX,CX,tint());
+    quietLayer.label(t24,quietMessage,CX,CX,tint(),1,345);
   }
   quietLayer.finish();
 }
@@ -313,7 +377,13 @@ static void power_layout() {
   extraView=v;
   extraFace=ui.face;
   if (!l.begin(v)) return;
-  if (ui.face==0) {
+  if (Design::layout(v,true)) {
+    l.finish();
+    return;
+  }
+  if (ui.face>=4) {
+    l.label(n48,faceTime,CX,233,PW_TIME,1.43f,298);
+  } else if (ui.face==0) {
     l.label(t24,dateText,CX,128,PW_DATE);
     l.label(n48,faceTime,CX,207,PW_TIME,1.58f,300);
     l.pill(CX,310,112,68,0x608779);
@@ -339,6 +409,7 @@ static void power_layout() {
   l.finish();
 }
 static void power_draw() {
+  Design::draw();
   ambientLayer.draw();
   if (extraFace==1) { halo_roll_draw(clockArt->date); halo_roll_draw(clockArt->time); }
   else draw_extras(true);

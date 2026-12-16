@@ -218,16 +218,93 @@ static void webBluetooth(){
   bindProfile({});
   std::cout<<"Mica Web Bluetooth profile channel, approval, lock, bad CRC, replay and disconnect OK\n";
 }
+static string design(const string &name) {
+  std::ifstream file("build/designs/"+name+".mic2",std::ios::binary);
+  assert(file);
+  return string(std::istreambuf_iterator<char>(file),{});
+}
+static void designs() {
+  const auto initial=Fixture::bytes();
+  const auto map=design("face-marea"),pot=design("app-pot");
+  transfer(map,'A');assert(next()=="!format");
+  transfer(pot,'F');assert(next()=="!format");
+  transfer(map,'F');approve("!declined",false);
+  assert(!all().faces[0].bytes && !Mica::prefs.face);
+  for(auto id:{"marea","meridia","radar","refugi"}){
+    auto face=design(string("face-")+id);
+    transfer(face,'F');approve();
+  }
+  assert(Mica::prefs.face==7 && all().faces[0].bytes==map.size() && all().faces[1].seconds);
+  assert(nextFace(7,1)==0 && nextFace(0,-1)==7 && nextFace(4,1)==5);
+  auto fifth=map;fifth.replace(fifth.find("marea"),5,"white");
+  transfer(fifth,'F');assert(next()=="!faces");
+  transfer(map,'F');assert(next()=="!version");
+  assert(!send("@Sdeadbeef900000000") && !send("@-deadbeefeffffffff"));
+  assert(send("@Sdeadbeefa00000000") && next()=="!stale");
+  auto id=all().faces[0].crc;
+  assert(send("@Sdeadbeefa"+hex(id)));approve();
+  assert(Mica::prefs.face==4);
+  auto newer=map;newer[6]=2;
+  transfer(newer,'F');Fixture::writeFailure(true);approve("!storage");
+  Fixture::writeFailure(false);Fixture::reboot();
+  assert(all().faces[0].crc==id && all().faces[0].revision==1);
+  transfer(newer,'F');approve();
+  assert(send("@-deadbeefa"+hex(id)) && next()=="!stale");
+  Mini::Info info;
+  uint8_t bytes[Scene::maxBytes];
+  assert(faceInfo(4,info) && copyFace(4,info,bytes) && info.revision==2 &&
+    !memcmp(bytes,newer.data(),newer.size()));
+  transfer(pot);approve();
+  transfer(design("app-ritme"));approve();
+  assert(all().apps[0].graphic && all().apps[0].bytes==pot.size() && findApp("pot")==0);
+  assert(send("@?deadbeef") && next().find("H|")==0);
+  assert(next().find("A|0|pot|")==0 && next().find("A|1|ritme|")==0);
+  for(unsigned i=0;i<4;i++)assert(next().find("F|"+std::to_string(i+10)+"|")==0);
+  assert(next()=="=");
+  Scene::Data d;
+  Scene::Route route;
+  Scene::Session run;
+  assert(open(0) && graphic(run) && run.state.reg[0]==36 && run.state.reg[1]==3);
+  assert(action(run,d,364,197,route) && run.state.reg[0]==37);
+  assert(action(run,d,233,399,route) && run.state.reg[3]==37 && run.state.reg[4]==1 && run.state.page==1);
+  assert(send(drop(0,all().apps[0].crc)) && next()=="!active");
+  close();poll();Fixture::reboot();
+  assert(open(0) && graphic(run) && run.state.reg[3]==37 && run.state.reg[4]==1 && run.state.page==1);
+  assert(action(run,d,233,395,route) && route.effect==Scene::Exit);
+  close();
+  assert(open(1) && graphic(run));
+  assert(action(run,d,233,327,route) && run.state.page==1);
+  hostms+=19999;
+  assert(!action(run,d,-1,-1,route) && run.state.page==1);
+  hostms+=1;
+  assert(action(run,d,233,306,route) && run.state.page==2 && !run.state.reg[0]);
+  assert(action(run,d,233,306,route) && run.state.reg[0]==1 && !run.state.page);
+  assert(action(run,d,233,327,route) && run.state.page==1);
+  close();poll();Fixture::reboot();
+  assert(open(1) && graphic(run) && run.state.reg[0]==1 && run.state.page==0);
+  close();
+  for(unsigned i=0;i<2;i++){assert(send(drop(i,all().apps[i].crc)));approve();}
+  Fixture::damage(11);Fixture::reboot();
+  assert(all().damaged==1<<11 && nextFace(4,1)==6);
+  for(unsigned i=0;i<4;i++){
+    assert(send("@-deadbeef"+hex(i+10,1)+hex(all().faces[i].crc)));
+    approve();
+  }
+  Fixture::reboot();
+  assert(!Mica::prefs.face && !all().damaged && Fixture::bytes()==initial && nextFace(3,1)==0);
+  std::cout<<"MICA2: four faces, activation, atomic upgrades, app state, timed transitions and removal OK\n";
+}
 int main() {
   assert(begin());poll();
   webTransfer();webBluetooth();
   home();
+  designs();
   assert(checksum("123456789",9)==0xcbf43926);
   assert(all().available);
   assert(send("@?deadbeef"));
   assert(next().find("H|0|")==0 && next()=="=" && next().empty());
   auto a=readApp("aigua");
-  assert(!send("@?00000000") && !send("@+deadbeefA100000123456") && !send("@?no!bueno"));
+  assert(!send("@?00000000") && !send("@+deadbeefA300100123456") && !send("@?no!bueno"));
   assert(!send("@Mdeadbeef200") && !send("@Mdeadbeef020") && !send("@Mdeadbeef040"));
   assert(!send("@-deadbeef900000000"));
   assert(send("@Mdeadbeef19f"));assert(next()=="+" && all().hidden==Mini::hideable);

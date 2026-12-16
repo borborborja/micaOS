@@ -1,6 +1,6 @@
 import {strict as assert} from "node:assert";
 import {laboratory} from "./live.mjs";
-const input=[];
+const input=[],busyFrame=500;
 for await(const chunk of process.stdin)input.push(chunk);
 const auth=JSON.parse(Buffer.concat(input));
 await laboratory(async({page,tab,tap,screen,ready})=>{
@@ -35,7 +35,7 @@ await laboratory(async({page,tab,tap,screen,ready})=>{
   const control=page.locator(".entity").first().locator("input[type=checkbox]");
   assert.equal(await control.isChecked(),false);await control.check();
   await page.click("#saveHouse");await approve();
-  await result(/Casa desada/);await tile(0);await page.waitForTimeout(520);
+  await result(/Casa desada/);await tile(0);await page.waitForTimeout(busyFrame+520);
   assert.equal(calls.length,1);
   await tap(233,341);assert.equal(calls.length,1);await tap(233,313);
   await result(/Lectura actualitzada/);await action(0);
@@ -78,4 +78,18 @@ await laboratory(async({page,tab,tap,screen,ready})=>{
   await page.waitForTimeout(680);await tap(233,341);await tap(233,313);await result(/Lectura actualitzada/);
   assert.equal(calls.length,count+2);
   assert.equal(calls.filter(x=>x.op==="change").length,2);
-},{timeout:10500});
+},{timeout:10500,before:async page=>{
+  await page.addInitScript(stall=>{
+    // Simulate a busy frame after approval. The transfer can finish before
+    // the next scheduled redraw clears the overlay.
+    const animate=window.requestAnimationFrame.bind(window);
+    let after=0;
+    window.addEventListener("pointerup",e=>{
+      if(e.target.id==="screen"&&e.target.dataset.page==="-2")after=performance.now()+stall;
+    },true);
+    window.requestAnimationFrame=fn=>animate(function run(now){
+      if(now<after && fn.name==="renderLoop")animate(run);
+      else fn(now);
+    });
+  },busyFrame);
+}});

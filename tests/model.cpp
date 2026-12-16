@@ -31,6 +31,52 @@ static void clocks() {
   assert(inflection("Ho sento!") == Tone::Gentle && inflection("Auguri!") == Tone::Excited);
   assert(inflection("What now?")==Tone::Question && inflection("Gracias.")==Tone::Joyful);
   assert(inflection("Ara són les cinc.")==Tone::Calm);
+  { // NVS migration keeps the legacy gesture and all user choices.
+    Options prev;
+    prev.schema=1;prev.speech=255;prev.volume=15;prev.shortcut=3;
+    strcpy(prev.name,"Prova");
+    Options fresh;
+    memcpy(&fresh,&prev,legacyPrefs);
+    assert(migratePrefs(fresh) && fresh.shortcut==3 && !fresh.speech && fresh.volume==15);
+    assert(!strcmp(fresh.name,"Prova") && fresh.triple==Buttons::Menu && fresh.hold==Buttons::Quiet);
+    for(unsigned i=0;i<3;i++){
+      fresh.action(i)=Buttons::App;
+      assert(!fresh.valid());
+      strcpy(fresh.targets[i],"../app");assert(!fresh.valid());
+      strcpy(fresh.targets[i],"app_12345678");assert(fresh.valid());
+      fresh.action(i)=Buttons::Voice;assert(!fresh.valid());
+      fresh.targets[i][0]=0;assert(fresh.valid());
+      fresh.action(i)=17;assert(!fresh.valid());fresh.action(i)=15;
+    }
+    prev.shortcut=4;assert(!migratePrefs(prev));
+    using B=Buttons::Recognizer;
+    using G=Buttons::Gesture;
+    for(uint32_t t:{100u,UINT32_MAX-55,UINT32_MAX-650}){
+      B key;
+      assert(key.update(t,true,true)==G::Idle);
+      assert(key.update(t+40,false,false)==G::Idle);
+      assert(key.update(t+40+B::gap,false,false)==G::Idle);
+      assert(key.update(t+41+B::gap,false,false)==G::Single);
+      for(int n:{2,3}) {
+        for(int i=0;i<n;++i) {
+          t+=B::gap+30;
+          assert(key.update(t,true,true)==G::Idle);
+          assert(key.update(t+30,false,false)==(i==2 ? G::Triple:G::Idle));
+        }
+        assert(key.update(t+B::gap+31,false,false)==(n==2 ? G::Double:G::Idle));
+      }
+      t+=2000;
+      assert(key.update(t,true,false)==G::Idle);
+      assert(key.update(t+80,true,true)==G::Idle);
+      assert(key.update(t+79+B::threshold,false,true)==G::Idle);
+      assert(key.update(t+80+B::threshold,false,true)==G::Long);
+      assert(key.update(t+7200,false,true)==G::Idle);
+      assert(key.update(t+7300,false,false)==G::Idle);
+      assert(key.update(t+8500,false,false)==G::Idle);
+      key.update(t,true,true);key.reset();
+      assert(key.update(t+3000,false,true)==G::Idle);
+    }
+  }
   Options o;
   assert(o.valid() && o.pixel==1);
   uint8_t language=0;
@@ -39,7 +85,7 @@ static void clocks() {
   assert(o.pixel==1 && o.color==4 && o.face==3 && language==2);
   char encoded[31];packAppearance(encoded,o,language);
   assert(!strcmp(encoded,preset));
-  for (const char *bad:{"H1432:","H2000:A","H1500:A","H0042:A","H1014:A","H1432:Luna ",
+  for (const char *bad:{"H1432:","H2000:A","H1500:A","H0082:A","H1014:A","H1432:Luna ",
     "H1432: ","H1111:abcdefghijklmnopqrstuvwxy","H1432:\xc3","H1432:\n","H1432:🎤"})
     assert(!appearance(bad,strlen(bad),o,language));
   assert(!appearance("H1432:ok\0bad",12,o,language));
@@ -54,7 +100,7 @@ static void clocks() {
     assert(!strcmp(zoneLabels[i],i==6?"Sydney":"Chicago"));
     assert(local.tm_hour==(i==6 ? 11:18));
   }
-  o.face=4;assert(!o.valid());o.face=0;
+  o.face=7;assert(o.valid());o.face=8;assert(!o.valid());o.face=0;
   o.alarm=1440;assert(!o.valid());o.alarm=0;
   o.zone=8;assert(!o.valid());o.zone=0;
   o.name[24]='*';assert(!o.valid());o.name[24]=0;

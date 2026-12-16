@@ -12,7 +12,7 @@ final class Appearance {
     this.name=Normalizer.normalize(name.trim(),Normalizer.Form.NFC);
   }
   String packet() {
-    if(pixel<0 || pixel>1 || color<0 || color>4 || face<0 || face>3 || language<0 || language>3 ||
+    if(pixel<0 || pixel>1 || color<0 || color>4 || face<0 || face>7 || language<0 || language>3 ||
         name.getBytes(UTF_8).length>24 || !name.matches("[ -~ÀÁÈÉÌÍÏÒÓÙÚÜÇÑàáèéìíïòóùúüçñ’¡¿–—−°«»…·]+"))return null;
     return "H"+pixel+color+face+language+":"+name;
   }

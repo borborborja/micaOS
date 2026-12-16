@@ -23,6 +23,7 @@ import WebKit
             if home {line("A|0|casa|1|\(profile.isEmpty ? 113:151)|20cd0498|Casa|2")}
             if !pet.isEmpty {line("P|51326|\(pet)|73|NiuTest")}
             line("=")
+        case 75:line("K|1|0||11||4||0");line("=")
         case 68:
             precondition(home)
             if profile.isEmpty {line("D|00000000|0|1|0|0|0|0|")}
@@ -169,6 +170,16 @@ import WebKit
         try await until("$('petName').value==='NiuTest' && $('species').value==='mussol'")
         peer.peer=UUID();engine.connection(peer.peer)
         try await until("!$('adopt').disabled && !$('pets').inert")
+        try await click("menuTab")
+        try await until("!$('physicalKeys').hidden && $('key-hold').value==='4' && $('key-triple').value==='11'")
+        try await click("designsTab")
+        try await until("$('designSamples').children.length>=6 && !$('designSave').disabled")
+        try await click("designSave")
+        for _ in 0..<60 where !engine.exporting {try await Task.sleep(nanoseconds:50_000_000)}
+        guard let source=engine.file else {throw PocketError("Missing .micaface export")}
+        precondition(source.name=="marea.micaface" && String(decoding:source.bytes,as:UTF8.self).contains("MICA2"))
+        engine.exporting=false;engine.finishExport(true)
+        try await click("petsTab")
         try await click("adopt")
         try await until("$('status').textContent.includes('viu al rellotge') && $('petOnWatch').textContent.includes('NiuTest')")
         precondition(peer.payload==bytes && peer.pet==digest && peer.changed && peer.accepted==1 && peer.chunks==325)

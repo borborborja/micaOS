@@ -8,7 +8,10 @@
 #include "wifi_request.h"
 
 static Layer assistant;
-static bool pressing, ptMode, assistantSettings, assistantWifi;
+static bool pressing, ptMode, assistantSettings, assistantWifi,pressBoot,bootLatched;
+enum class BootVoice:uint8_t { Off, Tap, Hold };
+static BootVoice bootVoice=BootVoice::Off;
+static uint32_t voiceDeadline;
 static WifiRequest voiceWifi;
 static bool assistant_mobile() {
   return !assistantWifi && !voiceWifi.active() && !assistantSettings && Phone::snapshot().mode==Phone::Connected;
@@ -24,7 +27,8 @@ static void claw_stop() {
   Mica::answer.clear();
   WatchClaw::stop();
   Phone::cancel();
-  pressing=false;
+  pressing=pressBoot=bootLatched=false;
+  bootVoice=BootVoice::Off;
 }
 static void claw_build() { WatchClaw::begin(); }
 static void claw_enter() {
@@ -89,7 +93,6 @@ static const char *claw_hint(WatchClaw::State state) {
 }
 
 static bool assistantShown;
-static bool pressBoot;
 static uint32_t assistantPressedAt;
 static void assistant_hold(bool down) {
   if (down && (voiceWifi.active() || assistantSettings || answerView.active() || Mica::approval.view().token)) return;
@@ -97,6 +100,7 @@ static void assistant_hold(bool down) {
     const auto state=WatchClaw::snapshot().state;
     if (state==WatchClaw::Thinking || state==WatchClaw::Speaking) WatchClaw::interrupt();
   }
+  if (!down) pressBoot=bootLatched=false;
   pressing=down;
   if (down) assistantPressedAt=millis();
   if (assistant_mobile()) Phone::talk(down);
@@ -244,6 +248,21 @@ static void claw_update(float dt) {
   const bool phone=assistant_mobile();
   const auto &f=halo_finger;
   const bool ready=s.state==Listening || s.state==Thinking || s.state==Speaking;
+  if (bootVoice!=BootVoice::Off) {
+    const auto request=bootVoice;
+    bootVoice=BootVoice::Off;
+    if (Mica::due(halo_ms(),voiceDeadline) || (request==BootVoice::Hold && digitalRead(0)))return;
+    if (phone || (ptMode && ready)) {
+      assistant_hold(true);
+      pressBoot=pressing;
+      bootLatched=pressing && request==BootVoice::Tap;
+    } else if (!active() && paired()) {
+      // Wi-Fi consumes more power. Opening its review must never arm a
+      // microphone for an unrelated later press.
+      voiceWifi.review();
+    }
+    return;
+  }
   if (f.pressed && !f.owner && fabsf(f.x-CX)<137 && f.y>=81 && f.y<=219) {
     if (phone || (ptMode && ready)) {
       assistant_hold(true);
@@ -338,6 +357,9 @@ static void claw_layout(const HaloView &v) {
   else if (online && s.excerpt[0]) hint=s.excerpt;
   else if (online && !hold) hint=tr({"Tap Mica to mute or interrupt","Toca para silenciar o interrumpir","Toca per silenciar o interrompre", "Tocca per silenziare o interrompere"});
   else if (!busy && s.state==Idle) hint=tr({"Tap Wi-Fi for voice or text","Toca Wi-Fi para voz o texto","Toca Wi-Fi per triar veu o text","Tocca Wi-Fi per voce o testo"});
+  if (pressBoot && pressing) hint=bootLatched ?
+      tr({"Click BOOT to send","Clic en BOOT para enviar","Clica BOOT per enviar","Premi BOOT per inviare"}) :
+      tr({"Release BOOT to send","Suelta BOOT para enviar","Deixa anar BOOT per enviar","Rilascia BOOT per inviare"});
   l.lines(hint,307,2,330,TEXT,t20);
   const char *action=mobile || s.state==Setup ? tr({"Back","Atrás","Torna", "Indietro"}):
         busy ? tr({"End call","Colgar","Penja", "Riaggancia"}) : error ? tr({"Try again","Reintentar","Torna-hi", "Riprova"}):

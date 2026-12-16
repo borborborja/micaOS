@@ -1,0 +1,63 @@
+{
+  "$schema":"../../sdk/mica.schema.json",
+  "format":"MICA2", "kind":"app", "id":"ritme", "version":1,
+  "title":"Ritme", "subtitle":"Intervals de 20 segons", "tint":1,
+  "icon":"18247e42464a423c", "refresh":"second",
+  "vars":{"rounds":0},
+  "palette":{"glow":"#FFB578","pale":"#FFDDBB","dark":"#2A1D18"},
+  "styles":{"cta":{"fill":"glow","radius":34},"label":{"fill":"dark","size":26,"font":"bold"}},
+  "screens":[
+    {
+      "id":"start",
+      "layers":[
+        {"type":"text","text":"RITME","size":23,"fill":"glow","y":74},
+        {"type":"text","text":"20","font":"digits","size":125,"y":172,"fill":"pale"},
+        {"type":"text","text":"segons per ronda","size":22,"y":249},
+        {"type":"rect","style":"cta","w":241,"h":68,"y":327},
+        {"type":"text","style":"label","text":"Comença","y":327},
+        {"type":"text","text":"Rondes · {rounds}","size":19,"fill":"pale","y":400}
+      ],
+      "taps":[
+        {"x":233,"y":327,"w":241,"h":68,"do":[{"goto":"timer"}]},
+        {"x":233,"y":400,"w":170,"h":44,"when":"rounds>0","do":[{"goto":"reset"}]}
+      ]
+    },
+    {
+      "id":"timer","after":{"seconds":20,"goto":"done"},
+      "layers":[
+        {"type":"arc","r":193,"stroke":12,"fill":"dark"},
+        {"type":"arc","r":193,"stroke":12,"fill":"glow","sweep":"left*18"},
+        {"type":"text","y":111,"text":"RONDA {rounds+1}","size":21,"fill":"pale"},
+        {"type":"text","text":"{left:02}","size":132,"font":"dots","y":221,"fill":"glow"},
+        {"type":"text","text":"Cancel·la","size":25,"y":345}
+      ],
+      "taps":[{"x":233,"y":345,"w":180,"h":70,"do":[{"goto":"start"}]}]
+    },
+    {
+      "id":"done",
+      "layers":[
+        {"type":"text","text":"Fet!","font":"bold","size":72,"y":143,"fill":"glow"},
+        {"type":"text","text":"20 segons","size":28,"y":218},
+        {"type":"rect","style":"cta","w":232,"h":68,"y":306},
+        {"type":"text","style":"label","text":"Compta-la","y":306},
+        {"type":"text","text":"Omet","y":388,"fill":"pale"}
+      ],
+      "taps":[
+        {"x":233,"y":306,"w":232,"h":68,"do":[{"set":"rounds","value":"rounds+1"},{"goto":"start"}]},
+        {"x":233,"y":388,"w":152,"h":54,"do":[{"goto":"start"}]}
+      ]
+    },
+    {
+      "id":"reset",
+      "layers":[
+        {"type":"text","text":"Posa el recompte a zero?","size":27,"y":151,"width":370},
+        {"type":"text","text":"Esborra","size":32,"y":243,"font":"bold","fill":"glow"},
+        {"type":"text","text":"Cancel·la","size":27,"y":323}
+      ],
+      "taps":[
+        {"x":233,"y":243,"w":240,"h":70,"do":[{"set":"rounds","value":0},{"goto":"start"}]},
+        {"x":233,"y":323,"w":240,"h":70,"do":[{"goto":"start"}]}
+      ]
+    }
+  ]
+}

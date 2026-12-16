@@ -14,12 +14,14 @@ Funcions de referència a [On its own](https://nuv1.com/on-its-own/), [Character
 | Personatge | Llavor original amb brot, expressions de píxel o formes arrodonides. Mira, parpelleja, reacciona al moviment, al tacte, a les carícies, al nivell de bateria, al moment del dia i a la conversa. |
 | Mascota pròpia | Una animació de píxels creada al [taller](taller.md), amb reaccions al tacte i a la conversa i fins a setze direccions de mirada. Funciona sense xarxa després d’adoptar-la. |
 | Miniaplicacions | Fins a vuit paquets de dades, amb pantalles, botons, comptadors i temporitzadors mentre són oberts. Es poden afegir, actualitzar o esborrar per Bluetooth o pel panell. Set dreceres del sistema es poden amagar. |
-| [Casa](casa.md) | Aplicació instal·lable, giny accessible des de les quatre esferes i connexió directa per Wi-Fi a Home Assistant. Fins a sis entitats, consulta de sensors i encesa o apagada amb confirmació. |
+| [Casa](casa.md) | Aplicació instal·lable, giny accessible des de totes les esferes i connexió directa per Wi-Fi a Home Assistant. Fins a sis entitats, consulta de sensors i encesa o apagada amb confirmació. |
 | Càmeres | Visor MJPEG de Home Assistant i captures JPEG cada tres segons, sense àudio. Ampliació tàctil i límit de 45 segons. |
 | Comportament | Una xarxa petita amb pesos definits al codi escull un estat. Els hàbits persistents varien amb les interaccions i el ritme del dia. Pot llegir, fer bombolles, esmorzar, taral·lejar o mirar les estrelles. No s’escolta el micròfon en repòs. |
 | Avui | Salutació en despertar al matí, data, previsió i agenda quan hi ha dades disponibles. |
-| Quatre esferes | Mica, Halo, analògica i matriu de partícules amb animació al canvi de minut. Repòs amb menys llum, actualització per minuts i desplaçament del contingut. |
-| Personalització | Nom, cinc colors, estil de personatge, català, castellà, anglès i italià, brillantor, volum, espera, sempre activa, apagada, estalvi, silenci i doble BOOT. |
+| Quatre esferes integrades | Mica, Halo, analògica i matriu de partícules amb animació al canvi de minut. Repòs amb menys llum, actualització per minuts i desplaçament del contingut. |
+| [Esferes i apps MICA2](mica2.md) | Quatre esferes personalitzades addicionals. Apps amb pantalles, variables guardades i accions tàctils. Sis plantilles, editor visual web, compilador local i format obert. |
+| [Botó BOOT](boto.md) | Assignació independent de dos clics, tres clics i pulsació llarga. Obre una app pel seu identificador, canvia d’esfera o inicia un torn de veu, entre altres opcions. |
+| Personalització | Nom, cinc colors, estil de personatge, català, castellà, anglès i italià, brillantor, volum, espera, sempre activa, apagada, estalvi i silenci. |
 | Rellotges | Alarma diària i alarmes d’un sol ús amb tres melodies i mode visual, compte enrere, cronòmetre amb parcials, ajust de data, hora i zona, sis avisos locals persistents amb opció d’ajornar-los. |
 | Notes | Veu, reunió, idea, somni i estèreo. Marques, forma d’ona, indicador de temps i espai, reproducció, salts de quinze segons en Opus, esborrament i intent de recuperació si es talla l’alimentació. |
 | Capacitat | Fins a 99 notes. Aproximadament dues hores en total amb la partició buida i el format de veu comprimit. L’estèreo PCM ocupa molt més. |

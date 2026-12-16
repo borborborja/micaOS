@@ -20,6 +20,14 @@ A **Ajustos**, tria el nom, el personatge, l’esfera, la zona horària, el so i
 
 El navegador executa el codi de les pantalles, els gestos i les miniapps de micaOS compilat a WebAssembly. El Mac aporta la xarxa, el micròfon, el so i el rellotge. La pantalla física, la bateria, els sensors, les ràdios i els botons són simulats. La gravadora de la placa, el seu punt d’accés i la recepció de notificacions del telèfon requereixen maquinari. Mantén la pestanya visible per provar els avisos. Per despertar-te, utilitza una alarma ja verificada.
 
+## Crea una esfera o una app
+
+Prem **Crea esferes i apps** o **Taller → Crea**. Prova les sis plantilles, edita la paleta i tria **Edita les capes** per situar cada peça amb el ratolí o el dit. Prova també la vista de repòs. A les apps, els tocs de prova tenen el seu propi estat. Exporta la font `.micaface` o `.micaapp` abans de canviar de destí. El perfil conserva els programes instal·lats. [Manual MICA2, esquemes i exemples](mica2.md).
+
+![Quatre plantilles d’esfera interpretades al navegador](previews/esferes-mica2.png)
+
+A **Ajustos → Botó BOOT · dreceres** assigna dos clics, tres clics i la pulsació llarga. Aplica els canvis i prem el botó virtual per provar-los. Per actualitzar només aquestes dreceres al canell, connecta el rellotge i obre **Bluetooth → Botó BOOT**. Comprova al rellotge cada petició abans d’acceptar-la. [Veu, dreceres i prioritats](boto.md).
+
 ## Parla amb el teu OpenClaw
 
 1. A **Veu**, tria **OpenClaw Realtime**. Prem **Utilitza l’OpenClaw d’aquest Mac** i comprova l’adreça. L’app pot llegir la passarel·la local o remota i el token configurat a `~/.openclaw/openclaw.json`. El token detectat queda dins del pont. Si la detecció falla, escriu l’adreça i el token inicial als camps de la pàgina. Utilitza `wss://` per a un servidor remot.
@@ -44,7 +52,8 @@ L’opció HTTP requereix una IPv4 privada i autorització explícita. Tant el t
 
 Prem **Desa el perfil** i introdueix dues vegades una contrasenya de com a mínim deu caràcters. Conserva-la en un lloc segur. Els canvis aplicats es desaran automàticament en aquesta pestanya. A **El meu perfil → Exporta una còpia** obtindràs un fitxer `.micaweb` xifrat. Amb **Importa una còpia** pots dur-lo a un altre Mac. Revisa les adreces que mostra abans de confirmar.
 
-- El fitxer local és `~/.micaos/panel/rellotge.micaweb`. S’hi inclouen les preferències, la xarxa de la placa, les apps amb el seu estat virtual, el menú, Casa amb el testimoni, les mascotes i les opcions de veu. El navegador utilitza AES-GCM de 256 bits i PBKDF2 amb SHA-256, 600.000 iteracions i sal aleatòria. La contrasenya és necessària per recuperar la còpia.
+- El fitxer local és `~/.micaos/panel/rellotge.micaweb`. S’hi inclouen les preferències, la xarxa de la placa, les esferes instal·lades, les dreceres de BOOT, les apps amb el seu estat virtual, el menú, Casa amb el testimoni, les mascotes i les opcions de veu. El navegador utilitza AES-GCM de 256 bits i PBKDF2 amb SHA-256, 600.000 iteracions i sal aleatòria. La contrasenya és necessària per recuperar la còpia.
+- En obrir un perfil de la RC6 es conserva el doble clic. El triple pren el valor **Menú d’apps** i la pulsació llarga, **No molestis**. Conserva una còpia del perfil anterior si preveus tornar-hi. El perfil actualitzat utilitza més places. Per continuar editant els dissenys, exporta també el fitxer font `.micaface` o `.micaapp` des de **Crea**.
 - El perfil exclou les fotos originals, les imatges de càmera, les converses, l’àudio i la clau d’OpenClaw. La mascota creada a partir d’una foto pot conservar-ne els colors. El pont manté la seva pròpia configuració i identitat d’aparellament per separat. En un altre Mac caldrà vincular-lo.
 - Si el fitxer queda truncat o és il·legible, tria **Recupera el perfil → Importa una còpia**. En validar la contrasenya i confirmar la importació, es conserva el fitxer malmès al mateix directori amb el nom `rellotge-malmes-….bak`. Si has perdut la contrasenya, necessitaràs una altra còpia amb una contrasenya que recordis.
 - Abans de sortir, aplica els canvis d’Ajustos i desa Casa. Si dues finestres modifiquen el mateix perfil, exporta la versió en conflicte abans de recarregar. **Bloqueja** neteja aquesta pestanya. Tanca també les altres pestanyes i atura el pont si comparteixes l’ordinador.
@@ -55,7 +64,8 @@ Prem **Desa el perfil** i introdueix dues vegades una contrasenya de com a míni
 1. Comprova que és la **ESP32-S3 Touch AMOLED 1.75C**. Des de **USB → Obre l’instal·lador**, [fes una còpia dels 32 MiB i instal·la micaOS](guia.md). Completa el primer inici, tanca l’instal·lador i torna a Mica Web. Obre el perfil desat.
 2. A **Ajustos → Wi-Fi del rellotge**, prepara una xarxa de 2,4 GHz i aplica-la. Si vols IA per Wi-Fi, comprova també el pont. Tria una de les dues connexions següents.
 3. Revisa el resum. El Wi-Fi, l’enllaç amb el pont i el testimoni de Casa s’han de marcar expressament. El rellotge rep una clau de transport i el certificat del pont. La clau de la passarel·la OpenClaw es queda al Mac. Comprova els codis a la pantalla física. Si se’n talla l’enviament, revisa els canvis ja aplicats abans de repetir-lo.
-4. Prova l’hora, l’alarma, el so, una pregunta curta i la vista d’una càmera al rellotge. La transferència conserva les altres apps de la placa. Una actualització pot reiniciar les dades de la miniapp. Les converses, els comptadors virtuals, les fotos i les gravacions queden fora del traspàs.
+4. Tria les esferes i les apps que vols copiar. Si transfereixes els ajustos, inclou l’esfera activa i les apps assignades al BOOT que no tingui encara la placa. Cada esfera instal·lada queda activada. Amb els ajustos seleccionats, el traspàs recupera l’esfera triada al perfil fins i tot si ocupa una plaça diferent al dispositiu. Es comproven l’identificador i el CRC o la versió més nova conservada al rellotge.
+5. Prova els tres gestos, l’hora, l’alarma, el so, una pregunta curta i la vista d’una càmera al rellotge. La transferència conserva les altres apps de la placa. Una actualització pot reiniciar les dades de la miniapp. Les converses, els comptadors virtuals, les fotos i les gravacions queden fora del traspàs.
 
 ### Per Bluetooth
 
@@ -64,7 +74,7 @@ Obre **Bluetooth → Connecta** al rellotge desbloquejat. Desconnecta Pocket si 
 ![Sessió de prova amb el perfil recuperat, l’esfera virtual a l’esquerra i la connexió Bluetooth amb la placa de laboratori a la dreta](previews/mica-bluetooth.png)
 
 - **Copia el perfil al rellotge → Revisa els canvis → Envia al rellotge** permet triar el contingut i comprovar la compatibilitat de la versió. La consulta de l’empremta compara la imatge declarada per la placa amb la de l’instal·lador. Per a les claus, utilitza només un dispositiu de confiança.
-- **Taller → Rellotge físic** llegeix l’inventari i l’espai del canell. Pots instal·lar i retirar miniapps, canviar el menú, adoptar una mascota i editar Casa. L’esfera de l’ordinador continua sent una previsualització independent. A **Hora i aparença** pots sincronitzar l’hora i copiar l’aspecte en qualsevol dels dos sentits.
+- **Taller → Rellotge físic** llegeix l’inventari i l’espai del canell. Pots instal·lar i retirar apps o esferes, activar una esfera, canviar les dreceres i el menú, adoptar una mascota i editar Casa. L’esfera de l’ordinador continua sent una previsualització independent. A **Hora i aparença** pots sincronitzar l’hora i copiar l’aspecte en qualsevol dels dos sentits.
 - Per utilitzar el micròfon del rellotge, connecta el pont a **Veu**, torna a **Bluetooth** i marca **Parla des del canell**. Mantén premuda la mascota al rellotge fins a 15 segons. La pregunta completa viatja al pont quan la deixes anar. La resposta segueix el mode de veu o text del rellotge. Si surts d’aquesta pàgina o l’amagues, hauràs de reactivar l’opció.
 - Prem **Desconnecta** abans de tornar a vincular el telèfon. Després de deu minuts sense activitat, Mica Web deixa lliure l’enllaç. Per als calendaris, les notificacions i les alarmes compartides en segon pla, utilitza [Mica Pocket](pocket.md).
 

@@ -40,6 +40,11 @@ def run():
                 pet=(ROOT/"mascotes"/f"{name}.micapet").read_bytes()
                 assert len(pet)==51326 and zlib.crc32(pet)==crc
                 contents.append(pet)
+            designs=sorted((ROOT/"designs"/"faces").glob("*.micaface"))
+            assert [p.stem for p in designs]==["marea","meridia","radar","refugi"]
+            dest=Path(work)/"designs"
+            subprocess.run(["node",ROOT/"sdk/mica.cjs","build",dest,*designs],check=True)
+            contents.extend((dest/("face-"+p.stem+".mic2")).read_bytes() for p in designs)
             output.seek(0x910000+0x500000)
             for item in contents:
                 output.write(struct.pack("<I",len(item)))
@@ -54,7 +59,7 @@ def run():
                 assert 0x3c000000<address<0x3e000000
                 vm.request("pmemsave",val=address,size=2*466*466*2,filename=str(frames))
                 subprocess.run(["node",ROOT / "installer/qr-check.mjs",frames,QEMU],check=True)
-                for check in ("PIN lockout", "profile OK", "Opus transfer", "app v2, state and pet installed", "8 apps, 2 Android pets", "signature rejected",
+                for check in ("PIN lockout", "profile OK", "Opus transfer", "app v2, state and pet installed", "8 apps, 2 Android pets", "4 MICA2 faces and shortcuts", "signature rejected",
                               f"review {fingerprint}", "cancellation kept app0"):
                     assert check in vm.trace(),check
                 with path.open("rb") as f:

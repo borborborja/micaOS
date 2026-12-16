@@ -1,0 +1,52 @@
+{
+  "$schema":"../../sdk/mica.schema.json",
+  "format":"MICA2","kind":"app","id":"pot","version":1,
+  "title":"El pot","subtitle":"Reparteix i arrodoneix","tint":4,"icon":"3c425a725e5a423c",
+  "vars":{"euros":36,"people":3,"tip":10,"last":0,"bills":0},
+  "palette":{"lilac":"#CFB3FF","pale":"#F9F1FF","ink":"#291E3B"},
+  "styles":{"key":{"fill":"ink","radius":31},"label":{"fill":"lilac","font":"bold","size":30}},
+  "screens":[
+    {
+      "id":"bill",
+      "layers":[
+        {"type":"text","text":"PER PERSONA","size":18,"fill":"lilac","y":62},
+        {"type":"text","text":"{ceil(euros*(100+tip)/people)/100:fixed2} EUR","size":50,"font":"bold","fill":"pale","y":113,"width":306},
+        {"type":"rect","style":"key","x":102,"y":197,"w":75,"h":62},
+        {"type":"rect","style":"key","x":364,"y":197,"w":75,"h":62},
+        {"type":"text","style":"label","x":102,"y":197,"text":"-"},
+        {"type":"text","style":"label","x":364,"y":197,"text":"+"},
+        {"type":"text","y":197,"text":"{euros} EUR","width":176,"size":30},
+        {"type":"rect","style":"key","x":102,"y":275,"w":75,"h":62},
+        {"type":"rect","style":"key","x":364,"y":275,"w":75,"h":62},
+        {"type":"text","style":"label","x":102,"y":275,"text":"-"},
+        {"type":"text","style":"label","x":364,"y":275,"text":"+"},
+        {"type":"text","y":275,"text":"{people} a taula","size":27,"width":176},
+        {"type":"text","y":343,"text":"Propina · {tip} %","fill":"lilac"},
+        {"type":"rect","y":399,"w":177,"h":47,"radius":23,"fill":"lilac"},
+        {"type":"text","y":399,"text":"Desa","font":"bold","size":22,"fill":"ink"}
+      ],
+      "taps":[
+        {"x":102,"y":197,"w":84,"h":68,"do":[{"set":"euros","value":"euros-1"}]},
+        {"x":364,"y":197,"w":84,"h":68,"do":[{"set":"euros","value":"min(5000,euros+1)"}]},
+        {"x":102,"y":275,"w":84,"h":68,"do":[{"set":"people","value":"max(1,people-1)"}]},
+        {"x":364,"y":275,"w":84,"h":68,"do":[{"set":"people","value":"min(100,people+1)"}]},
+        {"x":233,"y":343,"w":233,"h":50,"do":[{"set":"tip","value":"(tip+5)%25"}]},
+        {"x":233,"y":399,"w":177,"h":49,"do":[{"set":"last","value":"euros"},{"set":"bills","value":"bills+1"},{"goto":"summary"}]}
+      ]
+    },
+    {
+      "id":"summary",
+      "layers":[
+        {"type":"text","text":"COMPTE {bills}","y":100,"fill":"lilac"},
+        {"type":"text","text":"{last} EUR","size":60,"y":179,"font":"bold","width":340},
+        {"type":"text","text":"Propina · {last*tip/100:fixed2} EUR","size":26,"y":242},
+        {"type":"text","text":"Torna","y":329,"style":"label"},
+        {"type":"text","text":"Surt","y":395,"size":22}
+      ],
+      "taps":[
+        {"x":233,"y":329,"w":216,"h":68,"do":[{"goto":"bill"}]},
+        {"x":233,"y":395,"w":146,"h":53,"do":[{"exit":true}]}
+      ]
+    }
+  ]
+}

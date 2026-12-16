@@ -36,7 +36,7 @@ struct Transfer {
   Casa::View home;
   Mini::State saved;
   Ticket ticket;
-  char replies[Mini::slots+3][replySize]{};
+  char replies[Mini::slots+Scene::faces+3][replySize]{};
   unsigned sent=0,lines=0;
   void reset() {
     data.reset();
@@ -54,7 +54,8 @@ struct Desk {
   bool retry=false;
   uint32_t mountAt=0;
   Entry slot[Mini::slots];
-  Buffer pet;
+  Buffer pet,dials[Scene::faces];
+  Scene::Program *graphic=nullptr;
   Transfer tx;
   Mini::Session run;
   int active=-1,homeAt=-1;
@@ -68,12 +69,13 @@ std::mutex mutex;
 using Guard=std::lock_guard<std::mutex>;
 std::atomic<uint32_t> generation;
 struct FreeProgram {
-  void operator()(Mini::Program *p) const {p->~Program();free(p);}
+  template<class T> void operator()(T *p) const {p->~T();free(p);}
 };
 using Parser=std::unique_ptr<Mini::Program,FreeProgram>;
-Parser parser() {
-  void *p=ps_malloc(sizeof(Mini::Program));
-  return Parser(p ? new(p) Mini::Program():nullptr);
+// Keep both validators off the small loop task stack, including at boot.
+template<class T=Mini::Program> std::unique_ptr<T,FreeProgram> parser() {
+  void *p=ps_malloc(sizeof(T));
+  return std::unique_ptr<T,FreeProgram>(p ? new(p) T():nullptr);
 }
 bool hex(const char *p,unsigned width,uint32_t &out) {
   out=0;
@@ -93,6 +95,7 @@ void mount() {
     Files::unlock(cleaned);
     for(auto &entry:desk->slot)entry=Entry{};
     desk->pet.reset();
+    for(auto &face:desk->dials)face.reset();
     desk->retry=true;
     desk->mountAt=millis()+5000;
   };
@@ -103,7 +106,7 @@ void mount() {
   Casa::View home;
   // Do not publish partially loaded slots. No input can open them before
   // index.available is true. App state and source are verified together.
-  for(unsigned i=0;i<=menuSlot;++i) {
+  for(unsigned i=0;i<storageSlots;++i) {
     Files::Record record;
     auto read=Files::load(i,record);
     if(read==Files::Missing)continue;
@@ -116,6 +119,21 @@ void mount() {
     } else if(ok && i==petSlot) {
       ok=Pet::read(record.body.get(),record.size,record.crc,index.pet);
       if(ok)desk->pet=std::move(record.body);
+    } else if(ok && (isFace(i) || Scene::packed(record.body.get(),record.size))) {
+      auto scene=parser<Scene::Program>();
+      if(!scene)return retry(cleaned);
+      ok=scene->load(record.body.get(),record.size,record.crc) && scene->face==isFace(i) && scene->valid(record.saved);
+      const unsigned offset=isFace(i)?firstFace:0;
+      auto *list=isFace(i)?index.faces:index.apps;
+      for(unsigned j=0;ok && j<i-offset;++j)if(!strcmp(list[j].id,scene->info.id))ok=false;
+      if(ok) {
+        list[i-offset]=scene->info;
+        if(isFace(i))desk->dials[i-offset]=std::move(record.body);
+        else {
+          desk->slot[i].body=std::move(record.body);
+          desk->slot[i].saved=record.saved;
+        }
+      }
     } else if(ok) {
       auto p=parser();
       if(!p)return retry(cleaned);
@@ -187,8 +205,15 @@ void inventory(Transfer &t) {
     // The CRC identifies the installable package for replacement/removal.
     // Casa stores its profile in place of its manifest after provisioning.
     const auto size=int(slot)==desk->homeAt && desk->homeSize ? desk->homeSize:unsigned(app.bytes);
-    snprintf(t.replies[t.lines++],replySize,"@%08lxA|%u|%s|%u|%u|%08lx|%s|%u",token,slot,app.id,
-        unsigned(app.revision),size,(unsigned long)app.crc,app.title,unsigned(app.tint));
+    snprintf(t.replies[t.lines++],replySize,"@%08lxA|%u|%s|%u|%u|%08lx|%s|%u%s",token,slot,app.id,
+        unsigned(app.revision),size,(unsigned long)app.crc,app.title,unsigned(app.tint),app.graphic?"|2":"");
+  }
+  for(unsigned j=0;j<Scene::faces;++j) {
+    const auto &face=idx.faces[j];
+    if(!face.bytes)continue;
+    snprintf(t.replies[t.lines++],replySize,"@%08lxF|%u|%s|%u|%u|%08lx|%s|%u|%u",token,j+firstFace,face.id,
+        unsigned(face.revision),unsigned(face.bytes),(unsigned long)face.crc,face.title,unsigned(face.tint),
+        unsigned(Mica::options().face==4+j));
   }
   if(idx.pet.bytes) {
     const auto &pet=idx.pet;
@@ -269,6 +294,15 @@ const char *prepare(Transfer &t) {
   if(t.op=='?'){inventory(t);return nullptr;}
   if(!idx.available)return "!storage";
   if(t.op=='D')return homeDetails(t);
+  if(t.op=='K'){
+    // A public preference snapshot, with stable IDs for installed apps.
+    const auto o=Mica::options();
+    t.sent=0;t.lines=2;
+    snprintf(t.replies[0],replySize,"@%08lxK|1|%u|%s|%u|%s|%u|%s|%u",(unsigned long)t.token,
+        unsigned(o.shortcut),o.targets[0],unsigned(o.triple),o.targets[1],unsigned(o.hold),o.targets[2],unsigned(o.face));
+    snprintf(t.replies[1],replySize,"@%08lx=",(unsigned long)t.token);
+    return nullptr;
+  }
   if(t.op=='I'){
     char info[replySize-9]{};
     if(Mica::otaPending || !profile.info || !profile.info(info,sizeof(info)))return "!busy";
@@ -282,11 +316,12 @@ const char *prepare(Transfer &t) {
   auto &ticket=t.ticket;
   ticket.token=t.token;ticket.crc=t.crc;
   ticket.bytes=uint16_t(t.size);
-  if(t.op=='-') {
+  if(t.op=='-' || t.op=='S') {
     ticket.slot=uint8_t(t.slot);
-    ticket.kind=t.slot==petSlot?Kind::Restore:Kind::Remove;
+    ticket.face=isFace(t.slot);
+    ticket.kind=t.op=='S'?Kind::Select:t.slot==petSlot?Kind::Restore:Kind::Remove;
     if(idx.damaged&(1u<<t.slot)) {
-      if(t.crc)return "!stale";
+      if(t.crc || t.op=='S')return "!stale";
       snprintf(ticket.title,sizeof(ticket.title),"#%u",t.slot+1);
       return nullptr;
     }
@@ -295,9 +330,10 @@ const char *prepare(Transfer &t) {
       ticket.bytes=idx.pet.bytes;
       strcpy(ticket.title,idx.pet.name);
     } else {
-      const auto &app=idx.apps[t.slot];
+      const auto &app=ticket.face?idx.faces[t.slot-firstFace]:idx.apps[t.slot];
       if(!app.bytes || app.crc!=t.crc)return "!stale";
       ticket.bytes=app.bytes;ticket.revision=app.revision;ticket.color=app.tint;
+      ticket.graphic=app.graphic;ticket.seconds=app.seconds;
       strcpy(ticket.title,app.title);strcpy(ticket.id,app.id);
       memcpy(ticket.icon,app.icon,8);
     }
@@ -309,7 +345,7 @@ const char *prepare(Transfer &t) {
     return profile.review && profile.review(reinterpret_cast<const char *>(t.data.get()),t.size,ticket)
       && ticket.parts ? nullptr : "!format";
   }
-  if(t.size+Files::header+4096u>Files::available())return "!space";
+  if(t.size+(Scene::packed(t.data.get(),t.size)?Files::extended:Files::header)+4096u>Files::available())return "!space";
   if(checksum(t.data.get(),t.size)!=t.crc)return "!crc";
   if(t.op=='H')return prepareHome(t);
   if(t.op=='P') {
@@ -319,23 +355,33 @@ const char *prepare(Transfer &t) {
     strcpy(ticket.title,t.pet.name);
     return nullptr;
   }
-  auto p=parser();
-  if(!p)return "!ram";
-  if(!p->load(t.data.get(),t.size,t.crc))return "!format";
-  t.app=p->info;
+  ticket.face=t.op=='F';
+  if(ticket.face || Scene::packed(t.data.get(),t.size)) {
+    auto scene=parser<Scene::Program>();
+    if(!scene)return "!ram";
+    if(!scene->load(t.data.get(),t.size,t.crc) || scene->face!=ticket.face)return "!format";
+    t.app=scene->info;t.saved=scene->initial;
+    ticket.graphic=true;ticket.seconds=t.app.seconds;
+  } else {
+    auto p=parser();
+    if(!p)return "!ram";
+    if(!p->load(t.data.get(),t.size,t.crc))return "!format";
+    t.app=p->info;
+  }
   int empty=-1;
   ticket.kind=Kind::Install;
-  for(unsigned i=0;i<Mini::slots;++i) {
-    const auto &entry=idx.apps[i];
-    if(!entry.bytes && empty<0 && !(idx.damaged&(1u<<i)))empty=int(i);
+  const unsigned offset=ticket.face?firstFace:0;
+  for(unsigned i=0;i<(ticket.face?Scene::faces:Mini::slots);++i) {
+    const auto &entry=ticket.face?idx.faces[i]:idx.apps[i];
+    if(!entry.bytes && empty<0 && !(idx.damaged&(1u<<(i+offset))))empty=int(i+offset);
     if(!strcmp(t.app.id,entry.id)) {
       if(entry.revision>=t.app.revision)return "!version";
       ticket.kind=Kind::Upgrade;
-      empty=int(i);
+      empty=int(i+offset);
       break;
     }
   }
-  if(empty<0)return "!slots";
+  if(empty<0)return ticket.face?"!faces":"!slots";
   t.slot=unsigned(empty);ticket.slot=uint8_t(empty);
   ticket.revision=t.app.revision;ticket.color=t.app.tint;
   strcpy(ticket.title,t.app.title);strcpy(ticket.id,t.app.id);
@@ -348,6 +394,11 @@ const char *commit(Transfer &t) {
     if(t.link!=Link::Phone || !profile.apply || !t.ticket.parts ||
        checksum(t.data.get(),t.size)!=t.crc)return "!format";
     return profile.apply(reinterpret_cast<const char *>(t.data.get()),t.size) ? "+" : "!profile";
+  }
+  if(t.op=='S'){
+    auto o=Mica::options();
+    o.face=uint8_t(4+t.slot-firstFace);Mica::change(o);++generation;
+    return "+";
   }
   if(!Files::lock())return "!busy";
   bool ok=false;
@@ -372,6 +423,10 @@ const char *commit(Transfer &t) {
       if(petAction) {
         resetName=!strcmp(prefs.name,idx.pet.name);
         desk->pet=std::move(t.data);idx.pet=t.pet;
+      } else if(isFace(t.slot)) {
+        const auto j=t.slot-firstFace;
+        desk->dials[j]=std::move(t.data);
+        idx.faces[j]=t.app;
       } else {
         auto &slot=desk->slot[t.slot];
         slot=Entry{};
@@ -386,6 +441,13 @@ const char *commit(Transfer &t) {
       }
     }
     ++generation;
+  }
+  if(t.op!='M' && isFace(t.slot)) {
+    const unsigned dial=4+t.slot-firstFace;
+    if(t.op=='F' || prefs.face==dial) {
+      prefs.face=t.op=='F'?uint8_t(dial):0;
+      Mica::change(prefs);
+    }
   }
   if(petAction && (t.op=='P' || resetName)) {
     memset(prefs.name,0,sizeof(prefs.name));
@@ -447,11 +509,13 @@ bool input(Link source,const void *frame,size_t bytes) {
     return true;
   }
   if(t.phase!=Idle)return false;
-  if(op=='?' || op=='D' || op=='I') {
+  if(op=='?' || op=='D' || op=='I' || op=='K') {
     if(bytes!=10 || (op=='I' && (source!=Link::Phone || !profile.info)))return false;
-  } else if(op=='-') {
-    if(bytes!=19 || p[10]<'0' || p[10]>'0'+int(petSlot) || !hex(p+11,8,t.crc))return false;
-    t.slot=unsigned(p[10]-'0');
+  } else if(op=='-' || op=='S') {
+    if(bytes!=19)return false;
+    const unsigned index=unsigned(Mini::digit(p[10]));
+    if((!isFace(index) && (op=='S' || index>petSlot)) || !hex(p+11,8,t.crc))return false;
+    t.slot=index;
   } else if(op=='M') {
     uint32_t mask;
     if(bytes!=13 || !hex(p+10,3,mask) || (mask&~Mini::hideable))return false;
@@ -459,7 +523,7 @@ bool input(Link source,const void *frame,size_t bytes) {
   } else if(op=='+') {
     uint32_t size;
     if(bytes!=23 || !hex(p+11,4,size) || !size || !hex(p+15,8,t.crc))return false;
-    if(p[10]=='A') {if(size>Mini::maxBytes)return false;}
+    if(p[10]=='A' || p[10]=='F') {if(size>Scene::maxBytes)return false;}
     else if(p[10]=='P'){if(!Files::validSize(petSlot,size))return false;}
     else if(p[10]=='B') {if(source!=Link::Phone || !profile.review || !profile.apply || size>4096)return false;}
     else if(p[10]!='H' || size>Casa::maxBytes)return false;
@@ -525,7 +589,7 @@ void poll() {
     Guard hold(mutex);
     if(t.cancelled || Mica::locked || Mica::closing)t.reset();
     else if(issue)t.result(issue);
-    else if(t.op=='?' || t.op=='D' || t.op=='I') {t.phase=Done;t.time=millis();}
+    else if(t.op=='?' || t.op=='D' || t.op=='I' || t.op=='K') {t.phase=Done;t.time=millis();}
     else if(t.op=='M') {t.phase=Writing;write=true;}
     else if(t.op=='B'?desk->active>=0:int(t.slot)==desk->active)t.result("!active");
     else {t.result("?",Review);t.ticket.stamp=t.time;}
@@ -577,10 +641,36 @@ bool pinHome(bool pinned) {
   ++generation;
   return true;
 }
+bool faceInfo(unsigned dial,Mini::Info &info) {
+  Guard hold(mutex);
+  if(!desk || !desk->index.available || dial<4 || dial>=4+Scene::faces)return false;
+  info=desk->index.faces[dial-4];return info.bytes!=0;
+}
+bool copyFace(unsigned dial,const Mini::Info &info,uint8_t *out) {
+  Guard hold(mutex);
+  if(!desk || !desk->index.available || !out || dial<4 || dial>=4+Scene::faces)return false;
+  const auto &current=desk->index.faces[dial-4];
+  if(!current.bytes || current.bytes!=info.bytes || current.crc!=info.crc)return false;
+  memcpy(out,desk->dials[dial-4].get(),current.bytes);
+  return true;
+}
+unsigned nextFace(unsigned dial,int direction) {
+  Guard hold(mutex);
+  for(unsigned i=0;i<8;i++){
+    dial=(dial+(direction<0?7:1))%8;
+    if(dial<4 || (desk && desk->index.available && desk->index.faces[dial-4].bytes))return dial;
+  }
+  return 0;
+}
+int findApp(const char *id) {
+  Guard hold(mutex);
+  if(!desk || !id || !*id || !desk->index.available)return -1;
+  for(unsigned i=0;i<Mini::slots;++i)if(!strcmp(desk->index.apps[i].id,id))return int(i);
+  return -1;
+}
+
 bool open(unsigned slot) {
   if(!desk || slot>=Mini::slots || Mica::locked)return false;
-  auto p=parser();
-  if(!p)return false;
   const uint8_t *raw;
   Mini::Info info;
   {
@@ -593,7 +683,17 @@ bool open(unsigned slot) {
   }
   // Active pins this immutable source until close(), even if an install
   // request arrives in the middle of parsing.
-  const bool valid=p->load(raw,info.bytes,info.crc);
+  if(info.graphic) {
+    auto *memory=ps_malloc(sizeof(Scene::Program));
+    auto *scene=memory?new(memory) Scene::Program{}:nullptr;
+    const bool ok=scene && scene->load(raw,info.bytes,info.crc) && !scene->face;
+    Guard hold(mutex);
+    if(!ok){if(scene){scene->~Program();free(scene);}desk->active=-1;return false;}
+    desk->graphic=scene;
+    return true;
+  }
+  auto p=parser();
+  const bool valid=p && p->load(raw,info.bytes,info.crc);
   Guard hold(mutex);
   if(!valid) {desk->active=-1;return false;}
   desk->app=p.release();
@@ -605,6 +705,38 @@ bool open(unsigned slot) {
 #else
   desk->run.seed=millis()|1;
 #endif
+  return true;
+}
+const Scene::Program *graphic(Scene::Session &session) {
+  Guard hold(mutex);
+  if(!desk || !desk->graphic || desk->active<0)return nullptr;
+  session={};session.state=desk->slot[desk->active].saved;
+  session.entered=millis();
+#ifdef ARDUINO_ARCH_ESP32
+  session.seed=esp_random();
+#else
+  session.seed=millis()|1;
+#endif
+  return desk->graphic;
+}
+// As with MICA1, an open app pins its immutable bytecode. Only the UI
+// task drives this session. Keep the lock away from expression evaluation.
+bool action(Scene::Session &session,const Scene::Data &data,int x,int y,Scene::Route &out) {
+  if(!desk || !desk->graphic || desk->active<0)return false;
+  const auto &program=*desk->graphic;
+  const auto now=millis();
+  if(!session.tick(program,now) && !session.tap(program,data,x,y,now,out))return false;
+  auto saved=session.state;
+  if(program.pages[saved.page].timeout)saved.page=0;
+  Guard hold(mutex);
+  auto &entry=desk->slot[desk->active];
+  if(entry.saved.page!=saved.page || memcmp(entry.saved.reg,saved.reg,sizeof(saved.reg))) {
+    entry.saved=saved;entry.dirty=true;++entry.serial;
+#ifdef MICA_WEB
+    ++generation;
+#endif
+    entry.due=now+5000;
+  }
   return true;
 }
 bool show(Screen &out,int button) {
@@ -652,6 +784,7 @@ void close() {
   if(desk->active>=0)desk->slot[desk->active].due=millis();
   desk->active=-1;
   Parser previous(desk->app);desk->app=nullptr;
+  if(desk->graphic){desk->graphic->~Program();free(desk->graphic);desk->graphic=nullptr;}
 }
 bool pose(Pet::Pose &out,Mica::Mood mood,Mica::Tone tone,uint32_t ms,int direction,bool preview) {
   if(!desk)return false;
@@ -672,7 +805,7 @@ void reboot() {
   begin();poll();
 }
 void damage(unsigned slot) {
-  if(slot<=menuSlot && !Files::disk[slot].empty())Files::disk[slot].back()^=0x40;
+  if(slot<storageSlots && !Files::disk[slot].empty())Files::disk[slot].back()^=0x40;
 }
 void writeFailure(bool on){Files::failWrite=on;}
 void readFailure(int slot){Files::retrySlot=slot;}

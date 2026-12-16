@@ -29,7 +29,20 @@ def check(folder, expected=None):
         wanted.add("Mica Web.app/Contents/Helpers/"+name)
         assert (client/"Helpers"/name).read_bytes()==(folder/"Pont"/name).read_bytes()
     assert (client/"Resources/Installa-micaOS.html").read_bytes()==(folder/"Installa-micaOS.html").read_bytes()
-    assert wanted<=files
+    designs={"designs/faces/"+n+".micaface" for n in ("meridia","marea","refugi","radar")}
+    designs.update({"designs/apps/pot.micaapp","designs/apps/ritme.micaapp"})
+    wanted.update(designs)
+    wanted.update({"docs/mica2.html","docs/mic2.html","docs/boto.html","docs/previews/dreceres.png",
+                   "docs/previews/esferes-mica2.png","docs/previews/apps-mica2.png",
+                   "sdk/mica.cjs","sdk/mica.js","sdk/buttons.js","sdk/mica.schema.json","sdk/schema.cjs"})
+    assert wanted<=files,wanted-files
+    subprocess.run(["node","sdk/schema.cjs","--check"],cwd=folder,check=True)
+    subprocess.run(["node","sdk/mica.cjs","check",*sorted(designs)],cwd=folder,check=True)
+    assert 'href="Prova-micaOS.html#crea"' in (folder/"Comenca-aqui.html").read_text()
+    # The table parser must not eat the right-hand side of a logical OR.
+    guide=(folder/"docs/mica2.html").read_text(encoding="utf-8")
+    assert "<code>hour24 &gt;= 20 || hour24 &lt; 7</code>" in guide
+    assert "(!live || second % 2 == 0)</code>" in guide
     names={"aigua","punts","daus","respira","compta","llengua","repartim","series","casa"}
     assert {f for f in files if f.startswith("apps/")}=={"apps/"+name+".micaapp" for name in names}
     for name in names:

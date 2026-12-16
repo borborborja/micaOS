@@ -181,14 +181,16 @@ public final class Main extends Activity {
     tag(p,"COLOR",MINT);
     Spinner color=select(p,new String[]{"Menta","Préssec","Cel","Corall","Lila"},current.color);
     tag(p,"ESFERA",MINT);
-    Spinner face=select(p,new String[]{"Mica","Halo","Analògica","Matriu"},current.face);
+    Spinner face=select(p,current.face<4?new String[]{"Mica","Halo","Analògica","Matriu"}:
+        new String[]{"Mica","Halo","Analògica","Matriu","Personalitzada · "+(current.face-3)},Math.min(current.face,4));
+    if(current.face>=4)label(p,"Al Taller, entra a Crea per triar una altra esfera.",13,MINT);
     tag(p,"IDIOMA DEL RELLOTGE",MINT);
     Spinner language=select(p,new String[]{"English","Castellano","Català","Italiano"},current.language);
     editor=new AlertDialog.Builder(this).setTitle("Personalitza la Mica").setView(container)
       .setNegativeButton("Cancel·la",null).setPositiveButton("Aplica al rellotge",null).show();
     editor.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
       String message=new Appearance(style.getSelectedItemPosition(),color.getSelectedItemPosition(),
-        face.getSelectedItemPosition(),language.getSelectedItemPosition(),name.getText().toString()).packet();
+        face.getSelectedItemPosition()==4?current.face:face.getSelectedItemPosition(),language.getSelectedItemPosition(),name.getText().toString()).packet();
       if(message==null){
         name.setError("Tria un nom curt amb lletres, números o signes del teclat.");
         name.requestFocus();return;
@@ -1252,7 +1254,7 @@ public final class Main extends Activity {
       try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
       catch(ActivityNotFoundException e){status("Obre els permisos especials d’Android.");}
     });
-    label(body,"micaOS Pocket    0.9.0-rc6    ·    Android 13+",13,MUTED);
+    label(body,"micaOS Pocket    0.9.0-rc7    ·    Android 13+",13,MUTED);
   }
   private void chooseApps(){
     Intent app=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);

@@ -32,6 +32,8 @@ static uint32_t noticeJump, lastNotice, noticeShownAt;
 static Mica::Card notice;
 static uint16_t dotDigits[5];
 
+#include "design.h"
+
 static void face_build() {
   halo_roll_init(clockArt->time,f_time,"0123456789",1,-1);
   halo_roll_init(clockArt->date,f_date,"HOT0123");
@@ -54,6 +56,7 @@ static void face_tick(float dt) {
       tm t{};
       localtime_r(&now,&t);
       faceSeconds=t.tm_sec;
+      Design::day=t.tm_mday;Design::month=t.tm_mon+1;Design::year=t.tm_year+1900;Design::weekday=t.tm_wday;
       if (t.tm_min!=fc_min || t.tm_hour!=fc_hour || language || fc_check) {
         snprintf(faceTime,sizeof(faceTime),"%02d:%02d",watch_hour(t.tm_hour),t.tm_min);
         halo_roll_set(clockArt->time,faceTime,fc_min>=0 && !fc_still && !language);
@@ -106,7 +109,7 @@ static void face_update(float dt) {
       stroked=true;
     }
   }
-  const int face=swipe_page(&faceGesture,ui.face,4,true);
+  const int face=swipe_page(&faceGesture,0,2,true) ? Studio::nextFace(ui.face,f.x>f.x0?-1:1) : ui.face;
   if(face!=ui.face && f.x<f.x0) {
     const auto widget=Studio::homeSlot(true);
     if(widget>=0) {launch_from_face(FIRST_MINI+widget);return;}
@@ -118,7 +121,7 @@ static void face_update(float dt) {
   }
   bool pat=ui.face==0 && tapped(CX,235,240,172);
   const auto b=halo_battery();
-  sprite.tick(halo_ms(),fc_hour,b.percent,halo_motion_count(),pat,Mica::radio==Mica::Radio::Phone);
+  if(ui.face<4)sprite.tick(halo_ms(),fc_hour,b.percent,halo_motion_count(),pat,Mica::radio==Mica::Radio::Phone);
   faceGaze+=((f.down ? (f.x-CX)/233.f : 0)-faceGaze)*fminf(dt*12,1);
   if (ui.face==0 && stroked && f.down) sprite.react(Mica::Joy,halo_ms(),1000);
   if (!f.tap || f.owner) return;
@@ -135,6 +138,7 @@ static void face_update(float dt) {
     halo_damage_all();
     return;
   }
+  if (ui.face>=4 && Design::visible){Design::tap(int(f.x),int(f.y));return;}
   if (f.y>327 && f.y<425 && fabsf(f.x-CX)<147) {
     if (ui.face==1 && weather_hour(Mica::weather())>=0) launch_from_face(ENTRY_WEATHER);
     else launch_from_face(ENTRY_OPENCLAW);
@@ -159,7 +163,8 @@ static void face_layout(const HaloView &v) {
   if (lastFace!=ui.face) { halo_damage_all(); lastFace=ui.face; }
   extraFace=ui.face;
   extraView=v;
-  if (ui.face>=2) {
+  const bool custom=Design::layout(v);
+  if (ui.face==2 || ui.face==3) {
     facePulse=ms/80;
     if (v.a<1 || v.s!=1 || lastSecond!=faceSeconds || (ui.face==3 && lastPulse!=facePulse && faceSeconds<2)) {
       halo_damage_f(48,77,418,358);
@@ -167,7 +172,7 @@ static void face_layout(const HaloView &v) {
       lastPulse=facePulse;
     }
   }
-  if (b.ok && b.present && b.percent>=0) {
+  if (!custom && b.ok && b.present && b.percent>=0) {
     l.arc(CX,CX,224,6,-.61f,.61f,0x263031);
     l.arc(CX,CX,224,6,-.61f,-.61f+1.22f*b.percent/100.f,b.percent<15 ? 0xFFA8A4 : color);
   }
@@ -180,7 +185,12 @@ static void face_layout(const HaloView &v) {
     l.finish();
     return;
   }
-  if (ui.face==1) {
+  if (custom) {
+    // System notices and the Casa hint are drawn above the scene.
+  } else if (ui.face>=4) {
+    l.label(t24,dateText,CX,128,DIM);
+    l.label(n48,faceTime,CX,215,TEXT,1.67f,348);
+  } else if (ui.face==1) {
     if (valid) halo_roll_layout(clockArt->date,CX,FACE_DATE_Y,0xC2C3CB,1,&halo_black,v);
     else l.label(t_title,tr({"Set time","Ajusta la hora","Ajusta l’hora", "Imposta l’ora"}),CX,FACE_DATE_Y,color);
     halo_roll_layout(clockArt->time,CX,FACE_TIME_Y,TEXT,1,&halo_black,v);
@@ -232,7 +242,7 @@ static void face_layout(const HaloView &v) {
     l.pill(CX,362,202,79,0x252A2A);
     l.image(186,362,*skyIcons[forecast.icon[weatherIndex]],.78f);
     l.label(n48,temp,272,362,TEXT,.95f,97);
-  } else {
+  } else if(!custom) {
     const char *cta=tr({"Talk","Hablar","Parla", "Parla"});
     l.pill(CX,375,236,64,color);
     l.label(ic24,"\uf130",164,375,0x0C221F);
@@ -246,7 +256,7 @@ static void face_layout(const HaloView &v) {
     l.pill(418,238,14,9,0xADC8FF,1,0);
     l.pill(418,240,4,5,0,1,0);
   }
-  l.dots(4,ui.face,432,color);
+  if(ui.face<4)l.dots(4,ui.face,432,color);
   l.finish();
 }
 
@@ -296,6 +306,7 @@ static void draw_extras(bool ambient=false) {
   }
 }
 static void face_draw() {
+  Design::draw();
   homeLayer.draw();
   if (extraFace==1) {
     if (fc_hour>=0) halo_roll_draw(clockArt->date);

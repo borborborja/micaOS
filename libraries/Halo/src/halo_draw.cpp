@@ -576,8 +576,13 @@ static void HALO_HOT mask_suby(const HaloMask &m, int X, float fy, const Paint &
 static void HALO_HOT mask_scaled(const HaloMask &m, float fx, float fy, float s, const Paint &P) {
   const int stride = (m.w + 1) / 2;
   const float inv = 1 / s;
-  const int xa = max(hb.x0, halo_floor(fx)), xb = min(hb.x1, ceil_i(fx + m.w * s));
+  // Anchor the fixed-point sampler to the glyph, independent of clipping.
+  // Starting at each core's first pixel lets rounding change the edge alpha.
+  const int origin = max(0, halo_floor(fx));
+  const int xa = max(hb.x0, origin), xb = min(hb.x1, ceil_i(fx + m.w * s));
   const int ya = max(hb.y, halo_floor(fy)), yb = min(hb.y + hb.rows - 1, ceil_i(fy + m.h * s));
+  if (xa > xb || ya > yb) return;
+  const int32_t baseU = (int32_t)(((origin + 0.5f - fx) * inv - 0.5f) * 65536);
   const int32_t du = (int32_t)(inv * 65536);
   for (int y = ya; y <= yb; y++) {
     const int32_t v = (int32_t)(((y + 0.5f - fy) * inv - 0.5f) * 65536);
@@ -589,7 +594,8 @@ static void HALO_HOT mask_scaled(const HaloMask &m, float fx, float fy, float s,
     const int xs = max(xa, halo_floor(fx + (e0 - 1) * s)), xe = min(xb, ceil_i(fx + (e1 + 2) * s));
     const uint8_t *r0 = j >= 0 ? m.bits + j * stride : ZERO, *r1 = j + 1 < m.h ? m.bits + (j + 1) * stride : ZERO;
     uint16_t *row = halo_row(y);
-    int32_t u = (int32_t)(((xs + 0.5f - fx) * inv - 0.5f) * 65536);
+    if (xs > xe) continue;
+    int32_t u = baseU + (xs - origin) * du;
     for (int x = xs; x <= xe; x++, u += du) {
       const int i = u >> 16, fi = (u >> 8) & 255;
       int a00, a01, a10, a11;
@@ -831,7 +837,8 @@ void HALO_HOT halo_image(const HaloImage &im, float x, float y, float alpha, flo
     const int ya=max(hb.y,ceil_i(y-.5f)),yb=min(hb.y+hb.rows-1,ceil_i(y+im.h*scale-.5f)-1);
     if(xb<xa || yb<ya)return;
     const float inv=1/scale;
-    const int step=int(65536.f*inv+.5f),u0=halo_floor((xa+.5f-x)*inv*65536.f);
+    const int origin=max(0,ceil_i(x-.5f)),step=int(65536.f*inv+.5f);
+    const int u0=halo_floor((origin+.5f-x)*inv*65536.f)+(xa-origin)*step;
     for(int yy=ya;yy<=yb;++yy) {
       const int j=halo_floor((yy+.5f-y)*inv);
       if(j<0 || j>=im.h)continue;
@@ -877,8 +884,11 @@ void HALO_HOT halo_image(const HaloImage &im, float x, float y, float alpha, flo
   // веса по 1/32 и три канала одним умножением (цвет «разложен» по 32 битам маской 0x07E0F81F): было ~100 тактов на
   // пиксель всего прямоугольника, значки погоды в переходах занимали 3–4,5 мс кадра
   const float inv = 1 / scale;
-  const int xa = max(hb.x0, halo_floor(x)), xb = min(hb.x1, ceil_i(x + im.w * scale));
+  const int origin = max(0, halo_floor(x));
+  const int xa = max(hb.x0, origin), xb = min(hb.x1, ceil_i(x + im.w * scale));
   const int ya = max(hb.y, halo_floor(y)), yb = min(hb.y + hb.rows - 1, ceil_i(y + im.h * scale));
+  if (xa > xb || ya > yb) return;
+  const int32_t baseU = (int32_t)(((origin + 0.5f - x) * inv - 0.5f) * 65536);
   const int32_t du = (int32_t)(inv * 65536);
   const int A5 = (A + 4) >> 3;  // 0..32
   for (int yy = ya; yy <= yb; yy++) {
@@ -895,7 +905,8 @@ void HALO_HOT halo_image(const HaloImage &im, float x, float y, float alpha, flo
     const uint8_t *a0 = j0 ? im.alpha + j * stride : ZERO, *a1 = j1 ? im.alpha + (j + 1) * stride : ZERO;
     const uint16_t *p0 = im.px + (j0 ? j : 0) * im.w, *p1 = im.px + (j1 ? j + 1 : 0) * im.w;
     uint16_t *row = halo_row(yy);
-    int32_t u = (int32_t)(((xs + 0.5f - x) * inv - 0.5f) * 65536);
+    if (xs > xe) continue;
+    int32_t u = baseU + (xs - origin) * du;
     for (int xx = xs; xx <= xe; xx++, u += du) {
       const int i = u >> 16, fi = (u >> 11) & 31;
       if (i < -1 || i >= im.w) continue;

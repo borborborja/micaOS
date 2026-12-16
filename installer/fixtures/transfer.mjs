@@ -14,6 +14,12 @@ export async function provision({page,tap,tab}){
   await click("#menuTab");await box.locator("#switches input").nth(1).uncheck();await click("#applyMenu");await status(/Menú desat/);
   await click("#petsTab");await box.locator("#petName").fill("Lluna");
   await click("#adopt");await approve();await status(/ja viu al rellotge/);
+  await click("#designsTab");
+  for(const name of ["marea","meridia","pot"]){
+    await click('[data-design="'+name+'"]');
+    await click("#designInstall");await approve();
+    await status(name==="pot"?/App instal·lada/:/Esfera instal·lada/);
+  }
   await tab("home");await page.fill("#haUrl","https://example.invalid");
   await page.fill("#haKey","micaOStest.localOnly.AAAAAAAAAAAAAAAAAAAAA");
   await page.click("#addEntity");
@@ -22,7 +28,10 @@ export async function provision({page,tap,tab}){
   await page.locator("#homeReport").filter({hasText:/Casa desada/}).waitFor();
   await tab("voice");await page.click('[data-reply="1"]');
   await tab("settings");await page.fill("#name","Mica lluna");
-  await page.selectOption("#face",{index:3});await page.check("#daily");await page.fill("#alarm","07:07");
+  await page.selectOption("#face",{index:5});
+  await page.click("#buttonOptions summary");
+  await page.selectOption("#shortcut","app.pot");await page.selectOption("#triple","11");await page.selectOption("#hold","4");
+  await page.check("#daily");await page.fill("#alarm","07:07");
   await page.click("#wifiOptions summary");await page.fill("#ssid","LabWifi");await page.fill("#wifiKey","ExampleOnly");
   await page.click("#apply");await page.locator("#settingsInfo").filter({hasText:/aplicats/}).waitFor();
   // Provision from an encrypted profile after the original page has gone
@@ -38,6 +47,8 @@ export async function provision({page,tap,tab}){
   catch(e){console.error("Reload",await page.textContent("#profileReport"));throw e}
   assert.equal(await page.inputValue("#name"),"Mica lluna");
   assert.equal(await page.inputValue("#ssid"),"LabWifi");
+  assert.equal(await page.inputValue("#shortcut"),"app.pot");assert.equal(await page.inputValue("#hold"),"4");
+  assert.equal(await page.locator("#face").evaluate(e=>e.selectedIndex),5);
   assert.equal(await page.inputValue("#haKey"),"");
   assert.equal(await page.inputValue("#gwKey"),"");
 }

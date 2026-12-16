@@ -14,9 +14,11 @@ volatile bool halo_trace_on;
 std::map<std::string,void(*)(const char*)> commands;
 void halo_trace_name(uint8_t,const char*,char) {}
 void halo_trace_put(uint8_t,uint32_t,uint16_t,uint16_t) {}
+#ifndef MICA_DAMAGE_TEST
 void halo_damage_f(float,float,float,float) {}
 void halo_damage_all() {}
 void halo_damage(int,int,int,int) {}
+#endif
 bool halo_begin(HaloUpdate,HaloDraw,const HaloConfig&) { hu_begin(); return true; }
 void halo_loop() {}
 void halo_command(const char *name,void(*f)(const char*)) { commands[name]=f; }

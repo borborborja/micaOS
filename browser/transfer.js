@@ -9,14 +9,29 @@ function transferOption(prefix,id,title,info,checked=false,enabled=true){
   note.append(node("b",title),node("small",info));row.append(box,note);$(prefix+"selections").append(row);
   return box;
 }
+function localFaces(){
+  const faces=[];
+  for(let slot=10;slot<14;slot++){
+    const raw=record(g,slot);
+    if(raw)faces.push({...MicaDesign.info(raw.slice()),slot});
+  }
+  return faces;
+}
+function mappedDial(appearance,from,to){
+  if(appearance.face<4)return appearance;
+  const source=from.find(f=>f.slot===appearance.face+6);
+  const target=source&&to.find(f=>f.id===source.id&&f.crc===source.crc);
+  if(!target)throw Error("Instal·la la mateixa esfera als dos rellotges o copia el perfil amb l’esfera inclosa.");
+  return {...appearance,face:target.slot-6};
+}
 function transferOptions(prefix=""){
   if(usb)return;
   const usbOption=(...args)=>transferOption(prefix,...args);
   $(prefix+"selections").replaceChildren();
   const home=currentHome(),s=bridgeState.saved;
   const lan=bridgeState.running&&privateIP(s?.host);
-  const local=settings();
-  usbOption("settings","Esfera, alarma, so i ajustos",local.name+" · "+["Mica","Halo","Agulles","Matriu"][local.face]+
+  const local=settings(),faces=localFaces(),current=faces.find(f=>f.slot===local.face+6);
+  const box=usbOption("settings","Esfera, botó BOOT, alarma, so i ajustos",local.name+" · "+(current?.title||["Mica","Halo","Agulles","Matriu"][local.face])+
     (local.weather?" · Inclou les coordenades del temps":""),true);
   usbOption("wifi","Xarxa Wi-Fi"+(wifi.ssid?" · "+wifi.ssid:""),wifi.ssid?"Inclou la contrasenya si en té. Substitueix la xarxa desada.":"Prepara-la a Ajustos.",false,!!wifi.ssid);
   usbOption("bridge","Enllaç amb el pont",lan?s.host+":"+s.port+" · Certificat i clau exclusiva per al rellotge.":
@@ -33,6 +48,11 @@ function transferOptions(prefix=""){
       $(prefix+"copy-app"+i).onchange=e=>{if(!e.target.checked)opt.checked=false};
     }
   }
+  for(const entry of faces){
+    const select=usbOption("face"+entry.slot,entry.title+" · v"+entry.revision,
+      (entry===current?"Esfera activa · ":"Esfera · ")+format(entry.size),true);
+    if(entry===current)box.onchange=()=>{if(box.checked)select.checked=true};
+  }
   const pet=record(g,8);
   if(pet)usbOption("pet","Mascota · "+mpxInfo(pet).name,"Substitueix la mascota de la placa i activa l’esfera de la Mica.",true);
   usbOption("menu","Menú de micaOS","Visibilitat de les aplicacions del sistema.",!!record(g,9));
@@ -46,7 +66,7 @@ function freezeProfile(prefix=""){
   const selected=id=>!!$(prefix+"copy-"+id)?.checked;
   const opts={settings:selected("settings")?settings():null,wifi:selected("wifi")?{...wifi}:null,
     link:selected("bridge")?{generation:bridgeState.generation,host:bridgeState.saved?.host,port:+bridgeState.saved?.port}:null,
-    apps:[],home:selected("house")?record(g,g.webHome())?.slice():null,pet:selected("pet")?record(g,8)?.slice():null,
+    apps:[],faces:[],active:null,home:selected("house")?record(g,g.webHome())?.slice():null,pet:selected("pet")?record(g,8)?.slice():null,
     mask:selected("menu")?(record(g,9)?new DataView(record(g,9).slice().buffer).getUint16(0,true):0):null};
   if(opts.link&&(!opts.link.generation||!privateIP(opts.link.host)))throw Error("Inicia el pont amb la IP privada de la xarxa.");
   for(let i=0;i<8;i++){
@@ -54,6 +74,12 @@ function freezeProfile(prefix=""){
     const raw=record(g,i);
     if(!raw)throw Error("La llista d’apps ha canviat. Torna a obrir la llista.");
     opts.apps.push(parseApp(isHome(raw)?enc.encode(builtinApps[0]):raw.slice()));
+  }
+  const faces=localFaces();
+  opts.faces=faces.filter(f=>selected("face"+f.slot));
+  if(opts.settings?.face>=4){
+    opts.active=faces.find(f=>f.slot===opts.settings.face+6);
+    if(!opts.active)throw Error("Tria una esfera disponible abans de copiar els ajustos.");
   }
   if(opts.home&&!opts.apps.some(x=>x.id==="casa"))throw Error("Inclou l’app Casa per passar la seva connexió.");
   return opts;
@@ -138,13 +164,20 @@ function transferPlan(dev,board){
   const summary=["Sincronitza l’hora del Mac."],jobs=[],skipped=[];
   const radio=p.wifi||status.wifi==="1";
   if(!radio&&(p.link||p.home))throw Error("La placa necessita una xarxa Wi-Fi per a Casa o per al pont. Tria-la abans d’enviar.");
-  if(p.settings)summary.push("Aplica els ajustos de "+p.settings.name+" amb l’alarma "+(p.settings.daily?"activada.":"desactivada."));
+  if(p.settings){
+    summary.push("Aplica els ajustos de "+p.settings.name+" amb l’alarma "+(p.settings.daily?"activada.":"desactivada."));
+    for(const id of MicaButtons.ids.map(k=>p.settings[k]).filter(Boolean)){
+      if(![...p.apps,...catalog.items].some(app=>app.id===id))
+        summary.push("Faltarà instal·lar "+id+" per fer servir la seva drecera de BOOT.");
+    }
+  }
   if(p.wifi)summary.push("Desa la xarxa "+p.wifi.ssid+(p.wifi.password?" amb la contrasenya.":" sense contrasenya."));
   if(p.link)summary.push("Vincula el pont "+p.link.host+":"+p.link.port+".");
   let free=catalog.free,slots=8-catalog.items.length;
   const add=(op,title,bytes,expected)=>{
-    if(bytes&&free<bytes.length+4120)throw Error("Falta espai per a "+title+". No s’ha esborrat res.");
-    if(bytes)free-=bytes.length+24;
+    const overhead=op==="A"&&expected.kind==="app"?36:24;
+    if(bytes&&free<bytes.length+4096+overhead)throw Error("Falta espai per a "+title+". No s’ha esborrat res.");
+    if(bytes)free-=bytes.length+overhead;
     summary.push(title);jobs.push({op,bytes,expected});
   };
   if(p.wifi&&home&&!home.tls&&!p.home)
@@ -168,13 +201,28 @@ function transferPlan(dev,board){
     if(catalog.custom?.crc===crc(p.pet)&&catalog.custom.size===p.pet.length)skipped.push(pet.name);
     else add("P","Adopta "+pet.name+(catalog.custom?" en lloc de "+catalog.custom.title:"")+".",p.pet,pet);
   }
+  let room=4-catalog.faces.length;
+  for(const entry of p.faces){
+    const found=catalog.faces.find(x=>x.id===entry.id);
+    if(found&&found.revision>=entry.revision){
+      if(found.revision===entry.revision&&found.crc!==entry.crc)throw Error("L’esfera "+entry.title+" és diferent. Augmenta la versió o revisa el disseny.");
+      skipped.push(entry.title);continue;
+    }
+    if(!found&&--room<0)throw Error("No hi caben totes les esferes. Tria’n menys o retira’n alguna al Taller.");
+    add("F",(found?"Actualitza l’esfera ":"Instal·la l’esfera ")+entry.title+" · v"+entry.revision+".",entry.bytes,entry);
+  }
+  if(p.active){
+    if(!p.faces.includes(p.active)&&!catalog.faces.some(x=>x.id===p.active.id&&x.crc===p.active.crc))
+      throw Error("Inclou l’esfera "+p.active.title+" per aplicar els ajustos.");
+    summary.push("Activa l’esfera "+p.active.title+" a la plaça que ocupa al rellotge.");
+  }else if(!p.settings&&jobs.some(job=>job.op==="F"))summary.push("S’activarà l’última esfera instal·lada.");
   if(p.mask!=null&&p.mask!==catalog.mask)add("M","Aplica el menú de les apps del sistema.",null,p.mask);
   if(skipped.length)summary.push("Ja a la placa, es conserven · "+skipped.join(", ")+".");
-  const adopts=jobs.some(j=>j.op==="P");
+  const adopts=jobs.some(j=>j.op==="P"||j.op==="F")||!!p.active;
   const extra=dev.ble?(+(!!(p.wifi||p.link||p.settings&&!adopts))+(!!(adopts&&p.settings))):0;
   const approvals=jobs.filter(j=>j.op!=="M").length+extra;
   summary.push(approvals?"Confirmacions a l’esfera del rellotge · "+approvals+".":"No hi ha cap canvi pendent de confirmació.");
-  return {jobs,summary,identity:JSON.stringify([status.slot,status.wifi,status.ai,catalog.mask,catalog.items,catalog.custom,home,summary])};
+  return {jobs,summary,identity:JSON.stringify([status.slot,status.wifi,status.ai,catalog.mask,catalog.items,catalog.faces,catalog.custom,home,summary])};
 }
 function stageTransfer(dev){
   const list=node("ul","");
@@ -217,7 +265,7 @@ async function applyBoard(dev){
       throw Error("El pont ha canviat. Torna a revisar la placa.");
     initial.bridge=link;
   }
-  const adopts=checked.jobs.some(j=>j.op==="P");
+  const adopts=checked.jobs.some(j=>j.op==="P"||j.op==="F")||!!p.active;
   if(!adopts&&p.settings)Object.assign(initial,p.settings);
   feedback(dev.ble?"bleReport":"usbReport","Enviant l’hora i els ajustos seleccionats…");
   await configureBoard(dev,initial);dev.completed.push("hora i ajustos inicials");
@@ -231,14 +279,29 @@ async function applyBoard(dev){
     }
     const now=await dev.client.request("?");
     if(op==="M"&&now.mask!==expected || op==="P"&&(now.custom?.crc!==crc(bytes)||now.custom.size!==bytes.length) ||
+       op==="F"&&!now.faces.some(x=>x.active&&x.id===expected.id&&x.revision===expected.revision&&x.crc===expected.crc) ||
        op==="A"&&!now.items.some(x=>x.id===expected.id&&x.revision===expected.revision&&x.crc===expected.crc))
       throw Error("La lectura posterior no coincideix amb el canvi.");
     dev.completed.push(op==="M"?"menú":op==="P"?expected.name:expected.title);
   }
-  // Adoption sets face, style and name. The selected appearance takes priority.
-  if(adopts&&p.settings){await configureBoard(dev,p.settings);dev.completed.push("aparença")}
+  // Slot order is private to each board. Resolve by ID after all installs
+  // (a pet and each newly installed face can change the active appearance).
+  let applied=p.settings;
+  if(p.active){
+    const device=await dev.client.request("?");
+    const target=device.faces.find(f=>f.id===p.active.id &&
+      (f.crc===p.active.crc || (p.faces.includes(p.active)&&f.revision>p.active.revision)));
+    if(!target)throw Error("No s’ha pogut localitzar l’esfera al rellotge.");
+    applied={...applied,face:target.slot-6};
+  }
+  if(adopts&&applied){await configureBoard(dev,applied);dev.completed.push("aparença")}
   const final=await physical(dev);
-  if(dev.ble&&p.settings)await verifyAppearance(dev,p.settings);
+  if(dev.ble&&applied)await verifyAppearance(dev,applied);
+  if(applied){
+    const keys=await dev.client.request("K");
+    if(Object.keys(keys).some(k=>keys[k]!==applied[k]))throw Error("Les dreceres o l’esfera no coincideixen amb els ajustos enviats.");
+    dev.completed.push("botó BOOT");
+  }
   if(final.status.clock!=="1"||(p.wifi&&final.status.wifi!=="1")||(p.link&&final.status.ai!=="1")||
      (p.home&&!matchesHome(final.home,parseHouse(p.home)))||
      transferPlan(dev,final).jobs.some(job=>job.op!=="H"))

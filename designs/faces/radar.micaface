@@ -1,0 +1,32 @@
+{
+  "$schema":"../../sdk/mica.schema.json",
+  "format":"MICA2","kind":"face","id":"radar","version":1,
+  "title":"Radar","subtitle":"El temps i la teva mascota","tint":0,
+  "palette":{"green":"#B9F985","dark":"#183229","tea":"#94BBAB","gold":"#F9CC73"},
+  "layers":[
+    {"type":"arc","r":219,"start":-132,"sweep":264,"stroke":3,"fill":"dark"},
+    {"type":"ticks","r":210,"count":41,"start":-132,"sweep":264,"length":7,"stroke":2,"fill":"tea"},
+    {"type":"arc","r":219,"start":-132,"sweep":"battery*2.64","stroke":5,"fill":"green","when":"battery>=0"},
+    {"type":"text","y":79,"text":"{date}","size":22,"fill":"tea"},
+    {"type":"text","y":162,"text":"{time}","size":96,"width":335,"font":"segment","fill":"green"},
+    {"type":"line","x":103,"y":236,"x2":363,"y2":236,"stroke":2,"fill":"dark"},
+    {"type":"pet","x":161,"y":307,"scale":2.7},
+    {"type":"weather","when":"weather","x":301,"y":280,"scale":0.84},
+    {"type":"text","when":"weather","text":"{temperature}°","x":301,"y":332,"size":29,"font":"bold","fill":"gold"},
+    {"type":"text","when":"!weather && battery>=0","text":"{battery} %","x":301,"y":293,"size":27,"font":"bold","fill":"gold"},
+    {"type":"text","when":"!weather && battery<0","text":"--","x":301,"y":293,"size":27,"font":"bold","fill":"gold"},
+    {"type":"text","when":"!weather","text":"BATERIA","x":301,"y":326,"size":17,"fill":"tea"},
+    {"type":"rect","y":397,"w":155,"h":45,"radius":22,"fill":"dark"},
+    {"type":"text","y":397,"text":"CASA","size":19,"fill":"green"}
+  ],
+  "ambient":[
+    {"type":"text","text":"{time}","font":"dots","size":62,"fill":"green"},
+    {"type":"text","text":"{date}","size":17,"y":305,"fill":"tea"}
+  ],
+  "taps":[
+    {"x":162,"y":302,"w":119,"h":125,"do":[{"open":"assistant"}]},
+    {"x":304,"y":302,"w":110,"h":105,"do":[{"open":"weather"}]},
+    {"x":233,"y":397,"w":166,"h":56,"do":[{"open":"home"}]},
+    {"x":233,"y":152,"w":316,"h":108,"do":[{"open":"alarms"}]}
+  ]
+}

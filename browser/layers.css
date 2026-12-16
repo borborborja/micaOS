@@ -1,0 +1,28 @@
+/* Workbench for browser-only direct manipulation of source layers. */
+.layerToolbar{display:flex;align-items:center;justify-content:space-between;margin:0 0 11px;gap:6px}
+.layerToolbar .ghost[aria-pressed=true]{color:var(--teal);border-color:var(--teal)}
+.layerToolbar button{padding:10px 13px}
+#layerFrame{position:relative;width:min(95%,292px);margin:7px auto 16px}
+#layerFrame #designPreview{width:100%;margin:0}
+#layerFrame.movable #designPreview{touch-action:none;cursor:grab}
+#layerFrame.moving #designPreview{cursor:grabbing}
+#layerMarker{display:block;position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:15px;height:15px;border:2px solid #fff;background:#121b1ca6;box-shadow:0 0 1px 1.5px #0f1518;border-radius:50%}
+#layerMarker:before,#layerMarker:after{content:"";position:absolute;background:var(--teal);top:50%;left:50%;width:2px;height:25px;box-shadow:0 0 2px #091010;transform:translate(-50%,-50%)}
+#layerMarker:after{height:2px;width:25px}
+#layerFrame.moving:before,#layerFrame.moving:after{content:"";position:absolute;pointer-events:none;inset:0 auto 0 50%;border-left:1px dashed #98efd09c}
+#layerFrame.moving:after{inset:50% 0 auto 0;border:0;border-top:1px dashed #98efd09c}
+#layerInspector{display:grid;align-content:start;gap:10px}
+#layerInspector :is(input,select){padding:8px 9px;border-radius:10px}
+#layerInspector :is(input,select,button){min-height:40px}
+#layerInspector .layerWide,#layerInspector summary{grid-column:1/-1}
+#layerInspector details{font-size:14px}
+#layerInspector .layerProps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:6px 0}
+#layerInspector button{padding:7px 8px;font-size:13px;border-radius:12px}
+#layerInspector .layerOrder{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#layerInspector .layerAdd{display:grid;gap:6px;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+#layerHelp{margin:0;font-size:13px}
+#layerHelp:empty{display:none}
+#layerInspector [aria-invalid=true]{border-color:var(--bad)}
+#layerInspector .layerAdd select{max-width:100%}
+@container (min-width:442px){.drawing.card:has(#layerInspector:not([hidden])){align-items:start}.drawing.card:has(#layerInspector:not([hidden])) #designDisplay{position:sticky;top:10px}}
+@container (max-width:441px){.drawing.card:has(#layerInspector:not([hidden])) #layerFrame{max-width:235px}}

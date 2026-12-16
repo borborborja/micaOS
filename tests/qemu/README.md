@@ -25,7 +25,7 @@ Les proves fan servir imatges temporals de 32 MiB i QMP. No obren el port USB. L
 | `portal.py` | Servidor del firmware i client d’ESP-IDF sobre TCP intern. Només se substitueix el controlador de ràdio i els perifèrics de la placa de prova. | Dos QR recuperats per QMP i llegits amb jsQR, PIN, rebutjos, ajustos, àudio, codificació i marques. Enviament del paquet signat a la ranura inactiva, comprovació byte a byte, cancel·lació, segon enviament, aprovació, arrencada de l’aplicació original, tall i recuperació amb notes i ajustos. |
 | `rollback.py` | Carregador original, API OTA d’ESP-IDF, aplicació de prova i, en el cas del tall, candidata sense modificar a `app1` | Validació després d’arrencar, retorn explícit quan falla el tàctil i retorn automàtic del carregador després d’interrompre l’arrencada abans de confirmar la candidata. |
 
-La prova del panell introdueix els vuit fitxers MICA1 i les dues exportacions reals de Pocket en una zona reservada de la imatge de prova. El client intern envia les dades per HTTP. Es comproven el canvi de menú, una actualització d’app, els comptadors, la substitució de mascota, la recuperació després del tall i l’espai alliberat en retirar els paquets. Les línies `MICA WEB` mostren la mida dels continguts i les mostres de flaix i RAM de l’ESP32 emulat.
+La prova del panell introdueix els vuit fitxers MICA1, les quatre esferes MICA2 i dues exportacions de Pocket en una zona reservada de la imatge de prova. El client intern envia les dades per HTTP. Es comproven el canvi de menú, una actualització d’app, els comptadors, la selecció d’esfera, les tres dreceres de BOOT, la substitució de mascota, la recuperació després del tall i l’espai alliberat en retirar els paquets. Les línies `MICA WEB` mostren la mida dels continguts i les mostres de flaix i RAM de l’ESP32 emulat.
 
 ## Traspàs de Mica Web
 
@@ -33,7 +33,7 @@ Després de `tools/check_qemu.sh`, genera `build/Mica-Web.html` amb `tools/simul
 
 El navegador es connecta al servidor local amb un perfil temporal. El transport sèrie de prova lliura les ordres a la consola del convidat per la UART1. El Bluetooth utilitza el selector, els serveis i les escriptures GATT emulats de Chrome. El banc de proves injecta les notificacions rebudes al navegador i representa l’estat de seguretat de l’enllaç a la placa. La imatge de laboratori confirma automàticament els diàlegs de prova i el client de prova compara l’empremta d’aquesta imatge. L’instal·lador i el firmware de distribució exclouen aquests mecanismes.
 
-Es comproven la revisió prèvia, els permisos, la transferència i un altre inici de l’ESP amb la mateixa flaix. La prova no mesura la ràdio, el cable, l’aparellament de macOS ni els gestos d’una persona davant la placa.
+Es comproven la revisió prèvia, els permisos, la transferència i un altre inici de l’ESP amb la mateixa flaix. El perfil de la prova inclou una app MICA1, una de gràfica MICA2, dues esferes, una mascota, Casa i les dreceres. L’esfera de destí ocupa una plaça diferent a l’ESP. El recorregut Bluetooth canvia també el triple clic amb el Taller físic i llegeix la configuració abans i després del reinici. La prova no mesura la ràdio, el cable, l’aparellament de macOS ni els gestos d’una persona davant la placa.
 
 ## Prova opcional amb Home Assistant
 

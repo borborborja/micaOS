@@ -1,0 +1,1203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "micaOS · MICA2",
+  "description": "Esferes .micaface i aplicacions .micaapp. Executa mica.cjs check per validar les expressions, les referències i la mida compilada.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/face"
+    },
+    {
+      "$ref": "#/$defs/app"
+    }
+  ],
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "maxLength": 24,
+      "not": {
+        "const": "constructor"
+      }
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "maxLength": 12,
+      "not": {
+        "enum": [
+          "constructor",
+          "casa"
+        ]
+      }
+    },
+    "rgb": {
+      "type": "string",
+      "pattern": "^#[a-fA-F0-9]{6}$"
+    },
+    "fill": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/name"
+        },
+        {
+          "$ref": "#/$defs/rgb"
+        }
+      ]
+    },
+    "expression": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": -1000000,
+          "maximum": 1000000
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "^[a-z0-9_ .()+*/%<>=!&|,\\t\\r\\n-]+$"
+        }
+      ]
+    },
+    "size": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "^[a-z0-9_ .()+*/%<>=!&|,\\t\\r\\n-]+$"
+        }
+      ]
+    },
+    "opacity": {
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "^[a-z0-9_ .()+*/%<>=!&|,\\t\\r\\n-]+$"
+        }
+      ]
+    },
+    "font": {
+      "enum": [
+        "sans",
+        "bold",
+        "digits",
+        "pixel",
+        "dots",
+        "segment"
+      ]
+    },
+    "align": {
+      "enum": [
+        "left",
+        "center",
+        "right"
+      ]
+    },
+    "asset": {
+      "type": "object",
+      "properties": {
+        "colors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fill"
+          },
+          "minItems": 1,
+          "maxItems": 15
+        },
+        "rows": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[.0-9a-fA-F]{1,128}$"
+          },
+          "minItems": 1,
+          "maxItems": 128
+        }
+      },
+      "required": [
+        "colors",
+        "rows"
+      ],
+      "additionalProperties": false
+    },
+    "style": {
+      "type": "object",
+      "properties": {
+        "fill": {
+          "$ref": "#/$defs/fill"
+        },
+        "opacity": {
+          "$ref": "#/$defs/opacity"
+        },
+        "font": {
+          "$ref": "#/$defs/font"
+        },
+        "size": {
+          "$ref": "#/$defs/size"
+        },
+        "width": {
+          "$ref": "#/$defs/size"
+        },
+        "align": {
+          "$ref": "#/$defs/align"
+        },
+        "stroke": {
+          "$ref": "#/$defs/size"
+        },
+        "radius": {
+          "$ref": "#/$defs/size"
+        },
+        "scale": {
+          "$ref": "#/$defs/size"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "set": {
+      "type": "object",
+      "properties": {
+        "set": {
+          "$ref": "#/$defs/name"
+        },
+        "value": {
+          "$ref": "#/$defs/expression"
+        }
+      },
+      "required": [
+        "set",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "roll": {
+      "type": "object",
+      "properties": {
+        "roll": {
+          "$ref": "#/$defs/name"
+        },
+        "sides": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        }
+      },
+      "required": [
+        "roll",
+        "sides"
+      ],
+      "additionalProperties": false
+    },
+    "goto": {
+      "type": "object",
+      "properties": {
+        "goto": {
+          "$ref": "#/$defs/name"
+        }
+      },
+      "required": [
+        "goto"
+      ],
+      "additionalProperties": false
+    },
+    "exit": {
+      "type": "object",
+      "properties": {
+        "exit": {
+          "const": true
+        }
+      },
+      "required": [
+        "exit"
+      ],
+      "additionalProperties": false
+    },
+    "open": {
+      "type": "object",
+      "properties": {
+        "open": {
+          "oneOf": [
+            {
+              "enum": [
+                "assistant",
+                "today",
+                "alarms",
+                "weather",
+                "home",
+                "menu"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^app\\.[a-z][a-z0-9_]{0,11}$",
+              "not": {
+                "enum": [
+                  "app.casa",
+                  "app.constructor"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "required": [
+        "open"
+      ],
+      "additionalProperties": false
+    },
+    "after": {
+      "type": "object",
+      "properties": {
+        "seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        },
+        "goto": {
+          "$ref": "#/$defs/name"
+        }
+      },
+      "required": [
+        "seconds",
+        "goto"
+      ],
+      "additionalProperties": false
+    },
+    "faceTap": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 466
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 466
+        },
+        "w": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 466
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 466
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "do": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/open"
+          },
+          "minItems": 1,
+          "maxItems": 1
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h",
+        "do"
+      ],
+      "additionalProperties": false
+    },
+    "appTap": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 466
+        },
+        "y": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 466
+        },
+        "w": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 466
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 16,
+          "maximum": 466
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "do": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/set"
+              },
+              {
+                "$ref": "#/$defs/roll"
+              },
+              {
+                "$ref": "#/$defs/goto"
+              },
+              {
+                "$ref": "#/$defs/exit"
+              }
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 12
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h",
+        "do"
+      ],
+      "additionalProperties": false
+    },
+    "layer_rect": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "rect"
+        },
+        "x": {
+          "$ref": "#/$defs/expression"
+        },
+        "y": {
+          "$ref": "#/$defs/expression"
+        },
+        "style": {
+          "$ref": "#/$defs/name"
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "fill": {
+          "$ref": "#/$defs/fill"
+        },
+        "opacity": {
+          "$ref": "#/$defs/opacity"
+        },
+        "w": {
+          "$ref": "#/$defs/size"
+        },
+        "h": {
+          "$ref": "#/$defs/size"
+        },
+        "radius": {
+          "$ref": "#/$defs/size"
+        }
+      },
+      "required": [
+        "type",
+        "w",
+        "h"
+      ],
+      "additionalProperties": false
+    },
+    "layer_circle": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "circle"
+        },
+        "x": {
+          "$ref": "#/$defs/expression"
+        },
+        "y": {
+          "$ref": "#/$defs/expression"
+        },
+        "style": {
+          "$ref": "#/$defs/name"
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "fill": {
+          "$ref": "#/$defs/fill"
+        },
+        "opacity": {
+          "$ref": "#/$defs/opacity"
+        },
+        "r": {
+          "$ref": "#/$defs/size"
+        }
+      },
+      "required": [
+        "type",
+        "r"
+      ],
+      "additionalProperties": false
+    },
+    "layer_arc": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "arc"
+        },
+        "x": {
+          "$ref": "#/$defs/expression"
+        },
+        "y": {
+          "$ref": "#/$defs/expression"
+        },
+        "style": {
+          "$ref": "#/$defs/name"
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "fill": {
+          "$ref": "#/$defs/fill"
+        },
+        "opacity": {
+          "$ref": "#/$defs/opacity"
+        },
+        "r": {
+          "$ref": "#/$defs/size"
+        },
+        "stroke": {
+          "$ref": "#/$defs/size"
+        },
+        "start": {
+          "$ref": "#/$defs/expression"
+        },
+        "sweep": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-z0-9_ .()+*/%<>=!&|,\\t\\r\\n-]+$"
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "r"
+      ],
+      "additionalProperties": false
+    },
+    "layer_line": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "line"
+        },
+        "x": {
+          "$ref": "#/$defs/expression"
+        },
+        "y": {
+          "$ref": "#/$defs/expression"
+        },
+        "style": {
+          "$ref": "#/$defs/name"
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "fill": {
+          "$ref": "#/$defs/fill"
+        },
+        "opacity": {
+          "$ref": "#/$defs/opacity"
+        },
+        "x2": {
+          "$ref": "#/$defs/expression"
+        },
+        "y2": {
+          "$ref": "#/$defs/expression"
+        },
+        "stroke": {
+          "$ref": "#/$defs/size"
+        }
+      },
+      "required": [
+        "type",
+        "x2",
+        "y2"
+      ],
+      "additionalProperties": false
+    },
+    "layer_hand": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "hand"
+        },
+        "x": {
+          "$ref": "#/$defs/expression"
+        },
+        "y": {
+          "$ref": "#/$defs/expression"
+        },
+        "style": {
+          "$ref": "#/$defs/name"
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "fill": {
+          "$ref": "#/$defs/fill"
+        },
+        "opacity": {
+          "$ref": "#/$defs/opacity"
+        },
+        "length": {
+          "$ref": "#/$defs/size"
+        },
+        "angle": {
+          "$ref": "#/$defs/expression"
+        },
+        "stroke": {
+          "$ref": "#/$defs/size"
+        },
+        "tail": {
+          "$ref": "#/$defs/size"
+        }
+      },
+      "required": [
+        "type",
+        "length",
+        "angle"
+      ],
+      "additionalProperties": false
+    },
+    "layer_ticks": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "ticks"
+        },
+        "x": {
+          "$ref": "#/$defs/expression"
+        },
+        "y": {
+          "$ref": "#/$defs/expression"
+        },
+        "style": {
+          "$ref": "#/$defs/name"
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "fill": {
+          "$ref": "#/$defs/fill"
+        },
+        "opacity": {
+          "$ref": "#/$defs/opacity"
+        },
+        "r": {
+          "$ref": "#/$defs/size"
+        },
+        "length": {
+          "$ref": "#/$defs/size"
+        },
+        "stroke": {
+          "$ref": "#/$defs/size"
+        },
+        "start": {
+          "$ref": "#/$defs/expression"
+        },
+        "sweep": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 360
+            },
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "pattern": "^[a-z0-9_ .()+*/%<>=!&|,\\t\\r\\n-]+$"
+            }
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        }
+      },
+      "required": [
+        "type",
+        "r",
+        "length",
+        "count"
+      ],
+      "additionalProperties": false
+    },
+    "layer_bar": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "bar"
+        },
+        "x": {
+          "$ref": "#/$defs/expression"
+        },
+        "y": {
+          "$ref": "#/$defs/expression"
+        },
+        "style": {
+          "$ref": "#/$defs/name"
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "fill": {
+          "$ref": "#/$defs/fill"
+        },
+        "opacity": {
+          "$ref": "#/$defs/opacity"
+        },
+        "w": {
+          "$ref": "#/$defs/size"
+        },
+        "h": {
+          "$ref": "#/$defs/size"
+        },
+        "value": {
+          "$ref": "#/$defs/expression"
+        },
+        "max": {
+          "$ref": "#/$defs/size"
+        },
+        "radius": {
+          "$ref": "#/$defs/size"
+        }
+      },
+      "required": [
+        "type",
+        "w",
+        "h",
+        "value"
+      ],
+      "additionalProperties": false
+    },
+    "layer_text": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "text"
+        },
+        "x": {
+          "$ref": "#/$defs/expression"
+        },
+        "y": {
+          "$ref": "#/$defs/expression"
+        },
+        "style": {
+          "$ref": "#/$defs/name"
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "fill": {
+          "$ref": "#/$defs/fill"
+        },
+        "opacity": {
+          "$ref": "#/$defs/opacity"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "size": {
+          "$ref": "#/$defs/size"
+        },
+        "width": {
+          "$ref": "#/$defs/size"
+        },
+        "align": {
+          "$ref": "#/$defs/align"
+        },
+        "font": {
+          "$ref": "#/$defs/font"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "layer_image": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "image"
+        },
+        "x": {
+          "$ref": "#/$defs/expression"
+        },
+        "y": {
+          "$ref": "#/$defs/expression"
+        },
+        "style": {
+          "$ref": "#/$defs/name"
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "fill": {
+          "$ref": "#/$defs/fill"
+        },
+        "opacity": {
+          "$ref": "#/$defs/opacity"
+        },
+        "source": {
+          "$ref": "#/$defs/name"
+        },
+        "scale": {
+          "$ref": "#/$defs/size"
+        }
+      },
+      "required": [
+        "type",
+        "source"
+      ],
+      "additionalProperties": false
+    },
+    "layer_weather": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "weather"
+        },
+        "x": {
+          "$ref": "#/$defs/expression"
+        },
+        "y": {
+          "$ref": "#/$defs/expression"
+        },
+        "style": {
+          "$ref": "#/$defs/name"
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "fill": {
+          "$ref": "#/$defs/fill"
+        },
+        "opacity": {
+          "$ref": "#/$defs/opacity"
+        },
+        "scale": {
+          "$ref": "#/$defs/size"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "layer_pet": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "pet"
+        },
+        "x": {
+          "$ref": "#/$defs/expression"
+        },
+        "y": {
+          "$ref": "#/$defs/expression"
+        },
+        "style": {
+          "$ref": "#/$defs/name"
+        },
+        "when": {
+          "$ref": "#/$defs/expression"
+        },
+        "fill": {
+          "$ref": "#/$defs/fill"
+        },
+        "opacity": {
+          "$ref": "#/$defs/opacity"
+        },
+        "scale": {
+          "$ref": "#/$defs/size"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "layer": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/layer_rect"
+        },
+        {
+          "$ref": "#/$defs/layer_circle"
+        },
+        {
+          "$ref": "#/$defs/layer_arc"
+        },
+        {
+          "$ref": "#/$defs/layer_line"
+        },
+        {
+          "$ref": "#/$defs/layer_hand"
+        },
+        {
+          "$ref": "#/$defs/layer_ticks"
+        },
+        {
+          "$ref": "#/$defs/layer_bar"
+        },
+        {
+          "$ref": "#/$defs/layer_text"
+        },
+        {
+          "$ref": "#/$defs/layer_image"
+        },
+        {
+          "$ref": "#/$defs/layer_weather"
+        },
+        {
+          "$ref": "#/$defs/layer_pet"
+        }
+      ]
+    },
+    "ambient": {
+      "allOf": [
+        {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/layer_arc"
+            },
+            {
+              "$ref": "#/$defs/layer_line"
+            },
+            {
+              "$ref": "#/$defs/layer_hand"
+            },
+            {
+              "$ref": "#/$defs/layer_ticks"
+            },
+            {
+              "$ref": "#/$defs/layer_text"
+            }
+          ]
+        },
+        {
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            }
+          }
+        }
+      ]
+    },
+    "screen": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/name"
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/layer"
+          },
+          "minItems": 1,
+          "maxItems": 48
+        },
+        "taps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/appTap"
+          },
+          "minItems": 0,
+          "maxItems": 12
+        },
+        "after": {
+          "$ref": "#/$defs/after"
+        }
+      },
+      "required": [
+        "id",
+        "layers"
+      ],
+      "additionalProperties": false
+    },
+    "face": {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "format": {
+          "const": "MICA2"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 22,
+          "pattern": "^[^|{}\\u0000-\\u001f]+$"
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "pattern": "^[^|{}\\u0000-\\u001f]+$"
+        },
+        "tint": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "icon": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{16}$",
+          "not": {
+            "const": "0000000000000000"
+          }
+        },
+        "refresh": {
+          "enum": [
+            "minute",
+            "second"
+          ],
+          "default": "minute"
+        },
+        "palette": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/rgb"
+          },
+          "maxProperties": 32,
+          "not": {
+            "required": [
+              "accent"
+            ]
+          }
+        },
+        "images": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/asset"
+          },
+          "maxProperties": 8
+        },
+        "styles": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/style"
+          },
+          "maxProperties": 32
+        },
+        "kind": {
+          "const": "face"
+        },
+        "layers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/layer"
+          },
+          "minItems": 1,
+          "maxItems": 48
+        },
+        "ambient": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ambient"
+          },
+          "minItems": 1,
+          "maxItems": 10
+        },
+        "taps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/faceTap"
+          },
+          "minItems": 0,
+          "maxItems": 12
+        }
+      },
+      "required": [
+        "format",
+        "kind",
+        "id",
+        "version",
+        "title",
+        "subtitle",
+        "layers"
+      ],
+      "additionalProperties": false
+    },
+    "app": {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "format": {
+          "const": "MICA2"
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 22,
+          "pattern": "^[^|{}\\u0000-\\u001f]+$"
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30,
+          "pattern": "^[^|{}\\u0000-\\u001f]+$"
+        },
+        "tint": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "icon": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{16}$",
+          "not": {
+            "const": "0000000000000000"
+          }
+        },
+        "refresh": {
+          "enum": [
+            "minute",
+            "second"
+          ],
+          "default": "minute"
+        },
+        "palette": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/rgb"
+          },
+          "maxProperties": 32,
+          "not": {
+            "required": [
+              "accent"
+            ]
+          }
+        },
+        "images": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/asset"
+          },
+          "maxProperties": 8
+        },
+        "styles": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/style"
+          },
+          "maxProperties": 32
+        },
+        "kind": {
+          "const": "app"
+        },
+        "vars": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65535
+          },
+          "maxProperties": 8
+        },
+        "screens": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/screen"
+          },
+          "minItems": 1,
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "format",
+        "kind",
+        "id",
+        "version",
+        "title",
+        "subtitle",
+        "screens"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

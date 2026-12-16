@@ -10,15 +10,28 @@
   const clocks=["Mica","Halo","Analògica","Matriu"];
   const name=el("name"),dial=el("dial"),pixel=el("pixel"),lang=el("lang");
   let previousState=-1,previousTime=performance.now(),color=0;
-  let buffer,frame,offset;
+  let buffer,frame,offset,previousFace=-1,revision=-1;
   function showState(state) {
-    if (previousState===state) return;
+    const face=g.dial(),version=g.inventoryRevision();
+    if (previousState===state && previousFace===face && revision===version) return;
+    if(version!==revision){
+      revision=version;
+      const str=(ptr,n)=>new TextDecoder().decode(new Uint8Array(g.memory.buffer,ptr,n)).split("\0")[0];
+      const {faces}=MicaButtons.catalog(g,str);
+      dial.length=4;
+      for(let j=0;j<4;j++){
+        const option=new Option(faces[j]||"Lliure");
+        option.hidden=option.disabled=!faces[j];
+        dial.append(option);clocks[4+j]=faces[j]||"Mica";
+      }
+    }
+    previousFace=face;
     previousState=state;
     canvas.dataset.state=String(state>>>0);
     const scheduled=!!(state&(1<<31));
     el("reminder").textContent=scheduled?"Ves a l’avís":"Recordatori";
     el("reminder").disabled=!!(state&((1<<29)|(1<<30)));
-    const face=state&3, sleep=(state>>13)&7;
+    const sleep=(state>>13)&7;
     color=(state>>3)&7;
     colors.forEach((b,i)=>b.setAttribute("aria-pressed",i===color));
     dial.selectedIndex=face;
@@ -132,7 +145,7 @@
     function lift(id,cancel=false) {
       if(id===null || pressed!==id)return;
       pressed=null;button.classList.remove("down");
-      if(key===0)g.key(0,0);
+      if(key===0){if(cancel)g.cancelButtons();else g.key(0,0)}
       else if(!cancel)g.key(1,performance.now()-started>720?2:1);
       draw();
     }
@@ -151,7 +164,10 @@
     });
     button.addEventListener("click",e=>{if(!e.detail && !e.pointerType && pressed===null){press("assist");lift("assist")}});
     button.addEventListener("blur",()=>lift(pressed,true));
-    window.addEventListener("blur",()=>lift(pressed,true));
+    window.addEventListener("blur",()=>{lift(pressed,true);if(!key)g.cancelButtons()});
+    document.addEventListener("visibilitychange",()=>{
+      if(document.hidden){lift(pressed,true);if(!key)g.cancelButtons()}
+    });
   }
   hardwareKey(0,el("boot"));hardwareKey(1,el("pwr"));
   document.addEventListener("keydown",e=>{
@@ -180,6 +196,8 @@
   if(location.hash==="#panell")go(6);
   if(["#pocket","#alarmes"].includes(location.hash))go(42);
   if(["#apps","#casa","#camera"].includes(location.hash))el("tryApps").click();
+  if(location.hash==="#crea")el("tryDesigns").click();
+  if(location.hash==="#boto")go(9);
   if(location.hash==="#camera")go(11);
   if(["#pets","#mascotes"].includes(location.hash))el("tryPets").click();
   requestAnimationFrame(loop);

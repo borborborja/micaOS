@@ -8,6 +8,10 @@ static Studio::Screen current;
 static unsigned slot;
 static bool active,overlay;
 static uint32_t opened;
+static Design::Surface *surface;
+static const Scene::Program *program;
+static Scene::Session session;
+static bool graphicReady;
 
 static void icon(Layer &out,const uint8_t (&pixels)[8],float y,float size,uint32_t color) {
   for(int j=0;j<8;++j) {
@@ -27,12 +31,32 @@ static void enter() {
   opened=millis();
   current={};
   active=Studio::open(slot);
-  if(active)Studio::show(current);
+  program=active?Studio::graphic(session):nullptr;
+  graphicReady=false;
+  if(program){
+    if(!Design::reserve(surface)){
+      Studio::close();program=nullptr;active=false;
+    }else{
+      surface->ready=false;
+      strlcpy(current.title,program->info.title,sizeof(current.title));
+    }
+  }else if(active)Studio::show(current);
   halo_damage_all();
 }
-static void leave(){if(active)Studio::close();active=false;}
+static void leave(){program=nullptr;graphicReady=false;if(active)Studio::close();active=false;}
 static void update(float) {
   if(!active)return;
+  if(program){
+    const auto &f=halo_finger;
+    const bool tap=f.tap && !f.owner;
+    const auto &page=program->pages[session.state.page];
+    if(!tap && (!page.timeout || session.elapsed(millis())<page.timeout))return;
+    Scene::Route result;
+    const auto data=Design::inputs(*program,false,&session);
+    if(Studio::action(session,data,tap?int(f.x):-1,tap?int(f.y):-1,result) && result.effect==Scene::Exit)
+      halo_nav_back();
+    return;
+  }
   int pressed=-1;
   for(unsigned i=0;i<current.count;i++) {
     if(tapped(CX,buttonY(i),buttonW(i),56))pressed=int(i);
@@ -47,6 +71,15 @@ static void layout(const HaloView &v) {
   if(!active) {
     l.label(t24,tr({"App unavailable","App no disponible","App no disponible","App non disponibile"}),CX,215,TEXT);
     l.label(t20,tr({"Go back","Vuelve atrás","Torna enrere","Torna indietro"}),CX,257,DIM);
+    l.finish();
+    return;
+  }
+  if(program){
+    const auto index=session.state.page;
+    const auto &page=program->pages[index];
+    const auto data=Design::inputs(*program,false,&session,page.mask);
+    graphicReady=surface->layout(*program,index,session.state,data,v,tint(),Studio::revision());
+    if(!graphicReady)l.label(t24,tr({"Layout error","Error de diseño","Error de disseny","Errore grafico"}),CX,223,TEXT);
     l.finish();
     return;
   }
@@ -65,7 +98,7 @@ static void layout(const HaloView &v) {
   if(current.storageError)l.label(t20,tr({"Unsaved","Sin guardar","Sense desar","Non salvata"}),CX,436,0xFFABA0,.87f,155);
   l.finish();
 }
-static void draw(){app.draw();}
+static void draw(){if(graphicReady)surface->draw();app.draw();}
 static const HaloScreen MINI={enter,update,layout,draw,false,HALO_HOME_BOTH,leave};
 
 // An install is valid only after a new press on this exact prompt. Never
@@ -90,6 +123,7 @@ static bool review() {
   const bool remove=offer.kind==Kind::Remove || offer.kind==Kind::Restore;
   const bool pet=offer.kind==Kind::Adopt || offer.kind==Kind::Restore;
   const char *verb=(config || profile) ? tr({"Save","Guardar","Desa","Salva"}) :
+      offer.kind==Kind::Select ? tr({"Activate","Activar","Activa","Attiva"}) :
       offer.kind==Kind::Adopt ? tr({"Adopt","Adoptar","Adopta","Adotta"}) :
       offer.kind==Kind::Upgrade ? tr({"Update","Actualizar","Actualitza","Aggiorna"}) :
       offer.kind==Kind::Restore ? tr({"Restore","Restaurar","Restaura","Ripristina"}) :
@@ -136,7 +170,7 @@ static bool review() {
     l.label(t24,confirm,CX,249,TEXT,1.1f,305);
     if(!offer.tls)l.label(t20,tr({"Unencrypted key","Clave sin cifrar","Clau sense xifrar","Chiave non cifrata"}),CX,282,color,1,320);
   } else {
-  l.label(t20,pet?tr({"Companion","Mascota","Mascota","Mascotte"}):"Mica Pocket",CX,43,color,.95f,215);
+  l.label(t20,offer.face ? tr({"Watch face","Esfera","Esfera","Quadrante"}) : offer.graphic ? "MICA2" : pet?tr({"Companion","Mascota","Mascota","Mascotte"}):"Mica Pocket",CX,43,color,.95f,215);
   if(pet && offer.bytes)l.companion(CX,112,2.4f,Mica::Spark,Mica::Tone::Calm,halo_ms()-firstFrame,-1,!remove);
   else if(offer.bytes)icon(l,offer.icon,108,9,color);
   else l.label(t_title,"!",CX,113,color,1.7f);
@@ -152,6 +186,8 @@ static bool review() {
       remove && home ? tr({"Deletes key and widget","Borra clave y widget","Esborra clau i giny","Rimuove chiave e widget"}) :
       home ? tr({"Wi-Fi · Set up in Workshop","Wi-Fi · Configura en el Taller","Wi-Fi · Configura al Taller","Wi-Fi · Configura nel Lab"}) :
       remove ? tr({"Also deletes its data","También elimina sus datos","També esborra les dades","Elimina anche i dati"}) :
+      offer.seconds ? tr({"Seconds · More power","Segundos · Más consumo","Segons · Més consum","Secondi · Più consumo"}) :
+      offer.face ? tr({"Local watch face","Esfera local","Esfera local","Quadrante locale"}) :
       offer.kind==Kind::Upgrade ? tr({"Resets this app","Reinicia esta app","Reinicia aquesta app","Reimposta questa app"}) :
       tr({"Local app · No permissions","App local · Sin permisos","App local · Sense permisos","App locale · Nessun permesso"});
   l.label(t24,note,CX,267,color,.95f,385);

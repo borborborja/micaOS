@@ -20,12 +20,13 @@ constexpr uint16_t maxValue=9999;
 struct Info {
   char id[13]{}, title[23]{}, subtitle[31]{};
   uint8_t tint=0;
+  bool graphic=false, seconds=false;
   uint16_t revision=0,bytes=0;
   uint32_t crc=0;
   uint8_t icon[8]{};
 };
 struct State {
-  uint16_t reg[3]{};
+  uint16_t reg[8]{}; // MICA1 and the original MW1 file use the first three.
   uint8_t page=0;
 };
 struct Op {

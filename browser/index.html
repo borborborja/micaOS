@@ -76,8 +76,9 @@
     <div class="paths">
      <button data-tab="voice"><span class="art mint"><svg><use href="#i-wave"/></svg></span><span><b>Parla amb OpenClaw</b><small id="helloVoice">Connecta el micròfon del Mac</small></span><svg><use href="#i-next"/></svg></button>
      <button data-tab="home"><span class="art blue"><svg><use href="#i-home"/></svg></span><span><b>Home Assistant i càmeres</b><small id="helloHome">Tria què vols veure i controlar</small></span><svg><use href="#i-next"/></svg></button>
-     <button data-tab="studio" data-sub="pets"><span class="art lilac"><svg><use href="#i-pixel"/></svg></span><span><b>Mascotes i aplicacions</b><small id="helloPet">Crea la teva mascota píxel</small></span><svg><use href="#i-next"/></svg></button>
-     <button data-tab="settings"><span class="art yellow"><svg><use href="#i-adjust"/></svg></span><span><b>Personalitza el rellotge</b><small>Esfera, alarma, idioma i Wi-Fi</small></span><svg><use href="#i-next"/></svg></button>
+     <button data-tab="studio" data-sub="designs"><span class="art mint"><svg><use href="#i-watch"/></svg></span><span><b>Crea esferes i apps</b><small>Prova sis plantilles i edita les capes</small></span><svg><use href="#i-next"/></svg></button>
+     <button data-tab="studio" data-sub="pets"><span class="art lilac"><svg><use href="#i-pixel"/></svg></span><span><b>Mascotes i catàleg d’apps</b><small id="helloPet">Crea la teva mascota píxel</small></span><svg><use href="#i-next"/></svg></button>
+     <button data-tab="settings"><span class="art yellow"><svg><use href="#i-adjust"/></svg></span><span><b>Personalitza el rellotge</b><small>Botó BOOT, alarma, idioma i Wi-Fi</small></span><svg><use href="#i-next"/></svg></button>
     </div>
     <div class="devices">
      <button class="usbLink" data-tab="ble"><svg><use href="#i-ble"/></svg><span id="bleLink">Connecta el rellotge</span></button>
@@ -175,7 +176,7 @@
    </section>
    <section data-page="studio" hidden>
     <div class="kicker lilac"><i></i> Taller</div>
-    <h2>Apps i mascotes</h2>
+    <h2>Esferes, apps i mascotes</h2>
     <div class="choice" id="destinations" role="group" aria-label="Destí del Taller">
      <button id="toVirtual" aria-pressed="true"><svg><use href="#i-watch"/></svg>Virtual</button>
      <button id="toWrist" aria-pressed="false"><svg><use href="#i-ble"/></svg>Rellotge físic</button>
@@ -193,9 +194,15 @@
      <div class="colors" id="colors" role="group" aria-label="Color de la Mica"></div>
      <label>Hora local<select id="zone"><option>Barcelona · Madrid · Roma</option><option>UTC</option><option>Londres</option><option>Nova York</option><option>Los Angeles</option><option>Tòquio</option><option>Sydney</option><option>Chicago</option></select></label>
      <div class="pair"><label class="check"><input id="daily" type="checkbox">Alarma diària</label><label>Hora de l’alarma<input id="alarm" type="time" required></label></div>
+     <details id="buttonOptions">
+      <summary>Botó BOOT · dreceres</summary>
+      <div class="pair"><label>Dos clics<select id="shortcut"></select></label>
+      <label>Tres clics<select id="triple"></select></label></div>
+      <label>Pulsació llarga · 0,95 s<select id="hold"></select></label>
+      <p class="small">Ordre de veu amb el telèfon o el Mac connectat. Amb dos o tres clics, parla i torna a clicar per enviar. Amb una pulsació llarga, deixa anar el botó per enviar. Sense telèfon, la Mica et demanarà confirmar el Wi-Fi configurat.</p>
+     </details>
      <details>
-      <summary>Pantalla, botons i so</summary>
-      <label>Dos clics a BOOT<select id="shortcut"><option>Assistent</option><option>Gravadora</option><option>Avui</option><option>Rellotges</option></select></label>
+      <summary>Pantalla i so</summary>
       <div class="pair"><label>Brillantor <output id="bright"></output><input type="range" min="0" max="8" id="brightness"></label>
        <label>Volum <output id="volumeText"></output><input type="range" min="0" max="100" id="volume"></label></div>
       <div class="pair"><label>Atenua al cap de<select id="idle"><option>10 s</option><option>15 s</option><option>30 s</option><option>1 min</option><option>2 min</option></select></label>
@@ -260,7 +267,7 @@
      <div class="summary device">
       <div class="row between"><b id="bleName"></b><button id="disconnectBLE" class="small">Desconnecta</button></div>
       <p id="bleInfo"></p><p id="bleMeta" class="small"></p>
-      <div class="row"><button id="bleStudio" class="primary"><svg><use href="#i-pixel"/></svg>Obre el Taller físic</button><button id="refreshBLE">Actualitza</button></div>
+      <div class="row"><button id="bleStudio" class="primary"><svg><use href="#i-pixel"/></svg>Obre el Taller físic</button><button id="bleKeys">Botó BOOT</button><button id="refreshBLE">Actualitza</button></div>
      </div>
      <p class="small">L’esfera del navegador continua sent virtual. Per confirmar els canvis al rellotge físic, toca la pantalla del canell.</p>
      <div id="bleAssist">

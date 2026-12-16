@@ -14,7 +14,7 @@ function studioTransport(g){
   }
   function read() {
     const lines=[];
-    for(let i=0;i<12;i++){
+    for(let i=0;i<16;i++){
       const address=g.shopRead();
       if(!address)break;
       lines.push(string(address,144));
@@ -52,7 +52,7 @@ function workshopDemo(g,el,go,canvas){
     launched=true;controls.hidden=true;box.hidden=false;
     if(page){page.changeTab(tab);page.visible(true)}
     else page=makeWorkshop(host,{
-      tab,online:true,casaFirst:["#casa","#camera"].includes(location.hash),cameraFirst:location.hash==="#camera",send:source.send,read:source.read,wait:50,busy:toggle,
+      tab,preview:g,online:true,casaFirst:["#casa","#camera"].includes(location.hash),cameraFirst:location.hash==="#camera",send:source.send,read:source.read,wait:50,busy:toggle,
       approval(){host.scrollTop=0;bringWatch()},
       open(slot){go(11+slot);bringWatch()},
       changedPet(){
@@ -63,7 +63,7 @@ function workshopDemo(g,el,go,canvas){
       reveal(){host.scrollTop=0},
       changed(op){
         host.scrollTop=0;
-        if(op==="P"||op==="H")go(20);
+        if(["P","H","F","S"].includes(op))go(20);
         else if(op==="A"||op==="M")go(21);
       }
     });
@@ -72,6 +72,7 @@ function workshopDemo(g,el,go,canvas){
     else if(matchMedia("(max-width:880px)").matches)box.scrollIntoView({block:"start"});
   }
   el("tryApps").onclick=()=>start("apps");
+  el("tryDesigns").onclick=()=>start("designs");
   el("tryPets").onclick=el("phoneStudio").onclick=()=>start("pets");
   function showDestination(route) {
     // An app can still be entering when the user requests the watch face.

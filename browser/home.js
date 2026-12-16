@@ -166,6 +166,9 @@ async function configureHouse(){
     if(!matchesHome(await client.request("D"),expected))throw Error("No s’ha pogut verificar Casa.");
     clearEditor();tickets.clear();touchProfile();displayHouse();updateOverview();
     report("Casa desada. Obre l’entitat a l’esfera per consultar-la.");
+    // Studio can acknowledge a tap before the next animation frame. Render
+    // the accepted state so go() sees the current approval overlay.
+    if(g.shopPage()===-2)draw();
     go(11+g.webHome());
   }finally{
     bytes.fill(0);homeClient=null;houseBusy=false;$("houseSetup").disabled=false;

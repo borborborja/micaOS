@@ -60,7 +60,7 @@ function checkedPets(pets){
 }
 async function validated(data){
   const bad=()=>new Error("El perfil conté dades incompatibles. Es conserva la sessió actual.");
-  if(data?.version!==1||!Array.isArray(data.files)||data.files.length!==10||!data.radio||!data.voice)throw bad();
+  if(data?.version!==1||!Array.isArray(data.files)||![10,14].includes(data.files.length)||!data.radio||!data.voice)throw bad();
   const {ssid,password}=data.radio;
   const network=checkWifi(ssid,password,!password),shelf=checkedPets(data.pets);
   const v=data.voice;
@@ -76,7 +76,7 @@ async function validated(data){
     if(!guest.webLoad(slot,file.length))throw bad();
   }
   if(!guest.webMount())throw bad();
-  putSettings(guest,data.preferences);
+  putSettings(guest,{...MicaButtons.defaults,...data.preferences});
   if(homeConfigured(guest))parseHouse(record(guest,guest.webHome()));
   return {guest,network,shelf,voice:v};
 }

@@ -101,6 +101,22 @@ esp_err_t details(httpd_req_t *r) {
   cJSON_AddNumberToObject(json,"idle",o.idle);
   cJSON_AddNumberToObject(json,"dark",o.dark);
   cJSON_AddNumberToObject(json,"shortcut",o.shortcut);
+  cJSON_AddNumberToObject(json,"triple",o.triple);
+  cJSON_AddNumberToObject(json,"hold",o.hold);
+  cJSON_AddStringToObject(json,"doubleApp",o.targets[0]);
+  cJSON_AddStringToObject(json,"tripleApp",o.targets[1]);
+  cJSON_AddStringToObject(json,"holdApp",o.targets[2]);
+  Studio::Catalog installed;
+  Studio::catalog(installed);
+  auto *apps=cJSON_AddArrayToObject(json,"apps");
+  for(const auto &item:installed.apps)if(item.bytes){
+    auto *row=cJSON_CreateObject();
+    cJSON_AddStringToObject(row,"id",item.id);
+    cJSON_AddStringToObject(row,"title",item.title);
+    cJSON_AddItemToArray(apps,row);
+  }
+  auto *faces=cJSON_AddArrayToObject(json,"faces");
+  for(const auto &item:installed.faces)cJSON_AddItemToArray(faces,cJSON_CreateString(item.bytes?item.title:""));
   cJSON_AddNumberToObject(json,"volume",o.volume);
   cJSON_AddNumberToObject(json,"speech",o.speech);
   cJSON_AddNumberToObject(json,"alarm",o.alarm);
@@ -197,7 +213,7 @@ esp_err_t workshop(httpd_req_t *r) {
   if(r->content_len<10 || r->content_len>23+Pet::maxBytes)
     return fail(r,"413 Payload Too Large","Mida incorrecta");
   char frame[14+Studio::chunkSize];
-  if(!receive(r,frame,10) || frame[0]!='@' || !strchr("?DM+-X",frame[1]) || !frame[1])
+  if(!receive(r,frame,10) || frame[0]!='@' || !strchr("?DMS+-X",frame[1]) || !frame[1])
     return fail(r,"400 Bad Request","Petició incorrecta");
   const auto remaining=r->content_len-10;
   if(frame[1]=='+') {

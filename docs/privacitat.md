@@ -35,6 +35,10 @@ No comparteixis claus ni informació que no vulguis que pugui retenir el proveï
 
 La col·lecció del panell web i la del simulador són temporals. El navegador o el sistema poden conservar els fitxers descarregats. Les miniaplicacions MICA1 només poden accedir als seus comptadors i pantalles. Es validen al taller i de nou al firmware. Casa té un paquet reservat que obre un component del sistema. Les funcions de xarxa de Casa només les pot utilitzar aquest component. El CRC de vuit dígits serveix per comparar les dades. Tria fitxers d’origen conegut.
 
+Les esferes i les apps [MICA2](mica2.md) contenen dades i expressions que el firmware valida abans de mostrar-les. Poden llegir els indicadors locals documentats, com l’hora, el nivell de bateria i el temps meteorològic, i les apps poden desar els seus vuit valors. No poden obrir connexions, llegir les credencials, accedir al contingut de l’agenda o dels avisos, encendre una càmera ni engegar el micròfon. Una zona tàctil de l’esfera pot obrir l’assistent. La vista prèvia de l’editor només simula aquestes accions.
+
+La drecera **Ordre de veu** del [botó BOOT](boto.md) és una tria explícita. Si hi ha una connexió de veu disponible, el gest pot iniciar directament la captura. Amb el doble i el triple clic comprova l’indicador d’escolta i prem BOOT un cop per enviar. Amb la pulsació llarga, deixa anar el botó. Si només vols obrir la pantalla i decidir després si parles, tria **Assistent**. Les aplicacions queden vinculades a la drecera pel seu identificador. Revisa-la quan instal·lis una aplicació diferent amb el mateix identificador.
+
 ## El perfil de Mica Web
 
 El navegador carrega [Mica Web](mica-web.md) des d’un servei que només escolta a `127.0.0.1`. La clau de la sessió s’elimina de la barra d’adreces i queda a `sessionStorage` de la pestanya. Tanca també les còpies de la pestanya i atura l’app a la barra de menús si comparteixes el Mac. L’opció de xarxa del pont de veu obre per separat un servei TLS per al rellotge.

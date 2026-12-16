@@ -1,6 +1,7 @@
 import { ESPLoader, Transport } from "esptool-js";
 import { createMD5 } from "hash-wasm";
 import { clearTest, collect, finishTest } from "./qualification.js";
+import MicaButtons from "../sdk/buttons.js";
 
 const $ = id => document.getElementById(id);
 const { manifest: embedded, files } = JSON.parse($("payload").textContent);
@@ -38,6 +39,21 @@ $("weather").onchange = () => {
   for (const id of ["lat","lon","city"]) $(id).disabled = $("coords").hidden;
 };
 $("weather").onchange();
+// USB setup may precede the first inventory. Leave each gesture and the
+// current (possibly custom) face untouched until explicitly selected.
+MicaButtons.keys.forEach((key,i)=>{
+  const box=document.createElement("div"),name=document.createElement("label");
+  name.textContent=["Dos clics","Tres clics","Pulsació llarga · 0,95 s"][i];
+  const select=document.createElement("select");
+  select.id=key;
+  select.append(new Option("Conserva la drecera",""),...MicaButtons.names.map((n,j)=>new Option(n,String(j))),new Option("Obre una app…","16"));
+  name.append(select);
+  const target=document.createElement("label"),id=document.createElement("input");
+  target.textContent="Identificador de l’app";target.hidden=true;
+  id.id=MicaButtons.ids[i];id.maxLength=12;id.spellcheck=false;id.autocapitalize="off";
+  target.append(id);box.append(name,target);$("gestureFields").append(box);
+  select.onchange=()=>{target.hidden=select.value!=="16"};
+});
 function report(message, state = "", target = "status") {
   $(target).dataset.state = state;
   $(target).textContent = message;
@@ -298,7 +314,7 @@ function field(id, limit, required = false) {
 function settings(pairOnly=false) {
   const data = pairOnly ? {} : {
     name: field("name", 24, true).trim(), lang: Number($("lang").value), zone: $("zone").selectedIndex,
-    face: $("dial").selectedIndex, color: $("color").selectedIndex, pixel: $("pixel").selectedIndex, speech: $("speech").selectedIndex, volume: Number($("volume").value),
+    color: $("color").selectedIndex, pixel: $("pixel").selectedIndex, speech: $("speech").selectedIndex, volume: Number($("volume").value),
   };
   if (!pairOnly && !/^[ -~ÀÁÈÉÌÍÏÒÓÙÚÜÇÑàáèéìíïòóùúüçñ’¡¿–—−°«»…·]+$/u.test(data.name)) {
     $("name").focus();
@@ -309,6 +325,17 @@ function settings(pairOnly=false) {
     data.password = field("password", 64);
   }
   if (pairOnly) return data.ssid ? {ssid:data.ssid, password:data.password} : {};
+  if ($("dial").selectedIndex<4)data.face=$("dial").selectedIndex;
+  MicaButtons.keys.forEach((key,i)=>{
+    const choice=$(key).value,id=MicaButtons.ids[i];
+    if(!choice)return;
+    data[key]=Number(choice);
+    data[id]=choice==="16"?$(id).value.trim():"";
+    if(choice==="16"&&!MicaButtons.valid(data[id])){
+      $("usbButtons").open=true;$(id).focus();
+      throw problem("Escriu l’identificador de l’app amb una lletra inicial, minúscules, números o guions baixos. Màxim de 12 caràcters.");
+    }
+  });
   if ($("weather").checked) {
     data.city = field("city", 32, true);
     for (const id of ["lat", "lon"]) {

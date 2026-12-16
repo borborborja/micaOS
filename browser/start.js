@@ -33,7 +33,7 @@ function showTab(next,sub,physical=physicalStudio){
 function suspend(){
   if(!g)return;
   disableWrist();if(call)endCall();
-  cancelMedia();g.pointer(0,0,0);g.key(0,0);
+  cancelMedia();g.pointer(0,0,0);g.cancelButtons();
   if(profileKey&&activeChanges()&&!profileBusy&&!conflict)saveNow().catch(e=>notify(e.message,true));
 }
 const [guest,state,vaultInfo]=await Promise.all([

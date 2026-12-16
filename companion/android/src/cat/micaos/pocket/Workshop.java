@@ -151,7 +151,7 @@ final class Workshop {
     return index>0&&index<Brain.providers.length?index:0;
   }
   private void handle(String raw){
-    if(raw==null||raw.length()>80000||closed)return;
+    if(raw==null||raw.length()>90000||closed)return;
     int id;
     JSONObject message;
     try{message=new JSONObject(raw);id=message.getInt("key");if(id<=0)return;}
@@ -166,7 +166,7 @@ final class Workshop {
         case "send":{
           byte[] bytes=Base64.decode(message.getString("frame"),Base64.NO_WRAP);
           if(!ui.link.connected||!ui.link.peer().equals(peer)||bytes.length<10||bytes.length>172||
-              bytes[0]!='@'||"?D+:=-MX".indexOf(bytes[1])<0)throw new IOException();
+              bytes[0]!='@'||"?DKS+:=-MX".indexOf(bytes[1])<0)throw new IOException();
           String nonce=new String(bytes,2,8,UTF_8);
           if(!nonce.matches("[a-f0-9]{8}")||nonce.equals("00000000"))throw new IOException();
           if(bytes[1]==':'||bytes[1]=='='||bytes[1]=='X'){
@@ -185,10 +185,23 @@ final class Workshop {
             catch(Exception e){error(id,"No s’ha pogut accedir a la col·lecció. Comprova l’espai del telèfon.");}
           });return;
         case "imagine":imagine(id,message.getString("prompt"));return;
+        case "design":
         case "export":{
-          String name=message.getString("name");
-          if(document!=null||!name.matches("mica-[0-9a-f]{8}\\.micapet"))throw new IOException();
-          document=PetShelf.pet(name.substring(5,13),message.getString("content"));exportKey=id;
+          String name=message.getString("name"),body=message.getString("content");
+          if(document!=null)throw new IOException();
+          if("design".equals(message.getString("action"))){
+            if(!name.matches("[a-z][a-z0-9_]{0,11}\\.mica(face|app)"))throw new IOException();
+            byte[] data=Base64.decode(body,Base64.NO_WRAP);
+            if(data.length>65536)throw new IOException();
+            JSONObject src=new JSONObject(new String(data,UTF_8));
+            if(!"MICA2".equals(src.getString("format"))||!name.equals(src.getString("id")+".mica"+src.getString("kind")))
+              throw new IOException();
+            document=data;
+          }else{
+            if(!name.matches("mica-[0-9a-f]{8}\\.micapet"))throw new IOException();
+            document=PetShelf.pet(name.substring(5,13),body);
+          }
+          exportKey=id;
           try{
             ui.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
@@ -215,7 +228,7 @@ final class Workshop {
         try(OutputStream out=ui.getContentResolver().openOutputStream(dest,"wt")){
           if(out==null)throw new IOException();
           out.write(saved);
-        }catch(IOException|RuntimeException e){error(key,"No s’ha pogut exportar la mascota.");return;}
+        }catch(IOException|RuntimeException e){error(key,"No s’ha pogut exportar el fitxer.");return;}
         ok(key,true);
       });
     }

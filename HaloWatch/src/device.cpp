@@ -71,7 +71,7 @@ bool savePrefs() {
   std::lock_guard<std::mutex> hold(preferenceWrite);
   const Options o = options();
   const Traits t = traits();
-  const bool ok = store.putBytes("prefs", &o, sizeof(o)) == sizeof(o) &&
+  const bool ok = store.putBytes("prefs2", &o, sizeof(o)) == sizeof(o) &&
                   store.putBytes("traits", &t, sizeof(t)) == sizeof(t);
   storageError = !ok;
   return ok;
@@ -338,7 +338,7 @@ bool setDaily(unsigned minutes,bool enabled) {
   auto next=options();
   next.daily=enabled;
   next.alarm=minutes;
-  if (!next.valid() || store.putBytes("prefs",&next,sizeof(next))!=sizeof(next))return false;
+  if (!next.valid() || store.putBytes("prefs2",&next,sizeof(next))!=sizeof(next))return false;
   put(prefs,next);
   return true;
 }
@@ -457,7 +457,7 @@ static bool reviewPhoneProfile(const char *body,size_t length,Studio::Ticket &ti
       }else{
         static const char *fields[]={"name","city","lang","zone","lat","lon","weather","face",
           "color","pixel","brightness","idle","dark","shortcut","volume","dnd","aod","speech",
-          "daily","alarm","economy"};
+          "daily","alarm","economy","triple","hold","doubleApp","tripleApp","holdApp"};
         bool known=false;
         for(auto *field:fields)if(!strcmp(field,key)){known=true;break;}
         if(!known || !(cJSON_IsNumber(item) || cJSON_IsString(item)))return false;
@@ -492,13 +492,21 @@ bool applyConfig(cJSON *json) {
       || !strField(json,"password",credentials.password,sizeof(credentials.password))
       || !number("lang",0,int(WatchLanguage::Count)-1,lang) || !number("zone",0,timezoneCount-1,next.zone)
       || !number("lat",-900000,900000,next.latE4) || !number("lon",-1800000,1800000,next.lonE4)
-      || !number("weather",0,1,next.useWeather) || !number("face",0,3,next.face) || !number("color",0,4,next.color)
+      || !number("weather",0,1,next.useWeather) || !number("face",0,7,next.face) || !number("color",0,4,next.color)
       || !number("pixel",0,1,next.pixel) || !number("brightness",0,brightnessSteps,level)
-      || !number("idle",0,4,next.idle) || !number("dark",0,4,next.dark) || !number("shortcut",0,3,next.shortcut)
+      || !number("idle",0,4,next.idle) || !number("dark",0,4,next.dark) || !number("shortcut",0,Buttons::App,next.shortcut)
+      || !number("triple",0,Buttons::App,next.triple) || !number("hold",0,Buttons::App,next.hold)
       || !number("volume",0,100,next.volume) || !number("dnd",0,1,next.dnd) || !number("aod",0,1,next.aod)
       || !number("speech",0,3,next.speech)
       || !number("daily",0,1,next.daily) || !number("alarm",0,1439,next.alarm)
-      || !number("economy",0,1,next.economy) || !next.valid()) return false;
+      || !number("economy",0,1,next.economy)) return false;
+  static const char *const keys[]={"doubleApp","tripleApp","holdApp"};
+  for(unsigned i=0;i<3;i++) {
+    if (next.action(i)!=Buttons::App) memset(next.targets[i],0,sizeof(next.targets[i]));
+    if (!strField(json,keys[i],next.targets[i],sizeof(next.targets[i]))) return false;
+  }
+  Mini::Info selected;
+  if (!next.valid() || (next.face>=4 && cJSON_HasObjectItem(json,"face") && !Studio::faceInfo(next.face,selected))) return false;
   auto *when = cJSON_GetObjectItemCaseSensitive(json,"utc");
   if (when && (!cJSON_IsNumber(when) || when->valuedouble<1704067200. || when->valuedouble>=4102444800.)) return false;
   auto *link = cJSON_GetObjectItemCaseSensitive(json,"bridge");
@@ -605,9 +613,13 @@ void begin() {
     return phoneReady() && readConfig(body,length);
   }});
   storageError = !store.begin("mica",false);
-  if (store.getBytesLength("prefs")!=sizeof(prefs) || store.getBytes("prefs",&prefs,sizeof(prefs))!=sizeof(prefs)) prefs={};
-  if (prefs.speech>3) prefs.speech=0;  // Legacy padding must not reset other preferences.
-  if (!prefs.valid()) prefs={};
+  // Keep the old record available to an OTA rollback.
+  if (store.getBytesLength("prefs2")!=sizeof(prefs) ||
+      store.getBytes("prefs2",&prefs,sizeof(prefs))!=sizeof(prefs) || !prefs.valid()) {
+    prefs={};
+    if (store.getBytesLength("prefs")!=legacyPrefs ||
+        store.getBytes("prefs",&prefs,legacyPrefs)!=legacyPrefs || !migratePrefs(prefs)) prefs={};
+  }
   if (store.getBytesLength("wifi")==sizeof(wifi)) store.getBytes("wifi",&wifi,sizeof(wifi));
   wifi.ssid[32] = wifi.password[64] = 0;
   if (store.getBytesLength("traits")==sizeof(character)) store.getBytes("traits",&character,sizeof(character));

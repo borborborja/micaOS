@@ -1,0 +1,27 @@
+{
+  "$schema": "../../sdk/mica.schema.json",
+  "format":"MICA2", "kind":"face", "id":"marea", "version":1,
+  "title":"Marea", "subtitle":"Dos dígits per línia", "tint":2,
+  "palette":{"blue":"#92BDFF","ice":"#E3F5FF","ink":"#102943","slate":"#4A7194","lime":"#DAF689"},
+  "layers":[
+    {"type":"rect","x":188,"w":226,"h":358,"radius":108,"fill":"ink"},
+    {"type":"text","text":"{hour:02}","x":188,"y":154,"size":150,"width":202,"font":"digits","fill":"ice","when":"valid"},
+    {"type":"text","text":"{minute:02}","x":188,"y":302,"size":150,"width":202,"font":"digits","fill":"blue","when":"valid"},
+    {"type":"text","text":"--","x":188,"size":102,"when":"!valid"},
+    {"type":"line","x":111,"y":228,"x2":266,"y2":228,"stroke":3,"fill":"slate"},
+    {"type":"circle","x":"114 + minute*2.52","y":228,"r":7,"fill":"lime","when":"valid"},
+    {"type":"text","x":359,"y":148,"text":"{dayName}","size":23,"fill":"blue"},
+    {"type":"text","x":359,"y":190,"text":"{day:02}","size":51,"font":"bold","fill":"ice","when":"valid"},
+    {"type":"text","x":359,"y":230,"text":"{monthName}","size":21,"fill":"blue"},
+    {"type":"arc","x":359,"y":304,"r":34,"stroke":7,"fill":"ink"},
+    {"type":"arc","x":359,"y":304,"r":34,"stroke":7,"sweep":"battery*3.6","fill":"lime","when":"battery>=0"},
+    {"type":"text","x":359,"y":304,"text":"{battery}","size":22,"font":"bold","fill":"ice","when":"battery>=0"},
+    {"type":"text","x":359,"y":304,"text":"--","size":22,"when":"battery<0"}
+  ],
+  "ambient":[{"type":"text","text":"{time}","size":75,"fill":"blue","font":"digits"}],
+  "taps":[
+    {"x":359,"y":188,"w":106,"h":134,"do":[{"open":"today"}]},
+    {"x":188,"y":228,"w":212,"h":300,"do":[{"open":"assistant"}]},
+    {"x":359,"y":304,"w":90,"h":90,"do":[{"open":"alarms"}]}
+  ]
+}

@@ -164,14 +164,14 @@ static bool installStudio() {
   if(call("/studio","@?a1234123")!=200 || !studioResult("@a1234123H|0|"))return false;
   if(call("/studio","@M11223344080")!=200 || !studioResult("@11223344+"))return false;
   bool ok=true;
-  for(unsigned i=0;i<Mini::slots+2 && ok;++i) {
+  for(unsigned i=0;i<Mini::slots+2+Scene::faces && ok;++i) {
     uint32_t n=0;
     if(esp_partition_read(mu_part,offset,&n,4)!=ESP_OK || n<1 || n>Pet::maxBytes)return false;
     auto *item=static_cast<uint8_t *>(ps_calloc(1,n+1));
     if(!item)return false;
-    const bool app=i<Mini::slots;
+    const bool app=i<Mini::slots,face=i>=Mini::slots+2;
     if(app)appBytes+=n;
-    ok=esp_partition_read(mu_part,offset+4,item,n)==ESP_OK && studioChange(app?'A':'P',item,n);
+    ok=esp_partition_read(mu_part,offset+4,item,n)==ESP_OK && studioChange(app?'A':face?'F':'P',item,n);
     offset+=4+n;
     if(i==0 && ok) {
       auto *revision=strstr(reinterpret_cast<char *>(item),"|1|");
@@ -185,6 +185,10 @@ static bool installStudio() {
       if(i==0)ok=ok && Studio::show(page,0) && Studio::show(page,0) && !strcmp(page.value,"2 / 8");
       Studio::close();
       ok=ok && Studio::flush();
+    }else if(face && ok){
+      Mini::Info info;
+      const auto dial=4+i-(Mini::slots+2);
+      ok=Mica::options().face==dial && Studio::faceInfo(dial,info) && info.bytes==n;
     }else if(ok) {
       Pet::Pose pose;
       const uint32_t crc=i==Mini::slots?0x972bc072:0x31594954;
@@ -196,7 +200,19 @@ static bool installStudio() {
   esp_rom_printf("MICA WEB 8 apps, 2 Android pets, source=%u PSRAM before=%u after=%u\n",appBytes,psram,ESP.getFreePsram());
   if(!ok || recordings_free_bytes()>=left || call("/studio","@?a1234124")!=200 ||
      !studioResult("@a1234124A|0|aigua|2") || !strstr(data,"@a1234124A|7|series|1") ||
-     !strstr(data,"@a1234124P|51326|31594954|73|Xispa"))return false;
+     !strstr(data,"@a1234124P|51326|31594954|73|Xispa") || !strstr(data,"@a1234124F|10|marea|1|") ||
+     !strstr(data,"@a1234124F|13|refugi|1|") || !strstr(data,"@a1234124="))return false;
+  Mini::Info marea;
+  if(!Studio::faceInfo(4,marea))return false;
+  char packet[40];
+  snprintf(packet,sizeof(packet),"@S88341234a%08x",unsigned(marea.crc));
+  if(call("/studio",packet)!=200 || !studioResult("@88341234?"))return false;
+  delay(540);
+  if(!Studio::decide(0x88341234,true) || !studioResult("@88341234+") || Mica::options().face!=4)return false;
+  if(call("/settings",R"({"shortcut":16,"doubleApp":"aigua","triple":12,"hold":4})")!=200 ||
+     call("/state")!=200 || !strstr(data,"Marea") || !strstr(data,"Refugi") ||
+     !strstr(data,"\"doubleApp\":\"aigua\"") || !strstr(data,"\"triple\":12") || !strstr(data,"\"hold\":4"))return false;
+  esp_rom_printf("MICA WEB 4 MICA2 faces and shortcuts, free PSRAM=%u stack=%u\n",ESP.getFreePsram(),uxTaskGetStackHighWaterMark(nullptr));
   esp_rom_printf("MICA WEB app v2, state and pet installed on LittleFS before=%u after=%u internal=%u min=%u\n",
                  unsigned(left),unsigned(recordings_free_bytes()),heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT),
                  heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
@@ -214,9 +230,15 @@ static bool restoreStudio(){
      !Studio::open(0) || !Studio::show(page) || strcmp(page.value,"2 / 8"))return false;
   Studio::close();
   const auto left=recordings_free_bytes();
-  for(unsigned slot=0;slot<=Studio::petSlot;++slot) {
+  const auto prefs=Mica::options();
+  if(prefs.face!=4 || prefs.shortcut!=16 || strcmp(prefs.targets[0],"aigua") || prefs.triple!=12 || prefs.hold!=4)return false;
+  for(const auto &item:idx.faces)if(!item.bytes || !item.graphic)return false;
+  for(unsigned slot=0;slot<Studio::storageSlots;++slot) {
+    if(slot==Studio::menuSlot)continue;
     char packet[40],reply[Studio::replySize];
-    snprintf(packet,sizeof(packet),"@-44332211%u%08x",slot,unsigned(slot==Studio::petSlot?idx.pet.crc:idx.apps[slot].crc));
+    const auto crc=slot==Studio::petSlot ? idx.pet.crc :
+        Studio::isFace(slot) ? idx.faces[slot-Studio::firstFace].crc : idx.apps[slot].crc;
+    snprintf(packet,sizeof(packet),"@-44332211%x%08x",slot,unsigned(crc));
     if(!Studio::input(Studio::Link::Phone,packet,strlen(packet)))return false;
     Studio::poll();delay(510);
     if(!Studio::decide(0x44332211,true))return false;
@@ -225,6 +247,8 @@ static bool restoreStudio(){
   }
   Studio::catalog(idx);
   for(const auto &item:idx.apps)if(item.bytes)return false;
+  for(const auto &item:idx.faces)if(item.bytes)return false;
+  if(Mica::options().face!=0)return false;
   esp_rom_printf("MICA WEB removed app and pet before=%u after=%u\n",unsigned(left),unsigned(recordings_free_bytes()));
   return !LittleFS.exists("/.mica-0") && !LittleFS.exists("/.mica-8") && !LittleFS.exists("/.mica-new") &&
       recordings_free_bytes()>left && recordings_count()==2 && heap_caps_check_integrity_all(true);
@@ -297,6 +321,9 @@ static bool scenario(){
       WEB_CHECK(call("/settings","{}","042155","http://example.invalid")==403);
       WEB_CHECK(call("/settings",R"({"name":"Canvi\u0000aliè"})")==400);
       WEB_CHECK(call("/settings",R"({"name":"Canvi","brightness":9})")==400);
+      WEB_CHECK(call("/settings",R"({"name":"Canvi","hold":17})")==400);
+      WEB_CHECK(call("/settings",R"({"name":"Canvi","triple":16,"tripleApp":"../aigua"})")==400);
+      WEB_CHECK(call("/settings",R"({"name":"Canvi","face":4})")==400);
       WEB_CHECK(call("/settings",R"({"name":"Canvi","bridge":{"a":{"x":1}}})")==400);
       WEB_CHECK(call("/settings",R"({"name":"Canvi"}{""})")==400);
       WEB_CHECK(!strcmp(Mica::options().name,"Mica") && Mica::brightness==7);

@@ -22,10 +22,11 @@
   };
   function boot(info){
     workshop=makeWorkshop(document.getElementById("root"),{
-      online:!!info.connected,tab:info.tab||"pets",ai:!!info.ai,provider:info.provider,
+      keys:true,online:!!info.connected,tab:info.tab||"pets",ai:!!info.ai,provider:info.provider,
       send:bytes=>native("send",{frame:btoa(String.fromCharCode(...bytes))}),
       library:(op,id,value)=>native("library",{op,id,value}),
       imagine:prompt=>native("imagine",{prompt},125000),
+      exportDesign:(name,content)=>native("design",{name,content},180000),
       exportPet:(name,content)=>native("export",{name,content},180000),
       changedPet:()=>window.webkit?.messageHandlers?.studio ? native("changed") : undefined,
       approval:()=>window.scrollTo({top:0,behavior:"smooth"})

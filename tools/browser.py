@@ -46,7 +46,7 @@ def create():
     client=client.replace("/*MIC_WORKLET*/",json.dumps((SRC/"microphone.js").read_text()))
     controls=segment((ROOT/"simulator/app.js").read_text(),"  let finger=null;","  function personalize(")
     client=client.replace("/*WATCH_INPUT*/",controls.replace('document.addEventListener("keydown"', 'canvas.addEventListener("keydown"'))
-    code="\n".join(('"use strict";',workshop(),(ROOT/"simulator/runtime.js").read_text(),
+    code="\n".join(('"use strict";',workshop(visual=True),(ROOT/"simulator/runtime.js").read_text(),
                      "(async()=>{",shared(),f'const BOARD_HASH="{image}";',client,
                      '})().catch(err=>{const box=document.getElementById("issue");box.hidden=false;'
                      'box.textContent=err.message || "No s’ha pogut obrir el rellotge.";});'))

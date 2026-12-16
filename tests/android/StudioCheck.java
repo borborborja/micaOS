@@ -111,6 +111,9 @@ final class StudioCheck {
     line(token,"H|0|13445120|78461|65209|5428190|0|"+(pet==null?0:1)+"|0|1|0");
     if(pet!=null)line(token,"P|51326|"+pet+"|73|NiuTest");
     line(token,"=");
+    String keys=tag(next('K'));
+    line(keys,"K|1|0||11||4||0");line(keys,"=");
+    until("!$('physicalKeys').hidden && $('key-hold').value==='4' && $('key-triple').value==='11'");
     until("!$('adopt').disabled && !$('pets').inert");
   }
   private void send(byte[] payload)throws Exception{
@@ -191,6 +194,9 @@ final class StudioCheck {
         activity.workshop.connection();
       });
       inventory(null);
+      js("$('designsTab').click()");
+      until("$('designSamples').children.length>=6 && !$('designSave').disabled");
+      js("$('petsTab').click()");
       send(bytes);
       js("($('appsTab').click(),$('catalog').querySelector('button').click())");
       byte[] start=next('+');

@@ -24,7 +24,7 @@ import zlib
 from markdown_it import MarkdownIt
 
 import flash
-from atelier import APP_IDS, EXAMPLE_FILES, native_document, portal, workshop
+from atelier import APP_IDS, DESIGN_FILES, EXAMPLE_FILES, native_document, portal, workshop
 from package_installer import firmware_version, require_portable_binary
 from openclaw.dictation import MODELS
 import sign_ota
@@ -41,7 +41,10 @@ DOCS = {
     "mica-web": "Mica Web",
     "openclaw": "Veu i OpenClaw",
     "pocket": "Mica Pocket",
+    "boto": "Botó BOOT",
     "taller": "Apps i mascotes",
+    "mica2": "Dissenya amb MICA2",
+    "mic2": "Binari i protocol",
     "casa": "Casa i càmeres",
     "funcions": "Funcions",
     "privacitat": "Privacitat",
@@ -180,7 +183,7 @@ def check_workshop(folder, apk, mac):
                     require_portable_binary(archive.read(entry), package)
             if archive.namelist().count(key) != 1 or archive.read(key) != expected:
                 raise ValueError(f"Stale Pocket workshop in {package}")
-    if workshop() not in (folder / "Prova-micaOS.html").read_text(encoding="utf-8"):
+    if workshop(visual=True) not in (folder / "Prova-micaOS.html").read_text(encoding="utf-8"):
         raise ValueError("Rebuild the simulator with the current workshop.")
     image = (folder / "USB/images/firmware.bin").read_bytes()
     target = portal().encode("utf-8")
@@ -271,7 +274,7 @@ def stage(folder, manifest, commit, whisper, source):
         copy_file(ROOT / "tools" / name, folder / "USB" / name)
     client=BUILD/"Mica-Web.html"
     markup=client.read_text(encoding="utf-8")
-    if (workshop() not in markup or 'const BOARD_HASH="'+digest(SITE/"firmware.bin")+'";' not in markup or
+    if (workshop(visual=True) not in markup or 'const BOARD_HASH="'+digest(SITE/"firmware.bin")+'";' not in markup or
             base64.b64encode((BUILD/"simulator/web.wasm").read_bytes()).decode() not in markup):
         raise ValueError("Rebuild Mica Web against the current firmware, workshop and WASM.")
     copy_file(client,folder/"Pont"/client.name)
@@ -307,6 +310,12 @@ def stage(folder, manifest, commit, whisper, source):
     copy_file(BUILD / "apple" / mac, folder / "Pocket" / mac)
     for app_id in APP_IDS:
         path = Path("apps") / f"{app_id}.micaapp"
+        copy_file(ROOT / path, folder / path)
+    for name in DESIGN_FILES:
+        path = Path("designs") / name
+        copy_file(ROOT / path, folder / path)
+    for name in ("mica.js", "mica.cjs", "buttons.js", "mica.schema.json", "schema.cjs"):
+        path = Path("sdk") / name
         copy_file(ROOT / path, folder / path)
     for name in EXAMPLE_FILES:
         path = Path("mascotes") / name

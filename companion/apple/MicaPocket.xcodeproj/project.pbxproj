@@ -308,8 +308,10 @@
 				"$(SRCROOT)/../../tools/atelier.py",
 				"$(SRCROOT)/../../mascotes/receptes.json",
 				"$(SRCROOT)/../../atelier/apps.js",
+				"$(SRCROOT)/../../atelier/casa.js",
 				"$(SRCROOT)/../../atelier/coat.js",
 				"$(SRCROOT)/../../atelier/creator.js",
+				"$(SRCROOT)/../../atelier/design.js",
 				"$(SRCROOT)/../../atelier/import.js",
 				"$(SRCROOT)/../../atelier/layout.html",
 				"$(SRCROOT)/../../atelier/main.js",
@@ -320,6 +322,7 @@
 				"$(SRCROOT)/../../atelier/style.css",
 				"$(SRCROOT)/../../atelier/wire.js",
 				"$(SRCROOT)/../../apps/aigua.micaapp",
+				"$(SRCROOT)/../../apps/casa.micaapp",
 				"$(SRCROOT)/../../apps/compta.micaapp",
 				"$(SRCROOT)/../../apps/daus.micaapp",
 				"$(SRCROOT)/../../apps/llengua.micaapp",
@@ -327,6 +330,14 @@
 				"$(SRCROOT)/../../apps/repartim.micaapp",
 				"$(SRCROOT)/../../apps/respira.micaapp",
 				"$(SRCROOT)/../../apps/series.micaapp",
+				"$(SRCROOT)/../../sdk/buttons.js",
+				"$(SRCROOT)/../../sdk/mica.js",
+				"$(SRCROOT)/../../designs/apps/pot.micaapp",
+				"$(SRCROOT)/../../designs/apps/ritme.micaapp",
+				"$(SRCROOT)/../../designs/faces/marea.micaface",
+				"$(SRCROOT)/../../designs/faces/meridia.micaface",
+				"$(SRCROOT)/../../designs/faces/radar.micaface",
+				"$(SRCROOT)/../../designs/faces/refugi.micaface",
 			);
 			name = "Build offline workshop";
 			outputFileListPaths = (

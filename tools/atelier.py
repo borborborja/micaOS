@@ -6,6 +6,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ATELIER = ROOT / "atelier"
 APP_IDS = ("aigua", "casa", "daus", "respira", "punts", "llengua", "compta", "series", "repartim")
+DESIGN_FILES = ("faces/marea.micaface", "faces/meridia.micaface", "faces/radar.micaface",
+                "faces/refugi.micaface", "apps/pot.micaapp", "apps/ritme.micaapp")
 EXAMPLE_FILES = ("Xispa.micapet", "Troc.micapet", "Nuc.micapet", "receptes.json")
 
 
@@ -13,21 +15,30 @@ def read(name):
     return (ATELIER / name).read_text(encoding="utf-8").strip()
 
 
-def workshop():
+def workshop(*, visual=False):
     catalog = []
     for app_id in APP_IDS:
         body = (ROOT / "apps" / f"{app_id}.micaapp").read_text(encoding="utf-8")
         assert body.startswith(f"MICA1|{app_id}|") and len(body.encode()) <= 2048
         catalog.append(body)
-    script = read("main.js")
+    examples = [(ROOT / "designs" / name).read_text(encoding="utf-8") for name in DESIGN_FILES]
+    script = read("main.js").replace("/*design*/",read("design.js"))
+    extra = ROOT / "browser"
+    styles = read("style.css")
+    if visual:
+        styles += "\n" + (extra / "layers.css").read_text(encoding="utf-8")
+    script = script.replace("/*VISUAL*/", (extra / "layers.js").read_text(encoding="utf-8") if visual else "")
     for marker, value in {
-        "LAYOUT": "<style>\n" + read("style.css") + "\n</style>\n" + read("layout.html"),
+        "LAYOUT": "<style>\n" + styles + "\n</style>\n" + read("layout.html"),
         "CATALOG": catalog,
+        "DESIGNS": examples,
         "EXAMPLES": json.loads((ROOT / "mascotes/receptes.json").read_text(encoding="utf-8")),
     }.items():
         script = script.replace("/*" + marker + "*/", json.dumps(value, ensure_ascii=False).replace("<", "\\u003c"))
     for name in ("wire", "apps", "casa", "pixels", "import", "creator", "paint", "coat"):
         script = script.replace(f"/*{name}*/", read(f"{name}.js"))
+    shared = [(ROOT / "sdk" / item).read_text(encoding="utf-8") for item in ("buttons.js","mica.js")]
+    script = "\n".join(shared + [script])
     assert "</script" not in script.lower()
     return script
 

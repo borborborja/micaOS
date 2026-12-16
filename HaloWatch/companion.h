@@ -155,11 +155,12 @@ static void phone_layout(const HaloView &v) {
 static void phone_draw() { phoneLayer.draw(); }
 static const HaloScreen MOBILE = {phone_enter,phone_update,phone_layout,phone_draw,false,HALO_HOME_UP};
 
+#include "shortcuts.h"
 static constexpr LocalText optLabels[]={
   {"Face","Esfera","Esfera", "Quadrante"}, {"Colour","Color","Color", "Colore"}, {"Volume","Volumen","Volum", "Volume"},
   {"Always on","Siempre activa","Sempre activa", "Sempre attivo"},{"Dim after","Atenuar tras","Atenua al cap de", "Attenua dopo"},
   {"Sleep after","Apagar tras","Apaga al cap de", "Spegni dopo"}, {"Do not disturb","No molestar","No molestis", "Non disturbare"},
-  {"Battery saver","Ahorro","Estalvi", "Risparmio"}, {"Double BOOT","Doble BOOT","Doble BOOT", "Doppio BOOT"},
+  {"Battery saver","Ahorro","Estalvi", "Risparmio"}, ButtonSettings::title,
   {"Character","Personaje","Personatge","Personaggio"}
 };
 static void options_enter() { optionPage=0; }
@@ -169,7 +170,7 @@ static void options_update(float) {
   const int d=halo_finger.x<184?-1:1;
   auto &o=ui;
   switch (optionPage) {
-    case 0:o.face=(o.face+d+4)%4;break;
+    case 0:o.face=Studio::nextFace(o.face,d);break;
     case 1:o.color=(o.color+d+5)%5;break;
     case 2:o.volume=constrain(o.volume+10*d,0,100);break;
     case 3:o.aod=!o.aod;break;
@@ -177,7 +178,7 @@ static void options_update(float) {
     case 5:o.dark=(o.dark+d+5)%5;break;
     case 6:o.dnd=!o.dnd;break;
     case 7:o.economy=!o.economy;break;
-    case 8:o.shortcut=(o.shortcut+d+4)%4;break;
+    case 8:halo_nav_open(ButtonSettings::screen);return;
     case 9:o.pixel^=1;break;
   }
   Mica::change(o);
@@ -188,12 +189,12 @@ static void options_layout(const HaloView &v) {
   static const char *const names[]={"Mica","Halo","Analog","Matrix"};
   static constexpr LocalText colors[]={{"Mint","Menta","Menta", "Menta"},{"Peach","Melocotón","Préssec", "Pesca"},
       {"Sky","Cielo","Cel", "Cielo"},{"Coral","Coral","Corall", "Corallo"},{"Lilac","Lila","Lila", "Lilla"}};
-  const int shortcuts[]={ENTRY_OPENCLAW,ENTRY_RECORDER,ENTRY_TODAY,ENTRY_ALARM};
+  Mini::Info dial;
   const auto yes=tr({"On","Sí","Sí", "Sì"}), no=tr({"Off","No","No", "No"});
   char text[25];
   const char *value=text;
   switch (optionPage) {
-    case 0:value=names[ui.face];break;
+    case 0:value=ui.face<4 ? names[ui.face] : Studio::faceInfo(ui.face,dial)?dial.title:names[0];break;
     case 1:value=tr(colors[ui.color]);break;
     case 2:snprintf(text,sizeof(text),"%d%%",ui.volume);break;
     case 3:value=ui.aod?yes:no;break;
@@ -202,13 +203,16 @@ static void options_layout(const HaloView &v) {
            else snprintf(text,sizeof(text),"%u min",Mica::darkTimes[ui.dark]/60);break;
     case 6:value=ui.dnd?yes:no;break;
     case 7:value=ui.economy?yes:no;break;
-    case 8:value=tr(ENTRIES[shortcuts[ui.shortcut]].title);break;
+    case 8:value=tr({"Shortcuts","Atajos","Dreceres","Scorciatoie"});break;
     case 9:value=ui.pixel?tr({"Pixel","Píxel","Píxel","Pixel"}):"Halo";break;
   }
   l.label(t_title,tr(optLabels[optionPage]),CX,108,TEXT,1,327);
   l.pill(CX,232,400,111,0x202426);
-  l.button(81,232,71,71,"-",tint());
-  l.button(385,232,71,71,"+",tint());
+  if(optionPage==8)l.label(t_title,">",384,232,tint());
+  else {
+    l.button(81,232,71,71,"-",tint());
+    l.button(385,232,71,71,"+",tint());
+  }
   l.label(t_title,value,CX,232,TEXT,1,210);
   l.label(t20,tr({"Swipe to change setting","Desliza para cambiar el ajuste","Llisca per canviar d’ajust", "Scorri per cambiare opzione"}),CX,346,DIM);
   l.dots(10,optionPage,410,tint());

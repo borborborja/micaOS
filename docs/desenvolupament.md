@@ -10,6 +10,7 @@ Pots instal·lar el rellotge sense compilar res amb el paquet descrit a la [guia
 | `libraries/Halo/` | Motor gràfic i d’entrada, bus de pantalla, controladors de placa, àudio, animació i navegació. |
 | `portal/` | Panell del mateix ESP32. `tools/embed.py` el comprimeix i genera les capçaleres del firmware. |
 | `atelier/` | Taller compartit de Pocket, portal i simulador. `tools/atelier.py` hi integra el catàleg i els exemples. |
+| `sdk/` i `designs/` | Compilador compartit de [MICA2](mica2.md), CLI, esquema JSON, sis fonts editables, [format MIC2 i protocol](mic2.md). |
 | `apps/` i `mascotes/` | Paquets MICA1, animacions MPX1 i receptes dels tres exemples. [Formats i exemple](taller.md). |
 | `installer/` | Instal·lador Web Serial, proves de navegador, carregador i arxius de la versió web. |
 | `browser/` | Mica Web amb micròfon, Casa, Taller, perfil xifrat i transferència al rellotge per Web Bluetooth o Web Serial. |
@@ -36,7 +37,7 @@ El repositori ja inclou els glifs i les màscares generades. No és necessari re
 
 - `tools/firmware.sh` compila només el firmware. Requereix la versió concreta del nucli, comprova el SHA-256 d’Opus 1.6.1 i en construeix una biblioteca de punt fix per a Xtensa. L’ús del còdec es serialitza perquè comparteix espai de treball a la PSRAM.
 - `ARDUINO_CLI` i `HALOWATCH_ARDUINO_CONFIG` permeten indicar un executable i un fitxer de configuració específics. Sense aquestes variables, si existeix el conjunt local `build/tools/arduino-cli` i `build/arduino/arduino-cli.yaml`, té preferència.
-- `tools/build_installer.sh` també genera la música, instal·la els paquets de `installer/package-lock.json` amb `npm ci`, comprova el mapa, signa l’OTA i crea `build/Installa-micaOS.html`, `build/installer/` i `build/micaOS-0.9.0-rc6.mica`.
+- `tools/build_installer.sh` també genera la música, instal·la els paquets de `installer/package-lock.json` amb `npm ci`, comprova el mapa, signa l’OTA i crea `build/Installa-micaOS.html`, `build/installer/` i `build/micaOS-0.9.0-rc7.mica`.
 - `tools/simulator.sh` obté una versió verificada de [WASI SDK 35](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35) i crea `build/Prova-micaOS.html` i `build/Mica-Web.html`. Es pot compilar la demostració només amb WASI. Genera el firmware abans per incorporar-ne l’empremta a Mica Web i habilitar el traspàs.
 
 ### Comprova la còpia del firmware
@@ -44,7 +45,7 @@ El repositori ja inclou els glifs i les màscares generades. No és necessari re
 Per contrastar el binari publicat amb el codi font, extreu els dos ZIP de la mateixa versió a la mateixa carpeta. Des de l’arrel del codi extret, amb el nucli i la cadena d’eines indicats, executa aquestes ordres. Si tens el paquet lleuger, afegeix `-light` al nom de la carpeta de la primera línia.
 
 ```sh
-paquet="$(cd ../micaOS-0.9.0-rc6 && pwd)"
+paquet="$(cd ../micaOS-0.9.0-rc7 && pwd)"
 export MICA_OTA_PUBLIC_KEY="$paquet/USB/images/ota-public.pem"
 SOURCE_DATE_EPOCH=1797379200 tools/firmware.sh
 cmp build/firmware/HaloWatch.ino.bin "$paquet/USB/images/firmware.bin"
@@ -90,7 +91,7 @@ python tools/flash.py info --port "$PORT"
 python tools/flash.py install --port "$PORT"
 python tools/flash.py verify --port "$PORT"
 python tools/flash.py status --port "$PORT"
-python tools/qualify.py --port "$PORT" --seconds 60 --manual --version 0.9.0-rc6 --out board.json
+python tools/qualify.py --port "$PORT" --seconds 60 --manual --version 0.9.0-rc7 --out board.json
 deactivate
 ```
 
@@ -102,7 +103,7 @@ La primera compilació local genera `private-mica/ota-signing.pem` amb permisos 
 
 ```sh
 python3 tools/sign_ota.py --public build/installer/ota-public.pem \
-  --minimum 0.9.0-rc6 build/micaOS-0.9.0-rc6.mica
+  --minimum 0.9.0-rc7 build/micaOS-0.9.0-rc7.mica
 ```
 
 La capçalera OTA de 132 bytes conté la marca del dispositiu, la longitud, SHA-256 de la imatge, la marca `SIG2`, la revisió i una signatura DER sobre els primers 56 bytes. El firmware en valida l’estructura i la signatura, escriu a la ranura inactiva, verifica el contingut i espera confirmació al rellotge. La [validació d’arrencada](release-checks.md) decideix si es confirma la nova ranura.
@@ -138,12 +139,14 @@ Per iterar sobre l’HTML o els mòduls de `browser/` executa `python3 -m tools.
 
 ```sh
 export MICA_WEB_PYTHON="$PWD/build/openclaw-tests/bin/python"
-node --test installer/test/web.test.mjs
+node --test installer/test/{web,design}.test.mjs
 "$MICA_WEB_PYTHON" tests/openclaw_live.py --web
 tools/check_home.sh --web
 "$MICA_WEB_PYTHON" tests/qemu/browser_usb.py
 "$MICA_WEB_PYTHON" tests/qemu/browser_usb.py --bluetooth
 ```
+
+Si disposes dels dos paquets per al Mac, executa `node installer/fixtures/upgrade.mjs "ruta RC6/Mica Web.app/Contents/Helpers/Mica-Pont-arm64" "ruta RC7/Mica Web.app/Contents/Helpers/Mica-Pont-arm64"`. La prova genera un perfil temporal amb la RC6, en comprova la lectura intacta amb la RC7, canvia l’esfera i la drecera llarga i torna a obrir el perfil. No utilitza el perfil habitual del Mac.
 
 La prova d’OpenClaw necessita l’ordre `openclaw` al PATH i un compilador C++17. Les dues últimes proves necessiten la compilació amb perifèrics de `tools/check_qemu.sh`. Per a la de Bluetooth, utilitza Chrome amb Web Bluetooth i el domini de proves `BluetoothEmulation` de DevTools. Pots indicar el navegador amb `CHROME_BIN` i l’executable empaquetat amb `MICA_PANEL_BINARY`. [Què cobreix la prova de dispositiu](../tests/qemu/README.md).
 
@@ -151,10 +154,14 @@ La prova d’OpenClaw necessita l’ordre `openclaw` al PATH i un compilador C++
 
 El document de Pocket es pot generar amb `python3 tools/atelier.py build/Taller.html`. El WebView d’Android i el WKWebView d’Apple carreguen el document inclòs a l’aplicació. `tools/embed.py` munta i comprimeix el panell amb la mateixa lògica. El simulador compila la interfície i el gestor reals de la placa a WebAssembly. Després d’un canvi al catàleg, torna a crear el firmware, el simulador i les aplicacions. Les miniaplicacions noves es poden compartir com a fitxers individuals sense reconstruir el catàleg.
 
+- `HaloWatch/src/scene.h` valida els programes MIC2 i n’avalua les expressions i els tocs amb pressupostos fixos. `HaloWatch/design.h` dibuixa capes i només reavalua el programa si canvia una dependència. `simulator/preview.h` reutilitza el motor en una sessió aïllada. `browser/layers.js` només s’incorpora a les versions web amb vista interactiva.
+- `HaloWatch/src/buttons.h` reconeix els [gestos de BOOT](boto.md). `shortcuts.h` conté els selectors del rellotge, `power.h` en prioritza i executa les accions i `sdk/buttons.js` conserva la correspondència dels clients.
+- `node sdk/schema.cjs --check` comprova l’esquema. Per regenerar-lo, executa `node sdk/schema.cjs`. `tools/check_native.sh` compila els exemples del catàleg i del manual i prova les mutacions del binari. Després de `tools/simulator.sh`, `node tools/preview_designs.cjs` genera les captures amb el motor WebAssembly i FFmpeg.
 - `HaloWatch/src/mini.h` interpreta les dades de les miniaplicacions. No hi ha carregador de binaris, bucles de programa ni accés a altres serveis des de MICA1. El format i les operacions es descriuen a la [guia del taller](taller.md).
 - `HaloWatch/src/pet.h` llegeix MPX1. Una capçalera de 80 bytes conté la signatura, el nombre de fotogrames, el caràcter, la longitud del nom, un zero reservat, 24 bytes de nom i 16 triples RGB. Cada fotograma té 702 bytes. El píxel parell ocupa el nibble alt i l’índex zero és transparent. El motor dibuixa els índexs per bandes.
 - `HaloWatch/src/studio.cpp` rep i valida el canvi. `studio_store.h` utilitza un temporal, comprovació de lectura i canvi de nom a LittleFS. Els permisos, l’estat de bloqueig i el consentiment al canell es comproven per separat. El CRC32 de cada contingut detecta errors de transmissió. Les actualitzacions de firmware tenen el seu propi format signat.
 - `atelier/wire.js` gestiona una transacció a la vegada. Bluetooth envia fins a 158 bytes de dades per fragment amb índex i espera la confirmació de cada escriptura. El panell utilitza `/studio` amb el mateix identificador de transacció. Les dues vies tornen a llegir el catàleg per comprovar el resultat.
+- `tests/design.cjs` compila els exemples del manual, genera vectors i prova la CLI. `tests/design.cpp` carrega els binaris i prova expressions, accions, entrades truncades i mutacions amb UBSan. `tests/host/render_design.cpp` compara cada píxel amb la renderització parcial dividida entre els dos nuclis, incloent-hi una esfera amb 48 capes i 120 marques. `tools/check_native.sh` les executa en aquest ordre.
 - `tests/mini.cpp`, `tests/studio.cpp`, `tests/phone.cpp` i `installer/test/workshop.test.mjs` cobreixen les dades, la persistència, el transport i la interfície. Els clients tenen proves pròpies a `tests/android/StudioCheck.java` i `tests/apple/StudioCheck.swift`. Per provar només el navegador després de generar el simulador, executa `node --test installer/test/workshop.test.mjs`.
 
 ## Connexió de Casa
