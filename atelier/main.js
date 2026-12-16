@@ -54,7 +54,7 @@ function makeWorkshop(host,service) {
   }
   function setBusy(value) {
     busy=value;
-    $("sync").disabled=value||!online;
+    $("sync").disabled=value||!online||!$("homeEditor").hidden;
     for(const k of ["pets","apps","menu"]) {
       $(k).inert=value;
       $(k+"Tab").disabled=value;
@@ -70,7 +70,7 @@ function makeWorkshop(host,service) {
   }
   function changeTab(which) {
     if(removed || busy || !["pets","apps","menu"].includes(which))return;
-    if(tab!==which)report("");
+    if(tab!==which){report("");closeHome()}
     if(matching && which!=="pets")dismissCoat();
     tab=which;
     for(const k of ["pets","apps","menu"]) {
@@ -81,6 +81,7 @@ function makeWorkshop(host,service) {
   }
   /*wire*/
   /*apps*/
+  /*casa*/
   /*pixels*/
   /*import*/
   /*creator*/
@@ -88,7 +89,7 @@ function makeWorkshop(host,service) {
   /*coat*/
   function repaint() {
     $("dot").classList.toggle("on",!!device);
-    $("sync").disabled=busy||!online;
+    $("sync").disabled=busy||!online||!$("homeEditor").hidden;
     $("connection").textContent=device ?
       (device.demo?"Mostra · ":"")+(device.ready?format(device.free)+" per a apps i notes":"Espai no disponible") :
       online?"Mica · "+(busy?"Consultant…":"Sense dades"):"Connecta la Mica per enviar-hi canvis";
@@ -99,7 +100,7 @@ function makeWorkshop(host,service) {
   $("sync").onclick=()=>transact("?");
   function connect(flag) {
     if(removed)return;
-    online=!!flag;
+    closeHome();online=!!flag;
     if(current)current.cancel=true;
     refreshWhenIdle=online && active && busy;
     device=null;repaint();
@@ -107,8 +108,10 @@ function makeWorkshop(host,service) {
     else if(!online)report("Pots crear i previsualitzar una mascota sense connexió.");
   }
   const samples=/*EXAMPLES*/;
-  programs=(/*CATALOG*/).map(raw=>parseApp(enc.encode(raw)));
-  setupApps();setupCreator();setupCoat();
+  const builtinApps=/*CATALOG*/;
+  programs=builtinApps.map(raw=>parseApp(enc.encode(raw)));
+  if(service.casaFirst)programs.sort((a,b)=>Number(b.id==="casa")-Number(a.id==="casa"));
+  setupApps();setupCasa();setupCreator();setupCoat();
   changeTab(service.tab||"apps");
   repaint();
   if(online)transact("?");
@@ -119,12 +122,12 @@ function makeWorkshop(host,service) {
     },
     connect,changeTab,
     visible(flag) {
-      active=!!flag;
+      active=!!flag;if(!active)closeHome();
       if(active && !removed){animate();if(online && !busy)transact("?")}
     },
     close() {
       if(removed)return;
-      removed=true;active=false;
+      closeHome();removed=true;active=false;
       if(current)current.cancel=true;
       clearTimeout(hideTimer);stopAnimation();releasePhoto();
       root.replaceChildren();

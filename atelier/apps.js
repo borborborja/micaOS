@@ -10,6 +10,7 @@ function parseApp(bytes) {
   if(signature!=="MICA1" || !id || !/^[a-z][a-z0-9_]{0,11}$/.test(id) || !/^\d{1,5}$/.test(version) ||
      +version<1 || +version>65535 || !/^[0-4]$/.test(tint) || !label(title,22) || !label(subtitle,30) ||
      more.length || /[{}]/.test(title+subtitle))throw bad();
+  if(id==="casa" && !builtinApps.includes(raw))throw Error("Casa necessita el paquet original del catàleg.");
   let pages=0,buttons=0,icon,highest=0;
   const caption=(s,n)=>label(s,n)&&!/[{}]/.test(s.replace(/\{[abcs]\}/g,""));
   for(const line of lines){
@@ -89,6 +90,7 @@ function renderApps() {
   for(const item of device?.items||[]) {
     const source=programs.find(x=>x.crc===item.crc);
     const card=row(item.title,source?.subtitle||item.id,"v"+item.revision+" · "+format(item.size),tile({...item,icon:source?.icon}));
+    if(source?.id==="casa" && item.id==="casa")card.add("Configura",configureHome);
     if(service.open)card.add("Obre",()=>service.open(item.slot));
     card.add("Desinstal·la",()=>discard(item),"danger");
     list.append(card.card);

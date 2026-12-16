@@ -9,6 +9,7 @@ import WebKit
     var payload=Data(),token="",digest="",size=0,kind="",waiting=false
     var pet="",hidden=0,changed=false,fault=false
     var chunks=0,accepted=0,appData=Data()
+    var home=false,profile=""
     func studioWrite(_ bytes:Data,completion:@escaping (Bool)->Void) {
         precondition(bytes.count<=172 && bytes.count>=10 && bytes.first==64 && !waiting && peer != nil)
         waiting=true
@@ -18,8 +19,18 @@ import WebKit
         switch bytes[1] {
         case 63:
             studio?.receive("@00000000!stale")
-            line("H|\(hidden)|12453123|81522|62482|5623123|0|\(pet.isEmpty ? 0:1)|0|1|0")
+            line("H|\(hidden)|12453123|81522|62482|5623123|\(home ? 1:0)|\(pet.isEmpty ? 0:1)|0|1|0")
+            if home {line("A|0|casa|1|113|20cd0498|Casa|2")}
             if !pet.isEmpty {line("P|51326|\(pet)|73|NiuTest")}
+            line("=")
+        case 68:
+            precondition(home)
+            if profile.isEmpty {line("D|00000000|0|1|0|0|0|0|")}
+            else {
+                line("D|\(profile)|126|1|1|2|0|8123|ha.example.test")
+                line("E|light.menjador|Menjador|1")
+                line("E|sensor.cuina|Cuina|0")
+            }
             line("=")
         case 43:
             precondition(header.utf8.count==23)
@@ -38,9 +49,13 @@ import WebKit
             precondition(id==token && size==payload.count && digest==checksum.hex)
             line("?")
             if kind=="P" {precondition(size==51326);pet=digest;accepted+=1;line("+")}
+            else if kind=="A" && digest=="20cd0498" {home=true;line("+")}
+            else if kind=="H" {precondition(home && digest=="ff311417");profile=digest;line("+")}
             else {precondition(kind=="A");appData=payload;line("!declined")}
         case 77:hidden=Int(header.suffix(3),radix:16)!;line("+")
-        case 45:precondition(header.hasSuffix("8"+pet));line("?");pet="";line("+")
+        case 45:
+            if home && header.hasSuffix("020cd0498") {line("?");home=false;profile="";line("+")}
+            else {precondition(header.hasSuffix("8"+pet));line("?");pet="";line("+")}
         case 88:break
         default:preconditionFailure("Unexpected workshop operation")
         }
@@ -93,7 +108,7 @@ import WebKit
             throw PocketError("WKWebView \(expr) \(status ?? "no document") \(engine.failure)")
         }
         func click(_ id:String)async throws{_=try await js("$('\(id)').click()")}
-        try await until("$('adopt').disabled && $('catalog').children.length===8 && !$('imagine').hidden")
+        try await until("$('adopt').disabled && $('catalog').children.length===9 && !$('imagine').hidden")
         let scripted=try await js("($('prompt').value='Un mussol blau amb ulleres i un mocador groc que es digui NiuTest',$('create').click(),true)")
         precondition(scripted)
         try await until("$('petName').value==='NiuTest' && $('eyes').value==='ulleres' && $('species').value==='mussol'")
@@ -160,6 +175,42 @@ import WebKit
         _=try await js("$('catalog').querySelector('button').click()")
         try await until("$('status').textContent.includes('cancel·lat') && !$('apps').inert")
         precondition(String(decoding:peer.appData,as:UTF8.self).hasPrefix("MICA1|aigua|"))
+        _=try await js("[...$('catalog').children].find(x=>x.textContent.includes('Home Assistant')).querySelector('button').click()")
+        try await until("$('capacity').textContent==='1 / 8' && !$('apps').inert")
+        let config="[...$('installed').querySelectorAll('button')].find(x=>x.textContent==='Configura').click()"
+        _=try await js(config)
+        try await until("!$('homeEditor').hidden && !$('apps').inert && !$('homeServer').hidden")
+        _=try await js("($('homeURL').value='http://example.test:8123',$('homeURL').dispatchEvent(new Event('input')),$('homeSave').click())")
+        try await until("!$('homeCleartext').hidden && !$('homeError').hidden && $('homeError').textContent.includes('IP privada')")
+        _=try await js("($('homeURL').value='http://192.168.0.40:8123',$('homeURL').dispatchEvent(new Event('input')),$('homeSave').click())")
+        try await until("$('homeError').textContent.includes('risc')")
+        _=try await js("""
+          ($('homeURL').value='https://ha.example.test:8123',$('homeURL').dispatchEvent(new Event('input')),
+           $('homePin').click(),$('homeToken').value='eyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890',
+           $('homeTiles').querySelector('.homeID').value='light.menjador',
+           $('homeTiles').querySelector('.homeID').dispatchEvent(new Event('input')),
+           $('homeTiles').querySelector('.homeName').value='Menjador',$('homeTiles').querySelector('.homeControl').click(),
+           $('homeAdd').click(),$('homeTiles').lastChild.querySelector('.homeID').value='sensor.cuina',
+           $('homeTiles').lastChild.querySelector('.homeName').value='Cuina',$('homeSave').click())
+          """)
+        try await until("$('status').textContent.includes('Casa desada') && $('homeToken').value==='' && !$('apps').inert")
+        precondition(peer.profile=="ff311417")
+        _=try await js(config)
+        try await until("!$('homeEditor').hidden && !$('apps').inert && $('homeKeep').checked && $('homePin').checked && $('homeAuth').hidden")
+        if CommandLine.arguments.contains("--render") {
+            _=try await js("window.scrollTo(0,0)")
+            try await Task.sleep(nanoseconds:220_000_000)
+            let image=try await web.takeSnapshot(configuration:nil)
+            guard let tiff=image.tiffRepresentation,let bitmap=NSBitmapImageRep(data:tiff),
+                  let data=bitmap.representation(using:.png,properties:[:]) else {throw PocketError("Missing Mac Casa preview")}
+            try data.write(to:URL(fileURLWithPath:path+"/build/previews/apple-casa.png"))
+        }
+        _=try await js("($('homeURL').value='https://example.test',$('homeURL').dispatchEvent(new Event('input')))")
+        try await until("!$('homeAuth').hidden && !$('homeKeep').checked && $('homeToken').value===''")
+        try await click("homeExit")
+        _=try await js("$('installed').querySelector('.danger').click()")
+        try await until("$('capacity').textContent==='0 / 8' && !$('apps').inert")
+        precondition(!peer.home && peer.profile.isEmpty)
         try await click("menuTab")
         _=try await js("($('switches').querySelector('input').click(),$('applyMenu').click())")
         try await until("$('status').textContent.includes('Menú desat') && !$('menu').inert")
@@ -191,6 +242,6 @@ import WebKit
         try await until("$('shelf').textContent.includes('BoscTest')")
         _=try await js("$('shelf').querySelector('button').click()")
         try await until("!$('coatBadge').hidden && $('species').value==='gos' && $('petName').value==='BoscTest'")
-        print("WKWebView OK · local JPEG coat and reload, opt-in model, local creation, portrait and 16 directions, export, storage, reopen, 325 chunks, refusal, menu, restore, disconnect · CRC \(digest)")
+        print("WKWebView OK · Casa setup, HTTP risk, token isolation, local JPEG coat and reload, opt-in model, local creation, portrait and 16 directions, export, storage, reopen, 325 chunks, refusal, menu, restore, disconnect · CRC \(digest)")
     }
 }

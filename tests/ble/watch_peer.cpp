@@ -118,7 +118,16 @@ static int commandLine(const std::string &message){
   else if(message=="yes"||message=="no"){
     Studio::Ticket offer;
     if(!Studio::pending(offer)||!Studio::decide(offer.token,message=="yes"))return 50;
-  }else if(message=="glass") {
+  }else if(message=="check-casa" || message=="check-edited") {
+    const bool fresh=message=="check-casa";
+    Casa::View view;Casa::Profile p;
+    assert(Studio::homeSlot()==0 && Studio::homeSlot(true)==(fresh?0:-1) && Studio::openHome(0,view));
+    assert(view.count==2 && !strcmp(view.host,"ha.example.test") && view.tls && view.port==8123);
+    assert(view.tiles[0].control && !view.tiles[1].control && !strcmp(view.tiles[1].label,fresh?"Cuina":"Estudi"));
+    assert(Studio::readHome(p) && !strcmp(p.token,"eyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890"));
+    Studio::close();
+  }else if(message=="check-removed")return Studio::homeSlot()!=-1;
+  else if(message=="glass") {
     assert(Studio::open(0));
     Studio::Screen panel;
     assert(Studio::show(panel) && same(panel.title,"Gots d’aigua"));

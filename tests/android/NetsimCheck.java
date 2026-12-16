@@ -145,6 +145,35 @@ final class NetsimCheck {
     Thread.sleep(600);
     tap(accept?"yes":"no");
   }
+  private void home(StudioCheck studio)throws Exception{
+    studio.js("[...$('catalog').children].find(x=>x.textContent.includes('Home Assistant')).querySelector('button').click()");
+    decide("0-20cd0498",true);
+    studio.until("$('capacity').textContent==='1 / 8' && !$('apps').inert");
+    String configure="[...$('installed').querySelectorAll('button')].find(x=>x.textContent==='Configura').click()";
+    studio.js(configure);
+    studio.until("!$('homeEditor').hidden && !$('apps').inert && !$('homeServer').hidden");
+    studio.js("($('homeURL').value='https://ha.example.test:8123',$('homeURL').dispatchEvent(new Event('input')),"+
+      "$('homePin').click(),$('homeToken').value='eyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890',"+
+      "$('homeTiles').querySelector('.homeID').value='light.menjador',"+
+      "$('homeTiles').querySelector('.homeID').dispatchEvent(new Event('input')),"+
+      "$('homeTiles').querySelector('.homeName').value='Menjador',$('homeTiles').querySelector('.homeControl').click(),"+
+      "$('homeAdd').click(),$('homeTiles').lastChild.querySelector('.homeID').value='sensor.cuina',"+
+      "$('homeTiles').lastChild.querySelector('.homeName').value='Cuina',$('homeSave').click())");
+    decide("5-ff311417",true);
+    studio.until("$('status').textContent.includes('Casa desada') && $('homeToken').value==='' && !$('apps').inert");
+    tap("check-casa");
+    studio.js(configure);
+    studio.until("!$('homeEditor').hidden && !$('apps').inert && $('homeKeep').checked && $('homePin').checked && $('homeAuth').hidden");
+    studio.js("($('homePin').click(),$('homeTiles').lastChild.querySelector('.homeName').value='Estudi',$('homeSave').click())");
+    decide("5-0fe3cc93",true);
+    studio.until("$('status').textContent.includes('Casa desada') && !$('apps').inert && $('homeEditor').hidden");
+    tap("check-edited");
+    studio.js("$('installed').querySelector('.danger').click()");
+    decide("2-20cd0498",true);
+    studio.until("$('capacity').textContent==='0 / 8' && !$('apps').inert");
+    tap("check-removed");
+    stage("Casa installed, Home Assistant provisioned, edited with saved key, unpinned and removed");
+  }
   private void workshop()throws Exception{
     test.runOnMainSync(screen::openWorkshop);
     StudioCheck studio=new StudioCheck(test,screen);
@@ -167,6 +196,7 @@ final class NetsimCheck {
     decide("2-d2bb59ed",true);
     studio.until("$('capacity').textContent==='0 / 8' && !$('apps').inert");
     stage("Installed, used, kept after refusal, then removed Gots d’aigua");
+    home(studio);
     studio.js("$('petsTab').click()");
     studio.photo();
     test.runOnMainSync(()->screen.workshop.close());

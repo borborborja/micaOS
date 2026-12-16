@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ATELIER = ROOT / "atelier"
-APP_IDS = ("aigua", "daus", "respira", "punts", "llengua", "compta", "series", "repartim")
+APP_IDS = ("aigua", "casa", "daus", "respira", "punts", "llengua", "compta", "series", "repartim")
 EXAMPLE_FILES = ("Xispa.micapet", "Troc.micapet", "Nuc.micapet", "receptes.json")
 
 
@@ -26,7 +26,7 @@ def workshop():
         "EXAMPLES": json.loads((ROOT / "mascotes/receptes.json").read_text(encoding="utf-8")),
     }.items():
         script = script.replace("/*" + marker + "*/", json.dumps(value, ensure_ascii=False).replace("<", "\\u003c"))
-    for name in ("wire", "apps", "pixels", "import", "creator", "paint", "coat"):
+    for name in ("wire", "apps", "casa", "pixels", "import", "creator", "paint", "coat"):
         script = script.replace(f"/*{name}*/", read(f"{name}.js"))
     assert "</script" not in script.lower()
     return script

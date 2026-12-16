@@ -179,7 +179,7 @@
   draw(17);
   if(location.hash==="#panell")go(6);
   if(["#pocket","#alarmes"].includes(location.hash))go(42);
-  if(location.hash==="#apps")el("tryApps").click();
+  if(["#apps","#casa"].includes(location.hash))el("tryApps").click();
   if(["#pets","#mascotes"].includes(location.hash))el("tryPets").click();
   requestAnimationFrame(loop);
 })().catch(err=>{

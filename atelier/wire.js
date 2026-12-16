@@ -1,6 +1,8 @@
 // A transaction is bound to the current connection and a fresh nonce.
 // All commands use the same responses on BLE and the local Wi-Fi panel.
 const reasons={
+  wifi:"Desa primer el Wi-Fi de casa per USB o al panell web.",
+  origin:"La xarxa o el servidor han canviat. Torna a introduir la clau i el certificat si cal.",
   storage:"No s’ha pogut desar. Comprova l’espai de la gravadora.",
   busy:"Atura la gravadora o la conversa i torna-ho a provar.",
   space:"Falta espai. Fes una còpia de les notes abans d’esborrar-ne cap.",
@@ -50,7 +52,7 @@ async function requestStudio(op,detail="",bytes=null) {
     if(bytes) {
       const digest=crc(bytes);
       const header=enc.encode("@+"+id+op+hex(bytes.length,4)+digest);
-      report("Enviant "+(op==="P"?"la mascota":"l’app")+"…",false,0);
+      report("Enviant "+(op==="P"?"la mascota":op==="H"?"Casa":"l’app")+"…",false,0);
       if(service.wide)await sender(concat(header,bytes));
       else {
         await sender(header);
@@ -63,7 +65,7 @@ async function requestStudio(op,detail="",bytes=null) {
         await sender(enc.encode("@="+id));
       }
     } else {
-      if(op!=="?")report("Esperant la Mica…");
+      if(op!=="?" && op!=="D")report("Esperant la Mica…");
       await sender(enc.encode("@"+op+id+detail));
     }
     const lines=[];
@@ -79,8 +81,8 @@ async function requestStudio(op,detail="",bytes=null) {
       while(ticket.inbox.length) {
         const row=ticket.inbox.shift().slice(9);
         if(row[0]==="!")throw Error(reasons[row.slice(1)]||"El rellotge ha rebutjat el canvi.");
-        if(op==="?") {
-          if(row==="=")return inventory(lines);
+        if(op==="?" || op==="D") {
+          if(row==="=")return op==="D"?readHome(lines):inventory(lines);
           if(lines.length>=10)throw Error("Resposta inesperada.");
           lines.push(row);
         } else if(row==="?" && !review && op!=="M") {
@@ -114,7 +116,7 @@ function reflectsChange(op,detail,bytes) {
   const slot=+detail[0];
   return !(device.damage & (1<<slot)) && (slot===8?!device.custom:!device.items.some(x=>x.slot===slot));
 }
-async function transact(op,detail="",bytes=null) {
+async function transact(op,detail="",bytes=null,home=null) {
   if(busy || removed)return;
   if(!online){report("Connecta la Mica abans d’enviar-hi canvis.",true);return}
   setBusy(true);
@@ -123,23 +125,27 @@ async function transact(op,detail="",bytes=null) {
     if(op!=="?"){
       await requestStudio(op,detail,bytes);
       changed=true;
-      final=op==="A"?"App instal·lada. La tens al menú del rellotge.":
+      final=op==="H"?(home.pin?"Casa desada. Llisca cap a l’esquerra des de l’esfera.":"Casa desada. Obre-la des del menú del rellotge."):
+        op==="A"?(parseApp(bytes).id==="casa"?"Casa instal·lada. Toca Configura per vincular Home Assistant.":"App instal·lada. La tens al menú del rellotge."):
         op==="P"?"La nova mascota ja viu al rellotge.":op==="M"?"Menú desat.":
         detail[0]==="8"?"Has recuperat el personatge original.":"App desinstal·lada i dades esborrades.";
     }
     device=await requestStudio("?");
     if(changed) {
-      if(!reflectsChange(op,detail,bytes)) {
+      const matches=op==="H"?device?.ready && device.items.some(x=>x.id==="casa") &&
+          matchesHome(await requestStudio("D"),home):reflectsChange(op,detail,bytes);
+      if(!matches) {
         bad=true;
         final="El rellotge ha respost, però la llista no coincideix. Actualitza-la abans de repetir el canvi.";
         return;
       }
+      if(op==="H")closeHome();
       if(op==="A")imported=null;
       if(op==="P" || (op==="-" && detail[0]==="8"))await service.changedPet?.(device.custom);
       await service.changed?.(op);
     }
   } catch(e) {
-    if(op==="?" || changed || !online)device=null;
+    if(op==="?" || changed || !online){device=null;if(op==="H" && !removed)closeHome()}
     final=changed?"La Mica ha respost. Actualitza per confirmar com ha quedat la llista.":e.message||"Revisa la connexió.";
     bad=true;
   } finally {

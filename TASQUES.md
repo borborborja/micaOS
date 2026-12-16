@@ -24,10 +24,20 @@ Seguiment de la versió candidata per a la Waveshare ESP32-S3 Touch AMOLED 1.75C
 
 ## 3. Home Assistant sense telèfon
 
-- [ ] Instal·lar i desinstal·lar l'app des del Taller. Configurar el servidor, les entitats i una credencial revocable.
-- [ ] Connectar el rellotge directament a Home Assistant per Wi-Fi, consultar estats i controlar les entitats triades.
-- [ ] Afegir i treure un giny que s'obre lliscant des de l'esfera.
-- [ ] Verificar permisos, errors de xarxa, accions i eliminació de les dades amb un servidor aïllat.
+- [x] Instal·lar i desinstal·lar l'app des del Taller. Configurar el servidor, les entitats i una credencial revocable.
+- [x] Connectar el rellotge directament a Home Assistant per Wi-Fi, consultar estats i controlar les entitats triades.
+- [x] Afegir i treure un giny que s'obre lliscant des de l'esfera.
+- [x] Verificar permisos, errors de xarxa, accions i eliminació de les dades amb un servidor aïllat.
 - [ ] Verificar a la placa la navegació tàctil i la connexió a la xarxa domèstica.
+
+El firmware Xtensa a QEMU ha accedit per TLS a un Home Assistant Core 2026.12.2 temporal. Ha comprovat l'estat d'un sensor, l'encesa i l'apagada d'un ajudant, els límits d'un usuari de només lectura, la revocació del testimoni i el rebuig d'un certificat incorrecte. També s'han provat el giny, els permisos i la configuració a Android emulat, al Mac i al panell de prova.
+
+## 4. Vídeo d’una càmera de Home Assistant
+
+- [ ] Afegir càmeres de només lectura a Casa i obrir-les des del giny.
+- [ ] Mostrar MJPEG al rellotge i distingir-lo de les captures periòdiques quan no hi ha flux compatible.
+- [ ] Limitar el temps i la memòria. Aturar la transferència i retirar la imatge en sortir o bloquejar.
+- [ ] Verificar amb una càmera de laboratori i sense accedir a les imatges de casa.
+- [ ] Mesurar a la placa la qualitat, la fluïdesa i el consum en una xarxa real.
 
 Vegeu també les [proves de versió](docs/release-checks.md) i el [Taller de mascotes i miniapps](docs/taller.md).

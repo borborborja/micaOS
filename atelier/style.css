@@ -183,3 +183,35 @@ progress{width:100%;height:7px;display:block;accent-color:var(--teal);margin-top
   #coatLook .tip{grid-column:1/-1;text-align:right}
   #coatLab #coatDetail{min-height:34px;height:34px}
 }
+
+/* Casa is configured locally. Keep credentials outside app exports. */
+#homeEditor{scroll-margin-block-start:5px}
+#homeEditor .heading{gap:7px;margin:9px 0}
+#homeEditor h3{margin-block:4px}
+#homeEditor .tip{margin:8px 0 14px}
+#homeEditor .switch{gap:10px;font-size:15px;line-height:1.28}
+#homeEditor .switch input{flex-shrink:0}
+#homeEditor label:not(.switch){margin:12px auto}
+#homeEditor input:not([type=checkbox]){background:#222f33}
+#homeEditor .card input:not([type=checkbox]){background:#11191c}
+#homeEditor .card{margin-bottom:13px;border:1px solid var(--border)}
+#homeEditor .houseIntro{background:linear-gradient(115deg,#182637,#1c3038);padding:16px 17px 6px}
+#homeEditor .houseIntro .switch{margin-top:5px}
+.homeFlex{display:flex;align-items:center;gap:14px}
+#homeIcon canvas{display:block;width:46px;height:46px;border-radius:12px;padding:8px;image-rendering:pixelated}
+#homeOrigin{font-size:13px;color:var(--peri)}
+#homeSwipe{margin-top:0!important}
+#homeCleartext{padding:10px 14px;background:#423126;border-radius:17px}
+#homeCleartext p{color:#ffd3ac;font-size:14px;margin:4px 0}
+.houseHelp{margin:8px 0}
+.houseHelp summary{padding:9px 0;font-size:14px;color:var(--teal);cursor:pointer}
+#homeCA{font:13px/1.35 ui-monospace,monospace}
+#homeServer{padding:6px 0 14px;border-bottom:1px solid var(--border)}
+.homeTile .code{font-size:13px}
+.homeTile button{min-height:36px;padding:5px}
+.homeTile>.flex>button:first-of-type{margin-left:auto}
+.homeID{font-family:ui-monospace,"SF Mono",monospace}
+#homeEditor .homeTarget{color:var(--peri);font-size:14px}
+#homeError{font-size:15px;line-height:1.45;color:var(--bad)}
+#homeDemo{color:var(--teal)}
+@media (min-width:540px){.homeTile .fields{display:grid;grid-template-columns:1.2fr 1fr;gap:10px}.homeTile .fields label{width:100%}}

@@ -118,7 +118,7 @@ test("install and use a real WASM miniapp, retain state on exit, update and remo
       return !view.hasAttribute("data-app") && (Number(view.dataset.state)&256) && !document.querySelector("#tryStudio").inert;
     });
   };
-  assert.equal(await get("#catalog .row").count(),8);
+  assert.equal(await get("#catalog .row").count(),9);
   assert.equal(await get("#capacity").textContent(),"0 / 8");
   await click("#catalog .row:first-child button");await approve();await status(/App instal·lada/);
   assert.equal(await get("#capacity").textContent(),"1 / 8");
@@ -276,7 +276,7 @@ test("cancel the watch prompt and return to a readable catalogue",async t=>{
   await click("#sync");
   await get("#sync:enabled").waitFor();
   assert.equal(await get("#capacity").textContent(),"0 / 8");
-  assert.equal(await get("#catalog .row").count(),8);
+  assert.equal(await get("#catalog .row").count(),9);
 });
 
 test("draw one mark on a moving face, undo it, revise a single pose, zoom and cancel without changing the saved animation",async t=>{
@@ -444,4 +444,87 @@ test("photo selection on the AP rejects malformed files and keeps the previous d
     await click("#useCoat");await status(/Pelatge aplicat/);
     assert.equal(await get("#coatBadge").isVisible(),type!=="image/png");
   }
+});
+
+test("Casa · install, pin, verify consent, read, cancel, change, leave, unpin and uninstall",async t=>{
+  const {page,get,click,status,screen,tap,approve}=await workshop(t,"casa");
+  const config=()=>get("#installed").getByRole("button",{name:/Configura/}).click();
+  const value=name=>page.locator('#screen[data-value="'+name+'"]').waitFor();
+  const key=name=>page.keyboard.press("Arrow"+name);
+  assert.match(await get("#catalog .row").first().textContent(),/Home Assistant/);
+  const spoof=(await readFile(new URL("../../apps/casa.micaapp",import.meta.url),"utf8")).replace("|1|","|2|");
+  await get("#appFile").setInputFiles({name:"nova.micaapp",mimeType:"text/plain",buffer:Buffer.from(spoof)});
+  await status(/paquet original/);
+  await click("#catalog .row:first-child button");await approve();await status(/Casa instal·lada/);
+  await config();await get("#homeEditor").waitFor();
+  assert.ok(await get("#homeServer").isHidden());
+  assert.equal(await get("#homeTiles .homeTile").count(),3);
+  assert.ok(await get("#homePin").isChecked());
+  assert.ok(await get(".homeControl").nth(1).isHidden());
+  await get(".homeID").nth(1).fill("script.some_script");await click("#homeSave");
+  assert.match(await get("#homeError").textContent(),/entitat 2/);
+  await get(".homeID").nth(1).fill("sensor.cuina");
+  await get(".homeName").nth(1).fill("Menjador");await click("#homeSave");
+  assert.match(await get("#homeError").textContent(),/diferents/);
+  await get(".homeName").nth(1).fill("Cuina");
+  await click("#homeSave");await approve(false);await status(/cancel·lat/);
+  assert.ok(await get("#homeEditor").isVisible());
+  await click("#homeSave");await approve();await status(/Casa desada/);
+  await page.waitForFunction(()=>Number(document.querySelector("#screen").dataset.state)&256);
+  await key("Left");await value("Menjador");
+  await page.waitForTimeout(1300);
+  await tap(233,342);await value("Wi-Fi");
+  await tap(233,314);await value("off");
+  await tap(233,342);await value("Confirma");
+  await tap(146,337);await value("off");
+  await tap(233,342);await value("Confirma");await page.waitForTimeout(550);
+  await tap(320,337);await value("on");
+  await tap(413,195);await value("21.7");
+  await key("Right");await page.waitForFunction(()=>!document.querySelector("#screen").hasAttribute("data-app"));
+  await config();
+  await get("#homeEditor").waitFor();
+  assert.equal(await get(".homeName").nth(1).inputValue(),"Cuina");
+  await click("#homePin");await get(".homeTile .earlier").nth(1).click();
+  await click("#homeSave");await approve();await status(/Obre-la des del menú/);
+  await get("#installed").getByRole("button",{name:/Obre/}).click();
+  await value("Cuina");
+  await page.locator("#showFace").click();
+  await page.locator("#tryStudio:not([inert])").waitFor();
+  await click("#installed .danger");await approve();await status(/dades esborrades/);
+  assert.equal(await screen.getAttribute("data-app"),null);
+  assert.equal(await get("#capacity").textContent(),"0 / 8");
+});
+
+test("Casa · setup from the authenticated AP on a narrow phone, revoke from the simulator",async t=>{
+  const {page,get,doc,click,status,approve}=await workshop(t,"panell",390);
+  await click("#appsTab");
+  await get("#catalog .row").filter({hasText:"Home Assistant"}).locator("button").click();
+  await approve();await status(/Casa instal·lada/);
+  await get("#installed").getByRole("button",{name:/Configura/}).click();
+  await get("#homeEditor").waitFor();
+  for(let n=3;n<6;n++) {
+    await click("#homeAdd");
+    await get(".homeName").nth(n).fill("Ventilador "+n);
+    await get(".homeID").nth(n).fill("fan.prova_"+n);
+  }
+  assert.ok(await get("#homeAdd").isDisabled());
+  assert.ok(await get("#homeEditor").evaluate(view=>view.scrollWidth<=view.clientWidth+1));
+  assert.equal(await get("#homeCount").textContent(),"6 / 6");
+  await click("#homeSave");await approve();await status(/Casa desada/);
+  await doc.locator("[data-tab=profile]").click();
+  assert.equal(await doc.locator("[name=name]").inputValue(),"Canvi pendent");
+  await page.locator("#quit").click();await page.locator("#tryApps").click();
+  const manager=page.locator("#tryStudio");
+  await manager.locator("#installed").getByRole("button",{name:/Configura/}).click();
+  await manager.locator("#homeEditor").waitFor();
+  assert.equal(await manager.locator(".homeName").nth(5).inputValue(),"Ventilador 5");
+  await manager.locator("#homeExit").click();
+  assert.equal(await manager.locator(".homeID").count(),0);
+  await manager.locator("#installed .danger").click();
+  await manager.locator("#status").filter({hasText:/Confirma el canvi/}).waitFor();
+  await page.waitForTimeout(770);
+  await page.locator("#screen").scrollIntoViewIfNeeded();
+  const rect=await page.locator("#screen").boundingBox();
+  await page.mouse.click(rect.x+315*rect.width/466,rect.y+338*rect.height/466);
+  await manager.locator("#status").filter({hasText:/dades esborrades/}).waitFor();
 });

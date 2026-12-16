@@ -7,6 +7,44 @@
   <div class="connection"><i id="dot"></i><span id="connection"></span><button class="link" id="sync" type="button">Actualitza</button></div>
   <div id="statusBox" hidden><div class="flex"><span id="status" role="status" aria-live="polite"></span><button class="link" id="cancel" type="button" hidden>Cancel·la</button></div><progress id="progress" max="1" value="0" hidden></progress></div>
   <section id="apps">
+    <div id="homeEditor" hidden>
+      <div class="heading"><h2>Casa</h2><button class="link" id="homeExit" type="button">Torna a Apps</button></div>
+      <div class="card houseIntro">
+        <div class="homeFlex"><span id="homeIcon"></span><div><h3>Home Assistant</h3><span id="homeOrigin">Connexió directa per Wi-Fi</span></div></div>
+        <label class="switch">Afegeix a l’inici<input type="checkbox" id="homePin"></label>
+        <p class="tip" id="homeSwipe">Llisca cap a l’esquerra des de l’esfera per obrir el giny. El Wi-Fi només s’activa quan ho demanes.</p>
+      </div>
+      <p class="tip" id="homeDemo" hidden>Simulació local amb entitats de prova. No es fan connexions ni cal cap clau real.</p>
+      <div id="homeServer">
+        <h3>Connexió</h3>
+        <label>Adreça de Home Assistant<input id="homeURL" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="96" placeholder="https://casa.exemple.cat:8123"></label>
+        <div id="homeCleartext" hidden>
+          <p>Amb HTTP, la clau i les ordres viatjaran sense xifrar pel Wi-Fi de casa. És preferible HTTPS. Només s’accepta una IP privada de la mateixa subxarxa.</p>
+          <label class="switch">Accepto el risc d’HTTP en aquesta xarxa<input id="homeRisk" type="checkbox"></label>
+        </div>
+        <label class="switch" id="homeKeepWrap" hidden>Conserva la clau i el certificat del rellotge<input type="checkbox" id="homeKeep"></label>
+        <div id="homeAuth">
+          <label>Testimoni d’accés de llarga durada<input id="homeToken" type="password" maxlength="768" autocomplete="off" autocapitalize="off" spellcheck="false" autocorrect="off" placeholder="Enganxa-hi la clau"></label>
+          <details class="houseHelp"><summary>On trobo el testimoni?</summary>
+            <p class="tip">A Home Assistant, obre el perfil d’un usuari sense permisos d’administració. Ves a Seguretat, crea un testimoni d’accés de llarga durada per a la Mica i copia’l. Per tallar l’accés, revoca’l allà mateix.</p>
+            <p class="tip">El rellotge només fa servir les entitats triades. El testimoni manté els permisos de l’usuari. Desa el Wi-Fi de casa des de l’instal·lador USB o el panell web.</p>
+          </details>
+          <details class="houseHelp" id="homeCertWrap"><summary>Certificat d’una autoritat privada</summary>
+            <label>CA en format PEM, només si cal<textarea id="homeCA" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" rows="4" maxlength="2600" placeholder="-----BEGIN CERTIFICATE-----"></textarea></label>
+            <p class="tip">Deixa-ho buit si el servidor té un certificat públic. No hi enganxis una clau privada.</p>
+          </details>
+        </div>
+      </div>
+      <div class="heading"><h3>Entitats</h3><span class="code" id="homeCount"></span></div>
+      <p class="tip">A Home Assistant obre els ajustos de cada entitat i copia’n l’ID. La primera és la que veuràs en obrir Casa.</p>
+      <div id="homeTiles"></div>
+      <button id="homeAdd" type="button" class="ghost wide">+ Afegeix una entitat</button>
+      <p class="tip">Pots consultar sensors i sensors binaris. Per als llums, interruptors, ventiladors i ajudants booleans també pots permetre encendre i apagar. Cal confirmar cada acció al rellotge.</p>
+      <p id="homeError" class="problem" role="alert" hidden></p>
+      <button id="homeSave" type="button" class="primary wide">Desa al rellotge</button>
+      <p class="tip" id="homePrivacy">La clau queda al rellotge. Una còpia completa de la flaix també la pot contenir. Desinstal·lar Casa esborra la configuració i el giny.</p>
+    </div>
+    <div id="programList">
     <div class="heading"><h2>Apps del rellotge</h2><span class="code" id="capacity"></span></div>
     <div id="installed"></div>
     <div id="browse">
@@ -19,6 +57,7 @@
     <details id="memory"><summary>Memòria i espai</summary><div id="metrics"></div>
       <p class="tip">La gravadora i les miniaplicacions comparteixen l’espai de fitxers. La Mica reserva un marge per tancar les gravacions. El firmware té el seu propi espai.</p>
     </details>
+    </div>
   </section>
   <section id="menu" hidden>
     <h2>El teu menú</h2>

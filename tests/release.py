@@ -18,7 +18,7 @@ def check(folder, expected=None):
             "Pont/Inicia-el-pont.command","Pont/mica-whisper","Pocket/Mica-Pocket-macOS.zip"}
     wanted.update({"docs/taller.html","mascotes/receptes.json","mascotes/Xispa.micapet","mascotes/Troc.micapet","mascotes/Nuc.micapet"})
     assert wanted<=files
-    names={"aigua","punts","daus","respira","compta","llengua","repartim","series"}
+    names={"aigua","punts","daus","respira","compta","llengua","repartim","series","casa"}
     assert {f for f in files if f.startswith("apps/")}=={"apps/"+name+".micaapp" for name in names}
     for name in names:
         data=(folder/"apps"/(name+".micaapp")).read_bytes()

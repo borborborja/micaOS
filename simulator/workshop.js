@@ -50,7 +50,7 @@ function workshopDemo(g,el,go,canvas){
     launched=true;controls.hidden=true;box.hidden=false;
     if(page){page.changeTab(tab);page.visible(true)}
     else page=makeWorkshop(host,{
-      tab,online:true,send:source.send,read:source.read,wait:50,busy:toggle,
+      tab,online:true,casaFirst:location.hash==="#casa",send:source.send,read:source.read,wait:50,busy:toggle,
       approval(){host.scrollTop=0;bringWatch()},
       open(slot){go(11+slot);bringWatch()},
       changedPet(){
@@ -61,7 +61,7 @@ function workshopDemo(g,el,go,canvas){
       reveal(){host.scrollTop=0},
       changed(op){
         host.scrollTop=0;
-        if(op==="P")go(20);
+        if(op==="P"||op==="H")go(20);
         else if(op==="A"||op==="M")go(21);
       }
     });

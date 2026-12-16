@@ -146,7 +146,7 @@ final class StudioCheck {
     try{
       test.runOnMainSync(activity::openWorkshop);
       until("!$('quickPin').disabled && $('savedCount').textContent==='"+before.length()+" / 8'");
-      until("$('adopt').disabled && $('catalog').children.length===8 && !window.Pocket");
+      until("$('adopt').disabled && $('catalog').children.length===9 && !window.Pocket");
       js("($('prompt').value='Un mussol blau amb ulleres i un mocador groc que es digui NiuTest',$('create').click())");
       until("$('species').value==='mussol' && $('eyes').value==='ulleres' && $('petName').value==='NiuTest'");
       js("$('keep').click()");
