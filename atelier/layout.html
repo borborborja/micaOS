@@ -54,6 +54,29 @@
       <button type="button" id="paintTab" aria-pressed="false">Dibuixa</button>
       <button type="button" id="fileTab" aria-pressed="false">Importa</button>
     </div>
+    <div id="coatLab" hidden>
+      <div class="heading"><h2>De foto a píxel</h2><button id="coatBack" type="button" class="link">Cancel·la</button><button type="button" class="primary" id="coatApply">Aplica</button></div>
+      <p class="tip">Arrossega la foto per centrar la cara. Alinea els ulls amb els dos punts.</p>
+      <div id="coatPreview">
+        <canvas id="coatPhoto" width="600" height="408" tabindex="0" role="group" aria-label="Enquadra la cara. Desplaça la foto amb les fletxes i fes zoom amb les tecles més i menys."></canvas>
+        <div class="coatAdjust">
+          <label for="coatZoom">Zoom</label><input id="coatZoom" type="range" min="100" max="600" value="140" step="1">
+          <button type="button" class="ghost" id="coatRotate" aria-label="Gira la foto 90 graus">↻</button>
+        </div>
+      </div>
+      <div id="coatLook">
+        <canvas width="216" height="234" id="coatPet" aria-label="Resultat amb el pelatge de la foto"></canvas>
+        <div>
+          <label>Cos<select id="coatShape" aria-label="Cos de la mascota"></select></label>
+          <div id="coatTones" aria-label="Quatre colors de la foto"></div>
+          <label for="coatDetail">Taques</label>
+          <input id="coatDetail" type="range" min="0" max="3" value="2" step="1">
+          <span id="coatHint" class="tip"></span>
+        </div>
+      </div>
+      <button id="useCoat" class="primary wide" type="button">Aplica el pelatge</button>
+      <p class="tip" id="coatFoot">La foto es descarta quan apliques el pelatge o cancel·les. Només es conserven els colors i les taques de píxel.</p>
+    </div>
     <div id="paintLab" hidden>
       <div class="heading"><h2>Dibuixa</h2><button class="link" id="paintBack" type="button">Cancel·la</button><button type="button" id="paintApply" class="primary">Aplica</button></div>
       <div class="brushPanel">
@@ -91,6 +114,11 @@
       <label for="prompt">Com te la imagines?</label>
       <textarea id="prompt" rows="2" maxlength="400" placeholder="Una guineu taronja amb ulleres i un mocador blau, ben curiosa"></textarea>
       <div class="flex fills"><button type="button" class="ghost" id="create">Crea-la en local</button><button type="button" id="imagine" class="ghost" hidden>Amb IA</button></div>
+      <button type="button" class="photoChoice wide" id="fromPhoto">
+        <svg aria-hidden="true" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.6"/><path d="m3.7 17 4-4.1 3.2 3.2 5.2-5.3 4.7 4.9"/></svg>
+        <span>Des d’una foto<small>Colors i taques del teu animal, en local</small></span><b aria-hidden="true">›</b>
+      </button>
+      <input id="coatFile" type="file" accept="image/jpeg,image/png,image/webp" hidden aria-label="Tria una foto pròpia">
       <p class="tip" id="promptHelp"></p>
     </div>
     <div id="edit" hidden>
@@ -98,6 +126,7 @@
         <div class="pair"><label>Cos<select id="species"></select></label><label>Pelatge<select id="pattern"></select></label></div>
         <div class="pair"><label>Cap<select id="hat"></select></label><label>Complement<select id="wear"></select></label></div>
         <div class="pair"><label>Mirada<select id="eyes"></select></label><label>Detall<select id="mark"></select></label></div>
+        <div id="coatBadge" class="flex card" hidden><span>Pelatge de foto</span><button type="button" id="coatReset" class="link">Treu-lo</button></div>
         <div id="swatches"></div>
       </div>
       <div class="pair"><label>Color principal<input type="color" id="bodyColor" value="#f89f57"></label>
@@ -109,6 +138,8 @@
       <button id="petImport" type="button" class="ghost wide">Tria un fitxer</button>
       <input id="petFile" type="file" hidden aria-label="Tria una mascota">
       <p class="tip">Formats admesos · .micapet o imatge de 1.536 × 1.872 o 1.536 × 2.288 píxels. Fins a 20 MiB.</p>
+      <button id="importPhoto" type="button" class="link wide">Crea el pelatge a partir d’una foto</button>
+      <p class="tip">Pots triar una foto de cara en JPEG, PNG o WebP de fins a 20 MiB i 25 megapíxels. Es processa en local.</p>
     </div>
     <div class="pair"><label>Nom<input id="petName" maxlength="24" autocomplete="off" spellcheck="false"></label>
     <label>Caràcter<select id="nature"></select></label></div>

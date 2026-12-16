@@ -7,55 +7,55 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		0077A65F017E3C0C4FEFF39E4392E729 /* Sculpture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A635A133303016098E00056582F94286 /* Sculpture.swift */; };
-		06D4B2C085D303FC674A31B2EE010688 /* Assistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26A03C0247F74C58B38E31DF058DD214 /* Assistant.swift */; };
-		1429CC2AE7D50BE2A640F35C020ECABF /* LocalAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 738B88CBA7A2E29DE49799F32D3FF41D /* LocalAction.swift */; };
-		19F3D8204411095F6C5DEEF6D6913FF1 /* Seed.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF634107E6144B5B3B08FE9495AB696E /* Seed.swift */; };
-		1CFBD9D4820AB75BC8D7A70F7EFA24CA /* Agenda.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80BF5B9A35C37C10026BEEA1CDE9FD96 /* Agenda.swift */; };
-		232BF548C3A0E759C6291E2646F108AA /* WristLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04356B9E20B26F6A5165AE7CC2AFBADD /* WristLink.swift */; };
-		2867DA8B399BA28F80F6438484046F87 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14C7E94F53E3E22340AF65C4444003FC /* Design.swift */; };
-		439D108102F7E861B9645747AF5E3A02 /* CharacterStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86555EA856D13F85DA95ED0F31341FB /* CharacterStage.swift */; };
-		5466705996AD07C8B121879DF38DB9F3 /* WristFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B21E2E8AF4A738C0EBF5C83AA74BECB4 /* WristFace.swift */; };
-		62117C6F9C365A935B75A24C31B38B09 /* MicaWrist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7844A1CC4D2C944476F4D02FBE2DB24A /* MicaWrist.swift */; };
-		6582AE5C23668FA4415BFD05ED36D556 /* Character.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE7B9B53A0100523E0B67DE7D8F8B1B /* Character.swift */; };
-		67077B161AE46ABCA9587D0F9FD3620E /* MicaWrist.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 597153CF98025E562AB151279810307E /* MicaWrist.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		72449896D5B3BB6D35E0262B04D03145 /* WristLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04356B9E20B26F6A5165AE7CC2AFBADD /* WristLink.swift */; };
-		7438047E579C0C3E6D5955C1CFEC241C /* PocketRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38E71F4EFEA849E6EB64E3929105ABFB /* PocketRelay.swift */; };
-		81DE7695656602771287401A815B5ED8 /* Seed.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF634107E6144B5B3B08FE9495AB696E /* Seed.swift */; };
-		8325E45266B3F627AE8797C95E328B09 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9C782CB971B337E9B35753998F812EB /* App.swift */; };
-		8A1F868E5E0965F20672C44D44973A22 /* Wire.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2022E4A5ACC3AB6641B275896D11094 /* Wire.swift */; };
-		970CCCAB24F3C03A307F70A53CDB8ADC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5A60552BC2BC7C24D4F8E4050D2C1A98 /* Assets.xcassets */; };
-		A177CCC84AC359F1B931BE395DB64533 /* PocketView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76FEEC8666DAF6B6C5A9D646EEEB1588 /* PocketView.swift */; };
-		AA0224BC302AE73CE9A2C7958C2CBF72 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9641106EFF28754FA84C15C95EAC6D5F /* Link.swift */; };
-		B8D79014139133E05EADCAB3F8AC09B8 /* Character.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE7B9B53A0100523E0B67DE7D8F8B1B /* Character.swift */; };
-		BB8CBBE32B0B0FD6E2BEA56433E23806 /* Stage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E02A0C155786091FCF20AF1FE645B57 /* Stage.swift */; };
-		C80DEF9EB1A840786C80C0A2A5DF7E6E /* RestReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2F786727A8D5264F25C5D894D8455A3 /* RestReader.swift */; };
-		CD66EB82A2A1F3508C1AD6A80A9576B7 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B0D7C6942FE5EF8A172ECEDB4A9F284 /* Foundation.framework */; };
-		E450DD6E755AC70672FE06FF5E4996F4 /* Workshop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64804E76687F4B2FC3BE87E97D9BA28B /* Workshop.swift */; };
-		EAD54A3CBE9FB30741420B39649BDCDE /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EC1B03A25344E7E12728616119D58A63 /* Assets.xcassets */; };
-		F02CC01211E580AAF9DB7FE2E9C52FAA /* Sound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80C6B08B85706BB982B80511472CBF45 /* Sound.swift */; };
-		F306DEC1022B3A6DFEC2B693259A95F0 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CADEAD00E6F5CB26EE37ACEEBE086B17 /* Foundation.framework */; };
-		FAB3A13F38E0C9155C51679A368CA0A5 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E08E3C3754E06E995DD328CBA997379 /* Library.swift */; };
+		094180E473AE1132F68049DA42BAC427 /* PocketView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76FEEC8666DAF6B6C5A9D646EEEB1588 /* PocketView.swift */; };
+		0D5983EB33C23BA96D3DF52A0590EC5C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5A60552BC2BC7C24D4F8E4050D2C1A98 /* Assets.xcassets */; };
+		244DA22BDAF8C1B34FC6393D33CD5547 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9C782CB971B337E9B35753998F812EB /* App.swift */; };
+		398FF4935DD647CA17D45C0B77681A41 /* RestReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2F786727A8D5264F25C5D894D8455A3 /* RestReader.swift */; };
+		3D8A793991A096422534C01D99A71D33 /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9641106EFF28754FA84C15C95EAC6D5F /* Link.swift */; };
+		3FAADE451C9AD2B6DA550682B9FFDCA9 /* MicaWrist.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 597153CF98025E562AB151279810307E /* MicaWrist.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4AE6C432B803AF8CE7F7F4A9632A9150 /* Character.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE7B9B53A0100523E0B67DE7D8F8B1B /* Character.swift */; };
+		4E734D54C83B1FBB36D616E8E2F22BF8 /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E08E3C3754E06E995DD328CBA997379 /* Library.swift */; };
+		5789DADE65FE87263E6915DFF6B35D06 /* LocalAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = 738B88CBA7A2E29DE49799F32D3FF41D /* LocalAction.swift */; };
+		618774FA6713C35BAB97E7C660730902 /* MicaWrist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7844A1CC4D2C944476F4D02FBE2DB24A /* MicaWrist.swift */; };
+		63FBB71AF3243483A35579F746E20353 /* Seed.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF634107E6144B5B3B08FE9495AB696E /* Seed.swift */; };
+		65331B45854E92524A7D8DB259ADE732 /* Wire.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2022E4A5ACC3AB6641B275896D11094 /* Wire.swift */; };
+		728984D2F37C95192628CCFD9F54B1D6 /* Sculpture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A635A133303016098E00056582F94286 /* Sculpture.swift */; };
+		7FF3C0DBE943491D19663D7409DF90FC /* Seed.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF634107E6144B5B3B08FE9495AB696E /* Seed.swift */; };
+		883F7F57177C0CDAEEBC907C30AD8073 /* Workshop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64804E76687F4B2FC3BE87E97D9BA28B /* Workshop.swift */; };
+		90F1520FFA4E5B314B61AA7687711968 /* CharacterStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F86555EA856D13F85DA95ED0F31341FB /* CharacterStage.swift */; };
+		94671D3806728AD81F580D0B0947395C /* Stage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E02A0C155786091FCF20AF1FE645B57 /* Stage.swift */; };
+		9969E3DD56E8E9F544E23AF2183C4765 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = EC1B03A25344E7E12728616119D58A63 /* Assets.xcassets */; };
+		A19B0DE962D1B06585B7CCAC73F795E6 /* Agenda.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80BF5B9A35C37C10026BEEA1CDE9FD96 /* Agenda.swift */; };
+		AD8EAEB5BD4DDD57D076EF745D5782F9 /* Sound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80C6B08B85706BB982B80511472CBF45 /* Sound.swift */; };
+		AE2E0BD8AF3D6DC1FED53E90B1072E33 /* WristLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04356B9E20B26F6A5165AE7CC2AFBADD /* WristLink.swift */; };
+		B08692552C94EB56A6405DAA278DA3E1 /* PocketRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38E71F4EFEA849E6EB64E3929105ABFB /* PocketRelay.swift */; };
+		B52DBA3DBDDE30FB6C7497334A62B682 /* Assistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26A03C0247F74C58B38E31DF058DD214 /* Assistant.swift */; };
+		C3BA319BDEB9A538289A611E4A1DB5EF /* Character.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE7B9B53A0100523E0B67DE7D8F8B1B /* Character.swift */; };
+		D7BA2A4C5D0B856DAF9F4B29A4F89589 /* WristFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = B21E2E8AF4A738C0EBF5C83AA74BECB4 /* WristFace.swift */; };
+		E0BA114EF727ED30181BEA528AF87807 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CADEAD00E6F5CB26EE37ACEEBE086B17 /* Foundation.framework */; };
+		F8A98CDB695FC697D118333AE78529ED /* WristLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04356B9E20B26F6A5165AE7CC2AFBADD /* WristLink.swift */; };
+		FCE436342990241280E3CDFBA69C1370 /* Design.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14C7E94F53E3E22340AF65C4444003FC /* Design.swift */; };
+		FF9E18530F340D519F9A0594BB22754F /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1B0D7C6942FE5EF8A172ECEDB4A9F284 /* Foundation.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		5E1634F8AC48286756C6E27542E4E154 /* PBXContainerItemProxy */ = {
+		F910953C7170B3B227BE340B575E731A /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 2A9EA947C0DEE917AB3629B12234812E /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = B3DC8E8734A9319F1001CC99D089CDCF;
+			remoteGlobalIDString = 7C6B268ABFE3DAF8D57014F9FE15A4F3;
 			remoteInfo = MicaWrist;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		B9CA94EF436D33B735492AC947F27118 /* Embed Watch Content */ = {
+		B140E59F915E73B110839128899201B4 /* Embed Watch Content */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
 			dstSubfolderSpec = 16;
 			files = (
-				67077B161AE46ABCA9587D0F9FD3620E /* MicaWrist.app in Embed Watch Content */,
+				3FAADE451C9AD2B6DA550682B9FFDCA9 /* MicaWrist.app in Embed Watch Content */,
 			);
 			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -97,19 +97,19 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		36E584AF0B6169595295BFE593BDB171 /* Frameworks */ = {
+		347FDE5B43AE221948C00B170CE70FFC /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				CD66EB82A2A1F3508C1AD6A80A9576B7 /* Foundation.framework in Frameworks */,
+				E0BA114EF727ED30181BEA528AF87807 /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		8A43978BC94B032435527E96B9476D72 /* Frameworks */ = {
+		C227EC2CE8032003585A695F7F2BCD2E /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				F306DEC1022B3A6DFEC2B693259A95F0 /* Foundation.framework in Frameworks */,
+				FF9E18530F340D519F9A0594BB22754F /* Foundation.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -206,33 +206,13 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		0A92DF90BE1594683A6A619FC2CBBFC5 /* MicaPocket */ = {
+		7C6B268ABFE3DAF8D57014F9FE15A4F3 /* MicaWrist */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = EC637D86C531D28C973AE6A9CCCCE0E3 /* Build configuration list for PBXNativeTarget "MicaPocket" */;
+			buildConfigurationList = 8D33BC5FDF66FC93BE51BD43A221167E /* Build configuration list for PBXNativeTarget "MicaWrist" */;
 			buildPhases = (
-				BDA692EE9ED61D7D1896A8FAE4CEA167 /* Sources */,
-				36E584AF0B6169595295BFE593BDB171 /* Frameworks */,
-				4B96BDEF51105D8C97CACD74F93EF076 /* Resources */,
-				86AFF31BDDC5958220D90BBAC005B33A /* Build offline workshop */,
-				B9CA94EF436D33B735492AC947F27118 /* Embed Watch Content */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				26B9BBDF19EB1B42F89F41D3081D5149 /* PBXTargetDependency */,
-			);
-			name = MicaPocket;
-			productName = MicaPocket;
-			productReference = E314FD631288176C9DE87D6169EC2A5F /* MicaPocket.app */;
-			productType = "com.apple.product-type.application";
-		};
-		B3DC8E8734A9319F1001CC99D089CDCF /* MicaWrist */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = F5283649895E8CBF65A161A43F5FD9BA /* Build configuration list for PBXNativeTarget "MicaWrist" */;
-			buildPhases = (
-				261923FA70045E04B134637F837AD213 /* Sources */,
-				8A43978BC94B032435527E96B9476D72 /* Frameworks */,
-				7D91A43DEE54BBFF2979322009C62056 /* Resources */,
+				DE820632F0D1C8A03421A9DB1DDBEBF0 /* Sources */,
+				347FDE5B43AE221948C00B170CE70FFC /* Frameworks */,
+				83163C680E766DD3119D4118E0B2A457 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -241,6 +221,26 @@
 			name = MicaWrist;
 			productName = MicaWrist;
 			productReference = 597153CF98025E562AB151279810307E /* MicaWrist.app */;
+			productType = "com.apple.product-type.application";
+		};
+		D4581DA34F2487DFA0DE37E2A1846566 /* MicaPocket */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1A3C47EABC31C38CBA64CE467EE08299 /* Build configuration list for PBXNativeTarget "MicaPocket" */;
+			buildPhases = (
+				38FB39B78A7C68AF4DF8EA21CEE91E35 /* Sources */,
+				C227EC2CE8032003585A695F7F2BCD2E /* Frameworks */,
+				39532E6D9E24BE716ECC9C42C954DDC9 /* Resources */,
+				AEE182410751FB18CF09DDC1367A5907 /* Build offline workshop */,
+				B140E59F915E73B110839128899201B4 /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				2CD3634FDD685F301D6B4DB008B432EE /* PBXTargetDependency */,
+			);
+			name = MicaPocket;
+			productName = MicaPocket;
+			productReference = E314FD631288176C9DE87D6169EC2A5F /* MicaPocket.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -268,33 +268,33 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				0A92DF90BE1594683A6A619FC2CBBFC5 /* MicaPocket */,
-				B3DC8E8734A9319F1001CC99D089CDCF /* MicaWrist */,
+				D4581DA34F2487DFA0DE37E2A1846566 /* MicaPocket */,
+				7C6B268ABFE3DAF8D57014F9FE15A4F3 /* MicaWrist */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
-		4B96BDEF51105D8C97CACD74F93EF076 /* Resources */ = {
+		39532E6D9E24BE716ECC9C42C954DDC9 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				EAD54A3CBE9FB30741420B39649BDCDE /* Assets.xcassets in Resources */,
+				9969E3DD56E8E9F544E23AF2183C4765 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		7D91A43DEE54BBFF2979322009C62056 /* Resources */ = {
+		83163C680E766DD3119D4118E0B2A457 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				970CCCAB24F3C03A307F70A53CDB8ADC /* Assets.xcassets in Resources */,
+				0D5983EB33C23BA96D3DF52A0590EC5C /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		86AFF31BDDC5958220D90BBAC005B33A /* Build offline workshop */ = {
+		AEE182410751FB18CF09DDC1367A5907 /* Build offline workshop */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -305,6 +305,7 @@
 				"$(SRCROOT)/../../tools/atelier.py",
 				"$(SRCROOT)/../../mascotes/receptes.json",
 				"$(SRCROOT)/../../atelier/apps.js",
+				"$(SRCROOT)/../../atelier/coat.js",
 				"$(SRCROOT)/../../atelier/creator.js",
 				"$(SRCROOT)/../../atelier/import.js",
 				"$(SRCROOT)/../../atelier/layout.html",
@@ -337,52 +338,52 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		261923FA70045E04B134637F837AD213 /* Sources */ = {
+		38FB39B78A7C68AF4DF8EA21CEE91E35 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				62117C6F9C365A935B75A24C31B38B09 /* MicaWrist.swift in Sources */,
-				C80DEF9EB1A840786C80C0A2A5DF7E6E /* RestReader.swift in Sources */,
-				5466705996AD07C8B121879DF38DB9F3 /* WristFace.swift in Sources */,
-				B8D79014139133E05EADCAB3F8AC09B8 /* Character.swift in Sources */,
-				19F3D8204411095F6C5DEEF6D6913FF1 /* Seed.swift in Sources */,
-				232BF548C3A0E759C6291E2646F108AA /* WristLink.swift in Sources */,
+				A19B0DE962D1B06585B7CCAC73F795E6 /* Agenda.swift in Sources */,
+				244DA22BDAF8C1B34FC6393D33CD5547 /* App.swift in Sources */,
+				B52DBA3DBDDE30FB6C7497334A62B682 /* Assistant.swift in Sources */,
+				C3BA319BDEB9A538289A611E4A1DB5EF /* Character.swift in Sources */,
+				90F1520FFA4E5B314B61AA7687711968 /* CharacterStage.swift in Sources */,
+				FCE436342990241280E3CDFBA69C1370 /* Design.swift in Sources */,
+				4E734D54C83B1FBB36D616E8E2F22BF8 /* Library.swift in Sources */,
+				3D8A793991A096422534C01D99A71D33 /* Link.swift in Sources */,
+				5789DADE65FE87263E6915DFF6B35D06 /* LocalAction.swift in Sources */,
+				B08692552C94EB56A6405DAA278DA3E1 /* PocketRelay.swift in Sources */,
+				094180E473AE1132F68049DA42BAC427 /* PocketView.swift in Sources */,
+				728984D2F37C95192628CCFD9F54B1D6 /* Sculpture.swift in Sources */,
+				63FBB71AF3243483A35579F746E20353 /* Seed.swift in Sources */,
+				AD8EAEB5BD4DDD57D076EF745D5782F9 /* Sound.swift in Sources */,
+				94671D3806728AD81F580D0B0947395C /* Stage.swift in Sources */,
+				65331B45854E92524A7D8DB259ADE732 /* Wire.swift in Sources */,
+				883F7F57177C0CDAEEBC907C30AD8073 /* Workshop.swift in Sources */,
+				F8A98CDB695FC697D118333AE78529ED /* WristLink.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		BDA692EE9ED61D7D1896A8FAE4CEA167 /* Sources */ = {
+		DE820632F0D1C8A03421A9DB1DDBEBF0 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				1CFBD9D4820AB75BC8D7A70F7EFA24CA /* Agenda.swift in Sources */,
-				8325E45266B3F627AE8797C95E328B09 /* App.swift in Sources */,
-				06D4B2C085D303FC674A31B2EE010688 /* Assistant.swift in Sources */,
-				6582AE5C23668FA4415BFD05ED36D556 /* Character.swift in Sources */,
-				439D108102F7E861B9645747AF5E3A02 /* CharacterStage.swift in Sources */,
-				2867DA8B399BA28F80F6438484046F87 /* Design.swift in Sources */,
-				FAB3A13F38E0C9155C51679A368CA0A5 /* Library.swift in Sources */,
-				AA0224BC302AE73CE9A2C7958C2CBF72 /* Link.swift in Sources */,
-				1429CC2AE7D50BE2A640F35C020ECABF /* LocalAction.swift in Sources */,
-				7438047E579C0C3E6D5955C1CFEC241C /* PocketRelay.swift in Sources */,
-				A177CCC84AC359F1B931BE395DB64533 /* PocketView.swift in Sources */,
-				0077A65F017E3C0C4FEFF39E4392E729 /* Sculpture.swift in Sources */,
-				81DE7695656602771287401A815B5ED8 /* Seed.swift in Sources */,
-				F02CC01211E580AAF9DB7FE2E9C52FAA /* Sound.swift in Sources */,
-				BB8CBBE32B0B0FD6E2BEA56433E23806 /* Stage.swift in Sources */,
-				8A1F868E5E0965F20672C44D44973A22 /* Wire.swift in Sources */,
-				E450DD6E755AC70672FE06FF5E4996F4 /* Workshop.swift in Sources */,
-				72449896D5B3BB6D35E0262B04D03145 /* WristLink.swift in Sources */,
+				618774FA6713C35BAB97E7C660730902 /* MicaWrist.swift in Sources */,
+				398FF4935DD647CA17D45C0B77681A41 /* RestReader.swift in Sources */,
+				D7BA2A4C5D0B856DAF9F4B29A4F89589 /* WristFace.swift in Sources */,
+				4AE6C432B803AF8CE7F7F4A9632A9150 /* Character.swift in Sources */,
+				7FF3C0DBE943491D19663D7409DF90FC /* Seed.swift in Sources */,
+				AE2E0BD8AF3D6DC1FED53E90B1072E33 /* WristLink.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		26B9BBDF19EB1B42F89F41D3081D5149 /* PBXTargetDependency */ = {
+		2CD3634FDD685F301D6B4DB008B432EE /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			name = MicaWrist;
-			target = B3DC8E8734A9319F1001CC99D089CDCF /* MicaWrist */;
-			targetProxy = 5E1634F8AC48286756C6E27542E4E154 /* PBXContainerItemProxy */;
+			target = 7C6B268ABFE3DAF8D57014F9FE15A4F3 /* MicaWrist */;
+			targetProxy = F910953C7170B3B227BE340B575E731A /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -450,7 +451,34 @@
 			};
 			name = Debug;
 		};
-		3A76E4B7BFB24D5DE5D977EADFCAD934 /* Release */ = {
+		23C7EF1D7FD549A3454988C5AE864C1D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "$(MICA_ENTITLEMENTS_$(MICA_HEALTH))";
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Watch/Watch.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.9.0;
+				MICA_CONDITIONS_YES = MICA_HEALTH;
+				MICA_ENTITLEMENTS_YES = Watch/Watch.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(MICA_APP_ID).watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(MICA_CONDITIONS_$(MICA_HEALTH))";
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		2CB8DA5A53F148949AB78DF0A9013C77 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -473,6 +501,32 @@
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
+		};
+		53EBB2F051DAFDAD6FA6B3674EFE694B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "$(MICA_ENTITLEMENTS_$(MICA_HEALTH))";
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Watch/Watch.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.9.0;
+				MICA_CONDITIONS_YES = MICA_HEALTH;
+				MICA_ENTITLEMENTS_YES = Watch/Watch.entitlements;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(MICA_APP_ID).watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(MICA_CONDITIONS_$(MICA_HEALTH))";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
 		};
 		D9209CA20315838ABE75DF542977E25B /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -530,34 +584,7 @@
 			};
 			name = Release;
 		};
-		DD057E77FD389279982839E70BB8EAF8 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = "$(MICA_ENTITLEMENTS_$(MICA_HEALTH))";
-				CODE_SIGN_STYLE = Automatic;
-				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = Watch/Watch.plist;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.9.0;
-				MICA_CONDITIONS_YES = MICA_HEALTH;
-				MICA_ENTITLEMENTS_YES = Watch/Watch.entitlements;
-				PRODUCT_BUNDLE_IDENTIFIER = "$(MICA_APP_ID).watchkitapp";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = watchos;
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "watchos watchsimulator";
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(MICA_CONDITIONS_$(MICA_HEALTH))";
-				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 4;
-				VALIDATE_PRODUCT = YES;
-				WATCHOS_DEPLOYMENT_TARGET = 10.0;
-			};
-			name = Release;
-		};
-		F0209BE34009BAB1E24574151C5FD453 /* Debug */ = {
+		F6BDB377E61D17895C4891DDDFBEB5B0 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -580,58 +607,32 @@
 			};
 			name = Debug;
 		};
-		F779FFFF60922FA50274640116FB2AFC /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = "$(MICA_ENTITLEMENTS_$(MICA_HEALTH))";
-				CODE_SIGN_STYLE = Automatic;
-				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = NO;
-				INFOPLIST_FILE = Watch/Watch.plist;
-				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.9.0;
-				MICA_CONDITIONS_YES = MICA_HEALTH;
-				MICA_ENTITLEMENTS_YES = Watch/Watch.entitlements;
-				PRODUCT_BUNDLE_IDENTIFIER = "$(MICA_APP_ID).watchkitapp";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = watchos;
-				SKIP_INSTALL = YES;
-				SUPPORTED_PLATFORMS = "watchos watchsimulator";
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(MICA_CONDITIONS_$(MICA_HEALTH))";
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 10.0;
-			};
-			name = Debug;
-		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		1A3C47EABC31C38CBA64CE467EE08299 /* Build configuration list for PBXNativeTarget "MicaPocket" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2CB8DA5A53F148949AB78DF0A9013C77 /* Release */,
+				F6BDB377E61D17895C4891DDDFBEB5B0 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8D33BC5FDF66FC93BE51BD43A221167E /* Build configuration list for PBXNativeTarget "MicaWrist" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				23C7EF1D7FD549A3454988C5AE864C1D /* Release */,
+				53EBB2F051DAFDAD6FA6B3674EFE694B /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		D0E4C1BA17B77FA88C745B63246496F5 /* Build configuration list for PBXProject "MicaPocket" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				027B9A1CED3B442514E678CC65F477CF /* Debug */,
 				D9209CA20315838ABE75DF542977E25B /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		EC637D86C531D28C973AE6A9CCCCE0E3 /* Build configuration list for PBXNativeTarget "MicaPocket" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				3A76E4B7BFB24D5DE5D977EADFCAD934 /* Release */,
-				F0209BE34009BAB1E24574151C5FD453 /* Debug */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
-		F5283649895E8CBF65A161A43F5FD9BA /* Build configuration list for PBXNativeTarget "MicaWrist" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				DD057E77FD389279982839E70BB8EAF8 /* Release */,
-				F779FFFF60922FA50274640116FB2AFC /* Debug */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

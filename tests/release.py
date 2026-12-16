@@ -16,14 +16,14 @@ def check(folder, expected=None):
     key,files=verify(folder,expected)
     wanted={"Comenca-aqui.html","Installa-micaOS.html","Prova-micaOS.html",
             "Pont/Inicia-el-pont.command","Pont/mica-whisper","Pocket/Mica-Pocket-macOS.zip"}
-    wanted.update({"docs/taller.html","mascotes/receptes.json","mascotes/Xispa.micapet","mascotes/Troc.micapet"})
+    wanted.update({"docs/taller.html","mascotes/receptes.json","mascotes/Xispa.micapet","mascotes/Troc.micapet","mascotes/Nuc.micapet"})
     assert wanted<=files
     names={"aigua","punts","daus","respira","compta","llengua","repartim","series"}
     assert {f for f in files if f.startswith("apps/")}=={"apps/"+name+".micaapp" for name in names}
     for name in names:
         data=(folder/"apps"/(name+".micaapp")).read_bytes()
         assert len(data)<=2048 and data.decode("utf-8").startswith("MICA1|"+name+"|")
-    for name,crc in (("Troc",0x972bc072),("Xispa",0x31594954)):
+    for name,crc in (("Troc",0x972bc072),("Xispa",0x31594954),("Nuc",0x8452632e)):
         data=(folder/"mascotes"/(name+".micapet")).read_bytes()
         assert data[:5]==b"MPX1I" and len(data)==51326 and zlib.crc32(data)==crc
     subprocess.run([sys.executable,"USB/flash.py","check"],cwd=folder,check=True)

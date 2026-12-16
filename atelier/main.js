@@ -71,6 +71,7 @@ function makeWorkshop(host,service) {
   function changeTab(which) {
     if(removed || busy || !["pets","apps","menu"].includes(which))return;
     if(tab!==which)report("");
+    if(matching && which!=="pets")dismissCoat();
     tab=which;
     for(const k of ["pets","apps","menu"]) {
       $(k).hidden=k!==tab;
@@ -84,6 +85,7 @@ function makeWorkshop(host,service) {
   /*import*/
   /*creator*/
   /*paint*/
+  /*coat*/
   function repaint() {
     $("dot").classList.toggle("on",!!device);
     $("sync").disabled=busy||!online;
@@ -106,7 +108,7 @@ function makeWorkshop(host,service) {
   }
   const samples=/*EXAMPLES*/;
   programs=(/*CATALOG*/).map(raw=>parseApp(enc.encode(raw)));
-  setupApps();setupCreator();
+  setupApps();setupCreator();setupCoat();
   changeTab(service.tab||"apps");
   repaint();
   if(online)transact("?");
@@ -124,7 +126,7 @@ function makeWorkshop(host,service) {
       if(removed)return;
       removed=true;active=false;
       if(current)current.cancel=true;
-      clearTimeout(hideTimer);stopAnimation();
+      clearTimeout(hideTimer);stopAnimation();releasePhoto();
       root.replaceChildren();
     },
     get busy(){return busy}

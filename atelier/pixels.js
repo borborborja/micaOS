@@ -27,9 +27,19 @@ function mix(a,b,t){return a.map((v,i)=>Math.round(v+(b[i]-v)*t))}
 function palette(spec) {
   const b=rgb(spec.bodyColor),a=rgb(spec.accentColor);
   const dark=[24,25,40],white=[255,251,236];
-  return [[0,0,0],dark,mix(b,dark,.52),mix(b,dark,.23),b,mix(b,white,.43),
+  const result=[[0,0,0],dark,mix(b,dark,.52),mix(b,dark,.23),b,mix(b,white,.43),
     [255,238,204],white,[255,146,153],[190,83,106],mix(a,dark,.44),a,mix(a,white,.54),
     [255,207,88],[66,76,92],[250,255,255]];
+  if(spec.coat) {
+    // Recolour the four sampled shades together. Keep the outline, eyes
+    // and accessory palette independent of the photograph.
+    const reference=rgb("#"+spec.coat.slice(12,18));
+    for(let i=0;i<4;i++){
+      const origin=rgb("#"+spec.coat.slice(i*6,i*6+6));
+      result[2+i]=origin.map((c,j)=>Math.max(0,Math.min(255,Math.round(c+(b[j]-reference[j])*[.38,.8,1,.6][i]))));
+    }
+  }
+  return result;
 }
 function rig(d,row,k,pivotOnly=false) {
   const s=d.species,cat=s==="gat",fox=s==="guineu",dog=s==="gos",rabbit=s==="conill";
@@ -188,6 +198,17 @@ function rig(d,row,k,pivotOnly=false) {
         box(x,fy+1,4,3,4);box(x+sign,fy+1,4,1,4);
       }
     }
+    if(d.coat){
+      // Project the marking grid on the head before its expressive layers.
+      // It follows the gaze partway and is clipped to the face contour.
+      for(let y=-8;y<=8;y++)for(let x=-12;x<=12;x++){
+        if((x/12.3)**2+(y/8.2)**2>1)continue;
+        const u=Math.max(-12,Math.min(12,x-Math.round(gx*.52*(1-(x/12)**2))));
+        const v=Math.max(-8,Math.min(8,y-Math.round(gy*.52*(1-(y/8)**2))));
+        const ink=Number(d.coat[24+(v+8)*25+u+12]);
+        if(ink)put(fx+x,fy+y,ink);
+      }
+    }
     if(d.pattern==="bicolor")oval(fx-5,fy-3,6,4,5);
     if(d.pattern==="taques"){oval(fx-6,fy-3,5,4,3);disc(fx+7,fy+1,3,2)}
     if(d.pattern==="ratlles") {
@@ -208,6 +229,11 @@ function rig(d,row,k,pivotOnly=false) {
     const cx=maskX+sign*(frog?6:5)+(gx===2?1:gx===-2?-1:0),cy=eyeY;
     const blink=(row===0&&k===4)||(row===6&&k===2)||(sad&&k>2&&k<6);
     const shine=bot?11:1;
+    if(d.coat&&!bot&&!frog&&!panda) {
+      // A light rim makes the pupils legible even on a dark patch.
+      if(blink||d.eyes==="tranquils"||jump&&k>=2&&k<=3)round(cx-3,cy-1,6,3,1,6);
+      else round(cx-3,cy-3,6,7,2,6);
+    }
     if(d.eyes==="rodons"||panda)disc(cx,cy,3,7);
     if(blink||d.eyes==="tranquils"||jump&&k>=2&&k<=3) {
       box(cx-2,cy,4,1,shine);

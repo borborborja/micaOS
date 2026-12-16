@@ -93,8 +93,13 @@ final class Workshop {
         if(closed||picker!=null||options.getMode()!=FileChooserParams.MODE_OPEN||view!=web||port==null)return false;
         picker=target;
         try{
-          ui.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),OPEN);
+          Intent open=new Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+          for(String type:options.getAcceptTypes())if(type.startsWith("image/")){
+            open.setType("image/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp"});
+            break;
+          }
+          ui.startActivityForResult(open,OPEN);
         }catch(ActivityNotFoundException ex){picker=null;target.onReceiveValue(null);}
         return true;
       }

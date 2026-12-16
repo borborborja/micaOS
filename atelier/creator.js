@@ -99,6 +99,11 @@ function validateRecipe(value){
     output[key]=value[key];
   }
   if(value.name && label(value.name,24))output.name=value.name;
+  if(value.coat!==undefined){
+    if(typeof value.coat!=="string"||!/^[a-f0-9]{24}[02-7]{425}$/.test(value.coat))
+      throw Error("No s’ha pogut llegir el pelatge de la mascota.");
+    output.coat=value.coat;
+  }
   return output;
 }
 async function createAI(){
@@ -142,7 +147,7 @@ function drawPose(canvas,bytes,index) {
 function stopAnimation(){cancelAnimationFrame(animated);animated=0}
 function animate() {
   stopAnimation();
-  if(removed||!active||tab!=="pets"||!atlas||painting)return;
+  if(removed||!active||tab!=="pets"||!atlas||painting||matching)return;
   const tick=now=>{
     if(!startTime)startTime=now;
     const index=Number($("pose").value);
@@ -150,7 +155,7 @@ function animate() {
     const count=index===9?16:offsets[index+1]-offsets[index];
     const f=interacting>=0&&atlas[4]===73?57+interacting:offsets[index]+(Math.floor((now-startTime)/step)%count);
     if(f!==lastFrame){drawPose(portrait,atlas,f);lastFrame=f}
-    if(!still&&!removed&&active&&tab==="pets")animated=requestAnimationFrame(tick);
+    if(!still&&!removed&&active&&tab==="pets"&&!matching)animated=requestAnimationFrame(tick);
   };
   tick(performance.now());
 }
@@ -216,13 +221,14 @@ function editView(value){
     $(key).hidden=key!==value;$(key+"Tab").setAttribute("aria-pressed",value===key);
   }
   $("parts").hidden=importMode;
+  $("coatBadge").hidden=!config.coat;
   $("recolor").hidden=!importMode;
   $("bodyColor").parentElement.parentElement.hidden=importMode;
 }
 function changeDesign(recipe) {
   const checked=validateRecipe(recipe);
   importMode=false;config={...checked};delete config.name;
-  for(const key of Object.keys(config))$(key).value=config[key];
+  for(const key of Object.keys(defaults))$(key).value=config[key];
   if(checked.name)$("petName").value=checked.name;
   atlas=generate(config);editView(editing);updateSpec();
 }
@@ -309,7 +315,7 @@ async function loadCollection(){
       const chosen=shelf.find(x=>x.id===selected);
       if(chosen){
         pinned=chosen.id;
-        if(!painting && atlas===initial && $("petName").value==="Flama" && !$("prompt").value)useEntry(chosen);
+        if(!painting && !matching && atlas===initial && $("petName").value==="Flama" && !$("prompt").value)useEntry(chosen);
       }
       showCollection();
     }
@@ -349,7 +355,7 @@ function setupCreator(){
   const switchAnimal=delta=>{
     const i=species.findIndex(x=>x[0]===config.species);
     const [id,,tone,name]=species[(i+delta+species.length)%species.length];
-    changeDesign({...config,species:id,bodyColor:tone,name});
+    changeDesign(config.coat&&!importMode ? {...config,species:id}:{...defaults,...(!importMode?config:{}),species:id,bodyColor:tone,name});
   };
   $("previous").onclick=()=>switchAnimal(-1);
   $("next").onclick=()=>switchAnimal(1);
@@ -360,8 +366,8 @@ function setupCreator(){
       const updated={...config,[key]:$(key).value};
       if(key==="species") {
         const animal=species.find(x=>x[0]===updated.species);
-        updated.bodyColor=animal[2];
-        if(species.some(x=>x[3]===$("petName").value))updated.name=animal[3];
+        if(!config.coat)updated.bodyColor=animal[2];
+        if(!config.coat && species.some(x=>x[3]===$("petName").value))updated.name=animal[3];
       }
       changeDesign(updated);
     };
@@ -423,7 +429,7 @@ function setupCreator(){
     const checked=validateRecipe(sample),image=el("canvas","miniPet");
     image.width=72;image.height=78;
     drawPose(image,generate(checked),0);
-    const detail=choices.species.find(x=>x[0]===checked.species)[1];
+    const detail=choices.species.find(x=>x[0]===checked.species)[1]+(checked.coat?" · Pelatge de foto":"");
     const card=row(checked.name,detail,"",image);
     card.add("Tria",()=>{
       changeDesign(checked);editView("edit");revealDesign();

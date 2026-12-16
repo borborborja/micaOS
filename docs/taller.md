@@ -27,6 +27,18 @@ Fes servir una sola connexió alhora. Per enviar un canvi, deixa la Mica desbloq
 
 ![Edició manual sobre la graella de píxels](previews/paint-heart.png)
 
+### A partir d’una foto
+
+1. A **Descriu-la → Des d’una foto**, tria una imatge frontal en JPEG, PNG o WebP de fins a 20 MiB i 25 megapíxels. També pots obrir-la des d’**Importa**.
+2. Tria el **Cos**. Mou la foto fins que els ulls coincideixin amb els dos punts. Regula el zoom, gira la foto si cal i ajusta **Taques**. A zero se n’aprofita només el color.
+3. Prem **Aplica el pelatge**. Posa-li un nom, tria complements i desa-la. Amb **Treu-lo** podràs tornar als colors llisos. Prova **Col·lecció → Nuc** per veure un exemple editable.
+
+El navegador o Pocket calcula una paleta de quatre tons i un mapa de taques a partir de la cara. La fotografia es descarta quan apliques el pelatge o cancel·les. No s’envia al motor d’IA, al panell ni al rellotge.
+
+![Enquadrament del gos i resultat a la dreta](previews/nuc-foto.png)
+
+Per crear en Nuc vam partir d’[una foto de Karen Arnold](https://commons.wikimedia.org/wiki/File:Bernese-mountain-dog.jpg) publicada amb dedicació CC0.
+
 ### Amb la IA de Pocket
 
 Si has configurat un [assistent a Pocket](pocket.md), també apareix **Amb IA**. Llegeix l’avís i decideix si vols compartir la descripció amb el motor seleccionat. Per exemple, demana «Un drac de color blau amb una corona groga que es digui Troc». El motor proposa una combinació de peces, colors, nom i caràcter. Pocket valida la resposta i genera els moviments en local. Si falten atributs, pot completar-los amb la proposta local.

@@ -30,11 +30,11 @@ El dispositiu fa servir una connexió cada vegada. En sortir del panell pots rea
 
 ## Apps i mascotes
 
-Obre **Mica Pocket → Apps i mascotes** o **Panell web → Taller**. Descriu una mascota, canvia’n les peces, pinta-hi a sobre i mira com es mou. El taller funciona en local. Pocket també pot demanar una proposta al model que hagis configurat. Pots deixar-la a la portada de Pocket, adoptar-la al rellotge o fer totes dues coses.
+Obre **Mica Pocket → Apps i mascotes** o **Panell web → Taller**. Descriu una mascota o tria una foto del teu animal, canvia’n les peces, pinta-hi a sobre i mira com es mou. El taller funciona en local. Pocket també pot demanar una proposta al model que hagis configurat. Pots deixar-la a la portada de Pocket, adoptar-la al rellotge o fer totes dues coses.
 
 ![En Troc a la Mica i al taller](docs/previews/troc-result.png)
 
-Al simulador, prem **Crea una mascota** i obre **Col·lecció** per provar en Troc i la Xispa. Amb **Gestor d’apps** pots instal·lar i retirar fins a vuit miniaplicacions sense tornar a gravar el firmware. Amagar dreceres del sistema només modifica el menú.
+Al simulador, prem **Crea una mascota** i obre **Col·lecció** per provar en Troc, la Xispa i en Nuc. Amb **Gestor d’apps** pots instal·lar i retirar fins a vuit miniaplicacions sense tornar a gravar el firmware. Amagar dreceres del sistema només modifica el menú.
 
 **[Guia del taller, formats i creació de miniaplicacions](docs/taller.md)** · [Catàleg](apps/) · [Mascotes d’exemple](mascotes/)
 

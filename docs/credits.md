@@ -15,7 +15,7 @@ HaloWatch reconeix les referències de [Compose for Wear OS](https://github.com/
 
 ## Taller de mascotes
 
-El generador de peces, els catorze cossos, els fotogrames d’exemple i les miniaplicacions són del projecte. Els fitxers de la Xispa i en Troc són exportacions del taller de Pocket. Per a en Troc es va provar el selector de peces amb Qwen3 local. El lector dels fulls de Pets permet convertir recursos propis. El paquet no inclou cap mascota ni codi de ChatGPT. micaOS és un projecte independent.
+El generador de peces, els catorze cossos, els fotogrames d’exemple i les miniaplicacions són del projecte. La captura del taller d’en Nuc i els seus colors utilitzen la [fotografia de Karen Arnold](https://commons.wikimedia.org/wiki/File:Bernese-mountain-dog.jpg) (CC0). Els fitxers de la Xispa, en Nuc i en Troc són exportacions del taller de Pocket. Per a en Troc es va provar el selector de peces amb Qwen3 local. El lector dels fulls de Pets permet convertir recursos propis. El paquet no inclou cap mascota ni codi de ChatGPT. micaOS és un projecte independent.
 
 ## Biblioteca opcional
 

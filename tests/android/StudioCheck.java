@@ -44,6 +44,41 @@ final class StudioCheck {
     for(int i=0;i<attempts;i++){if("true".equals(js(expression)))return;Thread.sleep(45);}
     throw new AssertionError("Workshop condition failed "+expression+", "+js("$('status').textContent"));
   }
+  void photo()throws Exception{
+    String example;
+    try(InputStream asset=test.getContext().getAssets().open("coat.js");
+        java.util.Scanner code=new java.util.Scanner(asset,"UTF-8").useDelimiter("\\A")){
+      example=code.next();
+    }
+    require("true".equals(js("("+example+"\n)")),"JPEG input");
+    until("!$('coatLab').hidden && !$('coatApply').disabled && !$('pets').inert");
+    js("($('coatShape').value='gos',$('coatShape').dispatchEvent(new Event('change')),$('coatApply').click())");
+    until("!$('coatBadge').hidden && $('species').value==='gos' && $('coatLab').hidden");
+    require("true".equals(js("!$('coatPhoto').getContext('2d').getImageData(0,0,600,408).data.some(Boolean)")),"Discard reference");
+    js("($('petName').value='BoscTest',$('keep').click())");
+    until("$('shelf').textContent.includes('BoscTest') && !$('pets').inert");
+    JSONObject request=new JSONObject().put("op","list");
+    PetShelf store=new PetShelf(test.getTargetContext());
+    JSONArray identifiers=(JSONArray)store.run(request);
+    String match="";
+    for(int i=0;i<identifiers.length();i++){
+      String id=identifiers.getString(i);
+      JSONObject saved=(JSONObject)store.run(new JSONObject().put("op","read").put("id",id));
+      byte[] pet=PetShelf.pet(id,saved.getString("payload"));
+      if(!"BoscTest".equals(PetView.name(pet)))continue;
+      require(!saved.toString().contains("PRIVATE_EXAMPLE_17") && !saved.toString().contains("data:image/"),"Photo metadata leaked to Pocket");
+      require(saved.getJSONObject("recipe").getString("coat").matches("[a-f0-9]{24}[02-7]{425}"),"Stored coat");
+      match=id;
+    }
+    require(!match.isEmpty(),"Missing reference design");
+    js("$('coatReset').click()");
+    until("$('coatBadge').hidden");
+    test.runOnMainSync(()->{activity.workshop.close();activity.openWorkshop();});
+    until("$('shelf').textContent.includes('BoscTest')");
+    js("[...$('shelf').children].find(x=>x.textContent.includes('BoscTest')).querySelector('button').click()");
+    until("!$('coatBadge').hidden && $('species').value==='gos' && $('petName').value==='BoscTest'");
+    store.run(new JSONObject().put("op","del").put("id",match));
+  }
   private byte[] next(char op)throws Exception{
     ArrayBlockingQueue<byte[]> result=new ArrayBlockingQueue<>(1);
     for(int i=0;i<800;i++){

@@ -329,14 +329,119 @@ test("draw one mark on a moving face, undo it, revise a single pose, zoom and ca
   assert.deepEqual(await exportPet(page,click),revised);
 });
 
-test("editable examples reproduce the real Android MPX1 exports byte for byte",async t=>{
+test("editable examples reproduce the Android and reference-coat MPX1 exports byte for byte",async t=>{
   const {page,click,get}=await workshop(t);
-  for(const [name,index] of [["Xispa",0],["Troc",1]]){
+  for(const [name,index] of [["Xispa",0],["Troc",1],["Nuc",2]]){
     await click("#petsSaved");
     await get("#samples .row").nth(index).locator("button").click();
     assert.equal(await get("#petName").inputValue(),name);
     assert.ok(await get("#parts").isVisible());
     const backup=await readFile(new URL("../../mascotes/"+name+".micapet",import.meta.url));
     assert.deepEqual(await exportPet(page,click),backup);
+  }
+});
+
+// Synthetic colour chart, generated in the same decoder under test. No test
+// depends on a personal photograph or on a network connection.
+async function coatSource(page,type="image/jpeg",blank=false){
+  const payload=await page.evaluate(({type,blank})=>{
+    const art=document.createElement("canvas");art.width=480;art.height=560;
+    const pen=art.getContext("2d");
+    if(!blank){
+      pen.fillStyle="#262626";pen.fillRect(0,0,480,560);
+      pen.fillStyle="#646978";pen.fillRect(35,0,150,560);
+      pen.fillStyle="#fcf5e1";pen.fillRect(208,0,88,560);
+      pen.fillStyle="#de783d";pen.fillRect(275,230,88,55);
+      pen.fillStyle="#de783d";pen.fillRect(152,176,55,120);
+    }
+    return art.toDataURL(type,.92).split(",")[1];
+  },{type,blank});
+  return {name:"ONLY_PRIVATE_FILE_A.unknown",mimeType:"application/octet-stream",buffer:Buffer.from(payload,"base64")};
+}
+
+test("reference coat is local, editable and animated, with no source retained on cancel or apply",async t=>{
+  const {get,click,status,page,approve}=await workshop(t,"mascotes",380);
+  await click("#editTab");
+  await get("#species").selectOption("gos");
+  await get("#hat").selectOption("corona");
+  await get("#petName").fill("Lluna");
+  const initial=await exportPet(page,click);
+  await click("#ideaTab");
+  const image=await coatSource(page);
+  const [dialog]=await Promise.all([page.waitForEvent("filechooser"),click("#fromPhoto")]);
+  await dialog.setFiles(image);
+  await get("#coatPhoto").waitFor();
+  assert.equal(await get("#coatShape").inputValue(),"gos");
+  const preview=async()=>get("#coatPet").evaluate(e=>e.toDataURL());
+  const untouched=await preview();
+  await click("#coatRotate");
+  await page.waitForTimeout(100);
+  assert.notEqual(await preview(),untouched);
+  await get("#coatPhoto").press("+");
+  assert.equal(await get("#coatZoom").inputValue(),"152");
+  await click("#coatBack");
+  const empty=async()=>get("#coatPhoto").evaluate(e=>!e.getContext("2d").getImageData(0,0,e.width,e.height).data.some(Boolean));
+  assert.ok(await empty());
+  assert.deepEqual(await exportPet(page,click),initial);
+  await get("#coatFile").setInputFiles(image);
+  await get("#coatPhoto").waitFor();
+  assert.equal(await get("#coatZoom").inputValue(),"140");
+  assert.equal(await preview(),untouched);
+  await get("#coatPhoto").press("ArrowLeft");
+  await get("#coatPhoto").press("Shift+ArrowUp");
+  await page.waitForTimeout(100);
+  assert.notEqual(await preview(),untouched);
+  await click("#coatApply");await status(/Pelatge aplicat/);
+  assert.ok(await empty());
+  assert.equal(await get("#coatFile").inputValue(),"");
+  assert.equal(await get("#hat").inputValue(),"corona");
+  assert.ok(await get("#coatBadge").isVisible());
+  const bytes=await exportPet(page,click);
+  assert.equal(bytes.length,51326);
+  assert.notEqual(crc(initial),crc(bytes));
+  assert.equal(bytes.subarray(8,8+bytes[6]).toString(),"Lluna");
+  assert.ok(!bytes.includes("ONLY_PRIVATE"));
+  assert.equal(new Set(Array.from({length:16},(_,i)=>crc(bytes.subarray(80+702*(57+i),80+702*(58+i))))).size,16);
+  await click("#keep");await click("#coatReset");
+  assert.equal(await get("#hat").inputValue(),"corona");
+  assert.equal(await get("#coatBadge").isVisible(),false);
+  assert.notEqual(crc(await exportPet(page,click)),crc(bytes));
+  await click("#shelf .row button:first-child");
+  assert.equal(await get("#coatBadge").isVisible(),true);
+  assert.deepEqual(await exportPet(page,click),bytes);
+  await get("#wear").selectOption("capa");
+  assert.ok(await get("#coatBadge").isVisible());
+  await click("#adopt");await approve();
+  await status(/ja viu/);
+  assert.match(await get("#petOnWatch").textContent(),/Lluna/);
+});
+
+test("photo selection on the AP rejects malformed files and keeps the previous design intact",async t=>{
+  const {page,click,get,status}=await workshop(t,"panell");
+  await click("#petsTab");
+  const initial=await get("#petName").inputValue();
+  const valid=await coatSource(page,"image/png"),giant=Buffer.from(valid.buffer);
+  giant.writeUInt32BE(50000,16);
+  for(const [buffer,re] of [[giant,/megapíxels/],[Buffer.from("<svg onload='alert(1)'/>"),/JPEG/],
+      [Buffer.from("ffd8ffe1ffff011f", "hex"),/JPEG/],[Buffer.alloc(20*1024*1024+1),/20 MiB/]]){
+    await get("#coatFile").setInputFiles({...valid,buffer});
+    await status(re);
+    assert.ok(!await get("#coatPhoto").isVisible());
+    assert.equal(await get("#petName").inputValue(),initial);
+  }
+  await get("#coatFile").setInputFiles(await coatSource(page,"image/png",true));
+  await get("#coatPhoto").waitFor();
+  assert.ok(await get("#coatApply").isDisabled());
+  await click("#coatBack");
+  for(const type of ["image/webp","image/png"]){
+    await get("#coatFile").setInputFiles(await coatSource(page,type));
+    await get("#coatPhoto").waitFor();
+    await get("#coatShape").selectOption("gat");
+    if(type==="image/png"){
+      await get("#coatDetail").fill("0");
+      await get("#coatHint").filter({hasText:"Només color"}).waitFor();
+    }
+    await click("#useCoat");await status(/Pelatge aplicat/);
+    assert.equal(await get("#coatBadge").isVisible(),type!=="image/png");
   }
 });

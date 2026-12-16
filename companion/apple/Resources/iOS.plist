@@ -41,9 +41,9 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Connecta amb la Mica per enviar veu, notes i els actes que triïs.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Posa la Mica en realitat augmentada sobre una superfície. Les imatges es processen aquí.</string>
+	<string>Posa la Mica en realitat augmentada o fes una foto del teu animal per crear-li un pelatge de píxel. Les imatges es processen aquí.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Envia els actes d’avui que queden pendents a la Mica quan demanes sincronitzar-la.</string>
+	<string>Sincronitza amb la Mica les pròximes 24 hores dels calendaris que triïs.</string>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
 	<string>Desa les cites que confirmis al teu calendari.</string>
 	<key>NSHumanReadableCopyright</key>

@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "B3DC8E8734A9319F1001CC99D089CDCF"
+               BlueprintIdentifier = "7C6B268ABFE3DAF8D57014F9FE15A4F3"
                BuildableName = "MicaWrist.app"
                BlueprintName = "MicaWrist"
                ReferencedContainer = "container:MicaPocket.xcodeproj">
@@ -30,7 +30,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "B3DC8E8734A9319F1001CC99D089CDCF"
+            BlueprintIdentifier = "7C6B268ABFE3DAF8D57014F9FE15A4F3"
             BuildableName = "MicaWrist.app"
             BlueprintName = "MicaWrist"
             ReferencedContainer = "container:MicaPocket.xcodeproj">
@@ -53,7 +53,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "B3DC8E8734A9319F1001CC99D089CDCF"
+            BlueprintIdentifier = "7C6B268ABFE3DAF8D57014F9FE15A4F3"
             BuildableName = "MicaWrist.app"
             BlueprintName = "MicaWrist"
             ReferencedContainer = "container:MicaPocket.xcodeproj">
@@ -70,7 +70,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "B3DC8E8734A9319F1001CC99D089CDCF"
+            BlueprintIdentifier = "7C6B268ABFE3DAF8D57014F9FE15A4F3"
             BuildableName = "MicaWrist.app"
             BlueprintName = "MicaWrist"
             ReferencedContainer = "container:MicaPocket.xcodeproj">

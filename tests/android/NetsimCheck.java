@@ -148,7 +148,7 @@ final class NetsimCheck {
   private void workshop()throws Exception{
     test.runOnMainSync(screen::openWorkshop);
     StudioCheck studio=new StudioCheck(test,screen);
-    studio.until("!$('adopt').disabled && !$('pets').inert && $('samples').children.length===2",220);
+    studio.until("!$('adopt').disabled && !$('pets').inert && $('samples').children.length===3",220);
     studio.js("[...$('samples').children].find(x=>x.textContent.includes('Troc')).querySelector('button').click()");
     studio.until("$('petName').value==='Troc' && !$('quickSend').disabled");
     studio.js("$('quickSend').click()");
@@ -166,8 +166,11 @@ final class NetsimCheck {
     studio.js(remove);
     decide("2-d2bb59ed",true);
     studio.until("$('capacity').textContent==='0 / 8' && !$('apps').inert");
-    test.runOnMainSync(()->screen.workshop.close());
     stage("Installed, used, kept after refusal, then removed Gots d’aigua");
+    studio.js("$('petsTab').click()");
+    studio.photo();
+    test.runOnMainSync(()->screen.workshop.close());
+    stage("Converted JPEG in local WebView, reopened saved four-shade coat without source");
   }
   private void setup()throws Exception{
     for(String p:new String[]{"BLUETOOTH_CONNECT","BLUETOOTH_SCAN","POST_NOTIFICATIONS","READ_CALENDAR"})
