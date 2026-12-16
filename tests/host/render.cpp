@@ -367,6 +367,31 @@ int main() {
   tick(20);
   show(WEATHER,"weather");
   show(CLOCKS,"clocks");
+  tunePage=true;
+  clocks_layout({});
+  captureScreen("wake-tones",clocks_draw);
+  tunePage=false;
+  {
+    auto &sync=Mica::Wake::shared;
+    auto frame=[](const char *q) {assert(Mica::Wake::shared.input(q,strlen(q)));};
+    frame("?5b5b123456789abc");tick(40);
+    assert(wakeOverlay && !sync.shared());
+    captureScreen("wake-link",draw);
+    gesture("tap","316 337");
+    assert(sync.shared() && !wakeOverlay);
+    assert(Mica::reminders.at(hostTime,hostTime+61,"Test",true));
+    hostTime+=61;tick(35);
+    assert(sync.firing()&&ringing&&audible);
+    captureScreen("wake-ring",draw);
+    gesture("tap","233 284");
+    assert(!sync.firing() && !ringing && Mica::reminders.read(0).utc==hostTime+300);
+    assert(sync.tune(3));hostTime+=300;tick(35);
+    assert(sync.firing()&&ringing&&!audible);
+    gesture("tap","233 357");
+    assert(!sync.firing()&&!ringing&&!Mica::reminders.count());
+    assert(sync.tune(0) && sync.revoke());
+    hostTime-=361;
+  }
   clockPage=3;
   clocks_layout({});
   captureScreen("set-clock",clocks_draw);

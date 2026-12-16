@@ -1,4 +1,5 @@
 #include "phone.h"
+#include "wake.h"
 #include "studio.h"
 #include "ancs.h"
 #include "approval.h"
@@ -74,9 +75,9 @@ void caption(const char *text) {
   portEXIT_CRITICAL(&lock);
 }
 
-bool send(const void *p,size_t n,unsigned timeout=140) {
+bool send(const void *p,size_t n,unsigned timeout=140,bool wakeReceipt=false) {
   uint32_t at=millis();
-  while (linked() && !Mica::locked) {
+  while (linked() && (!Mica::locked || wakeReceipt)) {
     auto handle=conn.load();
     if (ble_att_mtu(handle)<n+3) return false;
     auto *buf=ble_hs_mbuf_from_flat(p,n);
@@ -108,6 +109,7 @@ int event(ble_gap_event *ev,void *) {
     case BLE_GAP_EVENT_DISCONNECT:
       if (ev->disconnect.conn.conn_handle!=conn) break;
       Studio::cancel(Studio::Link::Phone);
+      Mica::Wake::shared.disconnect();
       Ancs::disconnect();
       agendaBatch.discard();recheckAgenda=false;
       conn=BLE_HS_CONN_HANDLE_NONE;
@@ -128,6 +130,7 @@ int event(ble_gap_event *ev,void *) {
         subscribed=ev->subscribe.cur_notify;
         if (!subscribed) {
           Studio::cancel(Studio::Link::Phone);
+          Mica::Wake::shared.disconnect();
           Ancs::disconnect();
           agendaBatch.discard();recheckAgenda=false;
           permission=pressed=profileWanted=false;
@@ -242,6 +245,10 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
   uint16_t n=0;
   if (ctx->op!=BLE_GATT_ACCESS_OP_WRITE_CHR || ble_hs_mbuf_to_flat(ctx->om,buf,sizeof(buf)-1,&n) || !n)
     return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+  if(buf[0]=='U'){
+    if(ble_att_mtu(handle)<177 || !Mica::Wake::shared.input(buf+1,n-1))return BLE_ATT_ERR_UNLIKELY;
+    return 0;
+  }
   // Authenticated revocations must also work while the screen is locked.
   const bool revoke=(n==1 && buf[0]=='C') || (n==2 && (buf[0]=='N' || buf[0]=='Y') && buf[1]=='-') ||
                     (n==2 && buf[0]=='Y' && buf[1]=='0');
@@ -562,6 +569,7 @@ void poll() {
   }
   if (forget && synced) {
     forget=false;
+    Mica::Wake::shared.disconnect(true);
     ble_store_clear();
     wanted=false;
   }
@@ -570,6 +578,7 @@ void poll() {
   if (Mica::locked || (permission && Mica::due(millis(),permissionUntil))) permission=false;
   if (!wanted) {
     Studio::cancel(Studio::Link::Phone);
+    Mica::Wake::shared.disconnect();
     permission=pressed=false;
     endVoice=true;
     if (recording || exporting) return;
@@ -593,6 +602,11 @@ void poll() {
   if (!linked()) return;
   started=millis();
   mode(Connected);
+  {
+    char packet[Mica::Wake::replySize];bool urgent=false;
+    if(Mica::Wake::shared.response(packet,millis(),urgent) && !send(packet,strlen(packet),20,urgent))
+      Mica::Wake::shared.resend();
+  }
   if (!Mica::locked && !recording && !exporting) {
     char packet[Studio::replySize];
     if(Studio::response(Studio::Link::Phone,packet)) {

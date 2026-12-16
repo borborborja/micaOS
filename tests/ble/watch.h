@@ -20,6 +20,12 @@ void poll(uint32_t){}
 }
 namespace Mica {
 Options settings;
+bool storeReminder(unsigned,const Reminder &){return true;}
+bool Wake::save(const Wake::Memory &){return true;}
+bool setDaily(unsigned minutes,bool enabled) {
+  if(locked || minutes>=1440)return false;
+  settings.daily=enabled;settings.alarm=minutes;return true;
+}
 Card agenda,last;
 Card synced[cardCapacity];
 unsigned size=0;

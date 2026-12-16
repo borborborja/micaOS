@@ -320,6 +320,7 @@ static void menu_build() {
 #include "system_screen.h"
 #include "settings.h"
 #include "workshop.h"
+#include "wake_review.h"
 
 static const HaloScreen MENU = {menu_enter, menu_update, menu_layout, menu_draw};
 static const HaloScreen FACE = {nullptr, face_update, face_layout, face_draw};
@@ -350,6 +351,7 @@ static void launch_from_face(int entry) {
     halo_nav_face_open(gallery_screen(entry),HALO_FX_FADE,CX,370,240,64);
 }
 static void update(float dt) {
+  wakeOverlay=false;
   Workshop::overlay=false;
   Privacy::overlay=false;
   Privacy::finish();
@@ -390,14 +392,14 @@ static void update(float dt) {
     return;
   }
   if (ringing) {
-    const bool later=chronoWatch.bell==Mica::Chrono::Timed && !dp_locked && tapped(CX,284,156,56);
+    const bool later=(Mica::Wake::shared.firing() || (chronoWatch.bell==Mica::Chrono::Timed && !dp_locked)) && tapped(CX,284,156,56);
     if ((later || tapped(CX,357,210,65)) && uptime_ms()-chronoWatch.rang>300) {
       bell_dismiss(later);
       halo_finger.tap=false;
       if (ringing) { bell_layout();return; }
     } else { bell_layout(); return; }
   }
-  if (!dp_locked && Workshop::review())return;
+  if (!dp_locked && (wake_review() || Workshop::review()))return;
   player_tick(dt);      // музыка и анимации плеера — играет и при закрытом экране
   recording_indicator.kind = HI_CIRCLE;
   recording_indicator.x = CX + 76;
@@ -423,7 +425,7 @@ static void update(float dt) {
 static void draw() {  // оба ядра, каждое — свою часть пачки строк
   if (Mica::closing) { stopLayer.draw(); return; }
   if (Privacy::overlay) { Privacy::draw();return; }
-  if (ringing) { bellLayer.draw(); return; }
+  if (ringing || wakeOverlay) { bellLayer.draw(); return; }
   if (Workshop::overlay) { Workshop::confirmation.draw();return; }
   if (pw_mode==PW_RECORD) { recordingSleep.draw(); return; }
   if (pw_mode == PW_AOD) {

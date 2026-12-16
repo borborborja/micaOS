@@ -2,6 +2,7 @@
 #include "text_wire.h"
 #include "agenda_alert.h"
 #include "reminders.h"
+#include "wake.h"
 #include "openclaw_link.h"
 #include "recordings.h"
 #include "../localization.h"
@@ -292,7 +293,7 @@ bool setDaily(unsigned minutes,bool enabled) {
   std::lock_guard<std::mutex> hold(preferenceWrite);
   auto next=options();
   next.daily=enabled;
-  if(enabled)next.alarm=minutes;
+  next.alarm=minutes;
   if (!next.valid() || store.putBytes("prefs",&next,sizeof(next))!=sizeof(next))return false;
   put(prefs,next);
   return true;
@@ -474,6 +475,11 @@ Card card(unsigned index,bool agenda) {
 }
 unsigned cardCount(bool agenda) { return get(counts[agenda]); }
 
+bool Wake::save(const Wake::Memory &value) {
+  const bool ok=store.putBytes("wake",&value,sizeof(value))==sizeof(value);
+  if(!ok)storageError=true;
+  return ok;
+}
 bool storeReminder(unsigned slot,const Reminder &item) {
   if (slot>=Reminders::capacity) return false;
   char key[]="bell0";
@@ -490,6 +496,9 @@ void begin() {
   wifi.ssid[32] = wifi.password[64] = 0;
   if (store.getBytesLength("traits")==sizeof(character)) store.getBytes("traits",&character,sizeof(character));
   if (!character.seed) { character.seed = esp_random() | 1; dirty = millis() | 1; }
+  Wake::Memory wake;
+  if(store.getBytesLength("wake")==sizeof(wake) && store.getBytes("wake",&wake,sizeof(wake))==sizeof(wake))
+    Wake::shared.restore(wake);
   for (unsigned i=0;i<Reminders::capacity;++i) {
     char key[]="bell0";
     key[4]=char('0'+i);

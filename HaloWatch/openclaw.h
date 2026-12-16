@@ -94,7 +94,7 @@ static time_t wakePreview;
 static bool schedule_offer(const Mica::Offer &o) {
   if (dp_locked || Mica::locked) return false;
   const auto now=time(nullptr);
-  if (o.kind=='C') return Mica::setDaily(0,false);
+  if (o.kind=='C') return Mica::setDaily(Mica::options().alarm,false);
   if (o.kind=='A') return Mica::validTime(now) && Mica::setDaily(o.minutes,true);
   if (o.kind=='K') {
     // Refuse to silently change date if the target passed while the

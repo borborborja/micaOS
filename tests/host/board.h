@@ -109,6 +109,7 @@ void reading(bool on){readingNow=on;}
 }
 namespace Mica {
 bool simulateFailedCommit;
+bool Wake::save(const Wake::Memory &){return !simulateFailedCommit;}
 bool storeReminder(unsigned,const Reminder &){return !simulateFailedCommit;}
 Options settings;
 std::atomic<Radio> radio;
@@ -123,7 +124,7 @@ void change(const Options &o){settings=o;}
 bool setDaily(unsigned minutes,bool enabled){
   if(locked || simulateFailedCommit || minutes>=1440)return false;
   settings.daily=enabled;
-  if(enabled)settings.alarm=minutes;
+  settings.alarm=minutes;
   return true;
 }
 void publishTraits(const Traits &){}
