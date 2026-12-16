@@ -45,6 +45,20 @@ int main() {
       ++tested;
     }
   }
+  assert(accept(readApp("repartim")));
+  for(unsigned total:{0,1,7,10,113,9999})for(unsigned people:{0,1,2,3,7,63,9999}){
+    Session bill;
+    bill.state.reg[0]=total;bill.state.reg[1]=people;
+    assert(app.press(bill.state,2,bill.seed) && bill.state.page==1);
+    const auto each=bill.state.reg[2],count=bill.state.reg[1];
+    assert(count==std::max(1u,people) && each==total/count);
+    assert(app.press(bill.state,0,bill.seed) && bill.state.page==2);
+    assert(bill.state.reg[2]==total%count && total==each*count+bill.state.reg[2]);
+    assert(app.press(bill.state,0,bill.seed) && bill.state.reg[2]==each);
+    assert(app.press(bill.state,1,bill.seed) && bill.state.page==3);
+    assert(app.press(bill.state,0,bill.seed) && bill.state.reg[0]==std::min(total+1,9999u));
+    assert(app.press(bill.state,2,bill.seed) && bill.state.page==0);
+  }
   assert(accept(readApp("aigua")));
   Session glass;
   for(int n=0;n<11;n++)assert(app.press(glass.state,0,glass.seed));
