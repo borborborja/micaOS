@@ -27,6 +27,7 @@
       library:(op,id,value)=>native("library",{op,id,value}),
       imagine:prompt=>native("imagine",{prompt},125000),
       exportPet:(name,content)=>native("export",{name,content},180000),
+      changedPet:()=>window.webkit?.messageHandlers?.studio ? native("changed") : undefined,
       approval:()=>window.scrollTo({top:0,behavior:"smooth"})
     });
   }

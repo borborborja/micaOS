@@ -20,6 +20,14 @@ fi
 "${swift[@]}" -typecheck "$src"/*.swift
 "${swift[@]}" -O "${common[@]}" tests/apple/Check.swift -o build/apple/check
 build/apple/check "$@"
+python3 tools/atelier.py build/apple/Taller.html
+"${swift[@]}" "${common[@]}" "$src"/{Seed,Workshop}.swift tests/apple/StudioCheck.swift -o build/apple/studio
+if [[ "${MICA_APPLE_PREVIEWS:-}" == 1 ]]; then
+  mkdir -p build/previews
+  build/apple/studio --render
+else
+  build/apple/studio
+fi
 "${swift[@]}" -D MICA_HEALTH "${watch[@]}" tests/apple/WristCheck.swift -o build/apple/wrist
 "${swift[@]}" "$src"/{Wire,Character}.swift "${scene[@]}" tests/apple/StageCapture.swift -o build/apple/stage
 build/apple/wrist
@@ -33,6 +41,6 @@ if [[ "${MICA_APPLE_PREVIEWS:-}" == 1 ]]; then
     echo "RealityKit GPU snapshot skipped because the main display is asleep"
     build/apple/stage
   fi
-  "${swift[@]}" "${common[@]}" "${scene[@]}" "$src"/{Seed,Design,CharacterStage,PocketView}.swift tests/apple/Layout.swift -o build/apple/layout
+  "${swift[@]}" "${common[@]}" "${scene[@]}" "$src"/{Seed,Design,CharacterStage,Workshop,PocketView}.swift tests/apple/Layout.swift -o build/apple/layout
   build/apple/layout
 fi

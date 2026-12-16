@@ -97,7 +97,11 @@ private actor FixtureCalendar:AgendaProvider {
     static func rejects(_ work: () throws -> Void) {
         do { try work(); preconditionFailure("Accepted an invalid message") } catch { }
     }
-    @MainActor static func main() async throws {
+    @MainActor static func main() async {
+        do {try await suite()}
+        catch {print("Apple checks failed ·",error);exit(1)}
+    }
+    @MainActor static func suite() async throws {
         try await CalendarPeer.check()
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)

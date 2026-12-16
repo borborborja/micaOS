@@ -31,7 +31,19 @@ struct AlertChoices:Codable,Equatable {
         return item
     }
 }
-@MainActor final class WatchLink:NSObject,ObservableObject,AgendaLink,@preconcurrency CBCentralManagerDelegate,@preconcurrency CBPeripheralDelegate {
+@MainActor protocol StudioEndpoint:AnyObject {
+    func connection(_ peer:UUID?)
+    func receive(_ line:String)
+}
+@MainActor protocol StudioChannel:AnyObject {
+    var peer:UUID? {get}
+    var studio:(any StudioEndpoint)? {get set}
+    func studioWrite(_ bytes:Data,completion:@escaping (Bool)->Void)
+    func studioCancel(_ transaction:String)
+    func studioUpdated()
+}
+
+@MainActor final class WatchLink:NSObject,ObservableObject,AgendaLink,StudioChannel,@preconcurrency CBCentralManagerDelegate,@preconcurrency CBPeripheralDelegate {
     private static let service=CBUUID(string:"818FC000-7191-4918-B703-491A2A690100")
     private static let writeID=CBUUID(string:"818FC000-7191-4918-B703-491A2A690101")
     private static let notifyID=CBUUID(string:"818FC000-7191-4918-B703-491A2A690102")
@@ -111,6 +123,26 @@ struct AlertChoices:Codable,Equatable {
     private var stream:[Int16]?
     private var codec=VoiceWire()
     private var language="ca"
+    weak var studio:(any StudioEndpoint)?
+    private var pendingStudio:Data?
+    private var studioAck:((Bool)->Void)?
+    func studioWrite(_ bytes:Data,completion:@escaping (Bool)->Void) {
+        guard connected,channel != nil,limit>=174,bytes.first==64,(10...172).contains(bytes.count),
+              outgoing.count<48,pendingStudio==nil,!listening,importing==nil
+        else {completion(false);return}
+        pendingStudio=bytes;studioAck=completion
+        outgoing.append(bytes);next()
+    }
+    private func finishStudio(_ success:Bool) {
+        let reply=studioAck
+        pendingStudio=nil;studioAck=nil;reply?(success)
+    }
+    func studioCancel(_ transaction:String) {
+        outgoing.removeAll{$0.first==64}
+        finishStudio(false)
+        if connected,transaction.utf8.count==8,UInt32(transaction,radix:16) != nil {enqueue("@X"+transaction)}
+    }
+    func studioUpdated() { if connected {style()} }
     private var outgoing:[Data]=[]
     private var inFlight=false
     private var sent:Data?
@@ -173,6 +205,7 @@ struct AlertChoices:Codable,Equatable {
         manager?.stopScan()
         if !waiting,let device { device.delegate=nil;manager?.cancelPeripheralConnection(device) }
         connected=false;connecting=waiting;scanning=false
+        finishStudio(false);studio?.connection(nil)
         schedule?.disconnect();sent=nil;cancelReading()
         styleDeadline?.cancel();styleStatus="";appearance=nil;submitted=nil;confirming=false
         alertStatus="";retryAlerts=false
@@ -253,6 +286,10 @@ struct AlertChoices:Codable,Equatable {
         guard p===device else {return}
         inFlight=false
         let frame=sent;sent=nil
+        if let frame,frame.first==64 {
+            if frame==pendingStudio {finishStudio(error==nil)}
+            next();return
+        }
         if let _=error {
             if waitedForAuth {disconnect("Desbloqueja la Mica i comprova l’enllaç Bluetooth.");return}
             if let frame,frame.first==89 {
@@ -268,7 +305,7 @@ struct AlertChoices:Codable,Equatable {
             finishCalendar(false)
             state="Petició rebutjada. Comprova el bloqueig i el permís de notes."
             transfer=nil;importing=nil
-            outgoing.removeAll{$0.first != 89 && $0 != Data([67])}
+            outgoing.removeAll{$0.first != 89 && $0 != Data([67])};finishStudio(false)
             next();return
         }
         if waitedForAuth {
@@ -281,6 +318,7 @@ struct AlertChoices:Codable,Equatable {
             if alerts.enabled { syncAlerts() }
             #endif
             schedule?.connect()
+            studio?.connection(peer)
         } else if let frame,frame==finalCommand {finishCalendar(true)}
         next()
     }
@@ -428,6 +466,7 @@ struct AlertChoices:Codable,Equatable {
         lazy var text=String(decoding:data.dropFirst(),as:UTF8.self)
         do {
             switch type {
+            case "@":if data.count<=143 {studio?.receive("@"+text)}
             case "K":if let answer=reading?.reading(text) {cancelReading(answer)}
             case "C":if text=="?" {
                 if retryAlerts {syncAlerts()}
@@ -443,6 +482,7 @@ struct AlertChoices:Codable,Equatable {
                 stop?()
                 // Keep any permission changes in order while a voice turn starts.
                 outgoing.removeAll { $0.first != 89 && $0.first != 72 && $0.first != 67 && !Self.calendarFrame($0) }
+                if pendingStudio != sent {finishStudio(false)}
                 listening=true;stream=[];codec=VoiceWire()
                 language=Sound.languages[text] != nil ? text : "ca"
                 state="Escoltant…"
@@ -508,7 +548,9 @@ struct HourlyWeather:Decodable {
         return "W"+values.map(String.init).joined(separator:",")
     }
     static func fetch(_ query:String) async throws ->String {
-        let v=query.components(separatedBy:",").compactMap(Int.init)
+        let fields=query.components(separatedBy:",")
+        guard fields.count==3 else {throw PocketError("Revisa el municipi al rellotge.")}
+        let v=fields.compactMap(Int.init)
         guard v.count==3, (1...2147483647).contains(v[0]), (-900000...900000).contains(v[1]),
               (-1800000...1800000).contains(v[2]) else {throw PocketError("Revisa el municipi al rellotge.")}
         let url="https://api.open-meteo.com/v1/forecast?latitude=\(Double(v[1])/10000)&longitude=\(Double(v[2])/10000)&hourly=temperature_2m,weather_code&forecast_hours=4&timeformat=unixtime"
@@ -518,8 +560,15 @@ struct HourlyWeather:Decodable {
         config.httpCookieStorage=nil
         let session=URLSession(configuration:config,delegate:NoRedirect(),delegateQueue:nil)
         defer {session.invalidateAndCancel()}
-        let (data,response)=try await session.data(from:URL(string:url)!)
-        guard data.count<=8192,(response as? HTTPURLResponse)?.statusCode==200 else {throw PocketError("Sense previsió.")}
+        let (stream,response)=try await session.bytes(from:URL(string:url)!)
+        let status=(response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status==200 else {throw PocketError("Sense previsió (HTTP \(status)).")}
+        guard response.expectedContentLength<=8192 else {throw PocketError("Previsió massa gran.")}
+        var data=Data()
+        for try await byte in stream {
+            guard data.count<8192 else {throw PocketError("Previsió massa gran.")}
+            data.append(byte)
+        }
         return try JSONDecoder().decode(Self.self,from:data).wire(v[0],now:Int(Date().timeIntervalSince1970))
     }
 }

@@ -112,6 +112,7 @@ private struct RecordingStrip:View {
 }
 private struct Home:View {
     @ObservedObject var store:Pocket
+    @State private var showWorkshop=false
     var body:some View {
         let w=store.watch
         VStack(spacing:11) {
@@ -138,6 +139,9 @@ private struct Home:View {
         }.frame(maxWidth:.infinity).padding(22)
             .background(LinearGradient(colors:[Paint.card,Paint.rail],startPoint:.topLeading,endPoint:.bottomTrailing),
                         in:RoundedRectangle(cornerRadius:34))
+        Button {showWorkshop=true} label:{
+            Label("Apps i mascotes",systemImage:"square.grid.2x2")
+        }.buttonStyle(PocketButton(bright:w.connected)).sheet(isPresented:$showWorkshop) {Workshop(store:store)}
         Button {store.showStage=true} label:{
             Label("Parla amb la Mica en 3D",systemImage:"cube")
         }.buttonStyle(PocketButton(color:Paint.lavender,bright:false)).disabled(store.capture != nil)

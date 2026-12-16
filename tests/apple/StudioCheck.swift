@@ -1,0 +1,158 @@
+import AppKit
+import WebKit
+
+// Silent, disposable WKWebView with the same packaged workshop as Mica Pocket.
+// Model one acknowledged write at a time, before or after a notification.
+@MainActor private final class Peer:StudioChannel {
+    var peer:UUID?
+    weak var studio:(any StudioEndpoint)?
+    var payload=Data(),token="",digest="",size=0,kind="",waiting=false
+    var pet="",hidden=0,changed=false,fault=false
+    var chunks=0,accepted=0,appData=Data()
+    func studioWrite(_ bytes:Data,completion:@escaping (Bool)->Void) {
+        precondition(bytes.count<=172 && bytes.count>=10 && bytes.first==64 && !waiting && peer != nil)
+        waiting=true
+        let id=String(decoding:bytes[2..<10],as:UTF8.self)
+        func line(_ value:String){studio?.receive("@"+id+value)}
+        let header=String(decoding:bytes,as:UTF8.self)
+        switch bytes[1] {
+        case 63:
+            studio?.receive("@00000000!stale")
+            line("H|\(hidden)|12453123|81522|62482|5623123|0|\(pet.isEmpty ? 0:1)|0|1|0")
+            if !pet.isEmpty {line("P|51326|\(pet)|73|NiuTest")}
+            line("=")
+        case 43:
+            precondition(header.utf8.count==23)
+            token=id
+            kind=String(decoding:bytes[10...10],as:UTF8.self)
+            size=Int(String(decoding:bytes[11..<15],as:UTF8.self),radix:16)!
+            digest=String(header.suffix(8))
+            payload=Data()
+        case 58:
+            precondition(id==token && Int(String(decoding:bytes[10..<14],as:UTF8.self),radix:16)==payload.count)
+            precondition(bytes.count==min(158,size-payload.count)+14)
+            payload.append(bytes.dropFirst(14));chunks+=1
+        case 61:
+            var checksum=CRC32()
+            checksum.update(payload)
+            precondition(id==token && size==payload.count && digest==checksum.hex)
+            line("?")
+            if kind=="P" {precondition(size==51326);pet=digest;accepted+=1;line("+")}
+            else {precondition(kind=="A");appData=payload;line("!declined")}
+        case 77:hidden=Int(header.suffix(3),radix:16)!;line("+")
+        case 45:precondition(header.hasSuffix("8"+pet));line("?");pet="";line("+")
+        case 88:break
+        default:preconditionFailure("Unexpected workshop operation")
+        }
+        let ok = !fault
+        Task {@MainActor in
+            await Task.yield()
+            self.waiting=false
+            completion(ok)
+        }
+    }
+    func studioCancel(_ transaction:String){token=""}
+    func studioUpdated(){changed=true}
+}
+@main @MainActor private struct StudioCheck {
+    static func main()async {
+        do {try await check()}
+        catch {print("Workshop failed ·",error);exit(1)}
+    }
+    static func check()async throws {
+        NSApplication.shared.setActivationPolicy(.prohibited)
+        NSApplication.shared.appearance=NSAppearance(named:.darkAqua)
+        let path=FileManager.default.currentDirectoryPath
+        let html=try String(contentsOfFile:path+"/build/apple/Taller.html",encoding:.utf8)
+        let temporary=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
+        defer {try? FileManager.default.removeItem(at:temporary)}
+        let peer=Peer()
+        var profile=Profile();profile.provider = .custom
+        let engine=StudioController(channel:peer,directory:temporary,profile:profile)
+        var web=engine.attach(html:html)
+        let rect=NSRect(x:0,y:0,width:440,height:845)
+        let window=NSWindow(contentRect:rect,styleMask:[.borderless],backing:.buffered,defer:false)
+        window.isReleasedWhenClosed=false
+        window.contentView=web
+        web.frame=rect
+        defer {engine.detach();window.close()}
+        func js(_ expr:String)async throws->Bool {
+            let code="""
+              (()=>{const root=document.querySelector('main')?.shadowRoot;
+                if(!root)return false;const $=id=>root.getElementById(id);
+                return Boolean(\(expr));})()
+              """
+            return try await web.evaluateJavaScript(code) as? Bool ?? false
+        }
+        func until(_ expr:String)async throws{
+            for _ in 0..<260 {
+                if try await js(expr) {return}
+                try await Task.sleep(nanoseconds:40_000_000)
+            }
+            let status=try? await web.evaluateJavaScript("document.querySelector('main')?.shadowRoot?.getElementById('status')?.textContent")
+            throw PocketError("WKWebView \(expr) \(status ?? "no document") \(engine.failure)")
+        }
+        func click(_ id:String)async throws{_=try await js("$('\(id)').click()")}
+        try await until("$('adopt').disabled && $('catalog').children.length===8 && !$('imagine').hidden")
+        let scripted=try await js("($('prompt').value='Un mussol blau amb ulleres i un mocador groc que es digui NiuTest',$('create').click(),true)")
+        precondition(scripted)
+        try await until("$('petName').value==='NiuTest' && $('eyes').value==='ulleres' && $('species').value==='mussol'")
+        if CommandLine.arguments.contains("--render") {
+            try await Task.sleep(nanoseconds:260_000_000)
+            let image=try await web.takeSnapshot(configuration:nil)
+            guard let tiff=image.tiffRepresentation,let bitmap=NSBitmapImageRep(data:tiff),
+                  let data=bitmap.representation(using:.png,properties:[:]) else {throw PocketError("Missing Mac workshop preview")}
+            try data.write(to:URL(fileURLWithPath:path+"/build/previews/apple-taller.png"))
+        }
+        try await click("imagine")
+        try await until("$('status').textContent.includes('Dibuixant')")
+        for _ in 0..<80 where !engine.promptVisible {try await Task.sleep(nanoseconds:10_000_000)}
+        precondition(engine.promptVisible)
+        engine.promptVisible=false;engine.confirmDesign(false)
+        try await until("$('status').textContent.includes('cancel·lada') && !$('pets').inert")
+        try await click("keep")
+        try await until("$('shelf').textContent.includes('NiuTest') && !$('pets').inert")
+        try await click("exportPet")
+        for _ in 0..<60 where !engine.exporting {try await Task.sleep(nanoseconds:50_000_000)}
+        guard let file=engine.file else {throw PocketError("Missing export")}
+        let bytes=file.bytes
+        precondition(bytes.count==51326 && file.name.hasSuffix(".micapet"))
+        let digest=String(file.name.dropFirst(5).prefix(8))
+        let storage=temporary.appendingPathComponent("mascotes/"+digest)
+        precondition(FileManager.default.fileExists(atPath:storage.path))
+        var damaged=bytes;damaged[2011]^=1
+        precondition((try? PetFile.validate(damaged.base64EncodedString(),id:digest))==nil)
+        engine.exporting=false;engine.finishExport(true)
+        try await until("!$('pets').inert")
+        engine.detach()
+        precondition(peer.studio==nil)
+        web=engine.attach(html:html)
+        window.contentView=web;web.frame=rect
+        try await until("$('shelf').textContent.includes('NiuTest')")
+        _=try await js("$('shelf').querySelector('button').click()")
+        try await until("$('petName').value==='NiuTest' && $('species').value==='mussol'")
+        peer.peer=UUID();engine.connection(peer.peer)
+        try await until("!$('adopt').disabled && !$('pets').inert")
+        try await click("adopt")
+        try await until("$('status').textContent.includes('viu al rellotge') && $('petOnWatch').textContent.includes('NiuTest')")
+        precondition(peer.payload==bytes && peer.pet==digest && peer.changed && peer.accepted==1 && peer.chunks==325)
+        try await click("appsTab")
+        _=try await js("$('catalog').querySelector('button').click()")
+        try await until("$('status').textContent.includes('cancel·lat') && !$('apps').inert")
+        precondition(String(decoding:peer.appData,as:UTF8.self).hasPrefix("MICA1|aigua|"))
+        try await click("menuTab")
+        _=try await js("($('switches').querySelector('input').click(),$('applyMenu').click())")
+        try await until("$('status').textContent.includes('Menú desat') && !$('menu').inert")
+        precondition(peer.hidden==1)
+        try await click("petsTab")
+        _=try await js("$('petOnWatch').querySelector('button').click()")
+        try await until("$('status').textContent.includes('recuperat') && !$('pets').inert")
+        precondition(peer.pet.isEmpty)
+        _=try await js("($('shelf').querySelector('.danger').click(),$('shelf').querySelector('.danger').click())")
+        try await until("!$('shelf').textContent.includes('NiuTest')")
+        precondition(!FileManager.default.fileExists(atPath:storage.path))
+        peer.peer=nil;engine.connection(nil)
+        try await until("$('adopt').disabled && $('applyMenu').disabled && $('status').textContent.includes('sense connexió')")
+        print("WKWebView OK · opt-in model, local creation, export, storage, reopen, 325 chunks, refusal, menu, restore, disconnect · CRC \(digest)")
+    }
+}
