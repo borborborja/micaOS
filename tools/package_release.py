@@ -23,6 +23,7 @@ from markdown_it import MarkdownIt
 
 import flash
 from package_installer import firmware_version
+from openclaw.dictation import MODELS
 import sign_ota
 from verify import digest, member, verify
 
@@ -44,7 +45,7 @@ DOCS = {
     "credits": "Crèdits",
 }
 PANEL_FILES = ("Inicia-el-pont.command", "Inicia-el-pont.cmd", "start.py", "panel.py",
-               "panel.html", "bridge.py", "assistant.py", "intents.py", "mica_book.py",
+               "panel.html", "pocket_link.py", "bridge.py", "assistant.py", "intents.py", "mica_book.py", "notes.py", "transcription.py", "dictation.py",
                "AppleModel.swift", "requirements.lock", "requirements.txt")
 CLI_FILES = ("flash.py", "verify.py", "qualify.py", "sign_ota.py", "halo_recordings.py",
              "requirements-flash.txt")
@@ -224,13 +225,14 @@ def stage(folder, manifest, commit, whisper, source):
         copy_file(ROOT / "tools" / name, folder / "USB" / name)
     for name in PANEL_FILES:
         copy_file(PONT / name, folder / "Pont" / name)
-    for name in ("Mica-Pont-arm64", "mica-apple", "mica-whisper", "THIRD-PARTY.txt"):
+    for name in ("Mica-Pont-arm64", "mica-apple", "mica-unpack", "mica-whisper", "THIRD-PARTY.txt"):
         copy_file(NATIVE / name, folder / "Pont" / name)
     if whisper:
-        expected = re.search(r'BASE_HASH = "([0-9a-f]{64})"', (PONT / "panel.py").read_text())[1]
-        if digest(whisper) != expected:
-            raise ValueError("Use the multilingual Whisper Base GGML file verified by the panel.")
-        copy_file(whisper, folder / "Pont/ggml-base.bin")
+        checksum=digest(whisper)
+        filename=next((filename for _,filename,_,sha in MODELS.values() if checksum==sha),None)
+        if not filename:
+            raise ValueError("Use a multilingual Whisper GGML file verified by the panel.")
+        copy_file(whisper, folder / "Pont" / filename)
     copy_file(BUILD / "android" / apk, folder / "Pocket" / apk)
     mac = "Mica-Pocket-macOS.zip"
     copy_file(BUILD / "apple" / mac, folder / "Pocket" / mac)
@@ -252,20 +254,20 @@ def stage(folder, manifest, commit, whisper, source):
 def bundle(folder, path):
     with zipfile.ZipFile(path, "x", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for entry in files_in(folder):
-            compression = zipfile.ZIP_STORED if entry.suffix == ".zip" or entry.name == "ggml-base.bin" else zipfile.ZIP_DEFLATED
+            compression = zipfile.ZIP_STORED if entry.suffix == ".zip" or entry.name.startswith("ggml-") else zipfile.ZIP_DEFLATED
             archive.write(entry, entry.relative_to(folder.parent), compress_type=compression)
     with zipfile.ZipFile(path) as archive:
         if archive.testzip() is not None:
             raise ValueError("Distribution CRC mismatch.")
         for name in ("Obre-micaOS.command", "Pont/Inicia-el-pont.command", "Pont/Mica-Pont-arm64",
-                     "Pont/mica-whisper", "Pont/mica-apple"):
+                     "Pont/mica-whisper", "Pont/mica-unpack", "Pont/mica-apple"):
             if not (archive.getinfo(f"{folder.name}/{name}").external_attr >> 16) & 0o111:
                 raise ValueError(f"Missing executable mode · {name}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", type=Path, default=BUILD / "voice-test/ggml-base.bin")
+    parser.add_argument("--model", type=Path, default=BUILD / "voice-test" / MODELS["turbo"][1])
     parser.add_argument("--without-model", action="store_true", help="Download the dictation model in the panel later")
     parser.add_argument("--output", type=Path, default=BUILD)
     parser.add_argument("--preview", action="store_true", help="Local staging only, working tree may be dirty, no ZIP")

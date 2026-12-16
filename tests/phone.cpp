@@ -20,6 +20,16 @@ void poll(uint32_t){}
 namespace Mica {
 Options settings;
 Card agenda,last;
+Card synced[cardCapacity];
+unsigned size=0;
+bool replaceAgenda(const Card *list,unsigned count) {
+  assert(count<=cardCapacity);
+  if(locked)return false;
+  std::copy(list,list+count,synced);
+  size=count;
+  agenda=count?list[0]:Card{};
+  return true;
+}
 std::atomic<Radio> radio;
 std::atomic<Sync> sync;
 std::atomic<bool> locked;
@@ -27,6 +37,8 @@ Forecast recent;
 time_t clockSet;
 uint32_t withdrawn=0;
 Options options(){return settings;}
+int batteryPercent(){return 71;}
+Forecast weather(){return recent;}
 void change(const Options &o){settings=o;}
 void clearCards(bool calendar){(calendar?agenda:last)={};}
 void pushCard(const Card &card,bool calendar){(calendar?agenda:last)=card;}
@@ -113,8 +125,97 @@ void cards(){
   assert(weather[0]=='W' && weather.substr(weather.find(','))==",420000,0");
   auto reply=weather.substr(0,weather.find(','))+","+std::to_string(time(nullptr))+",12,3,13,2,14,0,15,2";
   assert(!command(reply)&&Mica::recent.temperature[1]==13&&command(reply));
+  Mica::Fact f;
+  char out[161]{};
+  auto request=[&](char code,time_t now){
+    std::string wire="fa00bad3";wire+=code;
+    assert(f.parse((const uint8_t *)wire.data(),wire.size()) && f.format(out,now));
+    assert(!strncmp(out,"Kfa00bad3",9));
+    return std::string(out+9);
+  };
+  setenv("TZ","UTC",1);tzset();
+  const auto today=Mica::recent.times[0];
+  assert(request('y',today+10).find("12 graus")!=std::string::npos);
+  assert(request('y',today+3600).find("13 graus")!=std::string::npos);
+  assert(request('y',today+14399).find("15 graus")!=std::string::npos);
+  assert(request('y',today+14400)=="No hi ha cap previsió recent.");
+  assert(request('y',today-1)=="No hi ha cap previsió recent.");
+  Mica::settings.useWeather=false;
+  assert(request('y',today+10)=="No hi ha cap previsió recent.");
+  assert(request('h',0)=="Ajusta primer l’hora.");
+  assert(request('d',1704067200)=="Dilluns, 01/01/2024.");
+  assert(request('h',1704067200+4500)=="Són les 01:15.");
+  Mica::settings.daily=true;Mica::settings.alarm=420;
+  assert(request('c',today)=="Alarma diària a les 07:00.");
+  Mica::settings.daily=false;
+  assert(request('c',today)=="L’alarma diària està desactivada.");
+  assert(!command("N1780000000\tHola\tAvís"));
+  Mica::locked=true;
+  assert(!f.format(out,today) && Mica::last.utc && !command("N-") && !Mica::last.utc);
+  assert(!command("Y0") && !command("Y-") && command("Y1") && command("Y+com.example.app"));
+  assert(command("N1780000000\tHola\tAvís") && command("N-x") && command("N-",42));
+  Mica::locked=false;
   assert(!command("W-"));
   puts("BLE · agenda, call identifier, decline, UTF-8 clipping, forecast and replay OK");
+}
+void calendar(){
+  using namespace Phone;
+  assert(command("C+0,1") && command("C+1,11") && command("C+abc,1") && command("C=1"));
+  assert(!command("C+23,2"));
+  assert(!command("E+23,0,1797642000,1797645600,0\tReunió\tOrdis"));
+  assert(!Mica::agenda.title[0] && command("C=23"));
+  assert(command("E+23,1,1797642000,1797645600,0\tJoc\t"));
+  assert(command("C+25,2,7") && command("C+25,2,60") && command("C+25,2,10,5"));
+  assert(!command("C+25,2,10"));
+  assert(!command("E+25,0,1797642000,1797645600,0\tReunió\tOrdis"));
+  assert(!command("E+25,1,1797638400,1797724800,1\tFesta\t"));
+  assert(!command("C=25") && command("C=25"));
+  assert(Mica::size==2 && !strcmp(Mica::synced[0].body,"Ordis") && Mica::synced[1].allDay);
+  assert(Mica::synced[0].lead==10 && !Mica::synced[1].lead);
+  {
+    using namespace Mica;
+    Card list[cardCapacity],alerts[cardCapacity];
+    unsigned count=0;
+    AgendaAlert::replace(list,count,Mica::synced,2);
+    auto at=list[0].utc;
+    assert(count==2 && !AgendaAlert::next(alerts[0],list,count,at-601));
+    assert(AgendaAlert::next(alerts[0],list,count,at-600));
+    assert(!strcmp(alerts[0].title,"Reunió") && !strcmp(alerts[0].body,"Ordis"));
+    assert(!AgendaAlert::next(alerts[1],list,count,at-599));
+    AgendaAlert::replace(list,count,Mica::synced,2);
+    assert(list[0].announced && !AgendaAlert::next(alerts[1],list,count,at-381));
+    alerts[1].serial=123;alerts[1].received=UINT32_MAX-4000;alerts[1].call=98;
+    assert(!AgendaAlert::mayInterrupt(alerts[1],38000) && AgendaAlert::mayInterrupt(alerts[1],58000));
+    alerts[1].call=0;
+    assert(!AgendaAlert::mayInterrupt(alerts[1],3800) && AgendaAlert::mayInterrupt(alerts[1],4800));
+    assert(AgendaAlert::trim(alerts,2,list,count,at-1)==2);
+    list[0].body[0]=0;
+    assert(AgendaAlert::trim(alerts,2,list,count,at-30)==1 && alerts[0].serial==123 && !alerts[1].serial);
+    assert(!AgendaAlert::next(alerts[1],list,count,at-50)); // Changing the place alone is not a second reminder.
+    list[0].utc+=900;
+    AgendaAlert::replace(list,count,Mica::synced,2);
+    assert(!list[0].announced && AgendaAlert::next(alerts[1],list,count,at-1));
+    assert(AgendaAlert::trim(alerts,2,list,count,at)==1 && !alerts[1].lead);
+    list[0].announced=false;
+    assert(!AgendaAlert::next(alerts[1],list,count,at));
+    assert(AgendaAlert::next(alerts[1],list,count,at-27) && AgendaAlert::trim(alerts,2,nullptr,0,0)==1);
+    puts("Calendar notice · timing, reschedule, revocation, deduplication and call priority OK");
+  }
+  assert(Mica::pruneAgenda(Mica::synced,2,1797645599)==2);
+  assert(Mica::pruneAgenda(Mica::synced,2,1797645600)==1 && Mica::synced[0].allDay && !Mica::synced[1].title[0]);
+  assert(Mica::pruneAgenda(Mica::synced,1,1797724800)==0);
+  assert(!command("C+70,1") && command("E+70,0,1797642000,1797640000,0\tInvàlid\t") && command("C=70"));
+  assert(!command("C+71,1") && command("E+71,1,1797642000,1797645600,0\tOrdre\t"));
+  assert(!command("C+72,1") && command("E+72,0,1797642000,1797645600,0\t\tBuit"));
+  assert(!command("C+73,1") && command("E+73,0,1797642000,1797645600,0\tTítol\tLloc\tExtra"));
+  assert(!command("C+74,0"));hostms+=30000;assert(command("C=74"));
+  assert(!strcmp(Mica::agenda.title,"Reunió"));
+  assert(!command("C+75,0"));
+  Mica::locked=true;poll();assert(command("C=75"));
+  assert(command("C",19)&&!command("C") && !Mica::agenda.title[0]);
+  Mica::locked=false;poll();assert(value(writes.back())=="C?");
+  assert(!command("C+76,0")&&!command("C=76")&&Mica::size==0);
+  puts("BLE · atomic agenda replacement, expiry, cancellations, sync on unlock and locked privacy clear OK");
 }
 void transfers(){
   using namespace Phone;
@@ -145,7 +246,7 @@ void transfers(){
 void conversation(){
   using namespace Phone;
   writes.clear();
-  assert(command("J11223344SMaduixes"));
+  assert(command("J11223344SMaduixes") && command("K12345678p"));
   negotiated=165;talk(true);poll();
   assert(!scheduled&&!snapshot().streaming);
   negotiated=247;talk(true);poll();
@@ -160,10 +261,13 @@ void conversation(){
       assert(!micOn&&fill&&snapshot().answering);
       assert(writes.size()==27 && value(writes[0])=="Bca" && value(writes.back())=="F");
       for(int i=1;i<=25;i++)assert(writes[i][0]=='V' && writes[i][1]==i-1 && writes[i].size()==165);
+      assert(command("K00000000p") && command("KABCDEF12y") && command("K01234567a"));
+      assert(!command("K01234567p") && command("K01234567h"));
       assert(!command("J11223344SMaduixes"));
       assert(command("J11223344SMaduixes"));
       assert(!Mica::approval.choose(0x11223344,true,millis()));
     }
+    if(phase==2)assert(value(writes.back())=="K01234567Bateria al 71 per cent.");
     if(phase==22) {
       auto data=Mica::approval.view();
       assert(data.kind=='S' && data.mobile && data.token==0x11223344);
@@ -224,5 +328,5 @@ int main(){
   Bytes clip((std::istreambuf_iterator<char>(ogg)),std::istreambuf_iterator<char>());
   assert(!clip.empty());
   for(int i=0;i<10;i++)recordingData.insert(recordingData.end(),clip.begin(),clip.end());
-  start();cards();transfers();conversation();unpair();
+  start();cards();calendar();transfers();conversation();unpair();
 }

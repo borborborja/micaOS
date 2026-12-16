@@ -168,26 +168,3 @@ extension String {
     var clean: String { replacingOccurrences(of:"\t",with:" ").replacingOccurrences(of:"\n",with:" ").replacingOccurrences(of:"\r",with:" ") }
     var trim: String { trimmingCharacters(in:.whitespacesAndNewlines) }
 }
-
-struct Appearance:Equatable {
-    var name="Mica"
-    var pixel=true
-    var color=0,face=0,language=2
-
-    var packet:String? {
-        let title=name.trimmingCharacters(in:.whitespaces).precomposedStringWithCanonicalMapping
-        guard (0..<5).contains(color),(0..<4).contains(face),(0..<4).contains(language),
-              (1...24).contains(title.utf8.count),
-              title.unicodeScalars.allSatisfy({ (32...126).contains($0.value) ||
-                "ÀÁÈÉÌÍÏÒÓÙÚÜÇÑàáèéìíïòóùúüçñ’¡¿–—−°«»…·".unicodeScalars.contains($0) }) else {return nil}
-        return "H\(pixel ? 1:0)\(color)\(face)\(language):\(title)"
-    }
-    static func parse(_ raw:String)->Self? {
-        let bytes=Array(raw.utf8)
-        guard (7...30).contains(bytes.count),bytes[0]==72,bytes[5]==58,
-              let name=String(bytes:bytes.dropFirst(6),encoding:.utf8) else {return nil}
-        let result=Self(name:name,pixel:bytes[1]==49,color:Int(bytes[2])-48,
-                        face:Int(bytes[3])-48,language:Int(bytes[4])-48)
-        return result.packet==raw ? result:nil
-    }
-}

@@ -23,7 +23,7 @@ public:
       if (!(p[i]>='0' && p[i]<='9') && !(p[i]>='a' && p[i]<='f')) return false;
       next.token=(next.token<<4)|(p[i]<='9'?p[i]-'0':p[i]-'a'+10);
     }
-    if (!next.token || !strchr("SMRDTEB",p[8])) return false;
+    if (!next.token || !strchr("SMRDTEBAKC",p[8])) return false;
     next.kind=p[8];
     next.at=now;
     next.mobile=phone;
@@ -37,6 +37,15 @@ public:
       }
     }
     if (!content || (next.kind=='T' && (!next.minutes || next.minutes>180))) return false;
+    if(next.kind=='K'||next.kind=='A') {
+      if(n!=14||p[11]!=':')return false;
+      for(size_t i=9;i<14;++i)if(i!=11&&(p[i]<'0'||p[i]>'9'))return false;
+      const unsigned hour=(p[9]-'0')*10+(p[10]-'0');
+      const unsigned minute=(p[12]-'0')*10+(p[13]-'0');
+      if(hour>=24||minute>=60)return false;
+      next.minutes=hour*60+minute;
+    }
+    if(next.kind=='C' && (n!=10 || p[9]!='-'))return false;
     size_t off=9;
     if(next.kind=='B') {
       while(off<n && p[off]>='0' && p[off]<='9'){
@@ -63,7 +72,7 @@ public:
     std::lock_guard<std::mutex> hold(mutex);
     if (!token || token!=pending.token || result || now-pending.at<350 || now-pending.at>=45000) return false;
     if(!accept)result='-';
-    else if(pending.kind=='B')result=schedule && schedule(pending)?'+':'!';
+    else if(strchr("BAKC",pending.kind))result=schedule && schedule(pending)?'+':'!';
     else result='+';
     return true;
   }

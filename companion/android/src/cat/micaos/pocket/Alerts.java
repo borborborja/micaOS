@@ -18,16 +18,22 @@ public final class Alerts extends NotificationListenerService {
   private static String key="",code="";
   private static long issued;
 
+  static final String PEER="notificationsPeer";
   static void bind(Link link){reset();client=new WeakReference<>(link);}
+  static void end(Link link){if(client.get()==link)reset();}
   private static void reset(){
     Link link=client.get();
     String stale=code;
     decline=null;key="";code="";
     if(link!=null&&link.connected&&!stale.isEmpty())link.send("R-"+stale);
   }
+  static void revoke(Link link) {
+    if(client.get()==link)reset();
+    link.clearAlerts();
+  }
   static void reject(String requested){
     Link l=client.get();
-    if(l==null||!l.connected||!requested.equals(code)||decline==null)return;
+    if(l==null||!l.authorized(PEER)||!requested.equals(code)||decline==null)return;
     if(SystemClock.elapsedRealtime()-issued>60000||!l.ui.prefs.getBoolean("calls",false)){
       reset();return;
     }
@@ -43,7 +49,7 @@ public final class Alerts extends NotificationListenerService {
   }
   @Override public void onNotificationPosted(StatusBarNotification sbn){
     Link l=client.get();
-    if(l==null||!l.connected||sbn==null||sbn.getPackageName().equals(getPackageName()))return;
+    if(l==null||!l.authorized(PEER)||sbn==null||sbn.getPackageName().equals(getPackageName()))return;
     if(sbn.getKey().equals(key))reset();
     SharedPreferences p=l.ui.prefs;
     if(!p.getStringSet("allowed",Collections.emptySet()).contains(sbn.getPackageName()))return;

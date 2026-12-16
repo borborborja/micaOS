@@ -5,6 +5,7 @@
 #include <esp_heap_caps.h>
 #include <cJSON.h>
 #include <Preferences.h>
+#include "portal_client.h"
 
 #define CHECK_CASE(expr) do { if (!(expr)) { \
   esp_rom_printf("MICA FAIL %d state=%d error=%d frames=%u\n", __LINE__, int(recordings_state()), \
@@ -61,9 +62,22 @@ static bool otaScenario() {
 // Injected after clocks_tick() so NVS writes and presentation use the frame task's real stack.
 static std::atomic<int> checkBell;
 static void reminderCheck() {
+  PanelClient::frame();
   if (checkBell==1) {
     Mica::Offer o;
-    o.minutes=10;
+    o.kind='A';o.minutes=415;
+    bool ok=schedule_offer(o) && Mica::options().daily && Mica::options().alarm==415;
+    o.kind='C';
+    ok=ok && schedule_offer(o) && !Mica::options().daily;
+    o.kind='A';o.minutes=430;
+    ok=ok && schedule_offer(o);
+    o.kind='K';o.minutes=605;o.token=previewToken=37;o.at=previewStamp=millis();
+    wakePreview=Mica::nextAlarm(time(nullptr),605);
+    ok=ok && wakePreview==1800090300 && schedule_offer(o) &&
+        Mica::reminders.read(0).alarm() && Mica::reminders.read(0).utc==wakePreview && Mica::reminders.erase(0);
+    if(!ok){checkBell=-1;return;}
+    esp_rom_printf("MICA SIM alarm next=%u daily=%u\n",unsigned(wakePreview),unsigned(Mica::options().alarm));
+    o.kind='B';o.minutes=10;
     strcpy(o.text,"Treure el pastís del forn");
     checkBell=schedule_offer(o) && Mica::reminders.count()==1 ? 2:-1;
   } else if (checkBell==3 && ringing) {
@@ -94,7 +108,7 @@ static bool syntheticPin(bool rebooted) {
   return true;
 }
 static void scenario() {
-  if (otaScenario()) return;
+  if (PanelClient::scenario() || otaScenario()) return;
   static int step=0;
   static uint32_t count=0;
   static bool mark=false;
@@ -122,6 +136,7 @@ static void scenario() {
       }
       if (recordings_count()) {
         CHECK_CASE(!strcmp(Mica::options().name,"Bosc"));
+        CHECK_CASE(Mica::options().daily && Mica::options().alarm==430);
         CHECK_CASE(syntheticPin(true));
         checkBell=3;
         CHECK_CASE(Mica::setClock(1800090700));

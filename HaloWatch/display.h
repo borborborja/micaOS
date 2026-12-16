@@ -40,7 +40,8 @@ static const uint8_t DP_LEVEL[DP_STEPS + 1] = {24, 34, 48, 66, 90, 118, 150, 180
 #define DP_OUTLINE 0x8E9099
 #define DP_TRACK 0x45474D    // the empty bar; a pressed "−"/"+"
 
-static volatile int dp_value = DP_DEFAULT;  // 0..DP_STEPS; settings.h saves it (from loop())
+static_assert(DP_STEPS==Mica::brightnessSteps);
+static auto &dp_value=Mica::brightness;  // 0..DP_STEPS, shared with the web panel
 static float dp_shown = DP_DEFAULT, dp_from = DP_DEFAULT, dp_t = 9;  // in steps; the 150 ms catch-up
 static HaloEase EASE_SHARP;
 static HaloSpring dp_power = {1, 0, 1};  // 1 — the screen is on, 0 — off (BOOT)

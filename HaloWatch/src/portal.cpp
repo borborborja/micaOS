@@ -1,10 +1,12 @@
 #include "device.h"
 #include "ota.h"
 #include "recordings.h"
+#include "note_format.h"
 #include "openclaw_link.h"
 #include "../localization.h"
 #include <Halo.h>
-#include <WiFi.h>
+#include "panel_radio.h"
+#include <Arduino.h>
 #include <esp_http_server.h>
 #include <esp_ota_ops.h>
 #include <mbedtls/sha256.h>
@@ -21,6 +23,7 @@ std::atomic<int> answer;
 std::atomic<uint32_t> activity;
 const esp_partition_t *staged;
 unsigned attempts;
+char sessionTag[17];
 
 void publish(const PortalInfo &value) {
   portENTER_CRITICAL(&infoLock);
@@ -29,7 +32,7 @@ void publish(const PortalInfo &value) {
 }
 
 bool allowed() {
-  return wanted && !locked && radio == Radio::Portal;
+  return wanted && !locked && !closing && radio == Radio::Portal;
 }
 
 esp_err_t fail(httpd_req_t *req, const char *status, const char *detail) {
@@ -51,10 +54,41 @@ bool receive(httpd_req_t *r, void *target, size_t count) {
   return count==0;
 }
 
+esp_err_t respond(httpd_req_t *r,cJSON *json) {
+  char *text = cJSON_PrintUnformatted(json);
+  cJSON_Delete(json);
+  if (!text || !allowed()) {
+    free(text);
+    return fail(r,"503 Service Unavailable","Panell no disponible");
+  }
+  httpd_resp_set_type(r,"application/json");
+  const auto ret = httpd_resp_sendstr(r,text);
+  free(text);
+  return ret;
+}
+
+esp_err_t networks(httpd_req_t *r) {
+  PanelRadio::List list;
+  if (!PanelRadio::search(list) || !allowed()) return fail(r,"503 Service Unavailable","No s’han trobat xarxes. Escriu-ne el nom.");
+  auto *json=cJSON_CreateArray();
+  for(unsigned i=0;i<list.count;++i){
+    const auto &item=list.rows[i];
+    auto *row=cJSON_CreateObject();
+    cJSON_AddStringToObject(row,"ssid",item.ssid);
+    cJSON_AddNumberToObject(row,"signal",item.signal);
+    cJSON_AddBoolToObject(row,"password",item.password);
+    cJSON_AddItemToArray(json,row);
+  }
+  return respond(r,json);
+}
+
 esp_err_t details(httpd_req_t *r) {
   auto *json = cJSON_CreateObject();
   const Options o = options();
   cJSON_AddStringToObject(json,"version",version);
+  cJSON_AddStringToObject(json,"session",sessionTag);
+  cJSON_AddNumberToObject(json,"brightness",brightness.load());
+  cJSON_AddNumberToObject(json,"battery",batteryPercent());
   cJSON_AddStringToObject(json,"name",o.name);
   cJSON_AddStringToObject(json,"city",o.city);
   cJSON_AddStringToObject(json,"ssid",network().ssid);
@@ -88,13 +122,7 @@ esp_err_t details(httpd_req_t *r) {
     cJSON_AddNumberToObject(row,"utc",c.utc);
     cJSON_AddItemToArray(array,row);
   }
-  char *text = cJSON_PrintUnformatted(json);
-  cJSON_Delete(json);
-  if (!text) return fail(r,"503 Service Unavailable","Memòria insuficient");
-  httpd_resp_set_type(r,"application/json");
-  const auto ret = httpd_resp_sendstr(r,text);
-  free(text);
-  return ret;
+  return respond(r,json);
 }
 
 // A .mica file is a signed envelope plus the unmodified app image. A physical tap
@@ -164,6 +192,20 @@ esp_err_t request(httpd_req_t *r) {
     httpd_resp_set_hdr(r,"Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     return httpd_resp_send(r,reinterpret_cast<const char *>(portal_html),sizeof(portal_html));
   }
+  // A probe never extends the session or carries a PIN. It lets a suspended
+  // browser discard its copy of settings when the access point is gone.
+  if (r->method==HTTP_GET && !strcmp(r->uri,"/session")) return httpd_resp_sendstr(r,sessionTag);
+  if (r->method==HTTP_GET && !strcmp(r->uri,"/favicon.ico")) {
+    httpd_resp_set_status(r,"204 No Content");
+    return httpd_resp_send(r,nullptr,0);
+  }
+  if (httpd_req_get_hdr_value_len(r,"Origin")) {
+    char origin[40];
+    if (httpd_req_get_hdr_value_str(r,"Origin",origin,sizeof(origin))!=ESP_OK ||
+        (strcmp(origin,"http://192.168.4.1") && strcmp(origin,"http://192.168.4.1:80")))
+      return fail(r,"403 Forbidden","Origen incorrecte");
+  }
+  if (portal().phase!=PortalInfo::Ready) return fail(r,"409 Conflict","Revisa la pantalla del dispositiu");
   char pin[8] = {};
   if (httpd_req_get_hdr_value_str(r,"X-Mica-PIN",pin,sizeof(pin))!=ESP_OK || strcmp(pin,portal().pin)) {
     if (++attempts>=5) wanted = false;
@@ -171,23 +213,33 @@ esp_err_t request(httpd_req_t *r) {
   }
   attempts = 0;
   activity = millis();
-  if (portal().phase!=PortalInfo::Ready) return fail(r,"409 Conflict","Revisa la pantalla del dispositiu");
+  if (r->method==HTTP_POST && !strcmp(r->uri,"/close")) {
+    const auto sent=httpd_resp_sendstr(r,"OK");
+    delay(180);
+    portalClose();
+    return sent;
+  }
+  if (r->method==HTTP_POST && !strcmp(r->uri,"/networks")) return networks(r);
   if (r->method==HTTP_GET && !strcmp(r->uri,"/state")) return details(r);
   if (r->method==HTTP_POST && !strcmp(r->uri,"/update")) return update(r);
   if (r->method==HTTP_POST && !strcmp(r->uri,"/settings")) {
     if (!r->content_len || r->content_len>4096) return fail(r,"413 Payload Too Large","Mida incorrecta");
     auto *body = static_cast<char *>(ps_calloc(1,r->content_len+1));
-    cJSON *json = nullptr;
-    if (body && receive(r,body,r->content_len)) json = cJSON_ParseWithLength(body,r->content_len);
-    const bool ok = applyConfig(json);
-    cJSON_Delete(json);
+    const bool ok = body && receive(r,body,r->content_len) && allowed() && readConfig(body,r->content_len);
     free(body);
-    return ok ? httpd_resp_sendstr(r,"OK") : fail(r,"400 Bad Request","Revisa la configuració i l’espai disponible");
+    if(!ok)return fail(r,"400 Bad Request","Revisa la configuració i l’espai disponible");
+    auto p=portal();
+    p.saved=true;
+    publish(p);
+    if (network().ssid[0]) { sync=Sync::Waiting; needsSync=true; }
+    return httpd_resp_sendstr(r,"OK");
   }
   if (!strncmp(r->uri,"/note/",6)) {
-    char *end;
-    const auto id = strtoul(r->uri+6,&end,10);
-    if (!id || !recordings_find(id).id) return fail(r,"404 Not Found","Nota inexistent");
+    const char *end=r->uri+6;
+    uint64_t id=0;
+    for (;*end>='0' && *end<='9' && id<=UINT32_MAX;++end) id=id*10+(*end-'0');
+    const auto clip = id && id<=UINT32_MAX ? recordings_find(uint32_t(id)):VoiceClip{};
+    if (!clip.id) return fail(r,"404 Not Found","Nota inexistent");
     if (r->method==HTTP_POST && !strcmp(end,"/delete")) {
       if (!recordings_delete(id)) return fail(r,"409 Conflict","Gravadora ocupada");
       const auto start = millis();
@@ -197,10 +249,16 @@ esp_err_t request(httpd_req_t *r) {
     if (r->method!=HTTP_GET) return fail(r,"405 Method Not Allowed","Operació incorrecta");
     ClipFormat format;
     if (!strcmp(end,".wav")) format = ClipFormat::Wav;
-    else if (!strcmp(end,".ogg")) format = ClipFormat::Ogg;
-    else if (!strcmp(end,".txt")) format = ClipFormat::Marks;
+    else if (clip.compact() && !strcmp(end,".ogg")) format = ClipFormat::Ogg;
+    else if (clip.compact() && !strcmp(end,".txt")) format = ClipFormat::Marks;
     else return fail(r,"404 Not Found","Format desconegut");
     httpd_resp_set_type(r, format==ClipFormat::Wav ? "audio/wav" : format==ClipFormat::Ogg ? "audio/ogg" : "text/plain");
+    char bytes[16];
+    if (format!=ClipFormat::Marks) {
+      const auto size = format==ClipFormat::Wav ? clip.wavSize():NoteFormat::Ogg::bytes(clip.frames/NoteFormat::samples);
+      snprintf(bytes,sizeof(bytes),"%u",unsigned(size));
+      httpd_resp_set_hdr(r,"X-Mica-Bytes",bytes);
+    }
     const auto send = [](void *ctx, const uint8_t *bytes, size_t count) {
       activity = millis();
       return allowed() && httpd_resp_send_chunk(static_cast<httpd_req_t *>(ctx),
@@ -216,12 +274,8 @@ bool start() {
   PortalInfo p;
   p.phase = PortalInfo::Opening;
   publish(p);
-  WiFi.persistent(false);
-  if (!WiFi.mode(WIFI_AP)) return false;
-  snprintf(p.ssid,sizeof(p.ssid),"micaOS-%04X",unsigned(ESP.getEfuseMac() & 65535));
-  snprintf(p.pass,sizeof(p.pass),"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());
-  snprintf(p.pin,sizeof(p.pin),"%06lu",(unsigned long)(esp_random()%1000000));
-  if (!WiFi.softAP(p.ssid,p.pass,6,false,1)) return false;
+  if (!PanelRadio::begin(p)) return false;
+  snprintf(sessionTag,sizeof(sessionTag),"%08lx%08lx",(unsigned long)esp_random(),(unsigned long)esp_random());
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
   cfg.uri_match_fn = httpd_uri_match_wildcard;
   cfg.stack_size = 16384;
@@ -246,11 +300,12 @@ void closeServer(bool failed) {
   if (server) httpd_stop(server);
   server = nullptr;
   staged = nullptr;
-  WiFi.softAPdisconnect(true);
-  WiFi.mode(WIFI_OFF);
+  PanelRadio::end();
+  memset(sessionTag,0,sizeof(sessionTag));
   release();
   PortalInfo p;
   if (failed) p.phase = PortalInfo::Failed;
+  else p.saved = !locked && portal().saved;
   publish(p);
 }
 }
@@ -263,7 +318,11 @@ PortalInfo portal() {
 }
 void portalOpen() { wanted = true; }
 void portalClose() { wanted = false; }
-void portalConfirm(bool ok) { answer = ok ? 1 : -1; }
+void portalConfirm(bool ok) {
+  if (portal().phase!=PortalInfo::Review || !allowed() || (ok && millis()-activity<450)) return;
+  int pending=0;
+  answer.compare_exchange_strong(pending,ok ? 1 : -1);
+}
 void portalPoll() {
   if (locked) wanted = false;
   if (radio!=Radio::Portal) {

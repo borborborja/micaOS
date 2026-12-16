@@ -21,12 +21,17 @@ cmake -S "$src" -B release -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=
   -DGGML_METAL_EMBED_LIBRARY=ON -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DGGML_BACKEND_DL=OFF \
   -DWHISPER_CURL=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF
 cmake --build release --target whisper-cli --parallel 5
-cp release/bin/whisper-cli "$out/mica-whisper"
-strip -x "$out/mica-whisper"
-if otool -L "$out/mica-whisper" | tail -n +2 | grep -vE '^[[:space:]]+(/System/Library|/usr/lib)/'; then
+# Sign the complete Mach-O before the atomic rename. A running client may
+# still be using the previous version while the installer is rebuilt.
+stage="$(mktemp -d "$out/.whisper.XXXXXX")"
+trap 'rm -f "$stage/mica-whisper"; rmdir "$stage"' EXIT
+cp release/bin/whisper-cli "$stage/mica-whisper"
+strip -x "$stage/mica-whisper"
+if otool -L "$stage/mica-whisper" | tail -n +2 | grep -vE '^[[:space:]]+(/System/Library|/usr/lib)/'; then
   echo 'Unexpected non-system runtime dependency' >&2
   exit 1
 fi
-codesign --force --options runtime --sign "${MICA_MAC_SIGN_ID:--}" "$out/mica-whisper"
-codesign --verify --strict "$out/mica-whisper"
-"$out/mica-whisper" --help > /dev/null 2>&1
+codesign --force --options runtime --sign "${MICA_MAC_SIGN_ID:--}" "$stage/mica-whisper"
+codesign --verify --strict "$stage/mica-whisper"
+"$stage/mica-whisper" --help > /dev/null 2>&1
+mv -f "$stage/mica-whisper" "$out/mica-whisper"

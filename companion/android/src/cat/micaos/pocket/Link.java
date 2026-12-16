@@ -12,7 +12,7 @@ import java.util.*;
 import java.util.zip.CRC32;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-final class Link {
+final class Link implements AgendaSync.Sink {
   static final UUID SERVICE=id(0),WRITE=id(1),NOTIFY=id(2);
   static final UUID CCC=UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
   static UUID id(int last){return UUID.fromString("818fc000-7191-4918-b703-491a2a69010"+last);}
@@ -23,7 +23,71 @@ final class Link {
   private BluetoothLeScanner scanner;
   private final ArrayDeque<byte[]> outgoing=new ArrayDeque<>();
   private boolean writing,requesting,authenticating;
+  private byte[] currentWrite,endCalendar;
+  private String authenticated="";
+  private Runnable done,rejected;
+  public String peer(){return connected?authenticated:"";}
+  static boolean allowed(String peer,String approved){return !peer.isEmpty() && peer.equals(approved);}
+  boolean authorized(String option){return allowed(peer(),ui.prefs.getString(option,""));}
+  void clearAlerts() {
+    outgoing.removeIf(d->d[0]=='N'||d[0]=='R');
+    if(connected){outgoing.addFirst(new byte[]{'N','-'});drain();}
+  }
+  private static boolean calendarFrame(byte[] d){return d.length>1&&(d[0]=='C'||(d[0]=='E'&&d[1]=='+'));}
+  public void flushCalendar(boolean clear){
+    outgoing.removeIf(Link::calendarFrame);endCalendar=null;done=rejected=null;
+    main.removeCallbacks(calendarTimeout);
+    if(clear && connected){outgoing.addFirst(new byte[]{'C'});drain();}
+  }
+  private final Runnable calendarTimeout=()->{
+    Runnable failure=rejected;flushCalendar(false);
+    if(failure!=null)failure.run();
+  };
+  public void calendar(List<String> batch,Runnable ok,Runnable error){
+    flushCalendar(false);
+    if(!connected || outgoing.size()>64 || batch.size()>12){error.run();return;}
+    ArrayList<byte[]> messages=new ArrayList<>();
+    for(String line:batch){
+      byte[] data=line.getBytes(UTF_8);
+      if(data.length>172 || !calendarFrame(data)){error.run();return;}
+      messages.add(data);
+    }
+    done=ok;rejected=error;endCalendar=messages.get(messages.size()-1);
+    outgoing.addAll(messages);
+    main.postDelayed(calendarTimeout,20000);
+    drain();
+  }
   private int generation;
+  private long reconnectUntil;
+  private int attempts;
+  static int retryDelay(int status,boolean keeping,boolean bonded,long remaining,int attempt){
+    if(!keeping||!bonded||status==19||status==22||remaining<4000||attempt<0||attempt>=7)return 0;
+    int wait=Math.min(30000,2000<<Math.min(4,attempt));
+    return remaining>wait+2000?wait:0;
+  }
+  private void lost(BluetoothGatt old,int status,String message){
+    if(old==null||old!=gatt||!WristService.keeping(this)){close(message);return;}
+    BluetoothDevice device=old.getDevice();
+    boolean own=false;
+    try{own=device.getAddress().equals(ui.prefs.getString("paired","")) &&
+      device.getBondState()==BluetoothDevice.BOND_BONDED;}catch(SecurityException ignored){}
+    long now=SystemClock.elapsedRealtime();
+    if(connected){reconnectUntil=now+145000;attempts=0;}
+    int delay=retryDelay(status,true,own,reconnectUntil-now,attempts++);
+    if(delay==0){close(message);return;}
+    reset("Enllaç interromput. Tornant a connectar la Mica…");
+    int id=generation;
+    main.postDelayed(()->{
+      if(generation!=id)return;
+      if(!WristService.keeping(this)||SystemClock.elapsedRealtime()>=reconnectUntil){close(message);return;}
+      try{
+        if(device.getBondState()!=BluetoothDevice.BOND_BONDED){close(message);return;}
+        gatt=device.connectGatt(ui,false,callback,BluetoothDevice.TRANSPORT_LE);
+        if(gatt==null){close(message);return;}
+        main.postDelayed(timeout,14000);
+      }catch(RuntimeException ex){close(message);}
+    },delay);
+  }
   boolean connected;
   private long nextAudio;
   private ByteArrayOutputStream turn;
@@ -36,16 +100,21 @@ final class Link {
   private int seq;
   private final StringBuilder marks=new StringBuilder();
   private boolean failed;
-  private final Runnable timeout=()->{if(!connected)close("Sense resposta. Obre Bluetooth a la Mica i torna-hi.");};
+  private final Runnable timeout=()->{if(!connected)lost(gatt,8,"Sense resposta. Obre Bluetooth a la Mica i torna-hi.");};
 
   Link(Main ui){this.ui=ui;}
   private void note(String s){ui.status(s);}
   void close(String reason){
+    WristService.stop(this);reconnectUntil=0;attempts=0;
+    reset(reason);
+  }
+  private void reset(String reason){
     generation++;
-    ui.resetPhone();
     main.removeCallbacksAndMessages(null);
     if(connected)ui.cancelSpeech();
     connected=writing=requesting=authenticating=false;
+    currentWrite=null;authenticated="";
+    Alerts.end(this);
     outgoing.clear();
     nextAudio=0;
     try{
@@ -53,6 +122,7 @@ final class Link {
       if(gatt!=null){gatt.disconnect();gatt.close();}
     }catch(SecurityException ignored){}
     gatt=null;input=null;scanner=null;turn=null;
+    ui.resetPhone();
     discard();
     note(reason);
   }
@@ -88,11 +158,16 @@ final class Link {
         ". Només vincula un dispositiu teu.","Vincula",pair);
     }
   };
-  private void current(BluetoothGatt g,Runnable task){main.post(()->{if(gatt==g)task.run();});}
+  private void current(BluetoothGatt g,Runnable task){
+    main.post(()->{
+      if(gatt!=g)return;
+      try{task.run();}catch(SecurityException e){close("Revisa el permís de dispositius propers.");}
+    });
+  }
   final BluetoothGattCallback callback=new BluetoothGattCallback(){
     @Override public void onConnectionStateChange(BluetoothGatt g,int status,int state){
       current(g,()->{
-        if(state==BluetoothProfile.STATE_DISCONNECTED||status!=0)close("Connexió tancada · "+status);
+        if(state==BluetoothProfile.STATE_DISCONNECTED||status!=0)lost(g,status,"Connexió tancada · "+status);
         else if(state==BluetoothProfile.STATE_CONNECTED && !g.requestMtu(247))close("No es pot negociar la mida de paquet.");
       });
     }
@@ -122,16 +197,28 @@ final class Link {
     @Override public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic c,int status){
       current(g,()->{
         writing=false;
+        byte[] sent=currentWrite;currentWrite=null;
         if(status!=BluetoothGatt.GATT_SUCCESS){
-          if(authenticating){close("Desbloqueja la Mica i revisa la vinculació.");return;}
+          if(authenticating){lost(g,8,"Desbloqueja la Mica i revisa la vinculació.");return;}
+          if(sent!=null && calendarFrame(sent)){calendarTimeout.run();drain();return;}
+          if(sent!=null && (sent[0]=='N'||sent[0]=='R')){
+            if(sent[0]=='N' && sent.length==2){close("S’han retirat els avisos i s’ha tancat l’enllaç.");return;}
+            drain();return;
+          }
+          if(rejected!=null)calendarTimeout.run();
           outgoing.clear();note("La Mica ha rebutjat la petició. Revisa els permisos i el bloqueig.");
           return;
         }
         if(authenticating){
-          authenticating=false;connected=true;main.removeCallbacks(timeout);
-          ui.prefs.edit().putString("paired",g.getDevice().getAddress()).apply();
+          authenticating=false;connected=true;main.removeCallbacks(timeout);reconnectUntil=0;attempts=0;
+          authenticated=g.getDevice().getAddress();
+          ui.prefs.edit().putString("paired",authenticated).apply();
           g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
           note("Mica connectada · Hora sincronitzada");
+          ui.connectedPhone();
+        }else if(sent!=null && sent==endCalendar){
+          Runnable success=done;flushCalendar(false);
+          if(success!=null)success.run();
         }
         drain();
       });
@@ -190,10 +277,13 @@ final class Link {
     boolean audio=data[0]=='P';
     long now=SystemClock.uptimeMillis();
     if(audio && now<nextAudio){main.removeCallbacks(next);main.postAtTime(next,nextAudio);return;}
-    boolean queued=gatt.writeCharacteristic(input,data,audio?BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE:
-      BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)==BluetoothStatusCodes.SUCCESS;
+    boolean queued;
+    try{
+      queued=gatt.writeCharacteristic(input,data,audio?BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE:
+        BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)==BluetoothStatusCodes.SUCCESS;
+    }catch(SecurityException e){close("Revisa el permís de dispositius propers.");return;}
     if(queued){
-      outgoing.remove();writing=true;
+      currentWrite=outgoing.remove();writing=true;
       if(audio)nextAudio=now+20;
     }else main.postDelayed(next,30);
   }
@@ -208,6 +298,7 @@ final class Link {
     String payload=raw[0]=='V'||raw[0]=='O'?"":new String(raw,1,raw.length-1,UTF_8);
     try {
       switch(raw[0]){
+        case 'C':if(payload.equals("?"))ui.schedule.unlocked();break;
         case 'H':
           Appearance value=Appearance.parse("H"+payload);
           if(value!=null)ui.profile(value);
@@ -249,6 +340,7 @@ final class Link {
           break;
         case 'W':ui.forecast(payload);break;
         case 'J':ui.decision(payload,true);break;
+        case 'K':ui.reading(payload);break;
         case 'R':Alerts.reject(payload);break;
         case 'I':
           outgoing.removeIf(d->d[0]=='P'||d[0]=='D'||d[0]=='A'||d[0]=='Q'||d[0]=='Z');

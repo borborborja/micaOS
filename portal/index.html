@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>micaOS · Panell local</title>
+<meta name="referrer" content="no-referrer">
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:24px 18px 100px;max-width:620px;background:#0d1010;color:#f6f7f3;font:16px/1.45 system-ui,sans-serif;color-scheme:dark}
 header,nav,.row,.note{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:26px}
@@ -14,14 +15,30 @@ nav button,.note button,.alt{padding:10px 14px;background:#2c3534;color:#e3ebe5;
 .note{padding:15px 0;border-top:1px solid #35403c}.note span{width:100%}.danger{color:#ffb6ac!important}output{display:block;font-weight:600;color:#92f1cb;margin-top:8px;overflow-wrap:anywhere}
 [hidden]{display:none!important}input:focus,button:focus-visible,select:focus{outline:2px solid #92f1cb;outline-offset:3px}input[type=range]{accent-color:#92f1cb}
 #pin{text-align:center;font-size:25px;letter-spacing:.25em}#status:not(:empty){position:fixed;bottom:12px;left:5%;right:5%;margin:auto;width:fit-content;max-width:90%;padding:12px 20px;background:#34443f;border-radius:24px}
+strong:before{width:26px;height:24px;border-radius:0;vertical-align:-2px;clip-path:polygon(0 50%,10% 50%,10% 38%,25% 38%,25% 26%,45% 26%,45% 16%,29% 16%,29% 2%,45% 2%,45% 12%,56% 12%,56% 0,74% 0,74% 14%,55% 14%,55% 26%,75% 26%,75% 38%,90% 38%,90% 50%,100% 50%,100% 86%,88% 86%,88% 100%,12% 100%,12% 86%,0 86%);background:linear-gradient(90deg,transparent 25%,#101811 25% 35%,transparent 35% 65%,#101811 65% 75%,transparent 75%) center 70%/100% 6px no-repeat,#92f1cb}
+#sessionBar,#levels,.transfer,.tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#levels{color:#92f1cb}#sessionBar{border-bottom:1px solid #35403c;padding:2px 0 16px}
+#levels small{font-variant-numeric:tabular-nums}#device{max-width:100%;margin:0;overflow-wrap:anywhere}
+#finish{padding:9px 14px}#finish,.danger{background:#3a292c;color:#ffbbb1}
+input,select{min-width:0;max-width:100%}input[type=range]{padding:6px 0}#wifi,#linked{overflow-wrap:anywhere}
+#status{z-index:3;pointer-events:none;box-shadow:0 10px 24px #0006;font-size:15px}#status.danger{background:#422931}
+#player{background:#131919;padding:12px;border-radius:20px;margin-top:8px}
+audio,progress{width:100%;accent-color:#92f1cb}audio{display:block;margin:10px 0}#marks button{padding:8px 13px}
+#marks{max-height:160px;overflow:auto;display:flex;gap:6px;flex-wrap:wrap}#save{width:100%}
+#progress{position:sticky;top:10px;z-index:2;background:#203934;padding:10px 14px;border-radius:17px}
+#nearby{margin-top:14px}.tools{margin:2px 0 10px}.note button:first-of-type{background:#96e8cc;color:#10271e}
+input:not([type=checkbox]),select{font-size:16px}nav button{flex:1}
+@media(max-width:385px){body{padding:18px 12px 96px}article{padding:16px}nav{gap:6px}nav button{padding:12px 9px}#device{font-size:25px}#profile .row>*{min-width:140px}}
 </style></head>
 <body>
 <header><strong>micaOS</strong><small id="build">Panell local</small></header>
 <form id="login"><h1>Hola, soc la Mica.</h1><p>Escriu el codi que veus a la pantalla del dispositiu. Mantén aquesta xarxa connectada encara que no tingui internet.</p>
 <article><label>PIN de sis xifres<input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autofocus autocomplete="one-time-code"></label><button>Entra</button></article></form>
-<main hidden id="panel"><h1 id="device"></h1>
+<main hidden id="panel">
+<div id="sessionBar"><div><h1 id="device"></h1><div id="levels"><span id="battery"></span><small id="expiry"></small></div></div>
+<button id="finish" class="alt">Tanca la xarxa</button></div>
 <nav><button data-tab="profile" class="active">Ajustos</button><button data-tab="notes">Notes</button><button data-tab="system">Sistema</button></nav>
-<form id="profile">
+<form id="profile" autocomplete="off">
 <article><h2>Personalització</h2>
 <div class="row"><label>Nom<input name="name" required maxlength="24"></label>
 <label>Idioma<select name="lang"><option>English</option><option>Castellano</option><option>Català</option><option>Italiano</option></select></label></div>
@@ -29,7 +46,8 @@ nav button,.note button,.alt{padding:10px 14px;background:#2c3534;color:#e3ebe5;
 <label>Color<select name="color"><option>Menta</option><option>Préssec</option><option>Cel</option><option>Corall</option><option>Lavanda</option></select></label></div>
 <label>Personatge<select name="pixel"><option>Halo</option><option>Píxel</option></select></label>
 <label>Accés ràpid amb dos clics a BOOT<select name="shortcut"><option>Assistent</option><option>Gravadora</option><option>Avui</option><option>Rellotges</option></select></label>
-<label>Volum<input type="range" min="0" max="100" name="volume"></label>
+<div class="row"><label>Brillantor · <span id="light"></span><input type="range" min="0" max="8" value="7" name="brightness"></label>
+<label>Volum · <span id="sound"></span><input type="range" min="0" max="100" name="volume"></label></div>
 <label><input name="dnd" type="checkbox">No molestis</label><label><input name="economy" type="checkbox">Estalvi de bateria</label>
 <label><input name="aod" type="checkbox">Pantalla sempre activa</label>
 <div class="row"><label>Atenua al cap de<select name="idle"><option>10 s</option><option>15 s</option><option>30 s</option><option>1 min</option><option>2 min</option></select></label>
@@ -40,8 +58,10 @@ nav button,.note button,.alt{padding:10px 14px;background:#2c3534;color:#e3ebe5;
 <div class="row"><label><input type="checkbox" name="daily">Alarma diària</label><label>Hora<input name="alarm" type="time" required></label></div>
 <small>En desar, el dispositiu agafa l’hora d’aquest navegador.</small></article>
 <article><h2>Xarxa de casa</h2><p id="wifi"></p><label><input id="change" type="checkbox">Canvia la xarxa Wi-Fi de 2,4 GHz</label>
-<div hidden id="network"><label>Xarxa<input name="ssid" autocomplete="off"></label>
-<label>Contrasenya<input name="password" type="password" autocomplete="new-password"></label>
+<div hidden id="network"><div class="tools"><button id="scan" type="button" class="alt">Cerca xarxes</button><small id="result" role="status"></small></div>
+<label id="nearby" hidden>Xarxes que veu la Mica<select id="networks"><option value="">Escriu-ne el nom</option></select></label>
+<label>Nom de la xarxa<input name="ssid" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+<label>Contrasenya<input name="password" maxlength="64" type="password" autocomplete="new-password"></label>
 <small>Deixa tots dos camps buits per oblidar la xarxa.</small></div>
 <p>Quan surtis del panell, micaOS es connectarà per sincronitzar l’hora i, si ho actives, el temps.</p>
 <label><input name="weather" type="checkbox">Envia les coordenades a Open-Meteo</label>
@@ -52,57 +72,201 @@ nav button,.note button,.alt{padding:10px 14px;background:#2c3534;color:#e3ebe5;
 <article><h2>Assistent de veu</h2><p id="linked"></p>
 <label>Importa el fitxer del pont de micaOS<input id="bridge" type="file" accept=".json,application/json"></label>
 <label><input id="forget" type="checkbox">Desvincula el pont</label>
-<small>El fitxer conté la clau privada d’accés del dispositiu. Guarda’l en un lloc segur.</small></article>
-<button>Desa els ajustos</button></form>
+<small>Selecciona mica-private.json. Conté la credencial del rellotge. Guarda el fitxer en un lloc segur.</small></article>
+<button id="save">Desa els ajustos</button></form>
 <section id="notes" hidden><article><h2>Notes de veu</h2><p id="space"></p>
-<div id="list"></div></article><p>Ogg és el format més ràpid per a notes llargues. Les marques indiquen mil·lisegons des de l’inici. Per transcriure localment, importa el fitxer al company de micaOS.</p></section>
+<div id="progress" hidden><div class="transfer"><span id="bytes"></span><button id="cancel" class="alt">Cancel·la</button></div><progress id="meter"></progress></div>
+<div id="player" hidden><div class="tools"><b id="track"></b><button id="stop" class="alt">Tanca l’àudio</button></div>
+<audio id="audio" controls preload="metadata"></audio><div id="marks"></div></div>
+<div id="list"></div></article><p>Ogg és el format més ràpid per a notes llargues. Les marques indiquen mil·lisegons des de l’inici. Per transcriure en local, importa el fitxer a Mica Pocket o al pont.</p></section>
 <section id="system" hidden><article><h2>Actualització per Wi-Fi</h2>
 <p>Connecta el cable d’alimentació i tria el fitxer .mica. El rellotge en verificarà la signatura i la versió. Compara l’inici de l’empremta SHA-256 a la pantalla abans de confirmar.</p>
 <label>Firmware<input id="package" type="file" accept=".mica"></label>
 <button id="update">Transfereix</button><output id="digest"></output>
-</article><p>En acabar, tanca el panell al dispositiu. La xarxa temporal es desactivarà.</p></section>
+</article><p>En acabar, prem «Tanca la xarxa» o tanca el panell al dispositiu. La connexió caduca al cap de cinc minuts sense activitat.</p></section>
 </main><output id="status" role="status"></output>
 <script>
 'use strict';
 const $=id=>document.getElementById(id), form=$('profile'), field=k=>form.elements.namedItem(k);
-let pin='', info;
-function show(s,bad=false){$('status').textContent=s;$('status').className=bad?'danger':''}
+let pin='', info, active, preview='', current=0, generation=0, deadline=0, lastProbe=0, checking=false, flashMessage, stalled;
+const audio=$('audio'), enc=new TextEncoder(),urls=new Set();
+function show(s,bad=false){
+  clearTimeout(flashMessage);$('status').textContent=s;$('status').className=bad?'danger':'';
+  if(s)flashMessage=setTimeout(()=>{$('status').textContent=''},bad?11500:7000);
+}
+function stop(){
+  if(preview){audio.pause();audio.removeAttribute('src');audio.load();URL.revokeObjectURL(preview)}
+  current=0;preview='';$('player').hidden=true;$('track').textContent='';$('marks').replaceChildren()
+}
+function panelTab(name){
+  for(const b of document.querySelectorAll('nav button')){
+    const chosen=b.dataset.tab===name;
+    b.classList.toggle('active',chosen);b.setAttribute('aria-pressed',chosen);$(b.dataset.tab).hidden=!chosen;
+  }
+  if(name!=='notes')audio.pause();
+  show('')
+}
+function resetScanner(){
+  $('nearby').hidden=true;$('result').textContent='';
+  $('networks').replaceChildren(new Option('Escriu-ne el nom',''))
+}
+function clearPanel(message){
+  ++generation;clearTimeout(stalled);active?.abort();active=null;checking=false;pin='';info=null;deadline=0;
+  stop();for(const url of urls)URL.revokeObjectURL(url);urls.clear();
+  $('panel').hidden=true;$('login').hidden=false;form.reset();$('login').reset();$('package').value='';
+  $('list').replaceChildren();resetScanner();
+  for(const id of ['device','digest','battery','expiry','space','wifi','linked','bytes','sound','light'])$(id).textContent='';
+  $('build').textContent='Panell local';$('progress').hidden=true;panelTab('profile');
+  $('finish').disabled=false;show(message||'');window.scrollTo(0,0)
+}
+function watchdog(ms=20000){
+  const mine=generation;
+  clearTimeout(stalled);
+  stalled=setTimeout(()=>{
+    if(active && mine===generation)clearPanel('Sense resposta de la Mica. Revisa la xarxa i torna a obrir el panell.');
+  },ms)
+}
 async function run(button,task){
-  if(button.disabled)return;button.disabled=true;show('');
-  try{await task()}catch(e){show(e.message||'S’ha perdut la connexió',true)}finally{button.disabled=false}
+  if(!button || button.disabled || active)return;
+  const mine=++generation;
+  button.disabled=true;active=new AbortController();watchdog();$('finish').disabled=true;show('');
+  try{await task()}catch(e){
+    if(mine===generation)show(e.name==='AbortError'?'Transferència cancel·lada.':e.message||'S’ha perdut la connexió',true)
+  }finally{
+    button.disabled=false;
+    if(mine===generation){clearTimeout(stalled);active=null;$('progress').hidden=true;$('finish').disabled=false}
+  }
 }
+function stamp(){lastProbe=Date.now();deadline=lastProbe+300000}
+async function request(path,headers,body,signal){
+  return await fetch(path,{method:body===undefined?'GET':'POST',headers,body,signal,redirect:'error',cache:'no-store',credentials:'omit'});
+}
+async function sameSession(){
+  const mine=generation, tag=info?.session, cancel=new AbortController();
+  if(!tag)return false;
+  const timeout=setTimeout(()=>cancel.abort(),4500);
+  try{
+    const reply=await request('/session',{},undefined,cancel.signal);
+    if(reply.ok && (await reply.text())===tag && mine===generation){lastProbe=Date.now();return true}
+  }catch(e){}finally{clearTimeout(timeout)}
+  if(mine===generation)clearPanel('Connexió tancada. Torna a obrir el panell a la Mica.');
+  return false
+}
+async function tick(){
+  if(!info || checking)return;
+  const left=Math.ceil((deadline-Date.now())/1000);
+  if(left<=0){clearPanel('La sessió ha caducat. Obre el panell a la Mica per tornar-hi.');return}
+  $('expiry').textContent='Caduca en '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+  if(!active && !document.hidden && Date.now()-lastProbe>=15000){
+    checking=true;try{await sameSession()}finally{checking=false}
+  }
+}
+setInterval(tick,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastProbe=0;tick()}});
+window.addEventListener('pagehide',()=>clearPanel(''));
 async function api(path,body){
-  const res=await fetch(path,{method:body===undefined?'GET':'POST',headers:{'X-Mica-PIN':pin},body});
-  if(!res.ok)throw Error((await res.text())||'Error del dispositiu');
-  return res
+  const mine=generation;
+  if(info && !(await sameSession()))throw Error('La sessió ha caducat.');
+  if(mine!==generation || !active || active.signal.aborted)throw new DOMException('Cancel·lat','AbortError');
+  watchdog(path==='/update'?180000:20000);
+  const res=await request(path,{'X-Mica-PIN':pin},body,active.signal);
+  if(mine!==generation)throw Error('Sessió tancada');
+  if(!res.ok){
+    if(res.status===403 && info)clearPanel('Cal tornar a entrar amb el PIN de la Mica.');
+    throw Error((await res.text())||'Error del dispositiu')
+  }
+  stamp();watchdog();return res
 }
+$('finish').onclick=e=>run(e.target,async()=>{
+  if(!confirm('Vols desconnectar la xarxa temporal? Els ajustos que no hagis desat es perdran.'))return;
+  try{await api('/close','')}
+  catch(e){clearPanel('Comprova si la xarxa s’ha tancat a la Mica.');return}
+  clearPanel('Xarxa tancada. Ja pots tornar a connectar el telèfon a la teva Wi-Fi.')
+});
+$('cancel').onclick=()=>active?.abort();
+$('stop').onclick=stop;
 const duration=s=>Math.floor(s/60)+' min '+String(Math.floor(s)%60).padStart(2,'0')+' s';
+function download(blob,name){
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  urls.add(url);a.href=url;a.download=name;a.click();
+  setTimeout(()=>{if(urls.delete(url))URL.revokeObjectURL(url)},60000);
+}
+async function transfer(path){
+  const mine=generation;
+  $('progress').hidden=false;$('bytes').textContent='Preparant l’àudio…';$('meter').removeAttribute('value');
+  const res=await api(path),size=Number(res.headers.get('X-Mica-Bytes'));
+  const check=blob=>{
+    if(mine!==generation || (size && blob.size!==size))throw Error('Fitxer incomplet. Torna-ho a provar.');
+    stamp();return blob;
+  };
+  if(!res.body?.getReader)return check(await res.blob());
+  const parts=[],reader=res.body.getReader();
+  let total=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      if(mine!==generation || active.signal.aborted)throw new DOMException('Cancel·lat','AbortError');
+      stamp();watchdog();total+=value.byteLength;parts.push(value);
+      $('bytes').textContent=(total/1048576).toFixed(2)+' MiB'+(size?' · '+Math.floor(100*total/size)+' %':'');
+      if(size){$('meter').max=size;$('meter').value=total}
+    }
+    return check(new Blob(parts,{type:res.headers.get('Content-Type')||'application/octet-stream'}))
+  }catch(e){try{await reader.cancel()}catch(_){}throw e}
+}
+async function listen(c){
+  stop();
+  const base='/note/'+c.id,ogg=c.kind!==4 && !!audio.canPlayType('audio/ogg; codecs="opus"');
+  if(!ogg && c.kind!==4 && c.seconds>600)throw Error('El navegador necessita WAV per reproduir aquesta nota llarga. Descarrega-la en Ogg i obre-la a Mica Pocket.');
+  const blob=await transfer(base+(ogg?'.ogg':'.wav'));
+  const marks=c.kind===4?'':await (await api(base+'.txt')).text();
+  if(!active || active.signal.aborted)return;
+  current=c.id;preview=URL.createObjectURL(blob);audio.src=preview;
+  $('track').textContent='R'+c.id+' · '+duration(c.seconds);
+  $('player').hidden=false;
+  for(const s of marks.trim().split('\n').slice(0,1000)){
+    if(!/^\d{1,9}$/.test(s) || Number(s)/1000>c.seconds)continue;
+    const target=Number(s)/1000,mark=document.createElement('button');
+    mark.className='alt';mark.textContent=Math.floor(target/60)+':'+String(Math.floor(target%60)).padStart(2,'0')+'.'+Math.floor(target*10)%10;
+    mark.onclick=()=>{audio.currentTime=target;audio.play().catch(()=>show('Prem el botó de reproducció.'))};
+    $('marks').append(mark);
+  }
+  $('player').scrollIntoView({block:'nearest'});
+  try{await audio.play()}catch(e){if(preview)show('Prem el botó de reproducció o descarrega l’àudio.')}
+}
 function notes(){
-  $('space').textContent=info.clips.length+' notes · '+duration(info.free)+' lliures';
+  $('space').textContent=info.clips.length+' '+(info.clips.length===1?'nota':'notes')+' · '+duration(info.free)+' lliures';
   $('list').replaceChildren();
   for(const c of info.clips){
     const row=document.createElement('div'), label=document.createElement('span');row.className='note';row.append(label);
     label.textContent=['Veu','Reunió','Idea','Somni','Estèreo'][c.kind]+' · R'+c.id+' · '+duration(c.seconds)+(c.utc?' · '+new Date(c.utc*1000).toLocaleString('ca'):'');
-    for(const ext of (c.kind===4?['wav','delete']:['ogg','wav','txt','delete'])){
-      const b=document.createElement('button');b.textContent=ext==='delete'?'Suprimeix':ext==='txt'?'Marques':ext.toUpperCase();
+    for(const ext of (c.kind===4?['play','wav','delete']:['play','ogg','wav','txt','delete'])){
+      const b=document.createElement('button');b.textContent=({play:'Escolta',delete:'Suprimeix',txt:'Marques'})[ext]||ext.toUpperCase();
       if(ext==='delete')b.className='danger';
       b.onclick=()=>run(b,async()=>{
         const path='/note/'+c.id;
         if(ext==='delete'){
           if(!confirm('Vols suprimir definitivament la nota R'+c.id+'?'))return;
+          if(current===c.id)stop();
           await api(path+'/delete','');info=await (await api('/state')).json();notes();return;
         }
-        show('Transferint la nota…');
-        const res=await api(path+'.'+ext), url=URL.createObjectURL(await res.blob());
-        const a=document.createElement('a');a.href=url;a.download='R'+c.id+'.'+ext;a.click();
-        setTimeout(()=>URL.revokeObjectURL(url),60000);show('Transferència completada.')
+        if(ext==='play'){await listen(c);return}
+        if(ext==='wav' && c.seconds>600 && !confirm('L’arxiu WAV pot ocupar més de '+Math.floor(c.seconds*48000/1048576)+' MiB. Vols continuar?'))return;
+        const blob=await transfer(path+'.'+ext);
+        download(blob,'R'+c.id+'.'+ext);show('Transferència completada.')
       });row.append(b);
     }
     $('list').append(row)
   }
 }
+function levels(){
+  $('light').textContent=(Number(field('brightness').value)+1)+'/9';
+  $('sound').textContent=field('volume').value+' %'
+}
+for(const k of ['brightness','volume'])field(k).oninput=levels;
 function load(){
   $('device').textContent=info.name;$('build').textContent='v'+info.version;
+  $('battery').textContent=info.battery>=0?'Bateria '+info.battery+' %':'';
   $('wifi').textContent=info.ssid?'Xarxa desada · '+info.ssid:'Sense xarxa desada';
   $('linked').textContent=info.paired?'Pont configurat':'Sense pont configurat';
   $('change').checked=!info.ssid;$('network').hidden=!!info.ssid;
@@ -113,14 +277,39 @@ function load(){
     else if(k==='alarm')f.value=String(Math.floor(info[k]/60)).padStart(2,'0')+':'+String(info[k]%60).padStart(2,'0');
     else f.value=(k==='lat'||k==='lon')?info[k]/10000:info[k]
   }
+  $('expiry').textContent='Caduca en 5:00';resetScanner();levels();
   notes();$('login').hidden=true;$('panel').hidden=false
 }
-$('change').onchange=()=>{$('network').hidden=!$('change').checked};
-$('login').onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{pin=$('pin').value;info=await(await api('/state')).json();$('pin').value='';load()})};
-for(const tab of document.querySelectorAll('nav button'))tab.onclick=()=>{
-  for(const b of document.querySelectorAll('nav button')){b.classList.toggle('active',b===tab);$(b.dataset.tab).hidden=b!==tab}show('')
+$('change').onchange=()=>{
+  $('network').hidden=!$('change').checked;resetScanner();field('password').value='';field('ssid').value=info.ssid
 };
-form.onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{
+$('scan').onclick=e=>run(e.target,async()=>{
+  resetScanner();$('result').textContent='Cercant xarxes de 2,4 GHz…';
+  let found;
+  try{found=await (await api('/networks','')).json()}finally{$('result').textContent=''}
+  for(const item of found){
+    const signal=item.signal>=-58?'molt bon senyal':item.signal>=-72?'bon senyal':'senyal feble';
+    const option=new Option(item.ssid+' · '+signal+(item.password?'':' · oberta'),item.ssid);
+    option.dataset.locked=Number(item.password);$('networks').append(option);
+  }
+  $('nearby').hidden=!found.length;
+  $('result').textContent=!found.length?'Cap xarxa visible. Escriu-ne el nom.':found.length===1?'1 xarxa':found.length+' xarxes'
+});
+$('networks').onchange=()=>{
+  field('ssid').value=$('networks').value;field('password').value='';
+  if(!$('networks').value)field('ssid').focus();else if(!field('password').disabled)field('password').focus()
+};
+field('ssid').oninput=()=>{$('networks').selectedIndex=0;field('password').value=''};
+$('login').onsubmit=e=>{e.preventDefault();run(e.submitter||$('login').querySelector('button'),async()=>{
+  const mine=generation;
+  pin=$('pin').value;$('pin').value='';
+  try{
+    const profile=await(await api('/state')).json();
+    if(mine===generation){info=profile;load()}
+  }finally{if(!info)pin=''}
+})};
+for(const tab of document.querySelectorAll('nav button'))tab.onclick=()=>{if(!active)panelTab(tab.dataset.tab)};
+form.onsubmit=e=>{e.preventDefault();run($('save'),async()=>{
   const data={utc:Math.floor(Date.now()/1000)};
   for(const f of form.elements){
     const k=f.name;if(!k||((k==='ssid'||k==='password')&&!$('change').checked))continue;
@@ -132,16 +321,44 @@ form.onsubmit=e=>{e.preventDefault();run(e.submitter,async()=>{
     else data[k]=f.value
   }
   data.name=data.name.trim();
-  if(!/^[ -~ÀÁÈÉÌÍÏÒÓÙÚÜÇÑàáèéìíïòóùúüçñ’¡¿–—−°«»…·]+$/u.test(data.name)||new TextEncoder().encode(data.name).length>24)
+  if(!/^[ -~ÀÁÈÉÌÍÏÒÓÙÚÜÇÑàáèéìíïòóùúüçñ’¡¿–—−°«»…·]+$/u.test(data.name)||enc.encode(data.name).length>24)
     throw Error('Fes servir un nom curt amb lletres, números o signes del teclat.');
-  if($('forget').checked)data.bridge=null;
-  else if($('bridge').files.length)data.bridge=JSON.parse(await $('bridge').files[0].text());
+  if(enc.encode(data.city).length>32)throw Error('Escurça el nom del lloc.');
+  if(data.weather && (!field('lat').value || !field('lon').value))throw Error('Falten les coordenades per consultar la previsió.');
+  if('ssid' in data){
+    if(enc.encode(data.ssid).length>32 || (!data.ssid && data.password))throw Error('Revisa el nom de la xarxa Wi-Fi.');
+    if(data.ssid && !field('password').disabled){
+      const size=enc.encode(data.password).length;
+      if(!size && $('networks').selectedOptions[0]?.dataset.locked==='1')throw Error('Escriu la contrasenya de la xarxa.');
+      if(size && (size<8 || (size>63 && !/^[0-9a-f]{64}$/i.test(data.password))))throw Error('La contrasenya ha de tenir entre 8 i 63 bytes o 64 dígits hexadecimals.');
+      if(!size && !confirm('Vols connectar la Mica a una xarxa oberta sense contrasenya?'))return;
+    }
+    if(!data.ssid && info.ssid && !confirm('Vols oblidar la xarxa Wi-Fi desada?'))return;
+  }
+  if($('forget').checked){
+    if(info.paired && !confirm('Vols desvincular el pont de la Mica?'))return;
+    data.bridge=null
+  }else if($('bridge').files.length){
+    const file=$('bridge').files[0];
+    if(file.size>4096)throw Error('Revisa el fitxer mica-private.json.');
+    try{data.bridge=JSON.parse(await file.text())}catch(e){throw Error('El fitxer de configuració és incorrecte.')}
+    if(!data.bridge?.ca || !data.bridge?.token || !data.bridge?.host || !Number.isInteger(data.bridge.port))
+      throw Error('Tria mica-private.json per al rellotge. La invitació de Pocket és per al telèfon.');
+  }
   await api('/settings',JSON.stringify(data));field('password').value='';$('forget').checked=false;$('bridge').value='';
-  info=await(await api('/state')).json();load();show('Ajustos desats. Ja pots tancar el panell a la Mica.')
+  info=await(await api('/state')).json();load();show('Ajustos desats. Ja pots tancar la xarxa.')
 })};
 $('update').onclick=e=>run(e.target,async()=>{
   const file=$('package').files[0];if(!file||!file.name.endsWith('.mica'))throw Error('Selecciona el paquet .mica');
-  show('Transferint el firmware…');const digest=await(await api('/update',file)).text();show('');
+  if(file.size<=132 || file.size>0x480000+132)throw Error('Mida de firmware incorrecta.');
+  const header=new Uint8Array(await file.slice(0,132).arrayBuffer());
+  const view=new DataView(header.buffer),title=new TextDecoder('ascii');
+  if(title.decode(header.slice(0,12))!=='MICA-S3-175C' || view.getUint32(12,true)!==file.size-132 ||
+     title.decode(header.slice(48,52))!=='SIG2')throw Error('Selecciona una actualització signada per a la 1.75C.');
+  const expected=Array.from(header.slice(16,24),x=>x.toString(16).padStart(2,'0')).join('');
+  show('Transferint el firmware…');$('digest').textContent='';
+  const digest=await(await api('/update',file)).text();show('');
+  if(digest!==expected)throw Error('Les empremtes no coincideixen. Cancel·la al rellotge.');
   $('digest').textContent='Compara '+digest+' amb la petjada publicada i confirma al dispositiu.'
 });
 </script></body></html>

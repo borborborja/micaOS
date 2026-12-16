@@ -13,8 +13,10 @@ if [[ -n "${MICA_MAC_SIGN_ID:-}" ]]; then sign+=(--codesign-identity "$MICA_MAC_
   --add-data "$PWD/tools/openclaw/panel.html:." --hidden-import=serial --collect-data certifi \
   --name Mica-Pont-arm64 tools/openclaw/panel.py
 xcrun swiftc -parse-as-library -O -target arm64-apple-macos14.0 tools/openclaw/AppleModel.swift -o "$out/native/mica-apple"
+xcrun swiftc -parse-as-library -O -target arm64-apple-macos14.0 companion/apple/{Sound,Wire}.swift tools/openclaw/Unpack.swift -o "$out/native/mica-unpack"
+codesign --force --options runtime --sign "${MICA_MAC_SIGN_ID:--}" "$out/native/mica-unpack"
 codesign --force --options runtime --sign "${MICA_MAC_SIGN_ID:--}" "$out/native/mica-apple"
-for binary in "$out/native/Mica-Pont-arm64" "$out/native/mica-apple"; do
+for binary in "$out/native/Mica-Pont-arm64" "$out/native/mica-apple" "$out/native/mica-unpack"; do
   codesign --verify --strict "$binary"
 done
 "$out/native/Mica-Pont-arm64" --help >/dev/null

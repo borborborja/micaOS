@@ -42,11 +42,52 @@ class Intents(unittest.IsolatedAsyncioTestCase):
             self.book.apply("S","a"*6123,"ca")
         self.assertEqual(self.book.apply("s","","ca"),intents.phrase("n","ca"))
 
+    async def test_only_one_valid_watch_response(self):
+        reader,writer=asyncio.StreamReader(),Writer()
+        phrases=iter(("Quina bateria em queda?","Hola, Mica"))
+        spoken=[];asked=[]
+        async def transcribe(data,lang,live):return next(phrases)
+        async def ask(text,lang,history):
+            asked.append((text,list(history)))
+            return "Hola."
+        async def speak(text,lang):
+            spoken.append(text)
+            return b""
+        pipe=SimpleNamespace(book=self.book,transcribe=transcribe,ask=ask,speak=speak,threshold=340,silence=750)
+        job=asyncio.create_task(bridge.converse(pipe,reader,writer,"ca",extended=True))
+        try:
+            await writer.read(b"R")
+            push(reader,b"P")
+            for i,answer in enumerate((b"Bateria al 71 per cent.",b"Hola.")):
+                for _ in range(10):push(reader,b"M",b"\x11\x12"*960)
+                push(reader,b"F")
+                self.assertEqual(await writer.read(b"W"),b"S")
+                await writer.read(b"U")
+                self.assertEqual(await writer.read(b"W"),b"")
+                if i==0:
+                    query=await writer.read(b"W")
+                    self.assertRegex(query,rb"^\?[a-f0-9]{8}p$")
+                    token=query[1:9]
+                    for bad in (b"00000000stale",token+b"\n",token+b"bad\nreply",token+b"\xff",token+b"x"*152):
+                        push(reader,b"K",bad)
+                    push(reader,b"K",token+answer)
+                    push(reader,b"K",token+b"duplicate")
+                self.assertEqual(await writer.read(b"Z"),b"="+answer)
+                self.assertEqual(await writer.read(b"A"),answer)
+                await writer.read(b"D")
+            self.assertEqual(asked,[("Hola, Mica",[])])
+            self.assertEqual(spoken,["Bateria al 71 per cent.","Hola."])
+        finally:
+            push(reader,b"C")
+            await asyncio.wait_for(job,3)
+
     async def test_real_frames_keep_lists_private(self):
         reader,writer=asyncio.StreamReader(),Writer()
+        self.book.notes.save(dict(id="",rev=0,title="Fira",tags="",body="Ens han donat 350 euros.",enabled=True))
         phrases=iter(("Afegeix llet a la llista de la compra","Recorda que em dic Pau",
                       "Què hi ha a la llista de la compra?","Temporitzador de tres minuts","Recorda’m en tres minuts obrir la porta",
-                      "Recorda’m en cinc minuts sortir","Digue'm una paraula."))
+                      "Recorda’m en cinc minuts sortir","Desperta’m a les set", "Desperta’m cada dia a les 6:45",
+                      "Desactiva l’alarma diària","Busca a les notes els euros","Digue'm una paraula."))
         asked=[]
         async def transcribe(data,lang,live):return next(phrases)
         async def ask(text,lang,history):
@@ -59,7 +100,8 @@ class Intents(unittest.IsolatedAsyncioTestCase):
         push(reader,b"P")
         for code,answer in [("S",intents.phrase("S","ca")),("M","Cancel·lat."),("","llet"),
                             ("T","Temporitzador en marxa."),("B",intents.phrase("B","ca")),
-                            ("B",intents.phrase("f","ca")),("","Afegeix secrets a la llista de la compra")]:
+                            ("B",intents.phrase("f","ca")),("K",intents.phrase("K","ca")),
+                            ("A",intents.phrase("A","ca")),("C",intents.phrase("C","ca")),("","Fira. Ens han donat 350 euros."),("","Afegeix secrets a la llista de la compra")]:
             for _ in range(10):push(reader,b"M",b"\x11\x12"*960)
             push(reader,b"F")
             await writer.read(b"W")
@@ -67,6 +109,8 @@ class Intents(unittest.IsolatedAsyncioTestCase):
             if code:
                 message=await writer.read(b"J")
                 self.assertEqual(message[8:9],code.encode())
+                if code in "KAC":
+                    self.assertEqual(message[9:],{"K":b"07:00","A":b"06:45","C":b"-"}[code])
                 push(reader,b"J",b"00000000+")
                 push(reader,b"J",message[:8]+(b"-" if code=="M" else b"!" if message[8:10]==b"B5" else b"+"))
                 push(reader,b"J",message[:8]+b"+")

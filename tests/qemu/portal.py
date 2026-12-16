@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Exercise the actual HTTPd, lwIP, LittleFS and OTA API entirely inside Xtensa."""
+from pathlib import Path
+import tempfile
+import subprocess
+import hashlib
+import sys
+from smoke import APP, BUILD, Machine, QEMU, ROOT, image, symbols
+
+sys.path.insert(0,str(ROOT / "tools"))
+import package_installer
+import sign_ota
+
+
+def run():
+    version=package_installer.firmware_version()
+    chosen=BUILD / f"micaOS-{version}.mica"
+    release=(BUILD / "firmware" / f"{APP}.bin").read_bytes()
+    blob=chosen.read_bytes() if chosen.exists() else b""
+    if blob[sign_ota.HEADER:]!=release:
+        blob=sign_ota.package(release,version)
+    sign_ota.verify(blob,BUILD / "mica/ota-public.pem",sign_ota.revision(version))
+    fingerprint=hashlib.sha256(release).hexdigest()[:16]
+    sim=QEMU / "test-firmware"
+    with tempfile.TemporaryDirectory() as work:
+        path=Path(work)/"flash.bin"
+        image(path,sim)
+        with path.open("r+b") as output:
+            # Populate the optional music slot only on the disposable VM.
+            assert len(blob)<0x700000
+            output.seek(0x910000)
+            output.write(blob)
+        with Machine(path,sim) as vm:
+            try:
+                vm.wait(lambda: "MICA WEB first session checked" in vm.trace(),seconds=300)
+                vm.request("stop")
+                frames=Path(work)/"screens.raw"
+                address=vm.read("testQRFrames")
+                assert 0x3c000000<address<0x3e000000
+                vm.request("pmemsave",val=address,size=2*466*466*2,filename=str(frames))
+                subprocess.run(["node",ROOT / "installer/qr-check.mjs",frames,QEMU],check=True)
+                for check in ("PIN lockout", "profile OK", "Opus transfer", "signature rejected",
+                              f"review {fingerprint}", "cancellation kept app0"):
+                    assert check in vm.trace(),check
+                with path.open("rb") as f:
+                    f.seek(0x490000)
+                    assert f.read(len(release))==release
+                print(f"OTA slot byte comparison OK: {len(release)} bytes",flush=True)
+                release_symbols=symbols(BUILD / "firmware")
+                vm.request("cont")
+                vm.wait(lambda: f"approving {fingerprint} from app0" in vm.trace(),seconds=160)
+                vm.wait(lambda: vm.trace().count("SPI_FLASH_BOOT")>=2,seconds=50)
+                vm.sym=release_symbols
+                vm.wait(lambda: vm.read("rtc_stage")>=2 and vm.read("Mica::otaPending")&255==1,seconds=45)
+                vm.request("stop")
+                print("Verified reboot into the unmodified OTA image. Interrupting power before approval.",flush=True)
+            finally:
+                print("\n".join(line for line in vm.trace().splitlines() if "MICA " in line)[-2400:],flush=True)
+        with Machine(path,sim) as vm:
+            vm.wait(lambda: "automatic rollback to app0 kept two notes and settings" in vm.trace())
+            print("MICA WEB automatic rollback, recordings and settings after interrupted upgrade OK",flush=True)
+
+
+if __name__=="__main__":
+    if not __debug__:
+        raise SystemExit("Run without -O so assertions are enabled")
+    run()

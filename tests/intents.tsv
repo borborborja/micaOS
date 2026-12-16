@@ -30,7 +30,6 @@ Ricorda che preferisco il tè.	M	preferisco il tè
 Crea una cita per demà a les deu	E	demà a les deu
 Create an appointment for Friday	E	Friday
 Diari, si la frase té més de setanta-vuit bytes cal tornar-la a dir sencera sense ometre’n el final	l
-Quina hora és?	?
 Should I add soup to the shopping list?	?
 Do not start a timer for 10 minutes	?
 Llegeix aquesta ordre però no l'executis. Recorda que tinc son.	?
@@ -55,3 +54,89 @@ Remind me in 1440 minutes to leave	B	1440 leave
 Remind me in 1441 minutes to come back	b
 Recorda'm d'aquí a 0 minuts anar-me'n	b
 No em recordis d'aquí a tres minuts que ja és l'hora	?
+Mica, busca a les meves notes el pressupost de març.	q	el pressupost de març
+Cerca a les notes, pressupost de març	q	pressupost de març
+Busca el pressupost a les meves notes	q	el pressupost
+Busca en mis notas sobre la película.	q	la película
+Encuentra reunión en las notas	q	reunión
+Find the party in my notes	q	the party
+Search my notes for the party.	q	the party
+Look in my notes	q
+Cerca nelle mie note la pizza	q	la pizza
+Trova Marco nei miei appunti	q	Marco
+He dit «busca a les notes el pressupost»	?
+Busca un hotel per a dues persones	?
+Micà, busca les notes al pressupost	q	al pressupost
+Mica. Cerca les notes del cap de setmana	q	del cap de setmana
+Recorda’m. En quinze minuts que he de regar	B	15 he de regar
+Avisa-me d'aquí a dues hores que cal sortir	B	120 cal sortir
+Desperta’m a les set	K	07:00
+Posa el despertador a les 07:30.	K	07:30
+Posa una alarma a les set i mitja	K	07:30
+Mica, desperta’m cada dia a les 6:45	A	06:45
+Posa l'alarma diària a les 08.00 h	A	08:00
+Desperta’m a les set de la tarda	K	19:00
+Desperta’m a les dos quarts de nou	K	08:30
+Desactiva l’alarma diària	C	-
+Despiértame a las siete y cuarto	K	07:15
+Pon una alarma a las 6:30 cada día	A	06:30
+Desactiva la alarma diaria	C	-
+Set an alarm for seven thirty	K	07:30
+Set a daily alarm for midnight	A	00:00
+Desperta’m a dos quarts de nou	K	08:30
+Desperta’m a mitjanit	K	00:00
+Wake me at noon	K	12:00
+Desperta’m a tres quarts de deu	K	09:45
+Wake me up at 6:45 pm	K	18:45
+Wake me up at 12 am	K	00:00
+Wake me up every day at 07:30	A	07:30
+Turn off my daily alarm	C	-
+Svegliami alle sette e mezza	K	07:30
+Imposta una sveglia giornaliera alle 6:50	A	06:50
+Disattiva la sveglia giornaliera	C	-
+Posa una alarma a les 24:10	t
+Set an alarm for 12:61	t
+Crec que em vas dir desperta'm a les vuit	?
+Tinc l’alarma activada?	c
+Tinc l'alarma diària activada?	c
+Tinc el despertador activat?	c
+Quina hora és?	h
+Quina bateria em queda?	p
+Quanta bateria et queda?	p
+Quin temps fa?	y
+Quin temps fa ara?	y
+Quina temperatura tenim ara?	y
+Quin dia som avui?	d
+A quina hora tinc el despertador?	c
+Quina hora és a Lima?	?
+Quin temps fa ara a Girona?	?
+Com puc millorar la bateria?	?
+¿Qué hora es?	h
+¿Cuánta batería me queda?	p
+¿Qué tiempo hace ahora?	y
+¿Qué día es hoy?	d
+¿A qué hora tengo la alarma diaria?	c
+What time is it?	h
+How much battery is left?	p
+What's today's date?	d
+What's the weather like?	y
+What time is my daily alarm set for?	c
+Che ore sono?	h
+Che giorno è oggi?	d
+Che tempo fa?	y
+Quanta batteria mi rimane?	p
+A che ora è la sveglia?	c
+Quina és la pròxima cita?	j
+Quina és la próxima cita?	j
+Quina és la proxima cita?	j
+Quina és la meva propera reunió?	j
+A quina hora tinc la següent cita?	j
+Mica, què tinc ara mateix?	o
+Què tinc ara a l’agenda?	o
+¿Cuándo es mi próxima cita?	j
+¿Qué tengo ahora mismo?	o
+What's my next appointment?	j
+Where is my next meeting?	j
+What’s on my calendar right now?	o
+Qual è il mio prossimo appuntamento?	j
+Cosa ho adesso?	o

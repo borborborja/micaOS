@@ -4,6 +4,11 @@ import Foundation
 
 struct AlertChoices:Codable,Equatable {
     var enabled=false
+    var authorized:UUID?
+    func allows(_ peer:UUID?)->Bool { enabled && peer != nil && authorized==peer }
+    mutating func allow(_ peer:UUID?) {
+        authorized=peer;enabled=peer != nil
+    }
     var preview=false
     var calls=false
     var apps:Set<String>=[]
@@ -13,8 +18,8 @@ struct AlertChoices:Codable,Equatable {
             (65...90).contains($0) || (97...122).contains($0) || (48...57).contains($0) || $0==45 || $0==46
         }
     }
-    var commands:[String] {
-        guard enabled else {return ["Y-"]}
+    func commands(for peer:UUID?)->[String] {
+        guard allows(peer) else {return ["Y-"]}
         var values=["Y0"]
         values+=apps.filter(Self.valid).sorted().prefix(16).map {"Y+"+$0}
         values.append("Y\(1+(preview ? 2:0)+(calls ? 4:0))")
@@ -26,7 +31,7 @@ struct AlertChoices:Codable,Equatable {
         return item
     }
 }
-@MainActor final class WatchLink:NSObject,ObservableObject,@preconcurrency CBCentralManagerDelegate,@preconcurrency CBPeripheralDelegate {
+@MainActor final class WatchLink:NSObject,ObservableObject,AgendaLink,@preconcurrency CBCentralManagerDelegate,@preconcurrency CBPeripheralDelegate {
     private static let service=CBUUID(string:"818FC000-7191-4918-B703-491A2A690100")
     private static let writeID=CBUUID(string:"818FC000-7191-4918-B703-491A2A690101")
     private static let notifyID=CBUUID(string:"818FC000-7191-4918-B703-491A2A690102")
@@ -35,6 +40,7 @@ struct AlertChoices:Codable,Equatable {
     }
     @Published private(set) var peers:[Seen]=[]
     @Published private(set) var scanning=false
+    @Published var automaticReconnect=false
     @Published private(set) var connected=false
     @Published private(set) var connecting=false
     @Published private(set) var state="Sense connexió"
@@ -72,15 +78,23 @@ struct AlertChoices:Codable,Equatable {
         UserDefaults.standard.set(try? JSONEncoder().encode(settings),forKey:"alertChoices")
         syncAlerts()
     }
+    private var retryAlerts=false
     private func syncAlerts() {
-        guard connected else {alertStatus="S’aplicarà en connectar la Mica.";return}
-        let commands=alerts.commands
-        guard limit>=102 || !alerts.enabled, outgoing.count+commands.count<=48 else {
-            alertStatus="No hi ha prou espai al canal. Torna a connectar la Mica."
+        retryAlerts=false
+        guard connected else {alertStatus=alerts.enabled ? "Connecta la Mica autoritzada." : "Avisos desactivats.";return}
+        let commands=alerts.commands(for:peer)
+        // Retire old requests before replacing the allowlist. Revoke first,
+        // even with pending audio, an unfinished sync or a locked display.
+        outgoing.removeAll{$0.first==89}
+        let allowed=alerts.allows(peer)
+        if allowed && (limit<102 || outgoing.count+commands.count>48) {
+            outgoing.insert(Data("Y-".utf8),at:0);next()
+            alertStatus="S’han aturat els avisos. Reconnecta la Mica i torna-hi."
             return
         }
-        for command in commands {enqueue(command)}
-        alertStatus=alerts.enabled ? "Permet compartir els avisos del sistema amb la Mica." : "Avisos desactivats."
+        outgoing.insert(contentsOf:commands.map{Data($0.utf8)},at:0);next()
+        alertStatus=allowed ? "Permet compartir els avisos del sistema amb la Mica." :
+            alerts.enabled ? "Avisos autoritzats en un altre rellotge." : "Avisos desactivats."
     }
     var startInput:((String)->Void)?
     var incoming:(([Int16])->Void)?
@@ -99,6 +113,7 @@ struct AlertChoices:Codable,Equatable {
     private var language="ca"
     private var outgoing:[Data]=[]
     private var inFlight=false
+    private var sent:Data?
     private var waitedForAuth=false
     private var deadline:Date?
     private var watchdog:Task<Void,Never>?
@@ -145,19 +160,24 @@ struct AlertChoices:Codable,Equatable {
         device=seen.device;device?.delegate=self
         connecting=true
         state="Confirma el PIN que mostra la pantalla de la Mica."
-        manager?.connect(seen.device)
+        manager?.connect(seen.device,options:[CBConnectPeripheralOptionEnableAutoReconnect:automaticReconnect])
         arm(65)
     }
     func disconnect(_ reason:String="Sense connexió") {
+        endSession(reason,waiting:false)
+    }
+    private func endSession(_ reason:String,waiting:Bool) {
         timeout?.cancel();timeout=nil
         watchdog?.cancel();watchdog=nil
         weatherTask?.cancel();weatherTask=nil;weatherAllowed=false;weatherStatus=""
         manager?.stopScan()
-        if let device { device.delegate=nil;manager?.cancelPeripheralConnection(device) }
-        connected=false;connecting=false;scanning=false
+        if !waiting,let device { device.delegate=nil;manager?.cancelPeripheralConnection(device) }
+        connected=false;connecting=waiting;scanning=false
+        schedule?.disconnect();sent=nil;cancelReading()
         styleDeadline?.cancel();styleStatus="";appearance=nil;submitted=nil;confirming=false
-        alertStatus=""
-        device=nil;channel=nil;peers.removeAll();notes.removeAll()
+        alertStatus="";retryAlerts=false
+        if !waiting {device=nil}
+        channel=nil;peers.removeAll();notes.removeAll()
         stream=nil;listening=false;outgoing.removeAll();inFlight=false;waitedForAuth=false
         transfer=nil;importing=nil;received=0
         stop?()
@@ -170,8 +190,18 @@ struct AlertChoices:Codable,Equatable {
     func centralManager(_ central:CBCentralManager,didDisconnectPeripheral peripheral:CBPeripheral,error:Error?) {
         if peripheral===device {disconnect("Connexió tancada.")}
     }
+    func centralManager(_ central:CBCentralManager,didDisconnectPeripheral peripheral:CBPeripheral,
+                        timestamp:CFAbsoluteTime,isReconnecting:Bool,error:Error?) {
+        guard peripheral===device else {return}
+        if isReconnecting && automaticReconnect && connected {
+            endSession("Enllaç interromput. Tornant a connectar la Mica…",waiting:true)
+            arm(145)
+        } else {disconnect("Connexió tancada.")}
+    }
     func centralManager(_ central:CBCentralManager,didConnect peripheral:CBPeripheral) {
         guard peripheral===device else {central.cancelPeripheralConnection(peripheral);return}
+        guard connecting else {return}
+        arm(65)
         peripheral.discoverServices([Self.service])
     }
     func peripheral(_ p:CBPeripheral,didDiscoverServices error:Error?) {
@@ -216,15 +246,30 @@ struct AlertChoices:Codable,Equatable {
     private func next() {
         guard !inFlight,!outgoing.isEmpty,let device,let channel else {return}
         inFlight=true
-        device.writeValue(outgoing.removeFirst(),for:channel,type:.withResponse)
+        let frame=outgoing.removeFirst();sent=frame
+        device.writeValue(frame,for:channel,type:.withResponse)
     }
     func peripheral(_ p:CBPeripheral,didWriteValueFor characteristic:CBCharacteristic,error:Error?) {
         guard p===device else {return}
         inFlight=false
+        let frame=sent;sent=nil
         if let _=error {
             if waitedForAuth {disconnect("Desbloqueja la Mica i comprova l’enllaç Bluetooth.");return}
+            if let frame,frame.first==89 {
+                guard frame != Data("Y-".utf8),frame != Data("Y0".utf8) else {
+                    disconnect("S’han retirat els avisos i s’ha tancat l’enllaç.");return
+                }
+                outgoing.removeAll{$0.first==89}
+                retryAlerts=alerts.allows(peer)
+                alertStatus="Desbloqueja la Mica per aplicar els avisos."
+                next();return
+            }
+            if let frame,Self.calendarFrame(frame){finishCalendar(false);next();return}
+            finishCalendar(false)
             state="Petició rebutjada. Comprova el bloqueig i el permís de notes."
-            transfer=nil;importing=nil;outgoing.removeAll();return
+            transfer=nil;importing=nil
+            outgoing.removeAll{$0.first != 89 && $0 != Data([67])}
+            next();return
         }
         if waitedForAuth {
             waitedForAuth=false
@@ -235,7 +280,8 @@ struct AlertChoices:Codable,Equatable {
             #if os(iOS)
             if alerts.enabled { syncAlerts() }
             #endif
-        }
+            schedule?.connect()
+        } else if let frame,frame==finalCommand {finishCalendar(true)}
         next()
     }
     func sendAudio(_ samples:[Int16],text:String) async throws {
@@ -284,13 +330,60 @@ struct AlertChoices:Codable,Equatable {
             }
         }
     }
-    func calendar(_ entries:[(Date,String,String)]) {
-        guard connected,limit>=100 else {return}
-        enqueue("C")
-        for (start,title,detail) in entries.prefix(10) {
-            let name=title.clean.clipped(58)
-            enqueue("E\(Int(start.timeIntervalSince1970))\t\(name)\t\(detail.clean.clipped(160))")
+    private var reading:LocalAction?
+    private var result:CheckedContinuation<String?,Never>?
+    private var readDeadline:Task<Void,Never>?
+    func cancelReading(_ value:String?=nil) {
+        readDeadline?.cancel();readDeadline=nil;reading=nil
+        outgoing.removeAll{$0.first==75}
+        let callback=result;result=nil
+        callback?.resume(returning:value)
+    }
+    func readFact(_ action:LocalAction) async->String? {
+        guard connected,action.fact,outgoing.count<48,limit>=159 else {return nil}
+        cancelReading()
+        return await withCheckedContinuation { callback in
+            reading=action;result=callback
+            enqueue(action.query)
+            readDeadline=Task { [weak self] in
+                try? await Task.sleep(for:.milliseconds(3500))
+                if !Task.isCancelled && self?.reading?.id==action.id {self?.cancelReading()}
+            }
         }
+    }
+    var peer:UUID? { connected ? device?.identifier:nil }
+    weak var schedule:AgendaSync?
+    private var calendarDeadline:Task<Void,Never>?
+    private var confirmCalendar:((Bool)->Void)?
+    private var finalCommand:Data?
+    private static func calendarFrame(_ packet:Data)->Bool {
+        packet.count>1 && (packet.first==67 || (packet.first==69 && packet.dropFirst().first==43))
+    }
+    func flushCalendar(clear:Bool) {
+        calendarDeadline?.cancel()
+        confirmCalendar=nil;finalCommand=nil
+        outgoing.removeAll(where:Self.calendarFrame)
+        if clear && connected {outgoing.insert(Data([67]),at:0);next()}
+    }
+    private func finishCalendar(_ success:Bool) {
+        let reply=confirmCalendar
+        flushCalendar(clear:false)
+        reply?(success)
+    }
+    func sendCalendar(_ batch:[String],confirm:@escaping (Bool)->Void) {
+        flushCalendar(clear:false)
+        let packets=batch.map{Data($0.utf8)}
+        guard connected,channel != nil,limit>=172,(2...12).contains(batch.count),
+              outgoing.count+batch.count<=48,packets.allSatisfy({Self.calendarFrame($0)&&$0.count<=limit})
+              else {confirm(false);return}
+        finalCommand=packets.last
+        confirmCalendar=confirm
+        outgoing.append(contentsOf:packets)
+        calendarDeadline=Task { [weak self] in
+            try? await Task.sleep(for:.seconds(20))
+            if !Task.isCancelled {self?.finishCalendar(false)}
+        }
+        next()
     }
     func list() {
         guard importing==nil else {return}
@@ -318,31 +411,38 @@ struct AlertChoices:Codable,Equatable {
         guard error==nil,let payload=c.value else { disconnect("S’ha interromput la comunicació.");return }
         process(payload)
     }
+    func receiveAlert(_ text:String,from peer:UUID?) {
+        guard alerts.allows(peer) else {return}
+        switch text {
+        case "=":alertStatus="Avisos actius per a les aplicacions triades."
+        case "!":alertStatus="Revisa el permís per compartir avisos als ajustos de Bluetooth de l’iPhone."
+        case "?":alertStatus="L’acció de la trucada no està disponible."
+        default:
+            let identifier=String(text.dropFirst())
+            if text.hasPrefix("+"),known.count<128,AlertChoices.valid(identifier) {known.insert(identifier)}
+        }
+    }
     func process(_ data:Data) {
         guard let kind=data.first,data.count<=247 else {return}
         let type=UnicodeScalar(kind)
         lazy var text=String(decoding:data.dropFirst(),as:UTF8.self)
         do {
             switch type {
+            case "K":if let answer=reading?.reading(text) {cancelReading(answer)}
+            case "C":if text=="?" {
+                if retryAlerts {syncAlerts()}
+                schedule?.unlocked()
+            }
             case "H":
                 guard let peer=Appearance.parse("H"+text) else {return}
                 styleDeadline?.cancel()
                 styleStatus=submitted==nil ? "" : submitted==peer.packet ? "Canvis aplicats al rellotge." : "El rellotge ha retornat uns altres ajustos."
                 appearance=peer;submitted=nil;confirming=false
-            case "Y":
-                guard alerts.enabled else {return}
-                switch text {
-                case "=":alertStatus="Avisos actius per a les aplicacions triades."
-                case "!":alertStatus="Revisa el permís per compartir avisos als ajustos de Bluetooth de l’iPhone."
-                case "?":alertStatus="L’acció de la trucada no està disponible."
-                default:
-                    let identifier=String(text.dropFirst())
-                    if text.hasPrefix("+"),known.count<128,AlertChoices.valid(identifier) {known.insert(identifier)}
-                }
+            case "Y":receiveAlert(text,from:peer)
             case "B":
                 stop?()
                 // Keep any permission changes in order while a voice turn starts.
-                outgoing.removeAll { $0.first != 89 && $0.first != 72 }
+                outgoing.removeAll { $0.first != 89 && $0.first != 72 && $0.first != 67 && !Self.calendarFrame($0) }
                 listening=true;stream=[];codec=VoiceWire()
                 language=Sound.languages[text] != nil ? text : "ca"
                 state="Escoltant…"

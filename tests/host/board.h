@@ -119,8 +119,15 @@ std::atomic<uint32_t> frames;
 Options options(){return settings;}
 Traits traits(){return {};}
 void change(const Options &o){settings=o;}
+bool setDaily(unsigned minutes,bool enabled){
+  if(locked || simulateFailedCommit || minutes>=1440)return false;
+  settings.daily=enabled;
+  if(enabled)settings.alarm=minutes;
+  return true;
+}
 void publishTraits(const Traits &){}
-Wifi network(){return {};}
+Wifi sampleWifi;
+Wifi network(){return sampleWifi;}
 Forecast weather(){auto t=uint32_t(hostTime);auto h=t-t%3600;return {t,{h,h+3600,h+7200,h+10800},{12,13,14,12},{0,1,2,3}};}
 void begin(){settings.useWeather=true;strcpy(settings.city,"Girona");}
 void booted(bool){}
@@ -128,6 +135,7 @@ void motionProbe(bool){}
 bool setLocalClock(const LocalClock &clock){hostTime=clock.epoch();return hostTime!=0;}
 void poll(){}
 Card alert;
+#ifndef MICA_SIM
 void clearCards(bool agenda){if (!agenda) alert={};}
 Card card(unsigned,bool agenda){if (!agenda) return alert;return {"Estudi de so","Revisar el pla de la setmana",uint32_t(hostTime+2760),false};}
 unsigned cardCount(bool agenda){return agenda || alert.serial?1:0;}
@@ -135,6 +143,7 @@ PortalInfo portal(){return {};}
 void portalOpen(){}
 void portalClose(){}
 void portalConfirm(bool){}
+#endif
 }
 namespace Phone {
 Snapshot sample;

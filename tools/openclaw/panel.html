@@ -28,7 +28,21 @@ textarea,input,select,button{font:inherit;color:inherit;background:var(--bg);bor
 textarea,input,select{width:100%;margin-top:5px;padding:8px 11px;font-size:16px;font-weight:425;min-width:0}
 textarea{resize:vertical;min-height:110px}
 input[type="checkbox"]{width:20px;min-height:20px;vertical-align:middle;accent-color:var(--accent)}
-#bookStatus{font-weight:550}
+#bookStatus,#noteStatus{font-weight:550}
+#library{min-width:0}
+#library label{display:block;font-size:14px;font-weight:600;margin:12px 0}
+#library input[type=file]{font-size:14px;padding:10px}
+#library input[type=file]::file-selector-button{border:0;border-radius:8px;padding:6px 9px;margin-right:8px;background:#dce7dc;color:var(--ink);font-weight:500;cursor:pointer}
+#list{max-height:264px;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin:12px 0}
+#list button{display:grid;text-align:left;border-radius:12px;overflow-wrap:anywhere;padding:10px 12px;white-space:normal}
+#list button[aria-current=true]{border:1px solid var(--accent);background:#effaf6}
+#list small{color:var(--soft);font-size:12px}
+#noteText{min-height:180px}
+#removeNote{color:#972a1f}#lookupText{white-space:pre-wrap;overflow-wrap:anywhere}
+#library fieldset{margin:0;padding:0;border:none;min-width:0}
+#library progress{width:100%;accent-color:var(--accent)}
+#library details{margin-top:16px}
+#memoEditor{border-top:1px solid var(--line);margin-top:16px;padding-top:8px}
 button{border-radius:26px;padding:10px 19px;font-weight:600;cursor:pointer}
 audio{width:100%;margin-top:8px}#checkModel{margin-bottom:8px}#ollama{padding:0 0 15px}#available{margin:0 0 12px}
 button.primary{color:white;background:var(--ink)}
@@ -106,8 +120,9 @@ footer{padding:20px 0 26px;color:var(--soft);border-top:1px solid var(--line)}
 <div id="voiceRows" hidden>
 <label id="speech">Veu del sistema<input id="voice" placeholder="Automàtica per idioma · - per a text"></label>
 <details open><summary>Dictat local amb Whisper</summary>
+<label>Model de dictat<select id="dictation"></select></label>
 <p id="tools"></p><p id="modelState"></p>
-<button type="button" class="mint" id="download">Baixa Whisper Base · 142 MiB</button>
+<button type="button" class="mint" id="download">Baixa el model</button>
 </details>
 <details id="probe" hidden><summary>Prova la veu i el dictat</summary>
 <p>Genera una frase de mostra i comprova com l’entén Whisper. La prova és local i no activa el micròfon ni cap temporitzador.</p>
@@ -126,6 +141,18 @@ footer{padding:20px 0 26px;color:var(--soft);border-top:1px solid var(--line)}
 <details id="extras"><summary>Enllaç manual</summary>
 <p>El JSON conté un accés privat. Importa’l a l’instal·lador USB i esborra’l un cop configurat.</p>
 <button id="export" class="mint">Descarrega el JSON privat</button></details>
+<details id="pocketBox" hidden><summary>Enllaça el telèfon amb Mica Pocket</summary>
+<p id="pocketTarget"></p>
+<div id="legacyTLS" hidden><p>El certificat antic no és compatible amb Pocket per a Apple. Pots canviar-lo, tornar a iniciar el pont i vincular el rellotge de nou. Es conserven les notes i la identitat d’OpenClaw.</p>
+<button id="upgrade">Canvia el certificat</button></div>
+<p>1. Descarrega la invitació i passa-la al teu telèfon amb un mitjà privat. Caduca en deu minuts i només es pot fer servir un cop.</p>
+<p>2. Obre <strong>Mica Pocket → Ajustos → Vincula el pont</strong> i tria el fitxer. Verifica l’adreça i la petjada abans d’acceptar. Esborra el fitxer després d’usar-lo.</p>
+<p>3. Mantén el pont en marxa, amb el telèfon a la mateixa xarxa. A Pocket pots escriure o parlar. El dictat de veu amb Whisper a l’ordinador és opcional.</p>
+<p id="pocketWarning"></p>
+<p id="pocketState" role="status"></p><output id="pocketFingerprint" hidden></output>
+<div class="controls"><button class="mint" id="invitePocket">Descarrega la invitació</button>
+<button id="revokePocket" hidden>Revoca l’accés</button></div>
+</details>
 <details id="bookBox" hidden><summary>Llibreta privada</summary>
 <p>Prova de dir «Afegeix llet a la llista de la compra» o «Recorda’m trucar». Confirma al rellotge. Cada perfil del pont té la seva llibreta.</p>
 <button type="button" class="mint" id="bookOpen">Obre o torna a llegir</button>
@@ -146,6 +173,42 @@ footer{padding:20px 0 26px;color:var(--soft);border-top:1px solid var(--line)}
 </details>
 </form>
 <p id="bookStatus" role="status"></p></details>
+<details id="library" hidden><summary>Notes de veu i transcripcions</summary>
+<p>Importa una nota de la Mica o enganxa’n el text. Whisper treballa a l’ordinador. El pont només conserva les transcripcions que desis en aquest perfil.</p>
+<div id="pending" hidden>
+<p>Hi ha un dictat pendent en aquest perfil. Un cop acabat, tens 15 minuts per recuperar-lo com a nota nova.</p>
+<div class="controls"><button id="resumeImport" class="mint">Recupera el dictat</button>
+<button id="discardImport">Descarta’l</button></div>
+</div>
+<div class="controls"><button id="newNote" class="mint">Nova nota</button>
+<button id="refreshNotes">Actualitza</button></div>
+<label id="filterBox" hidden>Cerca títols i etiquetes<input type="search" id="memoFilter" maxlength="100" autocomplete="off"></label>
+<div id="list"></div>
+<form autocomplete="off" id="memoEditor" hidden>
+<fieldset id="fields">
+<label>Títol<input id="noteTitle" required maxlength="100" placeholder="Reunió del vespre"></label>
+<label>Etiquetes<input id="noteTags" maxlength="240" placeholder="Feina, reunió"></label>
+<details id="audioBox"><summary>Importa àudio o text</summary>
+<label>Idioma de l’àudio<select id="noteLanguage"><option value="ca">Català</option><option value="es">Castellano</option><option value="en">English</option><option value="it">Italiano</option></select></label>
+<label>Ogg de micaOS, WAV de 16 bits o TXT<input id="noteFile" type="file" accept=".ogg,.wav,.txt"></label>
+<p>Fins a 400 MiB per als WAV. El fitxer d’àudio es processa en una carpeta temporal i s’elimina quan acaba el dictat.</p>
+<button type="button" class="mint" id="transcribe">Importa i transcriu</button>
+</details>
+<label>Transcripció<textarea id="noteText" required maxlength="400000" spellcheck="false" placeholder="Escriu aquí o importa una gravació."></textarea></label>
+<label><input id="noteVoice" type="checkbox"> Inclou la nota en les cerques per veu</label>
+<p>Si l’actives, la Mica podrà llegir el títol i un fragment al rellotge. La cerca no envia la nota a l’agent.</p>
+<div class="controls"><button type="submit" id="saveNote" class="primary">Desa la nota</button>
+<button type="button" id="exportNote">Exporta TXT</button><button type="button" id="removeNote" hidden>Esborra</button></div>
+</fieldset></form>
+<p id="noteStatus" role="status"></p>
+<div id="importProgress" hidden><progress id="ratio" max="100"></progress><button id="abortImport">Cancel·la el dictat</button></div>
+<details><summary>Prova la cerca local</summary>
+<p>Prova «Mica, busca a les meves notes el pressupost». Aquí n’hi ha prou amb les paraules clau.</p>
+<form id="lookup" autocomplete="off"><label>Paraules a la transcripció<input id="query" maxlength="900" required></label>
+<button id="lookupButton" type="submit">Busca a les notes activades</button></form>
+<p role="status" id="lookupText"></p>
+</details>
+</details>
 <button id="stop">Atura el pont</button>
 </section>
 </section>
@@ -158,9 +221,9 @@ const session=location.hash.slice(1)||sessionStorage.getItem("mica-panel")||"";
 if(session){sessionStorage.setItem("mica-panel",session);history.replaceState(null,"","/");}
 const defaults={agent:"ws://127.0.0.1:18789",talk:"ws://127.0.0.1:18789",local:"http://127.0.0.1:11434/v1/chat/completions",openclaw:"http://127.0.0.1:18789/v1/chat/completions",compatible:""};
 const keys=["engine","host","port","url","model","session","voice"];
-let options,working=false;
+let options,working=false,activeGeneration="";
 async function api(path,body={}){
- const response=await fetch(path,{method:"POST",headers:{"X-Mica-Session":session,"Content-Type":"application/json"},body:JSON.stringify(body),credentials:"omit",cache:"no-store",redirect:"error"});
+ const response=await fetch(path,{method:"POST",headers:{"X-Mica-Session":session,"X-Mica-Profile":options?.generation||"","Content-Type":"application/json"},body:JSON.stringify(body),credentials:"omit",cache:"no-store",redirect:"error"});
  const result=await response.json();
  if(!response.ok)throw Error(result.error||"Sessió no vàlida. Torna a obrir el pont des del terminal.");
  return result;
@@ -174,6 +237,25 @@ function draw(){
  $("pair").hidden=!options.installer;
  if(!options.installer)$("extras").open=true;
  $("bookBox").hidden=!options.running||options.saved.engine==="talk";
+ $("library").hidden=$("bookBox").hidden;
+ if(activeGeneration!==options.generation){
+   activeGeneration=options.generation;clearNotes();
+   $("pocketFingerprint").textContent="";$("pocketFingerprint").hidden=true;$("pocketBox").open=false;$("book").reset();$("book").hidden=true;$("bookBox").open=false;$("bookStatus").textContent="";
+ }
+ $("pending").hidden=!options.pendingImport||!!importing;
+ $("pocketBox").hidden=!options.pocket;
+ $("legacyTLS").hidden=!options.legacy;
+ if(options.pocket){
+   const {engine,host,port,model,session:destination}=options.saved;
+   $("pocketTarget").textContent=[engine==="agent"?"OpenClaw · "+destination:engine==="apple"?"Apple Intelligence":"Ollama · "+model,host+":"+port].join(" · ");
+   $("pocketWarning").textContent=host.startsWith("127.")?"L’adreça actual només és accessible des d’aquest ordinador. Per al telèfon, inicia el pont amb la IPv4 privada de la xarxa.":
+      engine==="agent"?"El telèfon podrà utilitzar les eines i el context de la mateixa sessió d’OpenClaw que el rellotge. La clau de la passarel·la es queda a l’ordinador.":"S’hi comparteix el model d’aquest perfil. El pont no hi adjunta la seva llibreta.";
+   $("revokePocket").hidden=options.pocket==="off";
+   $("invitePocket").textContent=options.pocket==="off"?"Descarrega la invitació":"Substitueix la invitació";
+   $("pocketState").textContent=options.pocket==="active"?"Mica Pocket vinculada · Pots revocar l’accés en qualsevol moment.":
+       options.pocket==="invited"?"Esperant que Pocket importi el fitxer…":"Cap telèfon autoritzat.";
+   if(options.pocket!=="invited")$("pocketFingerprint").hidden=true;
+ }
  if(!options.running){$("book").reset();$("book").hidden=true;$("bookBox").open=false;$("bookStatus").textContent="";}
  $("sessionRow").hidden=!native;
  $("urlRow").hidden=!(kind in defaults);
@@ -193,6 +275,11 @@ function draw(){
  $("tools").textContent=(options.stt?"El motor de dictat està disponible.":"Instal·la whisper-cli i ffmpeg. A macOS amb xip Apple, fes servir la versió del pont amb el dictat incorporat.")+(options.say?"":" Aquesta configuració respon amb text. Consulta el manual per activar Piper.");
  const downloading=options.model==="downloading",ready=options.model==="available";
  $("modelState").textContent=ready?"Model local verificat.":downloading?"Descarregant… "+Math.floor(options.downloaded/1048576)+" MiB":options.model==="failed"?"No s’ha pogut descarregar i verificar el model.":"Baixa el model multilingüe des de Hugging Face. Només cal un cop.";
+ const weights=options.choices.map(({id,label,size,available})=>new Option(label+" · "+size+" MiB"+(available?" · local":""),id));
+ $("dictation").replaceChildren(...weights);$("dictation").value=options.dictation;
+ $("dictation").disabled=working||downloading||options.running;
+ const active=options.choices.find(m=>m.id===options.dictation);
+ $("download").textContent="Baixa "+active.label+" · "+active.size+" MiB";
  $("download").hidden=ready||downloading;
  $("probe").hidden=!options.say||!ready||!options.stt;
  const pulling=options.pull.stage==="running";
@@ -278,15 +365,199 @@ $("engine").onchange=()=>{
 };
 $("settings").onsubmit=e=>{
  e.preventDefault();if(!options||working)return;
- perform("/start",Object.fromEntries([...keys,"secret"].map(k=>[k,$(k).value])));
+ perform("/start",Object.fromEntries([...keys,"secret","dictation"].map(k=>[k,$(k).value])));
+};
+let noteRows=[],noteId="",noteRevision=0,dirty=false,importing=null,noteSerial=0,loadedNotes=false;
+function canReplace(){
+ if(importing){$("library").open=true;$("abortImport").focus();$("noteStatus").textContent="Espera el dictat o cancel·la’l abans de continuar.";return false;}
+ return !dirty||confirm("Hi ha canvis sense desar. Vols descartar-los?");
+}
+function setNote(row={}){
+ noteId=row.id||"";noteRevision=row.rev||0;
+ $("memoEditor").reset();
+ $("noteTitle").value=row.title||"";$("noteTags").value=row.tags||"";
+ $("noteText").value=row.body||"";$("noteVoice").checked=!!row.enabled;
+ $("removeNote").hidden=!noteId;$("memoEditor").hidden=false;
+ $("audioBox").open=!noteId;$("noteStatus").textContent="";
+ dirty=false;showNotes();
+}
+function clearNotes(){
+ noteSerial++;noteRows=[];loadedNotes=false;dirty=false;
+ if(importing){importing.controller.abort();importing=null;}
+ $("library").open=false;$("lookupText").textContent="";$("lookup").reset();
+ $("memoFilter").value="";setNote();$("memoEditor").hidden=true;
+ $("fields").disabled=false;$("importProgress").hidden=true;
+}
+function showNotes(){
+ $("list").replaceChildren();
+ $("filterBox").hidden=!noteRows.length;
+ const simplify=s=>s.toLowerCase().normalize("NFD").replace(/\p{M}/gu,"");
+ const query=simplify($("memoFilter").value.trim());
+ for(const row of noteRows){
+   if(!simplify(row.title+" "+row.tags).includes(query))continue;
+   const b=document.createElement("button"),title=document.createElement("span"),info=document.createElement("small");
+   title.textContent=row.title;
+   b.setAttribute("aria-current",String(noteId===row.id));
+   info.textContent=[row.enabled?"Veu activa":"Privada",row.tags,row.size.toLocaleString("ca")+" car."].filter(Boolean).join(" · ");
+   b.append(title,info);
+   b.onclick=async()=>{
+     if(!canReplace())return;
+     const serial=++noteSerial;
+     try{const item=await api("/note",{id:row.id});if(serial===noteSerial)setNote(item);}
+     catch(e){$("noteStatus").textContent=e.message;}
+   };
+   $("list").append(b);
+ }
+}
+async function loadNotes(){
+ const serial=noteSerial;
+ try{
+  const {notes}=await api("/notes");
+  if(serial!==noteSerial)return;
+  loadedNotes=true;noteRows=notes;showNotes();
+  if(!notes.length&&$("memoEditor").hidden)setNote();
+ }catch(e){$("noteStatus").textContent=e.message;}
+}
+$("library").ontoggle=()=>{
+ if($("library").open&&!loadedNotes)loadNotes();
+};
+$("refreshNotes").onclick=()=>loadNotes();
+$("memoFilter").oninput=showNotes;
+$("newNote").onclick=()=>{
+ if(!canReplace())return;
+ noteSerial++;setNote();$("noteTitle").focus();
+};
+$("memoEditor").oninput=e=>{
+ if(["noteTitle","noteTags","noteText","noteVoice"].includes(e.target.id)){
+   dirty=true;$("noteStatus").textContent="Canvis sense desar.";
+ }
+};
+$("memoEditor").onsubmit=async e=>{
+ e.preventDefault();
+ if(importing||$("fields").disabled)return;
+ const serial=++noteSerial;
+ const item={id:noteId,rev:noteRevision,title:$("noteTitle").value,tags:$("noteTags").value,
+      enabled:$("noteVoice").checked,body:$("noteText").value};
+ $("fields").disabled=true;
+ try{
+   const saved=await api("/save-note",item);
+   if(serial!==noteSerial)return;
+   setNote(saved);$("lookupText").textContent="";
+   $("noteStatus").textContent=saved.enabled?"Nota desada amb cerca per veu.":"Nota desada.";
+   await loadNotes();
+ }catch(e){$("noteStatus").textContent=e.message;}
+ finally{$("fields").disabled=false;}
+};
+$("removeNote").onclick=async()=>{
+ if(!noteId||!confirm("Esborrar la nota d’aquest perfil? Es perdran la transcripció i les etiquetes."))return;
+ const serial=++noteSerial;
+ try{
+   const {notes}=await api("/delete-note",{id:noteId,rev:noteRevision});
+   if(serial!==noteSerial)return;
+   noteRows=notes;setNote();$("lookupText").textContent="";
+   $("noteStatus").textContent="Nota esborrada.";
+ }catch(e){$("noteStatus").textContent=e.message;}
+};
+$("exportNote").onclick=()=>{
+ const link=document.createElement("a");
+ link.href=URL.createObjectURL(new Blob([$("noteText").value],{type:"text/plain;charset=utf-8"}));
+ link.download="mica-nota.txt";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
+};
+$("lookup").onsubmit=async e=>{
+ e.preventDefault();
+ const serial=noteSerial;
+ try{
+  const {result}=await api("/lookup",{query:$("query").value});
+  if(serial===noteSerial)$("lookupText").textContent=result;
+ }catch(e){$("lookupText").textContent=e.message;}
+};
+function finishImport(job,words){
+ if(importing!==job)return;
+ if(typeof words!=="string"||!words.trim()||words.length>400000||words.includes("\0"))throw Error("El text és buit o supera els 400.000 caràcters.");
+ if(!$("noteTitle").value.trim())$("noteTitle").value=job.name.replace(/\.[^.]+$/,"").slice(0,100);
+ $("noteVoice").checked=false;
+ $("noteText").value=words;dirty=true;
+ $("audioBox").open=false;
+ $("noteStatus").textContent="Revisa el text i desa la nota.";
+}
+async function submitAudio(job,file){
+ const response=await fetch("/transcribe",{method:"POST",headers:{"X-Mica-Session":session,"X-Mica-Profile":options?.generation||"","X-Mica-Job":job.id,
+   "X-Mica-Language":$("noteLanguage").value,"Content-Type":"application/octet-stream"},
+   body:file,signal:job.controller.signal,credentials:"omit",cache:"no-store",redirect:"error"});
+ const init=await response.json();
+ if(!response.ok||init.id!==job.id)throw Error(init.error||"No s’ha pogut obrir l’àudio.");
+}
+async function collectAudio(job){
+ while(importing===job&&!job.controller.signal.aborted){
+   const state=await api("/transcript",{id:job.id});
+   if(importing!==job)return;
+   if(state.stage==="done")return finishImport(job,state.text);
+   if(state.stage==="error"||state.stage==="cancelled")throw Error(state.error||"Dictat cancel·lat.");
+   if(state.stage==="dictate"){
+      if(state.percent>0)$("ratio").value=state.percent;
+      $("noteStatus").textContent="Transcrivint al dispositiu · "+state.seconds+" s d’àudio"+(state.percent?" · "+state.percent+" %":"");
+   }else $("noteStatus").textContent="Preparant l’àudio…";
+   await new Promise(resolve=>setTimeout(resolve,750));
+ }
+}
+$("abortImport").onclick=()=>{if(importing)importing.controller.abort();};
+$("transcribe").onclick=()=>runImport($("noteFile").files[0]);
+$("resumeImport").onclick=()=>{
+ if(!options.pendingImport||!canReplace())return;
+ noteSerial++;setNote();
+ runImport(null,options.pendingImport);
+};
+$("discardImport").onclick=async()=>{
+ if(importing||!options.pendingImport||!confirm("Esborrar el dictat temporal d’aquest perfil?"))return;
+ const id=options.pendingImport;
+ try{
+   await api("/cancel-import",{id});
+   if(options.pendingImport===id){options.pendingImport="";$("pending").hidden=true;}
+   $("noteStatus").textContent="Dictat descartat.";
+ }catch(e){$("noteStatus").textContent=e.message;}
+};
+async function runImport(file,existing=""){
+ if(importing)return;
+ if(!existing&&(!file||!/\.(txt|wav|ogg)$/i.test(file.name))){$("noteStatus").textContent="Tria un fitxer Ogg, WAV o TXT.";return;}
+ if($("noteText").value.trim()&&!confirm("Substituir el text d’aquesta nota? Podràs revisar-lo abans de desar els canvis."))return;
+ const plain=!existing&&/\.txt$/i.test(file.name);
+ const job={controller:new AbortController(),id:existing||crypto.randomUUID().replaceAll("-",""),name:file?.name||"Dictat recuperat"};
+ importing=job;$("pending").hidden=true;$("fields").disabled=true;$("importProgress").hidden=false;$("ratio").removeAttribute("value");
+ $("noteStatus").textContent="Llegint el fitxer local…";
+ try{
+   if(plain){
+     if(file.size>1600000)throw Error("El TXT és massa llarg.");
+     finishImport(job,new TextDecoder("utf-8",{fatal:true}).decode(await file.arrayBuffer()));
+   }else{
+     if(!existing){
+       if(file.size>400*1024*1024)throw Error("El límit d’importació és de 400 MiB.");
+       await submitAudio(job,file);
+     }
+     await collectAudio(job);
+   }
+ }catch(e){if(importing===job)$("noteStatus").textContent=job.controller.signal.aborted?"Dictat cancel·lat.":e.message;}
+ finally{
+   if(!plain && (job.controller.signal.aborted||dirty)){
+     await api("/cancel-import",{id:job.id}).then(()=>{
+       if(options.pendingImport===job.id)options.pendingImport="";
+     }).catch(()=>{});
+   }
+   if(importing===job){
+    if(job.controller.signal.aborted)$("noteStatus").textContent="Dictat cancel·lat.";
+    $("importProgress").hidden=true;$("fields").disabled=false;importing=null;
+    $("pending").hidden=!options.pendingImport;
+   }
+ }
 };
 let bookRevision=-1;
 async function bookRequest(write){
  $("bookStatus").textContent="";
  try{
+   const generation=activeGeneration;
    const values=Object.fromEntries([..."SRDME"].map(k=>[k,$("book"+k).value]));
    values.share=$("bookShare").checked;
    const reply=await api(write?"/edit":"/book",write?{revision:bookRevision,values}:{});
+   if(activeGeneration!==generation)return;
    bookRevision=reply.revision;
    for(const k of "SRDME")$("book"+k).value=reply.values[k];
    $("bookShare").checked=reply.values.share;
@@ -319,8 +590,38 @@ $("eventExport").onclick=()=>{
  link.download="mica.ics";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);
  $("bookStatus").textContent="Obre mica.ics amb el calendari per confirmar la cita.";
 };
+$("dictation").onchange=()=>{
+ clearVoice();perform("/dictation",{name:$("dictation").value});
+};
 $("download").onclick=()=>perform("/model");
-$("stop").onclick=()=>perform("/stop");
+$("stop").onclick=()=>{if(canReplace())perform("/stop");};
+$("upgrade").onclick=async()=>{
+ if(!canReplace() || !confirm("Aturar el pont i canviar-ne el certificat? Hauràs de tornar a vincular la Mica i Pocket."))return;
+ await perform("/renewable",{confirm:true});
+ if(!options.running)report("Torna a iniciar el pont i enllaça els dispositius amb el certificat nou.");
+};
+$("invitePocket").onclick=async()=>{
+ if(!confirm("La invitació dona accés a la conversa i al dictat d’aquest perfil. En crear-la es revoca l’accés de l’anterior telèfon. Vols continuar?"))return;
+ const generation=activeGeneration;
+ $("invitePocket").disabled=true;
+ try{
+  const data=await api("/invite-pocket",{confirm:true});
+  if(generation!==activeGeneration)return;
+  const bytes=Uint8Array.from(atob(data.anchor),c=>c.charCodeAt(0));
+  const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+  const code=Array.from(digest.slice(0,8),n=>n.toString(16).padStart(2,"0")).join("").toUpperCase().match(/.{4}/g).join(" ");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:"application/json"}));
+  a.download="mica-pocket.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  $("pocketFingerprint").textContent="Petjada del pont · "+code;
+  $("pocketFingerprint").hidden=false;
+  await perform("/state");
+ }catch(e){report(e.message,true);}
+ finally{$("invitePocket").disabled=false;}
+};
+$("revokePocket").onclick=()=>{
+ if(confirm("Retirar l’accés de Pocket i invalidar qualsevol invitació pendent? El rellotge conservarà l’enllaç directe."))perform("/revoke-pocket",{confirm:true});
+};
 $("export").onclick=async()=>{
  try{
   const data=await api("/link"),a=document.createElement("a");
@@ -329,6 +630,7 @@ $("export").onclick=async()=>{
  }catch(e){report(e.message,true);}
 };
 $("pair").onclick=async()=>{
+ if(!canReplace())return;
  try{
   const {ticket}=await api("/ticket");
   location.assign("/usb#bridge="+ticket);

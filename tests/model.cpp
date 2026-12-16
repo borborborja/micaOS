@@ -4,6 +4,7 @@
 #include "answer.h"
 #include "appearance.h"
 #include "weather_wire.h"
+#include "panel_radio.h"
 #include <cassert>
 #include <cstdio>
 #include <random>
@@ -72,6 +73,18 @@ static void clocks() {
   LocalClock restored;
   restored.load(stamp,0);
   assert(restored.hour==3 && restored.minute==59 && restored.day==29 && restored.month==3);
+  wall.minute=30;wall.hour=1;
+  const auto spring=wall.epoch();
+  assert(!nextAlarm(0,400) && !nextAlarm(spring,1440));
+  assert(!nextAlarm(spring,150)); // 02:30 does not exist in Madrid
+  assert(nextAlarm(spring,210)==spring+3600);
+  wall.month=10;wall.day=25;
+  const auto autumn=wall.epoch();
+  assert(nextAlarm(autumn,150)==autumn+3600);
+  assert(nextAlarm(autumn+3600,150)==autumn+7200);
+  assert(nextAlarm(autumn+3601,150)==autumn+7200);
+  assert(nextAlarm(autumn+7201,150)==autumn+7200+86400);
+  assert(nextAlarm(autumn,90)==autumn+25*3600);
   setenv("TZ","UTC0",1);tzset();
   Chrono c;
   const int64_t t=5000000000;
@@ -225,6 +238,16 @@ static void alerts() {
   assert(!reboot.add(stamp,60,"Sense espai"));
   for (int i=0;i<6;i++)assert(reboot.find(i)>=0);
   assert(reboot.find(6)==-1);
+  Reminders wake(storeReminder);
+  assert(!wake.at(stamp,stamp,"No",true) && !wake.at(stamp,stamp+99999,"No",true));
+  assert(wake.at(stamp,stamp+3600,"Alarma",true) && wake.add(stamp,60,"Farina"));
+  assert(wake.find(0)==0 && wake.find(1)==1 && wake.read(0).alarm() && !wake.read(0).past());
+  assert(wake.take(stamp+3600)==0 && wake.next()==1 && wake.find(0)==1 && wake.find(1)==0);
+  assert(wake.read(0).alarm() && wake.read(0).past());
+  assert(wake.snooze(0,stamp+3600) && !wake.read(0).past() && wake.read(0).alarm());
+  Reminders afterReboot(storeReminder);
+  afterReboot.restore(0,nv[0]);
+  assert(afterReboot.take(stamp+3899)==-1 && afterReboot.take(stamp+3900)==0 && afterReboot.read(0).alarm());
   puts("Local alerts: ordering, capacity, flash failures, same instant, snooze, restart and time loss OK");
 }
 static void transactions() {
@@ -252,6 +275,13 @@ static void transactions() {
   assert(a.view().minutes==5 && a.choose(0xaf12345,true,400) && a.response(true,410,out) && !strcmp(out,"J0af12345!"));
   assert(send("0af12345B1440 Passeig") && a.view().minutes==1440);
   assert(a.choose(0xaf12345,true,400,[](const Offer &o){return o.minutes==1440;}) && a.response(true,410,out) && !strcmp(out,"J0af12345+"));
+  for(auto s:{"0af12345K23:60","0af12345K24:00","0af12345A02:05Z","0af12345K+7:12","0af12345A7:15","0af12345C!","0af12345C--"})
+    assert(!send(s));
+  assert(send("0af12345K23:59") && a.view().minutes==1439);
+  assert(a.choose(0xaf12345,true,400) && a.response(true,410,out) && !strcmp(out,"J0af12345!"));
+  assert(send("0af12345A00:00") && a.view().minutes==0 && !strcmp(a.view().text,"00:00"));
+  assert(a.choose(0xaf12345,true,400,[](const Offer &o){return o.kind=='A';}) && a.response(true,410,out) && !strcmp(out,"J0af12345+"));
+  assert(send("0af12345C-") && a.choose(0xaf12345,false,400) && a.response(true,410,out) && !strcmp(out,"J0af12345-"));
   assert(send("000a121bT15"));
   assert(!a.choose(0xa121b,true,10) && !a.choose(0xa121a,true,400));
   assert(a.view().minutes==15 && !send("00000fe2T12"));
@@ -264,7 +294,22 @@ static void transactions() {
   assert(a.response(true,45002,out) && !strcmp(out,"J12345678-"));
   puts("Local tool action approval, deadline, replay and four-hour forecast OK");
 }
+static void panel() {
+  using namespace Mica;
+  PanelRadio::List list;
+  auto seen=[&](const char *name){return list.add(reinterpret_cast<const uint8_t *>(name),-63,true);};
+  assert(seen("Montseny") && !seen("Montseny") && seen("Ordis · 2,4G"));
+  assert(seen("12345678901234567890123456789012") && !seen("") && !seen("123456789012345678901234567890123"));
+  assert(!seen("\xff") && !seen("a\tb") && list.count==3);
+  assert(list.rows[0].password && list.rows[1].signal==-63 && !strcmp(list.rows[0].ssid,"Montseny"));
+  for (unsigned i=list.count;i<PanelRadio::List::limit;++i) assert(seen(std::to_string(i).c_str()));
+  assert(!seen("over limit"));
+  auto fits=[](const char *s){return configShape(s,strlen(s));};
+  assert(fits(R"({"bridge":{"ca":"\n\n","token":"[]{}\""},"name":"A\\u0000"})"));
+  assert(!fits(R"({"name":"A\u0000B"})") && !fits(R"({"x":{"y":{"z":1}}})"));
+  assert(!fits(R"({"n": [1]})") && !fits("}") && !fits("{") && !fits("\"") && !configShape("{}\0",3));
+}
 int main() {
-  clocks();spirit();game();alerts();transactions();
+  panel();clocks();spirit();game();alerts();transactions();
   puts("Time, alarm, countdown, stopwatch, settings, mood, sync retry, X25519, consent, loss and rematch OK");
 }

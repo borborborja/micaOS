@@ -58,7 +58,7 @@ static void layout(Layer &l) {
     l.label(t20,text,CX,91,DIM);
     l.fullText(r.label,224,TEXT);
     if (failed) l.label(t20,tr({"Save failed","Error al guardar","Error en desar","Errore salvataggio"}),CX,295,0xFFA8A4);
-    else if(r.notified) l.label(t20,tr({"Past","Pasado","Vençut","Scaduto"}),CX,295,0xFFBD8D);
+    else if(r.past()) l.label(t20,tr({"Past","Pasado","Vençut","Scaduto"}),CX,295,0xFFBD8D);
     const bool check=confirm>=0;
     l.button(CX,343,210,57,check?tr({"Delete?","¿Eliminar?","L’esborro?","Eliminare?"}):
              tr({"Delete","Eliminar","Esborra","Elimina"}),check?0xFFABA0:CARD_HI,check?0x281816:TEXT);
@@ -68,9 +68,10 @@ static void layout(Layer &l) {
 static void bell(Layer &l) {
   const auto r=Mica::reminders.read(active);
   l.label(ic24,"\uf0f3",CX,62,tint(),1.35f+.1f*sinf(halo_ms()*.008f));
-  l.label(t24,tr({"Reminder","Aviso","Avís","Avviso"}),CX,109,tint());
+  l.label(t24,r.alarm()?tr({"Alarm","Alarma","Alarma","Sveglia"}):tr({"Reminder","Aviso","Avís","Avviso"}),CX,109,tint());
   if (!dp_locked && !Mica::locked) {
-    l.fullText(r.label,197,TEXT);
+    if(r.alarm())l.label(n48,faceTime,CX,196,TEXT,1.18f);
+    else l.fullText(r.label,197,TEXT);
     l.button(CX,284,154,53,"+ 5 min",CARD_HI,TEXT);
   } else {
     l.label(t24,tr({"Unlock to read","Desbloquea para leer","Desbloqueja per llegir","Sblocca per leggere"}),CX,207,TEXT);

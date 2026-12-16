@@ -14,9 +14,24 @@ final class LocalAction {
     this.kind=kind;this.value=value;
     nonce=String.format(Locale.ROOT,"%08x",1+rng.nextInt(Integer.MAX_VALUE-1));
   }
+  static final java.util.Set<String> ignored=new java.util.HashSet<>(java.util.Arrays.asList("a abbiamo about al alle als amb an and at can che com come con cosa cuando cui da de dei del della delle dels detto di did dijo dir do does donde el els em en era es esta for from fue gli ha habia had han has have havia he hemos hi ho how i il in is it la las le les lo los meu meva meves mi mia mio mis my nei nel of on or para pel pels per por quan que qui said say se ser sobre su sul sull that the this to un una unas unes uno unos uns va vaig vam van was we were what when where who why will".split(" ")));
   private static final String[][] rules={
+    {"h","(?:quina hora és|quina hora es|em dius l'hora|digues-me l'hora|qué hora es|dime la hora|what time is it(?: now)?|what(?:'s| is) the time|tell me the time|che (?:ora è|ore sono))"},
+    {"d","(?:quin dia (?:és|som)(?: avui)?|a quin dia som|quina data és avui|qué día es(?: hoy)?|a qué fecha estamos|what day is it(?: today)?|what(?:'s| is) (?:today's|the) date(?: today)?|che giorno è(?: oggi)?)"},
+    {"p","(?:quanta bateria (?:em |et )?queda(?: al rellotge)?|quina bateria (?:em |et )?queda|com (?:està|va) la bateria(?: del rellotge)?|nivell de bateria|cuánta batería (?:me |te )?queda(?: en el reloj)?|nivel de batería|how much battery (?:is left|do (?:i|you) have(?: left)?)|(?:what(?:'s| is) (?:the |my |your )?)?battery (?:level|percentage)|quanta batteria (?:mi |ti )?(?:resta|rimane)|livello (?:di |della )?batteria)"},
+    {"c","(?:a quina hora (?:tinc|està) (?:el despertador|l'alarma(?: diària)?)|tinc (?:el despertador activat|l'alarma(?: diària)? activada)|a qué hora (?:tengo|está) (?:el despertador|la alarma(?: diaria)?)|what time is my (?:daily )?alarm(?: set for)?|is my daily alarm (?:on|set)|a che ora (?:è |ho )?(?:impostata )?la sveglia)"},
+    {"y","(?:quin temps fa(?: ara)?|quina temperatura (?:fa|tenim)(?: ara)?|com està el temps|qué tiempo hace(?: ahora)?|qué temperatura (?:hay|hace)(?: ahora)?|what(?:'s| is) the (?:weather(?: like)?|temperature)(?: (?:right )?now)?|che tempo fa(?: adesso)?|che temperatura c'è)"},
+    {"A","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:cada dia|cada día|tots els dies|todos los días|every day|daily|ogni giorno|tutti i giorni) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?)(.+)"},
+    {"A","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?)(.+?) (?:cada dia|cada día|tots els dies|todos los días|every day|daily|ogni giorno|tutti i giorni)"},
+    {"A","(?:set (?:a )?daily alarm|(?:posa |pon )?(?:una |la |l')?alarma diària|(?:posa |pon )?(?:una |la )?alarma diaria|(?:imposta )?(?:una |la )?sveglia giornaliera) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?)(.+)"},
+    {"C","(?:desactiva (?:l'alarma diària|el despertador diari|la alarma diaria|el despertador diario)|(?:disable|turn off|cancel) (?:the |my )?daily alarm|disattiva la sveglia giornaliera)"},
+    {"K","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?)(.+)"},
+    {"q","(?:(?:busca|cerca|troba|mira) (?:(?:a|en|entre) )?les (?:meves )?notes|(?:busca|encuentra|mira) en (?:las|mis) notas|(?:search|look in|check) (?:my |the )?notes|(?:cerca|trova) (?:nelle (?:mie )?note|nei (?:miei )?appunti))[,:]?(?: (?:sobre|for|about))?(?: (.+))?"},
+    {"q","(?:busca|cerca|troba|encuentra|find|look for|search for|trova) (.+?) (?:a les (?:meves )?notes|en (?:las|mis) notas|in (?:my |the )?notes|nelle (?:mie )?note|nei (?:miei )?appunti)"},
     {"s","(?:què (?:hi ha|tinc) a la llista(?: de la compra)?|llegeix(?:-me)? la llista de la compra|qué (?:hay|tengo) en la lista de la compra|lee (?:mi|la) lista de la compra|(?:read|show)(?: me)? (?:the|my) shopping list|what(?:'s| is) on my shopping list|leggi la lista della spesa|cosa c'è nella lista della spesa)"},
     {"r","(?:quins recordatoris tinc|llegeix(?:-me)? els recordatoris|qué recordatorios tengo|lee mis recordatorios|(?:read|show)(?: me)? my reminders|leggi i (?:miei )?promemoria)"},
+    {"j","(?:(?:quina|quan|on) (?:és|es) (?:la )?(?:meva )?(?:pr[òóo]xima|propera|següent) (?:cita|reunió)|(?:quan|a quina hora) (?:tinc|comença) la (?:pr[òóo]xima|propera|següent) (?:cita|reunió)|què (?:tinc|ve) després|(?:cuál|cuándo|dónde) es (?:mi|la) (?:próxima|siguiente) (?:cita|reunión)|(?:cuándo|a qué hora) tengo (?:mi|la) próxima (?:cita|reunión)|(?:what|when|where)(?:'s| is) (?:my |the )?next (?:appointment|event|meeting)|what(?:'s| is) next (?:on (?:my |the )?(?:calendar|agenda)|for me)|(?:qual è|quando è|quando ho|dov'è) (?:il |la )?(?:mio |mia )?(?:prossimo appuntamento|prossima riunione))"},
+    {"o","(?:què tinc ara(?: (?:mateix|a l'agenda))?|quina (?:cita|reunió) tinc ara|qué tengo ahora(?: mismo)?|what do i have (?:right )?now|what(?:'s| is) on my calendar (?:right )?now|cosa ho (?:adesso|ora))"},
     {"a","(?:què tinc avui|què tinc a l'agenda(?: d'avui)?|llegeix(?:-me)? l'agenda d'avui|qué tengo hoy|lee (?:la|mi) agenda de hoy|what(?:'s| is) on my (?:calendar|agenda)(?: today)?|what do i have today|read my calendar|cosa ho oggi|leggi l'agenda di oggi)"},
     {"T","(?:(?:posa|inicia|engega|pon|inicia|set|start|avvia|imposta) )?(?:(?:un|el|a|the|il) )?(?:temporitzador|temporizador|timer)(?: (?:de|per|para|for|da|di|d'))?[,]? (.+?) (?:minuts?|minutos?|minutes?|minut[io]|min)"},
     {"T","(?:set |start )?(?:a )?([a-z0-9]+)[ -]minute timer"},
@@ -26,17 +41,39 @@ final class LocalAction {
     {"S","aggiungi (.+?) alla (?:mia )?lista della spesa"},
     {"S","(?:(?:afegeix|apunta|anota) a la llista de (?:la )?compra|(?:añade|apunta|anota) a la lista de (?:la )?compra|aggiungi alla lista della spesa|llista de la compra|lista de la compra|shopping list|lista della spesa)[,:]? (.+)"},
     {"M","(?:recorda que|recorda això|desa a la memòria|recuerda que|guarda en la memoria|remember that|save to memory|ricorda che|salva in memoria)[,:]? (.+)"},
-    {"B","(?:recorda[' -]m|avisa[' -]m|recuérdame|avísame|remind me|ricordami)[, ]+(?:d'aquí (?:a|uns)|d'aqui (?:a|uns)|en|dentro de|in|tra|fra) ([^,]{1,23}?) (minuts?|minutos?|minutes?|minut[io]|min|hora|hores|horas|hours?|ora|ore)[, ]+(?:(?:que|to|di) )?(.+)"},
-    {"@","(?:recorda[' -]m|avisa[' -]m|recuérdame|avísame|remind me|ricordami)[, ]+(?:(?:que|to|di) )?(.+?)[, ]+(?:d'aquí (?:a|uns)|d'aqui (?:a|uns)|en|dentro de|in|tra|fra) ([^,]{1,23}?) (minuts?|minutos?|minutes?|minut[io]|min|hora|hores|horas|hours?|ora|ore)"},
+    {"B","(?:recorda[' -]me?|avisa[' -]me?|recuérdame|avísame|remind me|ricordami)[,. ]+(?:d'aquí (?:a|uns)|d'aqui (?:a|uns)|en|dentro de|in|tra|fra) ([^,]{1,23}?) (minuts?|minutos?|minutes?|minut[io]|min|hora|hores|horas|hours?|ora|ore)[, ]+(?:(?:que|to|di) )?(.+)"},
+    {"@","(?:recorda[' -]me?|avisa[' -]me?|recuérdame|avísame|remind me|ricordami)[, ]+(?:(?:que|to|di) )?(.+?)[, ]+(?:d'aquí (?:a|uns)|d'aqui (?:a|uns)|en|dentro de|in|tra|fra) ([^,]{1,23}?) (minuts?|minutos?|minutes?|minut[io]|min|hora|hores|horas|hours?|ora|ore)"},
     {"R","(?:recorda[' -]m|recorda'm que|crea un recordatori(?: per)?|recuérdame|crea un recordatorio(?: para)?|remind me(?: to)?|add a reminder(?: to)?|ricordami(?: di)?|crea un promemoria)[,:]? (.+)"},
     {"D","(?:apunta al diari|anota al diari|escriu al diari|diari|apunta en el diario|anota en el diario|diario|add to my diary|diary entry|write in my diary|scrivi nel diario)[,:]? (.+)"},
     {"E","(?:crea una cita(?: per)?|afegeix (?:una cita|un acte)(?: per)?|añade una cita(?: para)?|create an? (?:event|appointment)(?: for)?|add an event(?: for)?|crea un (?:appuntamento|evento)(?: per)?)[,:]? (.+)"},
   };
   String wire(){return "J"+nonce+kind+value;}
+  boolean fact(){return "hdpcy".contains(kind);}
+  String query(){return "K"+nonce+kind;}
+  String reading(String payload){
+    if(!fact()||!payload.startsWith(nonce)||payload.length()<=8||payload.getBytes(StandardCharsets.UTF_8).length>159)return null;
+    String value=payload.substring(8);
+    return value.trim().isEmpty()||value.matches("(?s).*\\p{Cntrl}.*")?null:value;
+  }
   boolean writes(){return Character.isUpperCase(kind.charAt(0));}
   static String say(String code,String lang){
     String[] words;
     switch(code){
+      case "j":words=new String[]{"No upcoming timed appointments in the synced calendar.", "No hay próximas citas con hora en la agenda sincronizada.", "No hi ha cap cita amb hora pendent a l’agenda sincronitzada.", "Non ci sono altri appuntamenti con orario nell’agenda sincronizzata."};break;
+      case "o":words=new String[]{"No appointment is in progress.", "No tienes ninguna cita en curso.", "No tens cap cita en curs.", "Nessun appuntamento in corso."};break;
+      case "nextToday":words=new String[]{"Today", "Hoy", "Avui", "Oggi"};break;
+      case "nextTomorrow":words=new String[]{"Tomorrow", "Mañana", "Demà", "Domani"};break;
+      case "nextSoon":words=new String[]{"in", "dentro de", "d’aquí a", "tra"};break;
+      case "nextMinute":words=new String[]{"minute", "minuto", "minut", "minuto"};break;
+      case "nextMinutes":words=new String[]{"minutes", "minutos", "minuts", "minuti"};break;
+      case "until":words=new String[]{"until", "hasta", "fins a", "fino alle"};break;
+      case "z":words=new String[]{"Ask me from the watch.", "Pregúntamelo desde el reloj.", "Pregunta-m’ho des del rellotge.", "Chiedimelo dall’orologio."};break;
+      case "g":words=new String[]{"The watch could not provide this reading.", "No he podido leer el dato del reloj.", "No he pogut llegir la dada del rellotge.", "Non ho potuto leggere il dato dell’orologio."};break;
+      case "K":words=new String[]{"Alarm set on the watch.", "Alarma programada en el reloj.", "Alarma programada al rellotge.", "Sveglia impostata sull’orologio."};break;
+      case "A":words=new String[]{"Daily alarm set.", "Alarma diaria activada.", "Alarma diària activada.", "Sveglia giornaliera impostata."};break;
+      case "C":words=new String[]{"Daily alarm disabled.", "Alarma diaria desactivada.", "Alarma diària desactivada.", "Sveglia giornaliera disattivata."};break;
+      case "t":words=new String[]{"Give a time in 24-hour format.", "Indica la hora en formato de 24 horas.", "Indica l’hora en format de 24 hores.", "Indica l’ora in formato 24 ore."};break;
+      case "q":words=new String[]{"No match in the notes enabled for voice search.", "No he encontrado coincidencias en las notas activadas para la voz.", "No he trobat cap coincidència a les notes activades per a la veu.", "Nessun risultato nelle note abilitate per la ricerca vocale."};break;
       case "B":words=new String[]{"Reminder set on your watch.", "Aviso programado en el reloj.", "Avís programat al rellotge.", "Promemoria impostato sull’orologio."};break;
       case "b":words=new String[]{"Choose between one minute and 24 hours.", "Elige entre un minuto y 24 horas.", "Tria entre un minut i 24 hores.", "Scegli da un minuto a 24 ore."};break;
       case "u":words=new String[]{"Ask for this alert on the watch.", "Pide el aviso desde el reloj.", "Demana l’avís des del rellotge.", "Chiedi l’avviso dall’orologio."};break;
@@ -172,15 +209,71 @@ final class LocalAction {
       default:return 0;
     }
   }
+  private static int hour(String text){
+    if(text.matches("[0-9]{1,2}"))return Integer.parseInt(text);
+    return text.matches("[0-9]+")||number(text)==0?-1:number(text);
+  }
+  private static int offset(String key){
+    if(key==null)return 0;
+    switch(key){
+      case "i quart":return 15;
+      case "i mitja":return 30;
+      case "i tres quarts":return 45;
+      case "y cuarto":return 15;
+      case "y media":return 30;
+      case "e un quarto":return 15;
+      case "e mezza":return 30;
+      case "thirty":return 30;
+      case "un quart":return 15;
+      case "dos quarts":return 30;
+      case "tres quarts":return 45;
+      default:return 0;
+    }
+  }
+  private static String clock(String raw){
+    String value=raw.toLowerCase(Locale.ROOT);
+    switch(value){
+      case "midnight":return "00:00";
+      case "mitjanit":return "00:00";
+      case "medianoche":return "00:00";
+      case "mezzanotte":return "00:00";
+      case "noon":return "12:00";
+      case "migdia":return "12:00";
+      case "mediodía":return "12:00";
+      case "mezzogiorno":return "12:00";
+      default:break;
+    }
+    Matcher quarter=Pattern.compile("(un quart|dos quarts|tres quarts) (?:de |d')([a-zà-ÿ0-9]+)").matcher(value);
+    if(quarter.matches()){
+      int h=hour(quarter.group(2));
+      if(h<1||h>24)return null;
+      return String.format(Locale.ROOT,"%02d:%02d",(h+23)%24,offset(quarter.group(1)));
+    }
+    Matcher m=Pattern.compile("([a-zà-ÿ0-9]+)(?:[:.h]([0-9]{2})| (i quart|i mitja|i tres quarts|y cuarto|y media|e un quarto|e mezza|thirty))?(?: *(am|pm|a\\.m|p\\.m|del matí|de la tarda|del vespre|de la nit|de la mañana|de la tarde|de la noche|di mattina|di sera|h))?").matcher(value);
+    if(!m.matches())return null;
+    int h=hour(m.group(1)),minute=m.group(2)==null?offset(m.group(3)):Integer.parseInt(m.group(2));
+    if(h<0||h>=24||minute>=60)return null;
+    String period=m.group(4);
+    if(period!=null&&!period.equals("h")){
+      if(h<1||h>12)return null;
+      h=h%12+(java.util.Arrays.asList("pm", "p.m", "de la tarda", "del vespre", "de la nit", "de la tarde", "de la noche", "di sera").contains(period)?12:0);
+    }
+    return String.format(Locale.ROOT,"%02d:%02d",h,minute);
+  }
   static LocalAction parse(String text){
     if(text.getBytes(StandardCharsets.UTF_8).length>8192)return null;
     String q=text.replace('’','\'').replaceAll("\\s+"," ").replaceAll("^[¡¿!.? ]+|[¡¿!.? ]+$","")
-      .replaceFirst("(?i)^(?:mica|hey mica|ei mica|oye mica|ehi mica)[,]? ","");
+      .replaceFirst("(?i)^(?:(?:hey|ei|oye|ehi) )?mic[aà][,.]? ","");
     for(String[] rule:rules){
       Matcher m=Pattern.compile(rule[1],Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE).matcher(q);
       if(!m.matches())continue;
-      String value=m.groupCount()>0?m.group(1).trim():"";
+      String value=m.groupCount()>0&&m.group(1)!=null?m.group(1).trim():"";
       String kind=rule[0];
+      if(kind.equals("C"))value="-";
+      if(kind.equals("A")||kind.equals("K")){
+        value=clock(value);
+        if(value==null)return new LocalAction("t","");
+      }
       if(kind.equals("B")||kind.equals("@")){
         boolean after=kind.equals("@");
         int count=number(m.group(after?2:1));

@@ -4,6 +4,7 @@ import asyncio
 import argparse
 import contextlib
 import os
+import json
 import signal
 import re
 from pathlib import Path
@@ -21,6 +22,7 @@ import bridge
 async def native(root,options,exe,ready):
     argv=[str(exe),"--worker","--state",str(root),"serve","--bind","127.0.0.1",
           "--port",str(options.port),"--pipeline",str(options.pipeline.resolve())]
+    if getattr(options,"pocket",False):argv.append("--pocket")
     if getattr(options,"gateway_url",None):
         argv.extend(["--gateway-url",options.gateway_url,"--session",options.session])
     # Deliberately omit the Homebrew, Ollama, Python and OpenClaw paths.
@@ -35,18 +37,41 @@ async def native(root,options,exe,ready):
     finally:
         if process.returncode is None:
             with contextlib.suppress(ProcessLookupError):os.killpg(process.pid,signal.SIGINT)
-            try:await asyncio.wait_for(process.wait(),6)
+            try:await asyncio.wait_for(process.communicate(),6)
             except asyncio.TimeoutError:
                 with contextlib.suppress(ProcessLookupError):os.killpg(process.pid,signal.SIGKILL)
-                await process.wait()
+                await process.communicate()
+        # Drain and close the transport before asyncio.run destroys the loop.
+        if process.stdout is not None and not process.stdout.at_eof():
+            await process.stdout.read()
 
 
-async def run(root, profile, sample, agent=None, firmware=False, binary=None):
+async def run(root, profile, sample, agent=None, firmware=False, binary=None, note=None, fact=False):
     model=assistant.Pipeline(profile)
-    if model.provider not in ("local","apple") and not (agent and model.provider=="agent" and agent.gateway_url.startswith("ws://127.0.0.1:")):
+    if note or fact:
+        assert firmware and not agent and not (note and fact)
+        # Use a commands-only worker. A positive result must come from the
+        # approved transcript, not the LLM or the conversation history.
+        profile=root/"only-commands.json"
+        profile.write_text(json.dumps(dict(provider="commands",whisper=str(model.whisper),tts="say")))
+        model=assistant.Pipeline(profile)
+        if binary:
+            assistant.helper=lambda name: str(binary.resolve().parent/name)
+    if note:
+        from notes import Notes
+        body=await model.transcribe(note,"ca",progress=lambda done,total:None)
+        assert "biblioteca" in body.lower(),body
+        Notes(root).save(dict(id="",rev=0,title="Reunió de divendres",body=body,tags="",enabled=True))
+    elif not fact and model.provider not in ("local","apple") and not (agent and model.provider=="agent" and agent.gateway_url.startswith("ws://127.0.0.1:")):
         raise ValueError("This test accepts local engines only")
     model.check()
-    pcm=await model.speak("Bon dia! Quin és el resultat de dos més dos? Respon en català.","ca")
+    prompt="Busca a les meves notes la biblioteca." if note else "Bon dia! Quin és el resultat de dos més dos? Respon en català."
+    expected=r"\bbiblioteca\b" if note else r"\b(?:4|quatre)\b"
+    if fact:
+        prompt="Quina bateria em queda?"
+        expected=r"\b(?:61|seixanta[- ](?:i[- ])?(?:un|u))\b"
+    pcm=await model.speak(prompt,"ca")
+    if note or fact:print("Spoken request",await model.transcribe(pcm,"ca",live=True))
     assert len(pcm)>24000
     if not agent:bridge.initialize(root,"127.0.0.1")
     tls=ssl.create_default_context(cafile=str(root/"ca.pem"))
@@ -77,14 +102,14 @@ async def run(root, profile, sample, agent=None, firmware=False, binary=None):
             received=(root/"speaker.pcm").read_bytes()
             answer=(root/"reply.txt").read_text()
             print("Watch text",answer)
-            assert len(received)>9000 and re.search(r"\b(?:4|quatre)\b",answer.lower())
+            assert len(received)>9000 and re.search(expected,answer.lower())
             wav=sample or root/"playback.wav"
             with wave.open(str(wav),"wb") as file:
                 file.setparams((1,2,24000,0,"NONE","not compressed"))
                 file.writeframes(received)
             verified=await model.transcribe(wav,"ca")
             print("Verification",verified)
-            assert re.search(r"\b(?:4|quatre)\b",verified.lower()),"TTS round trip did not preserve the answer"
+            assert re.search(expected,verified.lower()),"TTS round trip did not preserve the answer"
             return
         r,w=await asyncio.open_connection("127.0.0.1",port,ssl=tls)
         try:
@@ -109,7 +134,7 @@ async def run(root, profile, sample, agent=None, firmware=False, binary=None):
                 if k==b"A":
                     answer=d.decode();print("Response",answer)
                 if k==b"V":
-                    if not received:assert re.search(r"\b(?:4|quatre)\b",answer.lower()), "Wrong result from the local model"
+                    if not received:assert re.search(expected,answer.lower()), "Wrong result from the local model"
                     assert len(d)<=1920 and not len(d)%2
                     received.extend(d)
                 if k==b"D":break
@@ -124,7 +149,7 @@ async def run(root, profile, sample, agent=None, firmware=False, binary=None):
                     file.writeframes(received)
                 verified=await model.transcribe(sample,"ca")
                 print("Verification",verified)
-                assert re.search(r"\b(?:4|quatre)\b",verified.lower()), "TTS round trip did not preserve the answer"
+                assert re.search(expected,verified.lower()), "TTS round trip did not preserve the answer"
         finally:
             w.close()
             with contextlib.suppress(OSError):await w.wait_closed()
@@ -136,7 +161,9 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("profile",type=Path)
     parser.add_argument("--out",type=Path)
+    parser.add_argument("--note",type=Path,help="Local voice search of a synthetic Catalan memo containing biblioteca.")
+    parser.add_argument("--fact",action="store_true",help="Query the actual C++ worker's synthetic 61 percent charge.")
     parser.add_argument("--firmware",action="store_true")
     parser.add_argument("--binary",type=Path)
     args=parser.parse_args()
-    with tempfile.TemporaryDirectory() as path:asyncio.run(run(Path(path),args.profile,args.out,firmware=args.firmware,binary=args.binary))
+    with tempfile.TemporaryDirectory() as path:asyncio.run(run(Path(path),args.profile,args.out,firmware=args.firmware,binary=args.binary,note=args.note,fact=args.fact))

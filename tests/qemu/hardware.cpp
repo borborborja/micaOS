@@ -22,10 +22,14 @@ bool hd_begin(uint32_t, int count, uint8_t) {
   }
   return true;
 }
+uint16_t *panelForTesting;
 uint16_t *hd_buffer() { return buffers[sending]; }
 void hd_send(int x,int y,int w,int h) {
   if (x<0 || y<0 || w<=0 || h<=0 || x+w>HALO_W || y+h>HALO_H || h>HALO_ROWS)
     esp_rom_printf("MICA FAIL display bounds %d %d %d %d\n",x,y,w,h);
+  else if(panelForTesting)
+    for(int row=0;row<h;++row)
+      memcpy(panelForTesting+(y+row)*HALO_W+x,buffers[sending]+row*w,sizeof(uint16_t)*w);
   sending^=1;
 }
 void hd_wait_idle() {}

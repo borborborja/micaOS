@@ -30,6 +30,8 @@ from cryptography.hazmat.primitives.asymmetric import ec, ed25519
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
+import pocket_link
+from assistant import plain
 
 RATE = 24000
 MAX_FRAME = 2048
@@ -73,42 +75,88 @@ def host_name(host):
     return host
 
 
+def tls_dir(state):
+    # A previous release intentionally discarded its CA key. Keep that pair
+    # untouched until the owner explicitly requests a new trust anchor.
+    newer=state/"tls-v2"
+    return newer if newer.is_dir() else state
+
+
+def issue_leaf(path,host,now=None):
+    host=host_name(host)
+    now=now or dt.datetime.now(dt.timezone.utc)
+    ca=x509.load_pem_x509_certificate((path/"ca.pem").read_bytes())
+    signing=serialization.load_pem_private_key((path/"ca-key.pem").read_bytes(),None)
+    server=serialization.load_pem_private_key((path/"server-key.pem").read_bytes(),None)
+    if not ca.public_key()==signing.public_key():
+        raise ValueError("Invalid local signing identity")
+    try:
+        alternative=x509.IPAddress(ipaddress.IPv4Address(host))
+    except ValueError:
+        alternative=x509.DNSName(host)
+    name=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,host)])
+    leaf=(x509.CertificateBuilder().subject_name(name).public_key(server.public_key())
+          .issuer_name(ca.subject).serial_number(x509.random_serial_number())
+          .not_valid_before(now-dt.timedelta(days=1)).not_valid_after(now+dt.timedelta(days=89))
+          .add_extension(x509.BasicConstraints(ca=False,path_length=None),critical=True)
+          .add_extension(x509.SubjectKeyIdentifier.from_public_key(server.public_key()),critical=False)
+          .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(signing.public_key()),critical=False)
+          .add_extension(x509.SubjectAlternativeName([alternative]),critical=False)
+          .add_extension(x509.KeyUsage(True,False,False,False,False,False,False,False,False),critical=True)
+          .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]),critical=False)
+          .sign(signing,hashes.SHA256()))
+    write_secret(path/"server.pem",cert_pem(leaf))
+
+
+def new_authority(directory,host):
+    ca_key=ec.generate_private_key(ec.SECP256R1())
+    name=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,"micaOS local CA")])
+    now=dt.datetime.now(dt.timezone.utc)
+    ca=(x509.CertificateBuilder().subject_name(name).public_key(ca_key.public_key())
+        .issuer_name(name).serial_number(x509.random_serial_number())
+        .not_valid_before(now-dt.timedelta(days=2)).not_valid_after(now+dt.timedelta(days=7304))
+        .add_extension(x509.BasicConstraints(ca=True,path_length=0),critical=True)
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()),critical=False)
+        .add_extension(x509.KeyUsage(False,False,False,False,False,True,True,False,False),critical=True)
+        .sign(ca_key,hashes.SHA256()))
+    write_secret(directory/"ca.pem",cert_pem(ca))
+    write_secret(directory/"ca-key.pem",private_pem(ca_key))
+    write_secret(directory/"server-key.pem",private_pem(ec.generate_private_key(ec.SECP256R1())))
+    issue_leaf(directory,host,now)
+
+
+def upgrade_authority(state):
+    if (tls_dir(state)/"ca-key.pem").exists() or not (state/"ca.pem").exists():
+        raise ValueError("Aquest perfil ja utilitza certificats renovables.")
+    host=host_name((state/"host").read_text().strip())
+    with tempfile.TemporaryDirectory(dir=state) as tmp:
+        path=Path(tmp)/"authority"
+        path.mkdir(mode=0o700)
+        new_authority(path,host)
+        path.rename(state/"tls-v2")
+    pocket_link.revoke(state)
+
+
+def renew_if_due(state,now=None):
+    path=tls_dir(state)
+    if not (path/"ca-key.pem").is_file():
+        return False
+    now=now or dt.datetime.now(dt.timezone.utc)
+    leaf=x509.load_pem_x509_certificate((path/"server.pem").read_bytes())
+    if now<leaf.not_valid_before_utc or leaf.not_valid_after_utc-now<=dt.timedelta(days=30):
+        issue_leaf(path,(state/"host").read_text().strip(),now)
+        return True
+    return False
+
+
 def initialize(state, host):
     host = host_name(host)
-    for name in ("device.pem", "ca.pem", "server.pem", "server-key.pem", "watch-token", "host"):
-        if (state / name).exists():
+    for name in ("device.pem","ca.pem","ca-key.pem","server.pem","server-key.pem","watch-token","host","tls-v2"):
+        if (state/name).exists():
             raise ValueError(f"{state} already contains bridge settings")
     state.mkdir(parents=True, mode=0o700, exist_ok=True)
-    ca_key, server_key = (ec.generate_private_key(ec.SECP256R1()) for _ in range(2))
-    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "micaOS local CA")])
-    server_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, host)])
-
-    def certificate(name, key):
-        # The watch synchronizes its clock before performing certificate validation.
-        return (x509.CertificateBuilder().subject_name(name).public_key(key.public_key())
-                .issuer_name(ca_name).serial_number(x509.random_serial_number())
-                .not_valid_before(dt.datetime(2020, 1, 1, tzinfo=dt.timezone.utc))
-                .not_valid_after(dt.datetime(2045, 1, 1, tzinfo=dt.timezone.utc)))
-
-    ca = (certificate(ca_name, ca_key)
-          .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
-          .add_extension(x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()), critical=False)
-          .add_extension(x509.KeyUsage(False, False, False, False, False, True, True, False, False),
-                         critical=True)
-          .sign(ca_key, hashes.SHA256()))
-    alternative_names = [x509.DNSName(host)]
-    with contextlib.suppress(ValueError):
-        alternative_names.append(x509.IPAddress(ipaddress.IPv4Address(host)))
-    server = (certificate(server_name, server_key)
-              .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-              .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(ca_key.public_key()), critical=False)
-              .add_extension(x509.SubjectAlternativeName(alternative_names), critical=False)
-              .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
-              .sign(ca_key, hashes.SHA256()))
+    new_authority(state,host)
     write_secret(state / "device.pem", private_pem(ed25519.Ed25519PrivateKey.generate()))
-    write_secret(state / "ca.pem", cert_pem(ca))
-    write_secret(state / "server.pem", cert_pem(server))
-    write_secret(state / "server-key.pem", private_pem(server_key))
     write_secret(state / "watch-token", secrets.token_urlsafe(32).encode("ascii"))
     write_secret(state / "host", host.encode("ascii"))
     print(f"Created micaOS bridge identity for {host} in {state}")
@@ -257,8 +305,8 @@ class Gateway:
             await asyncio.gather(self.receiver, return_exceptions=True)
 
 
-async def read_frame(reader):
-    kind, length = struct.unpack("!cH", await reader.readexactly(3))
+async def read_frame(reader,header=None):
+    kind, length = struct.unpack("!cH", header or await reader.readexactly(3))
     if length > MAX_FRAME:
         raise BridgeError(b"G", "Watch sent an oversized frame")
     return kind, await reader.readexactly(length)
@@ -422,6 +470,8 @@ async def gateway_events(gateway, writer, playback, session_id, ready, extended=
                 if not event.get("final") and not text.startswith(last_text[role]):
                     text = last_text[role] + text
                 last_text[role] = "" if event.get("final") else text[-2000:]
+                if role=="assistant":
+                    text=plain(text)
                 if extended and role=="assistant" and event.get("final"):
                     await long_answer(writer,text)
                 short = " ".join(text.split())[-48:].encode("utf-8")[-150:]
@@ -542,7 +592,7 @@ async def ask_agent(gateway, session, question, directions, writer):
     Never retry a submission with a different key or abort another run.
     """
     session=agent_session(session)
-    if gateway.submission is not None or not question.strip() or len(question)>8000:
+    if gateway.submission is not None or not question.strip() or len(question)>(8000 if writer else 52000):
         raise BridgeError(b"T","Unexpected agent turn")
     key=str(uuid.uuid4())
     gateway.submission=key
@@ -566,7 +616,7 @@ async def ask_agent(gateway, session, question, directions, writer):
                 raise BridgeError(b"T","OpenClaw agent timed out")
             try:
                 event=await asyncio.wait_for(gateway.events.get(),min(.8,deadline-clock()))
-            except TimeoutError:
+            except (asyncio.TimeoutError,TimeoutError):
                 if gateway.receiver and gateway.receiver.done():
                     raise BridgeError(b"G","Connection to OpenClaw closed")
                 continue
@@ -577,9 +627,9 @@ async def ask_agent(gateway, session, question, directions, writer):
                 done=True
                 raise BridgeError(b"T","OpenClaw agent turn stopped")
             text=visible_text(event.get("message"))
-            if state=="delta" and text and clock()-previous>.2:
+            if writer and state=="delta" and text and clock()-previous>.2:
                 previous=clock()
-                await send_frame(writer,b"A",caption(text[-48:]))
+                await send_frame(writer,b"A",caption(plain(text)[-48:]))
             if state=="final":
                 done=True
                 if not text:
@@ -595,14 +645,29 @@ async def ask_agent(gateway, session, question, directions, writer):
 async def converse(pipeline, reader, writer, lang, agent=None, session=None, extended=False):
     """Live VAD / PTT with local speech recognition and synthesis."""
     from assistant import SpeechGate
-    from intents import parse, phrase
+    from intents import parse, phrase, FACTS
 
+    feedback = None
     decision = None
     nonce = b""
 
     async def direct(action):
-        nonlocal decision, nonce
+        nonlocal decision, nonce, feedback
         code, value = action
+        if code in FACTS:
+            if not extended:
+                return phrase("g",lang)
+            nonce = ("%08x" % (secrets.randbelow(0xffffffff)+1)).encode()
+            feedback = asyncio.get_running_loop().create_future()
+            try:
+                # Earlier firmware treats a longer W message as plain "thinking".
+                await send_frame(writer,b"W",b"?"+nonce+code.encode())
+                return await asyncio.wait_for(feedback,3)
+            except asyncio.TimeoutError:
+                return phrase("g",lang)
+            finally:
+                feedback=None
+                nonce=b""
         if code.isupper():
             nonce = ("%08x" % (secrets.randbelow(0xffffffff)+1)).encode()
             decision = asyncio.get_running_loop().create_future()
@@ -610,13 +675,15 @@ async def converse(pipeline, reader, writer, lang, agent=None, session=None, ext
                 await send_frame(writer,b"J",nonce+code.encode()+value.encode("utf-8"))
                 outcome = await asyncio.wait_for(decision,48)
                 if outcome != b"+":
-                    return phrase("f" if outcome==b"!" and code=="B" else "!" if outcome==b"!" else "-",lang)
+                    return phrase("f" if outcome==b"!" and code in ("B","K","A","C") else "!" if outcome==b"!" else "-",lang)
             except TimeoutError:
                 return phrase("-",lang)
             finally:
                 decision = None
                 nonce = b""
         try:
+            if code=="q":
+                return await asyncio.to_thread(pipeline.book.apply,code,value,lang)
             return pipeline.book.apply(code,value,lang)
         except (ValueError,OSError):
             return phrase("!",lang)
@@ -640,9 +707,11 @@ async def converse(pipeline, reader, writer, lang, agent=None, session=None, ext
         if action:
             response=await direct(action)
         elif agent is not None:
-            response=await ask_agent(agent,session,text,pipeline.directions(lang),writer)
+            response=await ask_agent(agent,session,pipeline.with_memory(text),pipeline.directions(lang),writer)
         else:
             response=await pipeline.ask(text, lang, history)
+        if response and not action:
+            response=plain(response)
         if not response:
             raise BridgeError(b"T","No response from chat model")
         if extended:
@@ -689,11 +758,19 @@ async def converse(pipeline, reader, writer, lang, agent=None, session=None, ext
             if incoming not in done:
                 continue
             kind, data = incoming.result()
-            if kind not in (b"M",b"J") and data:
+            if kind not in (b"M",b"J",b"K") and data:
                 raise BridgeError(b"G","Invalid control frame")
             if kind == b"C":
                 return
-            if kind == b"J":
+            if kind==b"K":
+                if feedback is not None and not feedback.done() and data[:8]==nonce and 8<len(data)<=159:
+                    try:
+                        value=data[8:].decode()
+                    except UnicodeDecodeError:
+                        value=""
+                    if value.strip() and value.isprintable():
+                        feedback.set_result(value.strip())
+            elif kind == b"J":
                 if decision is not None and not decision.done() and len(data)==9 and data[:8]==nonce and data[-1:] in (b"+",b"-",b"!"):
                     decision.set_result(data[-1:])
             elif kind == b"P":
@@ -737,14 +814,58 @@ async def serve(state, options):
         raise ValueError("Invalid voice bridge credential")
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.minimum_version = ssl.TLSVersion.TLSv1_2
-    tls.load_cert_chain(state / "server.pem", state / "server-key.pem")
+    renew_if_due(state)
+    certs=tls_dir(state)
+    tls.load_cert_chain(certs / "server.pem", certs / "server-key.pem")
+
+    async def renew():
+        while True:
+            await asyncio.sleep(86400)
+            if renew_if_due(state):
+                tls.load_cert_chain(certs / "server.pem",certs / "server-key.pem")
+
     call_lock = asyncio.Lock()
+
+    async def mobile_turn(item):
+        lang,voice=item["lang"],item["voice"]
+        if pipeline.provider!="agent":
+            return await pipeline.ask(item["text"],lang,item["history"],voice=voice,include_memory=False)
+        async with connect_gateway(url) as ws:
+            gateway=Gateway(ws,state,lang,url,agent=True)
+            try:
+                await gateway.open()
+                return await ask_agent(gateway,options.session,item["text"],pipeline.directions(lang,voice),None)
+            finally:
+                await gateway.stop()
+
+    async def mobile_dictation(pcm,lang):
+        # Same minimum voiced interval as a spoken turn. Transcription only.
+        if len(pcm)<3200:
+            return ""
+        loud=0
+        for (sample,) in struct.iter_unpack("<h",pcm):
+            if abs(sample)>=pipeline.threshold:
+                loud+=1
+                if loud>=200:
+                    return await pipeline.transcribe(pcm,lang,live=True,rate=16000)
+        return ""
+
+    channel=None
+    if getattr(options,"pocket",False):
+        if not pipeline or pipeline.provider not in pocket_link.ENGINES:
+            raise ValueError("Pocket requires a local, Apple or OpenClaw Agent profile")
+        target=options.session if pipeline.provider=="agent" else pipeline.model if pipeline.provider=="local" else "Apple Intelligence"
+        channel=pocket_link.Channel(state,write_secret,call_lock,mobile_turn,mobile_dictation,pipeline.provider,target)
 
     async def client(reader, writer):
         authenticated = False
         pulse = None
         try:
-            kind, packet = await asyncio.wait_for(read_frame(reader), 5)
+            header=await asyncio.wait_for(reader.readexactly(3),5)
+            if header==b"POS" and channel:
+                await channel.handle(reader,writer)
+                return
+            kind, packet = await asyncio.wait_for(read_frame(reader,header), 5)
             version, separator, credentials = packet.partition(b"\n")
             received, separator2, language = credentials.partition(b"\n")
             if (kind != b"L" or not separator or not separator2 or version not in (b"1",TLS_PROTOCOL)
@@ -771,7 +892,7 @@ async def serve(state, options):
                             await relay(gateway, reader, writer, options, lang, extended)
                     finally:
                         await gateway.stop()
-        except (BridgeError, OSError, ValueError, TimeoutError, WebSocketException, KeyError, TypeError, asyncio.QueueFull) as exc:
+        except (BridgeError, OSError, ValueError, TimeoutError, asyncio.TimeoutError, WebSocketException, KeyError, TypeError, asyncio.QueueFull) as exc:
             if authenticated:
                 status = exc.status if isinstance(exc, BridgeError) else b"G"
                 detail = str(exc) if isinstance(exc, BridgeError) else type(exc).__name__
@@ -792,7 +913,12 @@ async def serve(state, options):
                                         ssl_handshake_timeout=6)
     print(f"micaOS voice bridge is listening on {options.bind}:{options.port}", flush=True)
     async with server:
-        await server.serve_forever()
+        rotation=asyncio.create_task(renew())
+        try:
+            await server.serve_forever()
+        finally:
+            rotation.cancel()
+            await asyncio.gather(rotation,return_exceptions=True)
 
 
 async def check(state, options):
@@ -811,7 +937,7 @@ def watch_link(state, port):
     """Only transport credentials leave the bridge. No provider, device or Gateway secret."""
     host = host_name((state / "host").read_text().strip())
     secret = (state / "watch-token").read_text().strip()
-    ca = (state / "ca.pem").read_text()
+    ca = (tls_dir(state) / "ca.pem").read_text()
     if not re.fullmatch(r"[A-Za-z0-9_-]{24,63}", secret) or len(ca) >= 1400:
         raise ValueError("Invalid bridge state")
     x509.load_pem_x509_certificate(ca.encode("ascii"))
@@ -838,7 +964,7 @@ def provision(state, options):
     if not 1 <= len(ssid) <= 32 or len(password) > 64 or b"\x00" in ssid + password:
         raise ValueError("Invalid Wi-Fi SSID or password length")
     fields = [ssid, password, host.encode("ascii"), str(options.port).encode("ascii"),
-              (state / "watch-token").read_bytes().strip(), (state / "ca.pem").read_bytes()]
+              (state / "watch-token").read_bytes().strip(), (tls_dir(state) / "ca.pem").read_bytes()]
     payload = base64.b64encode(b"\0".join(fields) + b"\0")
     with serial.Serial(options.serial, 115200, timeout=0.25, write_timeout=4) as port:
         def expect(message):
@@ -890,6 +1016,7 @@ def main():
     serve_cmd.add_argument("--session", default="agent:main:mica", help="OpenClaw session key")
     serve_cmd.add_argument("--provider", help="override the Gateway's configured realtime provider")
     serve_cmd.add_argument("--pipeline", type=Path, help="JSON profile for local STT, selected chat model and local TTS instead of Gateway Talk")
+    serve_cmd.add_argument("--pocket",action="store_true",help="also accept a client authorized by the local Pocket panel")
     serve_cmd.add_argument("--bind", default="0.0.0.0")
     serve_cmd.add_argument("--port", type=tcp_port, default=8765)
     options = parser.parse_args()

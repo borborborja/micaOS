@@ -55,7 +55,11 @@ async def run(root):
             assert await frame()==(b"I",b"")
             await send(b"X")
         else:
-            await send(b"U","Quina hora és?".encode())
+            await send(b"W",b"?aa110042p") # cannot read before a transcript
+            await send(b"U","Quina bateria em queda?".encode())
+            await send(b"W",b"?aa110043p")
+            assert await frame()==(b"K",b"aa110043Bateria al 61 per cent.")
+            await send(b"W",b"?aa110044c") # limited to one reply per turn
             await send(b"W",b"T")
             await bridge.long_answer(writer,answer)
             await send(b"A",bridge.caption(answer))

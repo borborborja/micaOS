@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; frame-src 'self'; connect-src 'none'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="data:,">
   <title>micaOS · Simulador interactiu</title>
   <style>/*STYLE*/</style>
@@ -67,6 +67,9 @@
         </div>
       </section>
       <div class="examples" aria-label="Situacions de prova">
+        <button type="button" data-route="42">Mica Pocket</button>
+        <button type="button" data-route="6">Panell web</button>
+        <button type="button" data-route="2">Agenda</button>
         <button type="button" data-route="31">Moviment</button>
         <button type="button" data-route="32">Missatge</button>
         <button type="button" data-route="33">Repòs</button>
@@ -75,11 +78,52 @@
         <button type="button" data-route="7">Òrbita</button>
       </div>
     </section>
+    <section id="pocket" aria-labelledby="pocketTitle" hidden>
+      <div class="eyebrow"><i></i> SIMULACIÓ LOCAL &nbsp;/&nbsp; SENSE BLUETOOTH</div>
+      <h1 id="pocketTitle">Mica Pocket<span>.</span></h1>
+      <p class="lead" id="pairHint"></p>
+      <div class="screen">
+        <div class="strap"><strong>Mica</strong><span id="phoneStatus">Sense connexió</span></div>
+        <form id="bond" autocomplete="off">
+          <label for="pairCode">PIN que veus al rellotge</label>
+          <div class="actions-row"><input id="pairCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required><button>Vincula</button></div>
+        </form>
+        <button id="restartPhone" hidden>Cerca la Mica</button>
+        <div id="linked" hidden>
+          <div class="strap"><h2>Calendaris</h2><button class="textBtn" id="byePhone">Desconnecta</button></div>
+          <label class="appointment"><input type="checkbox" id="work"><span><strong>Feina</strong><small>Reunió d’equip · Estudi</small></span><time id="workAt"></time></label>
+          <label class="appointment"><input type="checkbox" id="home"><span><strong>Casa</strong><small>Berenar · Parc</small></span><time id="homeAt"></time></label>
+          <label><input type="checkbox" id="location">Inclou el lloc</label>
+          <label><input type="checkbox" id="auto">Sincronització automàtica</label>
+          <div class="actions-row"><label><input type="checkbox" id="lead">Avisa’m 10 min abans</label><button id="advanceCue" type="button" class="ghost" hidden>Avança a l’avís</button></div>
+          <div class="actions-row"><button id="sync">Sincronitza</button><button id="move" class="ghost">Mou la reunió</button></div>
+          <div class="strap"><h2>Avisos</h2><label><input type="checkbox" id="details">Mostra el text</label></div>
+          <div class="actions-row"><button class="ghost" id="sendText">Missatge</button><button class="ghost" id="sendCall">Trucada</button></div>
+        </div>
+        <output id="phoneReport" role="status"></output>
+      </div>
+      <div class="return"><button id="backHome">← Torna a l’esfera</button><span>Telèfon de mostra</span></div>
+    </section>
+    <section id="ap" aria-labelledby="apTitle" hidden>
+      <div class="eyebrow"><i></i> SIMULACIÓ LOCAL &nbsp;/&nbsp; SENSE XARXA</div>
+      <h1 id="apTitle">Panell web<span>.</span></h1>
+      <p class="lead" id="step" role="status"></p>
+      <button id="proceed" type="button"></button>
+      <div id="mockBrowser" hidden>
+        <div class="address"><i></i> 192.168.4.1 &nbsp; / &nbsp; Mostra</div>
+        <iframe id="preview" title="Panell web simulat" loading="eager"></iframe>
+      </div>
+      <div class="return">
+        <button id="quit" type="button">← Torna a l’esfera</button>
+        <span id="feedback" aria-live="polite"></span>
+      </div>
+    </section>
   </main>
   <footer>
     <p>Les pantalles i els gestos executen el codi de micaOS. La veu, les notes, els sensors, les connexions i els avisos són de mostra. El simulador no accedeix al micròfon ni desa els canvis.</p>
     <p class="sub">466 × 466 &nbsp;·&nbsp; WebAssembly</p>
   </footer>
+  <script type="application/octet-stream" id="demoPanel">PANEL</script>
   <script type="application/octet-stream" id="program">PROGRAM</script>
   <script>/*JS*/</script>
 </body>

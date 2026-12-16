@@ -3,6 +3,9 @@ import SwiftUI
 @main
 struct PocketApp:App {
     @StateObject private var store=Pocket()
+    #if os(iOS)
+    @StateObject private var companion=WristLink.shared
+    #endif
     var body:some Scene {
         #if os(macOS)
         Window("Mica Pocket",id:"main") {
@@ -17,7 +20,7 @@ struct PocketApp:App {
         .defaultSize(width:930,height:780)
         .windowResizability(.contentMinSize)
         #else
-        WindowGroup { PocketView(store:store) }
+        WindowGroup { PocketView(store:store).environmentObject(companion) }
         #endif
     }
 }

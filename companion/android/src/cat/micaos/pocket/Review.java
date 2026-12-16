@@ -39,6 +39,48 @@ final class Review {
     }
     return result;
   }
+  // A small fixed excerpt can be spoken even when no model is configured.
+  static final class Lookup {
+    private final Set<String> wanted=new HashSet<>();
+    private int best;
+    private File match;
+    private String result;
+    Lookup(String query){
+      int end=Math.min(query.length(),900);
+      for(String w:normalized(query.substring(0,end)).split("[^\\p{L}\\p{N}]+"))
+        if(w.length()>1||(!w.isEmpty()&&Character.isDigit(w.charAt(0))))wanted.add(w);
+      wanted.removeAll(LocalAction.ignored);
+    }
+    boolean done(){return best==wanted.size()||Thread.currentThread().isInterrupted();}
+    void include(File file,String title,String body,boolean allowed){
+      if(!allowed||done())return;
+      for(int start=0;start<body.length()&&!done();){
+        int end=Math.min(start+320,body.length());
+        if(end<body.length()){
+          int space=-1;
+          for(int i=end-1;i>=start+240;i--){
+            char c=body.charAt(i);
+            if(".?!\n".indexOf(c)>=0){space=i;break;}
+            if(space<0&&Character.isWhitespace(c))space=i;
+          }
+          if(space>=0)end=space+1;
+          if(Character.isLowSurrogate(body.charAt(end)))end--;
+        }
+        String fragment=body.substring(start,end).trim();
+        Set<String> seen=new HashSet<>();
+        for(String word:normalized(fragment).split("[^\\p{L}\\p{N}]+"))if(wanted.contains(word))seen.add(word);
+        if(seen.size()>best){
+          match=file;best=seen.size();
+          result=(title.trim().isEmpty()?file.getName():title.trim())+". "+fragment;
+        }
+        if(end>=body.length())break;
+        int split=body.lastIndexOf(' ',end-18);
+        start=split>=end-60?split+1:end;
+      }
+    }
+    File source(){return best*2>=wanted.size()?match:null;}
+    String excerpt(){return source()==null?null:result;}
+  }
   Review(File[] sources,String[] words,String prompt,boolean digest) {
     files=sources.clone();transcripts=words.clone();question=prompt.trim();summary=digest;
     if(files.length<1||files.length>4||words.length!=files.length||question.isEmpty()||question.length()>900||

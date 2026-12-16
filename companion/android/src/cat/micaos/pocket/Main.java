@@ -4,7 +4,6 @@ import android.Manifest;
 import android.app.*;
 import android.content.*;
 import android.content.pm.*;
-import android.database.Cursor;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
@@ -37,6 +36,47 @@ public final class Main extends Activity {
   private Spoken speech;
   private MediaPlayer player;
   private TextView status;
+  private Button keep,shareAlerts,shareVoice;
+  static final String VOICE_PEER="voicePeer";
+  private void updateSharing(){
+    if(shareVoice!=null)shareVoice.setText(link.authorized(VOICE_PEER)?"Desactiva la veu del canell":
+      prefs.contains(VOICE_PEER)?"Veu activa en una altra Mica · Retira":"Activa la veu en aquesta Mica");
+    if(shareAlerts!=null)shareAlerts.setText(link.authorized(Alerts.PEER)?"Retira els avisos del canell":
+      prefs.contains(Alerts.PEER)?"Avisos autoritzats · Retira":"Envia els avisos a aquesta Mica");
+  }
+  private void shareWithWatch(boolean audio) {
+    String key=audio?VOICE_PEER:Alerts.PEER;
+    if(prefs.contains(key)){
+      prefs.edit().remove(key).apply();
+      if(audio)cancelSpeech();else Alerts.revoke(link);
+      updateSharing();return;
+    }
+    String peer=link.peer();
+    if(peer.isEmpty()){status("Primer connecta el rellotge que vols autoritzar.");return;}
+    if(!audio&&prefs.getStringSet("allowed",Collections.emptySet()).isEmpty()){
+      status("Tria les aplicacions que vols compartir.");return;
+    }
+    Runnable grant=()->{
+      if(!peer.equals(link.peer())){status("Ha canviat l’enllaç. Torna-ho a provar.");return;}
+      prefs.edit().putString(key,peer).apply();updateSharing();
+      status(audio?"Veu autoritzada en aquesta Mica.":"Avisos autoritzats. Revisa l’accés d’Android.");
+    };
+    if(audio&&!brain.relaySpeech())authorize(new String[]{Manifest.permission.RECORD_AUDIO},grant);
+    else grant.run();
+  }
+  void keepState(boolean active){
+    if(keep!=null)keep.setText(active?"Atura el segon pla":"Mantén l’enllaç en segon pla");
+  }
+  private void background(){
+    if(WristService.keeping(link)){WristService.stop(link);return;}
+    if(!link.connected){status("Primer connecta el rellotge.");return;}
+    authorize(new String[]{Manifest.permission.POST_NOTIFICATIONS},()->{
+      if(!getSystemService(NotificationManager.class).areNotificationsEnabled()){
+        status("Activa les notificacions per veure el botó de desconnexió.");return;
+      }
+      WristService.keep(link);
+    });
+  }
   private LinearLayout body,nav;
   private ScrollView scroll;
   private File notes,export;
@@ -52,9 +92,21 @@ public final class Main extends Activity {
   private Runnable permission;
   private String[] required;
   private boolean voice;
-  private LocalAction pendingAction;
-  private String actionLang,agendaText;
-  private long agendaUntil;
+  private LocalAction pendingAction,pendingReading;
+  private String actionLang;
+  private final Runnable unavailable=()->{
+    if(pendingReading==null)return;
+    pendingReading=null;
+    localResult(LocalAction.say("g",actionLang),actionLang,true);
+  };
+  void reading(String raw){
+    if(pendingReading==null||!voice)return;
+    String result=pendingReading.reading(raw);
+    if(result==null)return;
+    timer.removeCallbacks(unavailable);pendingReading=null;
+    localResult(result,actionLang,true);
+  }
+  AgendaSync schedule;
   private boolean allowWeather;
   private int weatherGeneration;
   private String styleSent;
@@ -113,7 +165,10 @@ public final class Main extends Activity {
   void resetPhone(){
     timer.removeCallbacks(styleTimeout);styleSent=null;
     if(editor!=null)editor.dismiss();
-    weatherGeneration++;allowWeather=false;agendaText=null;agendaUntil=0;
+    weatherGeneration++;allowWeather=false;
+    schedule.disconnect();
+    updateSharing();
+    if(!isFinishing() && tab==0 && body!=null)show(0);
   }
   void forecast(String request){
     if(request.equals("?")){status("Activa la previsió a Inici.");return;}
@@ -214,6 +269,7 @@ public final class Main extends Activity {
     for(File f:Objects.requireNonNull(getCacheDir().listFiles()))if(f.getName().endsWith(".part")||
       f.getName().startsWith("mica-say-"))f.delete();
     brain=new Brain(prefs);speech=new Spoken(this);link=new Link(this);Alerts.bind(link);
+    schedule=new AgendaSync(this,prefs,link,this::status);
     LinearLayout root=group(LinearLayout.VERTICAL);root.setBackgroundColor(PAPER);
     getWindow().setDecorFitsSystemWindows(false);
     root.setOnApplyWindowInsetsListener((v,i)->{
@@ -285,14 +341,28 @@ public final class Main extends Activity {
     button(controls,"Connecta",MINT,()->authorize(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},link::start));
     button(controls,"Desconnecta",INK,()->link.close("Desconnectada"));
     button(device,"Personalitza la Mica",INK,()->requestProfile("H?"));
+    keep=button(device,"Mantén l’enllaç en segon pla",INK,this::background);
+    keepState(WristService.keeping(link));
+    label(device,"Pots bloquejar el telèfon mentre Pocket s’encarrega de l’agenda i els avisos. Desconnecta des de la notificació.",14,MUTED);
     LinearLayout today=card();
     tag(today,"02   AVUI",PEACH);
     label(today,"Agenda de les pròximes 24 h",20,INK);
-    label(today,"Envia només l’hora, el títol i el lloc dels pròxims deu actes. S’esborren en desconnectar.",15,MUTED);
-    button(today,"Envia l’agenda",INK,()->{
-      if(!link.connected){status("Connecta la Mica per enviar l’agenda.");return;}
-      authorize(new String[]{Manifest.permission.READ_CALENDAR},this::calendar);
-    });
+    int chosen=schedule.selected().size();
+    label(today,"Fins a deu cites amb l’hora i el títol. El lloc és opcional. S’esborren del rellotge en desconnectar.",15,MUTED);
+    button(today,"Tria calendaris"+(chosen>0?" · "+chosen:""),INK,()->
+      authorize(new String[]{Manifest.permission.READ_CALENDAR},this::chooseCalendars));
+    if(chosen>0){
+      String auto=prefs.getString(AgendaSync.AUTO,"");
+      label(today,schedule.active()?"Sincronització automàtica activa":auto.isEmpty()?"Enviament manual":
+        "Automàtica amb el rellotge autoritzat",14,schedule.active()?MINT:PEACH);
+      button(today,"Sincronitza ara",INK,()->{
+        if(!link.connected){status("Connecta la Mica per enviar l’agenda.");return;}
+        authorize(new String[]{Manifest.permission.READ_CALENDAR},()->schedule.refresh(true));
+      });
+      button(today,"Retira l’agenda de la Mica",RED,()->{
+        schedule.set(Collections.emptySet(),false,false);show(0);
+      });
+    }
     String event=prefs.getString("event","");
     if(!event.isEmpty()){
       label(today,event,17,INK);
@@ -322,30 +392,49 @@ public final class Main extends Activity {
     String text=prefs.getString(key,"");
     if(!text.isEmpty())label(box,text,16,INK).setTextIsSelectable(true);
   }
-  private void calendar(){
-    long start=System.currentTimeMillis();
-    Calendar midnight=Calendar.getInstance();midnight.add(Calendar.DATE,1);midnight.set(Calendar.HOUR_OF_DAY,0);
-    midnight.set(Calendar.MINUTE,0);midnight.set(Calendar.SECOND,0);midnight.set(Calendar.MILLISECOND,0);
-    worker.execute(()->{
-      ArrayList<String> items=new ArrayList<>(),today=new ArrayList<>();
-      try(Cursor c=CalendarContract.Instances.query(getContentResolver(),
-            new String[]{CalendarContract.Instances.BEGIN,CalendarContract.Instances.TITLE,CalendarContract.Instances.EVENT_LOCATION},
-            start,start+86400000L)){
-        if(c==null)throw new IOException();
-        while(c.moveToNext()&&items.size()<10){
-          String name=Alerts.clean(c.getString(1),36),where=Alerts.clean(c.getString(2),60);
-          if(c.getLong(0)<midnight.getTimeInMillis())today.add(
-            DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(c.getLong(0)))+" "+name);
-          items.add("E"+c.getLong(0)/1000+"\t"+(name.isEmpty()?"Acte":name)+"\t"+where);
-        }
-        runOnUiThread(()->{
-          if(!link.connected)return;
-          agendaText=String.join(", ",today);agendaUntil=midnight.getTimeInMillis();
-          link.send("C");for(String event:items)link.send(event);
-          status(items.size()+" actes a la cua d’enviament.");
-        });
-      }catch(Exception e){runOnUiThread(()->status("No s’ha pogut llegir el calendari."));}
+  void connectedPhone(){
+    schedule.connected();
+    updateSharing();
+    if(tab==0)show(0);
+  }
+  private void chooseCalendars(){
+    schedule.list(entries->{
+      if(isDestroyed()||isFinishing())return;
+      final String peer=link.peer();
+      Set<String> selected=schedule.selected();
+      LinearLayout form=group(LinearLayout.VERTICAL);
+      form.setPadding(dp(22),dp(10),dp(22),dp(6));
+      label(form,"Només s’envien les cites dels calendaris marcats. No es comparteixen notes ni assistents amb el rellotge.",14,MUTED);
+      ArrayList<CheckBox> choices=new ArrayList<>();
+      if(entries.isEmpty())label(form,"No hi ha calendaris visibles al telèfon.",15,PEACH);
+      for(Agenda.Source src:entries)choices.add(option(form,src.label,selected.contains(src.key)));
+      tag(form,"PRIVACITAT",PEACH);
+      CheckBox where=option(form,"Inclou el lloc de cada cita",prefs.getBoolean(AgendaSync.PLACE,false));
+      CheckBox auto=option(form,"Sincronitza automàticament amb aquesta Mica",schedule.active());
+      auto.setEnabled(link.connected&&!entries.isEmpty());
+      label(form,link.connected?"S’actualitza en connectar, quan canvies una cita i en desbloquejar la Mica.":
+        "Connecta el rellotge per activar la sincronització automàtica.",14,MUTED);
+      tag(form,"AVÍS DE CITA AL CANELL",MINT);
+      Spinner lead=select(form,new String[]{"Cap avís","5 minuts abans","10 minuts abans","15 minuts abans","30 minuts abans"},
+        Agenda.LEADS.indexOf(schedule.lead()));
+      label(form,"Avís visual de les cites amb hora mentre la Mica estigui connectada i desbloquejada. Respecta No molestis.",14,MUTED);
+      ScrollView container=new ScrollView(this);container.addView(form);
+      new AlertDialog.Builder(this).setTitle("Calendaris del telèfon").setView(container)
+        .setNegativeButton("Cancel·la",null)
+        .setNeutralButton("Desactiva",(d,w)->{schedule.set(Collections.emptySet(),false,false);if(tab==0)show(0);})
+        .setPositiveButton("Desa",(d,w)->{
+          if(!peer.equals(link.peer())){status("Ha canviat l’enllaç. Revisa la Mica connectada.");return;}
+          HashSet<String> ids=new HashSet<>();
+          for(int i=0;i<choices.size();i++)if(choices.get(i).isChecked())ids.add(entries.get(i).key);
+          schedule.set(ids,where.isChecked(),auto.isChecked(),Agenda.LEADS.get(lead.getSelectedItemPosition()));
+          if(tab==0)show(0);
+        }).show();
     });
+  }
+  private CheckBox option(LinearLayout form,String label,boolean on){
+    CheckBox check=put(form,new CheckBox(this),6);
+    check.setText(label);check.setTextSize(15);check.setTextColor(INK);check.setMinHeight(dp(48));check.setChecked(on);
+    return check;
   }
   private void chat(){
     int index=prefs.getInt("provider",0);
@@ -358,7 +447,9 @@ public final class Main extends Activity {
         tag(paper,pair.length>3?"CONSULTA DE NOTES":pair.length>2?"NOMÉS EN AQUEST MÒBIL":"TU",MUTED);
         label(paper,pair[0],16,INK).setTextIsSelectable(true);
         tag(paper,"MICA",MINT);
-        label(paper,pair[1],17,INK).setTextIsSelectable(true);
+        TextView response=label(paper,pair[1],17,INK);
+        if(pair.length!=3)response.setText(Readable.display(pair[1]));
+        response.setTextIsSelectable(true);
         for(int i=3;i<pair.length;i++){
           File source=new File(notes,pair[i]);
           if(source.isFile())button(paper,"Obre ["+pair[i]+"]",VIOLET,()->{details=source.getName();tab=2;show(2);});
@@ -391,13 +482,14 @@ public final class Main extends Activity {
       status("Escoltant · S’enviarà el text quan acabis.");
       speech.recognize(null,lang,text->ask(text,text,lang,false,false,true));
     }));
-    label(compose,"El xat és temporal. S’envien el missatge i fins a quatre torns anteriors. La memòria és opcional.",14,MUTED);
+    label(compose,index==PocketRelay.INDEX?"El xat del mòbil és temporal. Amb OpenClaw, el pont utilitza l’historial de la sessió de l’agent. La memòria és opcional.":"El xat és temporal. S’envien el missatge i fins a quatre torns anteriors. La memòria és opcional.",14,MUTED);
   }
   private boolean watchInput;
   void cancelSpeech(){
     watchInput=false;
     revision++;
     timer.removeCallbacks(expireChoice);pendingAction=null;
+    timer.removeCallbacks(unavailable);pendingReading=null;
     if(choice!=null){choice.dismiss();choice=null;}
     if(current!=null)current.cancel(true);
     current=null;sending=false;voice=false;phoneReply=false;
@@ -413,13 +505,14 @@ public final class Main extends Activity {
     endSpeech("No s’ha reconegut la veu. Comprova l’idioma local i l’entrada d’àudio.");
   }
   private boolean voiceAllowed(){
-    return prefs.getBoolean("voice",false) &&
-      checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;
+    return link.authorized(VOICE_PEER) &&
+      (brain.relaySpeech()||checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED);
   }
   void startListening(String language){
     cancelSpeech();
     if(Capture.active||!voiceAllowed())return;
     watchInput=true;
+    if(brain.relaySpeech())return;
     String selected=Arrays.asList(languages).contains(language)?language:language();
     speech.begin(selected,text->{
       if(link.connected && voiceAllowed())link.preview(text);
@@ -443,6 +536,27 @@ public final class Main extends Activity {
     }
     if(!Arrays.asList(languages).contains(language))language=language();
     final String selected=language;
+    if(reply&&brain.relaySpeech()){
+      final int ticket=revision;
+      status("Whisper · Transcrivint al teu pont…");link.send("ADictant al pont…");
+      current=worker.submit(()->{
+        try{
+          if(Thread.currentThread().isInterrupted())return;
+          String text=brain.dictate(audio,selected);
+          runOnUiThread(()->{
+            if(ticket!=revision||isDestroyed()||!link.connected||!voiceAllowed()||!brain.relaySpeech())return;
+            link.send("A"+Alerts.clean(text,110));ask(text,text,selected,true,false);
+          });
+        }catch(Exception e){
+          runOnUiThread(()->{
+            if(ticket!=revision||isDestroyed()||!link.connected)return;
+            link.send("ARevisa el pont a Pocket");
+            endSpeech(e instanceof PocketRelay.Failure?e.getMessage():"No s’ha pogut transcriure al pont.");
+          });
+        }finally{Arrays.fill(audio,(byte)0);}
+      });
+      return;
+    }
     status("Escoltant en local…");
     if(early){
       speech.finish(audio,language,text->{
@@ -460,21 +574,65 @@ public final class Main extends Activity {
       }
     });
   }
+  private boolean allowed(File audio){return prefs.getBoolean("lookup."+audio.getName(),false);}
+  private boolean allow(File audio,boolean on) {
+    String key="lookup."+audio.getName();
+    if(on)return prefs.edit().putBoolean(key,true).commit();
+    chat.removeIf(pair->pair.length==4&&pair[2].equals("lookup")&&pair[3].equals(audio.getName()));
+    return prefs.edit().remove(key).commit();
+  }
+  private void findNote(String query,String language,boolean reply){
+    int ticket=revision;
+    sending=true;
+    status("Cercant al mòbil…");
+    current=worker.submit(()->{
+      File[] all=notes.listFiles((dir,n)->n.matches("[0-9]+\\.(ogg|wav)"));
+      Review.Lookup lookup=new Review.Lookup(query);
+      if(all!=null){
+        Arrays.sort(all,Collections.reverseOrder());
+        for(File f:all){
+          if(lookup.done())break;
+          if(!allowed(f))continue;
+          String title=textOf(side(f,".name"));
+          lookup.include(f,title.isEmpty()?date(f):title,textOf(side(f,".txt")),true);
+        }
+      }
+      runOnUiThread(()->{
+        if(ticket!=revision||isDestroyed())return;
+        File source=lookup.source();
+        if(source==null||!source.isFile()||!allowed(source))localResult(LocalAction.say("q",language),language,reply);
+        else localResult(lookup.excerpt(),language,reply,source);
+      });
+    });
+  }
   private void local(LocalAction action,String language,boolean fromWatch){
     if(composer!=null)composer.setText("");
     draft="";
+    if(action.fact()){
+      if(fromWatch){
+        pendingReading=action;actionLang=language;sending=true;
+        timer.postDelayed(unavailable,3500);link.send(action.query());
+      }else{
+        boolean time=action.kind.equals("h"),date=action.kind.equals("d");
+        String text=time||date?new java.text.SimpleDateFormat(time?"HH:mm":"EEEE, d MMMM yyyy",
+          Locale.forLanguageTag(language)).format(new Date()):LocalAction.say("z",language);
+        localResult(text,language,false);
+      }
+      return;
+    }
     if(!action.writes()){
       String result;
       switch(action.kind){
+        case "q":findNote(action.value,language,fromWatch);return;
         case "s":result=prefs.getString("shopping","");break;
         case "r":result=prefs.getString("reminders","");break;
-        case "a":result=System.currentTimeMillis()<agendaUntil&&agendaText!=null?agendaText:LocalAction.say("a",language);break;
+        case "a":case "j":case "o":result=schedule.voice(language,action.kind);break;
         default:result=LocalAction.say(action.kind,language);
       }
       localResult(result.trim().isEmpty()?LocalAction.say("n",language):result,language,fromWatch);
       return;
     }
-    if(!fromWatch&&action.kind.equals("B")){
+    if(!fromWatch&&"BAKC".contains(action.kind)){
       localResult(LocalAction.say("u",language),language,false);return;
     }
     if(!fromWatch&&action.kind.equals("T")){
@@ -504,10 +662,10 @@ public final class Main extends Activity {
     if(a==null||fromWatch!=voice||!(wire.equals(a.nonce+"+")||wire.equals(a.nonce+"-")||wire.equals(a.nonce+"!")))return;
     timer.removeCallbacks(expireChoice);pendingAction=null;
     if(choice!=null){choice.dismiss();choice=null;}
-    String result=wire.endsWith("!")?(a.kind.equals("B")?"f":"!"):"-";
+    String result=wire.endsWith("!")?("BAKC".contains(a.kind)?"f":"!"):"-";
     if(wire.endsWith("+")){
       result=a.kind;
-      if(!a.kind.equals("T")&&!a.kind.equals("B")){
+      if(!"TBAKC".contains(a.kind)){
         String key=a.kind.equals("R")?"reminders":a.kind.equals("D")?"diary":a.kind.equals("S")?"shopping":a.kind.equals("M")?"memory":"event";
         String prior=prefs.getString(key,"").trim();
         String value=a.kind.equals("D")?DateFormat.getDateTimeInstance().format(new Date())+" · "+a.value:a.value;
@@ -521,9 +679,13 @@ public final class Main extends Activity {
     localResult(LocalAction.say(result,actionLang),actionLang,fromWatch);
   }
   private void localResult(String value,String language,boolean reply){
+    localResult(value,language,reply,null);
+  }
+  private void localResult(String value,String language,boolean reply,File source){
     sending=false;
     // Private receipts and list contents are excluded from model context.
-    chat.add(new String[]{"Acció local",value,"local"});
+    chat.add(source==null?new String[]{"Acció local",value,"local"}:
+      new String[]{"Cerca local",value,"lookup",source.getName()});
     if(chat.size()>24)chat.remove(0);
     if(tab==1||tab==0)show(tab);
     status("Acció local");
@@ -568,7 +730,7 @@ public final class Main extends Activity {
     if(tab==1)show(1);
     current=worker.submit(()->{
       try{
-        String result=brain.ask(question,memory,history,Spoken.locale(language).getDisplayLanguage(Locale.ENGLISH));
+        String result=brain.ask(question,memory,history,language,reply||aloud);
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed())return;
           sending=false;chat.add(new String[]{caption,result});
@@ -576,10 +738,11 @@ public final class Main extends Activity {
           if(composer!=null&&composer.getText().toString().trim().equals(question))composer.setText("");
           if(note||tab==1)show(1);
           status("Resposta rebuda · "+Brain.providers[index]);
-          if(phoneReply && prefs.getBoolean("read",true))speech.readHere(result,language);
+          String plain=Readable.plain(result);
+          if(phoneReply && prefs.getBoolean("read",true))speech.readHere(plain,language);
           if(reply&&link.connected){
-            link.reply(result);
-            if(prefs.getBoolean("read",true))speech.read(result,language);
+            link.reply(plain);
+            if(prefs.getBoolean("read",true))speech.read(plain,language);
             else endSpeech("Resposta rebuda en text");
           }
         });
@@ -588,7 +751,7 @@ public final class Main extends Activity {
           if(ticket!=revision||isDestroyed())return;
           sending=false;
           if(reply&&link.connected)link.send("AComprova la IA al mòbil");
-          endSpeech(e instanceof IllegalArgumentException&&e.getMessage()!=null&&e.getMessage().startsWith("Resposta HTTP")?
+          endSpeech(e instanceof PocketRelay.Failure || (e instanceof IllegalArgumentException&&e.getMessage()!=null&&e.getMessage().startsWith("Resposta HTTP"))?
             e.getMessage():"No hi ha resposta. Revisa la xarxa, el certificat i el model.");
           if(tab==1)show(1);
         });
@@ -596,11 +759,51 @@ public final class Main extends Activity {
     });
   }
 
+  private void invitePocket(PocketRelay relay){
+    if(isFinishing()||isDestroyed())return;
+    String notice=relay.label()+"\n\nPetjada del pont\n"+relay.code+
+      "\n\nCompara-la amb la que mostra el pont al teu ordinador. Accepta només si coincideix i has creat tu la invitació.\n\n"+
+      (relay.engine.equals("agent")?"Compartiràs amb el rellotge una sessió d’OpenClaw, el seu historial i les eines autoritzades. ":
+        "El pont processarà el text amb el motor indicat. ")+
+      "Substituiràs l’assistent actual. Es desactivaran la memòria compartida i la veu del canell fins que les tornis a autoritzar.";
+    new AlertDialog.Builder(this).setTitle("Vincula Mica Pont").setMessage(notice)
+      .setNegativeButton("Cancel·la",null).setPositiveButton("Coincideix · Vincula",(d,w)->{
+        cancelSpeech();final int ticket=revision;
+        status("Vinculant el pont…");
+        current=worker.submit(()->{
+          try{
+            String secret=relay.redeem(brain);
+            runOnUiThread(()->{
+              if(isDestroyed()||ticket!=revision)return;
+              try{
+                brain.link(relay,secret);
+                chat.clear();show(3);status("Pont vinculat. Ja pots esborrar la invitació.");
+              }catch(Exception e){status("No s’ha pogut desar la clau. Revoca l’accés al pont.");}
+            });
+          }catch(Exception e){
+            runOnUiThread(()->{
+              if(ticket==revision)status(e instanceof PocketRelay.Failure?e.getMessage():"Revisa la xarxa i el certificat del pont.");
+            });
+          }
+        });
+      }).show();
+  }
   private void settings(){
-    title("Ajustos","Tria on es processa el text. L’àudio es queda al mòbil i a la Mica.");
+    title("Ajustos","Tria on es processen les consultes. El dictat al pont és opcional.");
     LinearLayout ai=card();
     tag(ai,"ASSISTENT",MINT);
     int index=prefs.getInt("provider",0);
+    button(ai,"Vincula el pont",MINT,()->{
+      Intent open=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+      try{startActivityForResult(open,12);}catch(ActivityNotFoundException e){status("Obre la invitació amb un gestor de fitxers.");}
+    });
+    if(index==PocketRelay.INDEX){
+      try{
+        PocketRelay relay=new PocketRelay(prefs.getString("relay",""),false);
+        label(ai,relay.label()+"\nPetjada · "+relay.code,15,MINT);
+        label(ai,"Revoca l’accés des de Mica Pont. Per eliminar la clau d’aquest mòbil, tria Sense enviament i desa.",14,MUTED);
+      }catch(Exception ex){label(ai,"Torna a vincular el pont.",14,RED);}
+    }else label(ai,"Amb OpenClaw, Ollama o Apple Intelligence al teu ordinador, crea una invitació de deu minuts a Mica Pont i importa aquí mica-pocket.json.",14,MUTED);
     Spinner provider=select(ai,Brain.providers,index);
     EditText endpoint=input(ai,"https://…/v1/chat/completions",prefs.getString("url",""),1);
     endpoint.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
@@ -617,8 +820,9 @@ public final class Main extends Activity {
         model.setText(same?prefs.getString("model",""):which==1?"openclaw:main":"");
         api.setText("");
         api.setHint(same&&prefs.contains("key")?"Clau desada · deixa en blanc per conservar-la":"Clau d’accés (si cal)");
-        for(View field:new View[]{endpoint,model,api})field.setVisibility(which==0?View.GONE:View.VISIBLE);
+        for(View field:new View[]{endpoint,model,api})field.setVisibility(which==0||which==PocketRelay.INDEX?View.GONE:View.VISIBLE);
         explain.setText(which==0?"Desa aquesta opció per esborrar la clau i desactivar les consultes.":
+          which==PocketRelay.INDEX?(same?"Mica Pont ja està vinculat.":"Prem Vincula el pont i tria el fitxer d’invitació.") :
           which==1?"Activa Chat Completions a OpenClaw. Fes servir una passarel·la HTTPS amb permisos limitats. Evita la clau d’administració.":
           "En desar, les consultes s’enviaran a aquest servei. Si canvies de destí caldrà reintroduir la clau.");
       }
@@ -626,11 +830,12 @@ public final class Main extends Activity {
     button(ai,"Desa l’assistent",MINT,()->{
       try{
         int which=provider.getSelectedItemPosition();
+        if(which==PocketRelay.INDEX){status(index==which?"Pont ja vinculat.":"Importa una invitació amb Vincula el pont.");return;}
         String url=Brain.endpoint(which,endpoint.getText().toString());
         String id=model.getText().toString().trim();
         boolean changed=!url.equals(prefs.getString("url",""))||which!=index||!id.equals(prefs.getString("model",""));
         cancelSpeech();brain.save(which,url,id,api.getText().toString().trim());
-        if(changed){chat.clear();prefs.edit().putBoolean("remember",false).apply();}
+        if(changed){chat.clear();prefs.edit().putBoolean("remember",false).remove(VOICE_PEER).apply();}
         api.setText("");status("Configuració desada");show(3);
       }catch(IllegalArgumentException ex){status(ex.getMessage());}
        catch(Exception ex){status("Error en desar la clau al dispositiu.");}
@@ -639,30 +844,43 @@ public final class Main extends Activity {
     toggle(ai,"Inclou la memòria en cada consulta","remember",false);
     LinearLayout audio=card();
     tag(audio,"VEU",VIOLET);
+    if(index==PocketRelay.INDEX){
+      CheckBox relay=toggle(audio,"Envia la veu del canell a Whisper del meu pont","relaySpeech",false);
+      label(audio,"En activar-ho, cada pregunta del canell envia fins a 15 segons d’àudio al teu ordinador. Pocket interpreta el text abans de consultar el model. Les notes llargues no s’hi envien.",14,MUTED);
+      relay.setOnCheckedChangeListener((v,on)->{
+        cancelSpeech();prefs.edit().putBoolean("relaySpeech",on).apply();
+        if(!on&&link.authorized(VOICE_PEER)&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
+          prefs.edit().remove(VOICE_PEER).apply();updateSharing();
+        }
+      });
+    }
     label(audio,"Android ha de tenir instal·lats el reconeixement i la veu locals. El servei pot ignorar l’entrada externa. Revisa el permís de micròfon.",14,MUTED);
     Spinner language=select(audio,languageNames,prefs.getInt("lang",0));
     language.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
       public void onNothingSelected(AdapterView<?> parent){}
       public void onItemSelected(AdapterView<?> p,View v,int i,long id){prefs.edit().putInt("lang",i).apply();}
     });
-    CheckBox watch=toggle(audio,"Envia el dictat del canell a l’assistent","voice",false);
-    watch.setOnCheckedChangeListener((v,checked)->{
-      prefs.edit().putBoolean("voice",false).apply();
-      if(checked)authorize(new String[]{Manifest.permission.RECORD_AUDIO},()->prefs.edit().putBoolean("voice",true).apply());
-      else cancelSpeech();
-    });
+    label(audio,"El dictat del canell es processa amb l’assistent triat. Autoritza només el rellotge connectat.",14,MUTED);
+    shareVoice=button(audio,"Activa la veu",INK,()->shareWithWatch(true));
     toggle(audio,"Llegeix les respostes de veu","read",true);
     LinearLayout alerts=card();
     tag(alerts,"AVISOS",PEACH);
-    label(alerts,"Android dona accés a les notificacions. Mica només reenvia les aplicacions triades quan està vinculada.",14,MUTED);
+    label(alerts,"Tria les aplicacions, autoritza aquest rellotge i dona accés a Pocket a les notificacions d’Android. La resta de rellotges no rebran els avisos.",14,MUTED);
     button(alerts,"Tria aplicacions · "+prefs.getStringSet("allowed",Collections.emptySet()).size(),INK,this::chooseApps);
-    toggle(alerts,"Mostra el contingut dels avisos","details",false);
-    toggle(alerts,"Permet rebutjar trucades compatibles","calls",false);
+    for(String key:new String[]{"details","calls"}){
+      CheckBox option=toggle(alerts,key.equals("details")?"Mostra el contingut dels avisos":"Permet rebutjar trucades compatibles",key,false);
+      option.setOnCheckedChangeListener((view,active)->{
+        prefs.edit().putBoolean(key,active).apply();
+        if(!active&&link.authorized(Alerts.PEER))Alerts.revoke(link);
+      });
+    }
+    shareAlerts=button(alerts,"Envia els avisos",INK,()->shareWithWatch(false));
+    updateSharing();
     button(alerts,"Accés a les notificacions",INK,()->{
       try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
       catch(ActivityNotFoundException e){status("Obre els permisos especials d’Android.");}
     });
-    label(body,"micaOS Pocket    0.9.0-rc1    ·    Android 13+",13,MUTED);
+    label(body,"micaOS Pocket    0.9.0-rc2    ·    Android 13+",13,MUTED);
   }
   private void chooseApps(){
     Intent app=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
@@ -681,7 +899,10 @@ public final class Main extends Activity {
       .setNegativeButton("Cancel·la",null).setPositiveButton("Desa",(d,w)->{
         selected.clear();
         for(int i=0;i<chosen.length;i++)if(chosen[i])selected.add(pkgs[i]);
-        prefs.edit().putStringSet("allowed",selected).apply();
+        SharedPreferences.Editor change=prefs.edit().putStringSet("allowed",selected);
+        if(link.authorized(Alerts.PEER))Alerts.revoke(link);
+        if(selected.isEmpty())change.remove(Alerts.PEER);
+        change.apply();
         Alerts.bind(link);show(3);
       }).show();
   }
@@ -740,6 +961,7 @@ public final class Main extends Activity {
   }
   @Override public void onStart(){
     super.onStart();
+    schedule.resume();
     if(!Capture.active && startingUntil==0){
       File[] incomplete=notes.listFiles((d,n)->n.matches("[0-9]+\\.take"));
       if(incomplete!=null)for(File f:incomplete)try{
@@ -813,7 +1035,7 @@ public final class Main extends Activity {
     ArrayList<File> transcribed=new ArrayList<>();
     for(File f:audio)if(side(f,".txt").length()>0)transcribed.add(f);
     if(transcribed.size()>1)button(body,"Pregunta a diverses notes",VIOLET,()->selectNotes(transcribed));
-    EditText filter=input(body,"Cerca títols i transcripcions","",1);
+    EditText filter=input(body,"Cerca títols, etiquetes i text","",1);
     LinearLayout matches=put(body,group(LinearLayout.VERTICAL),1);
     filter.addTextChangedListener(new TextWatcher(){
       public void beforeTextChanged(CharSequence s,int start,int before,int count){}
@@ -830,7 +1052,7 @@ public final class Main extends Activity {
           for(int j=0;j<audio.length;j++){
             if(request!=searchId||Thread.currentThread().isInterrupted())return;
             File f=audio[j];
-            found[j]=Review.normalized(textOf(side(f,".name"))+" "+date(f)).contains(term)
+            found[j]=Review.normalized(textOf(side(f,".name"))+" "+textOf(side(f,".tags"))+" "+date(f)).contains(term)
               ||Review.normalized(textOf(side(f,".txt"))).contains(term)
               ||Review.normalized(textOf(side(f,".summary"))).contains(term);
           }
@@ -864,7 +1086,9 @@ public final class Main extends Activity {
     button(body,"‹  Totes les notes",INK,()->{stopPlayer();details="";show(2);});
     LinearLayout paper=card();
     tag(paper,"NOTA   ·   "+date(file),MINT);
-    EditText title=input(paper,"Títol o categoria",textOf(side(file,".name")),1);
+    EditText title=input(paper,"Títol de la nota",textOf(side(file,".name")),1);
+    EditText tags=input(paper,"Etiquetes",textOf(side(file,".tags")),1);
+    tags.setFilters(new InputFilter[]{new InputFilter.LengthFilter(240)});
     title.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
     LinearLayout controls=row(paper);
     button(controls,"Escolta",MINT,()->play(file,0));
@@ -896,12 +1120,28 @@ public final class Main extends Activity {
         }catch(IOException e){status("No s’ha pogut desar la transcripció.");}
       });
     }));
+    CheckBox lookup=put(paper,new CheckBox(this),3);
+    lookup.setText("Inclou la nota en les cerques per veu");lookup.setTextSize(15);lookup.setTextColor(INK);
+    lookup.setMinHeight(dp(48));lookup.setChecked(allowed(file));
+    lookup.setOnCheckedChangeListener((b,on)->{
+      if(!on){cancelSpeech();if(!allow(file,false))status("Revisa el permís de cerca.");}
+    });
+    label(paper,"Prova «Busca a les meves notes la factura». La Mica llegirà el títol i un fragment sense passar per la IA.",14,MUTED);
     button(paper,"Desa els canvis",MINT,()->{
       try{
+        if(!file.isFile())throw new IOException();
+        if(lookup.isChecked()&&text.getText().toString().trim().isEmpty()){
+          status("Transcriu la nota abans d’activar la cerca per veu.");return;
+        }
+        cancelSpeech();
+        if(!allow(file,false))throw new IOException();
         Files.write(side(file,".name").toPath(),title.getText().toString().trim().getBytes(UTF_8));
+        Files.write(side(file,".tags").toPath(),tags.getText().toString().trim().getBytes(UTF_8));
         String current=text.getText().toString();
         if(!current.equals(textOf(transcript)))side(file,".summary").delete();
-        Files.write(transcript.toPath(),current.getBytes(UTF_8));status("Canvis desats.");
+        Files.write(transcript.toPath(),current.getBytes(UTF_8));
+        if(lookup.isChecked()&&!allow(file,true))throw new IOException();
+        status("Canvis desats.");
       }catch(IOException e){status("No s’han pogut desar els canvis.");}
     });
     LinearLayout assistant=card();
@@ -921,7 +1161,8 @@ public final class Main extends Activity {
     button(files,"Esborra del mòbil",RED,()->dialog("Esborra la còpia local?","S’esborraran l’àudio, els marcadors i el text només del mòbil.","Esborra",()->{
       stopPlayer();cancelSpeech();
       if(!file.delete()){status("No s’ha pogut esborrar.");return;}
-      for(String suffix:new String[]{".marks",".txt",".name",".summary"})side(file,suffix).delete();
+      allow(file,false);
+      for(String suffix:new String[]{".marks",".txt",".name",".summary",".tags"})side(file,suffix).delete();
       details="";show(2);
     }));
   }
@@ -978,7 +1219,7 @@ public final class Main extends Activity {
     cancelSpeech();stopPlayer();
     final int ticket=revision;
     sending=true;
-    String lang=Spoken.locale(language()).getDisplayLanguage(Locale.ENGLISH);
+    String lang=language();
     show(1);
     current=worker.submit(()->{
       try{
@@ -1024,6 +1265,15 @@ public final class Main extends Activity {
     super.onActivityResult(requestCode,resultCode,data);
     if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
     Uri uri=data.getData();
+    if(requestCode==12){
+      worker.submit(()->{
+        try{
+          PocketRelay invitation=PocketRelay.read(getContentResolver().openInputStream(uri));
+          runOnUiThread(()->invitePocket(invitation));
+        }catch(Exception e){runOnUiThread(()->status(e instanceof PocketRelay.Failure?e.getMessage():"Tria una invitació mica-pocket.json vàlida."));}
+      });
+      return;
+    }
     File selected=export;
     worker.submit(()->{
       File pending=null;
@@ -1056,7 +1306,7 @@ public final class Main extends Activity {
   }
   @Override public void onDestroy(){
     timer.removeCallbacks(monitor);searchWorker.shutdownNow();
-    Alerts.bind(null);stopPlayer();link.close("Desconnectada");cancelSpeech();speech.destroy();worker.shutdownNow();
+    Alerts.bind(null);stopPlayer();link.close("Desconnectada");schedule.destroy();cancelSpeech();speech.destroy();worker.shutdownNow();
     super.onDestroy();
   }
 }

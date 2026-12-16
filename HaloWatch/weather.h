@@ -4,9 +4,8 @@
 static Layer skyLayer;
 static const HaloImage *const skyIcons[] = {&img_wx,&img_wsun,&img_wcloud,&img_wrain};
 
-static bool current_weather(const Mica::Forecast &w) {
-  const time_t now=time(nullptr);
-  return ui.useWeather && w.updated && now>=w.updated && now-w.updated<4*3600;
+static int weather_hour(const Mica::Forecast &w) {
+  return ui.useWeather?Mica::forecastHour(w,time(nullptr)):-1;
 }
 
 static const char *sync_label() {
@@ -38,16 +37,17 @@ static void weather_layout(const HaloView &v) {
   const auto w=Mica::weather();
   char text[64];
   l.label(t_title,ui.city[0]?ui.city:tr({"Weather","Tiempo","Temps", "Meteo"}),CX,58,TEXT,1,260);
-  if (!current_weather(w)) {
+  const auto current=weather_hour(w);
+  if (current<0) {
     l.image(CX,153,img_wx,1.3f);
     l.label(t24,sync_label(),CX,247,TEXT,1,400);
     l.label(t20,ui.useWeather && Mica::radio==Mica::Radio::Phone?"Bluetooth":tr({"Apps · Web panel","Apps · Panel web","Apps · Panell web", "App · Pannello web"}),CX,292,DIM);
   } else {
-    l.image(155,146,*skyIcons[w.icon[0]],1.25f);
-    snprintf(text,sizeof(text),"%d°",w.temperature[0]);
+    l.image(155,146,*skyIcons[w.icon[current]],1.25f);
+    snprintf(text,sizeof(text),"%d°",w.temperature[current]);
     l.label(f_temp,text,302,145,TEXT,1.45f,165);
-    for (int i=1;i<=3;i++) {
-      const float x=CX+100*(i-2);
+    for (int i=current+1;i<=3;i++) {
+      const float x=CX+100*(i-2-current*.5f);
       const time_t time=w.times[i];
       tm t{};
       localtime_r(&time,&t);
@@ -57,6 +57,7 @@ static void weather_layout(const HaloView &v) {
       snprintf(text,sizeof(text),"%d°",w.temperature[i]);
       l.label(t24,text,x,321,TEXT);
     }
+    if(current==3)l.label(t20,tr({"Refresh for more hours","Actualiza para ver más horas","Actualitza per veure més hores","Aggiorna per le prossime ore"}),CX,270,DIM,1,345);
     snprintf(text,sizeof(text),"Open-Meteo · %lu min",(unsigned long)(time(nullptr)-w.updated)/60);
     l.label(t20,text,CX,429,DIM,.8f,210);
   }

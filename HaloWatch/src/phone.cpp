@@ -1,10 +1,12 @@
 #include "phone.h"
 #include "ancs.h"
 #include "approval.h"
+#include "facts.h"
 #include "answer.h"
 #include "appearance.h"
 #include "weather_wire.h"
 #include "device.h"
+#include "agenda_wire.h"
 #include "voice_packet.h"
 #include "recordings.h"
 #include "watch_audio.h"
@@ -46,6 +48,8 @@ uint8_t expected;
 uint32_t passkey;
 bool initialized;
 std::atomic<bool> recording;
+Mica::Fact pendingFact;
+bool mayReport;
 std::atomic<uint32_t> permissionUntil;
 bool linked() {
   return wanted && secure && subscribed && conn!=BLE_HS_CONN_HANDLE_NONE;
@@ -53,22 +57,10 @@ bool linked() {
 bool canExport() {
   return permission && linked() && !Mica::locked && !Mica::due(millis(),permissionUntil);
 }
-bool decimal(const char *s,size_t n,uint32_t &value) {
-  if (!n || n>10) return false;
-  uint64_t v=0;
-  for (size_t i=0;i<n;++i) {
-    if (s[i]<'0' || s[i]>'9') return false;
-    v=10*v+(s[i]-'0');
-  }
-  if (v>UINT32_MAX) return false;
-  value=uint32_t(v);
-  return true;
-}
-void cardText(char *out,size_t cap,const char *in) {
-  size_t end=min(strlen(in),cap-1);
-  while (end && (uint8_t(in[end])&0xc0)==0x80) --end;
-  memcpy(out,in,end);out[end]=0;
-}
+using Mica::decimal;
+using Mica::cardText;
+Mica::AgendaBatch agendaBatch;
+std::atomic<bool> recheckAgenda;
 void mode(Mode value) {
   portENTER_CRITICAL(&lock);
   state.mode=value;
@@ -115,6 +107,7 @@ int event(ble_gap_event *ev,void *) {
     case BLE_GAP_EVENT_DISCONNECT:
       if (ev->disconnect.conn.conn_handle!=conn) break;
       Ancs::disconnect();
+      agendaBatch.discard();recheckAgenda=false;
       conn=BLE_HS_CONN_HANDLE_NONE;
       secure=subscribed=permission=pressed=false;
       rejecting=0;
@@ -133,6 +126,7 @@ int event(ble_gap_event *ev,void *) {
         subscribed=ev->subscribe.cur_notify;
         if (!subscribed) {
           Ancs::disconnect();
+          agendaBatch.discard();recheckAgenda=false;
           permission=pressed=profileWanted=false;
           cancelled=endVoice=true;
           replyUntil=0;
@@ -240,11 +234,18 @@ void exportNotes(void *param) {
 }
 
 int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
-  if (!linked() || handle!=conn || Mica::locked) return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
+  if (!linked() || handle!=conn) return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
   char buf[248]={};
   uint16_t n=0;
   if (ctx->op!=BLE_GATT_ACCESS_OP_WRITE_CHR || ble_hs_mbuf_to_flat(ctx->om,buf,sizeof(buf)-1,&n) || !n)
     return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+  // Authenticated revocations must also work while the screen is locked.
+  const bool revoke=(n==1 && buf[0]=='C') || (n==2 && (buf[0]=='N' || buf[0]=='Y') && buf[1]=='-') ||
+                    (n==2 && buf[0]=='Y' && buf[1]=='0');
+  if (Mica::locked && !revoke) {
+    agendaBatch.discard();
+    return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
+  }
   char *data=buf+1;
   if (buf[0]!='P' && memchr(data,0,n-1)) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
   switch (buf[0]) {
@@ -290,8 +291,14 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
       if (!decimal(data,n-1,seconds) || !Mica::setClock(seconds)) return BLE_ATT_ERR_UNLIKELY;
       break;
     }
-    case 'C': if (n!=1) return BLE_ATT_ERR_UNLIKELY; Mica::clearCards(true); break;
+    case 'C': if (!agendaBatch.control(data)) return BLE_ATT_ERR_UNLIKELY; break;
     case 'E': case 'N': case 'R': {
+      if(buf[0]=='N' && n==2 && *data=='-'){Mica::clearCards(false);break;}
+      if (buf[0]=='E' && *data=='+') {
+        if(!agendaBatch.append(data+1)){agendaBatch.discard();return BLE_ATT_ERR_UNLIKELY;}
+        break;
+      }
+      if (buf[0]=='E' && agendaBatch.token) {agendaBatch.discard();return BLE_ATT_ERR_UNLIKELY;}
       uint32_t utc=0,call=0;
       if (buf[0]=='R' && *data=='-') {
         if (!decimal(data+1,n-2,call) || !call || call>=0x80000000u) return BLE_ATT_ERR_UNLIKELY;
@@ -316,6 +323,17 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
       cardText(c.body,sizeof(c.body),body);
       c.call=call;
       Mica::pushCard(c,buf[0]=='E');
+      break;
+    }
+    case 'K': {
+      Mica::Fact query;
+      if(!audioReady || !replyUntil || Mica::due(millis(),replyUntil) || cancelled ||
+         !query.parse(reinterpret_cast<uint8_t *>(data),n-1))return BLE_ATT_ERR_UNLIKELY;
+      portENTER_CRITICAL(&lock);
+      const bool allowed=mayReport;
+      if(allowed){pendingFact=query;mayReport=false;}
+      portEXIT_CRITICAL(&lock);
+      if(!allowed)return BLE_ATT_ERR_UNLIKELY;
       break;
     }
     case 'J':
@@ -458,11 +476,22 @@ void voice(void *) {
   if (ok && linked() && !Mica::locked && !cancelled && !endVoice) {
     expected=0;
     replyUntil=millis()+90000;
+    portENTER_CRITICAL(&lock);
+    pendingFact={};mayReport=true;
+    portEXIT_CRITICAL(&lock);
     audioReady=true;
     ok=text("F");
   } else if (linked() && !cancelled) text("Xvoice");
   pressed=false;
   while (ok && audioReady && linked() && !Mica::locked && !pressed && !cancelled && !Mica::due(millis(),start+105000)) {
+    portENTER_CRITICAL(&lock);
+    const auto query=pendingFact;
+    pendingFact={};
+    portEXIT_CRITICAL(&lock);
+    if(query.token) {
+      char answer[161];
+      if(!query.format(answer,time(nullptr)) || !text(answer)){ok=false;break;}
+    }
     char choice[11];
     if (Mica::approval.response(true,millis(),choice) && !text(choice)) {ok=false;break;}
     if (endVoice && !xStreamBufferBytesAvailable(speaker)) { delay(80); break; }
@@ -541,6 +570,7 @@ void poll() {
       nimble_port_stop();
       Ancs::end();
       nimble_port_deinit();
+      agendaBatch.discard();recheckAgenda=false;
       Mica::clearCards(false);
       Mica::clearCards(true);
     }
@@ -554,6 +584,8 @@ void poll() {
   if (!linked()) return;
   started=millis();
   mode(Connected);
+  if (Mica::locked) recheckAgenda=true;
+  else if (!recording && !exporting && recheckAgenda.exchange(false)) text("C?");
   if (!Mica::locked && !recording && !exporting && profileWanted.exchange(false)) {
     char packet[31];
     Mica::packAppearance(packet,Mica::options(),uint8_t(watch_language()));

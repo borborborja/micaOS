@@ -65,8 +65,11 @@ void recordings_stop(){
   recstate=RecordingState::Idle;
 }
 
+#include "pocket.h"
 namespace Phone {
 void enable(bool on){
+  if(on && Demo::pocket){beginPairing();return;}
+  if(!on) {Mica::clearCards(true);Mica::clearCards(false);}
   sample={};sample.mode=on ? Connected : Off;
   Mica::radio=on ? Mica::Radio::Phone:Mica::Radio::Off;
 }
@@ -85,7 +88,9 @@ void talk(bool down){
     Demo::speechStart=millis();
   }
 }
-void decline(uint32_t){Mica::alert={};}
+void decline(uint32_t id){
+  if(id && id==Mica::alert.call){Mica::alert={};++Demo::declined;}
+}
 void cancel(){
   Mica::approval.clear(true);
   sample.listeningAt=sample.level=0;
@@ -133,11 +138,15 @@ void poll(){
 }
 }
 
+#include "portal.h"
+
 API(init) void init(uint32_t epoch) {
   hostTime=epoch;
   setup();
   Demo::library[0]={1,24000*68,epoch-3600,2};
   Phone::enable(true);
+  Demo::diary[0]={"Estudi de so","Girona",epoch+2760};
+  Demo::diary[0].ends=epoch+4560;Demo::events=1;
   for(int i=0;i<8;i++){hostms+=17;hf_finger_t=halo_us();update(.017f);}
   pw_active_us=esp_timer_get_time();
 }
@@ -165,7 +174,7 @@ API(action) void action(int page) {
   pw_active_us=esp_timer_get_time();
   if(pw_mode!=PW_ACTIVE)pw_wake(HALO_WAKE_TIMER);
   if(page==31){++mockMotion;return;}
-  if(page==32){
+  if(page==32 && !webShown){
     Phone::enable(true);
     Mica::alert={"Júlia","Ens trobem al parc a les sis?",uint32_t(hostTime),0,0,millis()};
     Mica::alert.serial=++Demo::alertSerial;
@@ -182,6 +191,10 @@ API(action) void action(int page) {
   Demo::nextPage=-1;
   Demo::offer=false;
   if(dp_locked)dp_lock_set(false);
+  if(page==42){
+    if(webShown||recstate!=RecordingState::Idle||ringing)return;
+    claw_stop();Demo::pocket=true;beginPairing();shortcut(ENTRY_PHONE);return;
+  }
   if (page==41) {
     if(ringing || Mica::approval.view().token)return;
     const auto next=Mica::reminders.next();
@@ -208,6 +221,7 @@ API(action) void action(int page) {
   }
 }
 static void updateTime(uint32_t dt){
+  panelTick();pocketTick();
   Demo::elapsed+=dt;
   if(Demo::elapsed>=1000){if(hostTime)++hostTime;Demo::elapsed-=1000;}
   if(recstate==RecordingState::Recording || recstate==RecordingState::Playing){

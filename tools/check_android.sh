@@ -22,10 +22,13 @@ c++ -std=c++17 -IHaloWatch/src tests/voice.cpp -o "$temp/check"
 "$temp/check" "$temp/assets/voice.sample"
 cp build/test.ogg "$temp/assets/test.ogg"
 cp tests/intents.tsv "$temp/assets/intents.tsv"
+if [[ -n "${MICA_TEST_POCKET:-}" ]]; then
+  cp "$MICA_TEST_POCKET"/{invitation.json,wrong.json,spoken.pcm} "$temp/assets"
+fi
 cd "$temp"
 mkdir classes test dex
 javac --release 8 -encoding UTF-8 -classpath "$platform" -d classes "$src"/*.java
-javac --release 8 -encoding UTF-8 -classpath "$platform:classes" -d test "$base/tests/android/Check.java"
+javac --release 8 -encoding UTF-8 -classpath "$platform:classes" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java"
 jar cf test.jar -C test .
 "$bt/aapt2" link -I "$platform" --manifest "$base/tests/android/AndroidManifest.xml" -A assets -o base.apk
 "$bt/d8" --min-api 33 --lib "$platform" --classpath classes --output dex test.jar
@@ -34,5 +37,19 @@ jar cf test.jar -C test .
 "$bt/apksigner" sign --ks "$base/private-mica/android-candidate.p12" --ks-pass "file:$base/private-mica/android-candidate.pass" --out test.apk aligned.apk
 "${adb[@]}" install -r --no-incremental "$base/build/android/Mica-candidate.apk"
 "${adb[@]}" install -r --no-incremental test.apk
-"${adb[@]}" shell am instrument -w cat.micaos.pocket.test/cat.micaos.pocket.Check | tee result.log
+if [[ -n "${MICA_TEST_POCKET:-}" ]]; then
+  "${adb[@]}" shell am instrument -w -e pocket fixture cat.micaos.pocket.test/cat.micaos.pocket.Check | tee pocket.log
+  grep -q 'MICA POCKET PASS' pocket.log
+fi
+if [[ ${MICA_TEST_CALENDAR:-0} = 1 ]]; then
+  if [[ ${MICA_TEST_WRIST:-0} = 1 ]]; then
+    "${adb[@]}" shell am instrument -w -e calendars fixture -e wrist display cat.micaos.pocket.test/cat.micaos.pocket.Check | tee result.log
+    grep -q 'MICA WRIST PASS' result.log
+  else
+    "${adb[@]}" shell am instrument -w -e calendars fixture cat.micaos.pocket.test/cat.micaos.pocket.Check | tee result.log
+  fi
+  grep -q 'MICA CALENDAR PASS' result.log
+else
+  "${adb[@]}" shell am instrument -w cat.micaos.pocket.test/cat.micaos.pocket.Check | tee result.log
+fi
 grep -q 'MICA ANDROID PASS' result.log

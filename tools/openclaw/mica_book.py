@@ -6,6 +6,7 @@ from pathlib import Path
 import sqlite3
 
 from intents import phrase
+from notes import Notes
 
 LIMITS = {"S": 6000, "R": 6000, "D": 24000, "E": 6000, "M": 6000}
 
@@ -13,6 +14,7 @@ LIMITS = {"S": 6000, "R": 6000, "D": 24000, "E": 6000, "M": 6000}
 class Notebook:
     def __init__(self, state):
         self.path = Path(state) / "pocket.sqlite3"
+        self.notes = Notes(state)
 
     @contextlib.contextmanager
     def transaction(self, write):
@@ -63,12 +65,14 @@ class Notebook:
             return data["M"] if data["share"] else ""
 
     def apply(self, code, text, lang):
-        if code in ("T","B"):
+        if code in ("T","B","K","A","C"):
             return phrase(code,lang)  # The watch committed its own timer or reminder.
+        if code=="q":
+            return self.notes.find(text,lang)
         if code in ("s","r"):
             with self.transaction(False) as (_,data):
                 return data[code.upper()].strip()[:900] or phrase("n",lang)
-        if code=="a":
+        if code in ("a","j","o"):
             return {"ca":"Envia l’agenda amb Mica Pocket.","en":"Sync your day using Mica Pocket.",
                     "es":"Envía la agenda con Mica Pocket.","it":"Invia l’agenda con Mica Pocket."}[lang]
         if code not in LIMITS:

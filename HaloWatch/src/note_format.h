@@ -65,6 +65,10 @@ static_assert(sizeof(Packet) == stride && sizeof(Header) == headerSize, "unexpec
 // fits one lacing value. Match the encoder's lookahead in 48 kHz units.
 struct Ogg {
   static constexpr unsigned batch = 50;
+  // OpusHead, OpusTags, one lacing value per packet and one header per page.
+  static size_t bytes(size_t packets) {
+    return 47+50+(payload+1)*packets+27*((packets+batch-1)/batch);
+  }
   uint32_t serial, page = 0;
   uint8_t data[27 + batch * (1 + payload)];
   explicit Ogg(uint32_t id) : serial(id) {}

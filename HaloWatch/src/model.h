@@ -5,7 +5,7 @@
 #include <math.h>
 
 namespace Mica {
-constexpr char version[] = "0.9.0-rc1";
+constexpr char version[] = "0.9.0-rc2";
 constexpr uint32_t accents[] = {0x8BEBCC, 0xFFB36C, 0xADC8FF, 0xFF99AC, 0xCDB2FF};
 constexpr char madrid[] = "CET-1CEST,M3.5.0,M10.5.0/3";
 constexpr int timezoneCount = 8;
@@ -66,7 +66,7 @@ struct Chrono {
   int64_t accumulated = 0, start = 0, split = 0, timer = 0, left = 0;
   bool running = false;
   uint32_t minutes = 5;
-  int32_t alarmDay = -1;
+  int32_t alarmDay = -1, alarmMinute = -1;
   enum Bell { None, Timer, Alarm, Timed } bell = None;
   int64_t rang = 0;
   int64_t elapsed(int64_t now) const { return accumulated + (running ? now - start : 0); }
@@ -86,6 +86,7 @@ struct Chrono {
   void tick(int64_t now, const Options &o, const tm *local) {
     if (bell != None && now - rang >= 60000) bell = None;
     if (timer && now >= timer) { timer = left = 0; bell = Timer; rang = now; }
+    if (!o.daily || alarmMinute!=o.alarm) {alarmDay=-1;alarmMinute=o.alarm;}
     if (local && o.daily && local->tm_hour*60 + local->tm_min == o.alarm) {
       const int day = local->tm_year*366 + local->tm_yday;
       if (alarmDay != day) { alarmDay = day; bell = Alarm; rang = now; }

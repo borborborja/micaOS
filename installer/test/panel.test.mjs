@@ -4,9 +4,11 @@ import {spawn} from "node:child_process";
 import {createInterface} from "node:readline";
 import {mkdtemp,rm,symlink,readFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
-import {join,resolve} from "node:path";
+import {join,resolve,basename} from "node:path";
 import {fileURLToPath} from "node:url";
 import {createServer} from "node:net";
+import {request} from "node:https";
+import {createHash,X509Certificate} from "node:crypto";
 import {createServer as httpServer} from "node:http";
 import {chromium} from "playwright-core";
 import {setupSerial} from "./usb-fixture.mjs";
@@ -15,7 +17,7 @@ const root=fileURLToPath(new URL("../../",import.meta.url));
 test("Local bridge panel starts real TLS and pairs the USB installer without a key file",
  {skip:!process.env.MICA_PANEL_TEST_MODEL,timeout:100000}, async t=>{
   const home=await mkdtemp(join(tmpdir(),"mica-panel-"));
-  await symlink(resolve(process.env.MICA_PANEL_TEST_MODEL),join(home,"ggml-base.bin"));
+  await symlink(resolve(process.env.MICA_PANEL_TEST_MODEL),join(home,basename(process.env.MICA_PANEL_TEST_MODEL)));
   const port=await new Promise(resolve=>{
     const mock=createServer();mock.listen(0,"127.0.0.1",()=>{const p=mock.address().port;mock.close(()=>resolve(p));});
   });
@@ -71,6 +73,59 @@ test("Local bridge panel starts real TLS and pairs the USB installer without a k
     }
     await page.locator("#start").click();
     await page.locator("#active").waitFor({state:"visible"});
+    await page.locator("#library > summary").click();
+    await page.locator("#memoEditor").waitFor({state:"visible"});
+    const sample=process.env.MICA_PANEL_TEST_NOTE;
+    if(sample){
+      await page.locator("#noteFile").setInputFiles(sample);
+      // Reload after the authenticated upload but before the browser obtains
+      // any transcript. A new editor must not silently overwrite a draft.
+      await page.route("**/transcript",route=>route.abort(),{times:1});
+      const uploaded=page.waitForResponse(r=>r.url().endsWith("/transcribe"));
+      await page.locator("#transcribe").click();
+      assert.equal((await uploaded).ok(),true);
+      await page.locator("#fields:enabled").waitFor();
+      await page.reload();
+      await page.locator("#library > summary").click();
+      await page.locator("#resumeImport").click();
+      await page.waitForFunction(()=>document.querySelector("#noteStatus").textContent.startsWith("Revisa el text"));
+      assert.match(await page.locator("#noteText").inputValue(),/biblioteca/i);
+      assert.equal(await page.locator("#noteTitle").inputValue(),"Dictat recuperat");
+      await page.locator("#fields:enabled").waitFor();
+      await page.locator("#pending").waitFor({state:"hidden"});
+    }else{
+      await page.locator("#noteFile").setInputFiles({name:"Reunió.txt",mimeType:"text/plain",
+          buffer:Buffer.from("Ens trobarem a la biblioteca a les deu.")});
+      await page.locator("#transcribe").click();
+      await page.waitForFunction(()=>document.querySelector("#noteText").value.includes("biblioteca"));
+    }
+    await page.locator("#noteTitle").fill("Reunió de divendres");
+    await page.locator("#noteTags").fill("Cultura, pressupost");
+    assert.equal(await page.locator("#noteVoice").isChecked(),false);
+    await page.locator("#saveNote").click();
+    await page.getByText("Nota desada.",{exact:true}).waitFor();
+    await page.locator("#library > details > summary").click();
+    await page.locator("#query").fill("la biblioteca");
+    await page.locator("#lookupButton").click();
+    await page.waitForFunction(()=>document.querySelector("#lookupText").textContent.startsWith("No he trobat"));
+    await page.locator("#noteVoice").check();
+    await page.locator("#saveNote").click();
+    await page.getByText("Nota desada amb cerca per veu.",{exact:true}).waitFor();
+    await page.locator("#lookupButton").click();
+    await page.waitForFunction(()=>document.querySelector("#lookupText").textContent.includes("biblioteca"));
+    await page.locator("#library").screenshot({path:join(root,"build/previews/bridge-note.png")});
+    await page.setViewportSize({width:346,height:780});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await page.locator("#newNote").click();
+    await page.locator("#memoFilter").fill("pressupost");
+    await page.locator("#list button").click();
+    await page.waitForFunction(()=>document.querySelector("#noteText").value.includes("biblioteca"));
+    assert.equal(await page.locator("#noteVoice").isChecked(),true);
+    page.once("dialog",dialog=>dialog.accept());
+    await page.locator("#removeNote").click();
+    await page.getByText("Nota esborrada.",{exact:true}).waitFor();
+    await page.locator("#lookupButton").click();
+    await page.waitForFunction(()=>document.querySelector("#lookupText").textContent.startsWith("No he trobat"));
     await page.locator("#stop").click();
     await page.locator("#settings").waitFor({state:"visible"});
     await page.locator("#engine").selectOption("local");
@@ -87,6 +142,37 @@ test("Local bridge panel starts real TLS and pairs the USB installer without a k
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.locator("#start").click();
     await page.locator("#active").waitFor({state:"visible"});
+    await page.locator("#pocketBox > summary").click();
+    page.once("dialog",dialog=>dialog.accept());
+    const invitation=page.waitForEvent("download");
+    await page.locator("#invitePocket").click();
+    const file=await invitation;
+    assert.equal(file.suggestedFilename(),"mica-pocket.json");
+    const info=JSON.parse(await readFile(await file.path(),"utf8"));
+    assert.deepEqual(Object.keys(info).sort(),["anchor","engine","expires","format","host","invite","port","target"]);
+    assert.equal(info.host,"127.0.0.1");assert.equal(info.port,port);
+    assert.equal(info.engine,"local");
+    const cert=Buffer.from(info.anchor,"base64"),ca=new X509Certificate(cert).toString();
+    const id=createHash("sha256").update(cert).digest("hex").slice(0,16).toUpperCase().match(/.{4}/g).join(" ");
+    await page.getByText("Petjada del pont · "+id,{exact:true}).waitFor();
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    const mobile=(api,token)=>new Promise((resolve,reject)=>{
+      const req=request({host:info.host,port:info.port,method:"POST",ca,path:"/pocket/v1/"+api,
+          headers:{"Content-Length":2,"Content-Type":"application/json","Authorization":"Bearer "+token}},
+        res=>{let body="";res.on("data",chunk=>body+=chunk);res.on("end",()=>resolve([res.statusCode,JSON.parse(body)]))});
+      req.on("error",reject);req.end("{}");
+    });
+    const [available,phone]=await mobile("activate",info.invite);
+    assert.equal(available,200);
+    assert.match(phone.token,/^[-_0-9A-Za-z]{43}$/);
+    assert.equal((await mobile("activate",info.invite))[0],401);
+    await page.waitForFunction(()=>document.querySelector("#pocketState").textContent.startsWith("Mica Pocket vinculada"));
+    assert.equal((await mobile("ask",phone.token))[0],400);
+    page.once("dialog",dialog=>dialog.accept());
+    await page.locator("#revokePocket").click();
+    await page.locator("#revokePocket").waitFor({state:"hidden"});
+    assert.equal((await mobile("ask",phone.token))[0],401);
+    await page.locator("#pocketBox > summary").click();
     await page.locator("#bookBox summary").first().click();
     await page.locator("#bookOpen").click();
     await page.locator("#bookS").fill("Llet i plàtans");
@@ -119,7 +205,7 @@ test("Local bridge panel starts real TLS and pairs the USB installer without a k
        log.data.bridge.ca.startsWith("-----BEGIN CERTIFICATE-----") && log.data.bridge.token.length===43));
     assert.deepEqual(leaks,[]);assert.deepEqual(errors,[]);
     const saved=JSON.parse(await readFile(join(home,"selection.json"),"utf8"));
-    assert.deepEqual(Object.keys(saved).sort(),["engine","host","model","port","session","url","voice"]);
+    assert.deepEqual(Object.keys(saved).sort(),["dictation","engine","host","model","port","session","url","voice"]);
     await page.goto(url.origin+"/");
     await page.locator("#stop").click();
     await page.locator("#settings").waitFor({state:"visible"});

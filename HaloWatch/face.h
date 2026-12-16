@@ -131,7 +131,7 @@ static void face_update(float dt) {
     return;
   }
   if (f.y>327 && f.y<425 && fabsf(f.x-CX)<147) {
-    if (ui.face==1 && current_weather(Mica::weather())) launch_from_face(ENTRY_WEATHER);
+    if (ui.face==1 && weather_hour(Mica::weather())>=0) launch_from_face(ENTRY_WEATHER);
     else launch_from_face(ENTRY_OPENCLAW);
   } else if (f.y<142) launch_from_face(halo_clock_valid()?ENTRY_TODAY:ENTRY_WEB);
   else if (ui.face!=0) launch_from_face(ENTRY_OPENCLAW);
@@ -207,18 +207,25 @@ static void face_layout(const HaloView &v) {
     }
   }
   const auto forecast=Mica::weather();
+  const int weatherIndex=weather_hour(forecast);
   if (notice.serial && !Mica::locked && !ui.dnd) {
     const auto red=notice.call!=0;
     l.pill(CX,360,318,90,red?0x402328:0x192926,1,37);
     l.label(t24,notice.title,CX,341,TEXT,1,274);
     if (red) l.label(t20,notice.action[0]?notice.action:tr({"Decline call","Rechazar llamada","Rebutja la trucada","Rifiuta chiamata"}),
                      CX,380,0xFFABA0,1,240);
-    else l.lines(notice.body,380,1,250,color,t20);
-  } else if (ui.face==1 && current_weather(forecast)) {
+    else if(notice.lead) {
+      const time_t start=notice.utc;
+      tm local{};localtime_r(&start,&local);
+      char label[32];
+      snprintf(label,sizeof(label),"Agenda · %02d:%02d",local.tm_hour,local.tm_min);
+      l.label(t20,label,CX,380,color,1,252);
+    } else l.lines(notice.body,380,1,250,color,t20);
+  } else if (ui.face==1 && weatherIndex>=0) {
     char temp[16];
-    snprintf(temp,sizeof(temp),"%d°",forecast.temperature[0]);
+    snprintf(temp,sizeof(temp),"%d°",forecast.temperature[weatherIndex]);
     l.pill(CX,362,202,79,0x252A2A);
-    l.image(186,362,*skyIcons[forecast.icon[0]],.78f);
+    l.image(186,362,*skyIcons[forecast.icon[weatherIndex]],.78f);
     l.label(n48,temp,272,362,TEXT,.95f,97);
   } else {
     const char *cta=tr({"Talk","Hablar","Parla", "Parla"});

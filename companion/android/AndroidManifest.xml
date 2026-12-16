@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cat.micaos.pocket" android:versionCode="1" android:versionName="0.9.0-rc1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cat.micaos.pocket" android:versionCode="2" android:versionName="0.9.0-rc2">
   <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
   <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
   <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
@@ -9,6 +9,7 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
   <queries>
     <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
     <intent><action android:name="android.speech.RecognitionService"/></intent>
@@ -19,6 +20,7 @@
     <activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
+    <service android:name=".WristService" android:foregroundServiceType="connectedDevice" android:stopWithTask="true" android:exported="false"/>
     <service android:name=".Capture" android:foregroundServiceType="microphone" android:exported="false"/>
     <service android:name=".Alerts" android:label="Mica · Avisos seleccionats" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="false">
       <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>

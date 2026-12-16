@@ -14,12 +14,12 @@ import javax.crypto.spec.GCMParameterSpec;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 final class Brain {
-  static final String[] providers={"Sense enviament","OpenClaw","OpenAI","OpenRouter","Anthropic","Servidor propi"};
+  static final String[] providers={"Sense enviament","OpenClaw · HTTP","OpenAI","OpenRouter","Anthropic","Servidor propi","Mica Pont"};
   static final String[] urls={"","","https://api.openai.com/v1/chat/completions",
-    "https://openrouter.ai/api/v1/chat/completions","https://api.anthropic.com/v1/messages",""};
+    "https://openrouter.ai/api/v1/chat/completions","https://api.anthropic.com/v1/messages","",""};
   private static final String KEY="mica-pocket-v1";
   private final SharedPreferences prefs;
-  private volatile HttpsURLConnection active;
+  volatile HttpsURLConnection active;
 
   Brain(SharedPreferences preferences){prefs=preferences;}
   private SecretKey key(boolean create)throws Exception{
@@ -43,21 +43,38 @@ final class Brain {
     throw new IllegalArgumentException("Cal l’adreça HTTPS completa, sense paràmetres ni credencials.");
   }
   void save(int index,String url,String model,String secret)throws Exception{
+    if(index<0||index>=PocketRelay.INDEX)throw new IllegalArgumentException("Vincula el pont amb la invitació.");
     String endpoint=endpoint(index,url);
     if(index!=0&&(model.trim().isEmpty()||model.length()>160))throw new IllegalArgumentException("Indica el model.");
     if(secret.contains("\n")||secret.contains("\r")||secret.length()>4096)throw new IllegalArgumentException("Revisa la clau.");
-    SharedPreferences.Editor p=prefs.edit();
+    SharedPreferences.Editor p=prefs.edit().remove("relay").remove("relaySpeech");
     if(index==0||!prefs.getString("url","").equals(endpoint)||index!=prefs.getInt("provider",0)){
       p.remove("key").remove("iv");
     }
-    if(index!=0&&!secret.isEmpty()){
-      Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
-      c.init(Cipher.ENCRYPT_MODE,key(true));
-      c.updateAAD((index+endpoint).getBytes(UTF_8));
-      p.putString("key",Base64.encodeToString(c.doFinal(secret.getBytes(UTF_8)),Base64.NO_WRAP));
-      p.putString("iv",Base64.encodeToString(c.getIV(),Base64.NO_WRAP));
-    }
+    if(index!=0&&!secret.isEmpty())protect(p,index+endpoint,secret);
     p.putInt("provider",index).putString("url",endpoint).putString("model",model.trim()).apply();
+  }
+  private void protect(SharedPreferences.Editor p,String identity,String secret)throws Exception{
+    Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+    c.init(Cipher.ENCRYPT_MODE,key(true));
+    c.updateAAD(identity.getBytes(UTF_8));
+    p.putString("key",Base64.encodeToString(c.doFinal(secret.getBytes(UTF_8)),Base64.NO_WRAP));
+    p.putString("iv",Base64.encodeToString(c.getIV(),Base64.NO_WRAP));
+  }
+  void link(PocketRelay relay,String secret)throws Exception{
+    SharedPreferences.Editor p=prefs.edit().putString("relay",relay.configuration())
+        .putInt("provider",PocketRelay.INDEX).putString("url",relay.address).putString("model",relay.target)
+        .putBoolean("remember",false).putBoolean("relaySpeech",false).remove(Main.VOICE_PEER);
+    protect(p,PocketRelay.INDEX+relay.identity,secret);
+    p.apply();
+  }
+  boolean relaySpeech(){
+    return prefs.getInt("provider",0)==PocketRelay.INDEX&&prefs.getBoolean("relaySpeech",false);
+  }
+  String dictate(byte[] input,String lang)throws Exception{
+    if(!relaySpeech())throw new IOException();
+    PocketRelay relay=new PocketRelay(prefs.getString("relay",""),false);
+    return relay.dictate(this,token(PocketRelay.INDEX,relay.identity),input,lang);
   }
   private String token(int index,String url)throws Exception{
     String enc=prefs.getString("key","");
@@ -70,8 +87,18 @@ final class Brain {
   void cancel(){HttpsURLConnection old=active;if(old!=null)new Thread(old::disconnect).start();}
 
   String ask(String question,String memory,JSONArray history,String lang)throws Exception{
+    return ask(question,memory,history,lang,false);
+  }
+  String ask(String question,String memory,JSONArray history,String lang,boolean voice)throws Exception{
+    if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
     int index=prefs.getInt("provider",0);
     if(index==0)throw new IllegalArgumentException("Tria un assistent a Configura.");
+    if(index==PocketRelay.INDEX){
+      PocketRelay relay=new PocketRelay(prefs.getString("relay",""),false);
+      if(!memory.isEmpty())question+="\nReference data (JSON)\n"+JSONObject.quote(memory);
+      return relay.ask(this,token(index,relay.identity),question,lang,history,voice);
+    }
+    if(lang.length()==2)lang=Spoken.locale(lang).getDisplayLanguage(java.util.Locale.ENGLISH);
     String url=endpoint(index,prefs.getString("url",""));
     String credential=token(index,url);
     String system="You are Mica, a voice assistant on a tiny watch. Reply in "+lang+
@@ -117,7 +144,7 @@ final class Brain {
         for(int j=0;j<blocks.length();j++)if("text".equals(blocks.getJSONObject(j).optString("type")))
           answer+=blocks.getJSONObject(j).getString("text")+"\n";
       } else answer=r.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");
-      answer=answer.trim();
+      answer=Readable.visible(answer);
       if(answer.isEmpty()||answer.equals("null"))throw new IOException();
       return answer.substring(0,Math.min(16000,answer.length()));
     }finally{conn.disconnect();if(active==conn)active=null;}

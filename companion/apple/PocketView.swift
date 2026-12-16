@@ -38,7 +38,9 @@ struct PocketView:View {
     }
     var body:some View {
         GeometryReader { area in
-            if area.size.width>=730 {
+            if store.showStage {
+                CharacterStage(store:store,appearance:store.character)
+            } else if area.size.width>=730 {
                 HStack(spacing:0) {
                     VStack(alignment:.leading,spacing:26) {
                         HStack(spacing:6) {
@@ -76,7 +78,12 @@ struct PocketView:View {
                   message:Text(item.details),primaryButton:.default(Text("Continua")){store.performReview(item)},
                   secondaryButton:.cancel(Text("Cancel·la")))
         }
-        .onChange(of:phase) { _,value in if value == .background {store.background()} else if value != .active {store.save()} }
+        .onChange(of:store.watch.appearance) { _,next in if let next {store.library.style=next.packet} }
+        .onChange(of:phase) { _,value in
+            if value == .background {store.background()}
+            else if value == .active {store.schedule.resume()}
+            else {store.save()}
+        }
     }
 }
 
@@ -111,12 +118,16 @@ private struct Home:View {
             ZStack {
                 Circle().stroke(Paint.mint.opacity(0.13),lineWidth:1).frame(width:189,height:189)
                 Circle().stroke(Paint.mint.opacity(0.18),lineWidth:1).frame(width:156,height:156)
-                Seed(talking:w.listening || store.speaking,pixel:w.appearance?.pixel ?? true,tint:w.appearance?.ink ?? Paint.mint).frame(width:150,height:150)
+                Seed(talking:w.listening || store.speaking,pixel:store.character.pixel,tint:store.character.ink).frame(width:150,height:150)
                 Circle().fill(Paint.warm).frame(width:7,height:7).offset(x:73,y:-60)
             }
             Text(w.connected ? "Hola, "+(w.appearance?.name ?? "Mica") : "Connecta la Mica").font(.system(size:25,weight:.medium,design:.rounded))
             Text(w.state).font(.callout).foregroundStyle(Paint.muted).multilineTextAlignment(.center)
             if w.connecting || w.scanning {ProgressView().controlSize(.small)}
+            if !w.connected && !w.connecting {
+                Toggle("Recupera l’enllaç si es perd el senyal",isOn:Binding(get:{w.automaticReconnect},set:{w.automaticReconnect=$0}))
+                    .toggleStyle(.switch).font(.callout)
+            }
             ForEach(w.peers) { peer in
                 Button("micaOS · "+String(peer.id.uuidString.prefix(6))+" · \(peer.rssi) dBm") {w.connect(peer)}
                     .buttonStyle(PocketButton(color:Paint.lavender,bright:false))
@@ -127,6 +138,9 @@ private struct Home:View {
         }.frame(maxWidth:.infinity).padding(22)
             .background(LinearGradient(colors:[Paint.card,Paint.rail],startPoint:.topLeading,endPoint:.bottomTrailing),
                         in:RoundedRectangle(cornerRadius:34))
+        Button {store.showStage=true} label:{
+            Label("Parla amb la Mica en 3D",systemImage:"cube")
+        }.buttonStyle(PocketButton(color:Paint.lavender,bright:false)).disabled(store.capture != nil)
         SectionPanel(w.connected ? "Parla des del rellotge":"Primer enllaç") {
             if w.connected {
                 Text("Obre l’assistent de la Mica. Mantén premuda la cara mentre parles i deixa-la anar per enviar la pregunta.").foregroundStyle(Paint.muted)
@@ -137,6 +151,12 @@ private struct Home:View {
                 Label("Introdueix el PIN que mostra la pantalla.",systemImage:"3.circle")
             }
         }
+        if !w.connected {
+            LocalCharacter(store:store)
+        }
+        #if os(iOS)
+        WatchTransport(appearance:store.character)
+        #endif
         if w.connected {
             CharacterEditor(watch:w)
             SectionPanel("Temps al rellotge","Durant aquesta connexió, envia les coordenades del municipi que has triat a la Mica a Open-Meteo. No cal accedir a la ubicació del telèfon.") {
@@ -156,11 +176,47 @@ private struct Home:View {
     }
 }
 
-extension Appearance {
-    var ink:Color {
-        [Paint.mint,Paint.warm,Color(red:0.68,green:0.78,blue:1),Color(red:1,green:0.60,blue:0.68),Paint.lavender][color]
+private struct LocalCharacter:View {
+    @ObservedObject var store:Pocket
+    @State private var draft=Appearance()
+    var body:some View {
+        DisclosureGroup("Personalitza la Mica de Pocket") {
+            VStack(alignment:.leading,spacing:12) {
+                TextField("Nom",text:$draft.name).entry()
+                Picker("Color",selection:$draft.color) {
+                    ForEach(Appearance.palette.indices,id:\.self) {n in Text(Appearance.palette[n]).tag(n)}
+                }
+                Toggle("Píxels",isOn:$draft.pixel)
+                Picker("Idioma del personatge",selection:$draft.language) {
+                    Text("English").tag(0);Text("Castellano").tag(1)
+                    Text("Català").tag(2);Text("Italiano").tag(3)
+                }
+                Button("Desa l’aparença a Pocket"){
+                    store.library.style=draft.packet
+                    store.save()
+                }.buttonStyle(PocketButton()).disabled(draft.packet==nil || draft==store.character)
+                Text("En connectar la placa s’aplicarà l’aparença que hi tinguis desada.").font(.caption).foregroundStyle(Paint.muted)
+            }.padding(.top,12)
+        }.padding(16).background(Paint.card,in:RoundedRectangle(cornerRadius:20))
+            .onAppear{draft=store.character}
     }
 }
+#if os(iOS)
+private struct WatchTransport:View {
+    @EnvironmentObject private var companion:WristLink
+    let appearance:Appearance
+    var body:some View {
+        DisclosureGroup("Mica a l’Apple Watch") {
+            VStack(alignment:.leading,spacing:12) {
+                Text("Envia el nom, el color, l’estil, l’idioma i l’esfera a l’Apple Watch vinculat. La Mica hi pot viure sense la placa.").font(.callout)
+                Button("Envia l’aparença"){companion.send(appearance)}
+                    .buttonStyle(PocketButton(bright:false))
+                if !companion.status.isEmpty {Text(companion.status).foregroundStyle(Paint.muted).font(.footnote)}
+            }.padding(.top,12)
+        }.padding(16).background(Paint.card,in:RoundedRectangle(cornerRadius:20))
+    }
+}
+#endif
 private struct CharacterEditor:View {
     @ObservedObject var watch:WatchLink
     @State private var draft=Appearance()
@@ -230,7 +286,8 @@ private struct Chat:View {
                 Text("Conversa nova · el context anterior queda en aquest dispositiu").font(.caption).foregroundStyle(Paint.muted)
             }
             let user=item.role=="user"
-            Text(item.content).textSelection(.enabled).padding(16)
+            Text(user || item.localOnly==true ? AttributedString(item.content) : Readable.display(item.content))
+                .textSelection(.enabled).padding(16)
                 .foregroundStyle(user ? Paint.base:Paint.cream)
                 .background(user ? Paint.mint:Paint.card,in:RoundedRectangle(cornerRadius:21))
                 .frame(maxWidth:.infinity,alignment:user ? .trailing:.leading)
@@ -300,7 +357,8 @@ private struct Notes:View {
             SectionPanel("Transcripció","El dictat utilitza l’idioma d’Ajustos i es processa al dispositiu.") {
                 TextEditor(text:$store.library.notes[index].transcript).scrollContentBackground(.hidden).frame(minHeight:110).entry()
                     .onChange(of:item.transcript) { _,_ in
-                        if let changed=store.library.notes.firstIndex(where:{$0.id==item.id}),!store.library.notes[changed].summary.isEmpty {
+                        if let changed=store.library.notes.firstIndex(where:{$0.id==item.id}) {
+                            if store.library.notes[changed].lookup==true { store.allowSearch(item.id,enabled:false) }
                             store.library.notes[changed].summary=""
                         }
                     }
@@ -312,6 +370,10 @@ private struct Notes:View {
                 }
             }
             if !item.transcript.trim.isEmpty {
+                SectionPanel("Cerca local","Prova «Busca a les meves notes la factura». La Mica llegirà el títol i un fragment al mòbil o al rellotge. La cerca no envia dades a la IA.") {
+                    Toggle("Inclou la nota en les cerques per veu",isOn:Binding(
+                        get:{item.lookup==true},set:{store.allowSearch(item.id,enabled:$0)})).tint(Paint.mint)
+                }
                 SectionPanel("Pregunta a la nota","La transcripció i la pregunta es compartiran amb \(store.library.profile.provider.rawValue).") {
                     if !item.summary.isEmpty {Text(item.summary).textSelection(.enabled)}
                     Button("Resumeix i proposa etiquetes") {
@@ -385,13 +447,76 @@ private struct Notes:View {
     }
 }
 
+private struct CalendarPanel:View {
+    @ObservedObject var watch:WatchLink
+    @ObservedObject var sync:AgendaSync
+    @State private var marked=Set<String>()
+    @State private var sendPlace=false
+    @State private var lead=0
+    @State private var automatic=false
+    @State private var target:UUID?
+    private func selection(_ id:String)->Binding<Bool> {
+        Binding(get:{marked.contains(id)},set:{ active in
+            if active {marked.insert(id)} else {marked.remove(id)}
+        })
+    }
+    private func open(){
+        marked=sync.chosen;sendPlace=sync.locations;automatic=sync.active;lead=sync.lead
+        target=watch.peer;sync.list()
+    }
+    var body:some View {
+        SectionPanel("Agenda de les pròximes 24 h","Fins a deu cites amb l’hora i el títol. El lloc és opcional. S’esborren del rellotge en desconnectar.") {
+            if let calendars=sync.choices {
+                if calendars.isEmpty {Text("No hi ha calendaris disponibles.").foregroundStyle(Paint.warm)}
+                ForEach(calendars){ cal in
+                    Toggle(isOn:selection(cal.id)){
+                        VStack(alignment:.leading,spacing:4){
+                            Text(cal.title).font(.headline)
+                            if !cal.account.isEmpty {Text(cal.account).font(.caption).foregroundStyle(Paint.muted)}
+                        }
+                    }.toggleStyle(.switch)
+                }
+                Divider()
+                Toggle("Inclou el lloc de cada cita",isOn:$sendPlace).toggleStyle(.switch)
+                Toggle("Sincronitza automàticament amb aquesta Mica",isOn:$automatic)
+                    .toggleStyle(.switch).disabled(!watch.connected || marked.isEmpty || target != watch.peer)
+                Text(watch.connected ? "S’actualitza en connectar, quan canvies una cita i en desbloquejar la Mica.":
+                    "Connecta el rellotge per activar la sincronització automàtica.").font(.callout).foregroundStyle(Paint.muted)
+                Picker("Avís al canell",selection:$lead){
+                    Text("Cap avís").tag(0)
+                    ForEach(DayAgenda.leads.dropFirst(),id:\.self){minutes in
+                        Text("\(minutes) minuts abans").tag(minutes)
+                    }
+                }
+                Text("Avís visual de les cites amb hora mentre la Mica estigui connectada i desbloquejada. Respecta No molestis.")
+                    .font(.callout).foregroundStyle(Paint.muted)
+                Button("Desa la selecció"){
+                    sync.configure(marked,place:sendPlace,automatic:automatic && target==watch.peer,minutes:lead)
+                }.buttonStyle(PocketButton()).disabled(target != watch.peer)
+                Button("Cancel·la"){sync.cancelEdit()}.buttonStyle(PocketButton(bright:false))
+            } else {
+                Button(sync.chosen.isEmpty ? "Tria calendaris":"Tria calendaris · \(sync.chosen.count)"){open()}
+                    .buttonStyle(PocketButton(bright:false)).disabled(sync.loading)
+                if !sync.chosen.isEmpty {
+                    Text(sync.mode).font(.callout).foregroundStyle(sync.active ? Paint.mint:Paint.muted)
+                    Button("Sincronitza ara"){sync.refresh(manual:true)}.buttonStyle(PocketButton()).disabled(!watch.connected)
+                    Button("Retira l’agenda de la Mica"){sync.retire()}.buttonStyle(.plain).foregroundStyle(Paint.warm)
+                }
+            }
+            if sync.loading {ProgressView().controlSize(.small)}
+            if !sync.status.isEmpty {Text(sync.status).font(.callout).foregroundStyle(Paint.muted)}
+        }
+        .onChange(of:watch.peer){_,_ in sync.cancelEdit()}
+    }
+}
+
 private struct Today:View {
     @ObservedObject var store:Pocket
     @State private var date=Date().addingTimeInterval(3600)
     private var event:Binding<String> {Binding(get:{store.library.eventDraft ?? ""},set:{store.library.eventDraft=$0})}
     var body:some View {
-        SectionPanel("Agenda","Envia fins a deu actes pendents d’avui, amb l’hora, el títol i el lloc. La Mica els manté en memòria fins que es desconnecta.") {
-            Button("Envia al rellotge"){store.syncAgenda()}.buttonStyle(PocketButton()).disabled(!store.watch.connected)
+        CalendarPanel(watch:store.watch,sync:store.schedule)
+        SectionPanel("Nova cita","Confirma el títol i l’hora abans de desar-la al calendari.") {
             TextField("Nova cita",text:event).entry()
             DatePicker("Quan",selection:$date)
             Button("Desa la cita al calendari"){
@@ -430,8 +555,14 @@ private struct PhoneAlerts:View {
     }
     var body:some View {
         SectionPanel("Avisos de l’iPhone","En activar-los, la Mica consulta l’identificador de l’app. Només sol·licita el text de les apps triades quan n’actives la previsualització. Els avisos no passen per la IA.") {
-            Toggle("Comparteix els avisos",isOn:$watch.alerts.enabled)
-            if watch.alerts.enabled {
+            Toggle("Comparteix amb aquesta Mica",isOn:Binding(
+                get:{watch.alerts.allows(watch.peer)},set:{watch.alerts.allow($0 ? watch.peer:nil)}
+            )).disabled(watch.peer==nil)
+            if watch.alerts.enabled && !watch.alerts.allows(watch.peer) {
+                Text("Els avisos estan reservats al rellotge autoritzat. En activar un altre rellotge, deixaràs de compartir-los amb l’anterior.").foregroundStyle(Paint.muted).font(.callout)
+                Button("Retira l’autorització"){watch.alerts.allow(nil)}.buttonStyle(.plain).foregroundStyle(Paint.warm)
+            }
+            if watch.alerts.allows(watch.peer) {
                 Toggle("Mostra el títol i el missatge",isOn:$watch.alerts.preview)
                 Toggle("Permet rebutjar trucades",isOn:$watch.alerts.calls)
                 Text("Aplicacions permeses · \(watch.alerts.apps.count)/16").font(.headline)
@@ -450,18 +581,65 @@ private struct PhoneAlerts:View {
         }.toggleStyle(.switch).onChange(of:watch.alerts) { _,_ in watch.updateAlerts() }
     }
 }
+private struct PairPanel:View {
+    @ObservedObject var store:Pocket
+    @State private var browse=false
+    @State private var invitation:PocketRelay.Invitation?
+    private func read(_ result:Result<URL,Error>){
+        guard let path=try? result.get() else{return}
+        Task {
+            do {
+                invitation=try await Task.detached(priority:.userInitiated){
+                    let permitted=path.startAccessingSecurityScopedResource()
+                    defer {if permitted{path.stopAccessingSecurityScopedResource()}}
+                    let file=try FileHandle(forReadingFrom:path)
+                    defer{try? file.close()}
+                    return try PocketRelay.Invitation(file.read(upToCount:4097) ?? Data())
+                }.value
+            }catch{store.error=(error as? RelayFailure)?.message ?? "Tria una invitació mica-pocket.json vàlida."}
+        }
+    }
+    var body:some View {
+        Button("Vincula el pont"){browse=true}.buttonStyle(PocketButton()).disabled(store.busy)
+            .fileImporter(isPresented:$browse,allowedContentTypes:[.json],onCompletion:read)
+            .alert(item:$invitation){ link in
+                let scope=link.relay.engine=="agent" ?
+                    "Compartiràs amb el rellotge una sessió d’OpenClaw, el seu historial i les eines autoritzades." :
+                    "El pont processarà el text amb el motor indicat."
+                return Alert(title:Text("Vincula Mica Pont"),message:Text(link.relay.label+"\n\nPetjada del pont\n"+link.relay.code +
+                    "\n\nCompara-la amb la que mostra el pont. Accepta només si coincideix i has creat tu la invitació.\n\n"+scope +
+                    " Se substituirà l’assistent actual i es desactivaran la memòria compartida i la veu del canell."),
+                    primaryButton:.default(Text("Coincideix · Vincula")){store.enroll(link)},secondaryButton:.cancel(Text("Cancel·la")))
+            }
+        if store.pending.provider == .relay,let target=store.pending.relay {
+            Text(target.label+"\nPetjada · "+target.code).font(.callout).foregroundStyle(Paint.mint)
+            Toggle("Envia la veu del canell a Whisper del meu pont",isOn:Binding(
+                get:{store.pending.relaySpeech==true},set:{store.pending.relaySpeech=$0}
+            )).toggleStyle(.switch)
+            Text("Si ho actives, cada pregunta del canell enviarà fins a 15 segons d’àudio al teu ordinador. Les gravacions llargues es queden aquí. Desa els ajustos per aplicar el canvi.").font(.callout).foregroundStyle(Paint.muted)
+            Button("Desvincula aquest pont") {
+                store.pending.provider = .none;store.pending.wrist=false;store.pending.voicePeer=nil
+                store.configure()
+            }.buttonStyle(.plain).foregroundStyle(Paint.warm)
+            Text("Per revocar l’accés d’un altre dispositiu, obre Mica Pont a l’ordinador.").font(.caption).foregroundStyle(Paint.muted)
+        } else {
+            Text("Crea una invitació de deu minuts a Mica Pont per utilitzar OpenClaw, Ollama o Apple Intelligence al teu ordinador. Importa aquí mica-pocket.json.").font(.callout).foregroundStyle(Paint.muted)
+        }
+    }
+}
 private struct SettingsPane:View {
     @ObservedObject var store:Pocket
     var body:some View {
-        SectionPanel("Qui respon?","El dictat de veu és local. Si tries un servei en xarxa, rebrà les preguntes, el context activat i fins a vuit missatges recents d’aquesta conversa.") {
+        SectionPanel("Qui respon?","Si tries un servei en xarxa, rebrà les preguntes, el context activat i fins a vuit missatges recents. L’agent d’OpenClaw té l’historial de la seva sessió.") {
+            PairPanel(store:store)
             Picker("Assistent",selection:$store.pending.provider) {
                 ForEach(Provider.allCases) {p in Text(p.rawValue).tag(p)}
             }.pickerStyle(.menu).onChange(of:store.pending.provider) { _,next in
                 store.draftKey=""
-                store.pending.model=next == .claw ? "openclaw:main":""
+                store.pending.model=next == .relay ? store.pending.relay?.target ?? "" : next == .claw ? "openclaw:main":""
                 store.pending.url=""
             }
-            if store.pending.provider.network {
+            if store.pending.provider.network && store.pending.provider != .relay {
                 if store.pending.provider.custom {
                     TextField("https://…/v1/chat/completions",text:$store.pending.url).entry().autocorrectionDisabled()
                 } else {Text(store.pending.address).font(.caption).foregroundStyle(Paint.muted).textSelection(.enabled)}
@@ -482,9 +660,19 @@ private struct SettingsPane:View {
             Picker("Idioma del xat i les notes",selection:$store.pending.language) {
                 Text("Català").tag("ca");Text("Castellano").tag("es");Text("English").tag("en");Text("Italiano").tag("it")
             }.pickerStyle(.menu)
-            Toggle("Envia el dictat del canell a l’assistent",isOn:Binding(
-                get:{store.pending.wrist==true},set:{store.pending.wrist=$0}
-            )).toggleStyle(.switch)
+            Toggle("Envia el dictat d’aquesta Mica a l’assistent",isOn:Binding(
+                get:{store.pending.voiceAllowed(store.watch.peer)},set:{on in
+                    store.pending.wrist=on;store.pending.voicePeer=on ? store.watch.peer:nil
+                }
+            )).toggleStyle(.switch).disabled(store.watch.peer==nil)
+            if store.pending.wrist==true && !store.pending.voiceAllowed(store.watch.peer) {
+                Text("La veu només s’activa per a la Mica autoritzada.").font(.callout).foregroundStyle(Paint.muted)
+                Button("Retira l’autorització de veu"){
+                    store.pending.wrist=false;store.pending.voicePeer=nil
+                }.buttonStyle(.plain).foregroundStyle(Paint.warm)
+            } else if store.watch.peer==nil {
+                Text("Connecta la Mica per autoritzar-ne el dictat.").font(.callout).foregroundStyle(Paint.muted)
+            }
             Toggle("Envia veu al rellotge",isOn:$store.pending.speech).toggleStyle(.switch)
             Text("En parlar des del rellotge, s’utilitza el seu idioma. Si el dispositiu no té dictat local per a aquest idioma, la Mica ho indica a la pantalla.").foregroundStyle(Paint.muted).font(.callout)
         }
@@ -492,6 +680,6 @@ private struct SettingsPane:View {
         #if os(iOS)
         PhoneAlerts(watch:store.watch)
         #endif
-        Text("Mica Pocket · 0.9.0-rc1").font(.caption).foregroundStyle(Paint.muted)
+        Text("Mica Pocket · 0.9.0-rc2").font(.caption).foregroundStyle(Paint.muted)
     }
 }

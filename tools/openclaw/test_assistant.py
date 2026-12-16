@@ -32,6 +32,12 @@ class Profile(unittest.IsolatedAsyncioTestCase):
         self.path.write_text(json.dumps(params))
         return assistant.Pipeline(self.path)
 
+    def test_voice_format(self):
+        rich="<think>hidden</think>**Resposta**\n*Demà* · 3 * 5 * 2\n- [font](https://mica.invalid)"
+        self.assertEqual(assistant.plain(rich),"Resposta\nDemà · 3 * 5 * 2\nfont")
+        self.assertEqual(assistant.plain("Resposta<think>notes"),"Resposta")
+        self.assertEqual(assistant.plain("a_b_c + 2**3 + 2**4"),"a_b_c + 2**3 + 2**4")
+
     def test_bad_config(self):
         for url in ("http://example.test/","https://user:pass@example.test/api","https://example.test/api?k=secret",
                     "https://example.test/route#token","file:///tmp/x"):
@@ -97,7 +103,10 @@ class Profile(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(gate.feed(silence),silence*7+speech*12+silence*21)
         gate.hold=True
         for _ in range(25):self.assertIsNone(gate.feed(silence))
-        self.assertEqual(gate.finish(),silence*25)
+        self.assertFalse(gate.finish())
+        gate.feed(speech)
+        for _ in range(25):self.assertIsNone(gate.feed(silence))
+        self.assertFalse(gate.finish())
         self.assertFalse(gate.finish())
         for _ in range(549):self.assertIsNone(gate.feed(speech))
         self.assertEqual(len(gate.feed(speech)),48000*22)

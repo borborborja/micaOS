@@ -10,6 +10,7 @@ struct Note:Identifiable,Codable,Equatable {
     let file:String
     var marks:String
     var transcript="",summary="",tags=""
+    var lookup:Bool?
     var reference:String { "["+String(id.uuidString.prefix(7))+"]" }
 }
 struct Library:Codable {
@@ -21,6 +22,7 @@ struct Library:Codable {
     var reminders:String?, eventDraft:String?
     var shareMemory=false
     var name="Mica"
+    var style:String?
 }
 @MainActor final class Pocket:NSObject,ObservableObject,@preconcurrency AVAudioPlayerDelegate,@preconcurrency AVAudioRecorderDelegate {
     let watch=WatchLink()
@@ -36,7 +38,7 @@ struct Library:Codable {
     @Published private(set) var elapsed=0
     @Published private(set) var bookmarks:[Int]=[]
     @Published private(set) var playingReply=false
-    private var calendar:EKEventStore?
+    let schedule:AgendaSync
     private var cancellable:AnyCancellable?
     private var work:Task<Void,Never>?
     private var reading:Task<Void,Never>?
@@ -45,7 +47,6 @@ struct Library:Codable {
     private var resolve:CheckedContinuation<String,Never>?
     private var approvalTimeout:Task<Void,Never>?
     private var requested:LocalAction?
-    private var agenda:(Date,String)?
     @Published var review:NoteReview?
     @Published var prompt:LocalAction?
     private var loaded=false
@@ -57,7 +58,9 @@ struct Library:Codable {
     @Published var status=""
     @Published var noteStatus=""
     @Published var message=""
+    @Published var showStage=false
     @Published var localResult=""
+    private var found:UUID?
     @Published var playing:UUID?
     @Published var selected:UUID?
     @Published var tab=0
@@ -66,11 +69,13 @@ struct Library:Codable {
     @Published var search=""
     @Published var error=""
     private var profile:Profile {library.profile}
+    var character:Appearance {watch.appearance ?? library.style.flatMap(Appearance.parse) ?? Appearance()}
     var visibleNotes:[Note] {
         let q=search.trim
         return library.notes.filter { q.isEmpty || [$0.title,$0.transcript,$0.summary,$0.tags].contains { $0.localizedCaseInsensitiveContains(q) } }
     }
     init(directory:URL?=nil) {
+        schedule=AgendaSync(watch)
         root=directory ?? FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("cat.micaos.pocket",isDirectory:true)
         super.init()
         do {
@@ -91,20 +96,22 @@ struct Library:Codable {
             for file in try FileManager.default.contentsOfDirectory(at:root,includingPropertiesForKeys:nil)
                 where file.pathExtension=="part" || file.lastPathComponent.hasPrefix("preview-") { try? FileManager.default.removeItem(at:file) }
         } catch { self.error="No s’ha pogut obrir la biblioteca. "+error.localizedDescription }
+        watch.schedule=schedule
         watch.directory=root
         watch.decision={ [weak self] value in self?.decide(value,fromWatch:true) }
         cancellable=watch.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
         watch.startInput={ [weak self] language in
-            guard let self,self.capture==nil,self.profile.wrist==true else {return}
+            guard let self,self.capture==nil,self.profile.voiceAllowed(self.watch.peer) else {return}
             self.cancel(send:false)
             self.watchInput=true
+            guard !self.profile.relayDictation else{return}
             self.live=LiveInput(language) { [weak self] text in self?.watch.preview(text) }
         }
         watch.incoming={ [weak self] block in self?.live?.push(block) }
         watch.voice={ [weak self] audio,language in
             guard let self else {return}
-            guard self.watchInput,self.profile.wrist==true else {
-                let reason=self.profile.wrist != true ? "Activa la veu a l’app" : self.capture==nil ? "Torn cancel·lat" : "Gravació en curs"
+            guard self.watchInput,self.profile.voiceAllowed(self.watch.peer) else {
+                let reason = !self.profile.voiceAllowed(self.watch.peer) ? "Activa la veu a l’app" : self.capture==nil ? "Torn cancel·lat" : "Gravació en curs"
                 self.watch.enqueue("A"+reason);self.watch.enqueue("D")
                 self.status=reason
                 return
@@ -148,14 +155,49 @@ struct Library:Codable {
             if !Task.isCancelled { self?.save() }
         }
     }
+    func enroll(_ invitation:PocketRelay.Invitation) {
+        guard loaded,capture==nil else{error="Obre la biblioteca i atura la gravació.";return}
+        cancel()
+        busy=true
+        status="Vinculant el pont…"
+        let turn=token
+        work=Task{ [weak self] in
+            guard let self else{return}
+            defer{if turn==token{busy=false}}
+            do{
+                let key=try await invitation.redeem()
+                try Task.checkCancellation()
+                guard turn==token else{return}
+                var next=profile
+                next.provider = .relay
+                next.relay=invitation.relay;next.relaySpeech=false
+                next.url="";next.model=invitation.relay.target
+                next.wrist=false;next.voicePeer=nil
+                try next.validate()
+                try Secret.store(key,next.identity)
+                if profile.provider.network && profile.identity != next.identity{
+                    try Secret.store("",profile.identity)
+                }
+                library.contextStart=library.turns.count;library.shareMemory=false
+                library.profile=next;pending=next;draftKey=""
+                guard save() else{return}
+                status="Pont vinculat. Ja pots esborrar la invitació."
+            }catch{
+                if turn==token && !Task.isCancelled {
+                    self.error=error.localizedDescription;status="Comprova la invitació i la xarxa."
+                }
+            }
+        }
+    }
     func configure(remove:Bool=false) {
         do {
             try pending.validate()
             guard loaded else {throw PocketError("No s’ha obert la biblioteca.")}
-            if pending.provider.network && (remove || !draftKey.isEmpty) {
+            if pending.provider != .relay {pending.relay=nil;pending.relaySpeech=false}
+            if pending.provider.network && pending.provider != .relay && (remove || !draftKey.isEmpty) {
                 try Secret.store(remove ? "" : draftKey.trim,pending.identity)
             }
-            if profile.wrist != pending.wrist || remove {cancel()}
+            if profile.wrist != pending.wrist || profile.voicePeer != pending.voicePeer || profile.relayDictation != pending.relayDictation || remove {cancel()}
             if profile.identity != pending.identity {
                 cancel()
                 if profile.provider.network { try Secret.store("",profile.identity) }
@@ -167,23 +209,6 @@ struct Library:Codable {
             save()
             status=remove ? "Clau suprimida." : "Ajustos desats."
         } catch { self.error=error.localizedDescription }
-    }
-    func syncAgenda() {
-        guard watch.connected else {return}
-        Task {
-            let store=EKEventStore()
-            do {
-                guard try await store.requestFullAccessToEvents() else { throw PocketError("Permet l’accés al calendari als ajustos del sistema.") }
-                calendar=store
-                let now=Date(),end=Calendar.current.date(byAdding:.day,value:1,to:Calendar.current.startOfDay(for:now)) ?? now.addingTimeInterval(86400)
-                let events=store.events(matching:store.predicateForEvents(withStart:now,end:end,calendars:nil))
-                    .filter { $0.status != .canceled && $0.endDate>now }.sorted { $0.startDate<$1.startDate }.prefix(10)
-                guard watch.connected else {throw PocketError("Torna a connectar la Mica.")}
-                agenda=(now,events.map { $0.startDate.formatted(date:.omitted,time:.shortened)+" "+($0.title ?? "") }.joined(separator:", "))
-                watch.calendar(events.map { ($0.startDate,$0.title ?? "",$0.location ?? "") })
-                status="S’han posat a la cua \(events.count) actes d’avui."
-            } catch { self.error=error.localizedDescription }
-        }
     }
     func addEvent(_ title:String,at date:Date) {
         guard !title.trim.isEmpty else {return}
@@ -228,25 +253,53 @@ struct Library:Codable {
             }
         }
     }
+    func allowSearch(_ id:UUID,enabled:Bool) {
+        guard let i=library.notes.firstIndex(where:{$0.id==id}) else {return}
+        if !enabled && found==id {cancel();localResult="";found=nil}
+        library.notes[i].lookup=enabled && !library.notes[i].transcript.trim.isEmpty
+        if !save() {library.notes[i].lookup=false}
+    }
     private func local(_ action:LocalAction,_ lang:String) async throws -> String {
         func say(_ code:String)->String {LocalAction.say(code,lang)}
+        if action.fact {
+            if speaking {
+                let value=await watch.readFact(action)
+                try Task.checkCancellation()
+                return value ?? say("g")
+            }
+            guard action.kind=="h" || action.kind=="d" else {return say("z")}
+            let format=DateFormatter()
+            format.locale=Locale(identifier:lang)
+            format.dateFormat=action.kind=="h" ? "HH:mm":"EEEE, d MMMM yyyy"
+            return format.string(from:Date())
+        }
         if !action.writes {
             let text:String
             switch action.kind {
+            case "q":
+                let candidates=library.notes.filter{$0.lookup==true}
+                let lookup=Task.detached(priority:.userInitiated) {
+                    try NoteReview.localSearch(candidates,query:action.value)
+                }
+                let match=try await withTaskCancellationHandler(operation:{try await lookup.value},onCancel:{lookup.cancel()})
+                try Task.checkCancellation()
+                guard let (note,excerpt)=match,library.notes.contains(note) else {return say("q")}
+                found=note.id
+                return (note.title.trim.isEmpty ? note.reference:String(note.title.trim.prefix(100)))+". "+excerpt
             case "s":text=library.shopping
             case "r":text=library.reminders ?? ""
-            case "a":
-                guard let agenda,Calendar.current.isDateInToday(agenda.0) else {return say("a")}
-                text=agenda.1
+            case "a","j","o":
+                text=schedule.voice(lang,kind:action.kind)
             default:return say(action.kind)
             }
             return text.trim.isEmpty ? say("n") : String(text.prefix(900))
         }
         if action.kind=="T" && !speaking {return say("w")}
-        if action.kind=="B" && !speaking {return say("u")}
-        guard loaded || action.kind=="T" || action.kind=="B" else {return say("!")}
+        let onWrist=["B","A","K","C"].contains(action.kind)
+        if onWrist && !speaking {return say("u")}
+        guard loaded || action.kind=="T" || onWrist else {return say("!")}
         let outcome=await confirm(action)
-        guard outcome=="+" else {return say(outcome=="!" && action.kind=="B" ? "f":outcome)}
+        guard outcome=="+" else {return say(outcome=="!" && onWrist ? "f":outcome)}
         try Task.checkCancellation()
         func adding(_ line:String,to list:String) -> String {list.trim.isEmpty ? line : list.trim+"\n"+line}
         let before=library
@@ -259,7 +312,7 @@ struct Library:Codable {
         case "D":
             let now=Date().formatted(date:.abbreviated,time:.shortened)
             library.diary=adding(now+" · "+action.value,to:library.diary)
-        case "T","B":return say(action.kind)
+        case "T","B","A","K","C":return say(action.kind)
         case "E":library.eventDraft=action.value;tab=3
         default:return say("!")
         }
@@ -272,6 +325,7 @@ struct Library:Codable {
         live?.cancel();live=nil;watchInput=false
         token=UUID()
         work?.cancel();work=nil
+        watch.cancelReading()
         finishApproval("-")
         reading?.cancel();reading=nil
         speaker.stop();input.cancel()
@@ -287,7 +341,7 @@ struct Library:Codable {
         guard let question=text?.trim.isEmpty==false ? text : pcm==nil ? nil : "" else {return}
         cancel()
         stopPlayback()
-        localResult=""
+        localResult="";found=nil
         let id=token, locale=language ?? profile.language
         let config=profile
         busy=true;speaking=pcm != nil && !here
@@ -303,7 +357,12 @@ struct Library:Codable {
             do {
                 var query=question
                 if let pcm {
-                    if let final=await stream?.finish() {query=final}
+                    if !here,config.relayDictation,let relay=config.relay{
+                        status="Whisper · Transcrivint al teu pont…"
+                        watch.enqueue("ADictant al pont…")
+                        let samples=pcm.map{$0.littleEndian}.withUnsafeBytes{Data($0)}
+                        query=try await relay.dictate(samples,lang:locale,token:Secret.fetch(config.identity))
+                    }else if let final=await stream?.finish() {query=final}
                     else {
                         try Task.checkCancellation()
                         query=try await input.recognize(Sound.pcm(pcm),language:locale)
@@ -325,13 +384,13 @@ struct Library:Codable {
                         return
                     }
                     status="Pensant…"
-                    reply=try await Assistant.ask(query,profile:config,history:history,memory:memory,language:locale)
+                    reply=try await Assistant.ask(query,profile:config,history:history,memory:memory,language:locale,voice:pcm != nil)
                 }
                 try Task.checkCancellation()
                 guard token==id else {return}
                 if let action {
                     // Retain a receipt, never the contents of a private list, in chat.
-                    library.turns.append(Turn(role:"assistant",content:action.writes ? reply : "Consulta local",localOnly:true))
+                    library.turns.append(Turn(role:"assistant",content:action.writes ? reply : "Consulta local",localOnly:true,sources:found.map{[$0]}))
                     if !action.writes {localResult=reply}
                 } else {library.turns.append(Turn(role:"assistant",content:reply))}
                 if library.turns.count>120 {
@@ -339,17 +398,18 @@ struct Library:Codable {
                     library.contextStart=max(0,library.contextStart-amount)
                     library.turns.removeFirst(amount)
                 }
+                let spoken = action==nil ? Readable.plain(reply):reply
                 if speaking {
-                    watch.reply(reply)
+                    watch.reply(spoken)
                     if config.speech {
                         status="Enviant la veu…"
-                        let audio=try await speaker.make(reply,language:locale)
+                        let audio=try await speaker.make(spoken,language:locale)
                         try Task.checkCancellation()
-                        try await watch.sendAudio(audio,text:reply)
+                        try await watch.sendAudio(audio,text:spoken)
                     }
                 } else if here && config.speech {
                     status="Preparant la veu…"
-                    let samples=try await speaker.make(reply,language:locale)
+                    let samples=try await speaker.make(spoken,language:locale)
                     try Task.checkCancellation()
                     let output=try AVAudioPlayer(data:Sound.localAudio(samples))
                     player=output;output.delegate=self
@@ -435,6 +495,7 @@ struct Library:Codable {
             let file=url(note)
             if FileManager.default.fileExists(atPath:file.path) { try FileManager.default.removeItem(at:file) }
             try? FileManager.default.removeItem(at:preview(note))
+            if found==note.id {found=nil;localResult=""}
             library.notes.removeAll { $0.id==note.id }
             selected=nil
             save()
@@ -473,7 +534,7 @@ struct Library:Codable {
                         self.noteStatus="Dictat local · \(progress)%"
                     }
                     try Task.checkCancellation()
-                    if let i=library.notes.firstIndex(where:{$0.id==note.id}) {library.notes[i].transcript=value;library.notes[i].summary=""}
+                    if let i=library.notes.firstIndex(where:{$0.id==note.id}) {library.notes[i].transcript=value;library.notes[i].summary="";library.notes[i].lookup=false}
                 } else {
                     let next=try AVAudioPlayer(contentsOf:file)
                     player=next

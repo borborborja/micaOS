@@ -7,6 +7,9 @@ using Bytes=std::vector<uint8_t>;
 
 namespace Mica {
 std::atomic<bool> locked;
+int batteryPercent(){return 61;}
+Forecast weather(){return {};}
+Options options(){return {};}
 Wifi network(){return {"loopback",""};}
 bool setNetwork(const Wifi &){return false;}
 bool acquire(Radio){return true;}
@@ -94,7 +97,7 @@ int main(int argc,char **argv){
   strlcpy(cfg.token,load(directory+"/watch-token").c_str(),sizeof(cfg.token));
   if(mode=="auth")cfg.token[0]=cfg.token[0]=='A'?'B':'A';
   assert(valid(cfg));
-  strcpy(call.language,"ca");
+  strcpy(call.language,"ca");watch_set_language(WatchLanguage::Catalan);
   setPushMode(true);
   bool claimed=false,started=false;
   running=true;

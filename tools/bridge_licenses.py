@@ -10,7 +10,7 @@ if not py.exists():
     raise FileNotFoundError(py)
 print("\nPython",sys.version)
 print(py.read_text())
-for name in ("pyinstaller","cryptography","cffi","pycparser","pyserial","websockets","certifi"):
+for name in ("pyinstaller","cryptography","cffi","pycparser","pyserial","websockets","h11","certifi"):
     pkg=distribution(name)
     files=[f for f in pkg.files if ("LICENSE" in f.name.upper() or f.name.upper().startswith("COPYING"))]
     if name=="pyserial" and not files:

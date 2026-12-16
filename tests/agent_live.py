@@ -22,7 +22,7 @@ import voice_live
 async def run(root,args):
     port=free_port()
     directory=root/"bridge"
-    bridge.initialize(directory,"127.0.0.1")
+    bridge.initialize(directory,"10.0.2.2" if getattr(args,"pocket",None)=="android" else "127.0.0.1")
     workspace,home,state,logs=(root/p for p in ("workspace","home","state","logs"))
     for d in (workspace,home,state,logs):d.mkdir(mode=0o700)
     token=secrets.token_urlsafe(34)
@@ -67,7 +67,11 @@ async def run(root,args):
                 await bridge.check(directory,options)
         assert (directory/"device-token").exists(), "Expected an independent device identity"
         with patch.dict(os.environ,{"OPENCLAW_GATEWAY_TOKEN":""}):
-            await voice_live.run(directory,profile,args.out,options,args.firmware,args.binary)
+            if getattr(args,"pocket",None):
+                import pocket_live
+                await pocket_live.run(directory,profile,args.binary,args.pocket,args.emulator,options)
+            else:
+                await voice_live.run(directory,profile,args.out,options,args.firmware,args.binary)
         failure=False
     finally:
         if gateway.returncode is None:
@@ -86,6 +90,8 @@ if __name__=="__main__":
     parser.add_argument("--whisper",type=Path,required=True)
     parser.add_argument("--model",default="qwen3:4b-instruct")
     parser.add_argument("--ollama",type=int,default=11434)
+    parser.add_argument("--pocket",choices=("android","apple"))
+    parser.add_argument("--emulator",help="Disposable Android emulator serial for --pocket android.")
     parser.add_argument("--out",type=Path)
     parser.add_argument("--firmware",action="store_true")
     parser.add_argument("--binary",type=Path)

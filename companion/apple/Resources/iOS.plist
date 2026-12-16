@@ -19,11 +19,13 @@
 	<key>CFBundleShortVersionString</key>
 	<string>0.9.0</string>
 	<key>CFBundleVersion</key>
-	<string>1</string>
+	<string>2</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Connecta amb la Mica per enviar veu, notes i els actes que triïs.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Posa la Mica en realitat augmentada sobre una superfície. Les imatges es processen aquí.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Envia els actes d’avui que queden pendents a la Mica quan demanes sincronitzar-la.</string>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>

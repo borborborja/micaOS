@@ -141,8 +141,10 @@ static void settings_save_poll() {  // from loop()
   const int v = dp_value;
   if (v != se_seen) se_seen = v, se_changed_at = millis();
   if (v != se_saved && millis() - se_changed_at > 800) {
-    se_prefs.putUChar("bright", v), se_saved = v;
-    LOG("brightness %d/%d (%d) saved\n", v, DP_STEPS, DP_LEVEL[v]);
+    if(se_prefs.putUChar("bright", v)==sizeof(uint8_t)) {
+      se_saved = v;
+      LOG("brightness %d/%d (%d) saved\n", v, DP_STEPS, DP_LEVEL[v]);
+    } else se_changed_at = millis();
   }
 }
 

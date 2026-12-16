@@ -89,9 +89,21 @@ static void assistant_leave() {
   pressBoot=false;
   claw_stop();
 }
-static uint32_t presentedOffer;
+static uint32_t presentedOffer, previewToken, previewStamp;
+static time_t wakePreview;
 static bool schedule_offer(const Mica::Offer &o) {
-  return !dp_locked && Mica::reminders.add(time(nullptr),o.minutes,o.text);
+  if (dp_locked || Mica::locked) return false;
+  const auto now=time(nullptr);
+  if (o.kind=='C') return Mica::setDaily(0,false);
+  if (o.kind=='A') return Mica::validTime(now) && Mica::setDaily(o.minutes,true);
+  if (o.kind=='K') {
+    // Refuse to silently change date if the target passed while the
+    // confirmation was on screen, or the clock or time zone changed.
+    if(!wakePreview || previewToken!=o.token || previewStamp!=o.at ||
+       Mica::nextAlarm(now,o.minutes)!=wakePreview)return false;
+    return Mica::reminders.at(now,wakePreview,tr({"Alarm","Alarma","Alarma","Sveglia"}),true);
+  }
+  return o.kind=='B' && Mica::reminders.add(now,o.minutes,o.text);
 }
 static bool offer_update() {
   const auto o=Mica::approval.view();
@@ -107,7 +119,15 @@ static bool offer_update() {
   return true;
 }
 static void offer_layout(Layer &l,const Mica::Offer &o) {
-  const auto title=o.kind=='S'?tr({"Shopping list","Lista de la compra","Llista de la compra","Lista della spesa"}):
+  const bool wake=o.kind=='K',daily=o.kind=='A',disable=o.kind=='C';
+  if(wake && (previewToken!=o.token || previewStamp!=o.at)){
+    previewToken=o.token;previewStamp=o.at;
+    wakePreview=Mica::nextAlarm(time(nullptr),o.minutes);
+  }
+  const auto title=wake?tr({"Alarm","Alarma","Alarma","Sveglia"}):
+    daily?tr({"Every day","Cada día","Cada dia","Ogni giorno"}):
+    disable?tr({"Daily alarm","Alarma diaria","Alarma diària","Sveglia giornaliera"}):
+    o.kind=='S'?tr({"Shopping list","Lista de la compra","Llista de la compra","Lista della spesa"}):
     o.kind=='R'?tr({"No alarm","Sin alarma","Sense alarma","Senza sveglia"}):
     o.kind=='B'?tr({"Reminder","Aviso","Avís","Avviso"}):
     o.kind=='D'?tr({"Diary","Diario","Diari","Diario"}):
@@ -124,14 +144,32 @@ static void offer_layout(Layer &l,const Mica::Offer &o) {
     l.label(t20,o.mobile?"Mica Pocket":"Mica · Wi-Fi",CX,51,DIM);
     l.label(t_title,title,CX,99,tint(),1,336);
   }
-  if (o.kind=='T') {
+  if(wake || daily || disable) {
+    char text[38];
+    const unsigned minutes=disable?ui.alarm:o.minutes;
+    snprintf(text,sizeof(text),"%02u:%02u",minutes/60,minutes%60);
+    l.label(n48,text,CX,187,TEXT,1.32f,335);
+    const char *description=Mica::zoneLabels[ui.zone];
+    if(wake && wakePreview){
+      tm local{};localtime_r(&wakePreview,&local);
+      snprintf(text,sizeof(text),"%02d/%02d  ·  %s",local.tm_mday,local.tm_mon+1,Mica::zoneLabels[ui.zone]);
+      description=text;
+    } else if(!disable && (!Mica::validTime(time(nullptr)) || (wake&&!wakePreview))) {
+      description=tr({"Check the time","Revisa la hora","Revisa l’hora","Verifica l’ora"});
+    } else if(disable && !ui.daily)description=tr({"Already off","Ya desactivada","Ja està desactivada","Già disattivata"});
+    else if(daily && ui.daily && ui.alarm!=o.minutes) {
+      snprintf(text,sizeof(text),tr({"Replaces %02u:%02u","Sustituye a %02u:%02u","Substitueix les %02u:%02u","Sostituisce le %02u:%02u"}),ui.alarm/60,ui.alarm%60);
+      description=text;
+    }
+    l.label(t24,description,CX,253,DIM,1,350);
+  } else if (o.kind=='T') {
     char text[20];
     snprintf(text,sizeof(text),"%u min",o.minutes);
     l.label(t_title,text,CX,210,TEXT,1.52f,335);
   } else {
     l.fullText(o.text,204,TEXT);
   }
-  l.button(CX,323,236,61,o.kind=='T'?tr({"Start","Iniciar","Inicia","Avvia"}):
+  l.button(CX,323,236,61,disable?tr({"Disable","Desactivar","Desactiva","Disattiva"}):o.kind=='T'?tr({"Start","Iniciar","Inicia","Avvia"}):
     o.kind=='E'?tr({"Prepare","Preparar","Prepara","Prepara"}):tr({"Save","Guardar","Desa","Salva"}),tint());
   l.button(CX,390,208,51,tr({"Cancel","Cancelar","Cancel·la","Annulla"}),CARD_HI,TEXT);
   presentedOffer=o.token;

@@ -1,11 +1,104 @@
 import Foundation
 import AVFoundation
+import EventKit
+
+private actor FixtureCalendar:AgendaProvider {
+    nonisolated let permitted=true
+    var title="Reunió de prova"
+    let time=Date()
+    func change(_ value:String){title=value}
+    func calendars()async throws->[AgendaCalendar] {
+        [AgendaCalendar(id:"work",title:"Feina",account:"Prova"),AgendaCalendar(id:"private",title:"Casa",account:"Prova")]
+    }
+    func read(_ ids:Set<String>,locations:Bool)async throws->DayAgenda {
+        precondition(ids==["work"])
+        if title.isEmpty {return DayAgenda([],at:time)}
+        let visit=Appointment(time,time.addingTimeInterval(3600),false,title,locations ? "Parc":"",now:time)!
+        return DayAgenda([visit],at:time)
+    }
+}
+@MainActor private final class CalendarPeer:AgendaLink {
+    var peer:UUID?=UUID()
+    var updates=[[String]](),clears=0
+    var confirm:((Bool)->Void)?
+    func flushCalendar(clear:Bool){if clear {clears+=1};confirm=nil}
+    func sendCalendar(_ batch:[String],confirm:@escaping (Bool)->Void) {
+        updates.append(batch);self.confirm=confirm
+    }
+    static func check()async throws {
+        let suite="mica-test-"+UUID().uuidString
+        let prefs=UserDefaults(suiteName:suite)!
+        defer {prefs.removePersistentDomain(forName:suite)}
+        let link=CalendarPeer()
+        let current=link.peer
+        let provider=FixtureCalendar()
+        let watch=AgendaSync(link,provider:provider,prefs:prefs)
+        watch.list()
+        for _ in 0..<20 where watch.loading {try await Task.sleep(for:.milliseconds(20))}
+        precondition(watch.choices?.count==2 && !watch.active)
+        watch.configure(["work"],place:false,automatic:true)
+        func awaitCount(_ n:Int)async throws {
+            for _ in 0..<35 where link.updates.count<n {try await Task.sleep(for:.milliseconds(70))}
+            precondition(link.updates.count==n,"Calendar sync mismatch")
+        }
+        try await awaitCount(1)
+        precondition(watch.active && !link.updates[0][1].contains("Parc"))
+        precondition(watch.voice("ca")==LocalAction.say("a","ca"))
+        link.confirm?(true)
+        precondition(watch.voice("ca").contains("Reunió de prova"))
+        await provider.change("Visita reprogramada")
+        NotificationCenter.default.post(name:.EKEventStoreChanged,object:nil)
+        try await awaitCount(2)
+        precondition(link.updates[1][1].contains("Visita reprogramada"))
+        link.confirm?(true)
+        watch.configure(["work"],place:true,automatic:true,minutes:15)
+        try await awaitCount(3)
+        precondition(link.updates[2][1].contains("Parc") && link.updates[2][0].hasSuffix(",1,15"))
+        precondition(watch.lead==15 && prefs.integer(forKey:"agendaLead")==15)
+        let oldConfirmation=link.confirm
+        watch.disconnect();link.peer=UUID();watch.connect()
+        oldConfirmation?(true)
+        precondition(!watch.active && watch.voice("ca")==LocalAction.say("a","ca"))
+        link.peer=current;watch.connect()
+        try await awaitCount(4);link.confirm?(true)
+        await provider.change("")
+        watch.unlocked()
+        try await awaitCount(5)
+        precondition(link.updates[4].count==2)
+        link.confirm?(true)
+        precondition(watch.voice("ca").isEmpty)
+        watch.retire()
+        precondition(!watch.active && prefs.object(forKey:"agendaPeer")==nil && link.clears>0 && watch.lead==0)
+        let at=Date(timeIntervalSince1970:1797642000)
+        let row=Appointment(at,at.addingTimeInterval(3600),false,"Reunió",String(repeating:"çàèm",count:50),now:at)!
+        let first=Appointment(at,at.addingTimeInterval(3600),false,"Reunió","Ordis",now:at)!
+        let festival=Appointment(at.addingTimeInterval(-3600),at.addingTimeInterval(82800),true,"Festa","",now:at)!
+        precondition(Appointment(at,at.addingTimeInterval(10),false,"Old","",now:at.addingTimeInterval(11))==nil)
+        precondition(row.packet(2147483647,9).utf8.count<=172 && !row.packet(2147483647,9).contains("�"))
+        let day=DayAgenda([festival,first],at:at)
+        precondition(day.commands(25)==["C+25,2","E+25,0,1797642000,1797645600,0\tReunió\tOrdis",
+                                         "E+25,1,1797638400,1797724800,1\tFesta\t","C=25"])
+        precondition(day.voice("ca",now:at).contains("Tot el dia Festa"))
+        precondition(day.commands(2,lead:15).first=="C+2,2,15")
+        precondition(day.commands(2,lead:13).first=="C+2,2")
+        precondition(day.voice("ca",now:at,kind:"o").contains("Reunió, Ordis, fins a "))
+        precondition(day.voice("ca",now:at,kind:"j")==LocalAction.say("j","ca"))
+        precondition(day.voice("ca",now:at.addingTimeInterval(-590),kind:"j").contains("d’aquí a 10 minuts. Reunió, Ordis."))
+        precondition(day.voice("it",now:at.addingTimeInterval(-1),kind:"j").contains("tra 1 minuto. Reunió"))
+        precondition(day.voice("es",now:at.addingTimeInterval(-1),kind:"o")==LocalAction.say("o","es"))
+        let later=Date(timeIntervalSince1970:1797638399)
+        let midnight=DayAgenda([first],at:later,zone:TimeZone(secondsFromGMT:0)!)
+        precondition(midnight.voice("en",now:later,kind:"j").hasPrefix("Tomorrow 01:00."))
+        print("Apple · calendar selection, refresh, ACK, revocation, day events and 172-byte BLE limits OK")
+    }
+}
 
 @main struct AppleTests {
     static func rejects(_ work: () throws -> Void) {
         do { try work(); preconditionFailure("Accepted an invalid message") } catch { }
     }
     @MainActor static func main() async throws {
+        try await CalendarPeer.check()
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
         defer { try? FileManager.default.removeItem(at:directory) }
@@ -121,6 +214,13 @@ import AVFoundation
         var first=store.library.notes[0],last=store.library.notes[0]
         first.transcript=String(repeating:"El gat dorm a la porta. ",count:1600)+"L’última factura va ser de 146 euros."
         last.transcript="L’any anterior van ser 123 euros."
+        let denied=try NoteReview.localSearch([first],query:"ultima factura")
+        precondition(denied==nil)
+        first.lookup=true
+        let hit=try NoteReview.localSearch([first,last],query:"ultima factura")
+        precondition(hit?.1.contains("146 euros")==true && hit!.1.count<=320)
+        let missing=try NoteReview.localSearch([first],query:"mosquit")
+        precondition(missing==nil)
         let comparison=try NoteReview([first,last],question:"Quants euros costava la factura?",profile:Profile(provider:.apple))
         precondition(comparison.calls==1 && comparison.partial && comparison.reports[0].contains("146") && comparison.reports[0].contains("123"))
         let overview=try NoteReview([first],question:"Resumeix",profile:Profile(provider:.apple),summary:true)
@@ -139,6 +239,17 @@ import AVFoundation
         store.save()
         let guest=Pocket(directory:source)
         precondition(guest.library.notes.count==1 && guest.library.contextStart==1 && !guest.library.shareMemory)
+        guest.library.notes[0].transcript=first.transcript
+        guest.allowSearch(first.id,enabled:true)
+        guest.answer("Mica, cerca a les notes l’última factura",language:"ca")
+        for _ in 0..<100 where guest.busy {try await Task.sleep(nanoseconds:5_000_000)}
+        precondition(guest.localResult.contains("146 euros") && guest.library.turns.last?.sources==[first.id])
+        precondition(guest.library.turns.last?.localOnly==true && guest.library.turns.last?.content=="Consulta local")
+        guest.allowSearch(first.id,enabled:false)
+        precondition(guest.localResult.isEmpty)
+        guest.answer("Mica, cerca a les notes l’última factura",language:"ca")
+        for _ in 0..<100 where guest.busy {try await Task.sleep(nanoseconds:5_000_000)}
+        precondition(guest.localResult==LocalAction.say("q","ca"))
         guest.remove(guest.library.notes[0])
         precondition(guest.library.notes.isEmpty)
         let weather=HourlyWeather(hourly:.init(time:[1,3601,7201,10801],temperature_2m:[-1.6,14.4,22,32],weather_code:[0,1,3,95]))
@@ -150,10 +261,24 @@ import AVFoundation
             precondition(recent.hasPrefix("W119,") && recent.split(separator:",").count==10)
             print("Apple · live four-hour forecast through Open-Meteo OK")
         }
+        let rich="<think>hidden</think>**Resposta**\n*Demà* · 3 * 5 * 2\n- [font](https://mica.invalid)"
+        precondition(Readable.plain(rich)=="Resposta\nDemà · 3 * 5 * 2\nfont")
+        let shown=Readable.display(rich)
+        precondition(shown.runs.allSatisfy{$0.link==nil && $0.imageURL==nil})
+        precondition(String(shown.characters).contains("Resposta\nDemà"))
+        precondition(Readable.visible("Resposta<think>notes")=="Resposta")
         let actions=try String(contentsOfFile:"tests/intents.tsv",encoding:.utf8)
         for row in actions.split(separator:"\n") {
             let item=row.components(separatedBy:"\t")
             let a=LocalAction.parse(item[0])
+            if let a {
+                if a.fact {
+                    precondition(a.query=="K"+a.id+a.kind && !a.writes)
+                    precondition(a.reading(a.id+"Bateria al 71 per cent.")=="Bateria al 71 per cent.")
+                    precondition(a.reading("00000000hello")==nil && a.reading(a.id)==nil)
+                    precondition(a.reading(a.id+"hola\nmón")==nil && a.reading(a.id+String(repeating:"à",count:76))==nil)
+                }else{precondition(a.reading(a.id+"hello")==nil)}
+            }
             precondition((a?.kind ?? "?")==item[1] && (a?.value ?? "")==(item.count==3 ? item[2]:""),"Action error on "+item[0])
         }
         guest.answer("Afegeix llet a la llista de la compra")
@@ -204,14 +329,26 @@ import AVFoundation
         precondition(received==0)
         var alerts=AlertChoices()
         alerts.apps=["net.sample.test","invalid \\","some\napp.text","com.apple.mobilephone"]
-        precondition(alerts.commands==["Y-"])
+        let firstWatch=UUID(),newWatch=UUID()
+        var voice=Profile()
+        voice.wrist=true
+        precondition(!voice.voiceAllowed(nil) && !voice.voiceAllowed(firstWatch))
+        voice.voicePeer=firstWatch
+        precondition(voice.voiceAllowed(firstWatch) && !voice.voiceAllowed(newWatch))
+        precondition(alerts.commands(for:firstWatch)==["Y-"])
         alerts.enabled=true;alerts.calls=true
-        precondition(alerts.commands==["Y0","Y+com.apple.mobilephone","Y+net.sample.test","Y5"])
+        precondition(alerts.commands(for:firstWatch)==["Y-"] && alerts.commands(for:nil)==["Y-"])
+        alerts.allow(firstWatch)
+        precondition(alerts.commands(for:newWatch)==["Y-"])
+        precondition(alerts.commands(for:firstWatch)==["Y0","Y+com.apple.mobilephone","Y+net.sample.test","Y5"])
         guest.watch.alerts=alerts
         guest.watch.process(Data("Y+org.mica.notes".utf8))
-        guest.watch.process(Data("Y+bad. app".utf8))
+        guest.watch.receiveAlert("+org.mica.notes",from:newWatch)
+        precondition(!guest.watch.known.contains("org.mica.notes"))
+        guest.watch.receiveAlert("+org.mica.notes",from:firstWatch)
+        guest.watch.receiveAlert("+bad. app",from:firstWatch)
         precondition(guest.watch.known.contains("org.mica.notes") && !guest.watch.known.contains("bad. app"))
-        guest.watch.process(Data("Y=".utf8))
+        guest.watch.receiveAlert("=",from:firstWatch)
         precondition(guest.watch.alertStatus.hasPrefix("Avisos actius"))
         print("Apple · iPhone ANCS app allowlist, prompts and status OK")
         print("Apple · five API formats, URL restrictions, profile isolation, local note lifecycle, synthetic watch OK")

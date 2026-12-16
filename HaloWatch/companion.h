@@ -5,10 +5,23 @@
 static Layer todayLayer, phoneLayer, prefsLayer;
 static int todayPage, optionPage;
 static uint32_t visibleCall;
+static bool todayShown;
+static void today_leave() {todayShown=false;}
 static void today_enter() {
+  todayShown=true;
   todayPage=0;
   visibleCall=0;
-  if (noticeJump && noticeJump==Mica::card(0,false).serial) todayPage=1+Mica::cardCount(true);
+  if (noticeJump) {
+    const auto top=Mica::card(0,false);
+    if(top.serial==noticeJump) {
+      const unsigned n=Mica::cardCount(true);
+      todayPage=1+n;
+      if(top.lead)for(unsigned i=0;i<n;++i) {
+        const auto event=Mica::card(i,true);
+        if(top.utc==event.utc && !strcmp(event.title,top.title)){todayPage=i+1;break;}
+      }
+    }
+  }
   noticeJump=0;
 }
 static void today_update(float) {
@@ -35,28 +48,51 @@ static void today_layout(const HaloView &v) {
          tr({"Good afternoon","Buenas tardes","Bona tarda", "Buon pomeriggio"}) : tr({"Good evening","Buenas noches","Bona nit", "Buonasera"});
     l.label(t_title,title,CX,71,TEXT,1,307);
     const auto w=Mica::weather();
-    if (current_weather(w)) {
-      l.image(169,162,*skyIcons[w.icon[0]],.95f);
-      snprintf(text,sizeof(text),"%d°",w.temperature[0]);
+    const int hour=weather_hour(w);
+    if (hour>=0) {
+      l.image(169,162,*skyIcons[w.icon[hour]],.95f);
+      snprintf(text,sizeof(text),"%d°",w.temperature[hour]);
       l.label(n48,text,282,162,tint());
     } else l.label(n48,faceTime,CX,161,tint(),1.48f);
     l.pill(CX,283,348,119,0x1C2426,1,43);
     snprintf(text,sizeof(text),tr({"Agenda · %u","Agenda · %u","Agenda · %u", "Agenda · %u"}),events);
     l.label(t24,text,CX,259,TEXT);
-    if (events) l.label(t20,Mica::card(0,true).title,CX,302,tint(),1,298);
+    if (events) {
+      auto event=Mica::card(0,true);
+      if(!event.allDay && Mica::validTime(event.utc)){
+        const time_t stamp=event.utc;
+        tm local{};
+        localtime_r(&stamp,&local);
+        char upcoming[80];
+        snprintf(upcoming,sizeof(upcoming),"%02d:%02d · %s",local.tm_hour,local.tm_min,event.title);
+        l.label(t20,upcoming,CX,302,tint(),1,296);
+      } else l.label(t20,event.title,CX,302,tint(),1,298);
+    }
     else l.label(t20,tr({"No events synced","Sin eventos sincronizados","Cap acte sincronitzat", "Nessun evento sincronizzato"}),CX,302,DIM,1,292);
     snprintf(text,sizeof(text),tr({"Notifications · %u","Avisos · %u","Avisos · %u", "Notifiche · %u"}),notes);
     l.label(t24,text,CX,381,TEXT);
   } else {
     bool agenda=unsigned(todayPage)<=events;
     const auto c=Mica::card(todayPage-1-(agenda?0:events),agenda);
-    l.label(t24,agenda?tr({"Agenda","Agenda","Agenda", "Agenda"}):tr({"Notifications","Avisos","Avisos", "Notifiche"}),CX,63,tint());
+    l.label(t24,(agenda||c.lead)?tr({"Agenda","Agenda","Agenda", "Agenda"}):tr({"Notifications","Avisos","Avisos", "Notifiche"}),CX,63,tint());
     if (Mica::validTime(c.utc)) {
       time_t t=c.utc;
       tm local{};
       localtime_r(&t,&local);
-      strftime(text,sizeof(text),"%d/%m · %H:%M",&local);
-      l.label(t20,text,CX,104,DIM);
+      if (agenda && c.allDay) {
+        char date[12];
+        strftime(date,sizeof(date),"%d/%m",&local);
+        snprintf(text,sizeof(text),"%s · %s",date,tr({"All day","Todo el día","Tot el dia","Tutto il giorno"}));
+      } else if (agenda && c.ends) {
+        time_t until=c.ends;
+        tm finish{};
+        localtime_r(&until,&finish);
+        char a[24],b[24];
+        strftime(a,sizeof(a),"%d/%m · %H:%M",&local);
+        strftime(b,sizeof(b),local.tm_yday==finish.tm_yday && local.tm_year==finish.tm_year?"%H:%M":"%d/%m %H:%M",&finish);
+        snprintf(text,sizeof(text),"%s – %s",a,b);
+      } else strftime(text,sizeof(text),"%d/%m · %H:%M",&local);
+      l.label(t20,text,CX,104,DIM,1,345);
     }
     l.label(t_title,c.title,CX,157,TEXT,1,376);
     l.lines(c.body,209,agenda?5:4,346,0xD4DBDE);
@@ -72,7 +108,7 @@ static void today_layout(const HaloView &v) {
   l.finish();
 }
 static void today_draw() { todayLayer.draw(); }
-static const HaloScreen TODAY = {today_enter,today_update,today_layout,today_draw,false,HALO_HOME_UP};
+static const HaloScreen TODAY = {today_enter,today_update,today_layout,today_draw,false,HALO_HOME_UP,today_leave};
 
 static uint32_t forgetBefore;
 static void phone_enter() { forgetBefore=0; }

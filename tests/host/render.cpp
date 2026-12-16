@@ -117,6 +117,27 @@ int main() {
   assert(Mica::approval.response(false,millis(),outcome) && !strcmp(outcome,"Jabcdef12+"));
   assert(chronoWatch.timer>uptime_ms() && chronoWatch.minutes==15);
   chronoWatch=Mica::Chrono{};
+  auto wake=[](const char *wire,const char *screen,char result) {
+    assert(Mica::approval.receive(false,(const uint8_t *)wire,strlen(wire),millis()));
+    tick(28);
+    if(screen)captureScreen(screen,draw);
+    gesture("tap","233 323");
+    char answer[11];
+    assert(Mica::approval.response(false,millis(),answer) && answer[9]==result);
+  };
+  wake("abe4000aK07:35","voice-wake",'+');
+  assert(Mica::reminders.count()==1 && Mica::reminders.read(0).alarm());
+  assert(Mica::reminders.read(0).utc==Mica::nextAlarm(hostTime,7*60+35) && Mica::reminders.erase(0));
+  Mica::simulateFailedCommit=true;
+  wake("abe4000bA08:15",nullptr,'!');
+  assert(!Mica::settings.daily);
+  Mica::simulateFailedCommit=false;
+  wake("abe4000cA08:15","voice-daily",'+');
+  assert(Mica::settings.daily&&Mica::settings.alarm==495);
+  wake("abe4000dA09:00","voice-replace",'+');
+  assert(Mica::settings.daily&&Mica::settings.alarm==540);
+  wake("abe4000eC-","voice-off",'+');
+  assert(!Mica::settings.daily&&Mica::settings.alarm==540);
   const char when[]="bb1327f2B5 Treure el pastís del forn";
   assert(Mica::approval.receive(false,(const uint8_t *)when,sizeof(when)-1,millis()));
   tick(28);

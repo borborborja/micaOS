@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstring>
 #include <mutex>
+#include "text_wire.h"
 
 namespace Mica {
 // A single volatile answer, transported separately from subtitles and actions.
@@ -17,19 +18,6 @@ private:
   Text buffer;
   size_t used=0;
   bool complete=false;
-  static bool valid(const uint8_t *p,size_t n) {
-    for (size_t i=0;i<n;++i) {
-      auto c=p[i];
-      if(c>=32 && c<127)continue;
-      if(c<0xc2 || c>0xf4) return false;
-      unsigned more=c<0xe0?1:c<0xf0?2:3;
-      if(more>=n-i) return false;
-      if ((c==0xe0 && p[i+1]<0xa0) || (c==0xed && p[i+1]>0x9f)
-       || (c==0xf0 && p[i+1]<0x90) || (c==0xf4 && p[i+1]>0x8f)) return false;
-      while(more--) if((p[++i]&0xc0)!=0x80) return false;
-    }
-    return true;
-  }
 public:
   void clear() {
     std::lock_guard<std::mutex> hold(mutex);
@@ -44,7 +32,7 @@ public:
     --length;
     if (flag=='=' || flag=='+') {used=0;complete=false;}
     else if (!used || complete || (flag!='-' && flag!='.')) return invalid();
-    if (used+length>limit || !valid(data,length))return invalid();
+    if (used+length>limit || !cleanText(data,length))return invalid();
     memcpy(buffer.value+used,data,length);
     used+=length;
     buffer.value[used]=0;

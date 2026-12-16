@@ -99,9 +99,7 @@ jobs:
           brew install ffmpeg
           tools/check_apple.sh
           tools/apple.sh
-          xcodebuild -project companion/apple/MicaPocket.xcodeproj -scheme MicaPocket \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -configuration Release -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
+          tools/check_ios.sh
 
   publish:
     if: inputs.publish && github.ref == 'refs/heads/main'

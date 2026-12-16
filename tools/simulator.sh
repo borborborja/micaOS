@@ -32,8 +32,27 @@ import base64
 
 src = Path("simulator")
 page = (src / "index.html").read_text()
-js = "\n".join((src / f).read_text() for f in ("runtime.js","app.js"))
+js = "\n".join((src / f).read_text() for f in ("runtime.js","panel.js","pocket.js","app.js"))
+js=js.replace("CHIME_DATA",base64.b64encode((src/"chime.ogg").read_bytes()).decode())
 assert "</script" not in js.lower()
+# Use the shipped portal document, intercept only its transport and disable
+# the hardware-specific file inputs. Form serialization stays identical.
+panel=Path("portal/index.html").read_text().replace(" autofocus","")
+for key in ('type="file"','name="password"'):
+    panel=panel.replace(key, key+' disabled')
+panel=panel.replace('name="ssid"','name="ssid" placeholder="Xarxa fictícia"')
+panel=panel.replace('type="password"','type="text" placeholder="Desactivada a la mostra"')
+panel=panel.replace("Mantén aquesta xarxa connectada encara que no tingui internet.","El PIN només serveix per a la simulació.")
+panel=panel.replace('Xarxa de casa</h2>','Xarxa de casa</h2><p>Prova-ho amb un nom inventat. No introdueixis dades privades.</p>')
+panel=panel.replace("Assistent de veu</h2>","Assistent de veu</h2><p>La importació de claus està desactivada a la mostra.</p>")
+panel=panel.replace("Notes de veu</h2>","Notes de veu</h2><p>La descàrrega és un arpegi de 0,6 s amb dues marques de mostra.</p>")
+panel=panel.replace("Transfereix</button>","Simula l’actualització</button>")
+start=panel.index("  const file=$('package').files")
+end=panel.index("  show('Transferint el firmware",start)
+panel=panel[:start]+"  const file='example',expected='ca71f302b48e06d1';\n"+panel[end:]
+panel=panel.replace("await fetch(path,","await parent.panelSample(path,")
+assert "await fetch(" not in panel and "parent.panelSample(" in panel
+page=page.replace(">PANEL<",">"+base64.b64encode(panel.encode()).decode()+"<")
 out = Path("build/Prova-micaOS.html")
 out.write_text(page.replace("/*JS*/",js).replace("/*STYLE*/",(src / "style.css").read_text())
                    .replace(">PROGRAM<",">" + base64.b64encode(Path("build/simulator/mica.wasm").read_bytes()).decode() + "<"))

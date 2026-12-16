@@ -57,7 +57,7 @@ static void clocks_tick() {
   // A full-screen alert must not obscure a live assistant microphone.
   if (!ringing && chronoWatch.bell!=Mica::Chrono::None && assistantShown) claw_stop();
   ringing=chronoWatch.bell!=Mica::Chrono::None;
-  audible=ringing && !rec_capturing(recordings_state()) && (chronoWatch.bell!=Mica::Chrono::Timed || !ui.dnd);
+  audible=ringing && !rec_capturing(recordings_state()) && (chronoWatch.bell!=Mica::Chrono::Timed || !ui.dnd || Mica::reminders.read(ReminderView::active).alarm());
 }
 static Mica::LocalClock wall;
 static int selectedTime;

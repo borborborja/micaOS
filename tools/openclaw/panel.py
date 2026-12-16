@@ -30,6 +30,9 @@ import webbrowser
 import assistant
 import bridge
 import intents
+import dictation
+import transcription
+import pocket_link
 from mica_book import Notebook
 
 ROOT = Path(__file__).resolve().parent
@@ -38,8 +41,6 @@ APP_ROOT = Path(sys.executable).resolve().parent if BUNDLED else ROOT
 if BUNDLED:
     import certifi
     os.environ.setdefault("SSL_CERT_FILE", certifi.where())
-BASE_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin"
-BASE_HASH = "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"
 MODEL = "qwen3:4b-instruct"
 
 
@@ -137,17 +138,22 @@ class Panel:
         self.token = secrets.token_urlsafe(32)
         self.host = address()
         self.process = None
+        self.job = self.book = None
+        self.generation = ""
         self.lock = threading.Lock()
-        self.ticket = self.link = None
+        self.ticket = self.link = self.pocket = None
         self.expires = 0
         # A local release may bundle the multilingual MIT model. Prefer the
         # user's verified copy when available. Never overwrite the release file.
-        self.whisper = self.base / "ggml-base.bin"
-        packaged=APP_ROOT/"ggml-base.bin"
-        if not self.whisper.is_file() and packaged.is_file() and fingerprint(packaged)==BASE_HASH:
-            self.whisper=packaged
+        self.weights={}
+        for code,(_,filename,length,checksum) in dictation.MODELS.items():
+            for candidate in (self.base/filename,APP_ROOT/filename):
+                with contextlib.suppress(OSError):
+                    if candidate.is_file() and candidate.stat().st_size==length and fingerprint(candidate)==checksum:
+                        self.weights[code]=candidate
+                        break
         self.pull={"stage":"idle","url":"","bytes":0}
-        self.model = "available" if self.whisper.is_file() and fingerprint(self.whisper) == BASE_HASH else "missing"
+        self.model = "missing"
         self.downloaded = 0
         self.running = False
         self.message = ""
@@ -156,13 +162,34 @@ class Panel:
         if self.profile.is_file():
             with contextlib.suppress(ValueError, OSError):
                 params = json.loads(self.profile.read_text(encoding="utf-8"))
-                self.saved = {k: params[k] for k in ("engine", "host", "port", "url", "model", "session", "voice") if k in params}
+                self.saved = {k: params[k] for k in ("engine", "host", "port", "url", "model", "session", "voice", "dictation") if k in params}
+        preferred=self.saved.get("dictation")
+        fallback=next(iter(self.weights),"turbo")
+        self.select_model(preferred if isinstance(preferred,str) and preferred in dictation.MODELS else fallback)
         self.apple = APP_ROOT / "mica-apple"
         if not self.apple.exists():
             self.apple = self.base / "mica-apple"
 
+    def select_model(self,code):
+        if not isinstance(code,str) or code not in dictation.MODELS:
+            raise ValueError("Selecciona un model de dictat.")
+        if self.running or self.model=="downloading":
+            raise ValueError("Atura el pont i espera que acabi la descàrrega per canviar el dictat.")
+        self.dictation=code
+        self.whisper=self.weights.get(code,self.base/dictation.MODELS[code][1])
+        self.model="available" if code in self.weights else "missing"
+        self.downloaded=0
+
     def status(self):
-        return {"host": self.host, "saved": self.saved, "running": self.running, "message": self.message,
+        job=self.job if self.running else None
+        pending=job and job.snapshot()["stage"] not in ("cancelled","error")
+        return {"pendingImport":job.id if pending else "",
+                "pocket":pocket_link.status(self.pocket) if self.running and self.pocket else "",
+                "legacy":bool(self.running and self.pocket and not (bridge.tls_dir(self.pocket)/"ca-key.pem").is_file()),
+                "host": self.host, "saved": self.saved, "running": self.running, "message": self.message,
+                "generation":self.generation if self.running else "",
+                "dictation":self.dictation,"choices":[dict(id=code,label=label,size=(length+1048575)//1048576,
+                  available=code in self.weights) for code,(label,_,length,_) in dictation.MODELS.items()],
                 "installer": self.installer.is_file(), "model": self.model, "downloaded": self.downloaded,
                 "apple": self.apple.is_file(), "say": bool(shutil.which("say")),
                 "stt": bool(assistant.whisper_engine() and assistant.audio_converter()),
@@ -170,20 +197,23 @@ class Panel:
 
     def download(self):
         temp = None
+        name=self.dictation
+        _,filename,length,checksum=dictation.MODELS[name]
         try:
             with tempfile.NamedTemporaryFile(dir=self.base, delete=False) as out:
                 temp = Path(out.name)
-                with urllib.request.urlopen(BASE_URL, timeout=30) as source:
+                with urllib.request.urlopen(dictation.SOURCE+filename, timeout=45) as source:
                     if not source.geturl().startswith("https://"):
                         raise ValueError("HTTPS required")
                     for data in iter(lambda: source.read(1024 * 256), b""):
                         out.write(data)
                         self.downloaded += len(data)
-                        if self.downloaded > 160000000:
+                        if self.downloaded > length:
                             raise ValueError("File too large")
-            if fingerprint(temp) != BASE_HASH:
+            if self.downloaded!=length or fingerprint(temp)!=checksum:
                 raise ValueError("Checksum")
             os.replace(temp, self.whisper)
+            self.weights[name]=self.whisper
             self.model = "available"
         except (ValueError, OSError):
             self.model = "failed"
@@ -263,7 +293,9 @@ class Panel:
                 env["MICA_CHAT_KEY"] = secret
             if engine in ("openai","anthropic","openrouter") and not secret:
                 raise ValueError("Cal la clau del proveïdor.")
-        saved = dict(engine=engine, host=host, port=str(port), url=url, model=model, session=session, voice=voice)
+        if engine!="talk" and get("dictation",self.dictation)!=self.dictation:
+            raise ValueError("El dictat ha canviat en una altra finestra. Torna a obrir el panell.")
+        saved = dict(dictation=self.dictation,engine=engine, host=host, port=str(port), url=url, model=model, session=session, voice=voice)
         # One transport token per destination. Switching providers never silently
         # redirects a previously provisioned watch or a stored OpenClaw credential.
         tag = hashlib.sha256(json.dumps([host,engine,url,session,model],ensure_ascii=True).encode()).hexdigest()[:24]
@@ -296,12 +328,15 @@ class Panel:
             command = [*args,"serve","--pipeline",str(profile)]
             if engine=="agent":
                 command += ["--gateway-url",url,"--session",session]
+        if engine in pocket_link.ENGINES:
+            command.append("--pocket")
         command.extend(["--bind",host,"--port",str(port)])
         return state, saved, env, args, command
 
     def start(self, data):
         if self.process is not None and self.process.poll() is None:
             raise ValueError("Atura el pont abans de canviar-ne el motor.")
+        self.clear_import()
         state, settings, env, args, command = self.options(data)
         if settings["engine"] in ("talk","agent"):
             try:
@@ -323,8 +358,10 @@ class Panel:
             if probe.returncode:
                 raise ValueError("Apple Intelligence no està disponible o està desactivada.")
         self.message = "Iniciant el servei de veu…"
+        self.generation=secrets.token_hex(12)
         self.book=Notebook(state) if settings["engine"]!="talk" else None
         self.link = bridge.watch_link(state,int(settings["port"]))
+        self.pocket = state if settings["engine"] in pocket_link.ENGINES else None
         proc=subprocess.Popen(command,env=env,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
         self.process=proc
         ready=threading.Event()
@@ -352,7 +389,40 @@ class Panel:
             self.message="El servei s’ha tancat."
         ready.set()
 
+    def clear_import(self):
+        job,self.job=self.job,None
+        if job:
+            job.cancel()
+            if job.worker and job.worker.is_alive():
+                job.worker.join(timeout=4)
+
+    def require_book(self):
+        if not self.running or not self.book:
+            raise ValueError("La llibreta requereix un perfil amb dictat local.")
+        return self.book
+
+    def check_generation(self,generation):
+        if not generation or self.generation!=generation:
+            raise ValueError("Ha canviat el perfil del pont. Torna a obrir el panell.")
+
+    def upload(self,source,n,ident,lang,generation):
+        with self.lock:
+            self.check_generation(generation)
+            self.require_book()
+            if self.job and self.job.snapshot()["stage"] not in ("cancelled","error"):
+                raise ValueError("Acaba o cancel·la el dictat anterior.")
+            self.clear_import()
+            job=self.job=transcription.Import(ident,lang,self.whisper)
+        try:
+            job.receive(source,n)
+            return {"id":ident}
+        except BaseException:
+            job.cancel()
+            raise
+
     def stop(self):
+        self.clear_import()
+        self.book=None
         proc,self.process=self.process,None
         if proc and proc.poll() is None:
             if os.name!="nt":
@@ -366,11 +436,14 @@ class Panel:
                 proc.wait()
         self.message="Pont aturat."
         self.link=None
+        self.pocket=None
         self.ticket=None
         self.running=False
 
-    def apply(self, path, data):
+    def apply(self, path, data, generation=""):
         with self.lock:
+            if path in ("/book","/edit","/notes","/note","/lookup","/save-note","/delete-note","/transcript","/cancel-import"):
+                self.check_generation(generation)
             if path=="/start":
                 self.start(data)
             elif path=="/stop":
@@ -389,17 +462,52 @@ class Panel:
                     raise ValueError("El model ja és a l’ordinador.")
                 self.pull={"stage":"running","url":url,"bytes":0}
                 threading.Thread(target=self.obtain,args=(url,),daemon=True).start()
+            elif path=="/dictation":
+                self.select_model(data.get("name"))
             elif path=="/model":
                 if self.model not in ("available","downloading"):
                     self.model="downloading"
                     self.downloaded=0
                     threading.Thread(target=self.download,daemon=True).start()
+            elif path in ("/transcript","/cancel-import"):
+                self.require_book()
+                if not self.job or self.job.id!=data.get("id"):
+                    raise ValueError("No s’ha trobat aquest dictat.")
+                if path=="/cancel-import":
+                    self.clear_import()
+                    return {}
+                return self.job.snapshot()
+            elif path in ("/notes","/note","/save-note","/delete-note","/lookup"):
+                notes=self.require_book().notes
+                if path=="/notes":
+                    return notes.index()
+                if path=="/note":
+                    return notes.read(data.get("id"))
+                if path=="/delete-note":
+                    return notes.remove(data)
+                if path=="/lookup":
+                    query=data.get("query")
+                    if not isinstance(query,str) or not 1<=len(query)<=900:
+                        raise ValueError("Escriu les paraules que vols trobar.")
+                    return {"result":notes.find(query,"ca")}
+                return notes.save(data)
             elif path in ("/book","/edit"):
-                if not self.running or not getattr(self,"book",None):
-                    raise ValueError("La llibreta requereix un perfil amb dictat local.")
+                self.require_book()
                 if path=="/edit":
                     return self.book.update(data.get("revision"),data.get("values"))
                 return self.book.snapshot()
+            elif path in ("/invite-pocket","/revoke-pocket","/renewable"):
+                self.check_generation(generation)
+                if not self.running or not self.pocket or data.get("confirm") is not True:
+                    raise ValueError("Confirma l’operació des del perfil en marxa.")
+                if path=="/renewable":
+                    root=self.pocket
+                    self.stop()
+                    bridge.upgrade_authority(root)
+                elif path=="/invite-pocket":
+                    return pocket_link.issue(self.pocket,self.saved,bridge.write_secret,bridge.tls_dir(self.pocket))
+                else:
+                    pocket_link.revoke(self.pocket)
             elif path in ("/ticket","/link"):
                 if not self.running or not self.link:
                     raise ValueError("Inicia el pont primer.")
@@ -454,9 +562,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(html)
         self.respond({},404)
     def do_POST(self):
+        upload=self.path=="/transcribe"
+        kind="application/octet-stream" if upload else "application/json"
         if (self.headers.get("Host")!=self.server.authority or
                 self.headers.get("Origin")!="http://"+self.server.authority or
-                self.headers.get_content_type()!="application/json" or self.headers.get("Transfer-Encoding")):
+                self.headers.get_content_type()!=kind or self.headers.get("Transfer-Encoding") or
+                len(self.headers.get_all("Content-Length",[]))!=1):
             return self.respond({},403)
         app=self.server.app
         token=self.headers.get("X-Mica-Session","")
@@ -469,12 +580,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond({},403)
         try:
             n=int(self.headers.get("Content-Length","0"))
-            if not 0<n<=(260000 if self.path=="/edit" else 10000):
+            if upload:
+                if n>transcription.LIMIT:
+                    return self.respond({"error":"El límit d’importació és de 400 MiB."},413)
+                return self.respond(app.upload(self.rfile,n,self.headers.get("X-Mica-Job",""),self.headers.get("X-Mica-Language",""),self.headers.get("X-Mica-Profile","")))
+            if not 0<n<={"/save-note":2450000,"/edit":300000}.get(self.path,10000):
                 return self.respond({},413)
             data=json.loads(self.rfile.read(n))
             if not isinstance(data,dict):
                 raise ValueError("Revisa les dades.")
-            result=app.apply(self.path,data)
+            result=app.apply(self.path,data,self.headers.get("X-Mica-Profile",""))
             self.respond(result)
         except (json.JSONDecodeError,UnicodeError,TypeError):
             self.respond({"error":"Revisa les dades."},400)

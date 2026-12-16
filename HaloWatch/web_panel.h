@@ -1,10 +1,15 @@
 #pragma once
 #include "layer.h"
+#include "src/phone.h"
 #include <qrcode.h>
 
+static void shortcut(int entry);
 static Layer webLayer;
 static uint8_t qrMap[45][45];
 static int qrSize, webPage;
+enum class WebSwitch { Idle, Ask, Waiting };
+static WebSwitch webSwitch;
+static uint32_t webWait;
 static HaloView qrView;
 static bool qrVisible, webShown;
 static char qrText[99];
@@ -20,15 +25,32 @@ static void web_enter() {
   webShown=true;
   qrText[0]=0;
   qrSize=0;
-  Mica::portalOpen();
+  webSwitch=Mica::radio==Mica::Radio::Phone ? WebSwitch::Ask : WebSwitch::Idle;
+  if (webSwitch==WebSwitch::Idle) Mica::portalOpen();
 }
 static void web_leave() {
   webShown=false;
+  webSwitch=WebSwitch::Idle;
   Mica::portalClose();
   memset(qrText,0,sizeof(qrText));
   memset(qrMap,0,sizeof(qrMap));
 }
+static void web_switch_confirm() {
+  webSwitch=WebSwitch::Waiting;
+  webWait=millis()+10000;
+  Phone::enable(false);
+}
 static void web_update(float) {
+  if (webSwitch!=WebSwitch::Idle) {
+    if (tapped(CX,420,150,44)) {halo_nav_back();return;}
+    if (Mica::radio!=Mica::Radio::Phone) {
+      webSwitch=WebSwitch::Idle;
+      Mica::portalOpen();
+    } else if (webSwitch==WebSwitch::Ask) {
+      if (tapped(CX,303,272,66)) web_switch_confirm();
+    } else if (Mica::due(millis(),webWait)) webSwitch=WebSwitch::Ask;
+    return;
+  }
   const auto p=Mica::portal();
   if (p.phase==Mica::PortalInfo::Review) {
     if (tapped(148,337,140,64)) Mica::portalConfirm(false);
@@ -49,8 +71,30 @@ static void web_update(float) {
       esp_qrcode_generate(&cfg,data);
       halo_damage_all();
     }
-  } else if (tapped(CX,300,222,70)) web_enter();
+  } else if (p.phase==Mica::PortalInfo::Closed || p.phase==Mica::PortalInfo::Failed) {
+    if(tapped(CX,276,242,58)) web_enter();
+    else if(tapped(CX,348,250,57) && Mica::radio!=Mica::Radio::Portal) {
+      Phone::enable(true);
+      shortcut(ENTRY_PHONE);
+    }
+  }
   if (tapped(CX,420,150,44)) halo_nav_back();
+}
+static const char *web_result() {
+  using namespace Mica;
+  if (!network().ssid[0]) return tr({"No saved network","Sin red guardada","Sense xarxa desada","Nessuna rete salvata"});
+  switch (Mica::sync.load()) {
+    case Sync::WifiFailed:
+      return tr({"Check Wi-Fi and password","Revisa red y contraseña","Revisa la xarxa i la clau","Controlla rete e password"});
+    case Sync::NoTime:
+      return tr({"Wi-Fi OK · Check time","Wi-Fi OK · Revisa la hora","Wi-Fi OK · Revisa l’hora","Wi-Fi OK · Controlla l’ora"});
+    case Sync::WeatherFailed:
+      return tr({"Wi-Fi OK · No weather","Wi-Fi OK · Sin previsión","Wi-Fi OK · Sense previsió","Wi-Fi OK · Meteo assente"});
+    case Sync::Ready:
+      return tr({"Wi-Fi connected","Wi-Fi conectada","Wi-Fi connectada","Wi-Fi connessa"});
+    default:
+      return tr({"Checking Wi-Fi…","Probando Wi-Fi…","Provant la Wi-Fi…","Verifica Wi-Fi…"});
+  }
 }
 static void web_layout(const HaloView &v) {
   using Panel=Mica::PortalInfo;
@@ -58,8 +102,15 @@ static void web_layout(const HaloView &v) {
   if (!l.begin(v)) return;
   const auto p=Mica::portal();
   qrView=v;
-  qrVisible=p.phase==Panel::Ready && !Mica::locked && qrSize;
-  if (!Mica::locked && p.phase==Panel::Ready) {
+  qrVisible=webSwitch==WebSwitch::Idle && p.phase==Panel::Ready && !Mica::locked && qrSize;
+  if (webSwitch!=WebSwitch::Idle) {
+    l.label(t24,"Bluetooth",CX,74,tint());
+    l.label(t_title,tr({"Switch to Wi-Fi?","¿Cambiar a Wi-Fi?","Canvia a Wi-Fi?","Passa al Wi-Fi?"}),CX,146,TEXT,1,388);
+    l.lines(tr({"This disconnects the phone.","Se desconectará el teléfono.","Es desconnectarà el telèfon.","Il telefono verrà disconnesso."}),202,2,350,0xCCD4D7);
+    if(webSwitch==WebSwitch::Ask)
+      l.button(CX,303,272,64,tr({"Enable Wi-Fi","Activar Wi-Fi","Activa la Wi-Fi","Attiva Wi-Fi"}),tint());
+    else l.label(t24,tr({"Switching…","Cambiando…","Canviant…","Cambio in corso…"}),CX,303,DIM);
+  } else if (!Mica::locked && p.phase==Panel::Ready) {
     l.label(t24,webPage?"2 · 192.168.4.1":"1 · Wi-Fi",CX,41,tint(),1,226);
     l.pill(CX,189,238,238,0xffffff,1,18);
     l.label(t24,webPage?"PIN":p.ssid,CX,336,TEXT);
@@ -78,10 +129,17 @@ static void web_layout(const HaloView &v) {
     l.label(n48,text,CX,202,TEXT);
     l.label(t20,tr({"Keep power connected","No desconectes el cable","Mantén el cable connectat", "Lascia il cavo collegato"}),CX,270,DIM);
   } else {
-    l.label(t_title,tr({"Web panel","Panel web","Panell web", "Pannello web"}),CX,105,TEXT);
-    l.label(t24,p.phase==Panel::Opening || Mica::radio==Mica::Radio::Sync ?
-        tr({"Starting…","Iniciando…","Iniciant…", "Avvio…"}) : tr({"Network closed","Red cerrada","Xarxa tancada", "Rete chiusa"}),CX,200,DIM);
-    l.button(CX,300,222,63,tr({"Open","Abrir","Obre", "Apri"}),tint());
+    l.label(t_title,tr({"Web panel","Panel web","Panell web", "Pannello web"}),CX,92,TEXT);
+    if (p.phase==Panel::Opening || (Mica::radio==Mica::Radio::Sync && !p.saved))
+      l.label(t24,tr({"Starting…","Iniciando…","Iniciant…", "Avvio…"}),CX,200,DIM);
+    else {
+      l.label(t24,p.saved ? tr({"Settings saved","Ajustes guardados","Ajustos desats","Impostazioni salvate"}):
+              p.phase==Panel::Failed ? tr({"Could not start","No se pudo iniciar","No s’ha pogut obrir","Avvio non riuscito"}):
+              tr({"Network closed","Red cerrada","Xarxa tancada", "Rete chiusa"}),CX,p.saved?159:183,TEXT,1,385);
+      if(p.saved)l.label(t20,web_result(),CX,201,DIM,1,376);
+      l.button(CX,276,242,58,tr({"Open","Abrir","Obre", "Apri"}),tint());
+      l.button(CX,348,250,57,"Bluetooth",CARD_HI,TEXT);
+    }
   }
   if (p.phase!=Panel::Review && p.phase!=Panel::Writing && p.phase!=Panel::Restart)
     l.label(t20,tr({"Close","Cerrar","Tanca", "Chiudi"}),CX,423,0xFFABA0);

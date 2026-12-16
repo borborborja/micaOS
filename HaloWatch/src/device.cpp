@@ -1,4 +1,6 @@
 #include "device.h"
+#include "text_wire.h"
+#include "agenda_alert.h"
 #include "reminders.h"
 #include "openclaw_link.h"
 #include "recordings.h"
@@ -7,6 +9,7 @@
 #include <Halo.h>
 #include <WiFi.h>
 #include <Preferences.h>
+#include <mutex>
 #include <cJSON.h>
 #include <esp_crt_bundle.h>
 #include <esp_system.h>
@@ -35,7 +38,7 @@ Wifi wifi;
 Forecast forecast;
 Card *feed[2];
 unsigned counts[2];
-constexpr int capacity = 10;
+constexpr int capacity = cardCapacity;
 std::atomic<uint32_t> dirty, lastSync;
 std::atomic<bool> cancelSync;
 std::atomic<uint8_t> failures;
@@ -49,6 +52,7 @@ bool displayOK, motionOK;
 String upload;
 uint32_t uploadTime;
 Preferences store;
+std::mutex preferenceWrite;
 
 template<class T> T get(const T &obj) {
   portENTER_CRITICAL(&guard);
@@ -62,6 +66,7 @@ template<class T> void put(T &obj, const T &value) {
   portEXIT_CRITICAL(&guard);
 }
 bool savePrefs() {
+  std::lock_guard<std::mutex> hold(preferenceWrite);
   const Options o = options();
   const Traits t = traits();
   const bool ok = store.putBytes("prefs", &o, sizeof(o)) == sizeof(o) &&
@@ -162,7 +167,8 @@ bool strField(cJSON *json, const char *key, char *dest, size_t n) {
   auto *f = cJSON_GetObjectItemCaseSensitive(json,key);
   if (!f) return true;
   if (!cJSON_IsString(f) || strlen(f->valuestring) >= n) return false;
-  for (auto *p=f->valuestring; *p; ++p) if (uint8_t(*p)<32) return false;
+  if(!cleanText(reinterpret_cast<const uint8_t *>(f->valuestring),strlen(f->valuestring)))return false;
+  memset(dest,0,n);
   strlcpy(dest, f->valuestring, n);
   return true;
 }
@@ -224,13 +230,10 @@ void usb(const char *arg) {
   uploadTime = 0;
   auto *raw = static_cast<unsigned char *>(ps_calloc(1,4097));
   size_t len = 0;
-  cJSON *json = nullptr;
-  if (raw && !mbedtls_base64_decode(raw,4096,&len,(const uint8_t *)upload.c_str(),upload.length()))
-    json = cJSON_ParseWithLength(reinterpret_cast<const char *>(raw),len);
+  const bool ok = raw && !mbedtls_base64_decode(raw,4096,&len,(const uint8_t *)upload.c_str(),upload.length()) &&
+      readConfig(reinterpret_cast<const char *>(raw),len);
   upload.clear();
   free(raw);
-  const bool ok = applyConfig(json);
-  cJSON_Delete(json);
   Serial.println(ok ? "MICA SAVED" : "MICA ERR config");
 }
 }
@@ -273,11 +276,26 @@ Options options() { return get(prefs); }
 Traits traits() { return get(character); }
 Wifi network() { return get(wifi); }
 Forecast weather() { return get(forecast); }
+int batteryPercent() {
+  const auto b=halo_battery();
+  return b.ok && b.present && b.percent>=0 && b.percent<=100 ? int(b.percent):-1;
+}
 void publishWeather(const Forecast &data) { put(forecast,data); }
 void change(const Options &value) {
   if (!value.valid()) return;
+  std::lock_guard<std::mutex> hold(preferenceWrite);
   put(prefs,value);
   dirty = millis() | 1;
+}
+bool setDaily(unsigned minutes,bool enabled) {
+  if (minutes>=1440 || locked || closing)return false;
+  std::lock_guard<std::mutex> hold(preferenceWrite);
+  auto next=options();
+  next.daily=enabled;
+  if(enabled)next.alarm=minutes;
+  if (!next.valid() || store.putBytes("prefs",&next,sizeof(next))!=sizeof(next))return false;
+  put(prefs,next);
+  return true;
 }
 void publishTraits(const Traits &value) {
   put(character,value);
@@ -335,11 +353,22 @@ bool ensureClock(unsigned timeoutMs) {
   return validTime(time(nullptr));
 }
 
+bool readConfig(const char *body,size_t length) {
+  if (!configShape(body,length))return false;
+  const char *end=nullptr;
+  auto *json=cJSON_ParseWithLengthOpts(body,length,&end,false);
+  while (json && end<body+length && (*end==' ' || *end=='\t' || *end=='\n' || *end=='\r'))++end;
+  const bool ok=json && end==body+length && applyConfig(json);
+  cJSON_Delete(json);
+  return ok;
+}
+
 bool applyConfig(cJSON *json) {
   if (!cJSON_IsObject(json) || locked) return false;
   Options next = options();
   Wifi credentials = network();
   long lang = long(watch_language());
+  int level = brightness;
   auto number = [&](const char *key, long minv, long maxv, auto &dst) {
     long v = dst;
     if (!intField(json,key,minv,maxv,v)) return false;
@@ -352,7 +381,7 @@ bool applyConfig(cJSON *json) {
       || !number("lang",0,int(WatchLanguage::Count)-1,lang) || !number("zone",0,timezoneCount-1,next.zone)
       || !number("lat",-900000,900000,next.latE4) || !number("lon",-1800000,1800000,next.lonE4)
       || !number("weather",0,1,next.useWeather) || !number("face",0,3,next.face) || !number("color",0,4,next.color)
-      || !number("pixel",0,1,next.pixel)
+      || !number("pixel",0,1,next.pixel) || !number("brightness",0,brightnessSteps,level)
       || !number("idle",0,4,next.idle) || !number("dark",0,4,next.dark) || !number("shortcut",0,3,next.shortcut)
       || !number("volume",0,100,next.volume) || !number("dnd",0,1,next.dnd) || !number("aod",0,1,next.aod)
       || !number("daily",0,1,next.daily) || !number("alarm",0,1439,next.alarm)
@@ -372,26 +401,41 @@ bool applyConfig(cJSON *json) {
     publishWeather({});
   change(next);
   applyZone(next.zone);
+  brightness=level;
   watch_set_language(WatchLanguage(lang));
   if (changed || next.useWeather || !validTime(time(nullptr))) needsSync = credentials.ssid[0] != 0;
   return savePrefs();
 }
 
-void pushCard(const Card &value, bool agenda) {
+static void insertCard(const Card &value,bool agenda,uint32_t received) {
   static uint32_t serial=0;
-  if (!feed[agenda] || locked || (!agenda && options().dnd)) return;
-  portENTER_CRITICAL(&guard);
   auto &n = counts[agenda];
   if (n < capacity) n++;
   if (!agenda) memmove(feed[0]+1,feed[0],(n-1)*sizeof(Card));
   auto &c = feed[agenda][agenda ? n-1 : 0];
   c = value;
-  c.received = millis();
+  c.received = received;
   if (!++serial) ++serial;
   c.serial=serial;
   c.action[sizeof(c.action)-1]=0;
   c.title[sizeof(c.title)-1] = c.body[sizeof(c.body)-1] = 0;
+}
+void pushCard(const Card &value,bool agenda) {
+  const auto stamp=millis();
+  portENTER_CRITICAL(&guard);
+  if(feed[agenda] && !locked && (agenda || !prefs.dnd)) insertCard(value,agenda,stamp);
   portEXIT_CRITICAL(&guard);
+}
+bool replaceAgenda(const Card *list,unsigned count) {
+  if (!feed[1] || !list || count>cardCapacity) return false;
+  portENTER_CRITICAL(&guard);
+  const bool ok=!locked;
+  if (ok) {
+    AgendaAlert::replace(feed[1],counts[1],list,count);
+    counts[0]=AgendaAlert::trim(feed[0],counts[0],feed[1],counts[1],0);
+  }
+  portEXIT_CRITICAL(&guard);
+  return ok;
 }
 void removeAppleCard(uint32_t uid) {
   portENTER_CRITICAL(&guard);
@@ -417,6 +461,7 @@ void withdrawCall(uint32_t nonce) {
 void clearCards(bool agenda) {
   portENTER_CRITICAL(&guard);
   counts[agenda] = 0;
+  if (agenda) counts[0]=AgendaAlert::trim(feed[0],counts[0],nullptr,0,0);
   if (feed[agenda]) memset(feed[agenda],0,capacity*sizeof(Card));
   portEXIT_CRITICAL(&guard);
 }
@@ -473,6 +518,20 @@ void diagnostics(char *line,size_t capacity) {
 void poll() {
   const auto now = millis();
   const auto age = now-poweredAt;
+  static uint32_t checkedAgenda;
+  if (now-checkedAgenda>=1000u && cardCount(true)) {
+    checkedAgenda=now;
+    const auto utc=time(nullptr);
+    Card pending;
+    portENTER_CRITICAL(&guard);
+    counts[1]=pruneAgenda(feed[1],counts[1],utc);
+    counts[0]=AgendaAlert::trim(feed[0],counts[0],feed[1],counts[1],utc);
+    if(!locked && !prefs.dnd && feed[0] && radio==Radio::Phone &&
+        (!counts[0] || AgendaAlert::mayInterrupt(feed[0][0],now)) &&
+        AgendaAlert::next(pending,feed[1],counts[1],utc))
+      insertCard(pending,false,now);
+    portEXIT_CRITICAL(&guard);
+  }
   if (otaPending && age>=6000) {
     if (!displayOK || frames<30 || !psramFound() || ESP.getPsramSize()<0x780000 || storageError ||
         ESP.getFlashChipSize()!=0x2000000 || !halo_battery().ok || !halo_inputs().touch ||

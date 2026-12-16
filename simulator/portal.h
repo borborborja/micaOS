@@ -1,0 +1,109 @@
+#pragma once
+// The WASM guest cannot create a radio. Only the watch's visible state and
+// settings are shared with the simulator's embedded copy of the real panel.
+namespace Demo {
+Mica::PortalInfo hotspot;
+uint32_t traffic,sequence;
+int review=0;
+char city[33]{};
+int32_t fields[18]{};
+}
+namespace Mica {
+PortalInfo portal(){return Demo::hotspot;}
+void portalOpen(){
+  auto &p=Demo::hotspot;
+  p={};
+  if (radio!=Radio::Off || locked) {p.phase=PortalInfo::Failed;return;}
+  radio=Radio::Portal;
+  p.phase=PortalInfo::Ready;
+  strlcpy(p.ssid,"micaOS-DEMO",sizeof(p.ssid));
+  strlcpy(p.pass,"wifi-de-mostra",sizeof(p.pass));
+  snprintf(p.pin,sizeof(p.pin),"%06u",unsigned((hostms*29+340617+Demo::sequence++*17)%1000000));
+  Demo::traffic=millis();Demo::review=0;
+}
+void portalClose(){
+  bool saved=Demo::hotspot.saved;
+  Demo::hotspot={};
+  Demo::hotspot.saved=saved;
+  if (radio==Radio::Portal)radio=Radio::Off;
+}
+void portalConfirm(bool ok){
+  if (Demo::hotspot.phase==PortalInfo::Review) {
+    Demo::hotspot.phase=PortalInfo::Ready;
+    Demo::review=ok?2:1;
+    Demo::traffic=millis();
+  }
+}
+}
+API(portalStage) int portalStage(){
+  if(!webShown || dp_locked)return 0;
+  if(webSwitch!=WebSwitch::Idle)return 1;
+  if(Demo::hotspot.phase==Mica::PortalInfo::Review)return 4;
+  if(Demo::hotspot.phase==Mica::PortalInfo::Ready)return webPage?3:2;
+  return 5;
+}
+API(panelButton) void panelButton(){
+  if(portalStage()==1 && webSwitch==WebSwitch::Ask)web_switch_confirm();
+  else if(portalStage()==5)web_enter();
+}
+API(portalControl) int portalControl(int command){
+  auto &p=Demo::hotspot;
+  if(command==0)return Demo::review;
+  if(command==1){Mica::portalClose();return 0;}
+  if(p.phase!=Mica::PortalInfo::Ready)return 0;
+  Demo::traffic=millis();
+  if(command==2)webPage=1;
+  if(command==3){
+    p.phase=Mica::PortalInfo::Review;
+    strlcpy(p.digest,"ca71f302b48e06d1",sizeof(p.digest));Demo::review=0;
+  }
+  return 1;
+}
+API(pin) const char *pin(){return Demo::hotspot.pin;}
+API(buildNumber) const char *buildNumber(){return Mica::version;}
+API(clips) const VoiceClip *clips(){return Demo::library;}
+API(clipCount) unsigned clipCount(){return Demo::n;}
+API(removeClip) bool removeClip(int id){
+  if (Mica::radio!=Mica::Radio::Portal)return false;
+  for(unsigned i=0;i<Demo::n;i++)if(Demo::library[i].id==uint32_t(id)){
+    rec_selected=i;
+    const bool removed=recordings_delete(id);
+    rec_selected=0;
+    return removed;
+  }
+  return false;
+}
+API(savedNetwork) char *savedNetwork(){return Mica::sampleWifi.ssid;}
+API(cityName) char *cityName(){return Demo::city;}
+API(getSettings) int32_t *getSettings(){
+  const auto o=Mica::options();
+  const int32_t fields[]={o.pixel,o.color,o.face,int(watch_language()),o.zone,o.idle,o.dark,o.shortcut,
+                         o.volume,o.alarm,o.daily,o.aod,o.economy,o.dnd,o.useWeather,o.latE4,o.lonE4,Mica::brightness.load()};
+  static_assert(sizeof(fields)==sizeof(Demo::fields));
+  memcpy(Demo::fields,fields,sizeof(fields));
+  strlcpy(Demo::nickname,o.name,sizeof(Demo::nickname));
+  strlcpy(Demo::city,o.city,sizeof(Demo::city));
+  return Demo::fields;
+}
+API(applySettings) bool applySettings(uint32_t local){
+  if(Mica::radio!=Mica::Radio::Portal || !Mica::validTime(local))return false;
+  const auto *v=Demo::fields;
+  auto o=Mica::options();
+  o.pixel=v[0];o.color=v[1];o.face=v[2];o.zone=v[4];o.idle=v[5];o.dark=v[6];o.shortcut=v[7];
+  o.volume=v[8];o.alarm=v[9];o.daily=v[10];o.aod=v[11];o.economy=v[12];o.dnd=v[13];
+  o.useWeather=v[14];o.latE4=v[15];o.lonE4=v[16];
+  strlcpy(o.name,Demo::nickname,sizeof(o.name));strlcpy(o.city,Demo::city,sizeof(o.city));
+  if(!o.valid() || v[3]<0 || v[3]>3 || v[17]<0 || v[17]>8)return false;
+  Mica::brightness=v[17];
+  Demo::hotspot.saved=true;Mica::sync=Mica::Sync::Ready;
+  Mica::change(o);
+  watch_set_language(WatchLanguage(v[3]));
+  hostTime=local;fc_check=true;
+  halo_damage_all();
+  return true;
+}
+static void panelTick(){
+  if (Mica::radio!=Mica::Radio::Portal)return;
+  const bool review=Demo::hotspot.phase==Mica::PortalInfo::Review;
+  if(millis()-Demo::traffic>=(review?90000u:300000u))Mica::portalClose();
+}

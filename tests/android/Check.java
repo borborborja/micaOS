@@ -13,15 +13,19 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 public class Check extends Instrumentation {
   private void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
-  @Override public void onCreate(Bundle args){start();}
+  private boolean fixture,session,pocket;
+  @Override public void onCreate(Bundle args){pocket=args!=null&&"fixture".equals(args.getString("pocket"));fixture=args!=null&&"fixture".equals(args.getString("calendars"));session=args!=null&&"display".equals(args.getString("wrist"));start();}
   @Override public void onStart(){
     Bundle r=new Bundle();
     try{
+      if(pocket){relay();r.putString("result","MICA POCKET PASS");finish(-1,r);return;}
       Appearance style=Appearance.parse("H1432:L·luna");
       check(style!=null && style.color==4 && style.language==2 && style.pixel==1 && "H1432:L·luna".equals(style.packet()),"Style");
       for(String bad:new String[]{"H1001:","H2413:A","H1500:A","H0024:Llum","H1011:🎤","H1012:a\n", "H1002:ççççççççççççç"})
         check(Appearance.parse(bad)==null,"Invalid style accepted");
-      review();recording();commands();packets();opus();brain();
+      review();recording();commands();CalendarCheck.fixtures();packets();opus();brain();
+      if(fixture){new CalendarCheck(this).run();r.putString("calendar","MICA CALENDAR PASS");}
+      if(session){new CalendarCheck(this).service();r.putString("service","MICA WRIST PASS");}
       r.putString("result","MICA ANDROID PASS");finish(-1,r);
     }catch(Throwable e){
       r.putString("failure",android.util.Log.getStackTraceString(e));finish(0,r);
@@ -32,6 +36,14 @@ public class Check extends Instrumentation {
     for(int i=0;i<2000;i++)many.append("El gat dorm a la porta. ");
     many.append("L’última factura va ser de 146 euros.");
     File[] files={new File("101.wav"),new File("103.ogg")};
+    Review.Lookup lookup=new Review.Lookup("l’ultima factura");
+    lookup.include(files[0],"Casa",many.toString(),false);
+    check(lookup.source()==null,"Search needs explicit consent");
+    lookup.include(files[1],"Botiga","Preu per unitat. 8 €. ",true);
+    check(lookup.source()==null,"Search cannot fall back to unrelated data");
+    lookup.include(files[0],"Casa",many.toString(),true);
+    check(lookup.done()&&lookup.source().equals(files[0])&&lookup.excerpt().startsWith("Casa. ")&&
+      lookup.excerpt().contains("146 euros")&&lookup.excerpt().length()<340,"Search with late evidence");
     Review comparison=new Review(files,new String[]{many.toString(),"L’any anterior van ser 123 euros."},"Quants euros costava la factura?",false);
     check(comparison.calls==1&&comparison.partial&&comparison.reports.get(0).contains("146")&&comparison.reports.get(0).contains("123"),"Relevant passages");
     Review digest=new Review(new File[]{files[0]},new String[]{many.toString()},"Resumeix",true);
@@ -62,6 +74,14 @@ public class Check extends Instrumentation {
     dir.delete();
   }
   private void commands()throws Exception{
+    String formatted="<think>hidden</think>**Resposta**\n*Demà* · 3 * 5 * 2\n- [font](https://mica.invalid)";
+    check(Readable.plain(formatted).equals("Resposta\nDemà · 3 * 5 * 2\nfont"),"voice formatting");
+    android.text.SpannableStringBuilder shown=Readable.display(formatted);
+    check(shown.toString().endsWith("• font (https://mica.invalid)") &&
+      shown.getSpans(0,shown.length(),android.text.style.StyleSpan.class).length==2&&
+      shown.getSpans(0,shown.length(),android.text.style.ClickableSpan.class).length==0,"inert text");
+    check(Readable.visible("Resposta<think>notes").equals("Resposta"),"unclosed reasoning");
+    check(!Link.allowed("","")&&!Link.allowed("a","b")&&Link.allowed("a","a"),"per-watch sharing");
     JSONObject sample=new JSONObject("{\"time\":[1,3601,7201,10801],\"temperature_2m\":[-1.6,14.4,22,32],\"weather_code\":[0,1,3,95]}");
     check(Weather.encode(sample,332,200).equals("W332,1,-2,0,14,1,22,3,32,95"),"forecast");
     try{Weather.encode(sample,332,360000);throw new AssertionError("stale forecast");}
@@ -73,7 +93,13 @@ public class Check extends Instrumentation {
         LocalAction a=LocalAction.parse(parts[0]);
         if(a==null){check(parts[1].equals("?"),row);continue;}
         check(a.kind.equals(parts[1])&&a.value.equals(parts.length>2?parts[2]:""),row);
-        if(a.writes())check(a.wire().matches("J[0-9a-f]{8}[SMRDTEB].+")&&a.wire().getBytes(UTF_8).length<=88 ,"invalid action "+row);
+        if(a.fact()){
+          check(a.query().matches("K[0-9a-f]{8}[hdpcy]")&&!a.writes(),"watch query");
+          check(("Bateria al 71 per cent.").equals(a.reading(a.nonce+"Bateria al 71 per cent.")),"reading");
+          check(a.reading("00000000hello")==null&&a.reading(a.nonce+"")==null&&
+            a.reading(a.nonce+"hola\nmón")==null&&a.reading(a.nonce+new String(new char[76]).replace('\0','à'))==null,"invalid reading");
+        }else check(a.reading(a.nonce+"hello")==null,"unexpected reading");
+        if(a.writes())check(a.wire().matches("J[0-9a-f]{8}[SMRDTEBAKC].+")&&a.wire().getBytes(UTF_8).length<=88 ,"invalid action "+row);
       }
     }
   }
@@ -156,6 +182,40 @@ public class Check extends Instrumentation {
     }
   }
   private Fake last;
+  private void relay()throws Exception{
+    SharedPreferences prefs=getTargetContext().getSharedPreferences("isolated-relay",0);
+    prefs.edit().clear().commit();
+    try{
+      Brain b=new Brain(prefs);
+      PocketRelay wrong=PocketRelay.read(getContext().getAssets().open("wrong.json"));
+      try{wrong.redeem(b);throw new AssertionError("Wrong trust anchor accepted");}catch(SSLException expected){}
+      PocketRelay relay=PocketRelay.read(getContext().getAssets().open("invitation.json"));
+      String key=relay.redeem(b);
+      check(key.length()==43&&!key.equals(relay.invite),"Issued a distinct mobile key");
+      try{relay.redeem(b);throw new AssertionError("Invitation reused");}catch(PocketRelay.Failure expected){}
+      b.link(relay,key);
+      check(!prefs.getAll().toString().contains(key)&&!prefs.getAll().toString().contains(relay.invite),"unencrypted relay key");
+      check(!b.relaySpeech(),"no silent audio relay");
+      byte[] samples;
+      try(InputStream input=getContext().getAssets().open("spoken.pcm")){
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        byte[] piece=new byte[4096];
+        for(int n;(n=input.read(piece))!=-1;)data.write(piece,0,n);
+        samples=data.toByteArray();
+      }
+      try{b.dictate(samples,"ca");throw new AssertionError("No audio consent");}catch(IOException expected){}
+      prefs.edit().putBoolean("relaySpeech",true).apply();
+      String transcript=b.dictate(samples,"ca");
+      LocalAction action=LocalAction.parse(transcript);
+      check(action!=null&&action.kind.equals("p"),"Local request from Whisper: "+transcript);
+      JSONArray turns=new JSONArray().put(new JSONObject().put("role","user").put("content","Hola"))
+          .put(new JSONObject().put("role","assistant").put("content","Bon dia."));
+      String answer=b.ask("Quant fan dos més dos? Respon amb el nombre en català.","",turns,"ca",true);
+      check(answer.toLowerCase(java.util.Locale.ROOT).matches("(?s).*\\b(4|quatre)\\b.*"),"Calculation: "+answer);
+      b.save(0,"","","");
+      check(!prefs.contains("key")&&!prefs.contains("relay")&&!b.relaySpeech(),"unlinked");
+    }finally{prefs.edit().clear().commit();}
+  }
   private void brain()throws Exception{
     URL.setURLStreamHandlerFactory(protocol->!"https".equals(protocol)?null:new URLStreamHandler(){
       protected URLConnection openConnection(URL u){return last=new Fake(u);}

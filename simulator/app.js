@@ -72,6 +72,8 @@
     if(el("hint").textContent!==tip)el("hint").textContent=tip;
     routeButtons.forEach(b=>b.setAttribute("aria-pressed",+b.dataset.route===route));
   }
+  const refreshPanel=panelDemo(g,el,go,canvas);
+  const refreshPocket=pocketDemo(g,el,go,canvas);
   function draw(dt=6) {
     const ptr=g.render(dt);
     if(!frame || buffer!==g.memory.buffer || ptr!==offset) {
@@ -79,7 +81,9 @@
       frame=new ImageData(new Uint8ClampedArray(buffer,ptr,466*466*4),466,466);
     }
     ctx.putImageData(frame,0,0);
-    showState(g.state());
+    if(g.portalStage())previousState=-1;
+    else showState(g.state());
+    refreshPocket();refreshPanel();
   }
   function loop(now) {
     if (now-previousTime>=13) {
@@ -164,7 +168,10 @@
   for(const control of [pixel,dial,lang])control.addEventListener("change",()=>personalize(control===dial));
   colors.forEach((b,i)=>b.addEventListener("click",()=>{color=i;personalize()}));
   el("reset").addEventListener("click",()=>location.reload());
-  draw(17);requestAnimationFrame(loop);
+  draw(17);
+  if(location.hash==="#panell")go(6);
+  if(location.hash==="#pocket")go(42);
+  requestAnimationFrame(loop);
 })().catch(err=>{
   document.getElementById("page").textContent="Error";
   const hint=document.getElementById("hint");

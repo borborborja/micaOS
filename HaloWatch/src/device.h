@@ -6,6 +6,8 @@ struct cJSON;
 namespace Mica {
 enum class Radio : uint8_t { Off, Sync, Portal, Voice, Phone, Nearby };
 enum class Sync : uint8_t { Waiting, Joining, Clock, Forecast, Ready, WifiFailed, NoTime, WeatherFailed };
+inline std::atomic<int> brightness{7};
+constexpr int brightnessSteps=8;
 struct Wifi {
   char ssid[33] = {}, password[65] = {};
 };
@@ -14,6 +16,15 @@ struct Forecast {
   int temperature[4] = {};
   uint8_t icon[4] = {};
 };
+inline int forecastHour(const Forecast &data,time_t utc){
+  if(!data.updated || !validTime(utc) || utc<data.updated || utc-data.updated>=14400)return -1;
+  for(int i=3;i>=0;--i) {
+    const auto age=int64_t(utc)-data.times[i];
+    if(data.times[i] && age>=0 && age<3600 && data.icon[i]<4)return i;
+  }
+  return -1;
+}
+int batteryPercent();
 struct Card {
   char title[60] = {}, body[182] = {};
   uint32_t utc = 0;
@@ -21,11 +32,30 @@ struct Card {
   bool apple = false;
   char action[49] = {};
   uint32_t serial = 0;
+  uint32_t ends = 0;
+  bool allDay = false;
+  uint8_t lead = 0;
+  bool announced = false;
 };
+constexpr unsigned cardCapacity = 10;
+bool replaceAgenda(const Card *list, unsigned count);
+// Runs while holding the feed guard on the device.
+inline unsigned pruneAgenda(Card *list,unsigned count,time_t now) {
+  if (!list || !validTime(now)) return count;
+  unsigned keep=0;
+  for (unsigned i=0;i<count;++i) {
+    if (list[i].ends && list[i].ends<=now) continue;
+    if (i!=keep) list[keep]=list[i];
+    ++keep;
+  }
+  for(unsigned i=keep;i<count;i++) list[i]={};
+  return keep;
+}
 struct PortalInfo {
   char ssid[24] = {}, pass[17] = {}, pin[7] = {}, digest[17] = {};
   enum Phase { Closed, Opening, Ready, Writing, Review, Failed, Restart } phase = Closed;
   int progress = 0;
+  bool saved = false;
 };
 extern std::atomic<Radio> radio;
 extern std::atomic<Sync> sync;
@@ -33,6 +63,7 @@ extern std::atomic<bool> locked, needsSync, otaPending, storageError;
 extern std::atomic<uint32_t> frames;
 Options options();
 void change(const Options &value);
+bool setDaily(unsigned minutes,bool enabled);
 void publishTraits(const Traits &value);
 Traits traits();
 Wifi network();
@@ -51,6 +82,7 @@ bool setClock(time_t when);
 bool setLocalClock(const LocalClock &clock);
 bool ensureClock(unsigned timeoutMs);
 bool applyConfig(cJSON *json);
+bool readConfig(const char *body,size_t length);
 Forecast weather();
 void publishWeather(const Forecast &data);
 void pushCard(const Card &card, bool agenda);

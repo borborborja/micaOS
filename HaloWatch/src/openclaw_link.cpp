@@ -1,5 +1,6 @@
 #include "openclaw_link.h"
 #include "approval.h"
+#include "facts.h"
 #include "answer.h"
 
 #include <Arduino.h>
@@ -233,9 +234,11 @@ static State runSession(Call &call, WiFiClientSecure &peer, bool &speakerClaimed
   bool speaking = false;
   size_t captured = 0;
   Reader reader;
-  bool wasSending = false, ready = false;
+  bool wasSending = false, ready = false, mayReport=false;
+  uint32_t questionAt=0;
   while (!stopped.load() && !Mica::locked) {
     if (interruptNow.exchange(false)) {
+      mayReport=false;
       if (!sendPacket(peer,call,'I')) return GatewayError;
       setTask(0);
       wasSending = false;
@@ -281,18 +284,30 @@ static State runSession(Call &call, WiFiClientSecure &peer, bool &speakerClaimed
           if (!ready || !Mica::approval.receive(false,call.input,reader.length,millis())) return GatewayError;
           break;
         case 'W':
+          if(ready && mayReport && millis()-questionAt<7000 && reader.length==10 && call.input[0]=='?') {
+            Mica::Fact query;
+            char response[161];
+            mayReport=false;
+            if(query.parse(call.input+1,9) && query.format(response,time(nullptr)) &&
+               !sendPacket(peer,call,'K',response+1,strlen(response+1)))return GatewayError;
+          }
           setTask(reader.length==1?call.input[0]:0);
           thinking = !speaking;
           break;
-        case 'D': setTask(0); speaking = thinking = false; break;
+        case 'D': mayReport=false;setTask(0); speaking = thinking = false; break;
         case 'X':
+          mayReport=false;
           setTask(0);
           resetPlayback(call.speaker);
           lastSpeakerAt.store(millis());
           speaking = thinking = false;
           break;
         case 'U': case 'A':
-          if (reader.type=='U') Mica::answer.clear();
+          if (reader.type=='U') {
+            Mica::answer.clear();
+            mayReport=reader.length>0;
+            questionAt=millis();
+          } else mayReport=false;
           setExcerpt(reader.type == 'A', call.input, reader.length);
           break;
         case 'E': return remoteError(reader.length ? call.input[0] : 0);

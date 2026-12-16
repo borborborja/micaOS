@@ -4,6 +4,7 @@ build/
 /.halowatch-openclaw/
 .micaos/
 mica-private*.json
+mica-pocket*.json
 *.p12
 *.jks
 *.pem
