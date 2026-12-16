@@ -55,8 +55,9 @@ El rellotge crea un **punt d’accés Wi-Fi propi**. Pots configurar-lo a casa, 
 ![Dues pantalles de prova amb el primer QR de connexió i el segon d’accés al panell](previews/qr-pair.png)
 
 4. A **Ajustos**, canvia el nom, el color, l’esfera, la brillantor o el volum. Si vols connectar la Mica al router, activa el canvi de xarxa, prem **Cerca xarxes** i tria la de 2,4 GHz o escriu-ne el nom. Introdueix la contrasenya i desa els ajustos. Si ja n’hi ha una de desada, pots mantenir-la sense haver de tornar a escriure’n la clau. En aquest formulari també pots importar `mica-private.json` del [pont de veu](openclaw.md).
-5. A **Notes**, escolta una gravació, salta a una marca, descarrega’n una còpia o suprimeix-la. A **Sistema**, envia un paquet signat per actualitzar el firmware. L’aprovació de la instal·lació es fa a la pantalla de la Mica.
-6. Prem **Tanca la xarxa**. També es tanca en sortir de la pantalla del rellotge, quan es bloqueja o després de cinc minuts sense activitat. Si has desat la Wi-Fi, deixa que la Mica comprovi si s’hi pot connectar. Si falla, comprova el nom, la contrasenya i la banda del router. Torna a activar Bluetooth si vols rebre els avisos del telèfon.
+5. Obre **Taller** per crear una mascota, instal·lar una miniaplicació o canviar les dreceres del menú. [Guia del taller](taller.md). Revisa i confirma al rellotge les instal·lacions, actualitzacions i eliminacions.
+6. A **Notes**, escolta una gravació, salta a una marca, descarrega’n una còpia o suprimeix-la. A **Sistema**, envia un paquet signat per actualitzar el firmware. L’aprovació de la instal·lació es fa a la pantalla de la Mica.
+7. Prem **Tanca la xarxa**. També es tanca en sortir de la pantalla del rellotge, quan es bloqueja o després de cinc minuts sense activitat. Si has desat la Wi-Fi, deixa que la Mica comprovi si s’hi pot connectar. Si falla, comprova el nom, la contrasenya i la banda del router. Torna a activar Bluetooth si vols rebre els avisos del telèfon.
 
 ![Simulació dels ajustos de la Mica amb el navegador del telèfon](previews/demo-portal.png)
 
@@ -83,6 +84,14 @@ El tauler **Mica Pont** que s’obre a l’ordinador configura la veu, el model,
 | PWR una vegada des de l’esfera | Bloqueja el tàctil. Mantén-lo premut per desbloquejar. Si hi ha PIN, introdueix-lo. |
 | PWR dues vegades des de l’esfera | Obre la gravadora. Una altra pulsació inicia la nota. |
 | Tocar, prémer BOOT o aixecar la placa en repòs | Desperta la pantalla. Amb el PIN activat cal desbloquejar-la. |
+
+### Personalitza les apps i l’esfera
+
+Al [taller](taller.md), prem **Mascotes → Col·lecció → Troc → Tria** per començar amb un exemple. Prem **Envia al rellotge**, compara el codi i toca **Adopta** a la pantalla de la Mica. En triar l’estil arrodonit veuràs el personatge original. Torna a **Píxel** a l’esfera **Mica** per veure la mascota adoptada.
+
+![En Troc al rellotge i al taller](previews/troc-result.png)
+
+A **Apps** pots instal·lar fins a vuit miniaplicacions. Per esborrar-ne una, surt-ne al rellotge, prem **Desinstal·la** al taller i confirma-ho al canell. En retirar-la també perds les dades de l’app. El restabliment de dades per USB esborra les personalitzacions del taller que hi ha al rellotge.
 
 ## 5. Notes de veu
 

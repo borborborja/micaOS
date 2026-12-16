@@ -21,6 +21,16 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 3. Amb la connexió establerta comprova l’hora. Canvia el color o el nom a Pocket i espera el retorn de la Mica. Si falla l’enllaç, desconnecta els altres telèfons que el puguin estar utilitzant. Si has restaurat o reiniciat les dades del rellotge, oblida l’antic enllaç als ajustos del sistema i torna’l a crear.
 4. Activa només les funcions que faràs servir. Mantén Pocket oberta durant les primeres proves. El sistema operatiu pot suspendre-la en segon pla. L’enllaç Bluetooth real encara s’ha de validar a la placa.
 
+## Apps i mascotes
+
+Obre **Mica → Apps i mascotes** a la portada. El [taller](taller.md) té tres apartats.
+
+- **Mascotes** permet crear-ne una amb una descripció, editar-la, dibuixar a mà, importar un full d’animacions i exportar els píxels. Pots desar fins a vuit dissenys a Pocket. **Mostra-la a la portada de Pocket** funciona sense rellotge. Per adoptar-la també a l’esfera, connecta el Bluetooth, prem **Envia al rellotge** i confirma-ho al canell.
+- **Apps** instal·la i retira miniaplicacions connectant amb la Mica. **Memòria i espai** mostra el que queda lliure. Tens els fitxers del catàleg a la carpeta `apps` del paquet.
+- **Menú** permet amagar o recuperar dreceres del sistema. Les funcions integrades continuen al firmware.
+
+Amb **Crea-la en local** n’hi ha prou per començar. **Amb IA** només apareix si tens configurat un motor. Et demanarà permís per enviar-li la descripció. El resultat utilitza els mateixos píxels a Pocket i al canell.
+
 ## Agenda del telèfon i avisos al canell
 
 1. A **Agenda de les pròximes 24 h**, prem **Tria calendaris**. Autoritza l’accés i marca només els calendaris que vols veure. S’envien **fins a deu cites** amb l’hora d’inici, el final i el títol. Pots afegir-hi el lloc. Els assistents i les notes de l’esdeveniment queden fora de l’enviament.
@@ -33,6 +43,16 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 **Prova sense placa.** Obre `Prova-micaOS.html` i prem **Mica Pocket**. Escriu les sis xifres de l’esfera. Selecciona **Feina**, **Sincronització automàtica** i **Avisa’m 10 min abans**. Mou la reunió i comprova que canvia l’hora. Prem **Avança a l’avís** i toca’l al rellotge. Els calendaris i les notificacions d’aquesta prova són ficticis.
 
 ![Avís abans de començar la reunió i vista dels detalls](previews/demo-cue.png)
+
+### Prepara una cita amb la veu
+
+Prova «Afegeix un acte per demà a dos quarts de nou, Reunió amb la Júlia». La proposta ha de dir **08:30** i la data de demà. Una hora ambigua, passada o inexistent queda pendent de revisió manual. Comprova la zona horària del mòbil.
+
+Acceptar la proposta al canell crea un esborrany a Pocket. Revisa’l al mòbil abans de desar-lo al calendari.
+
+- A Android, obre **Mica**, tria l’esborrany i prem **Revisa la cita al calendari**. Confirma la creació a l’editor del sistema. També pots exportar un fitxer ICS i importar-lo al calendari que vulguis. Tria una de les dues vies per evitar duplicats. Elimina l’esborrany quan acabis.
+- A iPhone o macOS, obre **Dia → Cita pendent**, revisa títol, dia i hora i prem **Desa la cita al calendari**. Si tens més d’una proposta, obre **Altres esborranys**.
+- El fitxer ICS i la proposta d’Apple són de trenta minuts amb un avís deu minuts abans. Si també actives un avís del rellotge i les notificacions del calendari, pots rebre avisos duplicats. L’avís de la Mica es pot desactivar amb **Cap avís**.
 
 ### Notificacions i connexió en segon pla
 

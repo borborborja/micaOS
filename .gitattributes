@@ -1,0 +1,5 @@
+# Checksums cover the original bytes sent to the device.
+*.micaapp text eol=lf
+*.micapet binary
+*.command text eol=lf
+*.sh text eol=lf

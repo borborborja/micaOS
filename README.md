@@ -28,6 +28,16 @@ Pots fer servir la Mica de dues maneres. **Mica Pocket** manté l’enllaç Blue
 
 El dispositiu fa servir una connexió cada vegada. En sortir del panell pots reactivar el Bluetooth. Amb la Wi-Fi de casa pots parlar amb l’assistent per mitjà del pont de l’ordinador sense necessitar el mòbil. Al simulador, els botons **Mica Pocket** i **Panell web** permeten provar els dos recorreguts amb dades de mostra.
 
+## Apps i mascotes
+
+Obre **Mica Pocket → Apps i mascotes** o **Panell web → Taller**. Descriu una mascota, canvia’n les peces, pinta-hi a sobre i mira com es mou. El taller funciona en local. Pocket també pot demanar una proposta al model que hagis configurat. Pots deixar-la a la portada de Pocket, adoptar-la al rellotge o fer totes dues coses.
+
+![En Troc a la Mica i al taller](docs/previews/troc-result.png)
+
+Al simulador, prem **Crea una mascota** i obre **Col·lecció** per provar en Troc i la Xispa. Amb **Gestor d’apps** pots instal·lar i retirar fins a vuit miniaplicacions sense tornar a gravar el firmware. Amagar dreceres del sistema només modifica el menú.
+
+**[Guia del taller, formats i creació de miniaplicacions](docs/taller.md)** · [Catàleg](apps/) · [Mascotes d’exemple](mascotes/)
+
 ## Tria l’assistent
 
 | Vull… | Què he d’obrir |
@@ -61,6 +71,6 @@ El pont també admet OpenAI, Anthropic, OpenRouter i servidors compatibles. Els 
 - [Validació de placa i criteris de sortida](docs/release-checks.md)
 - [Crèdits i dependències](docs/credits.md)
 
-El codi propi es distribueix amb [llicència MIT](LICENSE). Els components de tercers conserven les seves llicències. Projecte independent de Nuv1, Waveshare, Espressif, Google i OpenClaw.
+El codi propi es distribueix amb [llicència MIT](LICENSE). Els components de tercers conserven les seves llicències. Projecte independent de Nuv1, Waveshare, Espressif, Google, OpenAI i OpenClaw.
 
 **Si mantens la distribució**, protegeix `private-mica/` amb una còpia xifrada fora del repositori. Hi ha les identitats locals de signatura d’Android i de les actualitzacions. No les incloguis en cap paquet públic.

@@ -1,0 +1,114 @@
+# Apps i mascotes
+
+Pots canviar la mascota, afegir miniaplicacions i decidir què apareix al menú del rellotge sense reinstal·lar micaOS. Si vols començar ara, tria **Col·lecció → Troc → Tria** i mira com es mou el drac blau.
+
+![En Troc després de passar del taller a l’esfera de la Mica](previews/troc-result.png)
+
+## On és el taller
+
+| Si tens… | Obre… | Què es conserva |
+|---|---|---|
+| Mica Pocket | **Mica → Apps i mascotes**. Pots crear-ne una abans de connectar el Bluetooth. | Fins a vuit mascotes en aquesta instal·lació de Pocket i una selecció per a la portada. |
+| Un navegador i el rellotge | **Apps → Panell web** al rellotge. Escaneja els dos QR, entra amb el PIN i prem **Taller**. [Passos de connexió](guia.md). | Els canvis acceptats al rellotge. La col·lecció del navegador és temporal. Exporta els dissenys abans de tancar. |
+| El paquet de prova | Obre `Prova-micaOS.html` i prem **Crea una mascota** o **Gestor d’apps**. | Dades de mostra en memòria fins que tornis a carregar la pàgina. Pots exportar les teves creacions. |
+
+Fes servir una sola connexió alhora. Per enviar un canvi, deixa la Mica desbloquejada, atura la gravadora i acaba qualsevol conversa. Si ets al panell Wi-Fi, recorda que la xarxa es tanca després de cinc minuts sense peticions. Desa una còpia del disseny si vols continuar editant-lo després.
+
+## Crea la teva mascota
+
+1. A **Mascotes → Descriu-la**, escriu «Un gat taronja amb ulleres i un mocador blau que es digui Xispa». Prem **Crea-la en local**. També pots partir de la guineu, prémer les fletxes, triar **Sorprèn-me** o obrir un exemple de **Col·lecció**.
+2. A **Edita**, prova els colors, el pelatge, els ulls, el barret, el vestit i els detalls. Posa-li un nom curt, de fins a 24 bytes en UTF-8. El caràcter en canvia el ritme. Canvia de gest a la llista i mou el dit pel dibuix.
+3. Prem **Desa a la col·lecció** abans de pintar-hi al damunt. Pots obrir **Dibuixa** i fer una taca, afegir una cella o canviar tota la silueta. Escull si el traç afecta el fotograma, el gest o tots els gestos. **Segueix la cara** mou la marca amb el personatge. Desactiva-ho per fixar-la a la graella.
+4. Si et cal precisió, amplia la graella amb **2×** i activa **Mou** per desplaçar-la. Pots triar un color del dibuix amb **Pipeta**, pintar simètricament amb **Mirall** i desfer o refer els traços. Amb teclat, mou-te amb les fletxes i pinta amb la barra d’espai.
+5. Prem **Aplica** per revisar els moviments. Quan pintes, el resultat passa a ser un full de píxels. Pots repintar-lo i canviar-ne la paleta. Per recuperar les peces separades, tria de nou l’original de la col·lecció. **Exporta .micapet** et permet conservar els fotogrames fora de l’app.
+6. A Pocket, prem **A Pocket** o **Mostra-la a la portada de Pocket**. Tanca el taller i toca la mascota per fer-la saltar. Arrossega-hi el dit per dirigir-li la mirada. També acompanya el xat. Per tornar a la portada original, obre el taller i prem **Retira-la de la portada**. Continuarà desada a la col·lecció.
+
+![Els catorze cossos de partida del taller](previews/pets.png)
+
+![Edició manual sobre la graella de píxels](previews/paint-heart.png)
+
+### Amb la IA de Pocket
+
+Si has configurat un [assistent a Pocket](pocket.md), també apareix **Amb IA**. Llegeix l’avís i decideix si vols compartir la descripció amb el motor seleccionat. Per exemple, demana «Un drac de color blau amb una corona groga que es digui Troc». El motor proposa una combinació de peces, colors, nom i caràcter. Pocket valida la resposta i genera els moviments en local. Si falten atributs, pot completar-los amb la proposta local.
+
+El generador ofereix catorze cossos i variacions de les peces. Per fer una forma completament diferent, dibuixa-la o importa el teu full. **Crea-la en local** interpreta paraules conegudes sense cap model ni enviament. Aquesta és també l’opció del panell Wi-Fi i del simulador. El taller no necessita accés al compte ni a la col·lecció de ChatGPT.
+
+| Proposta del model | Android | Interfície d’Apple |
+|---|---|---|
+| ![En Troc creat amb Qwen3 i Mica Pont](previews/phone-workshop-ai-result.png) | ![En Troc a la portada de Pocket en un Android emulat](previews/phone-home-troc.png) | ![La portada de Pocket generada amb SwiftUI al Mac](previews/apple-portrait.png) |
+
+### Porta-la al canell
+
+1. Connecta [Mica Pocket per Bluetooth](pocket.md) o obre el **Taller** del panell Wi-Fi. Selecciona la mascota i prem **Envia al rellotge**. Mantén l’app o el navegador en primer pla.
+2. Espera que aparegui la previsualització a la pantalla rodona. Compara el nom i les vuit xifres hexadecimals. Si coincideixen, toca **Adopta** abans de 45 segons. Si prefereixes la mascota que ja tenies, toca **Cancel·la**.
+3. Quan el taller confirmi la lectura del canvi, torna a l’esfera **Mica**. L’adopció posa el nom de la mascota al rellotge i activa l’estil píxel. Ara pots desconnectar. El rellotge escull el gest quan l’acarones, quan escolta i quan et respon.
+4. Per tornar al personatge inicial, prem **Restaura** al costat de la mascota del rellotge i confirma-ho al canell. El nom torna a ser Mica si encara era el de la mascota retirada.
+
+![Aprovació al canell amb el nom i el codi corresponent](previews/troc-approve.png)
+
+Al rellotge hi ha una sola mascota personalitzada. Enviar-ne una altra substitueix l’anterior. **Desa o exporta l’anterior abans de canviar-la**. El taller llegeix el nom, el format i el codi del rellotge, sense copiar-ne els fotogrames de tornada. Esborrar una mascota de Pocket és independent de retirar-la del rellotge. Les figures en 3D i l’Apple Watch tenen el seu propi personatge i no importen els fulls del taller.
+
+### Importa un dibuix propi
+
+A **Importa → Tria un fitxer**, obre [la Xispa](../mascotes/Xispa.micapet), [en Troc](../mascotes/Troc.micapet) o un `.micapet` exportat. Les versions amb peces editables dels dos exemples també són dins de **Col·lecció**. Un fitxer `.micapet` conté els píxels de l’animació.
+
+Si disposes del full d’animacions d’una mascota pròpia de Pets, pots importar-lo com a PNG o WebP estàtic de fins a 20 MiB. El full ha de tenir fons transparent, vuit columnes i cel·les de 192 × 208 píxels.
+
+| Dimensions | Contingut |
+|---|---|
+| 1.536 × 1.872 | Nou files de 6, 8, 8, 4, 5, 8, 6, 6 i 6 fotogrames. En total, 57. |
+| 1.536 × 2.288 | Les nou files anteriors i dues files completes amb setze direccions de mirada. En total, 73. |
+
+Les cel·les sense ús, a la dreta de cada fila, han de ser completament transparents. Una captura de pantalla o un retrat solt no conté els moviments. La conversió local ajusta cada fotograma a 36 × 39 píxels, amb quinze colors i transparència. Es poden perdre detalls fins. Conserva l’original i revisa la previsualització.
+
+![Diferents posicions de la guineu del taller](previews/foxx.png)
+
+## Instal·la i retira miniaplicacions
+
+1. A **Apps**, tria **Gots d’aigua → Instal·la**. Revisa el nom i la versió. Toca **Instal·la** al canell. Al simulador, prem el botó de la pantalla rodona.
+2. Fes lliscar el dit cap amunt des de l’esfera i obre la nova app. Toca **Un got** cinc vegades. En tornar-hi, hi trobaràs el comptador. La Mica desa els canvis en sortir o cinc segons després de l’última modificació. Un tall sobtat pot perdre els últims tocs.
+3. Per fer lloc, a **Apps** prem **Desinstal·la** al costat del nom i confirma **Esborra** al rellotge. S’eliminen el paquet i el seu estat. Si carregues una versió més nova del mateix identificador, **Actualitza** també en reinicia les dades.
+4. A **Menú** pots amagar les dreceres integrades i prémer **Desa el menú**. Bluetooth, Panell web i Ajustos sempre queden accessibles. Recupera-les totes amb **Mostra totes les dreceres**. Aquesta preferència només canvia el menú.
+
+![Confirmació, menú, ús i eliminació de Gots d’aigua](previews/apps-demo.png)
+
+| Fitxer del catàleg | Què fa |
+|---|---|
+| [Gots d’aigua](../apps/aigua.micaapp) | Comptador manual de gots de 250 ml. El dia es reinicia amb un botó. |
+| [Daus](../apps/daus.micaapp) | Dues tirades i la suma. |
+| [Respira](../apps/respira.micaapp) | Una ronda de quatre i sis segons. |
+| [Marcador](../apps/punts.micaapp) | Punts de dos equips i correccions. |
+| [Paraules](../apps/llengua.micaapp) | Tres targetes d’italià i recompte d’encerts. |
+| [Comptador](../apps/compta.micaapp) | Comptador de 0 a 9.999. |
+| [Sèries](../apps/series.micaapp) | Intervals de vint i deu segons amb recompte de rondes. |
+| [Repartim](../apps/repartim.micaapp) | Divideix euros sencers i mostra la resta pendent de repartir. |
+
+### Quant ocupa
+
+**Apps → Memòria i espai** informa de l’espai de fitxers, la mida de les miniaplicacions i la de la mascota. En connectar la placa també es veu la RAM interna disponible, el mínim des de l’arrencada i la PSRAM lliure. Prem **Actualitza** per obtenir una altra lectura.
+
+Hi caben vuit miniaplicacions de fins a 2.048 bytes cadascuna. Els fitxers de les vuit del catàleg sumen 2.494 bytes. Una mascota ocupa 40.094 o 51.326 bytes. El sistema de fitxers utilitza blocs i metadades, de manera que la diferència d’espai lliure pot ser superior o inferior a la mida dels fitxers. Les notes de veu comparteixen aquest espai. Convé exportar les notes abans de fer lloc.
+
+El firmware conserva el motor de les miniaplicacions, les funcions del sistema i el catàleg que serveix el panell web. Quan en retires una, alliberes el fitxer instal·lat, l’estat i la memòria de treball corresponent. Les dues ranures de firmware, la partició de música i l’espai per a notes tenen límits independents. Consulta les [mesures d’emulació](release-checks.md).
+
+## Crea una miniaplicació de text
+
+Desa aquest exemple en UTF-8 sense BOM com a `voltes.micaapp`. A **Apps → Importa .micaapp**, selecciona’l i comprova el títol. Pots provar-lo al simulador abans d’instal·lar-lo.
+
+```text
+MICA1|voltes|1|0|Voltes|Compta fins a deu
+S|003c429981423c00|{a} / 10|Voltes fetes|a|10
+B|Una volta|a+1 a<10
+B|Desfés|a-1
+B|Reinicia|a=0
+```
+
+- **Capçalera.** `MICA1|id|versió|color|títol|subtítol`. L’identificador comença amb una lletra minúscula anglesa i pot incloure xifres i guions baixos, fins a dotze caràcters. Versió d’1 a 65.535, color de 0 a 4 i títol i subtítol de fins a 22 i 30 bytes.
+- **Pantalles.** D’una a vuit línies `S|icona|valor|detall|registre|màxim`. Una icona de 8 × 8 s’escriu en hexadecimal, dos dígits per fila amb el bit alt a l’esquerra. El valor admet 24 bytes i el detall 32. Per a l’indicador, tria un registre `a`, `b` o `c` i un màxim d’1 a 9.999. Escriu `-|0` per ometre’l.
+- **Temps.** Afegeix `|segons|pantalla` al final d’una pantalla per passar a una altra al cap d’1 a 3.600 segons. Els temporitzadors de les miniaplicacions funcionen mentre són obertes. En tornar d’una pantalla temporitzada, l’app comença a la primera. Per a una alerta de fons utilitza els avisos del sistema.
+- **Botons.** Després de cada pantalla, posa d’un a tres botons `B|etiqueta|accions`. L’etiqueta admet 18 bytes. Cada botó accepta fins a dotze operacions separades per un espai. El salt `:2` passa a la segona pantalla i ha de ser l’última operació.
+- **Valors.** Els registres `a`, `b` i `c` es mantenen entre 0 i 9.999. Utilitza `{a}`, `{b}` i `{c}` dins del valor o del detall. `{s}` indica els segons que falten. `a=3` assigna, `a+b` suma, `a-1` resta, `a*2` multiplica, `a/2` divideix amb enters i `a%2` calcula el residu. `a<8` posa un límit superior, `a>1` un d’inferior i `a?6` tria un nombre d’1 a 6. No s’admet un divisor literal zero. Si el divisor és un registre que val zero, el resultat és zero.
+
+El format MICA1 només permet aquestes pantalles i operacions. No pot carregar codi natiu ni accedir a les notes, els contactes, la xarxa o el micròfon. La comprovació de vuit dígits és un CRC per detectar canvis de dades. Els fitxers `.micaapp` i `.micapet` no estan signats individualment. Per verificar l’autoria del paquet de distribució, segueix la [guia de verificació](guia.md).
+
+[Primers passos](guia.md) · [Mica Pocket](pocket.md) · [Privacitat](privacitat.md) · [Compilació](desenvolupament.md)

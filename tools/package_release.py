@@ -18,10 +18,12 @@ import subprocess
 import tempfile
 from urllib.parse import unquote, urlsplit
 import zipfile
+import zlib
 
 from markdown_it import MarkdownIt
 
 import flash
+from atelier import APP_IDS, EXAMPLE_FILES, native_document, portal, workshop
 from package_installer import firmware_version
 from openclaw.dictation import MODELS
 import sign_ota
@@ -37,6 +39,7 @@ DOCS = {
     "guia": "Primer ús",
     "openclaw": "Veu i OpenClaw",
     "pocket": "Mica Pocket",
+    "taller": "Apps i mascotes",
     "funcions": "Funcions",
     "privacitat": "Privacitat",
     "release-checks": "Validació",
@@ -151,6 +154,29 @@ class Links(HTMLParser):
                 member(self.base, name)
 
 
+def check_workshop(folder, apk, mac):
+    """Refuse to mix a new catalogue with any prebuilt copy of an earlier workshop."""
+    expected = (native_document() + "\n").encode("utf-8")
+    for package, key in ((apk, "assets/Taller.html"), (mac, "Mica Pocket.app/Contents/Resources/Taller.html")):
+        with zipfile.ZipFile(folder / "Pocket" / package) as archive:
+            if archive.namelist().count(key) != 1 or archive.read(key) != expected:
+                raise ValueError(f"Stale Pocket workshop in {package}")
+    if workshop() not in (folder / "Prova-micaOS.html").read_text(encoding="utf-8"):
+        raise ValueError("Rebuild the simulator with the current workshop.")
+    image = (folder / "USB/images/firmware.bin").read_bytes()
+    target = portal().encode("utf-8")
+    # Compare text, independent of the deflate version and gzip OS byte.
+    for match in re.finditer(rb"\x1f\x8b\x08", image):
+        stream = zlib.decompressobj(31)
+        try:
+            raw = stream.decompress(image[match.start():], len(target) + 1)
+        except zlib.error:
+            continue
+        if stream.eof and raw == target:
+            return
+    raise ValueError("Rebuild the firmware and installer with the current portal.")
+
+
 def check_images():
     flash.segments(SITE, True)
     manifest = json.loads((SITE / "manifest.json").read_text())
@@ -236,6 +262,13 @@ def stage(folder, manifest, commit, whisper, source):
     copy_file(BUILD / "android" / apk, folder / "Pocket" / apk)
     mac = "Mica-Pocket-macOS.zip"
     copy_file(BUILD / "apple" / mac, folder / "Pocket" / mac)
+    for app_id in APP_IDS:
+        path = Path("apps") / f"{app_id}.micaapp"
+        copy_file(ROOT / path, folder / path)
+    for name in EXAMPLE_FILES:
+        path = Path("mascotes") / name
+        copy_file(ROOT / path, folder / path)
+    check_workshop(folder, apk, mac)
     copy_file(ROOT / "LICENSE", folder / "LICENSE")
     copy_file(SITE / "THIRD-PARTY.txt", folder / "USB/THIRD-PARTY.txt")
     copy_file(TEMPLATES / "Obre-micaOS.command", folder / "Obre-micaOS.command")

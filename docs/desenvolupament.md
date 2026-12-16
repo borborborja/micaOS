@@ -9,6 +9,8 @@ Pots instal·lar el rellotge sense compilar res amb el paquet descrit a la [guia
 | `HaloWatch/` | Sketch principal i pantalles del rellotge. `src/` conté l’estat, còdecs, connexions, OTA, notes i accions. `assets/` conté les definicions de recursos i música. |
 | `libraries/Halo/` | Motor gràfic i d’entrada, bus de pantalla, controladors de placa, àudio, animació i navegació. |
 | `portal/` | Panell del mateix ESP32. `tools/embed.py` el comprimeix i genera les capçaleres del firmware. |
+| `atelier/` | Taller compartit de Pocket, portal i simulador. `tools/atelier.py` hi integra el catàleg i els exemples. |
+| `apps/` i `mascotes/` | Paquets MICA1, animacions MPX1 i receptes dels dos exemples. [Formats i exemple](taller.md). |
 | `installer/` | Instal·lador Web Serial, proves de navegador, carregador i arxius de la versió web. |
 | `simulator/` | Adaptació de la placa de prova a WebAssembly. Utilitza la interfície i els gestos reals. |
 | `tools/openclaw/` | Pont TLS, configurador local, connexió amb la passarel·la, motors de conversa i ordres. |
@@ -105,6 +107,16 @@ MICA_QEMU_EXISTING_BUILD=1 tools/check_qemu.sh
 
 Per a QEMU consulta [l’entorn d’emulació](../tests/qemu/README.md). La prova del panell en navegador amb model de veu s’activa amb `MICA_PANEL_TEST_MODEL` apuntant al fitxer de pesos multilingüe verificat. Pots afegir `MICA_PANEL_BINARY` per provar la distribució empaquetada i `MICA_PANEL_TEST_NOTE` amb un Ogg de prova de micaOS per validar el dictat de notes. Per defecte la llista de models d’Ollama es prova amb un servidor local temporal. `MICA_TEST_OLLAMA` permet utilitzar un servidor real amb `qwen3:4b-instruct` instal·lat.
 
+## Com funciona el taller
+
+El document de Pocket es pot generar amb `python3 tools/atelier.py build/Taller.html`. El WebView d’Android i el WKWebView d’Apple carreguen el document inclòs a l’aplicació. `tools/embed.py` munta i comprimeix el panell amb la mateixa lògica. El simulador compila la interfície i el gestor reals de la placa a WebAssembly. Després d’un canvi al catàleg, torna a crear el firmware, el simulador i les aplicacions. Les miniaplicacions noves es poden compartir com a fitxers individuals sense reconstruir el catàleg.
+
+- `HaloWatch/src/mini.h` interpreta les dades de les miniaplicacions. No hi ha carregador de binaris, bucles de programa ni accés a altres serveis des de MICA1. El format i les operacions es descriuen a la [guia del taller](taller.md).
+- `HaloWatch/src/pet.h` llegeix MPX1. Una capçalera de 80 bytes conté la signatura, el nombre de fotogrames, el caràcter, la longitud del nom, un zero reservat, 24 bytes de nom i 16 triples RGB. Cada fotograma té 702 bytes. El píxel parell ocupa el nibble alt i l’índex zero és transparent. El motor dibuixa els índexs per bandes.
+- `HaloWatch/src/studio.cpp` rep i valida el canvi. `studio_store.h` utilitza un temporal, comprovació de lectura i canvi de nom a LittleFS. Els permisos, l’estat de bloqueig i el consentiment al canell es comproven per separat. El CRC32 de cada contingut detecta errors de transmissió. Les actualitzacions de firmware tenen el seu propi format signat.
+- `atelier/wire.js` gestiona una transacció a la vegada. Bluetooth envia fins a 158 bytes de dades per fragment amb índex i espera la confirmació de cada escriptura. El panell utilitza `/studio` amb el mateix identificador de transacció. Les dues vies tornen a llegir el catàleg per comprovar el resultat.
+- `tests/mini.cpp`, `tests/studio.cpp`, `tests/phone.cpp` i `installer/test/workshop.test.mjs` cobreixen les dades, la persistència, el transport i la interfície. Els clients tenen proves pròpies a `tests/android/StudioCheck.java` i `tests/apple/StudioCheck.swift`. Per provar només el navegador després de generar el simulador, executa `node --test installer/test/workshop.test.mjs`.
+
 ## Clients i veu
 
 **Android.** Calen JDK 17, Android SDK 35, build-tools 35.0.0 i `ANDROID_HOME`. `tools/android.sh` crea i verifica `build/android/Mica-candidate.apk`. Per a una clau pròpia estableix `MICA_KEYSTORE`, `MICA_ALIAS`, `MICA_STORE_PASS` i `MICA_KEY_PASS` en un entorn privat. `tools/check_android.sh` rep un identificador d’emulador de prova i hi instal·la la candidata i el paquet d’instrumentació. Utilitza un emulador sense dades personals. Amb `MICA_TEST_CALENDAR=1 MICA_TEST_WRIST=1` també es proven dos calendaris sintètics amb canvis i cancel·lacions i el servei de Bluetooth en segon pla. L’enllaç al canell és simulat.
@@ -151,4 +163,4 @@ Executa les compilacions anteriors, deixa l’arbre de Git net i posa el model m
 build/flash/env/bin/python tools/package_release.py
 ```
 
-Amb `--without-model` pots preparar un paquet lleuger i deixar que cada usuari triï la descàrrega. Abans de distribuir, revisa el contingut del ZIP, comprova les sumes i completa [les proves de sortida](release-checks.md). El codi font del projecte i els fitxers per instal·lar es lliuren per separat.
+Amb `--without-model` pots preparar un paquet lleuger i deixar que cada usuari triï la descàrrega. Abans de distribuir, revisa el contingut del ZIP, comprova les sumes i completa [les proves de sortida](release-checks.md). L’eina compara el taller inclòs a l’APK i a l’app del Mac amb la versió del codi font, comprova el simulador i descomprimeix el document real del panell dins la imatge del firmware. El ZIP de codi font es lliura per separat i també dins la carpeta d’instal·lació.

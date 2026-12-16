@@ -12,8 +12,12 @@
 | Actualització des del panell | S’ha rebutjat una signatura alterada i s’ha transferit i comparat cada byte de l’aplicació signada. Cancel·lar manté la ranura anterior. Confirmar arrenca la imatge de distribució. Un tall abans de validar-la ha recuperat l’aplicació de prova mantenint dues notes, el nom i la brillantor. |
 | Canvi de ranura | Amb el carregador real en QEMU, l’aplicació de prova queda confirmada després de l’arrencada. Si falla el tàctil simulat torna a la ranura anterior. Amb la imatge de distribució, un tall abans de la confirmació fa tornar el carregador a la versió anterior. |
 | C++ al Mac | Mateixos motors d’interfície, gestos, alarmes, signatura, àudio, paquets Bluetooth, notificacions ANCS i client TLS. S’han simulat els sensors i l’intercanvi de paquets. S’han rebutjat alteracions als 132 bytes de capçalera OTA i a la imatge. |
-| Chrome i Python | Instal·lació, configuració, còpia de 32 MiB, restauració i esborrament selectiu amb dispositius sèrie de prova. S’ha comprovat que es rebutgen imatges incompatibles i es detecten errors de verificació. L’HTML local, el simulador i el portal s’han exercitat al navegador. |
-| Agent amb veu local | Passarel·la OpenClaw 2026.12.12 aïllada, identitat vinculada, Whisper Large v3 Turbo Q5, Ollama amb Qwen3 4B Instruct i veu Montse. El client C++ ha enviat àudio sintètic per TLS i rebut text i veu. La retranscripció confirma «dos més dos és quatre». El temps de resposta d’aquesta prova en fred ha estat d’uns 30 segons. |
+| Chrome i Python | 62 proves de navegador i quatre proves de l’eina de flaix amb esptool. Instal·lació, configuració, còpia de 32 MiB, restauració i esborrament selectiu amb dispositius sèrie de prova. S’ha comprovat que es rebutgen imatges incompatibles i es detecten errors de verificació. L’HTML local, el simulador i el portal s’han exercitat al navegador. |
+| Miniaplicacions | Catàleg de vuit paquets, 20.000 mutacions dels fitxers amb comprovacions de límits, persistència de comptadors, retirada, errors de desament i recuperació del muntatge. La prova Xtensa carrega les vuit apps, actualitza Gots d’aigua, amaga una drecera i comprova les dades després del retorn de versió. |
+| Mascotes | Les versions editables de la Xispa i en Troc coincideixen byte a byte amb les exportacions d’Android. La prova Xtensa adopta totes dues pel servidor del firmware i torna a llegir la Xispa després del tall. S’han provat fulls sintètics transparents de 57 i 73 fotogrames i entrades invàlides. |
+| Taller de Pocket | WebView d’Android i WKWebView al Mac. Creació, col·lecció, portada, retirada, reobertura i 325 fragments de dades idèntics a l’original amb interlocutor BLE simulat. A Android també s’ha creat en Troc amb el pont i Qwen3 local. |
+| Esborranys | 35 casos compartits en quatre llengües amb expressions horàries, dia de la setmana, dates ambigües i canvi d’hora. Fitxer ICS, canvis manuals i confirmació al calendari amb dades de prova. |
+| Agent amb veu local | Passarel·la OpenClaw 2026.12.12 aïllada, identitat vinculada, Whisper Large v3 Turbo Q5, Ollama amb Qwen3 4B Instruct i veu Montse. El client C++ ha enviat àudio sintètic per TLS i rebut text i veu. La retranscripció de la resposta confirma «Bon dia, 2 més 2 és 4». Aquesta execució local amb el pont empaquetat ha durat 27,2 segons. La latència depèn del model, la xarxa i l’equip. |
 | Ordres de veu | Proves amb veus sintètiques de macOS en català, castellà, anglès i italià. Després d’ajustar les regles s’ha reconegut l’ordre esperada en 88 de 88 casos, incloses 16 alarmes amb comprovació de l’hora i 12 preguntes d’agenda. Són frases conegudes de regressió, sense soroll ni micròfon físic. No mesuren la precisió del dictat lliure. |
 | Notes i dades locals | Una gravació de mostra s’ha codificat en Opus, transcrit amb Whisper i consultat amb el client C++. També s’ha demanat el valor simulat de la bateria i s’ha comprovat la resposta de veu. |
 | Pocket i pont | S’han activat i revocat invitacions al client Swift al Mac i a Android emulat amb TLS real. El dictat s’ha provat amb el pont empaquetat, l’agent OpenClaw aïllat i Ollama. Rebuig d’invitacions vençudes, duplicades o revocades i de certificats incorrectes. |
@@ -23,6 +27,17 @@
 | iOS i watchOS | Projectes i codi font. Proves de la part comuna al Mac, ANCS simulat, model 3D de RealityKit, vistes del rellotge i intervals de son amb dades de prova. Sense Xcode complet, SDK d’iPhone o de watchOS. Falten la compilació, la signatura i les proves amb ARKit, HealthKit, WatchConnectivity i els dispositius reals. |
 
 Les [instruccions de desenvolupament](desenvolupament.md) permeten repetir les proves. Els resultats locals no acrediten una execució de GitHub Actions. No hi ha publicació en botigues, a GitHub Pages ni cap OTA enviada a rellotges.
+
+## Memòria de la RC3
+
+| Mesura | Resultat de laboratori |
+|---|---|
+| Imatge compilada | El recompte d’Arduino és de 2.403.691 bytes. El binari d’instal·lació inclou alineació i ocupa 2.403.936 dels 4.718.592 bytes de cada ranura. Hi queda un 49 % de marge. |
+| Variables globals i estàtiques | 88.812 dels 327.680 bytes del recompte d’Arduino. Són 32.624 bytes menys que els 121.436 de la RC2. S’han traslladat recursos gràfics a la PSRAM. L’espai restant també l’utilitzen el sistema, les piles i els buffers durant l’ús. |
+| Espai compartit amb notes a QEMU | Amb vuit apps, una mascota completa, estat desat i menú personalitzat, l’espai lliure va passar de 16.531.456 a 16.470.016 bytes. Després de retirar apps i mascota, va tornar a 16.531.456. Són 60 KiB de diferència en aquesta execució. El recompte per blocs varia amb les escriptures i els fitxers previs. |
+| RAM a QEMU | Abans i després de les instal·lacions, la PSRAM lliure va passar de 5.930.592 a 5.863.552 bytes. Amb el panell de prova obert i les apps instal·lades quedaven 86.052 bytes de RAM interna. El mínim acumulat en aquell moment era de 60.528 bytes. |
+
+Són mostres amb perifèrics de prova. Queden pendents els pics de consum amb les ràdios físiques, la captura i la pantalla reals. A **Taller → Apps → Memòria i espai** pots prendre lectures quan tinguis la placa. Repeteix-les en fred i després d’alternar consultes de veu, transferències, gravacions, suspensió i actualitzacions.
 
 ## Protocol de recepció de la placa
 
@@ -60,6 +75,7 @@ Registra per a cada combinació de placa, bateria i muntatge el resultat, incid�
 | IA | Dictat de veu real, idioma local, latència en calent i fred, permisos limitats d’agent, anul·lació, pèrdua de xarxa i resposta llarga. Sense accions locals fins a confirmar. Utilitza credencials de prova. |
 | Seguretat | PIN erroni, repòs durant notes i veu, revocació de parells, portal tancat, actualització aliena i de revisió anterior rebutjades, esborrament de dades i restauració verificada. |
 | Actualització | Instal·la un paquet de prova signat i comprova la ranura confirmada. En una placa de laboratori prova retorn per fallada i per tall abans de validar. [Referència OTA d’ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/ota.html). |
+| Taller | Instal·la totes les miniaplicacions des de Pocket i des del panell, obre-les i desa puntuacions. Cancel·la una substitució de mascota, talla l’enllaç, torna a provar-la i compara el CRC. Comprova l’esfera, la veu i la persistència després de reiniciar. Retira les apps i la mascota i torna a mesurar l’espai. |
 | Resistència | Cicles de repòs i activació i una jornada completa alternant tasques. Mesura consum, memòria lliure i mínims, errors, reinicis i pèrdua de dades. Estableix els objectius d’autonomia del producte amb la bateria definitiva. |
 
 Per distribuir en sèrie, tanca les incidències i les comprovacions de [privacitat i claus](privacitat.md), revisa [les llicències](credits.md), l’ús comercial de les API i els requisits del producte i del mercat. Conserva una còpia de recuperació, el manifest signat de la versió que publiquis i els informes de laboratori. La candidata actual no substitueix aquesta validació.

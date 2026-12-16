@@ -100,6 +100,16 @@ Les escriptures locals des del rellotge requereixen confirmar l’oferta que hi 
 
 ![Alarma puntual, alarma diària i confirmació al rellotge](previews/alarm-demo.png)
 
+### Cites amb dia i hora
+
+«Afegeix un acte per demà a dos quarts de nou, Reunió amb la Júlia» prepara el títol, la data de demà i les 08:30 en l’horari local. També pots dir avui, demà passat, un dia de la setmana o una data de la forma `2026-12-29`. Amb un dia de la setmana s’escull la pròxima ocurrència, d’un a set dies en el futur. Si no hi ha una data i una hora futures clares, es conserva el text per completar-lo manualment. Revisa l’hora del pont, especialment quan canviï l’horari d’estiu.
+
+Accepta la proposta al canell, obre l’apartat del calendari del pont i selecciona l’**Esborrany**. Comprova l’inici i el títol abans de baixar l’ICS. Importa’l una vegada al calendari que triïs. Si has fet la petició per Bluetooth, obre [l’esborrany de Pocket](pocket.md) al dispositiu enllaçat.
+
+### Dissenya una mascota amb el model
+
+Després de vincular Pocket al pont, obre **Mica → Apps i mascotes → Mascotes** i escriu la descripció. Prem **Amb IA** per enviar la proposta al model. El text es pot conservar a la sessió de l’agent segons la configuració del servidor. Per crear-la sense enviar res, utilitza **Crea-la en local**. La [guia del taller](taller.md) explica com retocar-la i passar-la al rellotge.
+
 ## Notes de veu i transcripcions
 
 1. Obre **Panell web → Notes** a la Mica i descarrega l’Ogg o el WAV. Surt de la xarxa temporal. Al pont de l’ordinador inicia un perfil amb dictat local i obre **Notes de veu i transcripcions**.

@@ -11,6 +11,10 @@ micaOS pot funcionar sense compte i sense serveis al núvol. Per començar amb e
 | Previsió | Les coordenades de la població triada s’envien a Open-Meteo des de la placa o Pocket. | Activa la previsió només si et convé. [Termes i atribució](credits.md). |
 | Àudio i marques | Flaix del rellotge o fitxers locals de Pocket | Una còpia descarregada és independent. L’eliminació d’una còpia no elimina les altres. |
 | Alertes i trucades | Memòria temporal del rellotge. La resposta negativa identifica la trucada activa. | Tria aplicacions i permisos. Esborra les vinculacions quan deixis de fer servir un telèfon. |
+| Apps i mascotes | La Mica conserva una mascota i fins a vuit miniaplicacions amb les seves dades. El nom es pot veure a l’esfera. Els fitxers comparteixen partició amb les notes. | Retira’ls al [taller](taller.md) i confirma-ho al canell. Per retirar el nom, revisa també els ajustos. |
+| Col·lecció de Pocket | Fins a vuit dissenys locals i la selecció de portada. Les imatges importades es redueixen al dispositiu. | Esborra cada disseny al mòbil. Les exportacions desades en altres carpetes, serveis i còpies s’eliminen per separat. |
+| Disseny amb IA | **Amb IA** envia el text i les instruccions de disseny al motor triat. Quan utilitzes un agent pot compartir l’historial i els permisos de la sessió. | Revisa la descripció o utilitza **Crea-la en local**. El taller no demana el compte de ChatGPT. |
+| Esborranys de cita | Títol i, si es poden determinar, dia i hora. Es desen a Pocket o al pont. L’ICS exportat conté aquestes dades. | Comprova el calendari de destí. Descartar l’esborrany no elimina una cita que ja has importat. |
 | Calendaris | Fins a deu cites en 24 hores amb títol, hores i lloc opcional. L’agenda al rellotge s’esborra en desconnectar. | Autoritza els calendaris i la Mica. Pots retirar-los o fer un enviament manual. |
 | Càmera i son a Apple | La realitat augmentada utilitza la càmera de l’iPhone. L’opció de son de l’Apple Watch consulta intervals de HealthKit per a l’animació. | La càmera només s’activa a **A la taula**. La sincronització amb l’Apple Watch transmet l’aparença. Les dades de son es processen al rellotge d’Apple. |
 | Rellotge → pont | Xarxa local, àudio, idioma i accions. Enllaç TLS amb certificat associat al pont i credencial pròpia del rellotge. | Entra i surt de l’assistent. Atura també el pont quan no el necessitis. |
@@ -23,6 +27,8 @@ micaOS pot funcionar sense compte i sense serveis al núvol. Per començar amb e
 | Diagnòstic USB | Versions, capacitats, comptadors i estat dels components | `qualify.py` només desa camps admesos i la revisió manual. Revisa qualsevol informe abans de compartir-lo. |
 
 No comparteixis claus ni informació que no vulguis que pugui retenir el proveïdor. Els arxius de conversa d’OpenClaw, els registres del servidor, les còpies de seguretat i els fitxers exportats tenen un cicle de vida propi. Comprova els permisos de les persones que enregistris i avisa-les abans de gravar.
+
+La col·lecció del panell web i la del simulador són temporals. El navegador o el sistema poden conservar els fitxers descarregats. Les miniaplicacions MICA1 només poden accedir als seus comptadors i pantalles. Es validen al taller i de nou al firmware. El CRC de vuit dígits serveix per comparar les dades. Tria fitxers d’origen conegut.
 
 ## PIN i accés físic
 

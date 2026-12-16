@@ -13,6 +13,10 @@ Els dibuixos de la Mica i els seus estats es generen a partir de formes i píxel
 
 HaloWatch reconeix les referències de [Compose for Wear OS](https://github.com/androidx/androidx) per a les corbes, el moviment, els indicadors i la navegació, [Horologist](https://github.com/google/horologist) per al reproductor i les animacions, [wear-os-samples](https://github.com/android/wear-os-samples) per a la composició i [PebbleOS](https://github.com/coredevices/PebbleOS) per a transicions en microcontroladors. Aquests projectes es publiquen sota Apache 2.0. Els colors i les proporcions també prenen referències de [Material Design 3](https://m3.material.io) i les guies públiques de Wear OS.
 
+## Taller de mascotes
+
+El generador de peces, els catorze cossos, els fotogrames d’exemple i les miniaplicacions són del projecte. Els fitxers de la Xispa i en Troc són exportacions del taller de Pocket. Per a en Troc es va provar el selector de peces amb Qwen3 local. El lector dels fulls de Pets permet convertir recursos propis. El paquet no inclou cap mascota ni codi de ChatGPT. micaOS és un projecte independent.
+
 ## Biblioteca opcional
 
 Fragments de vint segons de gravacions de [Musopen](https://musopen.org) disponibles a Wikimedia Commons, retallats i convertits per a la reproducció local.

@@ -12,6 +12,8 @@ Funcions de referència a [On its own](https://nuv1.com/on-its-own/), [Character
 |---|---|
 | Primer ús | Web Serial per USB, configuració amb QR i PIN sense compte, hora manual o sincronitzada per xarxa, USB o Bluetooth. |
 | Personatge | Llavor original amb brot, expressions de píxel o formes arrodonides. Mira, parpelleja, reacciona al moviment, al tacte, a les carícies, al nivell de bateria, al moment del dia i a la conversa. |
+| Mascota pròpia | Una animació de píxels creada al [taller](taller.md), amb reaccions al tacte i a la conversa i fins a setze direccions de mirada. Funciona sense xarxa després d’adoptar-la. |
+| Miniaplicacions | Fins a vuit paquets de dades, amb pantalles, botons, comptadors i temporitzadors mentre són oberts. Es poden afegir, actualitzar o esborrar per Bluetooth o pel panell. Set dreceres del sistema es poden amagar. |
 | Comportament | Una xarxa petita amb pesos definits al codi escull un estat. Els hàbits persistents varien amb les interaccions i el ritme del dia. Pot llegir, fer bombolles, esmorzar, taral·lejar o mirar les estrelles. No s’escolta el micròfon en repòs. |
 | Avui | Salutació en despertar al matí, data, previsió i agenda quan hi ha dades disponibles. |
 | Quatre esferes | Mica, Halo, analògica i matriu de partícules amb animació al canvi de minut. Repòs amb menys llum, actualització per minuts i desplaçament del contingut. |
@@ -40,6 +42,7 @@ Funcions de referència a [The app](https://nuv1.com/app/) i [AI and privacy](ht
 | Models i claus | Ollama local al pont, Apple Intelligence en entorns compatibles, OpenAI, OpenRouter, Anthropic, OpenClaw o servei compatible. No s’hi inclou cap subscripció ni clau d’API. |
 | Accions | Temporitzadors, alarmes puntuals i diàries, avisos amb termini, compra, recordatoris, memòria, diari i esborrany de cita. Les ordres locals que escriuen dades demanen confirmació. Les eines d’un agent tenen els permisos configurats a l’agent. |
 | Aplicacions | Android, macOS i projectes per a iPhone i Apple Watch. Ajustos de nom, estil, esfera, color i idioma del rellotge. |
+| Disseny de mascotes | Creació local, proposta opcional del model a Pocket, peces combinables, dibuix píxel a píxel, animació, importació de fulls propis de Pets, col·lecció de Pocket i exportació. |
 | Informació del rellotge | Preguntes sobre l’hora, la data, la bateria o el temps. El rellotge només facilita la dada demanada dins del torn de veu. |
 | Accés des del mòbil | Invitació privada per accedir al pont amb certificat verificat. Dictat opcional de les preguntes del canell al pont i conversa amb l’agent. |
 | Notes i consultes | Gravació també al telèfon, importació Bluetooth o fitxer, transcripció local, marques, edició, etiquetes, cerca local per veu en notes autoritzades, resum per parts i consultes sobre fins a quatre notes amb referències. |

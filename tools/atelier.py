@@ -5,6 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ATELIER = ROOT / "atelier"
+APP_IDS = ("aigua", "daus", "respira", "punts", "llengua", "compta", "series", "repartim")
+EXAMPLE_FILES = ("Xispa.micapet", "Troc.micapet", "receptes.json")
 
 
 def read(name):
@@ -12,9 +14,8 @@ def read(name):
 
 
 def workshop():
-    filenames = ["aigua", "daus", "respira", "punts", "llengua", "compta", "series", "repartim"]
     catalog = []
-    for app_id in filenames:
+    for app_id in APP_IDS:
         body = (ROOT / "apps" / f"{app_id}.micaapp").read_text(encoding="utf-8")
         assert body.startswith(f"MICA1|{app_id}|") and len(body.encode()) <= 2048
         catalog.append(body)
