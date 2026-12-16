@@ -14,6 +14,115 @@ function pocketDemo(g,el,go,canvas){
     frame.fill(0);frame.set(raw);
     return g.sendFrame();
   }
+  const reveal=on=>{
+    el("wakeDetails").hidden=!on;
+    el("showAlarms").setAttribute("aria-expanded",String(on));
+    el("showAlarms").textContent=on?"Tanca":"Prova-les";
+    if(on)report("");
+  };
+  let plan=null,ring=false,waiting=false,proposed=location.hash==="#alarmes",errorReason="";
+  const at=t=>new Date(t*1000).toISOString().slice(11,16);
+  const eventTime=(t,i)=>{
+    const date=new Date(t*1000).toISOString();
+    return (i===0?"Cada dia":i===7?"Ajornada":date.slice(8,10)+"/"+date.slice(5,7))+" · "+at(t);
+  };
+  const events=()=>plan?plan.slice(5).map((t,i)=>({t,i})).filter(x=>x.t>0).sort((a,b)=>a.t-b.t):[];
+  const prompt=t=>{el("wakePrompt").textContent=t};
+  function showPlan(){
+    if(!plan)return;
+    const list=el("wakeList"),items=events();
+    el("armBoth").hidden=true;el("wakeControls").hidden=false;
+    el("wakeVoice").selectedIndex=plan[4];
+    el("wakeDailyOff").hidden=!plan[3];
+    list.replaceChildren();
+    for(const {t,i} of items) {
+      const row=document.createElement("div");row.className="alarmLine";
+      row.textContent=eventTime(t,i);
+      if(i){
+        const remove=document.createElement("button");remove.textContent="Esborra";remove.className="textBtn";
+        remove.setAttribute("aria-label","Esborra l’alarma "+eventTime(t,i));
+        remove.onclick=()=>syncWake("Ux"+plan[0]+","+i+","+t);row.append(remove);
+      }
+      list.append(row);
+    }
+    el("wakeJump").hidden=!items.length;
+    prompt(errorReason||(items.length?"Compartides. Avança a la primera alarma.":"Tria l’hora i la freqüència."));
+    errorReason="";
+  }
+  function syncWake(frame){
+    if(waiting)return;
+    if(!send(frame)){prompt("Desbloqueja la Mica i torna-hi.");return}
+    waiting=true;
+  }
+  const clockValue=()=>{
+    const field=el("wakeMinute");
+    if(!field.reportValidity())return null;
+    const [h,m]=field.value.split(":").map(Number);
+    return h*60+m;
+  };
+  el("showAlarms").onclick=()=>reveal(el("wakeDetails").hidden);
+  el("armBoth").onclick=()=>syncWake("U?5b5b123456789abc");
+  el("wakeClock").onclick=()=>action(9);
+  el("wakeVoice").onchange=()=>syncWake("U~"+plan[0]+","+el("wakeVoice").selectedIndex);
+  el("wakeOnce").onclick=()=>{
+    const v=clockValue();if(v!==null)syncWake("U+"+plan[0]+","+v);
+  };
+  el("wakeDaily").onclick=()=>{
+    const v=clockValue();if(v!==null)syncWake("U="+plan[0]+","+v+",1");
+  };
+  el("wakeDailyOff").onclick=()=>syncWake("U="+plan[0]+","+plan[2]+",0");
+  el("wakeJump").onclick=()=>{
+    const first=events()[0];
+    if(first&&!action(8,first.t))prompt("Comprova el bloqueig del rellotge.");
+  };
+  function signal(later){
+    const event=events().find(x=>x.t<=g.now());
+    if(!event)return;
+    syncWake((later?"UZ":"US")+event.i+","+event.t+(later?","+(g.now()+300):""));
+  }
+  el("wakeStop").onclick=()=>signal(false);
+  el("wakeDelay").onclick=()=>signal(true);
+  function alarms(active,locked){
+    el("wakeBox").hidden=!active;
+    if(!active)return;
+    if(proposed){
+      reveal(true);proposed=false;el("phoneReport").textContent="";
+    }
+    if(!el("wakeMinute").value)el("wakeMinute").value=at(g.now()+180);
+    const n=g.wakeAnswer(),awake=!!g.wakeActive();
+    if(n){
+      const packet=new TextDecoder().decode(new Uint8Array(g.memory.buffer,g.frameAddress(),n));
+      if(packet.startsWith("U=")){
+        plan=packet.slice(2).split(",").map(Number);
+        waiting=false;showPlan();
+      }else if(packet==="U!confirm"){
+        prompt("Comprova el codi 455740 i toca Vincula al rellotge.");
+        el("armBoth").hidden=true;
+      }else if(packet.startsWith("U!")){
+        errorReason=({"U!duplicate":"Ja existeix aquesta alarma.","U!full":"No queden places lliures.",
+          "U!no":"S’ha cancel·lat la vinculació.","U!off":"Alarmes desvinculades."})[packet]||"Revisa l’hora i torna-hi.";
+        prompt(errorReason);waiting=false;
+        if(!plan||packet==="U!off"){
+          el("armBoth").hidden=false;el("wakeControls").hidden=true;plan=null;errorReason="";
+        }
+      } else if(/^U[SZ]/.test(packet)){
+        const [slot,time,delay]=packet.slice(2).split(",").map(Number);
+        errorReason=delay?"Ajornada a les "+at(delay)+" als dos dispositius.":"Alarma aturada als dos dispositius.";
+        if(locked)prompt(errorReason);
+        waiting=!locked;
+        send("UA"+slot+","+time);
+      }
+    }
+    if(plan && (awake!==ring || n)){
+      el("wakeEdit").hidden=awake||locked||waiting;
+      el("wakeRing").hidden=!awake;
+      if(awake){
+        reveal(true);
+        prompt("Sona l’alarma de les "+at(g.now())+". Atura-la aquí o al rellotge.");
+      }
+    }
+    ring=awake;
+  }
   function times(){
     const fmt=n=>new Date(n*1000).toISOString().slice(11,16);
     el("workAt").textContent=fmt(workAt);
@@ -37,6 +146,10 @@ function pocketDemo(g,el,go,canvas){
   }
   function reset(){
     tries=0;code.value="";el("advanceCue").hidden=true;
+    plan=null;ring=false;waiting=false;errorReason="";
+    reveal(false);el("wakeMinute").value="";
+    el("wakeControls").hidden=true;el("armBoth").hidden=false;el("wakeBox").hidden=true;
+    prompt("Prova les alarmes compartides al rellotge i al mòbil.");
     for(const id of ["work","home","auto","location","details","lead"])el(id).checked=false;
     report("");
   }
@@ -82,6 +195,7 @@ function pocketDemo(g,el,go,canvas){
     const value=g.pocketState(),active=!!(value&1);
     if(!active&&!showing)return;
     const pin=g.pairing();
+    alarms(active&&((value>>1)&15)===3,!!(value&32));
     if(value===previous&&pin===previousPin)return;
     const mode=(value>>1)&15,calls=(value>>12)&65535;
     const wasLocked=previous>=0&&!!(previous&32);
@@ -97,12 +211,13 @@ function pocketDemo(g,el,go,canvas){
     if(!active)return;
     wrapper.dataset.mode=String(mode);
     el("linked").hidden=mode!==3 || locked;
+    el("wakeEdit").hidden=ring||locked;
     el("phoneStudio").hidden=mode!==3 || locked;
     el("restartPhone").hidden=mode!==0 || locked;
     form.hidden=mode!==2 || locked;
     el("phoneStatus").textContent=locked?"Bloquejat":mode===3?"Enllaç actiu":mode===2?"Vinculació":"Sense connexió";
     el("pairHint").textContent=locked?"Mantén premut PWR per desbloquejar el rellotge.":
-      mode===3?"Prova l’agenda i els avisos amb dades fictícies. El simulador no accedeix al teu telèfon.":
+      mode===3?"Prova les alarmes, l’agenda i els avisos. El simulador no accedeix al teu telèfon.":
       mode===2?"Escriu aquí el PIN del rellotge com si fossis al mòbil. Aquesta vinculació només dura dins del simulador.":
       "Torna a vincular la Mica o surt de la prova. Les cites de mostra s’han esborrat del rellotge.";
     if(mode===3 && wasLocked && !locked && el("auto").checked)sync();

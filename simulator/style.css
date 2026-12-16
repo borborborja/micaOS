@@ -138,3 +138,14 @@ button[data-route="42"]{background:#e2f1e7;color:#12564f;border-color:#acc4b8}
   main:has(#workshop:not([hidden])){padding-top:18px}
   #workshop .eyebrow{font-size:11px}
 }
+#pocket #wakeBox{padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid #354442}
+#pocket #wakeDetails{line-height:1.38;background:#162324;border-radius:16px;padding:14px}
+#pocket #wakePrompt{color:#8bebcc;font-size:16px;margin:0 0 8px}
+#pocket #wakeDetails input,#pocket #wakeDetails select{font:inherit;margin:0 0 0 auto;padding:10px 8px;color:#f5fbf7;background:#2c3b3b;border:0;border-radius:10px;max-width:60%;min-width:0;color-scheme:dark}
+#pocket #wakeDetails .alarmLine{display:flex;align-items:center;justify-content:space-between;font-size:15px;min-height:38px;gap:8px}
+#pocket #wakeDetails label{gap:6px;flex-wrap:wrap}
+#pocket #wakeDetails button[disabled]{opacity:.64}
+#pocket #wakeDetails #wakeList{margin-top:5px}
+#pocket:has(#wakeDetails:not([hidden])) #linked>:not(:first-child),#pocket:has(#wakeDetails:not([hidden])) #linked h2{display:none}
+#pocket:has(#wakeDetails:not([hidden])) #linked .strap{justify-content:flex-end}
+@media(min-width:881px){main:has(#wakeDetails:not([hidden])) .watch{align-self:start}}

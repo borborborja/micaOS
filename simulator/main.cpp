@@ -69,7 +69,7 @@ void recordings_stop(){
 namespace Phone {
 void enable(bool on){
   if(on && Demo::pocket){beginPairing();return;}
-  if(!on) {Mica::clearCards(true);Mica::clearCards(false);}
+  if(!on) {Mica::Wake::shared.disconnect();Mica::clearCards(true);Mica::clearCards(false);}
   sample={};sample.mode=on ? Connected : Off;
   Mica::radio=on ? Mica::Radio::Phone:Mica::Radio::Off;
 }

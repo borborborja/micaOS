@@ -42,6 +42,7 @@ API(frameAddress) char *frameAddress(){return Demo::frame;}
 static void beginPairing(){
   using namespace Demo;
   Phone::cancel();
+  Mica::Wake::shared.disconnect();
   Phone::sample={};
   Mica::clearCards(false);Mica::clearCards(true);
   Mica::radio=Mica::Radio::Phone;
@@ -52,6 +53,7 @@ static void beginPairing(){
 API(sendFrame) bool sendFrame(){
   using namespace Demo;
   if(Phone::sample.mode!=Phone::Connected || strlen(frame)>172)return false;
+  if(frame[0]=='U')return Mica::Wake::shared.input(frame+1,strlen(frame+1));
   if(dp_locked && strcmp(frame,"C"))return false;
   if(frame[0]=='C')return agenda.control(frame+1);
   if(frame[0]=='E' && frame[1]=='+'){
@@ -60,6 +62,14 @@ API(sendFrame) bool sendFrame(){
   }
   return false;
 }
+API(wakeAnswer) unsigned wakeAnswer(){
+  if(!Demo::pocket || Phone::sample.mode!=Phone::Connected)return 0;
+  bool urgent=false;char data[Mica::Wake::replySize];
+  if(!Mica::Wake::shared.response(data,millis(),urgent))return 0;
+  strlcpy(Demo::frame,data,sizeof(Demo::frame));
+  return unsigned(strlen(Demo::frame));
+}
+API(wakeActive) unsigned wakeActive(){return Mica::Wake::shared.firing();}
 API(pocketAction) bool pocketAction(int command,int value){
   using namespace Demo;
   if(command==0){pocket=false;jump=-1;return true;}
@@ -72,6 +82,11 @@ API(pocketAction) bool pocketAction(int command,int value){
   if(command==2){Phone::enable(false);shortcut(ENTRY_PHONE);return true;}
   if(command==3){beginPairing();shortcut(ENTRY_PHONE);return true;}
   if(Phone::sample.mode!=Phone::Connected)return false;
+  if(command==8) {
+    if(ringing || value<hostTime || value>hostTime+172800)return false;
+    hostTime=value;fc_check=true;pw_wake(HALO_WAKE_TIMER);return true;
+  }
+  if(command==9){shortcut(ENTRY_ALARM);return true;}
   if(command==4){
     jump=events>0?1:0;
     shortcut(ENTRY_TODAY);return true;

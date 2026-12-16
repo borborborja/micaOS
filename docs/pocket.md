@@ -25,11 +25,42 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 
 Obre **Mica → Apps i mascotes** a la portada. El [taller](taller.md) té tres apartats.
 
-- **Mascotes** permet crear-ne una amb una descripció, editar-la, dibuixar a mà, importar un full d’animacions i exportar els píxels. Pots desar fins a vuit dissenys a Pocket. **Mostra-la a la portada de Pocket** funciona sense rellotge. Per adoptar-la també a l’esfera, connecta el Bluetooth, prem **Envia al rellotge** i confirma-ho al canell.
+- **Mascotes** permet crear-ne una amb una descripció o una foto, editar-la, dibuixar a mà, importar un full d’animacions i exportar els píxels. Pots desar fins a vuit dissenys a Pocket. **Mostra-la a la portada de Pocket** funciona sense rellotge. Per adoptar-la també a l’esfera, connecta el Bluetooth, prem **Envia al rellotge** i confirma-ho al canell.
 - **Apps** instal·la i retira miniaplicacions connectant amb la Mica. **Memòria i espai** mostra el que queda lliure. Tens els fitxers del catàleg a la carpeta `apps` del paquet.
 - **Menú** permet amagar o recuperar dreceres del sistema. Les funcions integrades continuen al firmware.
 
 Amb **Crea-la en local** n’hi ha prou per començar. **Amb IA** només apareix si tens configurat un motor. Et demanarà permís per enviar-li la descripció. El resultat utilitza els mateixos píxels a Pocket i al canell.
+
+## Alarmes compartides
+
+1. Enllaça la Mica per Bluetooth. A Pocket obre **Alarmes compartides → Vincula les alarmes**. Comprova les sis xifres noves i toca **Vincula** al rellotge. Aquesta autorització és per a una sola instal·lació de Pocket.
+2. A Android permet les notificacions. Si apareix l’avís d’alarmes exactes, prem **Obre els permisos d’Android** i habilita’ls per a Mica. A l’iPhone o el Mac tria una modalitat a **A Pocket** i accepta el permís corresponent. A Apple comença amb **Només al rellotge**.
+3. Edita l’alarma diària o afegeix-ne una d’un sol ús. L’hora segueix la zona configurada a la Mica. El rellotge confirma cada canvi. Les alarmes d’un sol ús comparteixen sis places amb els recordatoris. Els textos dels recordatoris es queden al canell.
+4. Si les dues còpies estan connectades, prem **Atura** o **+ 5 min** en qualsevol dels dos dispositius. Pots fer-ho amb la Mica bloquejada. Sense Bluetooth es manté l’última programació confirmada i cada dispositiu s’ha d’aturar per separat. En tornar a connectar, prevalen els horaris del rellotge.
+5. Per retirar la còpia del mòbil toca **Desvincula les alarmes** a Pocket. També pots revocar l’autorització a **Rellotges → So**. Si ho fas al rellotge sense connexió, obre Pocket i torna a sincronitzar o desvincula-la també al mòbil.
+
+![Aturada i ajornament en dues pantalles a la prova local](previews/alarmes.png)
+
+### Com vols que sonin
+
+| Dispositiu | Opcions |
+|---|---|
+| Mica | Campana, Albada, Pols o només pantalla. El control de volum és general. El [circuit de la 1.75C](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C/blob/main/hardware/schematic/ESP32-S3-Touch-AMOLED-1.75C-schematic.pdf) no documenta cap motor de vibració. |
+| Android | Tria el to del sistema, so i vibració, només so, només vibració, avís visual o només al rellotge. El so depèn del volum d’alarmes d’Android. La vibració requereix un mòbil compatible. Per sincronitzar amb la pantalla apagada activa **Mantén l’enllaç en segon pla**. |
+| iPhone | Amb iOS 26 o posterior, **Alarma de l’iPhone** utilitza [AlarmKit](https://developer.apple.com/documentation/alarmkit/alarmmanager). L’app Rellotge d’Apple manté les seves alarmes independents. |
+| iPhone i Mac | Els avisos locals poden ser visuals o amb so i respecten la configuració de concentració del sistema. La programació anticipada cobreix catorze dies i es renova en obrir l’app i en sincronitzar. La vibració la gestiona el sistema. |
+
+Prova el so i l’aturada en els dos sentits abans de confiar-hi. Una alarma no sonarà si l’aparell està apagat. La suspensió de Pocket, els permisos, el volum a zero i una gravació en curs poden impedir que se senti o s’aturi a l’altre dispositiu.
+
+### Si ja fas servir una altra app de rellotge a Android
+
+Programa-hi una alarma anterior a la propera de Pocket. A **Alarmes compartides → Altres alarmes d’Android**, prem **Tria l’app de la propera alarma**. Accepta l’accés d’Android a les notificacions si vols compartir-la. Revisa l’identificador de l’app i l’hora. Toca **Comparteix**. Pot funcionar encara que hagis desactivat els avisos generals al canell.
+
+Android exposa [la propera alarma del sistema](https://developer.android.com/reference/android/app/AlarmManager.AlarmClockInfo). La Mica mostra l’hora a **Rellotges** mentre està connectada. Quan arriba la notificació compatible d’aquella app, veuràs **Atura-les** si hi ha una única acció d’aturada reconeguda i segura. El rellotge espera que l’app retiri l’avís. Si la notificació no és compatible, pot caldre gestionar l’alarma directament al mòbil. Pocket no canvia la programació d’altres apps.
+
+### Prova sense maquinari
+
+Obre `Prova-micaOS.html`, prem **Mica Pocket** i introdueix les sis xifres de l’esfera. Tria **Alarmes → Prova-les**, vincula les alarmes, prem **Un cop** i després **Avança a l’alarma**. Prova **+ 5 min** al rellotge i **Atura** al telèfon. La prova és visual i no canvia les teves alarmes reals.
 
 ## Agenda del telèfon i avisos al canell
 

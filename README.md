@@ -28,6 +28,8 @@ Pots fer servir la Mica de dues maneres. **Mica Pocket** manté l’enllaç Blue
 
 El dispositiu fa servir una connexió cada vegada. En sortir del panell pots reactivar el Bluetooth. Amb la Wi-Fi de casa pots parlar amb l’assistent per mitjà del pont de l’ordinador sense necessitar el mòbil. Al simulador, els botons **Mica Pocket** i **Panell web** permeten provar els dos recorreguts amb dades de mostra.
 
+A **Alarmes compartides** pots crear i ajornar alarmes des del telèfon o el rellotge. Quan hi ha enllaç, **Atura** les silencia als dos dispositius. [Com funciona i què permet cada sistema](docs/pocket.md).
+
 ## Apps i mascotes
 
 Obre **Mica Pocket → Apps i mascotes** o **Panell web → Taller**. Descriu una mascota o tria una foto del teu animal, canvia’n les peces, pinta-hi a sobre i mira com es mou. El taller funciona en local. Pocket també pot demanar una proposta al model que hagis configurat. Pots deixar-la a la portada de Pocket, adoptar-la al rellotge o fer totes dues coses.

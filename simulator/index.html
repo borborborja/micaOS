@@ -98,6 +98,27 @@
           <div class="actions-row"><input id="pairCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required><button>Vincula</button></div>
         </form>
         <button id="restartPhone" hidden>Cerca la Mica</button>
+        <div id="wakeBox" hidden>
+          <div class="strap"><h2>Alarmes</h2><button class="textBtn" id="showAlarms" aria-expanded="false">Prova-les</button></div>
+          <div id="wakeDetails" hidden>
+            <p id="wakePrompt">Vincula només les alarmes que vols compartir. Pots aturar-les des de la Mica o el mòbil.</p>
+            <button type="button" id="armBoth">Vincula les alarmes</button>
+            <div id="wakeControls" hidden>
+              <div id="wakeEdit">
+                <label for="wakeMinute">Hora de l’alarma<input type="time" required id="wakeMinute"></label>
+                <div class="actions-row"><button type="button" id="wakeOnce">Un cop</button><button type="button" id="wakeDaily" class="ghost">Cada dia</button></div>
+                <label for="wakeVoice">So al rellotge<select id="wakeVoice"><option>Campana</option><option>Albada</option><option>Pols</option><option>Només pantalla</option></select></label>
+                <small>La prova és visual i no activa alarmes al teu dispositiu.</small>
+                <button id="wakeDailyOff" type="button" class="textBtn" hidden>Desactiva la diària</button>
+                <div id="wakeList"></div>
+                <div class="actions-row"><button type="button" id="wakeJump" hidden>Avança a l’alarma</button><button type="button" class="ghost" id="wakeClock">Al rellotge</button></div>
+              </div>
+              <div id="wakeRing" hidden>
+                <div class="actions-row"><button id="wakeStop" type="button">Atura</button><button type="button" id="wakeDelay" class="ghost">+ 5 min</button></div>
+              </div>
+            </div>
+          </div>
+        </div>
         <div id="linked" hidden>
           <div class="strap"><h2>Calendaris</h2><button class="textBtn" id="byePhone">Desconnecta</button></div>
           <label class="appointment"><input type="checkbox" id="work"><span><strong>Feina</strong><small>Reunió d’equip · Estudi</small></span><time id="workAt"></time></label>

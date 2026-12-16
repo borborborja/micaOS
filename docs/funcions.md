@@ -18,7 +18,7 @@ Funcions de referència a [On its own](https://nuv1.com/on-its-own/), [Character
 | Avui | Salutació en despertar al matí, data, previsió i agenda quan hi ha dades disponibles. |
 | Quatre esferes | Mica, Halo, analògica i matriu de partícules amb animació al canvi de minut. Repòs amb menys llum, actualització per minuts i desplaçament del contingut. |
 | Personalització | Nom, cinc colors, estil de personatge, català, castellà, anglès i italià, brillantor, volum, espera, sempre activa, apagada, estalvi, silenci i doble BOOT. |
-| Rellotges | Alarma diària, compte enrere, cronòmetre amb parcials, ajust de data, hora i zona, sis avisos locals persistents amb opció d’ajornar-los. |
+| Rellotges | Alarma diària i alarmes d’un sol ús amb tres melodies i mode visual, compte enrere, cronòmetre amb parcials, ajust de data, hora i zona, sis avisos locals persistents amb opció d’ajornar-los. |
 | Notes | Veu, reunió, idea, somni i estèreo. Marques, forma d’ona, indicador de temps i espai, reproducció, salts de quinze segons en Opus, esborrament i intent de recuperació si es talla l’alimentació. |
 | Capacitat | Fins a 99 notes. Aproximadament dues hores en total amb la partició buida i el format de veu comprimit. L’estèreo PCM ocupa molt més. |
 | Panell temporal | Punt d’accés Wi-Fi amb dues pantalles QR, PIN, cerca de xarxes, ajustos, escolta, descàrrega Ogg Opus o WAV, marques, eliminació i actualització OTA signada amb confirmació i doble ranura. |
@@ -42,7 +42,8 @@ Funcions de referència a [The app](https://nuv1.com/app/) i [AI and privacy](ht
 | Models i claus | Ollama local al pont, Apple Intelligence en entorns compatibles, OpenAI, OpenRouter, Anthropic, OpenClaw o servei compatible. No s’hi inclou cap subscripció ni clau d’API. |
 | Accions | Temporitzadors, alarmes puntuals i diàries, avisos amb termini, compra, recordatoris, memòria, diari i esborrany de cita. Les ordres locals que escriuen dades demanen confirmació. Les eines d’un agent tenen els permisos configurats a l’agent. |
 | Aplicacions | Android, macOS i projectes per a iPhone i Apple Watch. Ajustos de nom, estil, esfera, color i idioma del rellotge. |
-| Disseny de mascotes | Creació local, proposta opcional del model a Pocket, peces combinables, dibuix píxel a píxel, animació, importació de fulls propis de Pets, col·lecció de Pocket i exportació. |
+| Alarmes compartides | Horaris, aturada i ajornament entre Pocket i la Mica. A Android es pot afegir la propera alarma d’una altra app compatible. |
+| Disseny de mascotes | Creació local amb descripció o foto, proposta opcional del model a Pocket, peces combinables, dibuix píxel a píxel, animació, importació de fulls propis de Pets, col·lecció de Pocket i exportació. |
 | Informació del rellotge | Preguntes sobre l’hora, la data, la bateria o el temps. El rellotge només facilita la dada demanada dins del torn de veu. |
 | Accés des del mòbil | Invitació privada per accedir al pont amb certificat verificat. Dictat opcional de les preguntes del canell al pont i conversa amb l’agent. |
 | Notes i consultes | Gravació també al telèfon, importació Bluetooth o fitxer, transcripció local, marques, edició, etiquetes, cerca local per veu en notes autoritzades, resum per parts i consultes sobre fins a quatre notes amb referències. |

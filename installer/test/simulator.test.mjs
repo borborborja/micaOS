@@ -316,3 +316,38 @@ test("finish on the phone closes the temporary hotspot and the watch can switch 
   await canvas.scrollIntoViewIfNeeded();
   await finger(233,348,true);await page.locator("#ap").waitFor({state:"hidden"});
 });
+
+test("alarm pairing, one-shot and daily recurrence, Stop and Snooze on either side",async t=>{
+  const {page,canvas,go,wait,finger}=await demo(t,1280,920);
+  await go(42);
+  await page.locator('#pocket[data-mode="2"]').waitFor();
+  const pin=(await canvas.getAttribute("aria-label")).match(/\d{6}/)[0];
+  await page.fill("#pairCode",pin);await page.click("#bond button");
+  await page.click("#showAlarms");await page.click("#armBoth");
+  const prompt=s=>page.waitForFunction(t=>document.querySelector("#wakePrompt").textContent.includes(t),s);
+  await prompt("455740");await pause(720);
+  await finger(315,338,true);
+  await page.locator("#wakeControls").waitFor();
+  await page.selectOption("#wakeVoice",{index:2});
+  await pause(120);
+  await page.click("#wakeOnce");
+  await page.click("#wakeJump");
+  await wait(1<<30);
+  await page.locator("#wakeRing").waitFor();
+  await pause(700);await finger(233,284,true);
+  await wait(1<<30,0);
+  await prompt("Ajornada");
+  await page.click("#wakeJump");
+  await wait(1<<30);await page.click("#wakeStop");await wait(1<<30,0);
+  await prompt("aturada");
+  assert.equal(await page.locator("#wakeList .alarmLine").count(),0);
+  await page.click("#wakeDaily");await page.locator("#wakeDailyOff").waitFor();
+  await page.click("#wakeJump");await wait(1<<30);
+  await page.click("#wakeDelay");await wait(1<<30,0);
+  await prompt("Ajornada");
+  await page.click("#wakeJump");await wait(1<<30);await pause(520);
+  await finger(233,357,true);await wait(1<<30,0);await prompt("aturada");
+  assert.equal(await page.locator("#wakeList .alarmLine").count(),1);
+  await page.click("#wakeDailyOff");
+  await page.locator("#wakeDailyOff").waitFor({state:"hidden"});
+});
