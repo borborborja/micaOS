@@ -38,7 +38,7 @@ if(dir){
     await page.goto(url);
     await page.click("#preview");
     await page.waitForSelector("#screen[data-state]",{timeout:8000});
-    for(const [id,view] of [["tryAP","#ap:not([hidden])"],["tryPhone","#pocket:not([hidden])"],
+    for(const [id,view] of [["tryDesigns","#tryStudio [data-design=meridia]"],["tryBoot","#demoBoot[open] #demo-triple"],["tryAP","#ap:not([hidden])"],["tryPhone","#pocket:not([hidden])"],
                          ["tryCamera",'#screen[data-value="Entrada"]'],["tryAlarms","#pocket:not([hidden])"],
                          ["tryPets","#tryStudio #portrait"],["tryApps","#tryStudio #catalog .row:first-child"]]){
       await page.goto(url);

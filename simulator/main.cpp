@@ -246,6 +246,29 @@ API(cancelButtons) void cancelButtons(){
   cancel_keys();
   if(pressBoot)claw_stop();
 }
+#ifndef MICA_WEB
+// Offline demonstration only. As in the personalization controls, change
+// one preference without touching the simulated clock, network or PIN.
+API(demoButtonsRevision) uint32_t demoButtonsRevision() {
+  static uint32_t version=0;
+  static Mica::Options last;
+  const auto o=Mica::options();
+  if(!version || last.shortcut!=o.shortcut || last.triple!=o.triple || last.hold!=o.hold ||
+     memcmp(o.targets,last.targets,sizeof(o.targets))) {last=o;++version;}
+  return version;
+}
+API(demoShortcut) bool demoShortcut(unsigned index,unsigned value) {
+  if(index>=3 || value>Mica::Buttons::App || dp_locked || Mica::closing || ringing ||
+     Workshop::overlay || Mica::radio==Mica::Radio::Portal || Mica::approval.view().token)return false;
+  auto o=Mica::options();
+  o.action(index)=uint8_t(value);
+  memcpy(o.targets[index],Demo::targets[index],sizeof(o.targets[index]));
+  if(!o.valid())return false;
+  cancel_keys();
+  Mica::change(o);
+  return true;
+}
+#endif
 API(inventoryRevision) unsigned inventoryRevision(){return Studio::revision();}
 API(dial) unsigned dial(){return Mica::options().face;}
 API(key) void key(int id,int down) {

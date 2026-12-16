@@ -12,7 +12,7 @@ Pots fer que dos clics obrin l’app que fas servir cada dia, tres clics canviï
 - **Amb el punt d’accés de la Mica**, obre **Panell web** al rellotge, segueix els dos QR i entra amb el PIN. Ves a **Ajustos → Botó BOOT · dreceres** i prem **Desa els ajustos**. Acaba la sessió per desconnectar el punt d’accés i provar els gestos. Aquesta via funciona sense Web Bluetooth.
 - **Amb Mica Pocket**, connecta el dispositiu i obre **Taller → Menú → Botó BOOT**. Desa i confirma al rellotge.
 - **A l’instal·lador USB**, obre el formulari de personalització i el desplegable **Botó BOOT · dreceres**. El valor **Conserva la drecera** manté el gest anterior. Si tries una app escriu-ne l’identificador, com `pot` o `ritme`. Per triar-la pel nom, utilitza el Taller físic o el panell.
-- **Sense placa**, pots [obrir Ajustos al rellotge virtual](../build/Prova-micaOS.html#boto) i anar fins a **Botó BOOT**. També pots provar la [demo del panell](../build/Prova-micaOS.html#panell) amb els mateixos selectors i dades de prova. La demo conserva els canvis durant la sessió.
+- **Sense placa**, a la [demo sense connexió](../build/Prova-micaOS.html#boto), obre **Fes-la teva → Botó BOOT**. Els tres selectors canvien el rellotge virtual al moment. Si canvies una drecera a la pantalla circular, el selector també canvia. Per provar els gestos, torna a l’esfera i prem el botó BOOT que hi ha a sota. La veu és simulada. També pots obrir la [demo del panell](../build/Prova-micaOS.html#panell). La demo conserva els canvis durant la sessió.
 
 ## Gestos i valors inicials
 

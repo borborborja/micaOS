@@ -43,6 +43,18 @@ input,select{display:block;border:1px solid var(--line);font-size:16px;font-weig
 .colors button:not(#reset){background:var(--swatch);width:29px;aspect-ratio:1;border:1px solid #0d1b121a}
 .colors button[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 4px #192928}
 #reset{margin-left:auto;color:var(--teal);padding:7px 0}
+#testBoot{padding:9px 14px;background:#d9f6ec;color:var(--teal);margin-top:12px}
+#testBoot:hover{background:#bcead9}
+@media(min-width:881px){#testBoot{display:none}}
+#demoBoot{scroll-margin-block:28px;border-top:1px solid var(--line);margin-top:17px;font-size:14px}
+#demoBoot summary{cursor:pointer;padding:14px 0 2px;font-weight:650}
+#demoBoot summary span{float:right;color:var(--teal);font-weight:550;font-size:13px}
+#demoBoot summary:focus-visible{outline:3px solid #208573;outline-offset:3px}
+#demoBoot p{margin:9px 0 0;color:var(--muted);font-size:13px;line-height:1.45}
+.bootChoices{margin:12px 0}
+.bootChoices label{display:grid;grid-template-columns:106px minmax(0,1fr);align-items:center;margin-top:7px;font-size:13px;color:var(--muted);font-weight:550}
+.bootChoices select{min-width:0;margin:0;padding:0 6px}
+@media(max-width:400px){.bootChoices label{grid-template-columns:minmax(0,1fr);gap:4px}}
 .examples{flex-wrap:wrap;gap:7px}
 .examples button{color:var(--muted);font-size:13px;padding:8px 12px;border:1px solid var(--line)}
 .examples button:hover,.keys button:hover{background:#e8f1e9;color:#12564f;border-color:#acc4b8}

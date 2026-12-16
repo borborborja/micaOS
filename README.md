@@ -30,7 +30,7 @@ node sdk/mica.cjs new app comptador
 node sdk/mica.cjs check badia.micaface comptador.micaapp
 ```
 
-A **Ajustos → Botó BOOT**, configura per separat els dos clics, els tres clics i la pulsació llarga. També pots canviar-los a Mica Web, al punt d’accés, a Pocket i a l’instal·lador USB. Prova **El pot** amb dos clics, **Esfera següent** amb tres i **Ordre de veu** mantenint premut. [Dreceres i veu](docs/boto.md).
+A **Ajustos → Botó BOOT**, configura per separat els dos clics, els tres clics i la pulsació llarga. També pots canviar-los a Mica Web, al punt d’accés, a Pocket, a l’instal·lador USB i a la [demo sense connexió](build/Prova-micaOS.html#boto). Prova **El pot** amb dos clics, **Esfera següent** amb tres i **Ordre de veu** mantenint premut. [Dreceres i veu](docs/boto.md).
 
 ## Instal·lació en cinc passos
 

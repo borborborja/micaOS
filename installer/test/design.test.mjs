@@ -326,3 +326,48 @@ test("Visual layers · drag and cancel, keyboard, formula protection, ordering, 
   await get("#layerEdit").click();assert.equal(await get("#designPage").inputValue(),"0");
   assert.equal(await page.locator("#screen").getAttribute("data-app"),null);
 });
+test("Offline BOOT controls · narrow layout, install an app and try two gestures immediately",async t=>{
+  const page=await offline(t,"boto",320),boot=page.locator("#boot");
+  await page.locator("#demoBoot[open] #demo-shortcut").waitFor();
+  assert.equal(await page.inputValue("#demo-shortcut"),"0");
+  assert.equal(await page.inputValue("#demo-triple"),"11");
+  assert.equal(await page.inputValue("#demo-hold"),"13");
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.selectOption("#demo-triple","12");await page.selectOption("#demo-hold","4");
+  await page.locator("#keyVoice").waitFor();
+  await page.click("#tryDesigns");
+  const host=page.locator("#tryStudio");
+  await host.locator("[data-design=pot]").click();
+  await host.locator("#designInstall").click();await confirmWatch(page,host);
+  await page.click("#leaveStudio");
+  await page.selectOption("#demo-shortcut","app.pot");
+  assert.match(await boot.getAttribute("title"),/El pot\nTres clics · Esfera següent\nMantén · Ordre de veu/);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.click("#testBoot");
+  assert(await boot.evaluate(b=>document.activeElement===b && b.getBoundingClientRect().bottom<=innerHeight));
+  await page.waitForTimeout(730);
+  await boot.click({clickCount:3,delay:58});
+  await page.locator("#page").filter({hasText:"Halo"}).waitFor();
+  await boot.dblclick({delay:63});
+  await page.locator("#page").filter({hasText:"El pot"}).waitFor();
+  assert.equal(await page.inputValue("#demo-shortcut"),"app.pot");
+});
+test("Offline BOOT controls · the three settings reflect changes from the round touchscreen",async t=>{
+  const page=await offline(t,"boto",1380);
+  const canvas=page.locator("#screen");
+  await page.click('[data-route="9"]');await page.waitForTimeout(1140);
+  await canvas.scrollIntoViewIfNeeded();
+  const b=await canvas.boundingBox();
+  const move=y=>page.mouse.move(b.x+b.width/2,b.y+y*b.height/466);
+  for(let n=0;n<3;n++){
+    await move(365);await page.mouse.down();await page.waitForTimeout(60);
+    for(let y=350;y>100;y-=18){await move(y);await page.waitForTimeout(17)}
+    await page.mouse.up();await page.waitForTimeout(610);
+  }
+  await canvasTap(page,canvas,233,166);await page.waitForTimeout(965);
+  for(const [x,y,key,action] of [[370,136,"shortcut","1"],[370,234,"triple","12"],[99,332,"hold","12"]]){
+    await canvasTap(page,canvas,x,y);
+    await page.waitForFunction(([key,value])=>document.querySelector("#demo-"+key).value===value,[key,action]);
+  }
+  assert.match(await page.getAttribute("#boot","title"),/Dos clics · Gravadora/);
+});

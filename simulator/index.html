@@ -31,7 +31,7 @@
         </div>
       </div>
       <div class="keys">
-        <button type="button" id="boot" title="Un toc per apagar la pantalla. Dos per obrir l’assistent. Mantén premut per silenciar.">BOOT</button>
+        <button type="button" id="boot" title="Botó BOOT · dreceres configurables">BOOT</button>
         <span class="sub" id="page" role="status">Engegant…</span>
         <button type="button" id="pwr" title="Un toc per bloquejar. Dos per a les notes. Mantén premut per desbloquejar.">PWR</button>
       </div>
@@ -65,6 +65,17 @@
           <button type="button" aria-label="Lila" style="--swatch:#cdb2ff"></button>
           <button type="button" id="reset">Reinicia ↺</button>
         </div>
+        <details id="demoBoot">
+          <summary>Botó BOOT <span>Dreceres</span></summary>
+          <div class="bootChoices">
+            <label>Dos clics<select id="demo-shortcut"></select></label>
+            <label>Tres clics<select id="demo-triple"></select></label>
+            <label>Mantén 0,95 s<select id="demo-hold"></select></label>
+          </div>
+          <p id="keyNote" role="status">Els canvis s’apliquen al moment. Prova’ls al botó BOOT, sota el rellotge.</p>
+          <p id="keyVoice" hidden>Veu de mostra. Amb dos o tres clics, torna a prémer BOOT per enviar. Amb una pulsació llarga, deixa’l anar.</p>
+          <button type="button" id="testBoot">Prova-ho a l’esfera ↑</button>
+        </details>
       </section>
       <div class="examples" aria-label="Situacions de prova">
         <button type="button" id="tryDesigns">Crea esferes i apps</button>

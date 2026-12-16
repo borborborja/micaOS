@@ -48,7 +48,7 @@ Si tens Python i OpenSSL, obre un terminal a la carpeta descomprimida i executa 
 
 A **Ajustos → Personalitza**, llisca per canviar d’opció. Toca els costats del control per ajustar esfera, color, volum, espera, sempre activa, apagada, silenci, estalvi, dreceres de BOOT i personatge. **Pantalla** permet ajustar la brillantor. A **Idioma** pots escollir català, anglès, castellà o italià.
 
-Per exemple, a **Ajustos → Botó BOOT** pots triar l’app **El pot** amb dos clics, **Esfera següent** amb tres i **Ordre de veu** amb una pulsació llarga. També ho pots configurar a Mica Web, a Pocket, al panell Wi-Fi i a l’instal·lador USB. [Consulta les dreceres i els modes de veu](boto.md).
+Per exemple, a **Ajustos → Botó BOOT** pots triar l’app **El pot** amb dos clics, **Esfera següent** amb tres i **Ordre de veu** amb una pulsació llarga. A la demo sense connexió, obre [Fes-la teva → Botó BOOT](../build/Prova-micaOS.html#boto). També ho pots configurar a Mica Web, a Pocket, al panell Wi-Fi i a l’instal·lador USB. [Consulta les dreceres i els modes de veu](boto.md).
 
 ### Com funciona el panell web del rellotge
 

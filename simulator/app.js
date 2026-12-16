@@ -11,13 +11,39 @@
   const name=el("name"),dial=el("dial"),pixel=el("pixel"),lang=el("lang");
   let previousState=-1,previousTime=performance.now(),color=0;
   let buffer,frame,offset,previousFace=-1,revision=-1;
+  const keyField=key=>el("demo-"+key);
+  const decoder=new TextDecoder(),encoder=new TextEncoder();
+  const str=(ptr,n)=>decoder.decode(new Uint8Array(g.memory.buffer,ptr,n)).split("\0")[0];
+  let buttonVersion=-1,installed=[];
+  function buttonChoices(force=false){
+    const value=g.demoButtonsRevision();
+    if(value===buttonVersion&&!force)return;
+    buttonVersion=value;
+    const fields=new Int32Array(g.memory.buffer,g.getSettings(),21);
+    const bindings={shortcut:fields[7],triple:fields[19],hold:fields[20]};
+    MicaButtons.ids.forEach((key,i)=>bindings[key]=str(g.keyApp(i),13));
+    MicaButtons.show(keyField,bindings,installed);
+    el("keyVoice").hidden=!MicaButtons.keys.some(key=>bindings[key]===4);
+    const actions=MicaButtons.keys.map((key,i)=>["Dos clics","Tres clics","Mantén"][i]+" · "+keyField(key).selectedOptions[0].textContent);
+    el("boot").title=actions.join("\n");
+    el("boot").setAttribute("aria-description",actions.join(". "));
+  }
+  MicaButtons.keys.forEach((key,i)=>keyField(key).addEventListener("change",()=>{
+    const choice=MicaButtons.read(keyField);
+    const id=new Uint8Array(g.memory.buffer,g.keyApp(i),13);
+    id.fill(0);id.set(encoder.encode(choice[MicaButtons.ids[i]]));
+    const applied=g.demoShortcut(i,choice[key]);
+    buttonChoices(true);
+    el("keyNote").textContent=applied?"Drecera aplicada. Prova-la amb BOOT des de l’esfera.":
+      "Torna a l’esfera, desbloqueja-la i acaba els canvis pendents abans de tornar-ho a provar.";
+    draw();
+  }));
   function showState(state) {
     const face=g.dial(),version=g.inventoryRevision();
-    if (previousState===state && previousFace===face && revision===version) return;
-    if(version!==revision){
-      revision=version;
-      const str=(ptr,n)=>new TextDecoder().decode(new Uint8Array(g.memory.buffer,ptr,n)).split("\0")[0];
-      const {faces}=MicaButtons.catalog(g,str);
+    const changed=revision!==version;
+    if(changed){
+      const {faces,apps}=MicaButtons.catalog(g,str);
+      installed=apps;
       dial.length=4;
       for(let j=0;j<4;j++){
         const option=new Option(faces[j]||"Lliure");
@@ -25,7 +51,9 @@
         dial.append(option);clocks[4+j]=faces[j]||"Mica";
       }
     }
-    previousFace=face;
+    buttonChoices(changed);
+    if (previousState===state && previousFace===face && !changed)return;
+    revision=version;previousFace=face;
     previousState=state;
     canvas.dataset.state=String(state>>>0);
     const scheduled=!!(state&(1<<31));
@@ -197,7 +225,14 @@
   if(["#pocket","#alarmes"].includes(location.hash))go(42);
   if(["#apps","#casa","#camera"].includes(location.hash))el("tryApps").click();
   if(location.hash==="#crea")el("tryDesigns").click();
-  if(location.hash==="#boto")go(9);
+  el("demoBoot").addEventListener("toggle",()=>{
+    if(el("demoBoot").open)el("demoBoot").scrollIntoView({block:"nearest"});
+  });
+  el("testBoot").onclick=()=>{
+    go(20);el("boot").focus({preventScroll:true});
+    document.querySelector(".display").scrollIntoView({block:"center"});
+  };
+  if(location.hash==="#boto")el("demoBoot").open=true;
   if(location.hash==="#camera")go(11);
   if(["#pets","#mascotes"].includes(location.hash))el("tryPets").click();
   requestAnimationFrame(loop);
