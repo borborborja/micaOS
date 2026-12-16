@@ -20,6 +20,18 @@ import Foundation
         precondition(grant.relay==peer)
         do{_=try await grant.redeem();fatalError("Reused invitation")}
         catch let err as RelayFailure{precondition(err.message.hasPrefix("Accés revocat"))}
+        if peer.engine=="talk" {
+            let pcm=try load("spoken.pcm")
+            for spoken in [false,true] {
+                let reply=try await peer.talk(pcm,lang:"ca",token:key,spoken:spoken)
+                precondition(reply.question=="Bon dia!" && reply.answer=="Hola, Mica!" && !reply.clipped)
+                precondition(reply.sound==(spoken ? [Int16](repeating:289,count:1280) : []))
+            }
+            do { _=try await peer.ask("hello",language:"ca",history:[],voice:false,token:key);fatalError("Talk accepted text") }
+            catch is RelayFailure {}
+            print("Apple · TLS, Realtime transcript and exact original 16 kHz provider audio OK")
+            return
+        }
         let heard=try await peer.dictate(load("spoken.pcm"),lang:"ca",token:key)
         precondition(heard.lowercased().contains("bateria"),heard)
         let answer=try await peer.ask("Quant fan dos més dos? Respon amb el nombre en català.",language:"ca",

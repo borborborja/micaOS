@@ -68,6 +68,16 @@ final class Brain {
     protect(p,PocketRelay.INDEX+relay.identity,secret);
     p.apply();
   }
+  boolean realtime(){
+    if(prefs.getInt("provider",0)!=PocketRelay.INDEX)return false;
+    try{return "talk".equals(new JSONObject(prefs.getString("relay","")).getString("engine"));}
+    catch(JSONException e){return false;}
+  }
+  PocketRelay.Reply talk(byte[] input,String lang,boolean spoken)throws Exception{
+    if(!realtime())throw new IOException();
+    PocketRelay relay=new PocketRelay(prefs.getString("relay",""),false);
+    return relay.talk(this,token(PocketRelay.INDEX,relay.identity),input,lang,spoken);
+  }
   boolean relaySpeech(){
     return prefs.getInt("provider",0)==PocketRelay.INDEX&&prefs.getBoolean("relaySpeech",false);
   }

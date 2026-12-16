@@ -26,7 +26,8 @@ struct Profile:Codable,Equatable {
     var speech=true
     var relay:PocketRelay?
     var relaySpeech:Bool?
-    var relayDictation:Bool {provider == .relay && relaySpeech==true && relay != nil}
+    var realtime:Bool {provider == .relay && relay?.engine=="talk"}
+    var relayDictation:Bool {!realtime && provider == .relay && relaySpeech==true && relay != nil}
     var wrist:Bool?
     var voicePeer:UUID?
     func voiceAllowed(_ peer:UUID?)->Bool { wrist==true && peer != nil && voicePeer==peer }

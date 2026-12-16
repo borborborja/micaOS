@@ -7,7 +7,7 @@
 
 using Clock=std::chrono::steady_clock;
 static auto epoch=Clock::now();
-static unsigned notices=0,batches=0,questions=0,finished=0;
+static unsigned notices=0,batches=0,questions=0,finished=0,playerFrames=0,audioPackets=0;
 static std::vector<int16_t> microphone;
 static Mica::Chrono chronoWatch;
 static int reminder=-1;
@@ -18,6 +18,11 @@ static int beginTurn(const std::string &name) {
   if(Phone::snapshot().streaming||!Phone::linked())return 40;
   microphone.clear();
   if(name=="blocked")microphone.resize(12000);
+  else if(name=="silent"||name=="original"){
+    Mica::settings.speech=name=="silent"?1:0;
+    microphone.resize(12000,289);
+    playerFrames=audioPackets=0;
+  }
   else{
     const char *root=getenv("MICA_TEST_POCKET");
     if(!root || (name!="battery"&&name!="sum"))return 41;
@@ -61,6 +66,7 @@ static int commandLine(const std::string &message){
     if(bytes[0]=='N' && bytes.size()>2)++notices;
     if(bytes[0]=='K' && !status)++questions;
     if(bytes[0]=='D' && !status)++finished;
+    if(bytes[0]=='P' && !status)++audioPackets;
     if(bytes[0]=='C' && bytes.size()>1 && bytes[1]=='=' && !status)++batches;
     if(bytes[0]=='E'){
       const auto &s=value(bytes);
@@ -96,6 +102,12 @@ static int commandLine(const std::string &message){
   else if(message=="check-blocked"){
     const auto s=Phone::snapshot();
     return s.streaming||finished!=1||questions!=0||!same(s.status,"Activa la veu a l’app");
+  }
+  else if(message=="check-silent"||message=="check-original"){
+    Mica::Answer::Text full;
+    if(Phone::snapshot().streaming||questions||!Mica::answer.copy(full)||!same(full.value,"Hola, Mica!"))return 1;
+    return message=="check-silent" ? finished!=2 || audioPackets || playerFrames :
+                                    finished!=3 || audioPackets!=4 || playerFrames!=1920;
   }
   else if(message=="check-battery"||message=="check-sum"){
     Mica::Answer::Text full;
@@ -172,7 +184,16 @@ int main(){
   setenv("TZ","UTC0",1);tzset();Mica::settings.zone=1;
   inputFixture=sample;
   watch_set_language(WatchLanguage::Catalan);
-  onTick=[](int n){if(n==20 && Phone::snapshot().answering)radioFrame();};
+  onTick=[](int n){
+    if(n==20 && Phone::snapshot().answering){
+      radioFrame();
+      if(fill && Phone::snapshot().speaking){
+        int16_t block[480];int count=fill(block,480);
+        assert(count>=0&&count<=480);
+        playerFrames+=count;
+      }
+    }
+  };
   std::ifstream ogg("build/test.ogg",std::ios::binary);
   recordingData.assign(std::istreambuf_iterator<char>(ogg),std::istreambuf_iterator<char>());
   assert(!recordingData.empty());

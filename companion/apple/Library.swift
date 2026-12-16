@@ -49,6 +49,7 @@ struct Library:Codable {
     private var watchInput=false
     private var player:AVAudioPlayer?
     private var recorder:AVAudioRecorder?
+    private var questionProfile:String?
     private var meters:Task<Void,Never>?
     private var starting:UUID?
     enum Capture {case note,question}
@@ -124,7 +125,7 @@ struct Library:Codable {
             guard let self,self.capture==nil,self.profile.voiceAllowed(self.watch.peer) else {return}
             self.cancel(send:false)
             self.watchInput=true
-            guard !self.profile.relayDictation else{return}
+            guard !self.profile.relayDictation && !self.profile.realtime else{return}
             self.live=LiveInput(language) { [weak self] text in self?.watch.preview(text) }
         }
         watch.incoming={ [weak self] block in self?.live?.push(block) }
@@ -217,7 +218,7 @@ struct Library:Codable {
             if pending.provider.network && pending.provider != .relay && (remove || !draftKey.isEmpty) {
                 try Secret.store(remove ? "" : draftKey.trim,pending.identity)
             }
-            if profile.wrist != pending.wrist || profile.voicePeer != pending.voicePeer || profile.relayDictation != pending.relayDictation || remove {cancel()}
+            if profile.wrist != pending.wrist || profile.voicePeer != pending.voicePeer || profile.relayDictation != pending.relayDictation || profile.speech != pending.speech || remove {cancel()}
             if profile.identity != pending.identity {
                 cancel()
                 if profile.provider.network { try Secret.store("",profile.identity) }
@@ -369,6 +370,7 @@ struct Library:Codable {
         localResult="";found=nil
         let id=token, locale=language ?? profile.language
         let config=profile
+        let read=config.speech && (here || !watch.watchSilent)
         busy=true;speaking=pcm != nil && !here
         status=pcm != nil ? "Transcrivint al dispositiu…" : "Pensant…"
         work=Task { [weak self] in
@@ -381,8 +383,18 @@ struct Library:Codable {
             }
             do {
                 var query=question
+                var realtime:PocketRelay.Reply?
                 if let pcm {
-                    if !here,config.relayDictation,let relay=config.relay{
+                    if config.realtime,let relay=config.relay {
+                        status="OpenClaw Realtime · Esperant resposta…"
+                        if speaking {watch.enqueue("AOpenClaw Realtime…")}
+                        let samples=pcm.map{$0.littleEndian}.withUnsafeBytes{Data($0)}
+                        let result=try await relay.talk(samples,lang:locale,token:Secret.fetch(config.identity),spoken:read)
+                        try Task.checkCancellation()
+                        guard token==id,here || (watch.connected && profile.voiceAllowed(watch.peer)) else{return}
+                        realtime=result
+                        query=result.question.isEmpty ? "Pregunta de veu":result.question
+                    }else if !here,config.relayDictation,let relay=config.relay{
                         status="Whisper · Transcrivint al teu pont…"
                         watch.enqueue("ADictant al pont…")
                         let samples=pcm.map{$0.littleEndian}.withUnsafeBytes{Data($0)}
@@ -396,12 +408,16 @@ struct Library:Codable {
                 try Task.checkCancellation()
                 let history=Array(library.turns.dropFirst(max(0,library.contextStart)))
                 let memory=library.shareMemory ? library.memory : ""
-                let action=LocalAction.parse(query)?.dated(locale)
+                // The gateway already processed this turn. Never reinterpret
+                // its transcript as a second local action or model request.
+                let action=realtime==nil ? LocalAction.parse(query)?.dated(locale) : nil
                 if action==nil {library.turns.append(Turn(role:"user",content:query))}
                 message=""
                 if speaking {watch.enqueue("A"+query)}
                 let reply:String
-                if let action {
+                if let realtime {
+                    reply=realtime.answer.isEmpty ? "Resposta de veu":realtime.answer
+                } else if let action {
                     reply=try await local(action,locale)
                 } else {
                     guard config.provider != .none else {
@@ -426,22 +442,27 @@ struct Library:Codable {
                 let spoken = action==nil ? Readable.plain(reply):reply
                 if speaking {
                     watch.reply(spoken)
-                    if config.speech {
+                    if read {
                         status="Enviant la veu…"
-                        let audio=try await speaker.make(spoken,language:locale)
+                        let audio:[Int16]
+                        if let realtime {audio=realtime.sound}
+                        else {audio=try await speaker.make(spoken,language:locale)}
                         try Task.checkCancellation()
-                        try await watch.sendAudio(audio,text:spoken)
+                        if !audio.isEmpty {try await watch.sendAudio(audio,text:spoken)}
                     }
-                } else if here && config.speech {
+                } else if here && read && realtime?.audio.isEmpty != true {
                     status="Preparant la veu…"
-                    let samples=try await speaker.make(spoken,language:locale)
+                    let samples:[Int16]
+                    if let realtime {samples=realtime.sound}
+                    else {samples=try await speaker.make(spoken,language:locale)}
                     try Task.checkCancellation()
                     let output=try AVAudioPlayer(data:Sound.localAudio(samples))
                     player=output;output.delegate=self
                     guard output.play() else {throw PocketError("No s’ha pogut reproduir la veu.")}
                     playingReply=true
                 }
-                status=""
+                status=realtime?.clipped==true ? "Àudio limitat a 32 s. Llegeix la resta al xat." :
+                    read && realtime?.audio.isEmpty==true ? "Realtime només ha retornat text." : ""
             } catch is CancellationError {} catch {
                 if token==id {
                     status=error.localizedDescription
@@ -610,7 +631,7 @@ extension Pocket {
     }
     func startCapture(_ source:Capture) {
         guard loaded,capture==nil,starting==nil else {return}
-        let request=UUID()
+        let request=UUID(),destination=profile.identity
         starting=request
         cancel();stopPlayback()
         Task {
@@ -629,6 +650,7 @@ extension Pocket {
                 try FileManager.default.setAttributes([.protectionKey:FileProtectionType.completeUnlessOpen],ofItemAtPath:file.path)
                 #endif
                 guard mic.record(forDuration:source == .note ? 7200:24) else {throw PocketError("El micròfon no està disponible.")}
+                questionProfile=source == .question ? destination:nil
                 recorder=mic;capture=source;elapsed=0;bookmarks=[]
                 meters=Task { [weak self,weak mic] in
                     while !Task.isCancelled {
@@ -678,6 +700,9 @@ extension Pocket {
                 try adoptCapture(file)
             } else {
                 defer {try? FileManager.default.removeItem(at:file)}
+                guard profile.identity==questionProfile else{
+                    throw PocketError("Ha canviat l’assistent. S’ha descartat la pregunta.")
+                }
                 let samples=try Sound.question(file)
                 tab=1
                 answer(nil,pcm:samples,here:true)

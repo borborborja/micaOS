@@ -144,7 +144,9 @@ build/openclaw-tests/bin/python tests/agent_live.py --firmware \
   --binary build/panel/native/Mica-Pont-arm64 --whisper build/voice-test/ggml-large-v3-turbo-q5_0.bin
 ```
 
-Per provar el telèfon, substitueix `--firmware` per `--pocket apple` al Mac o `--pocket android --emulator emulator-PORT` amb una màquina virtual de prova. Aquestes vies fan servir TLS, una invitació d’un sol ús i credencials temporals.
+Amb el model de Realtime de laboratori pots afegir `--native apple --native android-ble` a `tests/openclaw_live.py`. Per provar el pont empaquetat, afegeix també `--binary build/panel/native/Mica-Pont-arm64`. Aquestes proves obren un Gateway real amb un proveïdor local de prova, tallen un torn, comproven el següent i validen el text, l’àudio i la retirada de credencials. Android fa servir l’emulador de [Bluetooth virtual](bluetooth.md).
+
+Per provar el telèfon amb el perfil d’agent, substitueix `--firmware` per `--pocket apple` al Mac o `--pocket android --emulator emulator-PORT` amb una màquina virtual de prova. Aquestes vies fan servir TLS, una invitació d’un sol ús i credencials temporals.
 
 La regressió de veu local es pot repetir al Mac amb les veus indicades a `tests/dictation.py`. Compara l’ordre que s’ha interpretat amb l’esperada i, per a les alarmes, comprova també l’hora. No és una mesura de precisió de la transcripció.
 

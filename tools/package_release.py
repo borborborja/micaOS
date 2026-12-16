@@ -16,6 +16,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import unicodedata
 from urllib.parse import unquote, urlsplit
 import zipfile
 import zlib
@@ -99,7 +100,18 @@ def manuals(folder, info, commit, apk, with_model, archive):
         source = ROOT / ("tests/qemu/README.md" if doc == "qemu" else f"docs/{doc}.md")
         tokens = md.parse(source.read_text(encoding="utf-8"))
         headers = []
+        anchors=set()
         for i, token in enumerate(tokens):
+            if token.type=="heading_open":
+                title_text=unicodedata.normalize("NFKD",tokens[i+1].content).encode("ascii","ignore").decode()
+                slug=re.sub("[^a-z0-9]+","-",title_text.lower()).strip("-") or "seccio"
+                anchor=slug
+                suffix=1
+                while anchor in anchors:
+                    anchor=f"{slug}-{suffix}"
+                    suffix+=1
+                anchors.add(anchor)
+                token.attrSet("id",anchor)
             if token.type == "table_open":
                 headers = []
             elif token.type == "th_open":
@@ -113,7 +125,7 @@ def manuals(folder, info, commit, apk, with_model, archive):
         article = md.renderer.render(tokens, md.options, {})
         article = article.replace('href="../tests/qemu/README.md"', 'href="qemu.html"')
         article = article.replace('href="../../docs/', 'href="')
-        article = re.sub(r'href="([a-z0-9-]+)\.md"', r'href="\1.html"', article)
+        article = re.sub(r'href="([a-z0-9-]+)\.md(#[a-z0-9-]+)?"', r'href="\1.html\2"', article)
         article = article.replace("<table>", '<div class="tab"><table>').replace("</table>", "</table></div>")
         images.update(re.findall(r'src="(previews/[\w-]+\.png)"', article))
         links = []

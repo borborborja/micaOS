@@ -19,7 +19,7 @@ from bumble.transport import open_transport
 
 ADB = ["adb", "-s", "emulator-5678"]
 TEST = "cat.micaos.pocket.test/cat.micaos.pocket.Check"
-PERMITTED = {"yes", "no", "glass", "lock", "unlock", "permit-notes", "speak-blocked", "speak-battery", "speak-sum",
+PERMITTED = {"yes", "no", "glass", "lock", "unlock", "permit-notes", "speak-blocked", "speak-battery", "speak-sum", "speak-silent", "speak-original",
              "wake-permit", "wake-add", "wake-stop", "wake-hold", "clock-stop"}
 STAMP = time.monotonic()
 

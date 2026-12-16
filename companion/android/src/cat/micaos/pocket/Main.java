@@ -92,7 +92,7 @@ public final class Main extends Activity {
       prefs.edit().putString(key,peer).apply();updateSharing();
       status(audio?"Veu autoritzada en aquesta Mica.":"Avisos autoritzats. Revisa l’accés d’Android.");
     };
-    if(audio&&!brain.relaySpeech())authorize(new String[]{Manifest.permission.RECORD_AUDIO},grant);
+    if(audio&&!nativeSpeech())authorize(new String[]{Manifest.permission.RECORD_AUDIO},grant);
     else grant.run();
   }
   void keepState(boolean active){
@@ -343,7 +343,7 @@ public final class Main extends Activity {
     if(isDestroyed())return;
     searchId++;
     if(composer!=null){draft=composer.getText().toString();composer=null;}
-    if(tab!=i){details="";stopPlayer();}
+    if(tab!=i){details="";stopPlayer();if(talkingHere!=null)cancelSpeech();}
     tab=i;body.removeAllViews();nav.removeAllViews();
     for(int k=0;k<tabs.length;k++){
       final int j=k;Button b=button(nav,tabs[k],k==tab?MINT:MUTED,()->{details="";show(j);});
@@ -730,6 +730,7 @@ public final class Main extends Activity {
       }
     }
     LinearLayout compose=card();
+    if(brain.realtime()){talkCard(compose);return;}
     tag(compose,sending?"PENSANT…":"TORN NOU",MINT);
     composer=input(compose,"Què vols saber?",draft,2);
     composer.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8000)});
@@ -750,6 +751,97 @@ public final class Main extends Activity {
     }));
     label(compose,index==PocketRelay.INDEX?"El xat del mòbil és temporal. Amb OpenClaw, el pont utilitza l’historial de la sessió de l’agent. La memòria és opcional.":"El xat és temporal. S’envien el missatge i fins a quatre torns anteriors. La memòria és opcional.",14,MUTED);
   }
+  private TalkAudio talkingHere;
+  private boolean watchSilent;
+  private boolean nativeSpeech(){return brain.relaySpeech() || brain.realtime();}
+  private boolean watchSpeaker(){return !watchSilent && prefs.getBoolean("read",true);}
+  private void talkCard(LinearLayout compose) {
+    tag(compose,"OPENCLAW REALTIME",MINT);
+    boolean read=prefs.getBoolean("read",true);
+    if(talkingHere!=null && !sending){
+      label(compose,"Escoltant · S’enviarà la pregunta al cap de 25 segons o quan toquis Envia.",16,PEACH);
+      button(compose,"Envia la pregunta",MINT,()->{talkingHere.submit=true;sending=true;show(1);});
+    }else if(!sending){
+      label(compose,"La veu va a OpenClaw a través del teu pont. El proveïdor pot consultar l’agent segons els permisos de la sessió.",15,MUTED);
+      button(compose,read?"Resposta · Veu i text":"Resposta · Només text",VIOLET,()->{
+        prefs.edit().putBoolean("read",!read).apply();show(1);
+      });
+      button(compose,"Parla",MINT,()->authorize(new String[]{Manifest.permission.RECORD_AUDIO},()->{
+        if(tab!=1||!brain.realtime()||Capture.active||watchInput||voice){status("Acaba primer la conversa o la gravació.");return;}
+        stopPlayer();cancelSpeech();talkingHere=new TalkAudio();
+        realtime(null,language(),false);
+      }));
+    }else label(compose,"Esperant OpenClaw…",16,INK);
+    if(talkingHere!=null||sending)button(compose,"Atura",RED,()->{
+      boolean wrist=voice;cancelSpeech();if(wrist)link.send("D");show(1);status("Aturat");
+    });
+    label(compose,"Per iniciar un xat de text, tria el perfil d’agent d’OpenClaw a Mica Pont.",14,MUTED);
+  }
+  private void realtime(byte[] captured,String language,boolean wrist){
+    final int ticket=revision;
+    final TalkAudio local=talkingHere;
+    final boolean sound=wrist?watchSpeaker():prefs.getBoolean("read",true);
+    sending=wrist;
+    if(wrist)link.send("AOpenClaw Realtime…");
+    status(wrist?"OpenClaw Realtime · Esperant resposta…":"Escoltant · Màxim 25 s");
+    if(tab==1)show(1);
+    current=worker.submit(()->{
+      byte[] samples=captured;
+      try{
+        if(samples==null){
+          samples=local.record();
+          runOnUiThread(()->{
+            if(ticket!=revision||isDestroyed())return;
+            sending=true;status("OpenClaw Realtime · Esperant resposta…");
+            if(tab==1)show(1);
+          });
+        }
+        if(Thread.currentThread().isInterrupted())return;
+        PocketRelay.Reply result=brain.talk(samples,language,sound);
+        runOnUiThread(()->{
+          if(ticket!=revision||isDestroyed()||!brain.realtime()||(wrist&&(!link.connected||!voiceAllowed()))){
+            Arrays.fill(result.sound,(short)0);return;
+          }
+          String caption=result.question.isEmpty()?"Pregunta de veu":result.question;
+          String words=result.answer.isEmpty()?"Resposta de veu":result.answer;
+          chat.add(new String[]{caption,words});if(chat.size()>24)chat.remove(0);
+          receivedAt=SystemClock.uptimeMillis();
+          boolean play=result.sound.length>0&&prefs.getBoolean("read",true);
+          String message=result.clipped?"Àudio limitat a 32 s. Obre el text per llegir la resta.":play?"Resposta de Realtime":"Resposta rebuda en text";
+          sending=false;
+          try{
+            if(wrist){
+              link.reply(words);
+              if(play){link.speak(result.sound,words);voice=false;}else endSpeech(message);
+            }else if(play){
+              sending=true;
+              local.play(result.sound,()->{
+                if(ticket!=revision)return;
+                talkingHere=null;sending=false;if(tab==1)show(1);
+              });
+            }else talkingHere=null;
+            status(message);
+          }catch(RuntimeException problem){
+            sending=false;talkingHere=null;
+            if(wrist)endSpeech("Consulta el text al canell.");
+            status("No s’ha pogut reproduir la veu. Consulta la resposta al xat.");
+          }finally{Arrays.fill(result.sound,(short)0);}
+          if(tab==1||tab==0)show(tab);
+        });
+      }catch(Exception e){
+        runOnUiThread(()->{
+          if(ticket!=revision||isDestroyed())return;
+          sending=false;talkingHere=null;
+          String message=e instanceof PocketRelay.Failure?e.getMessage():e instanceof javax.net.ssl.SSLException?
+            "Comprova el certificat i l’hora.":e instanceof SecurityException?"Cal permís de micròfon.":
+            "Sense resposta. Comprova OpenClaw abans de repetir l’acció.";
+          if(wrist&&link.connected)link.send("A"+message);
+          endSpeech(message);
+          if(tab==1)show(1);
+        });
+      }finally{if(samples!=null)Arrays.fill(samples,(byte)0);}
+    });
+  }
   private boolean watchInput;
   void cancelSpeech(){
     watchInput=false;
@@ -759,6 +851,7 @@ public final class Main extends Activity {
     if(choice!=null){choice.dismiss();choice=null;}
     if(current!=null)current.cancel(true);
     current=null;sending=false;voice=false;phoneReply=false;
+    if(talkingHere!=null){talkingHere.stop();talkingHere=null;}
     brain.cancel();speech.cancel();
   }
   void endSpeech(String reason){
@@ -772,13 +865,14 @@ public final class Main extends Activity {
   }
   private boolean voiceAllowed(){
     return link.authorized(VOICE_PEER) &&
-      (brain.relaySpeech()||checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED);
+      (nativeSpeech()||checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED);
   }
-  void startListening(String language){
+  void startListening(String language,boolean textOnly){
     cancelSpeech();
+    watchSilent=textOnly;
     if(Capture.active||!voiceAllowed())return;
     watchInput=true;
-    if(brain.relaySpeech())return;
+    if(nativeSpeech())return;
     String selected=Arrays.asList(languages).contains(language)?language:language();
     speech.begin(selected,text->{
       if(link.connected && voiceAllowed())link.preview(text);
@@ -802,6 +896,9 @@ public final class Main extends Activity {
     }
     if(!Arrays.asList(languages).contains(language))language=language();
     final String selected=language;
+    if(reply&&brain.realtime()){
+      realtime(audio,selected,true);return;
+    }
     if(reply&&brain.relaySpeech()){
       final int ticket=revision;
       status("Whisper · Transcrivint al teu pont…");link.send("ADictant al pont…");
@@ -961,7 +1058,7 @@ public final class Main extends Activity {
     if(phoneReply && prefs.getBoolean("read",true))speech.readHere(value,language);
     if(reply&&link.connected){
       link.reply(value);
-      if(prefs.getBoolean("read",true))speech.read(Alerts.clean(value,900),language);
+      if(watchSpeaker())speech.read(Alerts.clean(value,900),language);
       else endSpeech("Resposta local en text");
     }
   }
@@ -1011,7 +1108,7 @@ public final class Main extends Activity {
           if(phoneReply && prefs.getBoolean("read",true))speech.readHere(plain,language);
           if(reply&&link.connected){
             link.reply(plain);
-            if(prefs.getBoolean("read",true))speech.read(plain,language);
+            if(watchSpeaker())speech.read(plain,language);
             else endSpeech("Resposta rebuda en text");
           }
         });
@@ -1032,7 +1129,8 @@ public final class Main extends Activity {
     if(isFinishing()||isDestroyed())return;
     String notice=relay.label()+"\n\nPetjada del pont\n"+relay.code+
       "\n\nCompara-la amb la que mostra el pont al teu ordinador. Accepta només si coincideix i has creat tu la invitació.\n\n"+
-      (relay.engine.equals("agent")?"Compartiràs amb el rellotge una sessió d’OpenClaw, el seu historial i les eines autoritzades. ":
+      (relay.engine.equals("talk")?"Cada pregunta de veu es transmetrà a OpenClaw Realtime i al seu proveïdor. Pot utilitzar les eines de la sessió. ":
+        relay.engine.equals("agent")?"Compartiràs amb el rellotge una sessió d’OpenClaw, el seu historial i les eines autoritzades. ":
         "El pont processarà el text amb el motor indicat. ")+
       "Substituiràs l’assistent actual. Es desactivaran la memòria compartida i la veu del canell fins que les tornis a autoritzar.";
     new AlertDialog.Builder(this).setTitle("Vincula Mica Pont").setMessage(notice)
@@ -1109,11 +1207,15 @@ public final class Main extends Activity {
       }catch(IllegalArgumentException ex){status(ex.getMessage());}
        catch(Exception ex){status("Error en desar la clau al dispositiu.");}
     });
-    lists(ai,"Memòria de l’assistent","memory");
-    toggle(ai,"Inclou la memòria en cada consulta","remember",false);
+    if(!brain.realtime()){
+      lists(ai,"Memòria de l’assistent","memory");
+      toggle(ai,"Inclou la memòria en cada consulta","remember",false);
+    }
     LinearLayout audio=card();
     tag(audio,"VEU",VIOLET);
-    if(index==PocketRelay.INDEX){
+    if(brain.realtime()){
+      label(audio,"OpenClaw Realtime processa la veu de cada pregunta. Al canell, deixa anar la mascota per enviar fins a 15 segons. La veu de resposta és la del proveïdor. Les notes llargues no s’hi envien.",15,MUTED);
+    }else if(index==PocketRelay.INDEX){
       CheckBox relay=toggle(audio,"Envia la veu del canell a Whisper del meu pont","relaySpeech",false);
       label(audio,"En activar-ho, cada pregunta del canell envia fins a 15 segons d’àudio al teu ordinador. Pocket interpreta el text abans de consultar el model. Les notes llargues no s’hi envien.",14,MUTED);
       relay.setOnCheckedChangeListener((v,on)->{
@@ -1123,7 +1225,7 @@ public final class Main extends Activity {
         }
       });
     }
-    label(audio,"Android ha de tenir instal·lats el reconeixement i la veu locals. El servei pot ignorar l’entrada externa. Revisa el permís de micròfon.",14,MUTED);
+    if(!brain.realtime())label(audio,"Android ha de tenir instal·lats el reconeixement i la veu locals. El servei pot ignorar l’entrada externa. Revisa el permís de micròfon.",14,MUTED);
     Spinner language=select(audio,languageNames,prefs.getInt("lang",0));
     language.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
       public void onNothingSelected(AdapterView<?> parent){}
@@ -1131,7 +1233,8 @@ public final class Main extends Activity {
     });
     label(audio,"El dictat del canell es processa amb l’assistent triat. Autoritza només el rellotge connectat.",14,MUTED);
     shareVoice=button(audio,"Activa la veu",INK,()->shareWithWatch(true));
-    toggle(audio,"Llegeix les respostes de veu","read",true);
+    toggle(audio,"Resposta parlada i escrita","read",true);
+    label(audio,"Desactiva-ho per rebre només text. Si al rellotge tries Text, la resposta sempre serà silenciosa.",14,MUTED);
     LinearLayout alerts=card();
     tag(alerts,"AVISOS",PEACH);
     label(alerts,"Tria les aplicacions, autoritza aquest rellotge i dona accés a Pocket a les notificacions d’Android. La resta de rellotges no rebran els avisos.",14,MUTED);
@@ -1242,6 +1345,7 @@ public final class Main extends Activity {
     checkCapture();
   }
   @Override public void onStop(){
+    if(talkingHere!=null){cancelSpeech();if(tab==1)show(1);}
     timer.removeCallbacks(monitor);
     if(foregroundOnly&&!isChangingConfigurations())Capture.finish();
     super.onStop();

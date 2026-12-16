@@ -395,7 +395,7 @@ private struct Chat:View {
     @State private var clear=false
     var body:some View {
         HStack {
-            Text(store.library.profile.provider.rawValue).foregroundStyle(Paint.mint)
+            Text(store.library.profile.realtime ? "OpenClaw Realtime":store.library.profile.provider.rawValue).foregroundStyle(Paint.mint)
             Spacer()
             if !store.library.turns.isEmpty {Button("Esborra el xat"){clear=true}.buttonStyle(.plain).foregroundStyle(Paint.muted)}
         }.confirmationDialog("Esborrar tot el xat?",isPresented:$clear) {
@@ -405,6 +405,7 @@ private struct Chat:View {
         if store.library.turns.isEmpty {
             SectionPanel("Què vols saber?",store.library.profile.provider == .none ?
                       "Pots dir «Afegeix llet a la llista de la compra» o «Recorda’m trucar» en local. Tria l’assistent a Ajustos per fer altres consultes." :
+                      store.library.profile.realtime ? "Parla des del rellotge o des d’aquí. Per iniciar un xat de text, vincula el perfil d’agent d’OpenClaw." :
                       "Pots parlar des del rellotge o escriure aquí. La memòria es controla des d’El meu dia.") {
                 Button("Configura l’assistent"){store.tab=4}.buttonStyle(PocketButton(bright:false))
             }
@@ -431,19 +432,31 @@ private struct Chat:View {
             }
         }
         if !store.status.isEmpty {Text(store.status).font(.callout).foregroundStyle(Paint.warm)}
-        HStack {
+        if store.library.profile.realtime {
+            if store.busy {
+                Button("Atura"){store.cancel()}.buttonStyle(PocketButton(bright:false))
+            } else {
+                Text(store.library.profile.speech ? "Resposta · Veu i text" : "Resposta · Només text")
+                    .font(.callout).foregroundStyle(Paint.mint)
+                Button("Canvia la resposta a Ajustos"){store.tab=4}.buttonStyle(.plain)
+            }
+        } else {
+          HStack {
             TextField("Pregunta a la Mica",text:$store.message,axis:.vertical).lineLimit(1...7).entry().onSubmit { ask() }
             Button {if store.busy {store.cancel()} else {ask()} } label:{
                 Image(systemName:store.busy ? "stop.fill":"arrow.up").font(.title2.bold())
                     .frame(width:46,height:46).background(Paint.mint,in:Circle()).foregroundStyle(Paint.base)
             }.buttonStyle(.plain).accessibilityLabel(store.busy ? "Atura":"Envia")
+          }
         }
         if store.playingReply {
             Button("Atura la veu"){store.stopPlayback()}.buttonStyle(PocketButton(bright:false))
         } else if store.capture==nil && !store.busy {
             Button {store.startCapture(.question)} label:{Label("Parla amb la Mica",systemImage:"mic.fill")}
                 .buttonStyle(PocketButton(bright:false))
-            Text("Toca Envia quan acabis. La transcripció es fa aquí. Només s’envia el text a l’assistent triat.")
+            Text(store.library.profile.realtime ?
+                "Toca Envia quan acabis. Al cap de 24 segons s’envia la veu a OpenClaw Realtime a través del pont." :
+                "Toca Envia quan acabis. La transcripció es fa aquí. Només s’envia el text a l’assistent triat.")
                 .font(.footnote).foregroundStyle(Paint.muted)
         }
     }
@@ -768,7 +781,9 @@ private struct PairPanel:View {
         Button("Vincula el pont"){browse=true}.buttonStyle(PocketButton()).disabled(store.busy)
             .fileImporter(isPresented:$browse,allowedContentTypes:[.json],onCompletion:read)
             .alert(item:$invitation){ link in
-                let scope=link.relay.engine=="agent" ?
+                let scope=link.relay.engine=="talk" ?
+                    "Cada pregunta de veu es transmetrà a OpenClaw Realtime i al seu proveïdor. Pot utilitzar les eines de la sessió." :
+                    link.relay.engine=="agent" ?
                     "Compartiràs amb el rellotge una sessió d’OpenClaw, el seu historial i les eines autoritzades." :
                     "El pont processarà el text amb el motor indicat."
                 return Alert(title:Text("Vincula Mica Pont"),message:Text(link.relay.label+"\n\nPetjada del pont\n"+link.relay.code +
@@ -778,10 +793,14 @@ private struct PairPanel:View {
             }
         if store.pending.provider == .relay,let target=store.pending.relay {
             Text(target.label+"\nPetjada · "+target.code).font(.callout).foregroundStyle(Paint.mint)
-            Toggle("Envia la veu del canell a Whisper del meu pont",isOn:Binding(
+            if target.engine=="talk" {
+                Text("Prem la mascota per parlar. En deixar-la anar, l’àudio de la pregunta s’enviarà al proveïdor de Realtime configurat a OpenClaw. Les notes llargues no s’hi envien.").font(.callout).foregroundStyle(Paint.muted)
+            } else {
+              Toggle("Envia la veu del canell a Whisper del meu pont",isOn:Binding(
                 get:{store.pending.relaySpeech==true},set:{store.pending.relaySpeech=$0}
             )).toggleStyle(.switch)
             Text("Si ho actives, cada pregunta del canell enviarà fins a 15 segons d’àudio al teu ordinador. Les gravacions llargues es queden aquí. Desa els ajustos per aplicar el canvi.").font(.callout).foregroundStyle(Paint.muted)
+            }
             Button("Desvincula aquest pont") {
                 store.pending.provider = .none;store.pending.wrist=false;store.pending.voicePeer=nil
                 store.configure()
@@ -825,7 +844,7 @@ private struct SettingsPane:View {
             Picker("Idioma del xat i les notes",selection:$store.pending.language) {
                 Text("Català").tag("ca");Text("Castellano").tag("es");Text("English").tag("en");Text("Italiano").tag("it")
             }.pickerStyle(.menu)
-            Toggle("Envia el dictat d’aquesta Mica a l’assistent",isOn:Binding(
+            Toggle(store.pending.realtime ? "Autoritza la veu d’aquesta Mica a Realtime":"Envia el dictat d’aquesta Mica a l’assistent",isOn:Binding(
                 get:{store.pending.voiceAllowed(store.watch.peer)},set:{on in
                     store.pending.wrist=on;store.pending.voicePeer=on ? store.watch.peer:nil
                 }
@@ -838,8 +857,10 @@ private struct SettingsPane:View {
             } else if store.watch.peer==nil {
                 Text("Connecta la Mica per autoritzar-ne el dictat.").font(.callout).foregroundStyle(Paint.muted)
             }
-            Toggle("Envia veu al rellotge",isOn:$store.pending.speech).toggleStyle(.switch)
-            Text("En parlar des del rellotge, s’utilitza el seu idioma. Si el dispositiu no té dictat local per a aquest idioma, la Mica ho indica a la pantalla.").foregroundStyle(Paint.muted).font(.callout)
+            Picker("Resposta",selection:$store.pending.speech){
+                Text("Només text").tag(false);Text("Veu i text").tag(true)
+            }.pickerStyle(.segmented)
+            Text("Si tries Text al rellotge, la resposta sempre serà silenciosa. Per sentir-la, tria Veu també al rellotge.").foregroundStyle(Paint.muted).font(.callout)
         }
         Button("Desa els ajustos"){store.configure()}.buttonStyle(PocketButton())
         #if os(iOS)

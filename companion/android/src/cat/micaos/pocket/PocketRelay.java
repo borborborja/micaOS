@@ -41,7 +41,7 @@ final class PocketRelay {
     anchor=item.getString("anchor");target=item.getString("target");engine=item.getString("engine");
     if(!item.getString("format").equals("mica-pocket-v1")||!host.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")||
        port<1024||port>65535||anchor.length()>1900||target.isEmpty()||target.getBytes(UTF_8).length>160||
-       target.matches("(?s).*[\\p{Cntrl}\\p{Cf}].*")||!Arrays.asList("apple","agent","local").contains(engine))throw new IOException();
+       target.matches("(?s).*[\\p{Cntrl}\\p{Cf}].*")||!Arrays.asList("apple","agent","local","talk").contains(engine))throw new IOException();
     InetAddress remote=InetAddress.getByName(host);
     if(!(remote instanceof Inet4Address)||!host.equals(remote.getHostAddress())||
         !(remote.isSiteLocalAddress()||remote.isLoopbackAddress()||remote.isLinkLocalAddress()))throw new IOException();
@@ -65,7 +65,7 @@ final class PocketRelay {
       .put("anchor",anchor).put("engine",engine).put("target",target).toString();
   }
   String label(){
-    return (engine.equals("agent")?"OpenClaw":engine.equals("local")?"Ollama":"Apple")+" · "+target+"\n"+host+":"+port;
+    return (engine.equals("talk")?"OpenClaw Realtime":engine.equals("agent")?"OpenClaw":engine.equals("local")?"Ollama":"Apple")+" · "+target+"\n"+host+":"+port;
   }
   private SSLSocketFactory factory()throws Exception{
     KeyStore store=KeyStore.getInstance(KeyStore.getDefaultType());
@@ -78,6 +78,9 @@ final class PocketRelay {
   }
 
   private JSONObject send(Brain owner,String route,String secret,byte[] content,String voice)throws Exception{
+    return send(owner,route,secret,content,voice,null);
+  }
+  private JSONObject send(Brain owner,String route,String secret,byte[] content,String voice,String turn)throws Exception{
     if(!secret.matches("[0-9a-zA-Z_-]{43}"))throw new Failure("Vincula el pont als ajustos.");
     if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
     HttpsURLConnection conn=(HttpsURLConnection)new URL(address+route).openConnection(Proxy.NO_PROXY);
@@ -90,18 +93,24 @@ final class PocketRelay {
       conn.setRequestProperty("Authorization","Bearer "+secret);
       conn.setRequestProperty("Accept","application/json");
       if(voice!=null)conn.setRequestProperty("X-Mica-Language",voice);
+      if(turn!=null)conn.setRequestProperty("X-Mica-Turn",turn);
       conn.setDoOutput(true);conn.setFixedLengthStreamingMode(content.length);
       if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
       try(OutputStream out=conn.getOutputStream()){out.write(content);}
       int status=conn.getResponseCode();
       if(status==401)throw new Failure("Accés revocat o invitació caducada. Torna a vincular el pont.");
       if(status==409)throw new Failure("El pont està ocupat o la consulta ja s’ha enviat.");
+      if(status==403)throw new Failure("Revisa els permisos de Mica Pont a OpenClaw.");
+      if(status==422)throw new Failure("Sense transcripció. Tria Veu o revisa OpenClaw.");
+      if(status==429)throw new Failure("Massa consultes. Espera abans de tornar-hi.");
+      if(status==503)throw new Failure("Realtime no disponible. Revisa el proveïdor i el model.");
+      if(status==504)throw new Failure("Temps esgotat. Comprova l’acció abans de repetir.");
       if(status!=200)throw new Failure("El pont no ha pogut completar la consulta.");
       ByteArrayOutputStream data=new ByteArrayOutputStream();
       try(InputStream in=conn.getInputStream()){
         byte[] chunk=new byte[4096];
         for(int n;(n=in.read(chunk))!=-1;){
-          if(data.size()+n>120000)throw new IOException();
+          if(data.size()+n>(turn==null?120000:1520000))throw new IOException();
           data.write(chunk,0,n);
         }
       }
@@ -122,10 +131,33 @@ final class PocketRelay {
     if(result.isEmpty()||result.length()>6000)throw new Failure("No he sentit la pregunta. Torna-hi.");
     return result;
   }
+  static final class Reply{
+    final String question,answer;
+    final short[] sound;
+    final boolean clipped;
+    Reply(JSONObject reply,boolean spoken)throws Exception{
+      question=reply.getString("question").trim();
+      answer=Readable.visible(reply.getString("answer")).trim();
+      clipped=reply.getBoolean("clipped");
+      byte[] raw=Base64.decode(reply.getString("audio"),Base64.NO_WRAP);
+      if((!spoken&&raw.length>0)||raw.length%2!=0||raw.length>1024000||
+         (answer.isEmpty()&&raw.length==0)||answer.length()>32000||question.length()>6000)throw new IOException();
+      sound=new short[raw.length/2];
+      java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(sound);
+      Arrays.fill(raw,(byte)0);
+    }
+  }
+  Reply talk(Brain owner,String secret,byte[] pcm,String lang,boolean spoken)throws Exception{
+    if(!engine.equals("talk")||pcm.length<3200||pcm.length>800000||pcm.length%2!=0||
+        !Arrays.asList("ca","es","en","it").contains(lang))throw new Failure("Revisa la durada i l’idioma de la pregunta.");
+    String turn=UUID.randomUUID().toString().replace("-","")+(spoken?":voice":":text");
+    return new Reply(send(owner,"realtime",secret,pcm,lang,turn),spoken);
+  }
   private static String clip(String value){
     return value.substring(0,value.offsetByCodePoints(0,Math.min(1900,value.codePointCount(0,value.length()))));
   }
   String ask(Brain owner,String secret,String text,String lang,JSONArray history,boolean voice)throws Exception{
+    if(engine.equals("talk"))throw new Failure("Aquest perfil Realtime admet preguntes de veu. Prem Parla a Xat.");
     JSONArray turns=new JSONArray();
     // Agent mode already has the Gateway's own private session history.
     if(!engine.equals("agent")){

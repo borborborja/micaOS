@@ -337,8 +337,10 @@ final class Link implements AgendaSync.Sink {
           break;
         case 'B':
           outgoing.removeIf(d->d[0]=='P'||d[0]=='D'||d[0]=='A'||d[0]=='Q'||d[0]=='Z');
-          ui.startListening(payload);
-          turn=new ByteArrayOutputStream();codec=new Voice();lang=payload;failed=false;note("Escoltant…");break;
+          if(!payload.matches("(ca|it|en|es)T?"))throw new IOException();
+          lang=payload.substring(0,2);
+          ui.startListening(lang,payload.length()==3);
+          turn=new ByteArrayOutputStream();codec=new Voice();failed=false;note("Escoltant…");break;
         case 'V':
           ByteArrayOutputStream part=new ByteArrayOutputStream(640);
           if(failed||turn==null||turn.size()>=15*32000 || !codec.unpack(raw,part))failed=true;

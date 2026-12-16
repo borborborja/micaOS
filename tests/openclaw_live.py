@@ -4,6 +4,7 @@ Realtime provider fixture. No user gateway, paid provider or network account.
 Requires openclaw on PATH and the bridge Python dependencies.
 """
 import asyncio
+import argparse
 import base64
 import contextlib
 import json
@@ -53,6 +54,10 @@ async def provider(ws):
                 await emit("session.updated",session=pkt["session"])
             if kind=="input_audio_buffer.append" and not responded:
                 block=base64.b64decode(pkt["audio"])
+                if not any(block):
+                    # The gateway may reconnect between a dropped utterance
+                    # and the trailing VAD silence. Silence is never a prompt.
+                    continue
                 turns.append(block)
                 responded=True
                 if block==b"\x00\x06"*960:
@@ -89,7 +94,51 @@ async def inspect_event(ws,*args,**kwargs):
         print("Gateway event",parsed.get("event"),payload.get("type"),flush=True)
     return message
 
-async def run(root):
+async def native_turns(directory,options,client,binary):
+    from voice_live import native
+    host="127.0.0.1" if client=="apple" else "10.0.2.2"
+    assert options.bind=="127.0.0.1"
+    bridge.issue_leaf(directory,host)
+    bridge.write_secret(directory/"host",host.encode())
+    wrong=directory.parent/("wrong-"+client)
+    bridge.initialize(wrong,host)
+    ca=ssl.PEM_cert_to_DER_cert((wrong/"ca.pem").read_text())
+    invitation=pocket_link.issue(directory,{"engine":"talk","host":host,"port":options.port,
+                                           "session":options.session},bridge.write_secret)
+    fixtures=directory/("fixtures-"+client)
+    fixtures.mkdir(mode=0o700)
+    for name,value in (("invitation",invitation),("wrong",dict(invitation,anchor=base64.b64encode(ca).decode()))):
+        (fixtures/(name+".json")).write_text(json.dumps(value))
+    (fixtures/"spoken.pcm").write_bytes(pcm*3)
+    ready=asyncio.Event()
+    server=asyncio.create_task(native(directory,options,binary,ready) if binary else bridge.serve(directory,options))
+    try:
+        if binary:
+            await asyncio.wait_for(ready.wait(),25)
+        if client=="apple":
+            exe=fixtures/"client"
+            compiler=await asyncio.create_subprocess_exec("xcrun","swiftc","-parse-as-library","-swift-version","5",
+                "-target","arm64-apple-macos14.0","companion/apple/PocketRelay.swift","tests/apple/RelayCheck.swift","-o",str(exe))
+            assert await compiler.wait()==0
+            cli=[str(exe),str(fixtures)]
+        else:
+            cli=["tools/check_android_ble.sh"]
+        before=len(turns)
+        proc=await asyncio.create_subprocess_exec(*cli,env={**os.environ,"MICA_TEST_POCKET":str(fixtures)})
+        try:
+            assert await asyncio.wait_for(proc.wait(),400)==0
+        except asyncio.TimeoutError:
+            proc.terminate();await proc.wait();raise
+        assert pocket_link.status(directory)=="active"
+        assert len(turns)==before+2
+        print("Pocket",client,"· two real native turns over TLS, explicit text and voice OK")
+    finally:
+        pocket_link.revoke(directory)
+        server.cancel()
+        await asyncio.gather(server,return_exceptions=True)
+
+
+async def run(root,clients=(),binary=None):
     root=root.resolve()
     port=free_port()
     watch_port=free_port()
@@ -220,6 +269,11 @@ async def run(root):
                 assert (await post("realtime",key,question,tag))[0]==401
                 assert len(turns)==5
                 print("Pocket · PTT relay, provider voice, text-only frames, revocation and no duplicates OK")
+                if clients:
+                    server.cancel()
+                    await asyncio.gather(server,return_exceptions=True)
+                    for client in clients:
+                        await native_turns(directory,opts,client,binary)
                 failure=False
         finally:
             if server:
@@ -236,4 +290,8 @@ async def run(root):
             else:print("OpenClaw Gateway and TLS relay passed with loopback Realtime fixture")
 
 if __name__=="__main__":
-    with tempfile.TemporaryDirectory(prefix="mica-lab-") as folder:asyncio.run(run(Path(folder)))
+    args=argparse.ArgumentParser(description=__doc__)
+    args.add_argument("--native",action="append",default=[],choices=["apple","android-ble"])
+    args.add_argument("--binary",type=Path)
+    opt=args.parse_args()
+    with tempfile.TemporaryDirectory(prefix="mica-lab-") as folder:asyncio.run(run(Path(folder),opt.native,opt.binary))

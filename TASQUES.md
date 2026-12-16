@@ -14,11 +14,13 @@ Seguiment de la versió candidata per a la Waveshare ESP32-S3 Touch AMOLED 1.75C
 
 ## 2. OpenClaw Realtime i connexió autònoma
 
-- [ ] Configurar el servei Realtime del mateix OpenClaw. Triar entre llegir la resposta i sentir la veu del servei.
-- [ ] Mostrar l'estat i la causa dels errors. Recuperar la connexió sense duplicar preguntes ni accions.
-- [ ] Permetre la connexió per Wi-Fi quan falti el mòbil. Avisar del consum i apagar la ràdio quan ja no calgui.
-- [ ] Verificar text, veu, interrupció i pèrdua d'enllaç en un Gateway de proves.
+- [x] Configurar el servei Realtime del mateix OpenClaw. Triar entre llegir la resposta i sentir la veu del servei.
+- [x] Mostrar l'estat i la causa dels errors. Recuperar la connexió sense duplicar preguntes ni accions.
+- [x] Permetre la connexió per Wi-Fi quan falti el mòbil. Avisar del consum i apagar la ràdio quan ja no calgui.
+- [x] Verificar text, veu, interrupció i pèrdua d'enllaç en un Gateway de proves.
 - [ ] Verificar a la placa els micròfons, l'altaveu, el canvi de ràdio i el consum.
+
+[Configuració, permisos i modes de resposta](docs/openclaw.md#openclaw-realtime). Gateway OpenClaw real amb proveïdor de veu simulat. Verificats el client Apple a macOS i Android per Bluetooth emulat. Pendent validar l’àudio amb un proveïdor de producció.
 
 ## 3. Home Assistant sense telèfon
 

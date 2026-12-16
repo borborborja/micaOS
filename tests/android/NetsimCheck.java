@@ -216,7 +216,16 @@ final class NetsimCheck {
       try{relay.redeem(brain);throw new AssertionError("Invitation reused");}
       catch(PocketRelay.Failure expected){}
       brain.link(relay,issued);
-      require(!brain.relaySpeech(),"Missing consent gate");
+      require(!brain.relaySpeech()&&!screen.prefs.contains(Main.VOICE_PEER),"Missing consent gate");
+      if(relay.engine.equals("talk")){
+        require(brain.realtime(),"Lost OpenClaw Realtime profile");
+        test.runOnMainSync(()->screen.prefs.edit().putString(Main.VOICE_PEER,screen.link.peer()).putBoolean("read",true).apply());
+        tap("speak-silent");await("check-silent","ok",65);
+        stage("OpenClaw Realtime · text only, correct transcript, zero audio packets");
+        tap("speak-original");await("check-original","ok",65);
+        stage("OpenClaw Realtime · original provider voice, 4 packets, 1920 watch samples, no local reading");
+        return;
+      }
       test.runOnMainSync(()->screen.prefs.edit().putString(Main.VOICE_PEER,screen.link.peer())
         .putBoolean("read",false).putBoolean("relaySpeech",true).apply());
       stage("Linked temporary relay and authorised speech on this watch");

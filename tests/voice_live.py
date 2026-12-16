@@ -21,7 +21,12 @@ import bridge
 
 async def native(root,options,exe,ready):
     argv=[str(exe),"--worker","--state",str(root),"serve","--bind","127.0.0.1",
-          "--port",str(options.port),"--pipeline",str(options.pipeline.resolve())]
+          "--port",str(options.port)]
+    if getattr(options,"pipeline",None):argv+=["--pipeline",str(options.pipeline.resolve())]
+    else:
+        import realtime
+        for key in realtime.FIELDS:
+            if value:=getattr(options,key,None):argv.extend(["--"+key.replace("_","-"),value])
     if getattr(options,"pocket",False):argv.append("--pocket")
     if getattr(options,"gateway_url",None):
         argv.extend(["--gateway-url",options.gateway_url,"--session",options.session])

@@ -1,5 +1,7 @@
 # Veu i OpenClaw
 
+Per parlar amb la veu del teu OpenClaw, tria **OpenClaw · Realtime Talk** a Mica Pont. Pots mantenir el Bluetooth amb Pocket o connectar el rellotge per Wi-Fi sense el mòbil. En tots dos casos el pont s’ha d’estar executant en un ordinador accessible. [Configura Realtime](#openclaw-realtime).
+
 La ruta **OpenClaw · agent amb veu local** s’ha provat de punta a punta amb el client C++ del rellotge executat al Mac i àudio de mostra. El rellotge obre una connexió TLS al pont. El pont transcriu l’àudio amb Whisper, detecta les ordres locals i envia les altres preguntes a la sessió d’OpenClaw que hagis triat. La resposta torna com a text i, si hi ha una veu disponible, com a àudio. El pont necessita un ordinador engegat. Si prefereixes portar només el telèfon, pots fer servir [Mica Pocket per Bluetooth](pocket.md).
 
 ![Panell de veu i prova local](previews/bridge.png)
@@ -7,7 +9,7 @@ La ruta **OpenClaw · agent amb veu local** s’ha provat de punta a punta amb e
 ## Abans d’obrir el pont
 
 - Posa el rellotge i l’ordinador en una xarxa privada on es puguin veure. La placa necessita Wi-Fi de 2,4 GHz. Una xarxa de convidats pot impedir la comunicació entre dispositius.
-- Ajusta l’hora del rellotge. La validació del certificat TLS necessita una data correcta. Tanca Bluetooth, Òrbita i el panell web del rellotge.
+- Ajusta l’hora del rellotge. La validació del certificat TLS necessita una data correcta. Tanca Òrbita i el panell web del rellotge. Per passar de Bluetooth a Wi-Fi, toca **Bluetooth · Veu** o **Bluetooth · Text** a l’assistent.
 - L’ordinador rep l’àudio al port TCP `8765` per defecte. Si cal, limita l’entrada del tallafoc a la xarxa privada. Mantén el port tancat a internet. Reservar la IP de l’ordinador al router evita repetir l’enllaç quan canviï d’adreça.
 - El panell de configuració només escolta a `127.0.0.1` en un port aleatori. La seva adreça inicial conté un secret de sessió. No comparteixis l’URL ni la sortida del terminal.
 
@@ -29,7 +31,7 @@ La veu de macOS es tria segons l’idioma. Pots escriure’n el nom o `-` per re
 
 **Amb un fitxer privat.** Prem **Descarrega el JSON privat**. A `Installa-micaOS.html`, obre **Configura → OpenClaw i altres assistents** i tria el fitxer. També pots importar-lo des del panell web temporal del rellotge. Després de confirmar, elimina la còpia del fitxer de descàrregues. Conté un accés al pont. La clau de l’agent o del proveïdor queda a l’ordinador.
 
-**Al rellotge.** A l’esfera de la Mica, toca el botó del micròfon amb el seu nom. També pots obrir **Apps → Assistent**. Amb l’assistent aturat, toca el nom del mode per canviar entre **Prem per parlar** i **Conversa en directe**. Toca **Truca**. En el primer mode, mantén premuda la Mica o BOOT i deixa anar per enviar la frase. En directe, un toc al personatge silencia el micròfon o interromp la resposta. Amb **Llegeix** pots consultar la resposta per pàgines amb el micròfon en pausa. Per acabar toca **Penja** o surt de l’aplicació.
+**Al rellotge.** A l’esfera de la Mica, toca el botó del micròfon amb el seu nom. També pots obrir **Apps → Assistent**. Amb l’assistent aturat, toca el nom del mode per canviar entre **Prem per parlar** i **Conversa en directe**. Toca **Truca**, comprova el nom de la xarxa i confirma amb **Usa el Wi-Fi**. En el primer mode, mantén premuda la Mica o BOOT i deixa anar per enviar la frase. En directe, un toc al personatge silencia el micròfon o interromp la resposta. Amb **Llegeix** pots consultar la resposta per pàgines amb el micròfon en pausa. Per acabar toca **Penja** o surt de l’aplicació.
 
 Les intervencions per polsació duren fins a 22 segons per Wi-Fi i 15 per Bluetooth. Una trucada Wi-Fi es tanca al cap de 30 minuts. Els subtítols per fragments segueixen aproximadament la durada de l’àudio. El text llarg al rellotge té un màxim de 1.840 bytes i no és un arxiu de la conversa.
 
@@ -37,11 +39,28 @@ Les intervencions per polsació duren fins a 22 segons per Wi-Fi i 15 per Blueto
 |:---:|:---:|:---:|
 | ![Pregunta](previews/agent.png) | ![Lectura](previews/reply.png) | ![Continuació](previews/reply2.png) |
 
+## OpenClaw Realtime
+
+1. A OpenClaw, configura un [proveïdor de Talk](https://docs.openclaw.ai/nodes/talk) amb el mode `realtime` i el transport `gateway-relay`. Cal àudio PCM16 de 24 kHz. El proveïdor ha de retornar la transcripció de l’assistent perquè funcioni la resposta escrita. Les claus d’aquest servei es configuren a OpenClaw.
+2. A Mica Pont, tria **OpenClaw · Realtime Talk**. Escriu l’adreça de l’ordinador que el rellotge i el mòbil puguin veure, el port, la passarel·la i una sessió com `agent:main:mica`. L’adreça local habitual de la passarel·la és `ws://127.0.0.1:18789`. Si és remota, fes servir `wss://`. Posa el token inicial quan el pont encara no tingui identitat pròpia.
+3. Prem **Consulta les veus d’OpenClaw** per veure què anuncia el Gateway. Si demana aprovació, comprova la petició a **Dispositius** o amb `openclaw devices list`. Aprova només l’identificador del pont amb els permisos `operator.talk` i `operator.read`. Repeteix la consulta. El catàleg és orientatiu. La comprovació definitiva es fa en obrir una conversa.
+4. Si deixes el proveïdor, el model i la veu en blanc, es faran servir els ajustos del Gateway. A **Agent i detecció de veu** pots limitar-lo a **Només conversa** o permetre que consulti l’agent. La pausa de final de frase pot ser de 200 a 2.000 ms. Si el soroll activa el micròfon, prova d’apujar el llindar. Alguns proveïdors gestionen aquests valors internament.
+5. Prem **Inicia el pont** i vincula el rellotge per USB o el telèfon amb la invitació d’un sol ús. A l’assistent, amb la trucada aturada, toca la pastilla superior per triar **Veu** o **Text**. A **Veu**, la reproducció és la del proveïdor de Realtime. A **Text**, el pont només retorna la transcripció. El proveïdor pot continuar generant àudio i facturant-ne l’ús. L’entrada és de veu en tots dos modes.
+6. Sense mòbil, tria **Wi-Fi sense mòbil** o **Canvia a Wi-Fi**. Si falta la xarxa, desa-la per USB o al panell de la Mica. L’avís indica la xarxa i el consum més alt de bateria. Bluetooth es pausa mentre parles. En penjar, es tanca la Wi-Fi de la conversa i es torna a anunciar la Mica si Bluetooth estava activat. El telèfon ha de tornar a connectar-s’hi. Les alarmes programades al rellotge continuen disponibles.
+
+| Assistent | Resposta i micròfon | Abans de connectar |
+|:---:|:---:|:---:|
+| ![Assistent per Wi-Fi](previews/assistant.png) | ![Veu o text](previews/voice-settings.png) | ![Avís de bateria](previews/voice-wifi.png) |
+
+El pont utilitza [les crides oficials de Talk](https://docs.openclaw.ai/gateway/protocol/rpc-talk-config-and-agents) per consultar el catàleg, obrir la sessió, transmetre la veu i rebre els esdeveniments. Amb Wi-Fi, el micròfon transmet en directe. Amb Pocket, el telèfon envia un torn quan deixes anar la mascota. Per evitar executar dues vegades la mateixa ordre, Pocket i el pont no tornen a interpretar la transcripció de Realtime com una ordre local. Les eines i les aprovacions les gestiona OpenClaw. Acabar la conversa o interrompre l’àudio no desfà una acció que l’agent ja hagi acceptat.
+
+El rellotge reintenta l’associació a la xarxa i la connexió TLS un cop abans de transmetre una pregunta. El pont només reintenta obrir el sòcol del Gateway abans d’autenticar-se, i pot repetir la consulta de lectura del catàleg mentre s’inicialitza. Un cop enviada la veu, micaOS no la reenvia. Si el servei deixa de respondre, es mostra l’error. **Comprova la sessió a OpenClaw abans de repetir una acció.**
+
 ### Amb el rellotge connectat al telèfon
 
-Pots fer servir el mateix agent mantenint l’enllaç Bluetooth del mòbil. Al pont, amb **OpenClaw · agent amb veu local**, **Ollama** o **Apple Intelligence**, obre **Enllaça el telèfon amb Mica Pocket**. Confirma la invitació només si vols substituir l’accés d’un altre telèfon del mateix perfil. La invitació `mica-pocket.json` caduca als deu minuts. A Pocket importa-la a **Ajustos → Vincula el pont** i comprova l’empremta que tens davant. [Passos i captures del mòbil](pocket.md).
+Pots fer servir el mateix agent mantenint l’enllaç Bluetooth del mòbil. Al pont, amb **OpenClaw · Realtime Talk**, **OpenClaw · agent amb veu local**, **Ollama** o **Apple Intelligence**, obre **Enllaça el telèfon amb Mica Pocket**. Confirma la invitació només si vols substituir l’accés d’un altre telèfon del mateix perfil. La invitació `mica-pocket.json` caduca als deu minuts. A Pocket importa-la a **Ajustos → Vincula el pont** i comprova l’empremta que tens davant. [Passos i captures del mòbil](pocket.md).
 
-El telèfon pot demanar el dictat de la pregunta del canell a Whisper del pont. Cal activar-ho expressament. Les ordres locals les interpreta Pocket. L’accés del telèfon permet consultar el mateix model i, en el cas d’OpenClaw, la mateixa sessió d’agent. Mantén l’ordinador engegat i accessible per la xarxa privada. L’adreça `127.0.0.1` només funciona al mateix ordinador.
+En els perfils amb dictat local, el telèfon pot demanar el dictat de la pregunta del canell a Whisper del pont. Cal activar-ho expressament. Les ordres locals les interpreta Pocket. L’accés del telèfon permet consultar el mateix model i, en el cas d’OpenClaw, la mateixa sessió d’agent. Mantén l’ordinador engegat i accessible per la xarxa privada. L’adreça `127.0.0.1` només funciona al mateix ordinador.
 
 Si ja tenies un perfil de la candidata anterior, el panell pot oferir **Canvia el certificat**. Fes-ho des d’un ordinador de confiança, reinicia el servei i torna a enllaçar la Mica i Pocket amb la nova identitat. Les notes del perfil es conserven. Els certificats nous del servei es renoven amb la mateixa autoritat local.
 
@@ -166,6 +185,9 @@ L’execució des del codi font necessita els executables de veu al PATH. A Linu
 |---|---|
 | No apareix la placa | Tanca monitors sèrie, surt de Bluetooth i del panell de la placa, desbloqueja-la i torna a seleccionar el port. |
 | Enllaç caducat | Des del pont actiu prem **Continua per USB** una altra vegada. |
+| Sense transcripció | Tria **Veu** o un proveïdor de Realtime amb transcripció de sortida. |
+| Massa consultes | Espera i comprova les quotes del proveïdor. |
+| Temps d’espera esgotat | Revisa la conversa al Gateway. No donis per fet que l’agent s’ha aturat. |
 | Sense connexió TLS | Revisa data, IP del pont, certificat, port i aïllament Wi-Fi. Si has canviat el perfil, torna’l a enllaçar. |
 | Falta aprovació | Confirma l’identificador a la passarel·la correcta, aprova la petició i repeteix l’inici. |
 | Hi ha text però no veu | Comprova el volum, la veu instal·lada i la prova del panell. Si ets a Pocket, revisa el sintetitzador local de l’idioma. |

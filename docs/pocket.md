@@ -114,12 +114,21 @@ Amb el rellotge per Bluetooth, Pocket pot fer arribar la conversa al mateix Open
 
 1. Al panell de l’ordinador configura una adreça local accessible des del telèfon. Inicia el pont. A **Enllaça el telèfon amb Mica Pocket**, descarrega la invitació `mica-pocket.json`. Transfereix-la en privat al telèfon. És vàlida per a un sol ús durant deu minuts.
 2. A **Ajustos → Vincula el pont**, tria el fitxer. Comprova l’adreça, el model o sessió i els **16 dígits de l’empremta** amb el que mostra l’ordinador. Si no coincideixen, cancel·la. En vincular se substitueix l’assistent i cal reactivar expressament la memòria compartida i la veu del canell. Elimina la invitació de totes dues bandes.
-3. Prova una pregunta escrita. Si el telèfon no disposa de dictat local adequat, pots activar **Envia la veu del canell a Whisper del meu pont** i desar. Cada pregunta del canell envia fins a 15 segons d’àudio al pont. El text torna a Pocket, que comprova les ordres locals abans de consultar el model. Les notes llargues no s’envien per aquesta opció.
+3. Amb **OpenClaw · Realtime Talk**, prova una pregunta de veu. Amb la resta de perfils, prova una pregunta escrita. Si has triat un perfil de dictat local i el telèfon no disposa de dictat local adequat, pots activar **Envia la veu del canell a Whisper del meu pont** i desar. Cada pregunta del canell envia fins a 15 segons d’àudio al pont. El text torna a Pocket, que comprova les ordres locals abans de consultar el model. Les notes llargues no s’envien per aquesta opció.
 4. Al panell de l’ordinador pots revocar l’accés del telèfon. Cada perfil admet un telèfon autoritzat alhora. L’enllaç directe entre el rellotge i el pont té una credencial pròpia.
 
 | Revisa l’empremta | Accés activat | Pregunta de prova |
 |---|---|---|
 | ![Confirmació de la invitació](previews/phone-relay-authorization.png) | ![Configuració amb veu opcional](previews/phone-relay-authorized.png) | ![Resposta al telèfon](previews/phone-relay-response-format.png) |
+
+### Resposta de veu o text amb OpenClaw Realtime
+
+A Pocket, autoritza la veu **només per al rellotge connectat**. Tria **Resposta parlada i escrita** a Android o **Veu i text** a Apple si vols sentir l’àudio del proveïdor. Desactiva la resposta parlada o tria **Només text** per llegir-la. Al rellotge, toca **Bluetooth · Veu** i tria **Text** per forçar el silenci fins i tot si Pocket ha autoritzat la veu.
+
+- Mantén premuda la mascota o el botó BOOT per parlar. En deixar-lo anar, Pocket envia la pregunta de fins a 15 segons al pont. El micròfon del telèfon no s’activa per escoltar el rellotge. Per provar-ho des del mateix telèfon, a **Xat** prem **Parla** i concedeix permís de micròfon. La pregunta s’envia en tocar **Envia** o quan s’esgota el temps, 25 segons a Android i 24 a Apple.
+- El pont transmet la veu a OpenClaw Realtime i torna la transcripció i, si escau, l’àudio del servei. Pocket limita l’àudio de resposta a 32 segons. Si s’escurça, llegeix la resta al xat. Per escriure preguntes, tria el perfil d’agent amb veu local.
+- Les ordres locals, les cerques al telèfon i l’edició de mascotes amb un model de text requereixen un perfil compatible amb text. Amb Realtime, l’agent treballa amb les eines i els permisos del teu OpenClaw. Si es talla la connexió, comprova si s’ha fet l’acció abans de repetir-la.
+- Sense telèfon, vincula també la Mica al pont per USB. Toca la pastilla de connexió de l’assistent i tria **Canvia a Wi-Fi**. Revisa la xarxa i l’avís de consum. Quan pengis, la Mica intentarà recuperar l’enllaç Bluetooth si l’havies activat.
 
 Les captures corresponen a un emulador amb una adreça i un certificat de prova. Si tries OpenClaw, el telèfon i el rellotge poden compartir la mateixa sessió, l’historial i les eines que hi has autoritzat. Consulta [Veu i OpenClaw](openclaw.md).
 

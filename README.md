@@ -45,6 +45,7 @@ Al simulador, prem **Crea una mascota** i obre **Col·lecció** per provar en Tr
 | Vull… | Què he d’obrir |
 |---|---|
 | Provar la veu sense compte ni subscripció | `Pont/Inicia-el-pont.command` al Mac. Tria **Ordres de veu**. El paquet complet inclou el motor de dictat per a Apple Silicon i Whisper Large v3 Turbo multilingüe en Q5. |
+| Parlar per OpenClaw Realtime | A Mica Pont, tria **OpenClaw · Realtime Talk** i consulta les veus del teu Gateway. Al rellotge tria **Veu** o **Text**. Sense telèfon, inicia la conversa per Wi-Fi. [Configura Realtime](docs/openclaw.md#openclaw-realtime). |
 | Parlar amb el meu agent OpenClaw | Al pont, **OpenClaw · agent amb veu local**. Vincula una identitat pròpia amb la passarel·la. Activa només les eines que vulguis donar a l’agent. També pots vincular-hi Pocket amb una invitació d’un sol ús. |
 | Utilitzar OpenClaw Realtime Talk | Al pont, **OpenClaw · Realtime Talk**. Necessita una passarel·la amb un proveïdor de veu configurat. |
 | Conversar en local | Al pont, obre Ollama i selecciona un model instal·lat. També hi ha Apple Intelligence en sistemes i idiomes compatibles. |

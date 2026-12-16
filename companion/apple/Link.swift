@@ -108,6 +108,7 @@ struct AlertChoices:Codable,Equatable {
         alertStatus=allowed ? "Permet compartir els avisos del sistema amb la Mica." :
             alerts.enabled ? "Avisos autoritzats en un altre rellotge." : "Avisos desactivats."
     }
+    private(set) var watchSilent=false
     var startInput:((String)->Void)?
     var incoming:(([Int16])->Void)?
     var voice:(([Int16],String)->Void)?
@@ -496,10 +497,14 @@ struct AlertChoices:Codable,Equatable {
             case "B":
                 stop?()
                 // Keep any permission changes in order while a voice turn starts.
-                outgoing.removeAll { $0.first != 89 && $0.first != 72 && $0.first != 67 && !Self.calendarFrame($0) }
+                outgoing.removeAll { $0.first != 89 && $0.first != 72 && $0.first != 67 && $0.first != 85 && !Self.calendarFrame($0) }
                 if pendingStudio != sent {finishStudio(false)}
                 listening=true;stream=[];codec=VoiceWire()
-                language=Sound.languages[text] != nil ? text : "ca"
+                let code=String(text.prefix(2))
+                guard (text==code || text==code+"T"),Sound.languages[code] != nil else {
+                    stream=nil;listening=false;state="Idioma del rellotge incorrecte.";return
+                }
+                language=code;watchSilent=text==code+"T"
                 state="Escoltant…"
                 startInput?(language)
             case "V":
