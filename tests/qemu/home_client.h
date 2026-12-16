@@ -46,6 +46,37 @@ static bool launch() {
   View view;
   return install('H') && Studio::homeSlot(true)==0 && Studio::openHome(0,view) && start();
 }
+static bool video(unsigned which,bool still,bool fallback) {
+  auto *pipe=Video::Feed::make(which);
+  if(!pipe)return false;
+  if(!start(pipe)){pipe->drop();return false;}
+  uint16_t colors[3]{};
+  unsigned count=0,last=0;
+  bool valid=true;
+  const auto since=millis();
+  while(count<(still?2:3) && running() && millis()-since<15500) {
+    delay(20);
+    const auto *frame=pipe->pull();
+    if(!frame || last==frame->stamp)continue;
+    last=frame->stamp;
+    auto color=__builtin_bswap16(frame->pixels[frame->width*frame->height/2+frame->width/2]);
+    esp_rom_printf("MICA CAMERA %u frame=%u %ux%u color=%04x still=%d fallback=%d\n",which,last,
+       unsigned(frame->width),unsigned(frame->height),unsigned(color),int(frame->still),int(pipe->fallback.load()));
+    valid=valid && frame->width==(still?400:320) && frame->height==(still?300:240) && frame->still==still &&
+          pipe->fallback==fallback && ((color&0xf000) || (color&0x0700) || (color&0x001e));
+    if(!count || colors[count-1]!=color)colors[count++]=color;
+  }
+  snapshot(report);
+  const bool passed=valid && count==(still?2:3) && report.stage==Stage::Video;
+  pipe->abort=true;
+  cancel();
+  pipe->drop();
+  const auto end=millis();
+  while(running() && millis()-end<6000)delay(20);
+  esp_rom_printf("MICA CAMERA stop=%u count=%u stage=%d issue=%d low=%u\n",unsigned(millis()-end),count,
+       int(report.stage),int(report.issue),unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)));
+  return passed && !running() && Mica::radio==Mica::Radio::Off;
+}
 #define HOME_CHECK(expr) do {if(!(expr)) {esp_rom_printf("MICA FAIL home line=%d stage=%u done=%u issue=%u value=%u radio=%d\n",__LINE__,unsigned(report.stage),report.done,unsigned(report.issue),unsigned(report.values[0].issue),int(Mica::radio.load()));return true;}}while(0)
 static bool scenario(){
   static int runningTest=-1;
@@ -77,6 +108,28 @@ static bool scenario(){
   esp_rom_printf("MICA HOME revoked denied\n");
   HOME_CHECK(launch() && wait(Stage::Done) && report.issue==Issue::Certificate);
   esp_rom_printf("MICA HOME wrong CA denied\n");
+  Studio::close();
+  View profile;
+  HOME_CHECK(install('H') && Studio::openHome(0,profile) && profile.count==3);
+  HOME_CHECK(start() && wait(Stage::Ready) && report.done==3);
+  for(unsigned i=0;i<3;i++)HOME_CHECK(!report.values[i].at && !change(i,true));
+  cancel();
+  const auto stoppingAt=millis();
+  while(running() && millis()-stoppingAt<6000)delay(20);
+  HOME_CHECK(!running() && Mica::radio==Mica::Radio::Off);
+  const auto freeBefore=ESP.getFreePsram();
+  HOME_CHECK(video(0,false,false));
+  HOME_CHECK(video(1,true,true));
+  HOME_CHECK(video(2,true,false));
+  HOME_CHECK(ESP.getFreePsram()+16384>=freeBefore);
+  Studio::close();
+  HOME_CHECK(install('H') && Studio::openHome(0,profile));
+  auto *unauthorized=Video::Feed::make(0);
+  HOME_CHECK(unauthorized && start(unauthorized));
+  HOME_CHECK(wait(Stage::Done) && report.issue==Issue::Access && !unauthorized->fallback && !unauthorized->pull());
+  unauthorized->drop();
+  esp_rom_printf("MICA CAMERA PASS motion, JPEG fallback, still mode, release, revoked camera denied, PSRAM before=%u after=%u\n",
+                 unsigned(freeBefore),unsigned(ESP.getFreePsram()));
   Studio::close();
   Studio::Catalog idx;
   Studio::catalog(idx);

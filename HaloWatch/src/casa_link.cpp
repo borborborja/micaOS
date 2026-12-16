@@ -1,5 +1,6 @@
 #ifdef ARDUINO_ARCH_ESP32
 #include "casa_http.h"
+#include "casa_camera.h"
 #include "casa_radio.h"
 #include <mutex>
 #include <new>
@@ -22,13 +23,17 @@ Issue run(Client &client,Report &state) {
   auto issue=Radio::join(client.profile,stopping);
   if(issue!=Issue::Ok)return issue;
   const auto &v=client.profile.view;
+  if(client.video) {
+    state.stage=Stage::Video;publish(state);
+    return Video::session(client,*client.video);
+  }
   state.stage=Stage::Loading;publish(state);
   const auto start=millis();
   for(unsigned i=0;i<v.count;i++) {
     if(stopping())return Issue::Cancelled;
     if(millis()-start>=26000)return Issue::Connect;
     auto &result=state.values[i];
-    result=client.read(i);
+    if(!v.tiles[i].camera())result=client.read(i);
     state.done=uint8_t(i+1);publish(state);
     if(Detail::fatal(result.issue))return result.issue;
   }
@@ -77,13 +82,21 @@ void worker(void *arg) {
   vTaskDelete(nullptr);
 }
 }
-bool start() {
+bool start(Video::Feed *video) {
   if(active || Mica::locked || Mica::closing || !Mica::acquire(Mica::Radio::Home))return false;
   void *memory=ps_malloc(sizeof(Client));
   if(!memory){Mica::release();return false;}
   auto *client=new(memory) Client{};
   if(!Studio::readHome(client->profile)) {
     release(client);Mica::release();return false;
+  }
+  if(video) {
+    const auto &v=client->profile.view;
+    if(video->tile>=v.count || !v.tiles[video->tile].camera() || video->ended()){
+      release(client);Mica::release();return false;
+    }
+    video->retain();
+    client->video=video;
   }
   client->stop=stopping;
   {

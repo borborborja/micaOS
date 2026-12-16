@@ -12,7 +12,9 @@ inline void wipe(void *data,size_t size) {
 }
 struct Tile {
   char entity[73]{},label[23]{};
-  bool control=false;
+  bool control=false,still=false;
+  bool camera() const {return !strncmp(entity,"camera.",7);}
+  unsigned permission() const {return still?2u:unsigned(control);}
 };
 struct View {
   char host[81]{};
@@ -32,8 +34,8 @@ inline const char *domain(const char *id,bool writable) {
   const char *dot=strchr(id,'.');
   if(!dot || !dot[1] || dot[1]=='_' || id[strlen(id)-1]=='_' ||
      strspn(dot+1,"abcdefghijklmnopqrstuvwxyz0123456789_")!=strlen(dot+1) || strstr(dot+1,"__"))return nullptr;
-  constexpr const char *names[]={"light","switch","input_boolean","fan","sensor","binary_sensor"};
-  for(unsigned i=0;i<(writable?4u:6u);++i)
+  constexpr const char *names[]={"light","switch","input_boolean","fan","sensor","binary_sensor","camera"};
+  for(unsigned i=0;i<(writable?4u:7u);++i)
     if(size_t(dot-id)==strlen(names[i]) && !memcmp(id,names[i],dot-id))return names[i];
   return nullptr;
 }
@@ -111,8 +113,11 @@ inline bool decode(const void *raw,unsigned n,View &v,Tail &out,bool allowReuse=
   v.count=uint8_t(count[0]-'0');
   for(unsigned i=0;i<v.count;i++) {
     auto &tile=v.tiles[i];
-    if(!r.take(tile.entity) || !r.take(tile.label) || !r.flag(tile.control) ||
-       !domain(tile.entity,tile.control) || !Mini::text(tile.label,22) || strchr(tile.label,'|'))return false;
+    if(!r.take(tile.entity) || !r.take(tile.label))return false;
+    tile.still=tile.camera() && r.end-r.p>=2 && r.p[0]=='2' && r.p[1]=='\n';
+    if(tile.still){tile.control=false;r.p+=2;}
+    else if(!r.flag(tile.control))return false;
+    if(!domain(tile.entity,tile.control) || !Mini::text(tile.label,22) || strchr(tile.label,'|'))return false;
     for(unsigned j=0;j<i;j++)
       if(!strcmp(tile.entity,v.tiles[j].entity) || !strcmp(tile.label,v.tiles[j].label))return false;
   }

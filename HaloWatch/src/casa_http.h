@@ -83,16 +83,17 @@ inline bool fatal(Issue issue) {
 struct Client {
   static constexpr unsigned maxReply=12288;
   Profile profile;
+  Video::Feed *video=nullptr;
   char data[maxReply+1];
   bool (*stop)()=nullptr;
   bool cancelled()const{return stop && stop();}
-  ~Client(){wipe(data,sizeof(data));}
+  ~Client(){wipe(data,sizeof(data));if(video)video->drop();}
   Issue request(const Tile &tile,Value *value,int8_t desired=-1) {
     if(cancelled())return Issue::Cancelled;
     const auto &v=profile.view;
     const bool action=desired>=0;
     const auto *group=domain(tile.entity,action);
-    if(!group || (action && (!tile.control || desired>1)) || (!action && !value))return Issue::Access;
+    if(tile.camera() || !group || (action && (!tile.control || desired>1)) || (!action && !value))return Issue::Access;
     char url[226],auth[tokenMax+9],path[100],body[96]{};
     if(action) {
       snprintf(path,sizeof(path),"/api/services/%s/turn_%s",group,desired?"on":"off");

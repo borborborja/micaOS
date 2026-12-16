@@ -370,7 +370,7 @@ static void update(float dt) {
     halo_audio_volume(pl_codec_volume(pl_vol));
   }
   system_tick();
-  if (Mica::closing) { ++Mica::frames; stop_layout(); return; }
+  if (Mica::closing) { House::stopVideo(); ++Mica::frames; stop_layout(); return; }
   clocks_tick();
   halo_finger_update();  // палец — раз в кадр, в начале
   power_tick(dt);        // Always On и сон, кнопка BOOT — до циферблата: в Always On цифры сменяются без прокрутки
@@ -391,6 +391,7 @@ static void update(float dt) {
     open_req=cmd_open=shortcutTarget=-1;
     halo_nav_reset_face();
   }
+  if (ringing || pw_mode!=PW_ACTIVE) House::stopVideo();
   if (dp_locked && Mica::Screen::gate.enabled() && pw_mode!=PW_AOD && pw_mode!=PW_RECORD &&
       (!ringing || Privacy::mode==Privacy::Unlock)) {
     Privacy::overlay=true;

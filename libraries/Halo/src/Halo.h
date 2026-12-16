@@ -219,7 +219,7 @@ struct HaloFont {
 struct HaloImage {
   int16_t w, h;
   const uint16_t *px;
-  const uint8_t *alpha;  // как bits у маски
+  const uint8_t *alpha;  // 4-bit alpha. Null with no index plane means opaque RGB565.
   const uint8_t *ext;
   // Optional 4-bit pixel-art plane. px points at a 16-entry RGB565 palette.
   // Entry zero is transparent. Use a new stamp when reusing the same storage.

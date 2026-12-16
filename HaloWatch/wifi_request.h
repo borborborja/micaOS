@@ -17,25 +17,26 @@ struct WifiRequest {
     cancel();
     step=Review;
   }
-  void request() {
+  void request(bool leavingHome=false) {
     const auto phone=Phone::snapshot();
     const auto radio=Mica::radio.load();
     if (phone.streaming || phone.transferring || Studio::busy() ||
-        (radio!=Mica::Radio::Off && radio!=Mica::Radio::Phone && radio!=Mica::Radio::Sync) ||
+        (radio!=Mica::Radio::Off && radio!=Mica::Radio::Phone && radio!=Mica::Radio::Sync &&
+         !(leavingHome && radio==Mica::Radio::Home)) ||
         Mica::wifiPending.exchange(true)) {step=Busy;return;}
     until=millis()+11500;
     step=Waiting;
   }
   // Returns true only for the frame that should start the network worker.
   // The caller must release the pending flag immediately after attempting it.
-  bool update(bool paired=true) {
+  bool update(bool paired=true,bool leavingHome=false) {
     if(Mica::locked || Mica::closing || tapped(CX,386,208,55)){cancel();return false;}
     if(step==Waiting){
       if(Mica::due(millis(),until)){cancel();step=Busy;return false;}
       return Mica::radio==Mica::Radio::Off;
     }
     if(tapped(CX,312,258,64) && paired && Mica::network().ssid[0]){
-      request();
+      request(leavingHome);
       return step==Waiting && Mica::radio==Mica::Radio::Off;
     }
     return false;

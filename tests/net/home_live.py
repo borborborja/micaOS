@@ -6,6 +6,7 @@ from datetime import timedelta
 import os
 from pathlib import Path
 import ssl
+import subprocess
 import sys
 import tempfile
 
@@ -13,7 +14,7 @@ from aiohttp.test_utils import TestServer
 from aiohttp import ClientSession
 from homeassistant import auth, bootstrap, config_entries, core, loader
 from homeassistant.auth import const, models
-from homeassistant.components import api
+from homeassistant.components import api, camera
 from homeassistant.components.http.server import HomeAssistantHTTP
 from homeassistant.const import __version__ as version
 from homeassistant.setup import async_setup_component
@@ -24,6 +25,41 @@ sys.path.insert(0, str(ROOT / "tools" / "openclaw"))
 from bridge import new_authority
 
 ENTITY = "input_boolean.llum_de_prova"
+
+
+class Pattern(camera.Camera):
+    """Test pattern generated without opening a capture device, file camera or RTSP feed."""
+    _attr_frame_interval=0.32
+
+    def __init__(self, entity, frames):
+        super().__init__()
+        self.entity_id=entity
+        self.frames=frames
+        self.queries=0
+        self.streams=0
+
+    async def async_camera_image(self, width=None, height=None):
+        self.queries+=1
+        return self.frames[self.queries%len(self.frames)]
+
+    async def handle_async_mjpeg_stream(self,request):
+        self.streams+=1
+        if self.entity_id=="camera.foto":return None
+        return await super().handle_async_mjpeg_stream(request)
+
+
+class Cabinet:
+    def __init__(self):
+        # Pure-color baseline JPEGs with known pixels, different every frame.
+        frames=[subprocess.check_output(["ffmpeg","-v","error","-f","lavfi","-i",
+                    "color=c="+color+":s=640x480:r=1","-frames:v","1","-c:v","mjpeg",
+                    "-pix_fmt","yuvj420p","-q:v","3","-f","image2pipe","-"])
+                for color in ("red","lime","blue")]
+        assert all(frame.startswith(b"\xff\xd8") and frame.endswith(b"\xff\xd9") for frame in frames)
+        self.items={entity:Pattern(entity,frames) for entity in ("camera.entrada","camera.foto","camera.inactiva")}
+
+    def get_entity(self,entity_id):
+        return self.items.get(entity_id)
 
 
 @asynccontextmanager
@@ -42,6 +78,9 @@ async def laboratory(directory):
     await hass.http.async_initialize(cors_origins=[], use_x_forwarded_for=False,
                                      login_threshold=-1, is_ban_enabled=False, use_x_frame_options=True)
     assert await api.async_setup(hass, {})
+    cabinet=await asyncio.to_thread(Cabinet)
+    hass.http.register_view(camera.CameraImageView(cabinet))
+    hass.http.register_view(camera.CameraMjpegStream(cabinet))
     assert await async_setup_component(hass, "input_boolean", config)
     await hass.async_start()
     await hass.async_block_till_done()
@@ -54,7 +93,7 @@ async def laboratory(directory):
     service = TestServer(hass.http.app, host="127.0.0.1")
     await service.start_server(ssl=tls)
     try:
-        yield hass, service.port
+        yield hass, service.port, cabinet
     finally:
         await service.close()
         await hass.async_stop(force=True)
@@ -83,6 +122,13 @@ async def verify(directory, hass, port):
             path="services/input_boolean/turn_"+("on" if enabled else "off")
             async with session.post(base+path, json={"entity_id":ENTITY}, **options) as response:
                 return response.status
+        stream=base+"camera_proxy_stream/camera.entrada"
+        headers={"Authorization":"Bearer "+token}
+        async with session.get(stream,ssl=tls,headers=headers) as response:
+            assert response.status==200 and response.content_type=="multipart/x-mixed-replace"
+            assert b"\xff\xd8" in await response.content.readexactly(128)
+        async with session.get(base+"camera_proxy/camera.foto?width=400&height=300",ssl=tls,headers=headers) as response:
+            assert response.status==200 and (await response.read()).endswith(b"\xff\xd9")
         assert await call(token)==200
         assert await call(reader,True)==401
         assert await call(token,True)==200
@@ -91,7 +137,9 @@ async def verify(directory, hass, port):
         assert hass.states.get(ENTITY).state=="off"
         hass.auth.async_remove_refresh_token(grant)
         assert await call(token)==401
-        print(f"Home Assistant {version} · direct TLS, helper, read-only and revocation OK")
+        async with session.get(stream,ssl=tls,headers=headers) as response:
+            assert response.status==401
+        print(f"Home Assistant {version} · direct TLS, helper, camera proxies, read-only and revocation OK")
 
 
 async def tunnel(reader, writer, port):
@@ -131,7 +179,7 @@ async def tunnel(reader, writer, port):
         writer.close()
 
 
-async def xtensa(directory, hass, port):
+async def xtensa(directory, hass, port, cabinet):
     import struct
     import time
     sys.path.insert(0,str(ROOT/"tests"/"qemu"))
@@ -151,6 +199,10 @@ async def xtensa(directory, hass, port):
             fields+=["sensor.temperatura","Cuina","0","sensor.buit","Buit","0","sensor.inexistent","Absent","0"]
         return ("\n".join(fields+[token,""])).encode()+ca.read_bytes()
 
+    def cameras(key):
+        fields=["MHA1","1","1","127.0.0.1","8123","3","camera.entrada","Entrada","0",
+                "camera.foto","Sense flux","0","camera.inactiva","Captures","2"]
+        return ("\n".join(fields+[key,""])).encode()+origin.read_bytes()
     activity=[]
     @core.callback
     def changed(event):
@@ -165,7 +217,7 @@ async def xtensa(directory, hass, port):
         output.seek(0x910000)
         output.write(b"MICACASA"+struct.pack("<I",int(time.time())))
         for item in ((ROOT/"apps/casa.micaapp").read_bytes(),profile(control,sensors=True),
-                     profile(reader),profile(revoked),profile(control,ca=other/"ca.pem")):
+                     profile(reader),profile(revoked),profile(control,ca=other/"ca.pem"),cameras(control),cameras(revoked)):
             output.write(struct.pack("<I",len(item)))
             output.write(item)
     socket_path=directory/"opaque.sock"
@@ -175,11 +227,14 @@ async def xtensa(directory, hass, port):
             try:
                 await asyncio.to_thread(vm.wait,lambda:"MICA HOME PASS" in vm.trace(),240)
                 assert all(message in vm.trace() for message in (
-                    "single POST","verified OFF","read-only denied","revoked denied","wrong CA denied"))
+                    "single POST","verified OFF","read-only denied","revoked denied","wrong CA denied","MICA CAMERA PASS","revoked camera denied"))
                 assert all(token not in vm.trace() for token in (control,reader,revoked))
             finally:
-                print("\n".join(line for line in vm.trace().splitlines() if line.startswith("MICA HOME")),flush=True)
+                print("\n".join(line for line in vm.trace().splitlines() if line.startswith(("MICA HOME","MICA CAMERA"))),flush=True)
                 unsubscribe()
+    assert cabinet.items["camera.entrada"].streams==2
+    assert cabinet.items["camera.foto"].streams==1 and cabinet.items["camera.foto"].queries>=3
+    assert not cabinet.items["camera.inactiva"].streams and cabinet.items["camera.inactiva"].queries>=2
     assert activity==["on","off"],activity
     assert hass.states.get(ENTITY).state=="off"
     print(f"ESP32-S3 QEMU ↔ Home Assistant {version} · real TLS, readbacks, access limits and cleanup OK")
@@ -195,10 +250,10 @@ async def main():
     os.umask(0o077)
     with tempfile.TemporaryDirectory(prefix="mica-casa-",dir="/tmp") as work:
         path=Path(work)
-        async with laboratory(path) as (hass,port):
+        async with laboratory(path) as (hass,port,cabinet):
             await verify(path,hass,port)
             if args.qemu:
-                await xtensa(path,hass,port)
+                await xtensa(path,hass,port,cabinet)
 
 
 if __name__=="__main__":

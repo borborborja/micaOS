@@ -183,8 +183,11 @@ void inventory(Transfer &t) {
   for(unsigned slot=0;slot<Mini::slots;++slot) {
     const auto &app=idx.apps[slot];
     if(!app.bytes)continue;
+    // The CRC identifies the installable package for replacement/removal.
+    // Casa stores its profile in place of its manifest after provisioning.
+    const auto size=int(slot)==desk->homeAt && desk->homeSize ? desk->homeSize:unsigned(app.bytes);
     snprintf(t.replies[t.lines++],replySize,"@%08lxA|%u|%s|%u|%u|%08lx|%s|%u",token,slot,app.id,
-        unsigned(app.revision),unsigned(app.bytes),(unsigned long)app.crc,app.title,unsigned(app.tint));
+        unsigned(app.revision),size,(unsigned long)app.crc,app.title,unsigned(app.tint));
   }
   if(idx.pet.bytes) {
     const auto &pet=idx.pet;
@@ -207,7 +210,7 @@ const char *homeDetails(Transfer &t) {
       crc,desk->homeSize,unsigned(v.tls),unsigned(v.pinned),unsigned(v.count),unsigned(v.custom),unsigned(v.port),v.host);
   for(unsigned i=0;i<v.count;i++) {
     const auto &tile=v.tiles[i];
-    snprintf(t.replies[t.lines++],replySize,"@%08lxE|%s|%s|%u",token,tile.entity,tile.label,unsigned(tile.control));
+    snprintf(t.replies[t.lines++],replySize,"@%08lxE|%s|%s|%u",token,tile.entity,tile.label,tile.permission());
   }
   snprintf(t.replies[t.lines++],replySize,"@%08lx=",token);
   return nullptr;

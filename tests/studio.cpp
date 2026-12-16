@@ -67,7 +67,8 @@ static string drop(int slot,uint32_t crc){return "@-deadbeef"+std::to_string(slo
 static void home() {
   const auto initial=Fixture::bytes();
   const string key="eyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890\n";
-  const string config="MHA1\n1\n1\nhome.test\n8123\n2\nlight.llum\nLlum\n1\nsensor.cuina\nCuina\n0\n";
+  const string config="MHA1\n1\n1\nhome.test\n8123\n4\nlight.llum\nLlum\n1\nsensor.cuina\nCuina\n0\n"
+                      "camera.entrada\nEntrada\n0\ncamera.pati\nPati\n2\n";
   const string pem="-----BEGIN CERTIFICATE-----\n"+string(168,'A')+"\n-----END CERTIFICATE-----\n";
   const string raw=config+key+pem;
   const auto hash=hex(checksum(raw.data(),raw.size()));
@@ -86,6 +87,8 @@ static void home() {
   for(const auto &pair:std::vector<std::pair<string,string>>{
       {"light.llum","script.anything"},{"light.llum","light.llum/../../x"},{"sensor.cuina","light.llum"},
       {"home.test","a.example#b"},{"Cuina","Llum"},{"Llum","My|Fake"},{"cuina\nCuina\n0","cuina\nCuina\n1"},
+      {"pati\nPati\n2","pati\nPati\n1"},{"pati\nPati\n2","pati\nPati\n3"},{"camera.pati","sensor.pati"},
+      {"camera.entrada","camera.entrada?q=x"},{"camera.pati","camera.foo/bar"},{"light.llum","camera.llum"},
       {"8123","65536"},{"8123","08"},{"Isolated","bad\nthing"},{"BEGIN CERTIFICATE","BEGIN PRIVATE KEY"}}) {
     auto broken=raw;broken.replace(broken.find(pair.first),pair.first.size(),pair.second);
     transfer(broken,'H');assert(next()=="!format");
@@ -94,17 +97,22 @@ static void home() {
   assert(homeSlot(true)==-1);
   transfer(raw,'H');
   auto offer=request();
-  assert(offer.kind==Kind::Home && offer.entities==2 && offer.controls==1 && offer.tls && !strcmp(offer.host,"home.test"));
+  assert(offer.kind==Kind::Home && offer.entities==4 && offer.controls==1 && offer.tls && !strcmp(offer.host,"home.test"));
   assert(decide(offer.token,true) && next()=="+");
   Fixture::reboot();
-  assert(homeSlot(true)==0 && openHome(0,view) && view.custom && view.pinned && view.count==2);
+  assert(homeSlot(true)==0 && openHome(0,view) && view.custom && view.pinned && view.count==4);
   assert(readHome(credentials) && string(credentials.token)+"\n"==key && credentials.ca==pem);
   assert(send(drop(0,id)) && next()=="!active");
-  assert(send("@Ddeadbeef") && next()=="D|"+hash+"|"+std::to_string(raw.size())+"|1|1|2|1|8123|home.test");
-  assert(next()=="E|light.llum|Llum|1" && next()=="E|sensor.cuina|Cuina|0" && next()=="=" && next().empty());
+  assert(send("@Ddeadbeef") && next()=="D|"+hash+"|"+std::to_string(raw.size())+"|1|1|4|1|8123|home.test");
+  assert(next()=="E|light.llum|Llum|1" && next()=="E|sensor.cuina|Cuina|0" &&
+      next()=="E|camera.entrada|Entrada|0" && next()=="E|camera.pati|Pati|2" && next()=="=" && next().empty());
+  assert(send("@?deadbeef") && next().rfind("H|",0)==0);
+  assert(next()=="A|0|casa|1|"+std::to_string(raw.size())+"|"+hex(id)+"|Casa|2" && next()=="=");
+  assert(view.tiles[2].camera() && !view.tiles[2].still && !view.tiles[2].control);
+  assert(view.tiles[3].camera() && view.tiles[3].still && !view.tiles[3].control);
   Fixture::writeFailure(true);assert(!pinHome(false) && homeSlot(true)==0);
   Fixture::writeFailure(false);assert(pinHome(false) && homeSlot(true)<0);
-  close();Fixture::reboot();assert(openHome(0,view) && !view.pinned && view.count==2);
+  close();Fixture::reboot();assert(openHome(0,view) && !view.pinned && view.count==4);
   assert(pinHome(true));close();
   const auto keep=config+"="+hash+"\n";
   for(const auto &field:std::vector<string>{"home.test","8123",hash}) {

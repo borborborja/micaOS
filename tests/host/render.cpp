@@ -390,7 +390,8 @@ int main() {
     assert(House::live && !House::live->view.count);
     captureScreen("home-unset",draw);
     gesture("tap","233 339");assert(!House::live && halo_nav_at_home());
-    deploy("MHA1\n1\n1\ncasa.exemple.cat\n8123\n3\nlight.menjador\nMenjador\n1\nsensor.cuina\nCuina\n0\nswitch.taula\nEscriptori\n1\n"
+    deploy("MHA1\n1\n1\ncasa.exemple.cat\n8123\n5\nlight.menjador\nMenjador\n1\nsensor.cuina\nCuina\n0\nswitch.taula\nEscriptori\n1\n"
+        "camera.entrada\nEntrada\n0\ncamera.pati\nPati\n2\n"
         "eyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890\n",'H',"home-save");
     assert(Studio::homeSlot(true)==0);
     halo_nav_to_face(true);tick(100);assert(halo_nav_on_face());
@@ -418,7 +419,35 @@ int main() {
     gesture("swipe","left");assert(House::live->page==1);
     captureScreen("home-sensor",draw);
     gesture("tap","414 196");assert(House::live->page==2);
-    gesture("tap","52 196");assert(House::live->page==1);
+    gesture("tap","414 196");assert(House::live->page==3 && !House::live->report.values[3].at);
+    captureScreen("home-camera",draw);
+    const auto viewCamera=[](){
+      gesture("tap","233 342");assert(House::live->wifi.active() && !Casa::running());
+      gesture("tap","233 315");assert(Casa::running() && House::live->video && House::live->picture.stamp);
+      assert(House::live->report.stage==Casa::Stage::Video && !House::live->zoom);
+    };
+    viewCamera();
+    auto seen=House::live->picture.stamp;
+    tick(42);assert(House::live->picture.stamp>seen && !House::live->still);
+    captureScreen("home-video",draw);
+    auto centre=screen[230*466+233];
+    gesture("tap","233 230");assert(House::live->zoom);
+    captureScreen("home-zoom",draw);
+    assert(centre || screen[230*466+233]);
+    gesture("tap","233 230");assert(!House::live->zoom);
+    gesture("tap","233 409");assert(!Casa::running() && !House::live->video && !House::live->picture.px);
+    gesture("swipe","left");assert(House::live->page==4);
+    viewCamera();
+    assert(House::live->still && House::live->picture.stamp==1);
+    tick(90);assert(House::live->picture.stamp==1);
+    tick(95);assert(House::live->picture.stamp==2);
+    captureScreen("home-stills",draw);
+    hostms+=Casa::Video::duration;tick(4);
+    assert(!House::live->video && !House::live->picture.px && !Casa::running() && Mica::radio==Mica::Radio::Off);
+    viewCamera();
+    gesture("swipe","right");assert(!House::live->video && !Casa::running());
+    for(int i=0;i<3;i++)gesture("tap","52 196");
+    assert(House::live->page==1);
     gesture("tap","233 405");assert(!House::live->view.pinned && Studio::homeSlot(true)<0);
     captureScreen("home-unpin",draw);
     gesture("swipe","right");
@@ -428,7 +457,8 @@ int main() {
     gesture("swipe","up edge");assert(halo_nav_at_home());
     gesture("tap","233 276");assert(House::live && !House::live->view.pinned);
     gesture("tap","233 405");assert(Studio::homeSlot(true)==0);
-    gesture("tap","233 342");gesture("tap","233 314");assert(Casa::running());
+    gesture("tap","52 196");gesture("tap","52 196");assert(House::live->page==3);
+    viewCamera();
     hostSide=HALO_PWR_LONG;tick(15);
     assert(Mica::locked && !Casa::running() && !House::live && halo_nav_on_face());
     hostSide=HALO_PWR_LONG;tick(70);
