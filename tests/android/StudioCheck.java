@@ -1,0 +1,167 @@
+package cat.micaos.pocket;
+
+import android.app.Instrumentation;
+import android.content.*;
+import java.util.*;
+import java.util.zip.CRC32;
+import java.lang.reflect.*;
+import java.io.*;
+import java.util.concurrent.*;
+import org.json.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static cat.micaos.pocket.CalendarCheck.require;
+
+/** Run the APK's actual WebView and message port. Only the GATT peer is simulated. */
+final class StudioCheck {
+  private final Instrumentation test;
+  private Main activity;
+  private final Field authenticated,queue;
+  private final Method complete,receive;
+  StudioCheck(Instrumentation test)throws Exception{
+    this.test=test;
+    queue=Link.class.getDeclaredField("outgoing");queue.setAccessible(true);
+    authenticated=Link.class.getDeclaredField("authenticated");authenticated.setAccessible(true);
+    complete=Link.class.getDeclaredMethod("studioComplete",boolean.class);complete.setAccessible(true);
+    receive=Link.class.getDeclaredMethod("receive",byte[].class);receive.setAccessible(true);
+  }
+  private String js(String expression)throws Exception{
+    ArrayBlockingQueue<String> response=new ArrayBlockingQueue<>(1);
+    test.runOnMainSync(()->{
+      require(activity.workshop!=null,"Missing workshop");
+      String source="(()=>{const root=document.querySelector('main')?.shadowRoot;if(!root)return false;"+
+        "const $=id=>root.getElementById(id);return "+expression+"})()";
+      activity.workshop.web.evaluateJavascript(source,r->response.add(r==null?"null":r));
+    });
+    String text=response.poll(4,TimeUnit.SECONDS);
+    require(text!=null,"WebView unresponsive");
+    return text;
+  }
+  private void until(String expression)throws Exception{
+    for(int i=0;i<80;i++){if("true".equals(js(expression)))return;Thread.sleep(45);}
+    throw new AssertionError("Workshop condition failed "+expression+", "+js("$('status').textContent"));
+  }
+  private byte[] next(char op)throws Exception{
+    ArrayBlockingQueue<byte[]> result=new ArrayBlockingQueue<>(1);
+    for(int i=0;i<800;i++){
+      test.runOnMainSync(()->{
+        try{
+          ArrayDeque<?> waiting=(ArrayDeque<?>)queue.get(activity.link);
+          if(!waiting.isEmpty()){
+            byte[] data=(byte[])waiting.remove();
+            require(waiting.isEmpty()&&data.length>=10&&data.length<=172&&data[0]=='@'&&data[1]==op,"GATT "+op);
+            result.add(data);
+            complete.invoke(activity.link,Boolean.TRUE);
+          }
+        }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+      });
+      if(!result.isEmpty())return result.remove();
+      Thread.sleep(3);
+    }
+    throw new AssertionError("No workshop write "+op+" "+js("$('status').textContent"));
+  }
+  private static String tag(byte[] b){return new String(b,2,8,UTF_8);}
+  private void line(String id,String reply){
+    test.runOnMainSync(()->{
+      try{receive.invoke(activity.link,(Object)("@"+id+reply).getBytes(UTF_8));}
+      catch(ReflectiveOperationException e){throw new AssertionError(e);}
+    });
+  }
+  private void inventory(String pet)throws Exception{
+    String token=tag(next('?'));
+    line("notvalid","!format");
+    line(token,"H|0|13445120|78461|65209|5428190|0|"+(pet==null?0:1)+"|0|1|0");
+    if(pet!=null)line(token,"P|51326|"+pet+"|73|NiuTest");
+    line(token,"=");
+    until("!$('adopt').disabled && !$('pets').inert");
+  }
+  private void send(byte[] payload)throws Exception{
+    js("$('adopt').click()");
+    byte[] start=next('+');
+    String nonce=tag(start),header=new String(start,UTF_8);
+    CRC32 crc=new CRC32();crc.update(payload);
+    String digest=String.format(Locale.ROOT,"%08x",crc.getValue());
+    require(header.equals("@+"+nonce+"P"+Integer.toHexString(payload.length)+digest),"Pet header");
+    int i=0;
+    while(i<payload.length){
+      byte[] block=next(':');
+      require(tag(block).equals(nonce)&&Integer.parseInt(new String(block,10,4,UTF_8),16)==i,"Offset");
+      require(block.length==14+Math.min(158,payload.length-i),"Block length");
+      for(int j=14;j<block.length;j++)require(payload[i++]==block[j],"Lost bytes after NUL");
+    }
+    require(tag(next('=')).equals(nonce),"Final token");
+    line(nonce,"?");
+    until("$('status').textContent.includes('"+digest+"')");
+    line(nonce,"+");
+    inventory(digest);
+    until("$('petOnWatch').textContent.includes('NiuTest')&&$('status').textContent.includes('viu al rellotge')");
+  }
+  void run()throws Exception{
+    Context app=test.getTargetContext();
+    PetShelf shelf=new PetShelf(app);
+    JSONObject list=new JSONObject().put("op","list");
+    JSONArray before=(JSONArray)shelf.run(list);
+    require(before.length()<8,"Use a disposable emulator with space for one test design");
+    activity=(Main)test.startActivitySync(new Intent(app,Main.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
+    String id=null;
+    try{
+      test.runOnMainSync(activity::openWorkshop);
+      until("$('petName').value==='Flama' && $('savedCount').textContent==='"+before.length()+" / 8'");
+      until("$('adopt').disabled && $('catalog').children.length===8 && !window.Pocket");
+      js("($('prompt').value='Un mussol blau amb ulleres i un mocador groc que es digui NiuTest',$('create').click())");
+      until("$('species').value==='mussol' && $('eyes').value==='ulleres' && $('petName').value==='NiuTest'");
+      js("$('keep').click()");
+      until("$('shelf').textContent.includes('NiuTest') && !$('pets').inert");
+      JSONArray after=(JSONArray)shelf.run(list);
+      require(after.length()==before.length()+1,"One saved design");
+      for(int i=0;i<after.length();i++)if(!before.toString().contains(after.getString(i)))id=after.getString(i);
+      require(id!=null,"Expected one new ID");
+      JSONObject stored=(JSONObject)shelf.run(new JSONObject().put("op","read").put("id",id));
+      byte[] bytes=PetShelf.pet(id,stored.getString("payload"));
+      require(bytes.length==51326&&bytes[4]==73&&stored.getJSONObject("recipe").getString("species").equals("mussol"),"Stored data");
+      try{PetShelf.pet("00000000",stored.getString("payload"));throw new AssertionError("CRC not checked");}
+      catch(IOException expected){}
+      test.runOnMainSync(()->{activity.workshop.close();activity.openWorkshop();});
+      until("$('shelf').textContent.includes('NiuTest')");
+      js("[...$('shelf').children].find(x=>x.textContent.includes('NiuTest')).querySelector('button').click()");
+      until("$('petName').value==='NiuTest' && $('species').value==='mussol'");
+      test.runOnMainSync(()->{
+        try{authenticated.set(activity.link,"02:00:00:00:01:BB");}catch(IllegalAccessException e){throw new AssertionError(e);}
+        activity.link.connected=true;
+        activity.workshop.connection();
+      });
+      inventory(null);
+      send(bytes);
+      js("($('appsTab').click(),$('catalog').querySelector('button').click())");
+      byte[] start=next('+');
+      require(start[10]=='A',"App type");
+      String token=tag(start);
+      ByteArrayOutputStream appBytes=new ByteArrayOutputStream();
+      int size=Integer.parseInt(new String(start,11,4,UTF_8),16);
+      while(appBytes.size()<size){
+        byte[] piece=next(':');require(tag(piece).equals(token),"App token");
+        appBytes.write(piece,14,piece.length-14);
+      }
+      require(appBytes.toString("UTF-8").startsWith("MICA1|aigua|"),"Catalogue content");
+      require(tag(next('=')).equals(token),"App completion");
+      line(token,"?");line(token,"!declined");
+      until("$('status').textContent.includes('cancel·lat') && !$('apps').inert");
+      js("($('menuTab').click(),$('switches').querySelector('input').click(),$('applyMenu').click())");
+      byte[] change=next('M');
+      require(new String(change,10,3,UTF_8).equals("001"),"Menu toggle");
+      test.runOnMainSync(()->{activity.link.connected=false;activity.workshop.connection();});
+      until("$('applyMenu').disabled && $('adopt').disabled && !$('menu').inert");
+      js("($('petsTab').click(),$('petsSaved').click())");
+      String remove="[...$('shelf').children].find(x=>x.textContent.includes('NiuTest')).querySelector('.danger')";
+      js("("+remove+".click(),"+remove+".click())");
+      until("!$('shelf').textContent.includes('NiuTest')");
+      require(((JSONArray)shelf.run(list)).length()==before.length(),"Deleted test design only");
+    }finally{
+      test.runOnMainSync(()->{
+        activity.link.connected=false;
+        if(activity.workshop!=null)activity.workshop.close();
+        activity.finish();
+      });
+      if(id!=null)shelf.run(new JSONObject().put("op","del").put("id",id));
+    }
+  }
+}

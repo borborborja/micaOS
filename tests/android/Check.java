@@ -25,6 +25,7 @@ public class Check extends Instrumentation {
         check(Appearance.parse(bad)==null,"Invalid style accepted");
       review();recording();commands();CalendarCheck.fixtures();packets();opus();brain();
       if(fixture){new CalendarCheck(this).run();r.putString("calendar","MICA CALENDAR PASS");}
+      new StudioCheck(this).run();r.putString("workshop","MICA WORKSHOP PASS");
       if(session){new CalendarCheck(this).service();r.putString("service","MICA WRIST PASS");}
       r.putString("result","MICA ANDROID PASS");finish(-1,r);
     }catch(Throwable e){

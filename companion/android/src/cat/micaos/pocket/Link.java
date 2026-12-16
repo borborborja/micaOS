@@ -24,6 +24,23 @@ final class Link implements AgendaSync.Sink {
   private final ArrayDeque<byte[]> outgoing=new ArrayDeque<>();
   private boolean writing,requesting,authenticating;
   private byte[] currentWrite,endCalendar;
+  private byte[] studioFrame;
+  private java.util.function.Consumer<Boolean> studioAck;
+  // Exactly one workshop part in flight. Binary blocks cannot go through send(String).
+  void studio(byte[] frame,java.util.function.Consumer<Boolean> ack) {
+    if(!connected||frame.length<10||frame.length>172||frame[0]!='@'||
+        outgoing.size()>=64||studioFrame!=null||turn!=null||stream!=null){ack.accept(false);return;}
+    studioFrame=frame;studioAck=ack;enqueue(frame);
+  }
+  private void studioComplete(boolean success){
+    java.util.function.Consumer<Boolean> listener=studioAck;
+    studioAck=null;studioFrame=null;
+    if(listener!=null)listener.accept(success);
+  }
+  void cancelStudio(String id){
+    if(studioFrame!=null){outgoing.remove(studioFrame);studioComplete(false);}
+    if(connected && id.matches("[a-f0-9]{8}") && outgoing.size()<64)enqueue(("@X"+id).getBytes(UTF_8));
+  }
   private String authenticated="";
   private Runnable done,rejected;
   public String peer(){return connected?authenticated:"";}
@@ -113,7 +130,7 @@ final class Link implements AgendaSync.Sink {
     main.removeCallbacksAndMessages(null);
     if(connected)ui.cancelSpeech();
     connected=writing=requesting=authenticating=false;
-    currentWrite=null;authenticated="";
+    currentWrite=null;authenticated="";studioComplete(false);
     Alerts.end(this);
     outgoing.clear();
     nextAudio=0;
@@ -198,6 +215,10 @@ final class Link implements AgendaSync.Sink {
       current(g,()->{
         writing=false;
         byte[] sent=currentWrite;currentWrite=null;
+        if(sent!=null && sent[0]=='@'){
+          if(sent==studioFrame)studioComplete(status==BluetoothGatt.GATT_SUCCESS);
+          drain();return;
+        }
         if(status!=BluetoothGatt.GATT_SUCCESS){
           if(authenticating){lost(g,8,"Desbloqueja la Mica i revisa la vinculació.");return;}
           if(sent!=null && calendarFrame(sent)){calendarTimeout.run();drain();return;}
@@ -206,7 +227,7 @@ final class Link implements AgendaSync.Sink {
             drain();return;
           }
           if(rejected!=null)calendarTimeout.run();
-          outgoing.clear();note("La Mica ha rebutjat la petició. Revisa els permisos i el bloqueig.");
+          outgoing.clear();studioComplete(false);note("La Mica ha rebutjat la petició. Revisa els permisos i el bloqueig.");
           return;
         }
         if(authenticating){
@@ -298,6 +319,7 @@ final class Link implements AgendaSync.Sink {
     String payload=raw[0]=='V'||raw[0]=='O'?"":new String(raw,1,raw.length-1,UTF_8);
     try {
       switch(raw[0]){
+        case '@':if(ui.workshop!=null&&raw.length<=143)ui.workshop.line("@"+payload);break;
         case 'C':if(payload.equals("?"))ui.schedule.unlocked();break;
         case 'H':
           Appearance value=Appearance.parse("H"+payload);

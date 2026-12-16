@@ -1,6 +1,6 @@
 (() => {
   const calls=new Map();
-  let next=0,workshop;
+  let next=0,workshop,port;
   function native(action,args={},timeout=15000){
     return new Promise((resolve,reject)=>{
       const key=++next;
@@ -8,7 +8,7 @@
       calls.set(key,{resolve,reject,timer});
       const packet=JSON.stringify({...args,key,action});
       if(window.webkit?.messageHandlers?.studio)window.webkit.messageHandlers.studio.postMessage(packet);
-      else if(window.Pocket)window.Pocket.postMessage(packet);
+      else if(port)port.postMessage(packet);
       else {clearTimeout(timer);calls.delete(key);reject(Error("Obre el taller des de Mica Pocket."))}
     });
   }
@@ -30,5 +30,13 @@
       approval:()=>window.scrollTo({top:0,behavior:"smooth"})
     });
   }
-  native("ready").then(boot,()=>boot({}));
+  const start=()=>native("ready").then(boot,()=>boot({}));
+  if(window.webkit?.messageHandlers?.studio)start();
+  else window.addEventListener("message",function init(event){
+    if(port||event.data!=="MicaPocket"||event.ports?.length!==1)return;
+    window.removeEventListener("message",init);
+    port=event.ports[0];
+    port.onmessage=e=>window.micaNative(JSON.parse(e.data));
+    start();
+  });
 })();

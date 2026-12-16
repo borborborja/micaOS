@@ -1,0 +1,239 @@
+package cat.micaos.pocket;
+
+import android.app.*;
+import android.content.*;
+import android.graphics.Insets;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.util.Base64;
+import android.view.*;
+import android.webkit.*;
+import android.widget.*;
+import java.io.*;
+import java.util.concurrent.*;
+import org.json.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static cat.micaos.pocket.Main.*;
+
+/** Local document with an origin-bound message port and no general app or network access. */
+final class Workshop {
+  static final int OPEN=14,SAVE=15;
+  private static final String ORIGIN="https://mica.invalid",URL=ORIGIN+"/Taller.html";
+  private final Main ui;
+  private final Dialog dialog;
+  final WebView web;
+  private final ExecutorService worker=Executors.newSingleThreadExecutor();
+  private final PetShelf shelf;
+  private final Brain designer;
+  private WebMessagePort port;
+  private String transaction="",peer="";
+  private volatile boolean closed;
+  private ValueCallback<Uri[]> picker;
+  private int exportKey;
+  private byte[] document;
+  private AlertDialog authorization;
+  private boolean imagining;
+
+  Workshop(Main ui){
+    this.ui=ui;shelf=new PetShelf(ui);designer=new Brain(ui.prefs);
+    dialog=new Dialog(ui,android.R.style.Theme_Material_NoActionBar);
+    web=new WebView(ui);
+  }
+  private int dp(int value){return Math.round(value*ui.getResources().getDisplayMetrics().density);}
+  void show()throws IOException {
+    dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+    Window window=dialog.getWindow();
+    window.setDecorFitsSystemWindows(false);
+    window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+    LinearLayout root=new LinearLayout(ui),top=new LinearLayout(ui);
+    root.setBackgroundColor(0xff101617);root.setOrientation(LinearLayout.VERTICAL);
+    root.setOnApplyWindowInsetsListener((v,i)->{
+      Insets in=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+      v.setPadding(in.left,in.top,in.right,in.bottom);return i;
+    });
+    top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(18),dp(4),dp(8),0);
+    TextView title=new TextView(ui);
+    title.setText("Apps i mascotes");title.setTextColor(INK);title.setTextSize(21);
+    title.setTypeface(Typeface.DEFAULT_BOLD);
+    top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+    Button done=new Button(ui,null,android.R.attr.borderlessButtonStyle);
+    done.setText("Fet");done.setAllCaps(false);done.setTextColor(MINT);done.setTextSize(16);
+    done.setOnClickListener(v->close());
+    top.addView(done);
+    root.addView(top,-1,-2);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
+    dialog.setContentView(root);dialog.setOnDismissListener(d->close());
+    web.setBackgroundColor(0xff101617);
+    WebSettings settings=web.getSettings();
+    settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
+    settings.setBlockNetworkLoads(true);settings.setGeolocationEnabled(false);
+    settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+    settings.setJavaScriptEnabled(true);
+    web.setWebViewClient(new WebViewClient(){
+      @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;}
+      @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
+        return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
+      }
+      @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
+        close();ui.status("El taller s’ha tancat. Torna’l a obrir.");return true;
+      }
+      @Override public void onPageFinished(WebView view,String url){
+        if(closed||port!=null||!url.equals(URL))return;
+        WebMessagePort[] pair=view.createWebMessageChannel();
+        port=pair[0];
+        port.setWebMessageCallback(new WebMessagePort.WebMessageCallback(){
+          @Override public void onMessage(WebMessagePort source,WebMessage message){
+            if(!closed&&source==port)handle(message.getData());
+          }
+        });
+        view.postWebMessage(new WebMessage("MicaPocket",new WebMessagePort[]{pair[1]}),Uri.parse(ORIGIN));
+      }
+    });
+    web.setWebChromeClient(new WebChromeClient(){
+      @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> target,FileChooserParams options){
+        if(closed||picker!=null||options.getMode()!=FileChooserParams.MODE_OPEN||view!=web||port==null)return false;
+        picker=target;
+        try{
+          ui.startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),OPEN);
+        }catch(ActivityNotFoundException ex){picker=null;target.onReceiveValue(null);}
+        return true;
+      }
+    });
+    String html;
+    try(InputStream input=ui.getAssets().open("Taller.html")){
+      ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+      byte[] buffer=new byte[8192];
+      int n;while((n=input.read(buffer))>0)bytes.write(buffer,0,n);
+      html=new String(bytes.toByteArray(),UTF_8);
+    }
+    dialog.show();
+    window.setLayout(-1,-1);
+    web.loadDataWithBaseURL(URL,html,"text/html","UTF-8",URL);
+  }
+  void close(){
+    if(closed)return;
+    closed=true;
+    if(ui.workshop==this)ui.workshop=null;
+    if(port!=null){port.close();port=null;}
+    if(picker!=null){picker.onReceiveValue(null);picker=null;}
+    if(authorization!=null)authorization.dismiss();
+    if(!transaction.isEmpty()&&ui.link.peer().equals(peer))ui.link.cancelStudio(transaction);
+    document=null;designer.cancel();worker.shutdownNow();
+    if(dialog.isShowing())dialog.dismiss();
+    if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);
+    web.destroy();
+  }
+  private void post(String a,Object one,String b,Object two){
+    ui.runOnUiThread(()->{
+      if(closed||port==null)return;
+      try{port.postMessage(new WebMessage(new JSONObject().put(a,one).put(b,two).toString()));}
+      catch(IllegalStateException|JSONException ignored){}
+    });
+  }
+  private void ok(int key,Object result){post("key",key,"value",result);}
+  private void error(int key,String message){post("key",key,"error",message);}
+  void connection(){
+    peer=ui.link.peer();transaction="";
+    post("type","link","connected",ui.link.connected);
+  }
+  void line(String line){
+    if(!ui.link.peer().equals(peer)||!line.startsWith("@"+transaction)||transaction.isEmpty())return;
+    if(line.length()>9&&"!+=".indexOf(line.charAt(9))>=0)transaction="";
+    post("type","line","line",line);
+  }
+  private int provider(){
+    int index=ui.prefs.getInt("provider",0);
+    return index>0&&index<Brain.providers.length?index:0;
+  }
+  private void handle(String raw){
+    if(raw==null||raw.length()>80000||closed)return;
+    int id;
+    JSONObject message;
+    try{message=new JSONObject(raw);id=message.getInt("key");if(id<=0)return;}
+    catch(JSONException e){return;}
+    try{
+      switch(message.getString("action")){
+        case "ready":
+          peer=ui.link.peer();
+          ok(id,new JSONObject().put("connected",ui.link.connected).put("tab","pets")
+              .put("ai",provider()!=0).put("provider",Brain.providers[provider()]));
+          return;
+        case "send":{
+          byte[] bytes=Base64.decode(message.getString("frame"),Base64.NO_WRAP);
+          if(!ui.link.connected||!ui.link.peer().equals(peer)||bytes.length<10||bytes.length>172||
+              bytes[0]!='@'||"?+:=-MX".indexOf(bytes[1])<0)throw new IOException();
+          String nonce=new String(bytes,2,8,UTF_8);
+          if(!nonce.matches("[a-f0-9]{8}")||nonce.equals("00000000"))throw new IOException();
+          if(bytes[1]==':'||bytes[1]=='='||bytes[1]=='X'){
+            if(!nonce.equals(transaction))throw new IOException();
+          }else transaction=nonce;
+          if(bytes[1]=='X')transaction="";
+          ui.link.studio(bytes,accepted->{
+            if(accepted)ok(id,true);
+            else error(id,"La Mica no ha acceptat el paquet. Comprova l’enllaç i torna-hi.");
+          });
+          return;
+        }
+        case "library":
+          worker.submit(()->{
+            try{ok(id,shelf.run(message));}
+            catch(Exception e){error(id,"No s’ha pogut accedir a la col·lecció. Comprova l’espai del telèfon.");}
+          });return;
+        case "imagine":imagine(id,message.getString("prompt"));return;
+        case "export":{
+          String name=message.getString("name");
+          if(document!=null||!name.matches("mica-[0-9a-f]{8}\\.micapet"))throw new IOException();
+          document=PetShelf.pet(name.substring(5,13),message.getString("content"));exportKey=id;
+          try{
+            ui.startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream")
+                .putExtra(Intent.EXTRA_TITLE,name),SAVE);
+          }catch(ActivityNotFoundException e){document=null;throw e;}
+          return;
+        }
+        default:throw new IOException();
+      }
+    }catch(Exception e){error(id,"Revisa el format o la connexió amb el rellotge.");}
+  }
+  void result(int request,Uri uri){
+    if(closed)return;
+    if(uri!=null&&(!"content".equals(uri.getScheme())||uri.getAuthority()==null))uri=null;
+    if(request==OPEN && picker!=null){
+      ValueCallback<Uri[]> selected=picker;picker=null;
+      selected.onReceiveValue(uri==null?null:new Uri[]{uri});
+    }else if(request==SAVE && document!=null){
+      byte[] saved=document;document=null;
+      int key=exportKey;
+      final Uri dest=uri;
+      if(dest==null){error(key,"Exportació cancel·lada.");return;}
+      worker.submit(()->{
+        try(OutputStream out=ui.getContentResolver().openOutputStream(dest,"wt")){
+          if(out==null)throw new IOException();
+          out.write(saved);
+        }catch(IOException|RuntimeException e){error(key,"No s’ha pogut exportar la mascota.");return;}
+        ok(key,true);
+      });
+    }
+  }
+  private void imagine(int key,String text)throws IOException {
+    int selected=provider();
+    if(selected==0||text.isEmpty()||text.length()>3600||authorization!=null||imagining)throw new IOException();
+    authorization=new AlertDialog.Builder(ui)
+      .setTitle("Crea una proposta amb IA?")
+      .setMessage("Envia la descripció i les opcions de disseny a "+Brain.providers[selected]+
+        ". Pocket no hi afegeix fotos, converses ni notes. Un agent remot pot tenir historial o eines propis.")
+      .setNegativeButton("Cancel·la",(d,w)->error(key,"Creació cancel·lada."))
+      .setOnCancelListener(d->error(key,"Creació cancel·lada."))
+      .setPositiveButton("Envia",(d,w)->{
+        if(closed||provider()!=selected){error(key,"El model ha canviat.");return;}
+        imagining=true;
+        worker.submit(()->{
+          try{if(!closed)ok(key,designer.ask(text,"",new JSONArray(),"ca"));}
+          catch(Exception e){error(key,"La IA no ha respost. Pots continuar en local.");}
+          finally{ui.runOnUiThread(()->imagining=false);}
+        });
+      }).create();
+    authorization.setOnDismissListener(d->authorization=null);
+    authorization.show();
+  }
+}

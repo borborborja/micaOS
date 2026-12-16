@@ -31,6 +31,7 @@ public final class Main extends Activity {
   private final ExecutorService worker=Executors.newSingleThreadExecutor();
   SharedPreferences prefs;
   Link link;
+  Workshop workshop;
   private Brain brain;
   private Spoken speech;
   private MediaPlayer player;
@@ -162,6 +163,7 @@ public final class Main extends Activity {
     editor.setOnDismissListener(d->{if(d==editor)editor=null;});
   }
   void resetPhone(){
+    if(workshop!=null)workshop.connection();
     timer.removeCallbacks(styleTimeout);styleSent=null;
     if(editor!=null)editor.dismiss();
     weatherGeneration++;allowWeather=false;
@@ -404,6 +406,7 @@ public final class Main extends Activity {
     LinearLayout controls=row(device);
     button(controls,"Connecta",MINT,()->authorize(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},link::start));
     button(controls,"Desconnecta",INK,()->link.close("Desconnectada"));
+    button(device,"Apps i mascotes",MINT,this::openWorkshop);
     button(device,"Personalitza la Mica",INK,()->requestProfile("H?"));
     keep=button(device,"Mantén l’enllaç en segon pla",INK,this::background);
     keepState(WristService.keeping(link));
@@ -447,7 +450,16 @@ public final class Main extends Activity {
     String text=prefs.getString(key,"");
     if(!text.isEmpty())label(box,text,16,INK).setTextIsSelectable(true);
   }
+  void openWorkshop(){
+    if(workshop!=null)return;
+    try{workshop=new Workshop(this);workshop.show();}
+    catch(Exception e){
+      if(workshop!=null)workshop.close();
+      status("No s’ha pogut obrir el taller. Comprova Android System WebView.");
+    }
+  }
   void connectedPhone(){
+    if(workshop!=null)workshop.connection();
     schedule.connected();
     updateSharing();
     if(tab==0)show(0);
@@ -1321,6 +1333,10 @@ public final class Main extends Activity {
   }
   @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
     super.onActivityResult(requestCode,resultCode,data);
+    if(requestCode==Workshop.OPEN||requestCode==Workshop.SAVE){
+      if(workshop!=null)workshop.result(requestCode,resultCode==RESULT_OK&&data!=null?data.getData():null);
+      return;
+    }
     if(requestCode==13){
       byte[] content=eventExport;eventExport=null;
       if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
@@ -1377,6 +1393,7 @@ public final class Main extends Activity {
     });
   }
   @Override public void onDestroy(){
+    if(workshop!=null)workshop.close();
     timer.removeCallbacks(monitor);searchWorker.shutdownNow();
     Alerts.bind(null);stopPlayer();link.close("Desconnectada");schedule.destroy();cancelSpeech();speech.destroy();worker.shutdownNow();
     super.onDestroy();

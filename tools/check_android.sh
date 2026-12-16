@@ -28,7 +28,7 @@ fi
 cd "$temp"
 mkdir classes test dex
 javac --release 8 -encoding UTF-8 -classpath "$platform" -d classes "$src"/*.java
-javac --release 8 -encoding UTF-8 -classpath "$platform:classes" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java"
+javac --release 8 -encoding UTF-8 -classpath "$platform:classes" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/StudioCheck.java"
 jar cf test.jar -C test .
 "$bt/aapt2" link -I "$platform" --manifest "$base/tests/android/AndroidManifest.xml" -A assets -o base.apk
 "$bt/d8" --min-api 33 --lib "$platform" --classpath classes --output dex test.jar
@@ -52,4 +52,5 @@ if [[ ${MICA_TEST_CALENDAR:-0} = 1 ]]; then
 else
   "${adb[@]}" shell am instrument -w cat.micaos.pocket.test/cat.micaos.pocket.Check | tee result.log
 fi
+grep -q 'MICA WORKSHOP PASS' result.log
 grep -q 'MICA ANDROID PASS' result.log

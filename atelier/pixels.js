@@ -16,7 +16,7 @@ const choices={
   wear:[["cap","Cap"],["mocador","Mocador"],["llac","Llaç"],["capa","Capa"],["jersei","Jersei"]],
   eyes:[["oberts","Brillants"],["ulleres","Ulleres"],["tranquils","Relaxats"],["rodons","Rodons"]],
   mark:[["cap","Sense marca"],["cor","Cor"],["pigues","Pigues"],["lluna","Lluna"],["estel","Estel"]],
-  nature:[["0","Amable"],["1","Jugenera"],["2","Tranquil·la"],["3","Curiosa"]]
+  nature:[["0","Amable"],["1","Juganera"],["2","Tranquil·la"],["3","Curiosa"]]
 };
 const offsets=[0,6,14,22,26,31,39,45,51,57,65,73];
 const colors=["#f59f57","#d66a42","#f9d060","#8ddd98","#69c5c6","#82adf0","#ba9efa","#ee86b0","#e7e4dc","#475269"];

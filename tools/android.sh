@@ -15,9 +15,10 @@ cd "$out"
 temp=$(mktemp -d "$out/tmp.XXXXXX")
 trap 'rm -rf "$temp"' EXIT
 cd "$temp"
-mkdir classes dex
+mkdir classes dex assets
+python3 "$src/../../tools/atelier.py" "$temp/assets/Taller.html"
 "$bt/aapt2" compile --dir "$src/res" -o res.zip
-"$bt/aapt2" link -I "$platform" --manifest "$src/AndroidManifest.xml" -o base.apk res.zip
+"$bt/aapt2" link -I "$platform" --manifest "$src/AndroidManifest.xml" -A "$temp/assets" -o base.apk res.zip
 javac -encoding UTF-8 --release 8 -classpath "$platform" -d classes "$src"/src/cat/micaos/pocket/*.java
 jar cf app.jar -C classes .
 "$bt/d8" --min-api 33 --lib "$platform" --output dex app.jar
