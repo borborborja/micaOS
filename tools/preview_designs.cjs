@@ -48,6 +48,12 @@ function write(name,frames){
   assert.equal(g.previewPage(),1);
   frames.push(timer(-1,7200));
   write("apps-mica2",frames);
+  const lamp=render("app","llanterna"),modes=[lamp(0)];
+  for(const [x,y,ms] of [[233,160,1000],[329,160,2000],[233,365,4000]]){
+    assert.equal(g.previewTap(x,y,ms),0);
+    modes.push(lamp(-1,ms));
+  }
+  write("llanterna",modes);
   const tick=n=>{while(n>100){g.render(100);n-=100}return g.render(n)};
   const tap=(x,y)=>{g.pointer(x,y,1);tick(75);g.pointer(x,y,0);tick(110)};
   g.action(9);tick(1600);

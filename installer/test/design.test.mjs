@@ -130,6 +130,53 @@ test("BOOT by app ID · preview has no side effects, tap, leave, reopen and repl
   install(pot);boot(2);tick(1300);
   assert.equal(g.shopPage(),1);assert.equal(g.scenePage(),0);assert.equal(g.sceneVar(0),euros);
 });
+test("Llanterna · normal app, all 9 beams, hidden controls, pause and relaunch via BOOT", async()=>{
+  const {g,tick,tap,boot,install,options,prefs}=await watch();
+  const lamp=await sample("apps/llanterna.micaapp");
+  assert(lamp.size<2048&&!lamp.seconds);
+  const frames=new Set();
+  for(let mode=0;mode<3;mode++)for(let level=1;level<=3;level++){
+    new Uint8Array(g.memory.buffer,g.previewBuffer(),lamp.size).set(lamp.bytes);
+    assert(g.previewStart(lamp.size,0));
+    const draw=now=>new Uint8Array(g.memory.buffer,g.previewFrame(now,-1,6000,75,1),466*466*4);
+    draw(1);g.previewTap(137+96*mode,160,50);
+    for(let i=3;i>level;i--)g.previewTap(132,260,50);
+    draw(5049);assert.equal(g.previewPage(),0);
+    const screen=draw(5050);
+    assert.equal(g.previewPage(),1);
+    const rgb=Array.from(screen.slice(0,3));
+    assert(rgb[0]>25);
+    if(!mode)assert(Math.abs(rgb[2]-rgb[0])<5);
+    if(mode===1)assert(rgb[0]>rgb[1]&&rgb[1]>rgb[2]);
+    if(mode===2)assert.equal(rgb[1]+rgb[2],0);
+    if(mode===0&&level===3)assert.deepEqual(rgb,[255,255,255]);
+    for(let j=0;j<screen.length;j+=4){
+      if(screen[j]!==rgb[0]||screen[j+1]!==rgb[1]||screen[j+2]!==rgb[2])assert.fail("non-uniform beam");
+    }
+    frames.add(String(rgb));
+    draw(60050);assert.equal(g.previewPage(),2);
+    draw(3660050);assert.equal(g.previewPage(),2);
+  }
+  assert.equal(frames.size,9);
+  install(lamp);options({7:16,5:4},{0:"llanterna"});
+  const before=Array.from(prefs());
+  boot(2);tick(1350);
+  assert.equal(g.scenePage(),0);assert.equal(g.shopPage(),0);
+  tap(329,160);tap(132,260);tap(132,260);tap(132,260);
+  assert.deepEqual([g.sceneVar(0),g.sceneVar(1)],[2,1]);
+  tick(5100);assert.equal(g.scenePage(),1);
+  const reads=g.sceneReads(1);tick(2500);assert.equal(g.sceneReads(1),reads);
+  tap(233,233);assert.equal(g.scenePage(),0);
+  tap(233,365);assert.equal(g.scenePage(),2);
+  tap(233,285);assert.equal(g.scenePage(),0);
+  tap(233,80);assert.equal(g.scenePage(),1);
+  tick(55200);assert.equal(g.scenePage(),2);
+  tap(233,373);tick(1150);assert.equal(g.shopPage(),-1);
+  boot(2);tick(1200);
+  assert.deepEqual([g.scenePage(),g.sceneVar(0),g.sceneVar(1)],[0,2,1]);
+  assert.deepEqual(Array.from(prefs()),before);
+});
+
 test("Ajustos opened with BOOT · scroll, tap the three rows and launch the selected app",async()=>{
   const {g,tick,tap,install,prefs,options,boot}=await watch();
   install(await sample("apps/pot.micaapp"));
