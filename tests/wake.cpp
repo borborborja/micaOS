@@ -52,7 +52,7 @@ static void dates(){
 }
 static void parser(){
   for(const char *s:{"?","?0000000000000000","?abc","?000000000000000z","=1,0,2","=1,1440,1","=0,120,1",
-    "=4294967296,1,0","+1,99999999999","-1","!","~7,4","+1,-1","S-1,1770000000","S7,1770000000,",
+    "%0,1","%1,3","%1770000000,5","%1770000000,0","=4294967296,1,0","+1,99999999999","-1","!","~7,4","+1,-1","S-1,1770000000","S7,1770000000,",
     "A0,0","x88,0,1770000000","x1,8,1770000000","Z1,1770000000,0","S08,1770000000","Z7,1770000000,18446744073709551617"})
     assert(!Wake::Request{}.parse(s,strlen(s)));
   for(const char *s:{"?0123456789abcdef","=4294967295,1439,0","+1,0","-0000000000000001","~7,0","x1,7,1770000000",
@@ -144,7 +144,22 @@ int main(){
   assert(link.dismiss(clock,active,reminders,false,now,ms) && !link.firing() && reply().empty());
   send(key);assert(reply(true)=="US2,"+to_string(now)+",0");rev=read();assert(!plan[7]);
   send("A2,"+to_string(now));assert(reply().empty());
+  send("%"+to_string(now+300)+",1");
+  assert(link.mobile().state==Wake::Handset::Scheduled && !link.firing());
+  send("%"+to_string(now+300)+",3");
+  assert(clock.bell==Chrono::None); // impossible future active alarm
+  locked=true;send("%"+to_string(now)+",2");
+  assert(clock.bell==Chrono::Handset && link.stopMobile(ms));
+  step();assert(clock.bell==Chrono::None && reply().empty());
+  send("%0,0");send("%"+to_string(now)+",3");
+  assert(clock.bell==Chrono::Handset && !link.stopMobile(ms));
+  assert(reply(true)=="U%"+to_string(now)+",5" && !link.stopMobile(ms));
+  step(4300);assert(link.mobile().state==Wake::Handset::Failed && reply().empty());
+  send("%0,0");assert(clock.bell==Chrono::None && !link.mobile().when);
+  locked=false;read();
   assert(link.revoke() && reply()=="U!off" && !stored.client);
+  assert(!link.input("%1770000000,3",13));
+  puts("Wake · external Android clock, missing action, single-use stop receipt and timeout OK");
   send(":1234567890abcdef");assert(reply()=="U!off" && !link.pending());
   send(key);step(45000);assert(reply()=="U!no" && !link.pending());
   puts("Wake · watch Snooze, phone Stop, ACK, replay, locked mode, persistence and reconnect OK");

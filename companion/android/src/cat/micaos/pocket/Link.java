@@ -264,6 +264,7 @@ final class Link implements AgendaSync.Sink {
   void wake(String text){
     if(!connected || text.length()>40 || !text.startsWith("U"))return;
     if(text.startsWith("U-"))outgoing.removeIf(item->item[0]=='U');
+    if(text.startsWith("U%"))outgoing.removeIf(item->item.length>1&&item[0]=='U'&&item[1]=='%');
     outgoing.addFirst(text.getBytes(UTF_8));drain();
   }
   void send(String s){

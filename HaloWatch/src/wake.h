@@ -40,7 +40,7 @@ struct Request {
       return client!=0;
     }
     const unsigned fields=(op=='=' || op=='x' || op=='Z')?3:
-       (op=='S' || op=='A' || op=='+' || op=='~')?2:0;
+       (op=='S' || op=='A' || op=='+' || op=='~' || op=='%')?2:0;
     if(!fields)return false;
     uint32_t *parts[]={&a,&b,&c};
     for(unsigned i=0;i<fields;++i){
@@ -63,10 +63,11 @@ struct Request {
       case '+':return a && b<1440;
       case '~':return a && b<4;
       case 'x':return a && b>0 && b<slots && validTime(c);
+      case '%':return (!a && !b) || (validTime(a) && b>=1 && b<=4);
       default:return a<slots && validTime(b) && (op!='Z' || validTime(c));
     }
   }
-  bool allowedLocked() const { return op=='S'||op=='Z'||op=='A'||op=='-'; }
+  bool allowedLocked() const { return op=='S'||op=='Z'||op=='A'||op=='-'||op=='%'; }
 };
 struct Plan {
   uint32_t at[slots]={};
@@ -118,10 +119,22 @@ inline uint32_t following(time_t now,unsigned minutes,uint32_t last) {
 }
 
 constexpr size_t replySize=144;
+// A compatible Android clock can advertise its next scheduled time. It
+// never becomes a durable Mica alarm. Only an identified *ringing* notification
+// can offer a stop button and a physical tap consumes that offer once.
+struct Handset {
+  enum State : uint8_t { Idle, Scheduled, ReadOnly, Action, Failed, Waiting };
+  uint32_t when=0,request=0;
+  State state=Idle;
+  bool dismissed=false;
+  bool showing() const {return !dismissed && state>=ReadOnly;}
+};
 class Sync {
   std::mutex guard;
   Memory prefs;
-  Request incoming;
+  Request incoming,external;
+  Handset phone;
+  uint32_t externalSince=0;
   Plan plan;
   bool connected=false,dirty=false,again=false,forget=false;
   uint64_t candidate=0;
@@ -187,7 +200,7 @@ class Sync {
   }
   void disconnectLocked() {
     connected=dirty=again=false;
-    candidate=0;incoming={};notice=nullptr;
+    candidate=0;incoming={};external={};phone={};notice=nullptr;
   }
   void process(const Request &r,Options &o,Chrono &clock,int &active,Reminders &list,time_t now,uint32_t ms) {
     if(r.op=='-') {
@@ -259,6 +272,10 @@ public:
     Request request;
     if(!request.parse(data,size) || (locked && !request.allowedLocked()))return false;
     std::lock_guard<std::mutex> hold(guard);
+    if(request.op=='%') {
+      if(!connected || !prefs.client)return false;
+      external=request;return true;
+    }
     if(incoming.op && request.op!='-' && request.op!='S' && request.op!='Z') {
       if(request.op=='A')return true;
       if(incoming.op!='A')return false;
@@ -281,6 +298,11 @@ public:
         return true;
       }
       handled={};retry=0;
+    }
+    if(connected && phone.request && phone.state==Handset::Waiting) {
+      snprintf(out,replySize,"U%%%lu,5",(unsigned long)phone.request);
+      phone.request=0;whenLocked=true;
+      return true;
     }
     if(locked){again=true;return false;}
     if(notice){snprintf(out,replySize,"%s",notice);notice=nullptr;return true;}
@@ -326,6 +348,19 @@ public:
     if(tell)notice="U!off";
     return true;
   }
+  Handset mobile() {
+    std::lock_guard<std::mutex> hold(guard);
+    return phone;
+  }
+  bool stopMobile(uint32_t ms) {
+    std::lock_guard<std::mutex> hold(guard);
+    if(connected && phone.state==Handset::Action && !phone.dismissed){
+      phone.request=phone.when;
+      phone.state=Handset::Waiting;externalSince=ms;return false;
+    }
+    if(phone.state==Handset::Waiting)return false;
+    phone.dismissed=true;return true;
+  }
   bool firing() const {return live>=0;}
   uint32_t snoozed() const {return prefs.later;}
   uint32_t wakeIn(time_t now,uint32_t normal) const {
@@ -354,6 +389,26 @@ public:
       handled={};
     }
     if(candidate && (locked || ms-asked>=45000)){candidate=0;notice="U!no";}
+    if(external.op) {
+      Request r=external;external={};
+      const int64_t delta=int64_t(r.a)-now;
+      if(!r.a)phone={};
+      else if(connected && validTime(now) && delta>=-90 &&
+              (r.b==Handset::Scheduled || delta<=10)) {
+        if(phone.when!=r.a)phone={};
+        if(phone.state!=Handset::Waiting || r.b==Handset::Failed) {
+          phone.when=r.a;phone.state=Handset::State(r.b);
+          if(r.b==Handset::Failed)phone.request=0;
+        }
+      }
+    }
+    if(phone.when && (!validTime(now) || int64_t(now)-phone.when>=90))phone={};
+    if(phone.state==Handset::Waiting && ms-externalSince>=4200){
+      phone.request=0;phone.state=Handset::Failed;
+    }
+    if(clock.bell==Chrono::Handset && (!phone.showing() || uptime-clock.rang>=60000)){
+      phone.dismissed=true;clock.bell=Chrono::None;
+    }
     if(live>=0 && uptime-clock.rang>=60000) {
       emit(live,fired,0,ms);
       live=active=-1;fired=0;clock.bell=Chrono::None;dirty=true;
@@ -371,6 +426,8 @@ public:
         auto next=prefs;next.later=0;
         if(!persist(next))prefs=next;
         clock.bell=Chrono::Alarm;
+      } else if(phone.showing()){
+        active=-1;clock.bell=Chrono::Handset;
       } else if(clock.timer && uptime>=clock.timer) {
         clock.tick(uptime,o,nullptr);
       } else {

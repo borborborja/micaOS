@@ -67,7 +67,7 @@ struct Chrono {
   bool running = false;
   uint32_t minutes = 5;
   int32_t alarmDay = -1, alarmMinute = -1;
-  enum Bell { None, Timer, Alarm, Timed } bell = None;
+  enum Bell { None, Timer, Alarm, Timed, Handset } bell = None;
   int64_t rang = 0;
   int64_t elapsed(int64_t now) const { return accumulated + (running ? now - start : 0); }
   void toggle(int64_t now) {

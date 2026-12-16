@@ -24,6 +24,7 @@ final class WakeAlarms {
   final Main ui;
   final SharedPreferences p;
   final Link link;
+  final WakeMirror mirror=new WakeMirror(this);
   private String signing="",who="";
   String notice="";
   boolean online,waiting;
@@ -197,12 +198,13 @@ final class WakeAlarms {
   }
   boolean paired(){return p.contains(PEER);}
   private void clear() {
-    SharedPreferences.Editor edit=p.edit().remove(PEER).remove(PLAN).remove(CODE).remove(PENDING).remove("wakeDefer");
+    SharedPreferences.Editor edit=p.edit().remove(PEER).remove(WakeMirror.OWNER).remove(PLAN).remove(CODE).remove(PENDING).remove("wakeDefer");
     for(int i=0;i<WakePlan.COUNT;i++)edit.remove("wakeDone"+i).remove("wakeLater"+i);
     edit.apply();
     schedule(ui);
   }
   void unlink() {
+    mirror.forget();
     if(link.authorized(PEER))link.wake("U-"+p.getString(CODE,""));
     disconnected();
     clear();
@@ -211,6 +213,7 @@ final class WakeAlarms {
   void disconnected() {
     main.removeCallbacks(timeout);main.removeCallbacks(retry);
     online=waiting=requested=false;signing=who=notice="";
+    mirror.disconnect();
     retransmit=0;
   }
   void destroy() {
@@ -254,6 +257,7 @@ final class WakeAlarms {
     main.removeCallbacks(timeout);notice=reason;ui.status(reason);refresh();
   }
   void packet(String text){
+    if(text.startsWith("%")){mirror.receive(text);return;}
     if(text.startsWith("S")||text.startsWith("Z")){receivedAction(text);return;}
     final boolean newPair=requested && !who.isEmpty() && who.equals(link.peer()) && signing.length()==16;
     if(!newPair&&!link.authorized(PEER))return;
@@ -288,7 +292,7 @@ final class WakeAlarms {
     save.apply();
     if(waiting||notice.startsWith("Alarma "))notice="Sincronitzat amb la Mica";
     online=true;waiting=requested=false;signing=who="";
-    schedule(ui);
+    schedule(ui);mirror.observe();
     if(!notice.isEmpty())ui.status(notice);
     if(pending!=null&&plan.at[pending.slot]==pending.time)reconcile();
   }

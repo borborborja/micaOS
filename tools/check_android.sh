@@ -35,7 +35,7 @@ fi
 cd "$temp"
 mkdir classes test dex
 javac --release 8 -encoding UTF-8 -classpath "$platform" -d classes "$src"/*.java
-javac --release 8 -encoding UTF-8 -classpath "$platform:classes" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/StudioCheck.java" "$base/tests/android/NetsimCheck.java"
+javac --release 8 -encoding UTF-8 -classpath "$platform:classes" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/StudioCheck.java" "$base/tests/android/NetsimCheck.java" "$base/tests/android/DemoClock.java"
 javac --release 8 -cp classes -d classes "$base/tests/android/WakeCheck.java"
 java -cp classes cat.micaos.pocket.WakeCheck
 jar cf test.jar -C test .

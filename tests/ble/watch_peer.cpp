@@ -71,6 +71,13 @@ static int commandLine(const std::string &message){
   else if(message=="lock")Mica::locked=true;
   else if(message=="unlock")Mica::locked=false;
   else if(message=="permit-notes")Phone::allowNotes(true);
+  else if(message=="check-nextclock")return Mica::Wake::shared.mobile().state!=Mica::Wake::Handset::Scheduled;
+  else if(message=="check-clockringing")return chronoWatch.bell!=Mica::Chrono::Handset ||
+         Mica::Wake::shared.mobile().state!=Mica::Wake::Handset::Action;
+  else if(message=="clock-stop")return chronoWatch.bell!=Mica::Chrono::Handset ||
+         Mica::Wake::shared.stopMobile(hostms);
+  else if(message=="check-clockstopped")return chronoWatch.bell==Mica::Chrono::Handset ||
+         Mica::Wake::shared.mobile().when!=0;
   else if(message=="check-consent")return !Mica::Wake::shared.pending();
   else if(message=="wake-permit")return !Mica::Wake::shared.decide(Mica::Wake::shared.pending(),true,hostms);
   else if(message=="wake-add") {

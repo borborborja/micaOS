@@ -18,7 +18,9 @@ static void tell_clock(const char *msg){
   clockMessageUntil=millis()+2600;
 }
 static void bell_dismiss(bool snooze=false) {
-  if(Mica::Wake::shared.firing()) {
+  if(chronoWatch.bell==Mica::Chrono::Handset){
+    if(!Mica::Wake::shared.stopMobile(millis())){audible=false;return;}
+  } else if(Mica::Wake::shared.firing()) {
     if(!Mica::Wake::shared.dismiss(chronoWatch,ReminderView::active,Mica::reminders,snooze,time(nullptr),millis())) {
       if(snooze)return;
       // A broken flash must not prevent silencing an already audible bell.
@@ -83,9 +85,11 @@ static void clocks_tick() {
     if(assistantShown)claw_stop();
   }
   ringing=chronoWatch.bell!=Mica::Chrono::None;
-  if(ringing)alarmVoice=Mica::Wake::shared.firing()?Mica::Wake::shared.sound():0;
+  const bool handset=chronoWatch.bell==Mica::Chrono::Handset;
+  if(ringing)alarmVoice=(handset || Mica::Wake::shared.firing())?Mica::Wake::shared.sound():0;
   if(sampleUntil && (Mica::due(millis(),sampleUntil) || rec_capturing(recordings_state())))sampleUntil=0;
   audible=ringing && alarmVoice!=3 && !rec_capturing(recordings_state()) &&
+    (!handset || Mica::Wake::shared.mobile().state<Mica::Wake::Handset::Failed) &&
     (chronoWatch.bell!=Mica::Chrono::Timed || !ui.dnd || Mica::reminders.read(ReminderView::active).alarm());
 }
 static Mica::LocalClock wall;
@@ -289,7 +293,13 @@ static void clocks_layout(const HaloView &v) {
   const auto now=uptime_ms();
   char time[24], aux[28];
   const char *desc="", *action="";
-  l.label(t_title,clock_name(clockPage),CX,clockPage?80:60,TEXT,1,290);
+  const time_t nextPhone=clockPage?0:Mica::Wake::shared.mobile().when;
+  if(nextPhone) {
+    tm t{};localtime_r(&nextPhone,&t);
+    char next[40];
+    snprintf(next,sizeof(next),"Android · %02d/%02d  %02d:%02d",t.tm_mday,t.tm_mon+1,t.tm_hour,t.tm_min);
+    l.label(t20,next,CX,60,tint(),1,261);
+  } else l.label(t_title,clock_name(clockPage),CX,clockPage?80:60,TEXT,1,290);
   if (clockPage==0) {
     const auto value=singleAlarm?singleMinute:ui.alarm;
     snprintf(time,sizeof(time),"%02u:%02u",value/60,value%60);
@@ -345,7 +355,22 @@ static void bell_layout() {
   auto &l=bellLayer;
   if (!l.begin({})) return;
   l.disc(CX,CX,234,0x071816);
-  if (Mica::Wake::shared.firing()) {
+  if(chronoWatch.bell==Mica::Chrono::Handset) {
+    const auto phone=Mica::Wake::shared.mobile();
+    const bool waiting=phone.state==Mica::Wake::Handset::Waiting;
+    const bool remote=phone.state==Mica::Wake::Handset::Action;
+    l.label(ic24,"\uf0f3",CX,77,tint(),1.45f);
+    l.label(t_title,"Android",CX,136,TEXT,1,297);
+    l.label(n48,faceTime,CX,201,TEXT,1.3f);
+    l.lines(remote?tr({"Stop this alarm on both devices","Detén esta alarma en los dos dispositivos",
+                      "Atura l’alarma als dos dispositius","Ferma la sveglia su entrambi"}):
+            waiting?tr({"Checking…","Comprobando…","Comprovant…","Controllo…"}):
+            tr({"Stop it on your phone","Párala en el móvil","Atura-la al mòbil","Fermala sul telefono"}),
+            277,2,312,remote||waiting?DIM:0xFFBD8D,t20);
+    l.button(CX,357,229,64,remote?tr({"Stop both","Parar ambas","Atura-les","Ferma entrambe"}):
+              waiting?"...":tr({"Close","Cerrar","Tanca","Chiudi"}),remote?tint():CARD_HI,remote?0x10201C:TEXT);
+    l.finish();return;
+  } else if (Mica::Wake::shared.firing()) {
     l.disc(CX,87,38+4*sinf(halo_ms()*.008f),tint());
     l.label(ic24,"\uf0f3",CX,87,0x10201C,1.22f);
     l.label(t24,clock_name(0),CX,159,TEXT);

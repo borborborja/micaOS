@@ -49,6 +49,7 @@ public final class Alerts extends NotificationListenerService {
   }
   @Override public void onNotificationPosted(StatusBarNotification sbn){
     Link l=client.get();
+    if(l!=null)try{l.ui.wake.mirror.posted(sbn);}catch(RuntimeException ignored){}
     if(l==null||!l.authorized(PEER)||sbn==null||sbn.getPackageName().equals(getPackageName()))return;
     if(sbn.getKey().equals(key))reset();
     SharedPreferences p=l.ui.prefs;
@@ -77,20 +78,31 @@ public final class Alerts extends NotificationListenerService {
     } catch(RuntimeException ignored){ /* Invalid third-party notification. */ }
   }
   @Override public void onNotificationRemoved(StatusBarNotification sbn){
+    Link l=client.get();
+    if(l!=null)l.ui.wake.mirror.removed(sbn);
     if(sbn!=null&&sbn.getKey().equals(key))reset();
   }
   static void checkAccess(Link link) {
-    if(link==null||!link.ui.prefs.contains(PEER))return;
+    if(link==null)return;
+    if(link.ui.prefs.contains(WakeMirror.OWNER)&&!WakeMirror.allowed(link.ui))link.ui.wake.mirror.forget();
+    if(!link.ui.prefs.contains(PEER))return;
     android.app.NotificationManager nm=link.ui.getSystemService(android.app.NotificationManager.class);
     if(!nm.isNotificationListenerAccessGranted(new android.content.ComponentName(link.ui,Alerts.class))){
       link.ui.prefs.edit().remove(PEER).apply();
       revoke(link);
     }
   }
+  @Override public void onListenerConnected(){
+    Link link=client.get();
+    if(link!=null)link.ui.wake.mirror.observe();
+  }
   @Override public void onListenerDisconnected(){
     Link link=client.get();
     if(link!=null&&link.authorized(PEER))revoke(link);
     reset();
-    if(link!=null && link.ui.prefs.contains(PEER))checkAccess(link);
+    if(link!=null){
+      link.ui.wake.mirror.disconnect();
+      checkAccess(link);
+    }
   }
 }

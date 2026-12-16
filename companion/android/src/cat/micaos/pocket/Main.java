@@ -630,8 +630,38 @@ public final class Main extends Activity {
     if(mode<2)button(p,prefs.contains(WakeAlarms.PICK)?"Canvia el to del mòbil":"Tria el to del mòbil",INK,this::ringPicker);
     if(mode>1&&plan!=null&&plan.sound==3)label(p,"No hi haurà cap avís sonor.",14,PEACH);
     label(p,"La Mica de sèrie no vibra. Al mòbil, comprova el volum d’alarmes i els permisos. Per mantenir la connexió, activa l’enllaç en segon pla.",14,MUTED);
+    tag(p,"ALTRES ALARMES D’ANDROID",PEACH);
+    String clock=prefs.getString(WakeMirror.OWNER,"");
+    if(clock.isEmpty()){
+      label(p,"Pots compartir la propera alarma d’una altra app. Només la podràs aturar al canell si l’app ofereix una acció d’aturada compatible.",14,MUTED);
+      if(wake.online)button(p,"Tria l’app de la propera alarma",INK,this::shareClock);
+    }else{
+      label(p,clock+" · Es comparteix l’hora. Els noms es queden aquí.",14,MUTED);
+      button(p,"Retira aquesta app",RED,wake.mirror::forget);
+    }
     button(p,"Desvincula les alarmes",RED,()->dialog("Desvincula les alarmes?",
       "S’esborraran els horaris de Pocket. Els del rellotge es conservaran.","Desvincula",wake::unlink));
+  }
+  private void shareClock(){
+    if(!WakeMirror.allowed(this)){
+      dialog("Accés als avisos d’Android",
+        "Android permet llegir totes les notificacions. Per a les alarmes, Pocket només necessita identificar l’avís de l’app que triïs i l’acció d’aturar-lo. Activa l’accés i torna aquí per triar l’app.",
+        "Obre els permisos",()->{
+          try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
+          catch(ActivityNotFoundException e){status("Obre l’accés a les notificacions als ajustos d’Android.");}
+        });
+      return;
+    }
+    AlarmManager.AlarmClockInfo info=WakeMirror.upcoming(this);
+    if(info==null){
+      new AlertDialog.Builder(this).setTitle("Cap alarma compatible a continuació")
+        .setMessage("Programa una alarma a l’altra app abans de la propera de Pocket. Android només mostra l’alarma més pròxima amb informació de l’app.")
+        .setPositiveButton("D’acord",null).show();return;
+    }
+    String pkg=info.getShowIntent().getCreatorPackage();
+    String time=new java.text.SimpleDateFormat("dd/MM · HH:mm",Locale.ROOT).format(new Date(info.getTriggerTime()));
+    dialog("Comparteix "+time+"?",pkg+" podrà mostrar l’hora de la seva propera alarma a la Mica i atendre l’ordre d’aturada si la notificació ho permet. Només durant la connexió. Comparteix una app de confiança.",
+      "Comparteix",()->wake.mirror.accept(pkg));
   }
   private void chooseCalendars(){
     schedule.list(entries->{

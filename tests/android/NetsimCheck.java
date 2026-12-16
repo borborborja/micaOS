@@ -384,6 +384,7 @@ final class NetsimCheck {
     require(WakeAlarmService.ringing()!=null,"Stale Stop dismissed a new occurrence");
     phoneButton(0);awaitStop();
     stage("Screen-only alarm stopped on both sides from the phone");
+    externalClock();
     test.runOnMainSync(()->screen.wake.unlink());
     check("unlink");
     require(app.getSystemService(android.app.AlarmManager.class).getNextAlarmClock()==null,"Alarm survived unlink");
@@ -391,6 +392,30 @@ final class NetsimCheck {
     stage("Shared alarms unlinked, pending daily alarm cancelled");
   }
 
+  private void externalClock()throws Exception{
+    String fixture="cat.micaos.pocket.test";
+    String broadcast="am broadcast -n "+fixture+"/cat.micaos.pocket.DemoClock -a ";
+    ui.grantRuntimePermission(fixture,"android.permission.POST_NOTIFICATIONS");
+    shell("cmd appops set "+fixture+" SCHEDULE_EXACT_ALARM allow");
+    String listener="cat.micaos.pocket/.Alerts";
+    shell("cmd notification allow_listener "+listener);
+    waitWake("Android did not grant listener",()->WakeMirror.allowed(app));
+    shell(broadcast+"prepare");
+    waitWake("Other app did not schedule",()->WakeMirror.upcoming(app)!=null);
+    tap("check-clockstopped");
+    test.runOnMainSync(()->screen.wake.mirror.accept(fixture));
+    check("nextclock");tap("lock");
+    check("clockringing");tap("clock-stop");check("clockstopped");
+    try(InputStream p=new ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(broadcast+"last"))){
+      ByteArrayOutputStream text=new ByteArrayOutputStream();
+      int ch;while((ch=p.read())!=-1)text.write(ch);
+      require(text.toString("UTF-8").contains("last=dismiss"),"Wrong alarm action");
+    }
+    tap("unlock");
+    test.runOnMainSync(()->screen.wake.mirror.forget());
+    shell("cmd notification disallow_listener "+listener);
+    stage("Next Android alarm and matching Stop verified with a separate clock application");
+  }
   private void exercise()throws Exception{
     notes();
     CalendarCheck source=new CalendarCheck(test);
