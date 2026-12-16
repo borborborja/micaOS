@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "D4581DA34F2487DFA0DE37E2A1846566"
+               BlueprintIdentifier = "AA35DB2CE580D040EFD78FB5930741D2"
                BuildableName = "MicaPocket.app"
                BlueprintName = "MicaPocket"
                ReferencedContainer = "container:MicaPocket.xcodeproj">
@@ -30,7 +30,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "D4581DA34F2487DFA0DE37E2A1846566"
+            BlueprintIdentifier = "AA35DB2CE580D040EFD78FB5930741D2"
             BuildableName = "MicaPocket.app"
             BlueprintName = "MicaPocket"
             ReferencedContainer = "container:MicaPocket.xcodeproj">
@@ -53,7 +53,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "D4581DA34F2487DFA0DE37E2A1846566"
+            BlueprintIdentifier = "AA35DB2CE580D040EFD78FB5930741D2"
             BuildableName = "MicaPocket.app"
             BlueprintName = "MicaPocket"
             ReferencedContainer = "container:MicaPocket.xcodeproj">
@@ -70,7 +70,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "D4581DA34F2487DFA0DE37E2A1846566"
+            BlueprintIdentifier = "AA35DB2CE580D040EFD78FB5930741D2"
             BuildableName = "MicaPocket.app"
             BlueprintName = "MicaPocket"
             ReferencedContainer = "container:MicaPocket.xcodeproj">

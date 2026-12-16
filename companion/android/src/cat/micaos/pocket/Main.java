@@ -7,6 +7,7 @@ import android.content.pm.*;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
@@ -137,6 +138,10 @@ public final class Main extends Activity {
     localResult(result,actionLang,true);
   }
   AgendaSync schedule;
+  WakeAlarms wake;
+  private AlertDialog wakeDialog;
+  private LinearLayout wakeForm;
+  private Button wakeButton;
   private boolean allowWeather;
   private int weatherGeneration;
   private String styleSent;
@@ -198,6 +203,7 @@ public final class Main extends Activity {
     if(editor!=null)editor.dismiss();
     weatherGeneration++;allowWeather=false;
     schedule.disconnect();
+    wake.disconnected();
     updateSharing();
     if(!isFinishing() && tab==0 && body!=null)show(0);
   }
@@ -301,6 +307,7 @@ public final class Main extends Activity {
       f.getName().startsWith("mica-say-"))f.delete();
     brain=new Brain(prefs);speech=new Spoken(this);link=new Link(this);Alerts.bind(link);
     schedule=new AgendaSync(this,prefs,link,this::status);
+    wake=new WakeAlarms(this);
     LinearLayout root=group(LinearLayout.VERTICAL);root.setBackgroundColor(PAPER);
     getWindow().setDecorFitsSystemWindows(false);
     root.setOnApplyWindowInsetsListener((v,i)->{
@@ -328,6 +335,7 @@ public final class Main extends Activity {
       else moveTaskToBack(true);
     });
     setContentView(root);show(0);refreshPet();
+    if("mica-alarmes".equals(getIntent().getAction()))openWake();
   }
   void status(String s){if(!isDestroyed()){status.setText(s);status.setTextColor(link.connected?MINT:INK);}}
   private String language(){return languages[prefs.getInt("lang",0)];}
@@ -448,6 +456,7 @@ public final class Main extends Activity {
     button(controls,"Connecta",MINT,()->authorize(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},link::start));
     button(controls,"Desconnecta",INK,()->link.close("Desconnectada"));
     button(device,"Apps i mascotes",MINT,this::openWorkshop);
+    wakeButton=button(device,wakeTitle(),WakeAlarmService.ringing()!=null?MINT:INK,this::openWake);
     button(device,"Personalitza la Mica",INK,()->requestProfile("H?"));
     keep=button(device,"Mantén l’enllaç en segon pla",INK,this::background);
     keepState(WristService.keeping(link));
@@ -502,8 +511,127 @@ public final class Main extends Activity {
   void connectedPhone(){
     if(workshop!=null)workshop.connection();
     schedule.connected();
+    wake.connected();
     updateSharing();
     if(tab==0)show(0);
+  }
+  @Override protected void onNewIntent(Intent i){
+    super.onNewIntent(i);
+    if("mica-alarmes".equals(i.getAction()))openWake();
+  }
+  private String wakeTitle(){
+    if(WakeAlarmService.ringing()!=null)return "Sona l’alarma · Atura o ajorna";
+    WakePlan v=WakeAlarms.plan(prefs);
+    WakePlan.Event e=WakeAlarms.next(prefs);
+    return e==null||v==null?"Alarmes compartides":"Alarmes · "+v.label(e.time);
+  }
+  void wakeChanged(){
+    if(isDestroyed()||tearingDown)return;
+    if(wakeButton!=null)wakeButton.setText(wakeTitle());
+    if(wakeDialog!=null&&wakeForm!=null)wakeContent();
+  }
+  void closeWake(){if(wakeDialog!=null)wakeDialog.dismiss();}
+  void openWake(){
+    if(wakeDialog!=null){wakeChanged();return;}
+    ScrollView view=new ScrollView(this);
+    wakeForm=group(LinearLayout.VERTICAL);
+    wakeForm.setPadding(dp(21),dp(12),dp(21),dp(12));
+    view.addView(wakeForm);
+    wakeDialog=new AlertDialog.Builder(this).setTitle("Alarmes compartides")
+      .setView(view).setNegativeButton("Fet",null).create();
+    wakeDialog.setOnDismissListener(d->{wakeDialog=null;wakeForm=null;});
+    wakeContent();
+    wakeDialog.show();
+    wakeDialog.getWindow().setBackgroundDrawable(shape(CARD,23));
+  }
+  private void alarmTime(WakePlan plan,boolean once){
+    java.time.ZonedDateTime now=java.time.ZonedDateTime.now(plan.zone).plusMinutes(5);
+    int h=once?now.getHour():plan.minute/60;
+    int m=once?now.getMinute():plan.minute%60;
+    new TimePickerDialog(this,(picker,hour,minute)->{
+      if(!wake.online||!plan.source.equals(prefs.getString(WakeAlarms.PLAN,""))){
+        status("Les alarmes han canviat. Torna a triar l’hora.");return;
+      }
+      wake.edit((once?"+":"=")+(hour*60+minute)+(once?"":",1"));
+    },h,m,true).show();
+  }
+  private void ringPicker(){
+    Uri selected=Uri.parse(prefs.getString(WakeAlarms.PICK,RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM).toString()));
+    Intent i=new Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+      .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE,RingtoneManager.TYPE_ALARM)
+      .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE,"So de l’alarma del mòbil")
+      .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT,true)
+      .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT,false)
+      .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,selected);
+    try{startActivityForResult(i,17);}
+    catch(ActivityNotFoundException e){status("Android no ha trobat un selector de tons.");}
+  }
+  private void wakeContent(){
+    LinearLayout p=wakeForm;p.removeAllViews();
+    WakePlan.Event live=WakeAlarmService.ringing();
+    if(live!=null){
+      tag(p,"ARA   /   ALARMA",PEACH);
+      LinearLayout controls=row(p);
+      button(controls,"Atura",MINT,()->WakeAlarms.local(this,live,false));
+      button(controls,"+ 5 min",INK,()->WakeAlarms.local(this,live,true));
+    }
+    if(!wake.paired()) {
+      label(p,"Comparteix amb la Mica les alarmes que creïs aquí o al rellotge. Les de l’app Rellotge d’Android continuen al seu lloc.",16,INK);
+      label(p,"Per aturar-les alhora, mantén l’enllaç Bluetooth. Si es desconnecten, cada dispositiu conserva la seva còpia.",14,MUTED);
+      if(!wake.waiting)button(p,"Vincula les alarmes",MINT,()->{
+        if(!link.connected){status("Primer connecta el rellotge.");return;}
+        authorize(new String[]{Manifest.permission.POST_NOTIFICATIONS},wake::pair);
+      });
+    }
+    if(!wake.notice.isEmpty())label(p,wake.notice,16,wake.waiting?PEACH:MINT);
+    if(!wake.paired())return;
+    if(!wake.online) {
+      label(p,"Últims horaris desats. Cal connexió per editar o aturar les dues alarmes alhora.",14,PEACH);
+      if(!wake.waiting&&link.authorized(WakeAlarms.PEER))button(p,"Sincronitza",INK,wake::connected);
+    }
+    String issue=prefs.getString(WakeAlarms.ERROR,"");
+    if(!issue.isEmpty()){
+      label(p,issue+" Ara només pot sonar al rellotge.",15,RED);
+      button(p,"Obre els permisos d’Android",MINT,wake::ringSettings);
+    }
+    WakePlan plan=WakeAlarms.plan(prefs);
+    boolean edit=wake.online&&!wake.waiting&&live==null;
+    if(plan!=null){
+      tag(p,"HORA DEL RELLOTGE   /   "+plan.zone.getId(),MINT);
+      label(p,WakePlan.hour(plan.minute)+(plan.enabled?"   Cada dia":"   Diària desactivada"),21,INK);
+      if(edit){
+        LinearLayout controls=row(p);
+        button(controls,"Canvia l’hora",INK,()->alarmTime(plan,false));
+        button(controls,plan.enabled?"Desactiva":"Activa",plan.enabled?INK:MINT,()->
+          wake.edit("="+plan.minute+","+(plan.enabled?"0":"1")));
+      }
+      for(int i=1;i<WakePlan.COUNT;i++)if(plan.at[i]!=0){
+        final int index=i;
+        String date=(i==7?"Ajornada · ":"Un cop · ")+plan.label(plan.at[i]);
+        if(edit)button(p,date+"  ×",INK,()->dialog("Esborra aquesta alarma?",date,"Esborra",()->{
+          if(plan.source.equals(prefs.getString(WakeAlarms.PLAN,"")))wake.edit("x"+index+","+plan.at[index]);
+        }));
+        else label(p,date,16,INK);
+      }
+      if(edit)button(p,"+ Alarma d’un sol ús",MINT,()->alarmTime(plan,true));
+      tag(p,"AL RELLOTGE",PEACH);
+      if(edit)button(p,"So · "+WakeAlarms.tones[plan.sound],INK,()->new AlertDialog.Builder(this)
+        .setTitle("So al rellotge").setSingleChoiceItems(WakeAlarms.tones,plan.sound,(d,n)->{
+          d.dismiss();if(plan.source.equals(prefs.getString(WakeAlarms.PLAN,"")))wake.edit("~"+n);
+        }).show());
+      else label(p,WakeAlarms.tones[plan.sound],16,INK);
+    }
+    int mode=WakeAlarms.mode(prefs);
+    tag(p,"AL MÒBIL",VIOLET);
+    button(p,WakeAlarms.modes[mode],INK,()->new AlertDialog.Builder(this)
+      .setTitle("Com vols que t’avisi el mòbil?").setSingleChoiceItems(WakeAlarms.modes,mode,(d,n)->{
+        d.dismiss();wake.chooseMode(n);
+      }).show());
+    if(mode<2)button(p,prefs.contains(WakeAlarms.PICK)?"Canvia el to del mòbil":"Tria el to del mòbil",INK,this::ringPicker);
+    if(mode>1&&plan!=null&&plan.sound==3)label(p,"No hi haurà cap avís sonor.",14,PEACH);
+    label(p,"La Mica de sèrie no vibra. Al mòbil, comprova el volum d’alarmes i els permisos. Per mantenir la connexió, activa l’enllaç en segon pla.",14,MUTED);
+    button(p,"Desvincula les alarmes",RED,()->dialog("Desvincula les alarmes?",
+      "S’esborraran els horaris de Pocket. Els del rellotge es conservaran.","Desvincula",wake::unlink));
   }
   private void chooseCalendars(){
     schedule.list(entries->{
@@ -1073,6 +1201,8 @@ public final class Main extends Activity {
   @Override public void onStart(){
     super.onStart();
     schedule.resume();
+    if(wake.paired())WakeAlarms.schedule(this);
+    Alerts.checkAccess(link);
     if(!Capture.active && startingUntil==0){
       File[] incomplete=notes.listFiles((d,n)->n.matches("[0-9]+\\.take"));
       if(incomplete!=null)for(File f:incomplete)try{
@@ -1374,6 +1504,15 @@ public final class Main extends Activity {
   }
   @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
     super.onActivityResult(requestCode,resultCode,data);
+    if(requestCode==17){
+      if(resultCode==RESULT_OK&&data!=null){
+        Uri picked=data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI,Uri.class);
+        if(picked!=null&&"content".equals(picked.getScheme()))prefs.edit().putString(WakeAlarms.PICK,picked.toString()).apply();
+        else prefs.edit().remove(WakeAlarms.PICK).apply();
+        wakeChanged();
+      }
+      return;
+    }
     if(requestCode==Workshop.OPEN||requestCode==Workshop.SAVE){
       if(workshop!=null)workshop.result(requestCode,resultCode==RESULT_OK&&data!=null?data.getData():null);
       return;
@@ -1437,6 +1576,8 @@ public final class Main extends Activity {
     tearingDown=true;
     if(workshop!=null)workshop.close();
     timer.removeCallbacks(monitor);searchWorker.shutdownNow();
+    wake.destroy();
+    if(wakeDialog!=null)wakeDialog.dismiss();
     Alerts.bind(null);stopPlayer();link.close("Desconnectada");schedule.destroy();cancelSpeech();speech.destroy();worker.shutdownNow();
     super.onDestroy();
   }

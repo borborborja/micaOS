@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 if [[ ! -f build/apple/voice.dat || ! -f build/test.ogg ]]; then tools/check_native.sh --audio-only; fi
 swift=(xcrun swiftc -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macos14.0")
 src=companion/apple
-common=("$src"/{Character,Sound,Wire,PocketRelay,Assistant,LocalAction,Link,Agenda,Library}.swift)
+common=("$src"/{Character,Sound,Wire,PocketRelay,Assistant,LocalAction,Link,Agenda,Wake,Library}.swift)
 scene=("$src"/{Sculpture,Stage}.swift)
 watch=("$src"/{Character,Seed,WristLink}.swift "$src"/Watch/*.swift)
 plutil -lint "$src"/Resources/{Mac,iOS}.plist "$src"/Watch/{Watch.entitlements,Watch.plist} "$src"/MicaPocket.xcodeproj/project.pbxproj
@@ -16,8 +16,17 @@ support="$sdk/System/iOSSupport"
 if test -d "$support/System/Library/Frameworks/ARKit.framework";then
   xcrun swiftc -parse-as-library -typecheck -swift-version 5 -target "$(uname -m)-apple-ios17.0-macabi" \
     -sdk "$sdk" -F "$support/System/Library/Frameworks" -I "$support/usr/lib/swift" "$src"/*.swift
+  # Check the dedicated iPhone adapter against the SDK's AlarmKit declarations.
+  # Availability is disabled only for this compile-only check, never in the app.
+  if [[ -d "$support/System/Library/Frameworks/AlarmKit.framework" ]]; then
+    xcrun swiftc -parse-as-library -typecheck -swift-version 5 -target "$(uname -m)-apple-ios26.0-macabi" \
+      -Xfrontend -disable-availability-checking -D MICA_CHECK_ALARMKIT -sdk "$sdk" \
+      -F "$support/System/Library/Frameworks" -I "$support/usr/lib/swift" "$src"/Wake.swift
+  fi
 fi
 "${swift[@]}" -typecheck "$src"/*.swift
+"${swift[@]}" "$src"/Wake.swift tests/apple/WakeCheck.swift -o build/apple/wake
+build/apple/wake
 "${swift[@]}" -O "${common[@]}" tests/apple/Check.swift -o build/apple/check
 build/apple/check "$@"
 python3 tools/atelier.py build/apple/Taller.html

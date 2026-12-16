@@ -38,6 +38,8 @@
 	<string>4</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>Programa a l’iPhone les alarmes que triïs compartir amb la Mica i permet aturar-les o ajornar-les des del rellotge.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Connecta amb la Mica per enviar veu, notes i els actes que triïs.</string>
 	<key>NSCameraUsageDescription</key>

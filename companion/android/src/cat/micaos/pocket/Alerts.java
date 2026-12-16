@@ -79,5 +79,18 @@ public final class Alerts extends NotificationListenerService {
   @Override public void onNotificationRemoved(StatusBarNotification sbn){
     if(sbn!=null&&sbn.getKey().equals(key))reset();
   }
-  @Override public void onListenerDisconnected(){reset();}
+  static void checkAccess(Link link) {
+    if(link==null||!link.ui.prefs.contains(PEER))return;
+    android.app.NotificationManager nm=link.ui.getSystemService(android.app.NotificationManager.class);
+    if(!nm.isNotificationListenerAccessGranted(new android.content.ComponentName(link.ui,Alerts.class))){
+      link.ui.prefs.edit().remove(PEER).apply();
+      revoke(link);
+    }
+  }
+  @Override public void onListenerDisconnected(){
+    Link link=client.get();
+    if(link!=null&&link.authorized(PEER))revoke(link);
+    reset();
+    if(link!=null && link.ui.prefs.contains(PEER))checkAccess(link);
+  }
 }

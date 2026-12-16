@@ -176,6 +176,7 @@ private struct Home:View {
                 Label("Introdueix el PIN que mostra la pantalla.",systemImage:"3.circle")
             }
         }
+        if w.connected || w.wake.paired {WakePanel(wake:w.wake)}
         if !w.connected {
             LocalCharacter(store:store)
         }
@@ -198,6 +199,108 @@ private struct Home:View {
                 Image(systemName:"chevron.right")
             }.padding(17).background(Paint.card,in:RoundedRectangle(cornerRadius:19))
         }.buttonStyle(.plain)
+    }
+}
+
+private struct WakePanel:View {
+    @ObservedObject var wake:WakeSync
+    @State private var unlink=false
+    @State private var instant=Date()
+    @State private var editing:Bool?
+    @State private var drop:WakeEvent?
+    @State private var revision:UInt32=0
+    private var mode:Binding<WakeMode>{Binding(get:{wake.mode},set:{choice in Task{await wake.select(choice)}})}
+    private var valid:Bool {wake.online && !wake.busy}
+    private func edit(_ one:Bool,_ plan:WakePlan){
+        revision=plan.revision
+        if one{instant=Date().addingTimeInterval(300)}
+        else{instant=plan.calendar.date(bySettingHour:plan.minute/60,minute:plan.minute%60,second:0,of:Date()) ?? Date()}
+        editing=one
+    }
+    private func save(_ one:Bool,_ plan:WakePlan){
+        let t=plan.calendar.dateComponents([.hour,.minute],from:instant)
+        let minutes=(t.hour ?? 0)*60+(t.minute ?? 0)
+        wake.edit(one ? "+\(minutes)":"=\(minutes),1",revision:revision)
+        editing=nil
+    }
+    @ViewBuilder private func schedule(_ plan:WakePlan)->some View {
+        Text("Hora del rellotge · "+plan.zone.identifier).font(.caption.monospaced()).foregroundStyle(Paint.muted)
+        HStack {
+            Text(plan.hour).font(.system(.title,design:.rounded,weight:.semibold)).monospacedDigit()
+            Spacer()
+            Toggle("Cada dia",isOn:Binding(get:{plan.enabled},set:{wake.edit("=\(plan.minute),"+($0 ? "1":"0"),revision:plan.revision)}))
+                .toggleStyle(.switch).disabled(!valid)
+        }
+        if valid {
+            HStack {
+                Button("Canvia l’hora"){edit(false,plan)}.buttonStyle(PocketButton(bright:false))
+                Button("+ Un cop"){edit(true,plan)}.buttonStyle(PocketButton())
+            }
+            if let one=editing {
+                DatePicker(one ? "Un cop":"Cada dia",selection:$instant,displayedComponents:.hourAndMinute)
+                    .environment(\.timeZone,plan.zone).environment(\.locale,Locale(identifier:"ca_ES"))
+                HStack{
+                    Button("Cancel·la"){editing=nil}.buttonStyle(PocketButton(bright:false))
+                    Button(one ? "Afegeix":"Desa i activa"){save(one,plan)}.buttonStyle(PocketButton())
+                }
+            }
+        }
+        ForEach(1..<8,id:\.self){ i in
+            if plan.at[i]>0 {
+                HStack {
+                    Text((i==7 ? "Ajornada · ":"Un cop · ")+plan.label(plan.at[i])).monospacedDigit()
+                    Spacer()
+                    Button("Esborra",systemImage:"trash"){
+                        drop=WakeEvent(i,plan.at[i]);revision=plan.revision
+                    }.labelStyle(.iconOnly).disabled(!valid)
+                }
+            }
+        }
+        Picker("So al rellotge",selection:Binding(get:{plan.sound},set:{wake.edit("~\($0)",revision:plan.revision)})){
+            ForEach(WakePlan.sounds.indices,id:\.self){i in Text(WakePlan.sounds[i]).tag(i)}
+        }.pickerStyle(.menu).disabled(!valid)
+        Picker("A Pocket",selection:mode){
+            ForEach(WakeMode.choices){value in Text(value.rawValue).tag(value)}
+        }.pickerStyle(.menu)
+        if wake.mode != .watch {
+            Text("Pocket prepara els pròxims 14 dies. En obrir l’app i en sincronitzar es renoven. El sistema gestiona el so i la vibració.")
+                .font(.callout).foregroundStyle(Paint.muted)
+            if wake.mode != .alarm {
+                Text("Els avisos locals segueixen el mode de concentració del sistema.").font(.callout).foregroundStyle(Paint.warm)
+            }
+        }
+        TimelineView(.periodic(from:Date(),by:1)){time in
+            let now=Int(time.date.timeIntervalSince1970)
+            if let event=wake.events.first(where:{$0.time<=now && now-$0.time<60}){
+                HStack{
+                    Button("Atura"){wake.finish(event,later:false)}.buttonStyle(PocketButton())
+                    Button("+ 5 min"){wake.finish(event,later:true)}.buttonStyle(PocketButton(bright:false))
+                }
+            }
+        }
+    }
+    var body:some View {
+        SectionPanel("Alarmes compartides","Per aturar-les als dos dispositius, mantén l’enllaç Bluetooth. Si es perd, cada dispositiu conserva els horaris desats.") {
+            if !wake.notice.isEmpty {Text(wake.notice).foregroundStyle(Paint.mint)}
+            if !wake.warning.isEmpty {Text(wake.warning).foregroundStyle(Paint.warm)}
+            if let plan=wake.plan {
+                if !wake.online{
+                    Text("Última còpia desada. Connecta la mateixa Mica per editar les alarmes.").font(.callout).foregroundStyle(Paint.warm)
+                    Button("Sincronitza"){wake.connect()}.buttonStyle(PocketButton(bright:false)).disabled(wake.busy)
+                }
+                schedule(plan)
+                Button("Desvincula les alarmes"){unlink=true}.buttonStyle(PocketButton(color:Paint.warm,bright:false))
+            } else {
+                Text("Comparteix només les alarmes de Mica i Pocket. Les de l’app Rellotge d’Apple són independents.").font(.callout)
+                Button("Vincula les alarmes"){wake.pair()}.buttonStyle(PocketButton()).disabled(wake.busy)
+            }
+        }
+        .confirmationDialog("Desvincula les alarmes?",isPresented:$unlink,titleVisibility:.visible) {
+            Button("Esborra els horaris de Pocket",role:.destructive){wake.unlink()}
+        } message:{Text("Es conservaran les alarmes del rellotge.")}
+        .confirmationDialog("Esborra l’alarma dels dos dispositius?",isPresented:Binding(get:{drop != nil},set:{if !$0{drop=nil}}),titleVisibility:.visible,presenting:drop){item in
+            Button("Esborra",role:.destructive){wake.edit("x"+item.id,revision:revision)}
+        }
     }
 }
 

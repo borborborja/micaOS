@@ -43,7 +43,7 @@ struct AlertChoices:Codable,Equatable {
     func studioUpdated()
 }
 
-@MainActor final class WatchLink:NSObject,ObservableObject,AgendaLink,StudioChannel,@preconcurrency CBCentralManagerDelegate,@preconcurrency CBPeripheralDelegate {
+@MainActor final class WatchLink:NSObject,ObservableObject,AgendaLink,WakeChannel,StudioChannel,@preconcurrency CBCentralManagerDelegate,@preconcurrency CBPeripheralDelegate {
     private static let service=CBUUID(string:"818FC000-7191-4918-B703-491A2A690100")
     private static let writeID=CBUUID(string:"818FC000-7191-4918-B703-491A2A690101")
     private static let notifyID=CBUUID(string:"818FC000-7191-4918-B703-491A2A690102")
@@ -206,7 +206,7 @@ struct AlertChoices:Codable,Equatable {
         if !waiting,let device { device.delegate=nil;manager?.cancelPeripheralConnection(device) }
         connected=false;connecting=waiting;scanning=false
         finishStudio(false);studio?.connection(nil)
-        schedule?.disconnect();sent=nil;cancelReading()
+        wake.disconnect();schedule?.disconnect();sent=nil;cancelReading()
         styleDeadline?.cancel();styleStatus="";appearance=nil;submitted=nil;confirming=false
         alertStatus="";retryAlerts=false
         if !waiting {device=nil}
@@ -286,6 +286,10 @@ struct AlertChoices:Codable,Equatable {
         guard p===device else {return}
         inFlight=false
         let frame=sent;sent=nil
+        if let frame,frame.first==85 {
+            if error != nil {wake.failed("Comprova la versió i el bloqueig del rellotge.")}
+            next();return
+        }
         if let frame,frame.first==64 {
             if frame==pendingStudio {finishStudio(error==nil)}
             next();return
@@ -318,6 +322,7 @@ struct AlertChoices:Codable,Equatable {
             if alerts.enabled { syncAlerts() }
             #endif
             schedule?.connect()
+            wake.connect()
             studio?.connection(peer)
         } else if let frame,frame==finalCommand {finishCalendar(true)}
         next()
@@ -390,6 +395,15 @@ struct AlertChoices:Codable,Equatable {
         }
     }
     var peer:UUID? { connected ? device?.identifier:nil }
+    lazy var wake=WakeSync(self)
+    @discardableResult func sendWake(_ message:String)->Bool{
+        guard connected,channel != nil,limit>=174,message.utf8.count<=40,
+              message.first=="U",outgoing.count<54 else{return false}
+        if message.hasPrefix("U-"){outgoing.removeAll{$0.first==85}}
+        outgoing.insert(Data(message.utf8),at:0)
+        next()
+        return true
+    }
     weak var schedule:AgendaSync?
     private var calendarDeadline:Task<Void,Never>?
     private var confirmCalendar:((Bool)->Void)?
@@ -467,6 +481,7 @@ struct AlertChoices:Codable,Equatable {
         do {
             switch type {
             case "@":if data.count<=143 {studio?.receive("@"+text)}
+            case "U":wake.packet(text)
             case "K":if let answer=reading?.reading(text) {cancelReading(answer)}
             case "C":if text=="?" {
                 if retryAlerts {syncAlerts()}

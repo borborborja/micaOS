@@ -9,6 +9,11 @@ using Clock=std::chrono::steady_clock;
 static auto epoch=Clock::now();
 static unsigned notices=0,batches=0,questions=0,finished=0;
 static std::vector<int16_t> microphone;
+static Mica::Chrono chronoWatch;
+static int reminder=-1;
+static void alarms(){
+  Mica::Wake::shared.tick(chronoWatch,reminder,Mica::settings,Mica::reminders,time(nullptr),hostms,hostms);
+}
 static int beginTurn(const std::string &name) {
   if(Phone::snapshot().streaming||!Phone::linked())return 40;
   microphone.clear();
@@ -66,6 +71,20 @@ static int commandLine(const std::string &message){
   else if(message=="lock")Mica::locked=true;
   else if(message=="unlock")Mica::locked=false;
   else if(message=="permit-notes")Phone::allowNotes(true);
+  else if(message=="check-consent")return !Mica::Wake::shared.pending();
+  else if(message=="wake-permit")return !Mica::Wake::shared.decide(Mica::Wake::shared.pending(),true,hostms);
+  else if(message=="wake-add") {
+    const auto now=time(nullptr);
+    return !Mica::reminders.at(now,now+5,"Alarm",true);
+  }
+  else if(message=="wake-stop")return !Mica::Wake::shared.dismiss(chronoWatch,reminder,Mica::reminders,false,time(nullptr),hostms);
+  else if(message=="wake-hold")return !Mica::Wake::shared.dismiss(chronoWatch,reminder,Mica::reminders,true,time(nullptr),hostms);
+  else if(message=="check-snooze")return Mica::Wake::shared.firing()||Mica::reminders.read(0).utc<time(nullptr)+276;
+  else if(message=="check-firing")return !Mica::Wake::shared.firing();
+  else if(message=="check-cleared")return Mica::Wake::shared.firing()||Mica::reminders.count();
+  else if(message=="check-unlink")return Mica::Wake::shared.shared();
+  else if(message=="check-wake")return !Mica::Wake::shared.shared()||!Mica::settings.daily||
+         Mica::Wake::shared.sound()!=2||Mica::settings.alarm>=1440;
   else if(message.rfind("speak-",0)==0)return beginTurn(message.substr(6));
   else if(message=="check-blocked"){
     const auto s=Phone::snapshot();
@@ -143,6 +162,7 @@ static int sample(int16_t *stereo,size_t frames){
 }
 int main(){
   assert(four("Són quatre.")&&four("4")&&!four("14")&&!four("quadre"));
+  setenv("TZ","UTC0",1);tzset();Mica::settings.zone=1;
   inputFixture=sample;
   watch_set_language(WatchLanguage::Catalan);
   onTick=[](int n){if(n==20 && Phone::snapshot().answering)radioFrame();};
@@ -156,7 +176,7 @@ int main(){
   while(std::getline(std::cin,message)){
     tickClock();
     int status=commandLine(message);
-    Studio::poll();Phone::poll();
+    alarms();Studio::poll();Phone::poll();
     if(scheduled)runJob();
     respond(status);
   }

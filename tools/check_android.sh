@@ -36,6 +36,8 @@ cd "$temp"
 mkdir classes test dex
 javac --release 8 -encoding UTF-8 -classpath "$platform" -d classes "$src"/*.java
 javac --release 8 -encoding UTF-8 -classpath "$platform:classes" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/StudioCheck.java" "$base/tests/android/NetsimCheck.java"
+javac --release 8 -cp classes -d classes "$base/tests/android/WakeCheck.java"
+java -cp classes cat.micaos.pocket.WakeCheck
 jar cf test.jar -C test .
 "$bt/aapt2" link -I "$platform" --manifest "$base/tests/android/AndroidManifest.xml" -A assets -o base.apk
 "$bt/d8" --min-api 33 --lib "$platform" --classpath classes --output dex test.jar

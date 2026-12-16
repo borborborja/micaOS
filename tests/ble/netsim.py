@@ -19,7 +19,8 @@ from bumble.transport import open_transport
 
 ADB = ["adb", "-s", "emulator-5678"]
 TEST = "cat.micaos.pocket.test/cat.micaos.pocket.Check"
-PERMITTED = {"yes", "no", "glass", "lock", "unlock", "permit-notes", "speak-blocked", "speak-battery", "speak-sum"}
+PERMITTED = {"yes", "no", "glass", "lock", "unlock", "permit-notes", "speak-blocked", "speak-battery", "speak-sum",
+             "wake-permit", "wake-add", "wake-stop", "wake-hold"}
 STAMP = time.monotonic()
 
 
@@ -224,6 +225,10 @@ class Watch:
                     await asyncio.sleep(.020 if self.speaking else .008 if self.active else .05)
             output = b"".join(trace).decode(errors="replace")
             if await task or "MICA NETSIM PASS" not in output:
+                if "Process crashed." in output:
+                    # Only the disposable blank emulator, no data buffers.
+                    crash=adb("logcat", "-d", "-b", "crash", "-t", "64", "AndroidRuntime:E", "*:S")
+                    print(crash[-3400:])
                 raise RuntimeError(output[-2200:])
             if self.display.prompts != 1 or self.bonds < 2 or not self.drops or self.pets != 1 or self.denied != 1:
                 raise AssertionError("Pairing, transfer, note permissions or reconnect were not exercised")

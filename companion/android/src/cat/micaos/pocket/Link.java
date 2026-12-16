@@ -220,6 +220,9 @@ final class Link implements AgendaSync.Sink {
           drain();return;
         }
         if(status!=BluetoothGatt.GATT_SUCCESS){
+          if(sent!=null && sent[0]=='U'){
+            ui.wake.failed("Revisa el bloqueig del rellotge i la versió de micaOS.");drain();return;
+          }
           if(authenticating){lost(g,8,"Desbloqueja la Mica i revisa la vinculació.");return;}
           if(sent!=null && calendarFrame(sent)){calendarTimeout.run();drain();return;}
           if(sent!=null && (sent[0]=='N'||sent[0]=='R')){
@@ -257,6 +260,11 @@ final class Link implements AgendaSync.Sink {
     authenticating=true;
     note("Comprovant l’enllaç…");
     enqueue(("T"+System.currentTimeMillis()/1000).getBytes(UTF_8));
+  }
+  void wake(String text){
+    if(!connected || text.length()>40 || !text.startsWith("U"))return;
+    if(text.startsWith("U-"))outgoing.removeIf(item->item[0]=='U');
+    outgoing.addFirst(text.getBytes(UTF_8));drain();
   }
   void send(String s){
     if(!connected){note("Primer connecta la Mica.");return;}
@@ -320,6 +328,7 @@ final class Link implements AgendaSync.Sink {
     try {
       switch(raw[0]){
         case '@':if(ui.workshop!=null&&raw.length<=143)ui.workshop.line("@"+payload);break;
+        case 'U':ui.wake.packet(payload);break;
         case 'C':if(payload.equals("?"))ui.schedule.unlocked();break;
         case 'H':
           Appearance value=Appearance.parse("H"+payload);

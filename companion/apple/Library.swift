@@ -116,6 +116,7 @@ struct Library:Codable {
                 where file.pathExtension=="part" || file.lastPathComponent.hasPrefix("preview-") { try? FileManager.default.removeItem(at:file) }
         } catch { self.error="No s’ha pogut obrir la biblioteca. "+error.localizedDescription }
         watch.schedule=schedule
+        if directory==nil{watch.wake.activate()}
         watch.directory=root
         watch.decision={ [weak self] value in self?.decide(value,fromWatch:true) }
         cancellable=watch.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }

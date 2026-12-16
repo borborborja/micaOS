@@ -194,6 +194,7 @@ final class NetsimCheck {
       setup();
       try{
         pair();check("time");stage("Clock set over encrypted GATT");
+        alarms();
         workshop();
         exercise();
         speech();
@@ -301,6 +302,95 @@ final class NetsimCheck {
     stage("Selected calendar, title change, place opt-in, 15 min lead and cancellation received");
   }
 
+  private void waitWake(String message,java.util.function.BooleanSupplier check)throws Exception{
+    for(int i=0;i<110;i++){
+      boolean[] good={false};
+      test.runOnMainSync(()->good[0]=check.getAsBoolean());
+      if(good[0])return;
+      Thread.sleep(100);
+    }
+    throw new AssertionError(message+" · "+screen.wake.notice+" "+screen.prefs.getString(WakeAlarms.ERROR,""));
+  }
+  private void awaitStop()throws Exception{
+    check("cleared");
+    waitWake("Android should be quiet",()->WakeAlarmService.ringing()==null &&
+      WakeAlarms.plan(screen.prefs).at[1]==0);
+  }
+  private void waitForAlarm()throws Exception{
+    tap("wake-add");
+    waitWake("Exact alarm not registered",()->{
+      WakePlan p=WakeAlarms.plan(screen.prefs);
+      android.app.AlarmManager.AlarmClockInfo info=app.getSystemService(android.app.AlarmManager.class).getNextAlarmClock();
+      return p.at[1]>0&&info!=null&&info.getTriggerTime()==p.at[1]*1000;
+    });
+    check("firing");
+    waitWake("Android alarm not fired",()->WakeAlarmService.ringing()!=null);
+  }
+  private void phoneButton(int index)throws Exception{
+    for(android.service.notification.StatusBarNotification n:
+        app.getSystemService(android.app.NotificationManager.class).getActiveNotifications()){
+      if(n.getId()==97){
+        require(n.getNotification().actions.length==2,"No Stop and Snooze");
+        n.getNotification().actions[index].actionIntent.send();return;
+      }
+    }
+    throw new AssertionError("Android alarm notification absent");
+  }
+  private void alarms()throws Exception{
+    shell("cmd appops set cat.micaos.pocket SCHEDULE_EXACT_ALARM allow");
+    waitWake("Exact alarm permission unavailable",()->WakeAlarms.precise(app));
+    test.runOnMainSync(()->{screen.openWake();screen.wake.pair();});
+    check("consent");Thread.sleep(570);tap("wake-permit");
+    waitWake("Alarm consent missing",()->screen.wake.online&&screen.wake.paired()&&!screen.wake.waiting);
+    int minutes=(int)((System.currentTimeMillis()/60000+83)%1440);
+    test.runOnMainSync(()->screen.wake.edit("="+minutes+",1"));
+    waitWake("Daily alarm not mirrored",()->WakeAlarms.plan(screen.prefs).enabled&&WakeAlarms.plan(screen.prefs).minute==minutes);
+    test.runOnMainSync(()->screen.wake.edit("~2"));
+    waitWake("Tone not shared",()->WakeAlarms.plan(screen.prefs).sound==2);
+    check("wake");
+    test.runOnMainSync(()->screen.wake.edit("+"+((minutes+1)%1440)));
+    waitWake("One-off not created",()->WakeAlarms.plan(screen.prefs).at[1]>0);
+    long alarm=WakeAlarms.plan(screen.prefs).at[1];
+    test.runOnMainSync(()->screen.wake.edit("x1,"+alarm));
+    awaitStop();
+    stage("Shared daily and one-off alarms, wrist approval and tone accepted");
+    waitForAlarm();
+    tap("lock");tap("wake-stop");
+    waitWake("Watch did not stop Android while locked",()->WakeAlarmService.ringing()==null);
+    tap("unlock");awaitStop();
+    stage("Exact alarm fired on Android and stopped from locked watch");
+    test.runOnMainSync(()->screen.wake.chooseMode(2));
+    waitForAlarm();
+    tap("lock");phoneButton(1);check("snooze");tap("unlock");
+    waitWake("Snooze not committed",()->WakeAlarmService.ringing()==null &&
+      WakeAlarms.plan(screen.prefs).at[1]>WakeAlarms.now()+270);
+    long deferred=WakeAlarms.plan(screen.prefs).at[1];
+    test.runOnMainSync(()->screen.wake.edit("x1,"+deferred));
+    awaitStop();
+    stage("Phone notification snoozed matching alarm on locked watch");
+    test.runOnMainSync(()->screen.wake.chooseMode(3));
+    waitForAlarm();
+    WakePlan.Event stale=WakeAlarmService.ringing();
+    tap("wake-hold");check("snooze");
+    waitWake("Android lost wrist snooze",()->WakeAlarmService.ringing()==null &&
+      WakeAlarms.plan(screen.prefs).at[1]>WakeAlarms.now()+270);
+    long later=WakeAlarms.plan(screen.prefs).at[1];
+    test.runOnMainSync(()->screen.wake.edit("x1,"+later));
+    awaitStop();
+    stage("Wrist snooze scheduled on Android");
+    waitForAlarm();
+    test.runOnMainSync(()->WakeAlarms.local(app,stale,false));
+    check("firing");
+    require(WakeAlarmService.ringing()!=null,"Stale Stop dismissed a new occurrence");
+    phoneButton(0);awaitStop();
+    stage("Screen-only alarm stopped on both sides from the phone");
+    test.runOnMainSync(()->screen.wake.unlink());
+    check("unlink");
+    require(app.getSystemService(android.app.AlarmManager.class).getNextAlarmClock()==null,"Alarm survived unlink");
+    test.runOnMainSync(()->screen.closeWake());
+    stage("Shared alarms unlinked, pending daily alarm cancelled");
+  }
+
   private void exercise()throws Exception{
     notes();
     CalendarCheck source=new CalendarCheck(test);
@@ -312,10 +402,9 @@ final class NetsimCheck {
       notices();
       tap("lock");
       test.runOnMainSync(()->{
-        screen.prefs.edit().remove(Alerts.PEER).apply();
-        Alerts.revoke(screen.link);
         screen.schedule.set(Collections.emptySet(),false,false);
       });
+      shell("cmd notification disallow_listener "+listener);
       check("revoked");tap("unlock");
       shell("cmd notification post -t MicaTest nou Revocat");
       Thread.sleep(800);tap("check-revoked");
