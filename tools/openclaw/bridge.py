@@ -31,6 +31,8 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 import pocket_link
+import realtime
+from realtime import BridgeError
 from assistant import plain
 
 RATE = 24000
@@ -41,12 +43,8 @@ AUDIO_BYTES = 1920  # 40 ms of signed 16-bit mono PCM
 SCOPES = ["operator.talk", "operator.read"]
 AGENT_SCOPES = ["operator.write", "operator.read"]
 TLS_PROTOCOL = b"2"
+TURN_TIMEOUT = 28
 
-
-class BridgeError(Exception):
-    def __init__(self, status, message):
-        super().__init__(message)
-        self.status = status
 
 
 def write_secret(path, data):
@@ -295,8 +293,17 @@ class Gateway:
         finally:
             self.requests.pop(request_id, None)
         if not response.get("ok"):
-            code = (response.get("error") or {}).get("code", "unknown")
-            raise BridgeError(b"T", f"Gateway rejected {method} ({code})")
+            error=response.get("error") or {}
+            code=error.get("code")
+            if method=="talk.catalog" and (error.get("details") or {}).get("reason")=="talk-catalog-warming":
+                warming=BridgeError(b"W","Talk catalog is warming up")
+                ms=error.get("retryAfterMs")
+                if type(ms) is int:
+                    warming.retry=ms/1000
+                raise warming
+            status=b"L" if code in ("RATE_LIMITED","RATE_LIMIT_EXCEEDED") else b"P" if code in (
+                "NOT_PAIRED","PAIRING_REQUIRED","FORBIDDEN","MISSING_SCOPE") else b"T"
+            raise BridgeError(status,f"Gateway rejected {method}")
         return response.get("payload") or {}
 
     async def stop(self):
@@ -318,18 +325,34 @@ async def send_frame(writer, kind, payload=b""):
 
 
 class Playback:
-    def __init__(self, gateway, writer, session_id):
+    def __init__(self, gateway, writer, session_id, spoken=True):
+        self.deadline=0
+        self.completed=False
+        self.stream=realtime.Stream(session_id)
+        self.spoken=spoken
         self.gateway = gateway
         self.writer = writer
         self.session_id = session_id
-        self.queue = asyncio.Queue(maxsize=512)
+        self.queue = asyncio.Queue(maxsize=1536)
         self.generation = 0
         self.sent_until = 0.0
         self.turn_id = None
         self.discard = False
 
+    def expect(self,seconds=None):
+        self.deadline=asyncio.get_running_loop().time()+(seconds or TURN_TIMEOUT)
+
+    async def guard(self):
+        while True:
+            await asyncio.sleep(.5)
+            if self.deadline and asyncio.get_running_loop().time()>=self.deadline:
+                raise BridgeError(b"O","Talk turn timed out. Check the conversation before repeating an action.")
+
     async def interrupt(self):
+        self.deadline=0
         self.discard = True
+        if self.turn_id:
+            self.stream.stale.append(self.turn_id)
         await self.clear()
         if self.turn_id and "talk.session.cancelOutput" in self.gateway.methods:
             # A stale turn is safe to ignore. Do not retry cancellation on the next turn.
@@ -338,10 +361,12 @@ class Playback:
             })
 
     def add(self, kind, data=b""):
+        if kind==b"V" and not self.spoken:
+            return
         try:
             self.queue.put_nowait((kind, data, self.generation))
         except asyncio.QueueFull as exc:
-            raise BridgeError(b"T", "Gateway delivered more than 20 seconds of queued speech") from exc
+            raise BridgeError(b"T", "Gateway exceeded the queued speech limit") from exc
 
     async def clear(self):
         self.generation += 1
@@ -370,7 +395,7 @@ class Playback:
                 self.sent_until = max(loop.time(), self.sent_until) + len(data) / (RATE * 2)
 
 
-async def watch_audio(reader, gateway, session_id, playback):
+async def watch_audio(reader, gateway, session_id, playback, options=None):
     loop = asyncio.get_running_loop()
     started = loop.time()
     requests = set()
@@ -394,9 +419,11 @@ async def watch_audio(reader, gateway, session_id, playback):
                 await playback.interrupt()
             elif kind in (b"F", b"M"):
                 if kind == b"F":
-                    # Gateway relay delegates end of speech to provider VAD.
-                    # Append silence on PTT release so a silent mic can complete a turn.
-                    data = bytes(RATE * 2 * 6 // 5)
+                    if not playback.completed:
+                        playback.expect()
+                    data = realtime.trailing_silence(options)
+                else:
+                    playback.completed=False
                 if not data or len(data) % 2:
                     raise BridgeError(b"G", "Watch sent an invalid microphone frame")
                 requests.add(asyncio.create_task(gateway.rpc("talk.session.appendAudio", {
@@ -421,18 +448,18 @@ async def heartbeats(writer):
 
 async def gateway_events(gateway, writer, playback, session_id, ready, extended=False):
     last_text = {"user": "", "assistant": ""}
+    final_text=False
+    heard_audio=False
     while True:
-        event = await gateway.events.get()
-        if event.get("relaySessionId") != session_id:
+        event=await gateway.events.get()
+        info=playback.stream.decode(event)
+        if not info:
             continue
-        legacy = event.get("type")
-        unified = event.get("talkEvent") or {}
-        kind = unified.get("type")
-        turn = unified.get("turnId") or event.get("turnId")
+        legacy,kind,turn=info
         if legacy == "responseStarted" or kind == "turn.started" or (legacy == "transcript" and event.get("role") == "user"):
             if not turn or turn != playback.turn_id:
                 playback.discard = False
-        if legacy in ("responseStarted", "audio") and turn:
+        if (legacy in ("responseStarted", "audio") or kind=="turn.started") and turn:
             if turn != playback.turn_id:
                 playback.discard = False
             playback.turn_id = turn
@@ -440,26 +467,43 @@ async def gateway_events(gateway, writer, playback, session_id, ready, extended=
             continue
         if playback.discard and legacy=="transcript" and event.get("role")=="assistant":
             continue
+        if legacy=="responseStarted" or (legacy=="transcript" and event.get("final") and event.get("role")=="user"):
+            playback.expect()
+        elif legacy in ("toolCall","toolProgress"):
+            playback.expect(65)
+        elif playback.deadline and legacy in ("audio","transcript"):
+            playback.expect()
         if legacy == "ready" or kind == "session.ready":
-            await send_frame(writer, b"R")
-            ready.set()
+            if not ready.is_set():
+                await send_frame(writer, b"R")
+                ready.set()
         elif legacy == "close" or kind == "session.closed":
             await send_frame(writer, b"Q")
             return
         elif legacy == "error" or kind == "session.error":
             raise BridgeError(b"T", "OpenClaw Realtime Talk reported a provider error")
         elif legacy == "clear":
+            last_text={"user":"","assistant":""}
+            final_text=heard_audio=False
             await playback.clear()
         elif legacy == "audio":
-            payload = base64.b64decode(event["audioBase64"], validate=True)
-            if len(payload) % 2 or len(payload) > RATE * 2:
-                raise BridgeError(b"T", "Gateway sent invalid PCM audio")
+            heard_audio=True
+            if not playback.spoken:
+                continue
+            payload=realtime.pcm(event)
             for start in range(0, len(payload), AUDIO_BYTES):
                 playback.add(b"V", payload[start:start + AUDIO_BYTES])
         elif legacy == "mark" and "talk.session.acknowledgeMark" in gateway.methods:
             playback.add(b"K", event["markName"])
         elif legacy == "audioDone" or kind == "turn.ended":
+            if extended and not final_text and last_text["assistant"].strip():
+                await long_answer(writer,plain(last_text["assistant"]))
+            elif not playback.spoken and heard_audio and not final_text:
+                raise BridgeError(b"N","Provider did not return a transcript")
             last_text = {"user": "", "assistant": ""}
+            final_text=heard_audio=False
+            playback.deadline=0
+            playback.completed=True
             playback.add(b"D")
         elif legacy in ("responseStarted", "toolCall", "toolProgress"):
             await send_frame(writer, b"W",b"T" if extended and legacy.startswith("tool") else b"")
@@ -472,8 +516,10 @@ async def gateway_events(gateway, writer, playback, session_id, ready, extended=
                 last_text[role] = "" if event.get("final") else text[-2000:]
                 if role=="assistant":
                     text=plain(text)
-                if extended and role=="assistant" and event.get("final"):
-                    await long_answer(writer,text)
+                if role=="assistant" and event.get("final") and text.strip():
+                    final_text=True
+                    if extended:
+                        await long_answer(writer,text)
                 short = " ".join(text.split())[-48:].encode("utf-8")[-150:]
                 short = short.decode("utf-8", errors="ignore").encode("utf-8")
                 await send_frame(writer, b"U" if role == "user" else b"A", short)
@@ -481,47 +527,40 @@ async def gateway_events(gateway, writer, playback, session_id, ready, extended=
                     await send_frame(writer, b"W")
 
 
-async def relay(gateway, reader, writer, options, lang, extended=False):
-    params = {"mode": "realtime", "transport": "gateway-relay", "brain": "agent-consult",
-              "sessionKey": options.session, "language": lang}
-    if options.provider:
-        params["provider"] = options.provider
-    created = await gateway.rpc("talk.session.create", params, timeout=22)
-    audio = created.get("audio") or {}
-    session_id = created.get("sessionId")
-    if not session_id:
-        raise BridgeError(b"T", "Gateway did not return a Talk session ID")
-    tasks = set()
-    try:
-        if (audio.get("inputEncoding"), audio.get("inputSampleRateHz"),
-                audio.get("outputEncoding"), audio.get("outputSampleRateHz")) != ("pcm16", RATE, "pcm16", RATE):
-            raise BridgeError(b"T", "Gateway did not negotiate 24 kHz mono PCM")
-        playback = Playback(gateway, writer, session_id)
-        ready = asyncio.Event()
-        ready_task = asyncio.create_task(asyncio.wait_for(ready.wait(), 18))
-        tasks = {ready_task, asyncio.create_task(gateway_events(gateway, writer, playback, session_id, ready, extended)),
-                 asyncio.create_task(playback.play()), asyncio.create_task(watch_audio(reader, gateway, session_id, playback))}
-        done, _ = await asyncio.wait(tasks | {gateway.receiver}, return_when=asyncio.FIRST_COMPLETED)
-        for task in done:
-            task.result()
-        if done == {ready_task}:
-            tasks.remove(ready_task)
-            done, _ = await asyncio.wait(tasks | {gateway.receiver}, return_when=asyncio.FIRST_COMPLETED)
-            for task in done:
-                task.result()
-        if gateway.receiver in done:
-            raise BridgeError(b"G", "OpenClaw disconnected the voice bridge")
-    finally:
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
-        if not gateway.receiver.done():
-            end = {"sessionId": session_id}
-            if "talk-session-close-disposition" in gateway.capabilities:
-                end["disposition"] = "detach"
-            with contextlib.suppress(BridgeError, WebSocketException, OSError, TimeoutError,
-                                     asyncio.CancelledError):
-                await gateway.rpc("talk.session.close", end, timeout=3)
+async def relay(gateway,reader,writer,options,lang,extended=False,spoken=True):
+    async with realtime.session(gateway,options,lang) as session_id:
+        playback=Playback(gateway,writer,session_id,spoken)
+        ready=asyncio.Event()
+        ready_task=asyncio.create_task(asyncio.wait_for(ready.wait(),18))
+        tasks={ready_task,asyncio.create_task(playback.guard()),asyncio.create_task(gateway_events(gateway,writer,playback,session_id,ready,extended)),
+               asyncio.create_task(playback.play()),asyncio.create_task(watch_audio(reader,gateway,session_id,playback,options))}
+        try:
+            while True:
+                done,_=await asyncio.wait(tasks|{gateway.receiver},return_when=asyncio.FIRST_COMPLETED)
+                for task in done:
+                    task.result()
+                if gateway.receiver in done:
+                    raise BridgeError(b"G","OpenClaw disconnected the voice bridge")
+                if done!={ready_task}:
+                    return
+                tasks.remove(ready_task)
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks,return_exceptions=True)
+
+
+@contextlib.asynccontextmanager
+async def open_gateway(url):
+    # Retry a refused/unreachable socket once, before authentication and
+    # without replaying a session, question or possible agent side effect.
+    async with contextlib.AsyncExitStack() as stack:
+        try:
+            ws=await stack.enter_async_context(connect_gateway(url))
+        except (ConnectionRefusedError,ConnectionResetError,TimeoutError,asyncio.TimeoutError):
+            await asyncio.sleep(.65)
+            ws=await stack.enter_async_context(connect_gateway(url))
+        yield ws
 
 
 class DirectConnection(connect):
@@ -642,7 +681,7 @@ async def ask_agent(gateway, session, question, directions, writer):
         gateway.submission=None
 
 
-async def converse(pipeline, reader, writer, lang, agent=None, session=None, extended=False):
+async def converse(pipeline, reader, writer, lang, agent=None, session=None, extended=False, spoken=True):
     """Live VAD / PTT with local speech recognition and synthesis."""
     from assistant import SpeechGate
     from intents import parse, phrase, FACTS, event_text
@@ -722,7 +761,7 @@ async def converse(pipeline, reader, writer, lang, agent=None, session=None, ext
         if not action and agent is None:
             history.append((text[:1000], response[:2000]))
             del history[:-4]
-        audio = await pipeline.speak(response, lang)
+        audio = await pipeline.speak(response, lang) if spoken else b""
         loop = asyncio.get_running_loop()
         start = loop.time()
         pages = list(subtitle_pages(response, len(audio)))
@@ -832,7 +871,7 @@ async def serve(state, options):
         lang,voice=item["lang"],item["voice"]
         if pipeline.provider!="agent":
             return await pipeline.ask(item["text"],lang,item["history"],voice=voice,include_memory=False)
-        async with connect_gateway(url) as ws:
+        async with open_gateway(url) as ws:
             gateway=Gateway(ws,state,lang,url,agent=True)
             try:
                 await gateway.open()
@@ -852,12 +891,27 @@ async def serve(state, options):
                     return await pipeline.transcribe(pcm,lang,live=True,rate=16000)
         return ""
 
+    async def mobile_talk(data,lang,spoken):
+        try:
+            async with open_gateway(url) as ws:
+                gateway=Gateway(ws,state,lang,url)
+                try:
+                    await gateway.open()
+                    return await realtime.mobile(gateway,options,lang,data,spoken,plain)
+                finally:
+                    await gateway.stop()
+        except BridgeError as error:
+            raise pocket_link.Refused({b"P":403,b"L":429,b"N":422,b"T":503}.get(error.status,502)) from error
+
     channel=None
+    if not pipeline:
+        realtime.overrides(vars(options))
     if getattr(options,"pocket",False):
-        if not pipeline or pipeline.provider not in pocket_link.ENGINES:
-            raise ValueError("Pocket requires a local, Apple or OpenClaw Agent profile")
-        target=options.session if pipeline.provider=="agent" else pipeline.model if pipeline.provider=="local" else "Apple Intelligence"
-        channel=pocket_link.Channel(state,write_secret,call_lock,mobile_turn,mobile_dictation,pipeline.provider,target)
+        engine=pipeline.provider if pipeline else "talk"
+        if engine not in pocket_link.ENGINES:
+            raise ValueError("Pocket requires an Apple, local or native OpenClaw profile")
+        target=options.session if engine in ("agent","talk") else pipeline.model if engine=="local" else "Apple Intelligence"
+        channel=pocket_link.Channel(state,write_secret,call_lock,mobile_turn,mobile_dictation,engine,target,mobile_talk)
 
     async def client(reader, writer):
         authenticated = False
@@ -870,7 +924,13 @@ async def serve(state, options):
             kind, packet = await asyncio.wait_for(read_frame(reader,header), 5)
             version, separator, credentials = packet.partition(b"\n")
             received, separator2, language = credentials.partition(b"\n")
-            if (kind != b"L" or not separator or not separator2 or version not in (b"1",TLS_PROTOCOL)
+            spoken=True
+            if version==b"3":
+                language,sep,mode=language.partition(b"\n")
+                if not sep or mode not in (b"text",b"voice"):
+                    raise BridgeError(b"A","Invalid call preference")
+                spoken=mode==b"voice"
+            if (kind != b"L" or not separator or not separator2 or version not in (b"1",TLS_PROTOCOL,b"3")
                     or not hmac.compare_digest(token, received) or language not in (b"ca", b"es", b"en", b"it")):
                 await send_frame(writer, b"E", b"A")
                 return
@@ -880,18 +940,18 @@ async def serve(state, options):
             async with call_lock:
                 pulse = asyncio.create_task(heartbeats(writer))
                 lang = language.decode("ascii")
-                extended = version==TLS_PROTOCOL
+                extended = version!=b"1"
                 if pipeline and pipeline.provider!="agent":
-                    await converse(pipeline,reader,writer,lang,extended=extended)
+                    await converse(pipeline,reader,writer,lang,extended=extended,spoken=spoken)
                     return
-                async with connect_gateway(url) as ws:
+                async with open_gateway(url) as ws:
                     gateway = Gateway(ws, state, lang, url, agent=pipeline is not None)
                     try:
                         await gateway.open()
                         if pipeline:
-                            await converse(pipeline,reader,writer,lang,gateway,options.session,extended)
+                            await converse(pipeline,reader,writer,lang,gateway,options.session,extended,spoken)
                         else:
-                            await relay(gateway, reader, writer, options, lang, extended)
+                            await relay(gateway,reader,writer,options,lang,extended,spoken)
                     finally:
                         await gateway.stop()
         except (BridgeError, OSError, ValueError, TimeoutError, asyncio.TimeoutError, WebSocketException, KeyError, TypeError, asyncio.QueueFull) as exc:
@@ -928,6 +988,9 @@ async def check(state, options):
         gateway = Gateway(ws, state, "en", options.gateway_url,agent=getattr(options,"agent",False))
         try:
             await gateway.open()
+            if getattr(options,"catalog",False):
+                print(json.dumps(await realtime.query(gateway)))
+                return
             print("OpenClaw authenticated · "+("chat.send and chat.abort" if gateway.agent else "Realtime Talk relay")+" available.")
             if not (state / "device-token").exists():
                 print("The Gateway used the shared token. Keep OPENCLAW_GATEWAY_TOKEN set when serving.")
@@ -1011,12 +1074,18 @@ def main():
     usb.add_argument("--ssid")
     usb.add_argument("--port", type=tcp_port, default=8765)
     check_cmd = commands.add_parser("check", help="authenticate the bridge with your OpenClaw Gateway")
+    check_cmd.add_argument("--catalog",action="store_true",help="list gateway-relay models and voices without secrets")
     check_cmd.add_argument("--agent",action="store_true",help="pair for native agent chat instead of Realtime Talk")
     serve_cmd = commands.add_parser("serve", help="accept authenticated micaOS calls")
     for subcommand in (check_cmd, serve_cmd):
         subcommand.add_argument("--gateway-url", default="ws://127.0.0.1:18789")
     serve_cmd.add_argument("--session", default="agent:main:mica", help="OpenClaw session key")
     serve_cmd.add_argument("--provider", help="override the Gateway's configured realtime provider")
+    serve_cmd.add_argument("--talk-model",help="OpenClaw Realtime model")
+    serve_cmd.add_argument("--talk-voice",help="OpenClaw Realtime voice ID")
+    serve_cmd.add_argument("--brain",choices=["agent-consult","none"],default="agent-consult")
+    serve_cmd.add_argument("--silence-ms",help="end of speech interval, 200–2000 ms")
+    serve_cmd.add_argument("--vad-threshold",help="speech sensitivity threshold, 0.05–1")
     serve_cmd.add_argument("--pipeline", type=Path, help="JSON profile for local STT, selected chat model and local TTS instead of Gateway Talk")
     serve_cmd.add_argument("--pocket",action="store_true",help="also accept a client authorized by the local Pocket panel")
     serve_cmd.add_argument("--bind", default="0.0.0.0")

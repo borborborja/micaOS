@@ -61,6 +61,25 @@ test("Local bridge panel starts real TLS and pairs the USB installer without a k
     await page.locator("#port").fill(String(port));
     await page.getByText("El pont",{exact:false}).first().evaluate(h=>h.blur());
     await page.screenshot({path:join(root,"build/previews/bridge.png"),fullPage:true});
+    assert.equal(await page.locator("#engine").inputValue(),"talk");
+    assert.ok(await page.locator("#catalog").isVisible() && !await page.locator("#voiceRows").isVisible());
+    await page.route(url.origin+"/catalog",route=>route.fulfill({json:{active:"local",ready:true,providers:[
+      {id:"local",configured:true,models:["modelo-a","modelo-b"],voices:["riu","nord"],
+        voicesByModel:{"modelo-b":["neu"]},brains:["agent-consult"]},
+      {id:"absent",configured:false,models:[],voices:[],brains:[],voicesByModel:{}}
+    ]}}));
+    await page.locator("#catalog").click();
+    await page.waitForFunction(()=>document.querySelector("#talkChoices").textContent.includes("nord"));
+    assert.deepEqual(await page.locator("#providers option").evaluateAll(xs=>xs.map(e=>e.value)),["local"]);
+    await page.locator("#talk_model").fill("modelo-b");
+    assert.deepEqual(await page.locator("#rtVoices option").evaluateAll(xs=>xs.map(e=>e.value)),["neu"]);
+    await page.locator("#talk_voice").fill("neu");
+    await page.locator("#realtime summary").click();
+    await page.locator("#silence_ms").fill("720");
+    await page.locator("#vad_threshold").fill("0.43");
+    await page.locator("#brain").selectOption("none");
+    await page.locator("#url").fill("ws://127.0.0.1:19000");
+    assert.equal(await page.locator("#rtVoices option").count(),0);
     await page.locator("#engine").selectOption("commands");
     assert.ok(!await page.locator("#secretRow").isVisible() && !await page.locator("#modelRow").isVisible());
     if(await page.locator("#probe").isVisible()){

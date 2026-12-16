@@ -89,8 +89,8 @@ footer{padding:20px 0 26px;color:var(--soft);border-top:1px solid var(--line)}
 <form id="settings" autocomplete="off">
 <h2 class="step">Configura l’assistent</h2>
 <label>Motor<select id="engine">
-<option value="agent">OpenClaw · agent amb veu local</option>
 <option value="talk">OpenClaw · Realtime Talk</option>
+<option value="agent">OpenClaw · agent amb veu local</option>
 <option value="commands">Ordres de veu · sense compte</option>
 <option value="local">Ollama · local</option>
 <option value="apple">Apple Intelligence · local</option>
@@ -117,6 +117,30 @@ footer{padding:20px 0 26px;color:var(--soft);border-top:1px solid var(--line)}
 <p id="downloadState" role="status"></p>
 </div>
 <label id="secretRow"><span id="credential">Token inicial d’OpenClaw</span><input id="secret" type="password" maxlength="4096" autocomplete="new-password"></label>
+<section id="realtime" hidden>
+<button type="button" class="mint" id="catalog">Consulta les veus d’OpenClaw</button>
+<p id="talkStatus" role="status">Els camps en blanc fan servir la configuració d’OpenClaw.</p>
+<label>Proveïdor de Realtime<input id="provider" list="providers" maxlength="128" spellcheck="false" placeholder="Automàtic"></label>
+<datalist id="providers"></datalist>
+<div class="grid">
+<label>Model<input id="talk_model" list="rtModels" maxlength="128" spellcheck="false" placeholder="El del servidor"></label>
+<label>Veu<input id="talk_voice" list="rtVoices" maxlength="128" spellcheck="false" placeholder="Auto"></label>
+</div>
+<datalist id="rtModels"></datalist><datalist id="rtVoices"></datalist>
+<p id="talkChoices" hidden></p>
+<details><summary>Agent i detecció de veu</summary>
+<label>Permisos durant la conversa<select id="brain">
+<option value="agent-consult">Consulta l’agent d’OpenClaw</option>
+<option value="none">Només conversa</option>
+</select></label>
+<div class="grid">
+<label>Pausa en ms<input id="silence_ms" type="number" min="200" max="2000" step="1" placeholder="Auto"></label>
+<label>Llindar<input id="vad_threshold" type="number" min="0.05" max="1" step="0.01" placeholder="Auto"></label>
+</div>
+<p>Si et talla a mig parlar, allarga la pausa. Si s’activa amb el soroll, apuja el llindar. El proveïdor pot limitar aquests ajustos.</p>
+</details>
+<p>Al rellotge tria <strong>Text</strong> per llegir en silenci o <strong>Veu</strong> per sentir la resposta de Realtime. Sense telèfon, pots parlar-hi per Wi-Fi mentre el pont sigui accessible.</p>
+</section>
 <div id="voiceRows" hidden>
 <label id="speech">Veu del sistema<input id="voice" placeholder="Automàtica per idioma · - per a text"></label>
 <details open><summary>Dictat local amb Whisper</summary>
@@ -147,7 +171,8 @@ footer{padding:20px 0 26px;color:var(--soft);border-top:1px solid var(--line)}
 <button id="upgrade">Canvia el certificat</button></div>
 <p>1. Descarrega la invitació i passa-la al teu telèfon amb un mitjà privat. Caduca en deu minuts i només es pot fer servir un cop.</p>
 <p>2. Obre <strong>Mica Pocket → Ajustos → Vincula el pont</strong> i tria el fitxer. Verifica l’adreça i la petjada abans d’acceptar. Esborra el fitxer després d’usar-lo.</p>
-<p>3. Mantén el pont en marxa, amb el telèfon a la mateixa xarxa. A Pocket pots escriure o parlar. El dictat de veu amb Whisper a l’ordinador és opcional.</p>
+<p id="pocketTalk" hidden>3. Mantén el pont en marxa i el telèfon a la mateixa xarxa. Prem per parlar al rellotge i deixa’l anar per enviar la veu a OpenClaw Realtime. Tria Text o Veu al rellotge.</p>
+<p id="pocketChat">3. Mantén el pont en marxa, amb el telèfon a la mateixa xarxa. A Pocket pots escriure o parlar. El dictat de veu amb Whisper a l’ordinador és opcional.</p>
 <p id="pocketWarning"></p>
 <p id="pocketState" role="status"></p><output id="pocketFingerprint" hidden></output>
 <div class="controls"><button class="mint" id="invitePocket">Descarrega la invitació</button>
@@ -221,7 +246,7 @@ const $=id=>document.getElementById(id);
 const session=location.hash.slice(1)||sessionStorage.getItem("mica-panel")||"";
 if(session){sessionStorage.setItem("mica-panel",session);history.replaceState(null,"","/");}
 const defaults={agent:"ws://127.0.0.1:18789",talk:"ws://127.0.0.1:18789",local:"http://127.0.0.1:11434/v1/chat/completions",openclaw:"http://127.0.0.1:18789/v1/chat/completions",compatible:""};
-const keys=["engine","host","port","url","model","session","voice"];
+const keys=["engine","host","port","url","model","session","voice","provider","talk_model","talk_voice","brain","silence_ms","vad_threshold"];
 let options,working=false,activeGeneration="";
 async function api(path,body={}){
  const response=await fetch(path,{method:"POST",headers:{"X-Mica-Session":session,"X-Mica-Profile":options?.generation||"","Content-Type":"application/json"},body:JSON.stringify(body),credentials:"omit",cache:"no-store",redirect:"error"});
@@ -248,7 +273,8 @@ function draw(){
  $("legacyTLS").hidden=!options.legacy;
  if(options.pocket){
    const {engine,host,port,model,session:destination}=options.saved;
-   $("pocketTarget").textContent=[engine==="agent"?"OpenClaw · "+destination:engine==="apple"?"Apple Intelligence":"Ollama · "+model,host+":"+port].join(" · ");
+   $("pocketTalk").hidden=engine!=="talk";$("pocketChat").hidden=engine==="talk";
+   $("pocketTarget").textContent=[engine==="talk"?"OpenClaw Realtime · "+destination:engine==="agent"?"OpenClaw · "+destination:engine==="apple"?"Apple Intelligence":"Ollama · "+model,host+":"+port].join(" · ");
    $("pocketWarning").textContent=host.startsWith("127.")?"L’adreça actual només és accessible des d’aquest ordinador. Per al telèfon, inicia el pont amb la IPv4 privada de la xarxa.":
       engine==="agent"?"El telèfon podrà utilitzar les eines i el context de la mateixa sessió d’OpenClaw que el rellotge. La clau de la passarel·la es queda a l’ordinador.":"S’hi comparteix el model d’aquest perfil. El pont no hi adjunta la seva llibreta.";
    $("revokePocket").hidden=options.pocket==="off";
@@ -259,6 +285,8 @@ function draw(){
  }
  if(!options.running){$("book").reset();draftPicker("");$("book").hidden=true;$("bookBox").open=false;$("bookStatus").textContent="";}
  $("sessionRow").hidden=!native;
+ $("realtime").hidden=!live;
+ for(const node of $("realtime").querySelectorAll("input,select,button"))node.disabled=!live||working;
  $("urlRow").hidden=!(kind in defaults);
  $("destination").textContent=native?"Passarel·la WebSocket":"Adreça completa";
  $("modelRow").hidden=native||kind==="apple"||kind==="commands";
@@ -319,7 +347,47 @@ function clearVoice(){
 }
 $("locale").onchange=clearVoice;
 $("voice").oninput=clearVoice;
-$("url").oninput=clearModels;
+let talkCatalog;
+function resetTalk(){
+ talkCatalog=null;
+ $("talkStatus").textContent="Els camps en blanc fan servir la configuració d’OpenClaw.";
+ for(const id of ["providers","rtModels","rtVoices","talkChoices"])$(id).replaceChildren();
+ $("talkChoices").hidden=true;
+}
+function suggestTalk(){
+ const data=talkCatalog;
+ if(!data)return;
+ const chosen=$("provider").value.trim()||data.active;
+ const provider=data.providers.find(p=>p.id===chosen);
+ const model=$("talk_model").value.trim();
+ const voices=provider?.voicesByModel?.[model]||provider?.voices||[];
+ $("rtModels").replaceChildren(...(provider?.models||[]).map(id=>new Option(id,id)));
+ $("rtVoices").replaceChildren(...voices.map(id=>new Option(id,id)));
+ $("talkChoices").textContent=voices.length?"Veus disponibles · "+voices.join(", "):"";
+ $("talkChoices").hidden=!voices.length;
+ const compatible=data.providers.filter(p=>p.configured).map(p=>p.id);
+ const agent=provider?.brains.includes("agent-consult");
+ $("talkStatus").textContent=!compatible.length?"No hi ha cap proveïdor Realtime configurat per a aquesta connexió.":
+    chosen&&!provider?.configured?"El proveïdor no consta com a configurat. Revisa les credencials a OpenClaw.":
+    provider?.brains.length&&!agent&&$("brain").value==="agent-consult"?"Aquest proveïdor només permet conversa. Tria «Només conversa».":
+    (data.ready===false?"El servei encara no està a punt. ":"")+"Proveïdors configurats · "+compatible.join(", ")+(data.active?" · Actiu a OpenClaw, "+data.active:"");
+}
+$("catalog").onclick=async()=>{
+ if(!options||working||!$("settings").reportValidity())return;
+ resetTalk();working=true;draw();
+ $("talkStatus").textContent="Comprovant els models i les veus al Gateway…";
+ const origin=$("url").value;
+ try{
+  const result=await api("/catalog",Object.fromEntries([...keys,"secret"].map(k=>[k,$(k).value])));
+  if(origin!==$("url").value||$("engine").value!=="talk")return;
+  talkCatalog=result;
+  $("providers").replaceChildren(...result.providers.filter(p=>p.configured).map(p=>new Option(p.id,p.id)));
+  suggestTalk();
+ }catch(e){$("talkStatus").textContent=e.message;}
+ finally{working=false;draw();}
+};
+for(const id of ["provider","talk_model","brain"])$(id).oninput=suggestTalk;
+$("url").oninput=()=>{clearModels();resetTalk();};
 $("available").onchange=()=>{$("model").value=$("available").value;};
 $("checkModel").onclick=async()=>{
  clearModels();
@@ -357,7 +425,7 @@ $("sample").onclick=async()=>{
  finally{$("sample").disabled=false;}
 };
 $("engine").onchange=()=>{
- clearModels();clearVoice();
+ clearModels();clearVoice();resetTalk();
  const kind=$("engine").value;
  $("url").value=defaults[kind]||"";
  $("secret").value="";

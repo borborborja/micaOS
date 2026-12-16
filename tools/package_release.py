@@ -49,7 +49,7 @@ DOCS = {
     "credits": "Crèdits",
 }
 PANEL_FILES = ("Inicia-el-pont.command", "Inicia-el-pont.cmd", "start.py", "panel.py",
-               "panel.html", "pocket_link.py", "bridge.py", "assistant.py", "intents.py", "mica_book.py", "notes.py", "transcription.py", "dictation.py",
+               "panel.html", "pocket_link.py", "realtime.py", "bridge.py", "assistant.py", "intents.py", "mica_book.py", "notes.py", "transcription.py", "dictation.py",
                "AppleModel.swift", "Unpack.swift", "requirements.lock", "requirements.txt")
 CLI_FILES = ("flash.py", "verify.py", "qualify.py", "sign_ota.py", "halo_recordings.py",
              "requirements-flash.txt")

@@ -33,6 +33,7 @@ import intents
 import dictation
 import transcription
 import pocket_link
+import realtime
 from mica_book import Notebook
 
 ROOT = Path(__file__).resolve().parent
@@ -162,7 +163,7 @@ class Panel:
         if self.profile.is_file():
             with contextlib.suppress(ValueError, OSError):
                 params = json.loads(self.profile.read_text(encoding="utf-8"))
-                self.saved = {k: params[k] for k in ("engine", "host", "port", "url", "model", "session", "voice", "dictation") if k in params}
+                self.saved = {k: params[k] for k in ("engine", "host", "port", "url", "model", "session", "voice", "dictation", *realtime.FIELDS) if k in params}
         preferred=self.saved.get("dictation")
         fallback=next(iter(self.weights),"turbo")
         self.select_model(preferred if isinstance(preferred,str) and preferred in dictation.MODELS else fallback)
@@ -296,8 +297,12 @@ class Panel:
         if engine!="talk" and get("dictation",self.dictation)!=self.dictation:
             raise ValueError("El dictat ha canviat en una altra finestra. Torna a obrir el panell.")
         saved = dict(dictation=self.dictation,engine=engine, host=host, port=str(port), url=url, model=model, session=session, voice=voice)
-        # One transport token per destination. Switching providers never silently
-        # redirects a previously provisioned watch or a stored OpenClaw credential.
+        if engine=="talk":
+            saved.update({key:get(key,"agent-consult" if key=="brain" else "",limit=128)
+                          for key in realtime.FIELDS})
+            realtime.overrides(saved)
+        # One transport token per destination. Realtime voice and model
+        # choices belong to this same paired OpenClaw gateway/session.
         tag = hashlib.sha256(json.dumps([host,engine,url,session,model],ensure_ascii=True).encode()).hexdigest()[:24]
         state = self.base/"links"/tag
         if not (state/"host").is_file():
@@ -308,6 +313,9 @@ class Panel:
             raise ValueError("Cal el token inicial de la passarel·la OpenClaw.")
         if engine=="talk":
             command = [*args,"serve","--gateway-url",url,"--session",session]
+            for key in realtime.FIELDS:
+                if saved[key]:
+                    command.append("--"+key.replace("_","-")+"="+saved[key])
         else:
             if self.model!="available":
                 raise ValueError("Descarrega el model de dictat i espera que es verifiqui.")
@@ -333,24 +341,34 @@ class Panel:
         command.extend(["--bind",host,"--port",str(port)])
         return state, saved, env, args, command
 
+    def check_gateway(self,settings,args,env,catalog=False):
+        mode=["--catalog"] if catalog else ["--agent"] if settings["engine"]=="agent" else []
+        try:
+            status=subprocess.run([*args,"check","--gateway-url",settings["url"],*mode],env=env,stdin=subprocess.DEVNULL,
+                                  capture_output=True,timeout=32 if catalog else 22)
+        except subprocess.TimeoutExpired as exc:
+            raise ValueError("La passarel·la no respon.") from exc
+        if status.returncode:
+            message=status.stderr.decode(errors="replace")
+            found=re.search(r"Approve micaOS voice bridge for device ([a-f0-9]{64})",message)
+            if found:
+                raise ValueError("Aprova micaOS voice bridge a OpenClaw i torna-ho a provar. Identificador "+found[1])
+            if "Talk catalog is warming up" in message:
+                raise ValueError("OpenClaw encara prepara el catàleg. Torna-ho a provar d’aquí a uns segons.")
+            raise ValueError("OpenClaw no ha acceptat la connexió. Revisa l’adreça, els permisos i el token.")
+        if catalog:
+            result=json.loads(status.stdout)
+            if not isinstance(result,dict) or not result.get("providers"):
+                raise ValueError("El Gateway no anuncia veus amb gateway-relay. Comprova Realtime o deixa les opcions automàtiques.")
+            return result
+
     def start(self, data):
         if self.process is not None and self.process.poll() is None:
             raise ValueError("Atura el pont abans de canviar-ne el motor.")
         self.clear_import()
         state, settings, env, args, command = self.options(data)
         if settings["engine"] in ("talk","agent"):
-            try:
-                mode=["--agent"] if settings["engine"]=="agent" else []
-                status=subprocess.run([*args,"check","--gateway-url",settings["url"],*mode], env=env, stdin=subprocess.DEVNULL,
-                                      capture_output=True, timeout=22)
-            except subprocess.TimeoutExpired as exc:
-                raise ValueError("La passarel·la no respon.") from exc
-            if status.returncode:
-                message=status.stderr.decode(errors="replace")
-                found=re.search(r"Approve micaOS voice bridge for device ([a-f0-9]{64})",message)
-                if found:
-                    raise ValueError("Aprova micaOS voice bridge a OpenClaw i torna-ho a provar. Identificador "+found[1])
-                raise ValueError("OpenClaw no ha acceptat la connexió. Revisa l’adreça, els permisos i el token.")
+            self.check_gateway(settings,args,env)
             if (state/"device-token").is_file():
                 env.pop("OPENCLAW_GATEWAY_TOKEN",None)
         if settings["engine"]=="apple":
@@ -452,6 +470,11 @@ class Panel:
                 if self.model!="available" or not shutil.which("say"):
                     raise ValueError("Falten les eines locals de veu.")
                 return asyncio.run(voice_sample(self.whisper,data.get("lang"),data.get("voice","")))
+            elif path=="/catalog":
+                if self.running or data.get("engine")!="talk":
+                    raise ValueError("Atura el pont i selecciona OpenClaw Realtime.")
+                _,settings,env,args,_=self.options(data)
+                return self.check_gateway(settings,args,env,catalog=True)
             elif path=="/models":
                 return {"models":models(data.get("url"))}
             elif path=="/pull":

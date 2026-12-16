@@ -24,10 +24,11 @@ import h11
 INVITE = "pocket-invite.json"
 DEVICE = "pocket-device.json"
 LANGS = ("ca","es","en","it")
-ENGINES = ("agent","local","apple")
+ENGINES = ("agent","local","apple","talk")
 ACTIVATE = b"/pocket/v1/activate"
 ASK = b"/pocket/v1/ask"
 DICTATE = b"/pocket/v1/dictate"
+REALTIME = b"/pocket/v1/realtime"
 LIFETIME = 600
 
 
@@ -82,7 +83,7 @@ def issue(root, settings, write, certs=None):
     port=int(settings["port"])
     if engine not in ENGINES or not 1024<=port<=65535 or not host.is_private:
         raise ValueError("Tria un agent o model local i una adreça privada.")
-    destination=settings["session"] if engine=="agent" else settings["model"] if engine=="local" else "Apple Intelligence"
+    destination=settings["session"] if engine in ("agent","talk") else settings["model"] if engine=="local" else "Apple Intelligence"
     if not destination or len(destination.encode())>160:
         raise ValueError("Revisa el nom del model o de la sessió.")
     cert=ssl.PEM_cert_to_DER_cert(((certs or root)/"ca.pem").read_text())
@@ -147,7 +148,7 @@ def question(body):
 
 def _headers(request,root):
     path=request.target
-    if request.method!=b"POST" or path not in (ACTIVATE,ASK,DICTATE) or request.http_version!=b"1.1":
+    if request.method!=b"POST" or path not in (ACTIVATE,ASK,DICTATE,REALTIME) or request.http_version!=b"1.1":
         raise Refused(404)
     headers={}
     for name,value in request.headers:
@@ -161,16 +162,19 @@ def _headers(request,root):
     if path!=ACTIVATE and not approved(root,token):
         raise Refused(401)
     if headers.get(b"content-type",b"").split(b";",1)[0].strip().lower()!=(
-            b"application/octet-stream" if path==DICTATE else b"application/json"):
+            b"application/octet-stream" if path in (DICTATE,REALTIME) else b"application/json"):
         raise Refused(415)
     length=headers.get(b"content-length",b"")
-    maximum={ACTIVATE:16,ASK:155648,DICTATE:800000}[path]
+    maximum={ACTIVATE:16,ASK:155648,DICTATE:800000,REALTIME:800000}[path]
     if not length.isdigit() or len(length)>7 or not 1<=int(length)<=maximum:
         raise Refused(413)
     lang=headers.get(b"x-mica-language",b"").decode("ascii")
-    if path==DICTATE and (lang not in LANGS or int(length)<3200 or int(length)%2):
+    if path in (DICTATE,REALTIME) and (lang not in LANGS or int(length)<3200 or int(length)%2):
         raise Refused(400)
-    return path,token,lang
+    turn=headers.get(b"x-mica-turn",b"").decode("ascii")
+    if path==REALTIME and not re.fullmatch(r"[a-f0-9]{32}:(?:text|voice)",turn):
+        raise Refused(400)
+    return path,token,lang,turn
 
 
 async def _request(connection,reader,root):
@@ -202,7 +206,8 @@ async def _reply(connection,writer,status,body):
 
 class Channel:
     """One HTTP request per TLS connection. No redirects, retries or tools API."""
-    def __init__(self,root,write,lock,ask,dictate,engine,target):
+    def __init__(self,root,write,lock,ask,dictate,engine,target,talk=None):
+        self.talk=talk
         self.engine,self.target=engine,target
         self.root,self.write,self.lock=root,write,lock
         self.ask,self.dictate=ask,dictate
@@ -229,7 +234,7 @@ class Channel:
             await asyncio.gather(closed,task,return_exceptions=True)
 
     async def respond(self,reader,conn):
-        path,token,lang,data=await asyncio.wait_for(_request(conn,reader,self.root),18)
+        path,token,lang,turn,data=await asyncio.wait_for(_request(conn,reader,self.root),18)
         if path==ACTIVATE:
             if _json(data)!={}:
                 raise Refused(400)
@@ -239,6 +244,16 @@ class Channel:
         if self.lock.locked():
             raise Refused(409)
         async with self.lock:
+            if self.engine=="talk":
+                if path!=REALTIME or not self.talk:
+                    raise Refused(404)
+                run,mode=turn.split(":")
+                if run in self.recent:
+                    raise Refused(409)
+                self.recent.append(run)
+                return await self.perform(reader,token,self.talk(data,lang,mode=="voice"))
+            if path==REALTIME:
+                raise Refused(404)
             if path==DICTATE:
                 text=await self.perform(reader,token,self.dictate(data,lang))
                 return {"text":text[:3000]}

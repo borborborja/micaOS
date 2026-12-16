@@ -23,6 +23,8 @@ from websockets.exceptions import ConnectionClosed
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1] / "tools/openclaw"))
 import bridge
+import pocket_link
+import realtime
 
 def free_port():
     with socket.socket() as sock:
@@ -31,6 +33,8 @@ def free_port():
 
 pcm=b"\x21\x01"*960
 observed=[]
+turns=[]
+requests=[]
 
 async def provider(ws):
     async def emit(kind,**extra):
@@ -45,10 +49,15 @@ async def provider(ws):
             observed.append(kind)
             if len(observed)<8:print("Realtime fixture",kind,flush=True)
             if kind=="session.update":
+                requests.append(pkt["session"])
                 await emit("session.updated",session=pkt["session"])
             if kind=="input_audio_buffer.append" and not responded:
-                assert base64.b64decode(pkt["audio"])==pcm
+                block=base64.b64decode(pkt["audio"])
+                turns.append(block)
                 responded=True
+                if block==b"\x00\x06"*960:
+                    await ws.close(code=1011,reason="temporary lab outage")
+                    return
                 await emit("input_audio_buffer.speech_started",item_id="item-1",audio_start_ms=0)
                 await emit("input_audio_buffer.speech_stopped",item_id="item-1",audio_end_ms=40)
                 await emit("input_audio_buffer.committed",item_id="item-1")
@@ -109,7 +118,8 @@ async def run(root):
             return await asyncio.create_subprocess_exec("openclaw",*args,env=env,cwd=home,
                    stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.STDOUT,start_new_session=True)
         gateway=await cli("gateway","run","--bind","loopback","--port",str(port),"--tailscale","off")
-        opts=SimpleNamespace(gateway_url=f"ws://127.0.0.1:{port}",bind="127.0.0.1",port=watch_port,session="agent:main:mica-lab",provider="openai")
+        opts=SimpleNamespace(gateway_url=f"ws://127.0.0.1:{port}",bind="127.0.0.1",port=watch_port,session="agent:main:mica-lab",provider="openai",pocket=True,
+                             talk_voice="coral",talk_model="gpt-realtime",silence_ms="640",vad_threshold=".47")
         stdout=asyncio.create_task(gateway.stdout.read())
         server=None
         failure=True
@@ -126,31 +136,90 @@ async def run(root):
                     await bridge.check(directory,opts)
                 assert (directory/"device-token").exists(), "Expected an independently paired client"
                 os.environ.pop("OPENCLAW_GATEWAY_TOKEN",None)
+                async with bridge.connect_gateway(opts.gateway_url) as ws:
+                    connection=bridge.Gateway(ws,directory,"ca",opts.gateway_url)
+                    try:
+                        await connection.open()
+                        catalog=await realtime.query(connection)
+                        assert catalog["ready"] and catalog["active"]=="openai"
+                        assert any(row["id"]=="openai" and "coral" in row["voices"] for row in catalog["providers"])
+                        assert "test-local" not in str(catalog)
+                        print("Talk catalog · active provider, relay transport and voices OK")
+                    finally:
+                        await connection.stop()
+                bridge.TURN_TIMEOUT=4  # Accelerate the dropped session check only.
                 server=asyncio.create_task(bridge.serve(directory,opts))
                 await asyncio.sleep(.2)
                 tls=ssl.create_default_context(cafile=str(directory/"ca.pem"))
-                reader,writer=await asyncio.open_connection("127.0.0.1",watch_port,ssl=tls)
-                await bridge.send_frame(writer,b"L",b"2\n"+(directory/"watch-token").read_bytes()+b"\nca")
-                frames=[]
-                audio=bytearray()
-                for _ in range(40):
-                    k,d=await asyncio.wait_for(bridge.read_frame(reader),12)
-                    print("Watch",k,len(d),flush=True)
-                    frames.append(k)
-                    if frames.count(b"H")>5:raise RuntimeError("Talk event timeout")
-                    if k==b"E":raise RuntimeError("Bridge status "+repr(d))
-                    if k==b"R":await bridge.send_frame(writer,b"M",pcm)
-                    elif k==b"H":await bridge.send_frame(writer,b"H")
-                    elif k==b"Z":assert d==b"=Hola, Mica!"
-                    elif k==b"V":audio.extend(d)
-                    elif k==b"D" and b"V" in frames:break
-                await bridge.send_frame(writer,b"C")
-                await asyncio.wait_for(reader.read(),7)
-                writer.close()
-                await writer.wait_closed()
-                print("Frames",b"".join(frames))
-                assert audio==pcm*2 and all(kind in frames for kind in (b"R",b"A",b"U",b"D",b"Z"))
+                token_watch=(directory/"watch-token").read_bytes()
+                async def watch(version,block=pcm):
+                    n=len(turns)
+                    reader,writer=await asyncio.open_connection("127.0.0.1",watch_port,ssl=tls)
+                    await bridge.send_frame(writer,b"L",version+b"\n"+token_watch+b"\nca"+(b"\ntext" if version==b"3" else b""))
+                    frames=[]
+                    audio=bytearray()
+                    for _ in range(40):
+                        k,d=await asyncio.wait_for(bridge.read_frame(reader),12)
+                        frames.append(k)
+                        if frames.count(b"H")>5:raise RuntimeError("Talk event timeout")
+                        if k in (b"E",b"Q"):break
+                        if k==b"R":
+                            await bridge.send_frame(writer,b"M",block)
+                            if block!=pcm:
+                                await bridge.send_frame(writer,b"F")
+                        elif k==b"H":await bridge.send_frame(writer,b"H")
+                        elif k==b"Z":assert d==b"=Hola, Mica!"
+                        elif k==b"V":audio.extend(d)
+                        elif k==b"D":break
+                    print("Frames",b"".join(frames))
+                    if block==pcm:
+                        assert audio==(pcm*2 if version==b"2" else b"")
+                        assert all(kind in frames for kind in (b"R",b"A",b"U",b"D",b"Z"))
+                        await bridge.send_frame(writer,b"C")
+                    else:
+                        assert frames[-1] in (b"E",b"Q") and b"V" not in frames
+                        if frames[-1]==b"E":assert d in (b"O",b"T",b"G")
+                    await asyncio.wait_for(reader.read(),7)
+                    writer.close()
+                    await writer.wait_closed()
+                    assert turns[n:]==[block], "Turn was repeated"
+                await watch(b"2")
+                await watch(b"3",b"\x00\x06"*960)
+                await watch(b"3")
                 assert "input_audio_buffer.append" in observed
+                assert all("coral" in str(item) for item in requests)
+                print("Wi-Fi · original voice, explicit outage, text without audio and no replay OK")
+
+                async def post(path,secret,body=b"{}",turn=""):
+                    reader,writer=await asyncio.open_connection("127.0.0.1",watch_port,ssl=tls)
+                    fmt="octet-stream" if turn else "json"
+                    meta=f"X-Mica-Turn: {turn}\r\nX-Mica-Language: ca\r\n" if turn else ""
+                    head=(f"POST /pocket/v1/{path} HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {secret}\r\n"
+                          f"Content-Type: application/{fmt}\r\nContent-Length: {len(body)}\r\n{meta}\r\n")
+                    writer.write(head.encode()+body)
+                    await writer.drain()
+                    reply=await asyncio.wait_for(reader.read(),50)
+                    writer.close()
+                    await writer.wait_closed()
+                    h,b=reply.split(b"\r\n\r\n",1)
+                    return int(h.split()[1]),json.loads(b)
+                invite=pocket_link.issue(directory,{"engine":"talk","host":"127.0.0.1","port":watch_port,"session":opts.session},bridge.write_secret)
+                code,item=await post("activate",invite["invite"])
+                assert code==200 and item["engine"]=="talk"
+                key=item["token"]
+                assert (await post("ask",key))[0]==404
+                for mode in ("text","voice"):
+                    tag=secrets.token_hex(16)+":"+mode
+                    question=b"\x21\x01"*1920
+                    code,item=await post("realtime",key,question,tag)
+                    assert code==200 and item["question"]=="Bon dia!" and item["answer"]=="Hola, Mica!",(code,item.get("answer"))
+                    assert base64.b64decode(item["audio"])==(b"\x21\x01"*1280 if mode=="voice" else b"")
+                    assert not item["clipped"]
+                    assert (await post("realtime",key,question,tag))[0]==409
+                pocket_link.revoke(directory)
+                assert (await post("realtime",key,question,tag))[0]==401
+                assert len(turns)==5
+                print("Pocket · PTT relay, provider voice, text-only frames, revocation and no duplicates OK")
                 failure=False
         finally:
             if server:
