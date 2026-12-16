@@ -28,16 +28,17 @@ fi
 
 python3 - <<'PY'
 from pathlib import Path
+from tools.atelier import workshop,portal
 import base64
 
 src = Path("simulator")
 page = (src / "index.html").read_text()
-js = "\n".join((src / f).read_text() for f in ("runtime.js","panel.js","pocket.js","app.js"))
+js = workshop()+"\n"+"\n".join((src / f).read_text() for f in ("runtime.js","workshop.js","panel.js","pocket.js","app.js"))
 js=js.replace("CHIME_DATA",base64.b64encode((src/"chime.ogg").read_bytes()).decode())
 assert "</script" not in js.lower()
 # Use the shipped portal document, intercept only its transport and disable
 # the hardware-specific file inputs. Form serialization stays identical.
-panel=Path("portal/index.html").read_text().replace(" autofocus","")
+panel=portal().replace(" autofocus","")
 for key in ('type="file"','name="password"'):
     panel=panel.replace(key, key+' disabled')
 panel=panel.replace('name="ssid"','name="ssid" placeholder="Xarxa fictícia"')

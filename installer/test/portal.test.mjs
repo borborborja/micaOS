@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { chromium } from "playwright-core";
 
 const root=new URL("../../",import.meta.url);
-const html=await readFile(new URL("portal/index.html",root));
+const html=await readFile(new URL("build/portal.html",root));
 const manifest=JSON.parse(await readFile(new URL("build/installer/manifest.json",root)));
 const name="micaOS-"+manifest.version+".mica";
 const update=await readFile(new URL("build/"+name,root));

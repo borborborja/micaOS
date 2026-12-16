@@ -27,8 +27,8 @@ audio,progress{width:100%;accent-color:#92f1cb}audio{display:block;margin:10px 0
 #marks{max-height:160px;overflow:auto;display:flex;gap:6px;flex-wrap:wrap}#save{width:100%}
 #progress{position:sticky;top:10px;z-index:2;background:#203934;padding:10px 14px;border-radius:17px}
 #nearby{margin-top:14px}.tools{margin:2px 0 10px}.note button:first-of-type{background:#96e8cc;color:#10271e}
-input:not([type=checkbox]),select{font-size:16px}nav button{flex:1}
-@media(max-width:385px){body{padding:18px 12px 96px}article{padding:16px}nav{gap:6px}nav button{padding:12px 9px}#device{font-size:25px}#profile .row>*{min-width:140px}}
+input:not([type=checkbox]),select{font-size:16px}nav button{flex:1;padding-inline:9px}#studio{margin-top:24px}
+@media(max-width:385px){body{padding:18px 12px 96px}article{padding:16px}nav{gap:6px}nav button{padding:12px 5px;font-size:13px}#device{font-size:25px}#profile .row>*{min-width:140px}}
 </style></head>
 <body>
 <header><strong>micaOS</strong><small id="build">Panell local</small></header>
@@ -37,7 +37,8 @@ input:not([type=checkbox]),select{font-size:16px}nav button{flex:1}
 <main hidden id="panel">
 <div id="sessionBar"><div><h1 id="device"></h1><div id="levels"><span id="battery"></span><small id="expiry"></small></div></div>
 <button id="finish" class="alt">Tanca la xarxa</button></div>
-<nav><button data-tab="profile" class="active">Ajustos</button><button data-tab="notes">Notes</button><button data-tab="system">Sistema</button></nav>
+<nav><button data-tab="profile" class="active">Ajustos</button><button data-tab="studio">Taller</button><button data-tab="notes">Notes</button><button data-tab="system">Sistema</button></nav>
+<section id="studio" hidden></section>
 <form id="profile" autocomplete="off">
 <article><h2>Personalització</h2>
 <div class="row"><label>Nom<input name="name" required maxlength="24"></label>
@@ -86,6 +87,7 @@ input:not([type=checkbox]),select{font-size:16px}nav button{flex:1}
 </article><p>En acabar, prem «Tanca la xarxa» o tanca el panell al dispositiu. La connexió caduca al cap de cinc minuts sense activitat.</p></section>
 </main><output id="status" role="status"></output>
 <script>
+/*TALLER*/
 'use strict';
 const $=id=>document.getElementById(id), form=$('profile'), field=k=>form.elements.namedItem(k);
 let pin='', info, active, preview='', current=0, generation=0, deadline=0, lastProbe=0, checking=false, flashMessage, stalled;
@@ -98,12 +100,42 @@ function stop(){
   if(preview){audio.pause();audio.removeAttribute('src');audio.load();URL.revokeObjectURL(preview)}
   current=0;preview='';$('player').hidden=true;$('track').textContent='';$('marks').replaceChildren()
 }
+let studio;
+function enterWorkshop(){
+  if(studio){studio.visible(true);return}
+  if(typeof makeWorkshop!=="function")return;
+  const session=info?.session;
+  const exchange=async(body)=>{
+    if(!pin || !session || session!==info?.session || !await sameSession())throw Error("La sessió ha caducat.");
+    const ac=new AbortController(),timeout=setTimeout(()=>ac.abort(),14000);
+    try {
+      const result=await request("/studio",{"X-Mica-PIN":pin},body,ac.signal);
+      if(!info || info.session!==session)throw Error("Sessió tancada.");
+      if(result.status===403){clearPanel("Torna a entrar amb el PIN.");throw Error("Revisa el PIN.")}
+      const reply=await result.text();
+      if(!result.ok)throw Error(reply||"La Mica no respon.");
+      stamp();
+      return reply;
+    }finally{clearTimeout(timeout)}
+  };
+  studio=makeWorkshop($("studio"),{
+    online:true,tab:"pets",wide:true,send:exchange,read:async()=>(await exchange()).split("\n"),wait:300,
+    busy(flag){$("finish").disabled=flag;for(const b of document.querySelectorAll("nav button"))b.disabled=flag},
+    approval:()=>$("studio").scrollIntoView({block:"start"}),
+    changedPet(pet){
+      const name=pet?.title || (info?.name===field("name").value?"Mica":field("name").value);
+      field("name").value=name;$("device").textContent=name;
+      if(pet){field("face").selectedIndex=0;field("pixel").selectedIndex=1}
+    }
+  });
+}
 function panelTab(name){
   for(const b of document.querySelectorAll('nav button')){
     const chosen=b.dataset.tab===name;
     b.classList.toggle('active',chosen);b.setAttribute('aria-pressed',chosen);$(b.dataset.tab).hidden=!chosen;
   }
   if(name!=='notes')audio.pause();
+  if(name==='studio')enterWorkshop();else studio?.visible(false);
   show('')
 }
 function resetScanner(){
@@ -111,6 +143,7 @@ function resetScanner(){
   $('networks').replaceChildren(new Option('Escriu-ne el nom',''))
 }
 function clearPanel(message){
+  studio?.close();studio=null;for(const b of document.querySelectorAll("nav button"))b.disabled=false;
   ++generation;clearTimeout(stalled);active?.abort();active=null;checking=false;pin='';info=null;deadline=0;
   stop();for(const url of urls)URL.revokeObjectURL(url);urls.clear();
   $('panel').hidden=true;$('login').hidden=false;form.reset();$('login').reset();$('package').value='';

@@ -74,6 +74,7 @@
   }
   const refreshPanel=panelDemo(g,el,go,canvas);
   const refreshPocket=pocketDemo(g,el,go,canvas);
+  const refreshStudio=workshopDemo(g,el,go,canvas);
   function draw(dt=6) {
     const ptr=g.render(dt);
     if(!frame || buffer!==g.memory.buffer || ptr!==offset) {
@@ -83,7 +84,7 @@
     ctx.putImageData(frame,0,0);
     if(g.portalStage())previousState=-1;
     else showState(g.state());
-    refreshPocket();refreshPanel();
+    refreshPocket();refreshPanel();refreshStudio();
   }
   function loop(now) {
     if (now-previousTime>=13) {
@@ -147,7 +148,7 @@
   }
   hardwareKey(0,el("boot"));hardwareKey(1,el("pwr"));
   document.addEventListener("keydown",e=>{
-    if(e.target.matches("input,select") || e.ctrlKey || e.metaKey || e.altKey || e.repeat)return;
+    if(e.composedPath().some(x=>x.matches?.("input,select,textarea")) || e.ctrlKey || e.metaKey || e.altKey || e.repeat)return;
     const cmd={ArrowLeft:34,ArrowRight:35,ArrowUp:36,ArrowDown:37,Escape:37}[e.key];
     if(cmd){e.preventDefault();go(cmd);}
   });
@@ -171,6 +172,8 @@
   draw(17);
   if(location.hash==="#panell")go(6);
   if(location.hash==="#pocket")go(42);
+  if(location.hash==="#apps")el("tryApps").click();
+  if(["#pets","#mascotes"].includes(location.hash))el("tryPets").click();
   requestAnimationFrame(loop);
 })().catch(err=>{
   document.getElementById("page").textContent="Error";

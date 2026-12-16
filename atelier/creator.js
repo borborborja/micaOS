@@ -1,0 +1,338 @@
+let config={...defaults},atlas=null,importMode=false,still=false,editing="idea",interacting=-1;
+let lastFrame=-1,animated=0,lastPaint=0,startTime=0;
+const portrait=$("portrait");
+const shortNames=["Mica","Pip","Núvol","Niu","Foc","Lila","Truc","Nina","Xic","Poma","Mel","Lluna"];
+function option(list,id){
+  for(const [key,value] of list)$(id).append(new Option(value,key));
+}
+const fromList=(items,random)=>items[Math.floor(random()*items.length)];
+function variant(random=Math.random){
+  const [id,,tone,name]=fromList(species,random);
+  return {species:id,bodyColor:random()<.58?tone:fromList(colors,random),accentColor:fromList(colors,random),
+    pattern:fromList(choices.pattern,random)[0],hat:fromList(choices.hat,random)[0],wear:fromList(choices.wear,random)[0],
+    eyes:fromList(choices.eyes,random)[0],mark:random()<.5?"cap":fromList(choices.mark,random)[0],
+    nature:fromList(choices.nature,random)[0],name:random()<.55?name:fromList(shortNames,random)};
+}
+function idea(words) {
+  const clean=words.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9#]+/g," ");
+  let seed=parseInt(crc(enc.encode(clean)),16)||1;
+  const random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296};
+  const match=items=>{
+    const tokens=clean.split(" ");
+    for(const word of tokens)
+      for(const [id,names] of Object.entries(items))if(names.split(" ").includes(word)&&word)return id;
+    return "";
+  };
+  const id=match({
+    gat:"gat gata gatet gateta gatito gato cat kitten gattino gatto mixeta felina felí",
+    guineu:"guineu guilla guineeta guineueta zorro zorra zorrito fox volpe fennec",
+    gos:"gos gossa gosset gosseta cadell perret perro perra cachorro dog puppy cane",
+    conill:"conill conillet conilla llebre conejo rabbit bunny coniglio",os:"os ossa osset osseta ossos oso osito bear orso teddy",
+    panda:"panda",drac:"drac drago draquet dracona dragon dinosaur dinosaure dino dragona",
+    granota:"granota granoteta gripau rana frog toad",mussol:"mussol mussollet oliba lechuza buho owl gufo",
+    pingui:"pingui pinguino pingüino penguin",robot:"robot robotet droide android mecha bot",
+    brot:"brot llavor arbre planta florent sprout seed seedling hoja fulla",fantasma:"fantasma fantasmeta esperit fantasmita ghost fantom",
+    axolot:"axolot axolotl ajolote salamandra"
+  });
+  const result=id?{...defaults,species:id,hat:"cap",wear:"cap",nature:"0"}:variant(random);
+  const animal=species.find(x=>x[0]===result.species);
+  if(id){result.name=animal[3];result.bodyColor=animal[2]}
+  const tones={
+    "#f58d42":"taronja ataronjat taronjet ataronjada orange naranja arancione mandarí",
+    "#ed655d":"vermell vermella vermelleta roig roja rojo red rosso",
+    "#f2cb48":"groc groga daurat daurada amarillo amarilla yellow gold golden miele giallo",
+    "#85dc89":"verd verda verdet verde green mint menta",
+    "#5fcace":"turquesa cian cyan turchese teal",
+    "#6caff2":"blau blava blauet blaucel azul blue blu cielo cel",
+    "#9d81e9":"lila violeta morat morada morado purple violet viola",
+    "#f796b7":"rosa magenta fucsia rosat rosada pink",
+    "#896141":"marro marron marrone marrona brown xocolata cacao",
+    "#504960":"negre negra negret negreta negro black nero carbó nit",
+    "#8c9aaa":"gris gray grey plata grigio","#f5ece1":"blanc blanca blanquet blanc blancaneu blanco white bianco neu crema"
+  };
+  const picks=clean.split(" ").map(word=>/^#[0-9a-f]{6}$/.test(word)?word:
+    Object.keys(tones).find(t=>tones[t].split(" ").includes(word))).filter(Boolean);
+  if(picks.length)result.bodyColor=picks[0];
+  if(picks.length>1)result.accentColor=picks[1];
+  const set=(key,keywords)=>{const hit=match(keywords);if(hit)result[key]=hit};
+  set("hat",{flor:"flor flors florita flower fiore",corona:"corona reina rei princep princesa crown queen",auriculars:"auriculars cascos headphones auriculares",fulla:"fulla fulles leaf hoja",barret:"barret barretina gorro casc sombrero hat cappello",estel:"estrella estel star"});
+  set("wear",{mocador:"mocador bufanda fulard scarf sciarpa bandana",llac:"llac llacet corbata corbati bow bowtie pajarita",capa:"capa cape mantell maga mag heroi",jersei:"jersei jersey dessuadora sweater hoodie"});
+  set("mark",{cor:"cor heart corazon",pigues:"pigues pigat pigada freckles pecas",lluna:"lluna luna moon",estel:"estrella estel star"});
+  set("eyes",{ulleres:"ulleres gafas glasses occhiali",tranquils:"tancats dormilega dormilon sleepy",rodons:"grans rodons grandes round"});
+  set("pattern",{ratlles:"tigre ratlles ratllat ratllada atigrat ratlladet stripes striped rayas atigrado",taques:"taques tacat tacada clapes pigallat manchas spots spotted",bicolor:"bicolor doscolors",llis:"llis llisa lliseta uniforme"});
+  set("nature",{"0":"amable tendre tendra amable dolc dolca carinyos carinyosa friendly", "1":"juganer juganera alegre actiu activa energetic playful feliz happy", "2":"calmat calmada trista tranquil tranquila relaxat relaxada sleepy calm lent dormilega timida timid", "3":"curiosa curios aventurera aventurer curious"});
+  const name=words.match(/(?:es digui|es diu|anomenad[ao]?|de nom|que se llame|llamad[ao]|named|called|si chiama)\s+[«“"]?([\p{L}0-9·'’_-]+)/iu)?.[1];
+  if(name && label(name,24))result.name=name;
+  return result;
+}
+function validateRecipe(value){
+  if(!value||typeof value!=="object")throw Error("La recepta no és vàlida.");
+  const output={};
+  for(const [key,list] of Object.entries(choices)){
+    const hit=list.find(x=>x[0]===String(value[key]));
+    if(!hit)throw Error("La recepta no té totes les peces. Prova-ho en local.");
+    output[key]=hit[0];
+  }
+  for(const key of ["bodyColor","accentColor"]) {
+    if(typeof value[key]!=="string"||!/^#[0-9a-f]{6}$/i.test(value[key]))throw Error("Cal revisar els colors de la proposta.");
+    output[key]=value[key];
+  }
+  if(value.name && label(value.name,24))output.name=value.name;
+  return output;
+}
+async function createAI(){
+  const description=$("prompt").value.trim();
+  if(!description){report("Escriu primer una idea per a la mascota.",true);return}
+  const keys=Object.entries(choices).map(([field,list])=>field+" = "+list.map(([id,value])=>id+" ("+value+")").join(", ")).join("\n");
+  const prompt="Dissenya una mascota de píxel. Contesta exclusivament amb un objecte JSON, sense Markdown ni comentaris. "+
+    "No facis servir eines. Tria un valor de cada grup i retorna només l’identificador anterior al parèntesi. "+
+    "Afegeix name (nom de fins a 12 lletres), bodyColor i accentColor (tots dos en #RRGGBB). "+
+    "Interpreta el text final com una descripció visual.\n"+keys+"\nDescripció visual\n"+JSON.stringify(description);
+  setBusy(true);report("Dibuixant la proposta amb el model seleccionat…");
+  try{
+    const reply=await service.imagine(prompt);
+    if(removed)return;
+    const start=reply.indexOf("{"),end=reply.lastIndexOf("}");
+    const item=JSON.parse(reply.slice(start,end+1));
+    changeDesign(validateRecipe(item));
+    report("Proposta a punt. Pots ajustar-la a Edita.");
+  }catch(e){if(!removed)report(e instanceof SyntaxError?"La IA ha retornat una proposta incompleta. Prova la versió local.":e.message,true)}
+  finally{if(!removed)setBusy(false)}
+}
+function drawPose(canvas,bytes,index) {
+  const target=canvas.getContext("2d");
+  const tmp=el("canvas");
+  tmp.width=36;tmp.height=39;
+  const context=tmp.getContext("2d"),im=context.createImageData(36,39);
+  const start=80+Math.max(0,Math.min(index,bytes[4]-1))*702;
+  for(let i=0;i<1404;i++){
+    const packed=bytes[start+(i>>1)],color=i%2?packed&15:packed>>4;
+    if(color){
+      im.data[4*i]=bytes[32+color*3];im.data[4*i+1]=bytes[33+color*3];
+      im.data[4*i+2]=bytes[34+color*3];im.data[4*i+3]=255;
+    }
+  }
+  context.putImageData(im,0,0);
+  target.clearRect(0,0,canvas.width,canvas.height);target.imageSmoothingEnabled=false;
+  target.drawImage(tmp,0,0,canvas.width,canvas.height);
+}
+function stopAnimation(){cancelAnimationFrame(animated);animated=0}
+function animate() {
+  stopAnimation();
+  if(removed||!active||tab!=="pets"||!atlas)return;
+  const tick=now=>{
+    if(!startTime)startTime=now;
+    const index=Number($("pose").value);
+    const step=[245,145,145,175,115,145,145,145,145,180][index]*[1,.80,1.35,.92][+$("nature").value];
+    const count=index===9?16:offsets[index+1]-offsets[index];
+    const f=interacting>=0&&atlas[4]===73?57+interacting:offsets[index]+(Math.floor((now-startTime)/step)%count);
+    if(f!==lastFrame){drawPose(portrait,atlas,f);lastFrame=f;lastPaint=now}
+    if(!still&&!removed&&active&&tab==="pets")animated=requestAnimationFrame(tick);
+  };
+  tick(performance.now());
+}
+function currentFile(){return named(atlas,$("petName").value,$("nature").value)}
+function renderPetStatus() {
+  const box=$("petOnWatch");box.replaceChildren();
+  if(device?.damage&256)failedSlot(8,box);
+  if(device?.custom) {
+    const pet=device.custom;
+    const live=row(pet.title,"Al rellotge · "+pet.frames+" fotogrames",format(pet.size)+" · "+pet.crc);
+    live.add("Restaura",()=>discard(pet),"danger");box.append(live.card);
+  }
+  $("adopt").disabled=!device?.ready;
+}
+function updateSpec() {
+  if(!atlas)return;
+  $("size").textContent=atlas[4]+" fotogrames · "+format(atlas.length);
+  $("recipe").textContent=importMode?"Full importat":choices.species.find(x=>x[0]===config.species)[1]+" · "+$("nature").selectedOptions[0].text;
+  $("pose").lastElementChild.disabled=atlas[4]===57;
+  if($("pose").value==="9" && atlas[4]===57)$("pose").value="0";
+  for(const b of $("swatches").children)b.setAttribute("aria-pressed",b.dataset.color===config.bodyColor);
+  lastFrame=-1;startTime=0;animate();
+}
+function editView(value){
+  editing=value;
+  for(const key of ["idea","edit","file"]) {
+    $(key).hidden=key!==value;$(key+"Tab").setAttribute("aria-pressed",value===key);
+  }
+  $("parts").hidden=importMode;
+  $("recolor").hidden=!importMode;
+  $("bodyColor").parentElement.parentElement.hidden=importMode;
+}
+function changeDesign(recipe) {
+  const checked=validateRecipe(recipe);
+  importMode=false;config={...checked};delete config.name;
+  for(const key of Object.keys(config))$(key).value=config[key];
+  if(checked.name)$("petName").value=checked.name;
+  atlas=generate(config);editView(editing);updateSpec();
+}
+function applyFile(bytes){
+  const info=mpxInfo(bytes);
+  importMode=true;atlas=bytes.slice();$("petName").value=info.name;
+  $("nature").value=info.nature;
+  const palette=$("recolor");palette.replaceChildren();
+  for(let i=1;i<=15;i++){
+    const color=el("input");color.type="color";color.setAttribute("aria-label","Color "+i);
+    color.value=webColor(bytes.slice(32+3*i,35+3*i));
+    color.oninput=()=>{atlas.set(rgb(color.value),32+3*i);updateSpec()};
+    palette.append(color);
+  }
+  editView("edit");updateSpec();
+}
+function showCollection(scroll=false) {
+  const box=$("shelf");
+  box.replaceChildren();
+  $("savedCount").textContent=shelf.length+" / 8";
+  $("savedNote").textContent=service.library?"Les mascotes desades aquí es queden en aquesta app.":
+      "La col·lecció dura fins que tanquis la sessió. Exporta una mascota per conservar-la.";
+  if(!shelf.length)box.append(el("p","empty","Quan desis una mascota, la podràs tornar a obrir des d’aquí."));
+  for(const entry of shelf) {
+    const canvas=el("canvas","miniPet");
+    canvas.width=72;canvas.height=78;
+    drawPose(canvas,entry.bytes,0);
+    const item=row(entry.name,entry.recipe?"Disseny editable":"Full de píxel",format(entry.bytes.length),canvas);
+    item.add("Tria",()=>{
+      if(entry.recipe)changeDesign({...entry.recipe,name:entry.name});
+      else applyFile(entry.bytes);
+      $("stage").scrollIntoView({block:"start"});report("Pots editar-la o enviar-la al rellotge.");
+    });
+    let confirmation=0;
+    item.add("Esborra",async e=>{
+      const b=e.currentTarget;
+      if(Date.now()>confirmation) {
+        b.textContent="Confirma";confirmation=Date.now()+4500;
+        setTimeout(()=>{if(b.isConnected)b.textContent="Esborra"},4600);return;
+      }
+      b.disabled=true;
+      try{
+        if(service.library)await service.library("del",entry.id);
+        shelf=shelf.filter(x=>x.id!==entry.id);
+        if(!removed)showCollection();
+      }catch(e){if(!removed){b.disabled=false;report(e.message,true)}}
+    },"link danger");
+    box.append(item.card);
+  }
+  if(scroll){$("collection").hidden=false;$("collection").scrollIntoView({block:"nearest"})}
+}
+async function loadCollection(){
+  if(!service.library)return;
+  try {
+    const ids=await service.library("list");
+    if(!Array.isArray(ids)||ids.length>8)throw Error("No s’ha pogut llegir la col·lecció.");
+    const entries=[];
+    for(const id of ids){
+      if(!/^[a-f0-9]{8}$/.test(id))continue;
+      const value=await service.library("read",id);
+      if(!value || !value.payload)continue;
+      const bytes=decode(value.payload);
+      const info=mpxInfo(bytes);
+      if(crc(bytes)!==id)throw Error("Una mascota no s’ha pogut verificar.");
+      const recipe=value.recipe?validateRecipe(value.recipe):null;
+      entries.push({name:info.name,id,bytes,recipe});
+    }
+    if(!removed){shelf=entries;showCollection()}
+  }catch(e){if(!removed)report(e.message,true)}
+}
+async function storePet() {
+  const bytes=currentFile(),name=mpxInfo(bytes).name,id=crc(bytes);
+  if(shelf.some(x=>x.id===id)){showCollection(true);return}
+  if(shelf.length>=8)throw Error("Ja hi tens vuit mascotes. Exporta’n una abans de fer lloc.");
+  const recipe=importMode?null:{...config};
+  if(service.library)await service.library("put",id,{payload:base64(bytes),recipe});
+  if(removed)return;
+  shelf.unshift({id,name,bytes,recipe});
+  showCollection(true);
+}
+async function petTask(task) {
+  if(busy)return;
+  setBusy(true);
+  try{await task()}catch(e){if(!removed)report(e.message,true)}
+  finally{if(!removed)setBusy(false)}
+}
+function setupCreator(){
+  for(const [key,list] of Object.entries(choices))option(list,key);
+  const swatchNames=["Mandarina","Caldera","Sol","Llima","Menta","Cel","Lavanda","Rosa","Neu","Nit"];
+  colors.forEach((value,i)=>{
+    const swatch=button("","",()=>{changeDesign({...config,bodyColor:value})});
+    swatch.dataset.color=value;swatch.setAttribute("aria-label",swatchNames[i]);
+    swatch.style.setProperty("--color",value);
+    $("swatches").append(swatch);
+  });
+  const switchAnimal=delta=>{
+    const i=species.findIndex(x=>x[0]===config.species);
+    const [id,,tone,name]=species[(i+delta+species.length)%species.length];
+    changeDesign({...config,species:id,bodyColor:tone,name});
+  };
+  $("previous").onclick=()=>switchAnimal(-1);
+  $("next").onclick=()=>switchAnimal(1);
+  $("surprise").onclick=()=>changeDesign(variant());
+  for(const key of Object.keys(config)) {
+    const apply=()=>{
+      if(importMode){if(key==="nature") {atlas[5]=+$("nature").value;updateSpec()}return}
+      const updated={...config,[key]:$(key).value};
+      if(key==="species") {
+        const animal=species.find(x=>x[0]===updated.species);
+        updated.bodyColor=animal[2];
+        if(species.some(x=>x[3]===$("petName").value))updated.name=animal[3];
+      }
+      changeDesign(updated);
+    };
+    $(key).onchange=apply;
+  }
+  for(const view of ["idea","edit","file"])$(view+"Tab").onclick=()=>editView(view);
+  $("create").onclick=()=>{
+    const words=$("prompt").value.trim();
+    if(!words){$("prompt").focus();report("Prova d’escriure «una granota rosa amb corona».");return}
+    changeDesign(idea(words));report("Disseny creat aquí. Pots ajustar-lo a Edita.");
+  };
+  $("imagine").hidden=!useAI;
+  $("imagine").onclick=createAI;
+  $("promptHelp").textContent="La versió local combina 14 cossos, colors i complements sense enviar el text."+
+    (useAI?" Amb IA, la descripció es comparteix amb "+(service.provider||"el model configurat")+" per triar les peces.":"");
+  $("pose").onchange=()=>{still=false;refreshMotion();updateSpec()};
+  function refreshMotion(){
+    $("pause").textContent=still?"▶":"II";
+    $("pause").setAttribute("aria-label",still?"Reprodueix l’animació":"Atura l’animació");
+  }
+  still=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches||false;
+  refreshMotion();
+  $("pause").onclick=()=>{still=!still;refreshMotion();if(still)stopAnimation();else animate()};
+  function look(event) {
+    const rect=portrait.getBoundingClientRect();
+    const x=event.clientX-rect.x-rect.width*.5,y=event.clientY-rect.y-rect.height*.5;
+    interacting=Math.hypot(x,y)>12?(Math.round(Math.atan2(x,-y)*8/Math.PI)+16)%16:-1;
+    if(still)animate();
+  }
+  portrait.onpointerdown=look;portrait.onpointermove=look;
+  portrait.onpointerleave=portrait.onpointerup=portrait.onpointercancel=()=>{interacting=-1;if(still)animate()};
+  $("adopt").onclick=()=>{
+    try{const bytes=currentFile();mpxInfo(bytes);transact("P","",bytes)}
+    catch(e){report(e.message,true);$("petName").focus()}
+  };
+  $("petImport").onclick=()=>$("petFile").click();
+  $("petFile").onchange=e=>{
+    const file=e.target.files[0];e.target.value="";
+    if(!file)return;
+    petTask(async()=>{
+      report("Preparant els fotogrames…");
+      const bytes=await readPet(file);
+      if(removed)return;
+      applyFile(bytes);
+      report("Importació completada. Comprova les animacions abans d’enviar-les.");
+    });
+  };
+  $("exportPet").onclick=()=>petTask(async()=>{
+    const bytes=currentFile(),name="mica-"+crc(bytes)+".micapet";
+    if(service.exportPet)await service.exportPet(name,base64(bytes));
+    else {
+      const file=new Blob([bytes],{type:"application/octet-stream"});
+      const a=el("a");a.href=URL.createObjectURL(file);a.download=name;
+      root.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),45000);
+    }
+  });
+  $("keep").onclick=()=>petTask(storePet);
+  $("petsSaved").onclick=()=>showCollection(true);
+  changeDesign({...defaults,name:"Flama"});
+  showCollection();loadCollection();
+}

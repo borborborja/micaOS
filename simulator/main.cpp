@@ -150,6 +150,24 @@ API(init) void init(uint32_t epoch) {
   for(int i=0;i<8;i++){hostms+=17;hf_finger_t=halo_us();update(.017f);}
   pw_active_us=esp_timer_get_time();
 }
+static uint8_t shopPacket[172];
+static char shopLine[Studio::replySize];
+API(shopBuffer) uint8_t *shopBuffer(){return shopPacket;}
+API(shopSend) int shopSend(unsigned n) {
+  if(n>sizeof(shopPacket))return 0;
+  if(!Studio::input(Studio::Link::Demo,shopPacket,n))return 0;
+  pw_active_us=esp_timer_get_time();
+  Studio::poll();return 1;
+}
+API(shopRead) char *shopRead() {
+  Studio::poll();
+  return Studio::response(Studio::Link::Demo,shopLine)?shopLine:nullptr;
+}
+API(shopCancel) void shopCancel(){Studio::cancel(Studio::Link::Demo);}
+API(shopPage) int shopPage(){return Workshop::overlay?-2:Workshop::active?int(Workshop::slot):-1;}
+API(shopTitle) const char *shopTitle(){return Workshop::current.title;}
+API(shopValue) const char *shopValue(){return Workshop::current.value;}
+API(shopName) char *shopName(){return ui.name;}
 API(pointer) void pointer(int x,int y,int down) {
   Demo::finger=down;
   Demo::px=constrain(x,0,465);Demo::py=constrain(y,0,465);
@@ -215,7 +233,7 @@ API(action) void action(int page) {
     Demo::nextPage=page;
     return;
   }
-  if(page>=0 && page<=EB_ID){
+  if(page>=0 && page<FIRST_MINI+int(Mini::slots)){
     if (page==ENTRY_OPENCLAW)Phone::enable(true);
     shortcut(page);
   }

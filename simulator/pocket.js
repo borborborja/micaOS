@@ -97,6 +97,7 @@ function pocketDemo(g,el,go,canvas){
     if(!active)return;
     wrapper.dataset.mode=String(mode);
     el("linked").hidden=mode!==3 || locked;
+    el("phoneStudio").hidden=mode!==3 || locked;
     el("restartPhone").hidden=mode!==0 || locked;
     form.hidden=mode!==2 || locked;
     el("phoneStatus").textContent=locked?"Bloquejat":mode===3?"Enllaç actiu":mode===2?"Vinculació":"Sense connexió";

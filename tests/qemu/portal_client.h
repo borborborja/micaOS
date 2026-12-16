@@ -48,7 +48,7 @@ static esp_err_t event(esp_http_client_event_t *ev) {
 // Use the stock Espressif HTTP client and a fresh socket for every exchange.
 // Everything stays on the loopback interface of the emulated ESP32-S3.
 static int call(const char *path,const char *body=nullptr,const char *pin="042155",
-                const char *origin="http://192.168.4.1",int upgrade=0) {
+                const char *origin="http://192.168.4.1",int upgrade=0,int binary=0) {
   advertised=received=0;
   esp_http_client_config_t config{};
   config.host="127.0.0.1";config.port=80;config.path=path;
@@ -63,7 +63,7 @@ static int call(const char *path,const char *body=nullptr,const char *pin="04215
   if(pin)esp_http_client_set_header(client,"X-Mica-PIN",pin);
   if(origin)esp_http_client_set_header(client,"Origin",origin);
   if(body || upgrade)esp_http_client_set_method(client,HTTP_METHOD_POST);
-  int write=upgrade?int(size):body?int(strlen(body)):0;
+  int write=upgrade?int(size):binary?binary:body?int(strlen(body)):0;
   auto ok=esp_http_client_open(client,write)==ESP_OK;
   if(ok && upgrade) {
     auto *buf=static_cast<char *>(ps_malloc(4096));
@@ -140,6 +140,76 @@ static bool checkOgg() {
 }
 #define WEB_CHECK(expr) do { if(!(expr)) {esp_rom_printf("MICA FAIL web stage=%d line=%d rec=%u error=%u\n",stage,__LINE__,unsigned(recordings_state()),unsigned(recordings_error())); \
   stage=99;return true;} } while(0)
+static bool studioResult(const char *text){
+  Studio::poll();
+  return call("/studio")==200 && strstr(data,text);
+}
+static bool studioChange(char type,const uint8_t *raw,unsigned n) {
+  auto *p=static_cast<char *>(ps_malloc(23+n));
+  if(!p)return false;
+  snprintf(p,24,"@+25430564%c%04x%08x",type,n,unsigned(Studio::checksum(raw,n)));
+  memcpy(p+23,raw,n);
+  auto code=call("/studio",p,"042155","http://192.168.4.1",0,n+23);
+  free(p);
+  Studio::Ticket offer;
+  if(code!=200 || !studioResult("@25430564?") || !Studio::pending(offer) || offer.bytes!=n ||
+     call("/settings",R"({"name":"Other"})")!=409)return false;
+  delay(530);
+  return Studio::decide(offer.token,true) && studioResult("@25430564+");
+}
+static bool installStudio() {
+  const auto left=recordings_free_bytes();
+  const char initial[]="MICA1|got|1|0|Got|Aigua\nS|00183c7e7e7e3c00|{a} / 8|Gots|a|8\nB|Suma|a+1";
+  char replacement[sizeof(initial)];
+  memcpy(replacement,initial,sizeof(initial));
+  replacement[10]='2';
+  if(call("/studio","@?a1234123")!=200 || !studioResult("@a1234123H|0|"))return false;
+  if(call("/studio","@M11223344080")!=200 || !studioResult("@11223344+"))return false;
+  if(!studioChange('A',reinterpret_cast<const uint8_t *>(initial),sizeof(initial)-1) ||
+     !studioChange('A',reinterpret_cast<const uint8_t *>(replacement),sizeof(replacement)-1))return false;
+  Studio::Screen page;
+  if(!Studio::open(0) || !Studio::show(page,0) || !Studio::show(page,0) || strcmp(page.value,"2 / 8"))return false;
+  Studio::close();
+  if(!Studio::flush())return false;
+  const auto n=Pet::maxBytes;
+  auto *pet=static_cast<uint8_t *>(ps_calloc(1,n));
+  if(!pet)return false;
+  memcpy(pet,"MPX1",4);pet[4]=73;pet[6]=strlen("Prèssec");memcpy(pet+8,"Prèssec",pet[6]);
+  pet[35]=0x81;pet[36]=0xed;pet[37]=0xa1;
+  for(unsigned f=0;f<73;++f)memset(pet+80+f*Pet::stride+120,0x11,43);
+  const bool ok=studioChange('P',pet,n);
+  free(pet);
+  if(!ok || recordings_free_bytes()>=left || call("/studio","@?a1234124")!=200 ||
+     !studioResult("@a1234124A|0|got|2") || !strstr(data,"@a1234124P|51326|"))return false;
+  esp_rom_printf("MICA WEB app v2, state and pet installed on LittleFS before=%u after=%u internal=%u min=%u\n",
+                 unsigned(left),unsigned(recordings_free_bytes()),heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT),
+                 heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT));
+  return recordings_count()==2 && LittleFS.exists("/.mica-0") && LittleFS.exists("/.mica-8");
+}
+static bool restoreStudio(){
+  Studio::poll();
+  Studio::Catalog idx;
+  Studio::catalog(idx);
+  Studio::Screen page;
+  Pet::Pose out;
+  if(idx.hidden!=128 || idx.damaged || idx.apps[0].revision!=2 || idx.pet.frames!=73 ||
+     !Studio::pose(out,Mica::Idle,Mica::Tone::Calm,400,9) || out.pixels[120]!=0x11 ||
+     !Studio::open(0) || !Studio::show(page) || strcmp(page.value,"2 / 8"))return false;
+  Studio::close();
+  const auto left=recordings_free_bytes();
+  for(unsigned slot:{0u,Studio::petSlot}) {
+    char packet[40],reply[Studio::replySize];
+    snprintf(packet,sizeof(packet),"@-44332211%u%08x",slot,unsigned(slot?idx.pet.crc:idx.apps[0].crc));
+    if(!Studio::input(Studio::Link::Phone,packet,strlen(packet)))return false;
+    Studio::poll();delay(510);
+    if(!Studio::decide(0x44332211,true))return false;
+    Studio::poll();
+    if(!Studio::response(Studio::Link::Phone,reply) || strcmp(reply,"@44332211+"))return false;
+  }
+  esp_rom_printf("MICA WEB removed app and pet before=%u after=%u\n",unsigned(left),unsigned(recordings_free_bytes()));
+  return !LittleFS.exists("/.mica-0") && !LittleFS.exists("/.mica-8") && !LittleFS.exists("/.mica-new") &&
+      recordings_free_bytes()>left && recordings_count()==2 && heap_caps_check_integrity_all(true);
+}
 static bool scenario(){
   static int running=-1;
   static bool marker;
@@ -228,6 +298,7 @@ static bool scenario(){
       WEB_CHECK(call("/note/3/delete","")==200 && recordings_count()==2 && !recordings_find(3).id);
       ++stage;break;
     case 9:
+      WEB_CHECK(installStudio());
       WEB_CHECK(call("/update",nullptr,"042155","http://192.168.4.1",-1)==400 && Mica::portal().phase==Phase::Ready);
       esp_rom_printf("MICA WEB signature rejected before payload\n");
       ++stage;break;
@@ -278,6 +349,7 @@ static bool scenario(){
       WEB_CHECK(!Mica::otaPending && !strcmp(esp_ota_get_running_partition()->label,"app0"));
       WEB_CHECK(recordings_count()==2 && recordings_find(1).id==1 && !recordings_find(3).id);
       WEB_CHECK(Mica::brightness==3 && !strcmp(Mica::options().name,"Prèssec") && !Mica::network().ssid[0]);
+      WEB_CHECK(restoreStudio());
       esp_rom_printf("MICA WEB automatic rollback to app0 kept two notes and settings\n");
       stage=99;
   }

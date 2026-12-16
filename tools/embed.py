@@ -2,12 +2,14 @@
 from pathlib import Path
 import gzip
 from sign_ota import prepare
+from atelier import portal
 from package_installer import firmware_version
 
 prepare(firmware_version())
 
 root = Path(__file__).resolve().parents[1]
-html = (root / "portal/index.html").read_bytes()
+html = portal().encode("utf-8")
+(root / "build/portal.html").write_bytes(html)
 payload = gzip.compress(html, compresslevel=9, mtime=0)
 output = root / "build/mica/include/mica_portal.h"
 output.parent.mkdir(parents=True, exist_ok=True)

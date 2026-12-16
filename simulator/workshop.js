@@ -1,0 +1,97 @@
+// Byte-identical frames go to the watch implementation compiled to WASM.
+// Storage uses a private, per-instance byte store. No Web Bluetooth or disk.
+function studioTransport(g){
+  const dec=new TextDecoder(),encoder=new TextEncoder();
+  const string=(address,n)=>{
+    const bytes=new Uint8Array(g.memory.buffer,address,n);
+    const end=bytes.indexOf(0);
+    return dec.decode(end<0?bytes:bytes.slice(0,end));
+  };
+  function send(data) {
+    if(data.length>172)throw Error("Paquet massa gran");
+    new Uint8Array(g.memory.buffer,g.shopBuffer(),172).set(data);
+    if(!g.shopSend(data.length))throw Error("Desbloqueja el rellotge o acaba el canvi pendent.");
+  }
+  function read() {
+    const lines=[];
+    for(let i=0;i<12;i++){
+      const address=g.shopRead();
+      if(!address)break;
+      lines.push(string(address,144));
+    }
+    return lines;
+  }
+  function post(bytes){
+    if(bytes[1]!==43)return send(bytes);
+    send(bytes.slice(0,23));
+    const key=dec.decode(bytes.slice(2,10));
+    for(let i=23;i<bytes.length;i+=158) {
+      const prefix=encoder.encode("@:"+key+(i-23).toString(16).padStart(4,"0"));
+      const n=Math.min(158,bytes.length-i),chunk=new Uint8Array(14+n);
+      chunk.set(prefix);chunk.set(bytes.slice(i,i+n),14);send(chunk);
+    }
+    send(encoder.encode("@="+key));
+  }
+  return {send,read,post,string};
+}
+function workshopDemo(g,el,go,canvas){
+  const controls=document.querySelector(".actions"),box=el("workshop"),host=el("tryStudio");
+  const source=studioTransport(g);
+  let page=null,launched=false,before=false;
+  const bringWatch=()=>{
+    if(matchMedia("(max-width:880px)").matches)canvas.scrollIntoView({block:"center",behavior:"smooth"});
+  };
+  function toggle(value){
+    el("leaveStudio").disabled=el("showFace").disabled=el("showApps").disabled=value;
+  }
+  function start(tab) {
+    if(g.pocketState()&1)g.pocketAction(0,0);
+    go(20);
+    launched=true;controls.hidden=true;box.hidden=false;
+    if(page){page.visible(true);page.changeTab(tab)}
+    else page=makeWorkshop(host,{
+      tab,online:true,send:source.send,read:source.read,wait:50,busy:toggle,
+      approval(){host.scrollTop=0;bringWatch()},
+      open(slot){go(11+slot);bringWatch()},
+      changedPet(pet){el("name").value=pet?.title||"Mica"},
+      changed(op){
+        host.scrollTop=0;
+        if(op==="P")go(20);
+        else if(op==="A"||op==="M")go(21);
+      }
+    });
+    host.scrollTop=0;
+    if(matchMedia("(max-width:880px)").matches)box.scrollIntoView({block:"start"});
+  }
+  el("tryApps").onclick=()=>start("apps");
+  el("tryPets").onclick=el("phoneStudio").onclick=()=>start("pets");
+  el("showFace").onclick=()=>{go(20);bringWatch()};
+  el("showApps").onclick=()=>{go(21);bringWatch()};
+  function leave() {
+    if(page?.busy)return;
+    page?.visible(false);launched=false;
+    box.hidden=true;
+    controls.hidden=!!(g.pocketState()&1) || !!g.portalStage();
+    if(before){before=false;canvas.removeAttribute("data-app");canvas.removeAttribute("data-value")}
+  }
+  el("leaveStudio").onclick=()=>{leave();go(20);bringWatch()};
+  return ()=>{
+    if(launched){
+      if(g.portalStage() || (g.pocketState()&1)){leave();return}
+      controls.hidden=true;
+    }
+    const slot=g.shopPage();
+    if(slot!==-1) {
+      const title=slot===-2?"Confirma al rellotge":source.string(g.shopTitle(),23);
+      const value=slot===-2?"":source.string(g.shopValue(),48);
+      if(el("page").textContent!==title)el("page").textContent=title;
+      if(canvas.dataset.app!==String(slot))canvas.dataset.app=String(slot);
+      if(canvas.dataset.value!==value)canvas.dataset.value=value;
+      before=true;
+    } else if(before) {
+      before=false;
+      canvas.removeAttribute("data-app");canvas.removeAttribute("data-value");
+      el("page").textContent=g.portalStage()?"Panell web":(g.state()&512)?"Aplicacions":"Mica";
+    }
+  };
+}

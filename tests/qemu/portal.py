@@ -39,7 +39,7 @@ def run():
                 assert 0x3c000000<address<0x3e000000
                 vm.request("pmemsave",val=address,size=2*466*466*2,filename=str(frames))
                 subprocess.run(["node",ROOT / "installer/qr-check.mjs",frames,QEMU],check=True)
-                for check in ("PIN lockout", "profile OK", "Opus transfer", "signature rejected",
+                for check in ("PIN lockout", "profile OK", "Opus transfer", "app v2, state and pet installed", "signature rejected",
                               f"review {fingerprint}", "cancellation kept app0"):
                     assert check in vm.trace(),check
                 with path.open("rb") as f:
@@ -58,6 +58,8 @@ def run():
                 print("\n".join(line for line in vm.trace().splitlines() if "MICA " in line)[-2400:],flush=True)
         with Machine(path,sim) as vm:
             vm.wait(lambda: "automatic rollback to app0 kept two notes and settings" in vm.trace())
+            assert "removed app and pet" in vm.trace()
+            print(next(line for line in vm.trace().splitlines() if "removed app and pet" in line),flush=True)
             print("MICA WEB automatic rollback, recordings and settings after interrupted upgrade OK",flush=True)
 
 

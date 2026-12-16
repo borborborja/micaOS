@@ -1,6 +1,7 @@
 // The only panel "transport" in this file is the same offline WASM instance.
 // The guest and parent have no network access. No real files or secrets are needed.
 function panelDemo(g,el,go,canvas){
+  const studio=studioTransport(g);
   const guest=el("ap"),iframe=el("preview"),b=el("proceed"),step=el("step");
   const standard=canvas.getAttribute("aria-label");
   const source=new TextDecoder().decode(Uint8Array.from(atob(el("demoPanel").textContent),c=>c.charCodeAt(0)));
@@ -78,6 +79,12 @@ function panelDemo(g,el,go,canvas){
     }
     if(path==="/networks")return new Response(JSON.stringify([{ssid:"Casa de mostra",signal:-50,password:true},{ssid:"Taller de mostra",signal:-69,password:true}]));
     if(path==="/close"){g.portalControl(1);return new Response("OK")}
+    if(path==="/studio"){
+      try{
+        if(body!==undefined){studio.post(new Uint8Array(body));return new Response("OK")}
+        return new Response(studio.read().join("\n"));
+      }catch(e){return fail(e.message,409)}
+    }
     if(path==="/settings"){apply(JSON.parse(body));return new Response("OK")}
     if(path==="/update"){
       pending=true;
@@ -95,6 +102,7 @@ function panelDemo(g,el,go,canvas){
   };
   el("quit").onclick=()=>go(20);
   function close(){
+    g.shopCancel();
     loaded=loggedIn=pending=false;lastPin="";attempts=0;iframe.removeAttribute("srcdoc");
     el("mockBrowser").hidden=true;
     el("feedback").textContent="";

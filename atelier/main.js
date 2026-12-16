@@ -1,0 +1,120 @@
+// One offline UI shared by the mobile apps, local AP and WASM simulator.
+// Only static markup is interpreted as HTML. All device, file and model
+// content is validated and placed in text nodes, never evaluated as code.
+function makeWorkshop(host,service) {
+  "use strict";
+  const root=host.shadowRoot || host.attachShadow({mode:"open"});
+  root.innerHTML=/*LAYOUT*/;
+  const $=id=>root.getElementById(id);
+  const el=(tag,cls="",value="")=>{
+    const item=document.createElement(tag);item.className=cls;item.textContent=value;return item;
+  };
+  const button=(label,cls,act)=>{
+    const b=el("button",cls,label);b.type="button";b.onclick=act;return b;
+  };
+  const text=new TextDecoder("utf-8",{fatal:true}),enc=new TextEncoder();
+  const hex=(v,n=8)=>(v>>>0).toString(16).padStart(n,"0");
+  const trimName=value=>value.trim().normalize("NFC");
+  const glyphs=/^[\x20-\x7eÀÁÈÉÌÍÏÒÓÙÚÜÇÑàáèéìíïòóùúüçñ’¡¿–—−°«»…·]+$/u;
+  const label=(value,length)=>typeof value==="string" && trimName(value)===value && glyphs.test(value) &&
+    enc.encode(value).length<=length && !value.includes("|");
+  const format=(bytes,precision=1)=>{
+    if(bytes<1024)return bytes+" B";
+    const unit=bytes>=1048576?1048576:1024;
+    return (bytes/unit).toFixed(precision).replace(".",",")+(unit===1024?" KiB":" MiB");
+  };
+  const concat=(a,b)=>{const bytes=new Uint8Array(a.length+b.length);bytes.set(a);bytes.set(b,a.length);return bytes};
+  const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  function crc(bytes) {
+    let v=-1;
+    for(const n of bytes) {
+      v^=n;
+      for(let j=0;j<8;++j)v=(v>>>1)^((v&1)?0xedb88320:0);
+    }
+    return hex(~v);
+  }
+  function base64(bytes) {
+    let s="";
+    for(let i=0;i<bytes.length;i+=4096)s+=String.fromCharCode(...bytes.subarray(i,i+4096));
+    return btoa(s);
+  }
+  const decode=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+  let tab="",active=true,removed=false,online=!!service.online,device=null,busy=false,current=null,hideTimer=0;
+  let imported=null,programs=[],shelf=[],useAI=!!service.ai;
+  function report(message,bad=false,progress=null) {
+    clearTimeout(hideTimer);
+    $("statusBox").hidden=!message;
+    $("statusBox").classList.toggle("warning",bad);
+    $("status").textContent=message;
+    $("progress").hidden=progress===null;
+    $("progress").value=progress||0;
+    $("cancel").hidden=!current || current.cancel || current.op==="?";
+    if(!busy && message)hideTimer=setTimeout(()=>{if(!busy)$("statusBox").hidden=true},bad?11000:6500);
+  }
+  function setBusy(value) {
+    busy=value;
+    $("sync").disabled=value||!online;
+    for(const k of ["pets","apps","menu"]) {
+      $(k).inert=value;
+      $(k+"Tab").disabled=value;
+    }
+    service.busy?.(value);
+    if(!value)$("cancel").hidden=true;
+  }
+  function changeTab(which) {
+    if(busy || !["pets","apps","menu"].includes(which))return;
+    if(tab!==which)report("");
+    tab=which;
+    for(const k of ["pets","apps","menu"]) {
+      $(k).hidden=k!==tab;
+      $(k+"Tab").setAttribute("aria-pressed",k===tab);
+    }
+    animate();
+  }
+  /*wire*/
+  /*apps*/
+  /*pixels*/
+  /*import*/
+  /*creator*/
+  function repaint() {
+    $("dot").classList.toggle("on",!!device);
+    $("sync").disabled=busy||!online;
+    $("connection").textContent=device ?
+      (device.demo?"Mostra · ":"")+(device.ready?format(device.free)+" per a apps i notes":"Espai no disponible") :
+      online?"Mica · "+(busy?"Consultant…":"Sense dades"):"Connecta la Mica per enviar-hi canvis";
+    renderApps();renderMenu();renderPetStatus();
+  }
+  for(const name of ["pets","apps","menu"])$(name+"Tab").onclick=()=>changeTab(name);
+  $("cancel").onclick=()=>{if(current){current.cancel=true;report("Cancel·lant…")}};
+  $("sync").onclick=()=>transact("?");
+  function connect(flag) {
+    online=!!flag;
+    if(current)current.cancel=true;
+    device=null;repaint();
+    if(online && active && !busy)transact("?");
+    else if(!online)report("Pots crear i previsualitzar una mascota sense connexió.");
+  }
+  programs=(/*CATALOG*/).map(raw=>parseApp(enc.encode(raw)));
+  setupApps();setupCreator();
+  changeTab(service.tab||"apps");
+  repaint();
+  if(online)transact("?");
+  return {
+    receive(line) {
+      if(current && typeof line==="string" && line.startsWith("@"+current.id) && line.length<=143 && current.inbox.length<14)
+        current.inbox.push(line);
+    },
+    connect,changeTab,
+    visible(flag) {
+      active=!!flag;
+      if(active && !removed){animate();if(online && !busy)transact("?")}
+    },
+    close() {
+      removed=true;active=false;
+      if(current)current.cancel=true;
+      clearTimeout(hideTimer);stopAnimation();
+      root.replaceChildren();
+    },
+    get busy(){return busy}
+  };
+}

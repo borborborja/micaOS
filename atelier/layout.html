@@ -1,0 +1,89 @@
+<div class="studio">
+  <div class="seg" role="group" aria-label="Taller de la Mica">
+    <button id="petsTab" type="button" aria-pressed="false">Mascotes</button>
+    <button id="appsTab" type="button" aria-pressed="true">Apps</button>
+    <button id="menuTab" type="button" aria-pressed="false">Menú</button>
+  </div>
+  <div class="connection"><i id="dot"></i><span id="connection"></span><button class="link" id="sync" type="button">Actualitza</button></div>
+  <div id="statusBox" hidden><div class="flex"><span id="status" role="status" aria-live="polite"></span><button class="link" id="cancel" type="button" hidden>Cancel·la</button></div><progress id="progress" max="1" value="0" hidden></progress></div>
+  <section id="apps">
+    <div class="heading"><h2>Apps del rellotge</h2><span class="code" id="capacity"></span></div>
+    <div id="installed"></div>
+    <div id="browse">
+      <div class="heading"><h3>Catàleg</h3><button class="link" id="fromDisk" type="button">Importa .micaapp</button></div>
+      <input id="appFile" type="file" aria-label="Tria una miniaplicació" hidden>
+      <div id="imported" hidden></div>
+      <div id="catalog"></div>
+      <p class="tip">Un cop instal·lades, funcionen sense telèfon. En desinstal·lar-ne una s’esborren també les seves dades.</p>
+    </div>
+    <details id="memory"><summary>Memòria i espai</summary><div id="metrics"></div>
+      <p class="tip">La gravadora i les miniaplicacions comparteixen l’espai de fitxers. La Mica reserva un marge per tancar les gravacions. El firmware té el seu propi espai.</p>
+    </details>
+  </section>
+  <section id="menu" hidden>
+    <h2>El teu menú</h2>
+    <p>Tria quines dreceres veuràs en lliscar amunt des de l’esfera.</p>
+    <div id="switches" class="card"></div>
+    <p class="tip">Les funcions integrades continuen disponibles des de l’esfera i els botons. Amagar-les no allibera memòria.</p>
+    <button type="button" id="applyMenu" class="primary wide">Desa el menú</button>
+    <button type="button" id="restoreMenu" class="link wide">Mostra totes les dreceres</button>
+  </section>
+  <section id="pets" hidden>
+    <div class="heading"><h2>La teva mascota</h2><button type="button" id="petsSaved" class="link">Col·lecció</button></div>
+    <div id="petOnWatch"></div>
+    <div id="stage">
+      <div class="scene">
+        <button id="previous" type="button" class="arrow" aria-label="Mascota anterior">‹</button>
+        <canvas id="portrait" width="216" height="234" aria-label="Previsualització animada de la mascota"></canvas>
+        <button id="next" type="button" class="arrow" aria-label="Mascota següent">›</button>
+      </div>
+      <div class="controls">
+        <button type="button" id="pause" class="ghost" aria-label="Atura l’animació">II</button>
+        <select id="pose" aria-label="Animació">
+          <option value="0">En repòs</option><option value="3">Saluda</option><option value="4">Salta</option>
+          <option value="6">Escolta</option><option value="7">Pensa</option><option value="8">Revisa</option>
+          <option value="5">S’entristeix</option><option value="1">Corre a la dreta</option><option value="2">Corre a l’esquerra</option>
+          <option value="9">Mira al voltant</option>
+        </select>
+        <button type="button" id="surprise" class="ghost">Sorprèn-me</button>
+      </div>
+    </div>
+    <div class="tools">
+      <button type="button" id="ideaTab" aria-pressed="true">Descriu-la</button>
+      <button type="button" id="editTab" aria-pressed="false">Edita</button>
+      <button type="button" id="fileTab" aria-pressed="false">Importa</button>
+    </div>
+    <div id="idea">
+      <label for="prompt">Com te la imagines?</label>
+      <textarea id="prompt" rows="2" maxlength="400" placeholder="Una guineu taronja amb ulleres i un mocador blau, ben curiosa"></textarea>
+      <div class="flex fills"><button type="button" class="ghost" id="create">Crea-la en local</button><button type="button" id="imagine" class="ghost" hidden>Amb IA</button></div>
+      <p class="tip" id="promptHelp"></p>
+    </div>
+    <div id="edit" hidden>
+      <div id="parts">
+        <div class="pair"><label>Cos<select id="species"></select></label><label>Pelatge<select id="pattern"></select></label></div>
+        <div class="pair"><label>Cap<select id="hat"></select></label><label>Complement<select id="wear"></select></label></div>
+        <div class="pair"><label>Mirada<select id="eyes"></select></label><label>Detall<select id="mark"></select></label></div>
+        <div id="swatches"></div>
+      </div>
+      <div class="pair"><label>Color principal<input type="color" id="bodyColor" value="#f89f57"></label>
+      <label>Contrast<input type="color" id="accentColor" value="#73caed"></label></div>
+      <div id="recolor" hidden></div>
+    </div>
+    <div id="file" hidden>
+      <p>Tria una mascota de micaOS o un full d’animacions propi de Pets en PNG o WebP, amb fons transparent. La conversió es fa aquí.</p>
+      <button id="petImport" type="button" class="ghost wide">Tria un fitxer</button>
+      <input id="petFile" type="file" hidden aria-label="Tria una mascota">
+      <p class="tip">Formats admesos · .micapet o imatge de 1.536 × 1.872 o 1.536 × 2.288 píxels. Fins a 20 MiB.</p>
+    </div>
+    <div class="pair"><label>Nom<input id="petName" maxlength="24" autocomplete="off" spellcheck="false"></label>
+    <label>Caràcter<select id="nature"></select></label></div>
+    <div class="info"><span class="code" id="size"></span><span id="recipe"></span></div>
+    <button type="button" class="primary wide" id="adopt">Envia al rellotge</button>
+    <div class="flex fills"><button type="button" class="link" id="keep">Desa a la col·lecció</button><button type="button" class="link" id="exportPet">Exporta .micapet</button></div>
+    <div id="collection" hidden><div class="heading"><h3>Col·lecció</h3><span class="code" id="savedCount"></span></div>
+      <p class="tip" id="savedNote"></p><div id="shelf"></div>
+    </div>
+    <p class="tip">Al rellotge hi viu una mascota alhora. Quan l’acceptis, s’activaran l’esfera de la Mica i l’estil píxel. Podràs tornar al personatge inicial quan vulguis.</p>
+  </section>
+</div>
