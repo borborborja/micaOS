@@ -201,6 +201,9 @@ void hc_loop() {
 
 void hc_begin(const char *name) {
 #if ARDUINO_USB_MODE && ARDUINO_USB_CDC_ON_BOOT
+  // A 172-byte Studio frame occupies up to 277 bytes in the USB console.
+  // Hardware CDC drops input past its 256-byte default before hc_loop runs.
+  Serial.setRxBufferSize(512);
   Serial.setTxBufferSize(4096);
 #endif
   Serial.begin(115200);

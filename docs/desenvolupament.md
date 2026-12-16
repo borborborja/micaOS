@@ -12,6 +12,7 @@ Pots instal·lar el rellotge sense compilar res amb el paquet descrit a la [guia
 | `atelier/` | Taller compartit de Pocket, portal i simulador. `tools/atelier.py` hi integra el catàleg i els exemples. |
 | `apps/` i `mascotes/` | Paquets MICA1, animacions MPX1 i receptes dels tres exemples. [Formats i exemple](taller.md). |
 | `installer/` | Instal·lador Web Serial, proves de navegador, carregador i arxius de la versió web. |
+| `browser/` | Mica Web amb micròfon, Casa, Taller, perfil xifrat i transferència al rellotge per Web Bluetooth o Web Serial. |
 | `simulator/` | Adaptació de la placa de prova a WebAssembly. Utilitza la interfície i els gestos reals. |
 | `tools/openclaw/` | Pont TLS, configurador local, connexió amb la passarel·la, motors de conversa i ordres. |
 | `companion/android/` i `companion/apple/` | Clients natius de telèfon i ordinador. `companion/apple/Watch/` conté el codi exclusiu de watchOS. |
@@ -35,15 +36,15 @@ El repositori ja inclou els glifs i les màscares generades. No és necessari re
 
 - `tools/firmware.sh` compila només el firmware. Requereix la versió concreta del nucli, comprova el SHA-256 d’Opus 1.6.1 i en construeix una biblioteca de punt fix per a Xtensa. L’ús del còdec es serialitza perquè comparteix espai de treball a la PSRAM.
 - `ARDUINO_CLI` i `HALOWATCH_ARDUINO_CONFIG` permeten indicar un executable i un fitxer de configuració específics. Sense aquestes variables, si existeix el conjunt local `build/tools/arduino-cli` i `build/arduino/arduino-cli.yaml`, té preferència.
-- `tools/build_installer.sh` també genera la música, instal·la els paquets de `installer/package-lock.json` amb `npm ci`, comprova el mapa, signa l’OTA i crea `build/Installa-micaOS.html`, `build/installer/` i `build/micaOS-0.9.0-rc5.mica`.
-- `tools/simulator.sh` obté una versió verificada de [WASI SDK 35](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35) i crea `build/Prova-micaOS.html`. No necessita la cadena de l’ESP32.
+- `tools/build_installer.sh` també genera la música, instal·la els paquets de `installer/package-lock.json` amb `npm ci`, comprova el mapa, signa l’OTA i crea `build/Installa-micaOS.html`, `build/installer/` i `build/micaOS-0.9.0-rc6.mica`.
+- `tools/simulator.sh` obté una versió verificada de [WASI SDK 35](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35) i crea `build/Prova-micaOS.html` i `build/Mica-Web.html`. Es pot compilar la demostració només amb WASI. Genera el firmware abans per incorporar-ne l’empremta a Mica Web i habilitar el traspàs.
 
 ### Comprova la còpia del firmware
 
 Per contrastar el binari publicat amb el codi font, extreu els dos ZIP de la mateixa versió a la mateixa carpeta. Des de l’arrel del codi extret, amb el nucli i la cadena d’eines indicats, executa aquestes ordres. Si tens el paquet lleuger, afegeix `-light` al nom de la carpeta de la primera línia.
 
 ```sh
-paquet="$(cd ../micaOS-0.9.0-rc5 && pwd)"
+paquet="$(cd ../micaOS-0.9.0-rc6 && pwd)"
 export MICA_OTA_PUBLIC_KEY="$paquet/USB/images/ota-public.pem"
 SOURCE_DATE_EPOCH=1797379200 tools/firmware.sh
 cmp build/firmware/HaloWatch.ino.bin "$paquet/USB/images/firmware.bin"
@@ -89,7 +90,7 @@ python tools/flash.py info --port "$PORT"
 python tools/flash.py install --port "$PORT"
 python tools/flash.py verify --port "$PORT"
 python tools/flash.py status --port "$PORT"
-python tools/qualify.py --port "$PORT" --seconds 60 --manual --version 0.9.0-rc5 --out board.json
+python tools/qualify.py --port "$PORT" --seconds 60 --manual --version 0.9.0-rc6 --out board.json
 deactivate
 ```
 
@@ -101,7 +102,7 @@ La primera compilació local genera `private-mica/ota-signing.pem` amb permisos 
 
 ```sh
 python3 tools/sign_ota.py --public build/installer/ota-public.pem \
-  --minimum 0.9.0-rc5 build/micaOS-0.9.0-rc5.mica
+  --minimum 0.9.0-rc6 build/micaOS-0.9.0-rc6.mica
 ```
 
 La capçalera OTA de 132 bytes conté la marca del dispositiu, la longitud, SHA-256 de la imatge, la marca `SIG2`, la revisió i una signatura DER sobre els primers 56 bytes. El firmware en valida l’estructura i la signatura, escriu a la ranura inactiva, verifica el contingut i espera confirmació al rellotge. La [validació d’arrencada](release-checks.md) decideix si es confirma la nova ranura.
@@ -124,6 +125,27 @@ MICA_QEMU_EXISTING_BUILD=1 tools/check_qemu.sh
 `check_native.sh` construeix les biblioteques de prova amb hash verificat, prepara àudio i paquets de referència, executa proves de la interfície, protocols i OTA i crea captures a `build/previews/`. Per modificar les ordres locals edita `tools/openclaw/intents.py` i actualitza els clients amb `python3 tools/export_intents.py`. La prova comprova que Swift i Java coincideixin amb aquesta font comuna.
 
 Per a QEMU consulta [l’entorn d’emulació](../tests/qemu/README.md). La prova del panell en navegador amb model de veu s’activa amb `MICA_PANEL_TEST_MODEL` apuntant al fitxer de pesos multilingüe verificat. Pots afegir `MICA_PANEL_BINARY` per provar la distribució empaquetada i `MICA_PANEL_TEST_NOTE` amb un Ogg de prova de micaOS per validar el dictat de notes. Per defecte la llista de models d’Ollama es prova amb un servidor local temporal. `MICA_TEST_OLLAMA` permet utilitzar un servidor real amb `qwen3:4b-instruct` instal·lat.
+
+## Mica Web
+
+Després de compilar l’instal·lador i el simulador, executa l’ordre següent i obre la pàgina que mostra el servei. El navegador necessita el fragment de sessió que genera el procés. Tracta’l com una clau privada.
+
+```sh
+build/openclaw-tests/bin/python -B tools/openclaw/panel.py --web --installer build/Installa-micaOS.html
+```
+
+Per iterar sobre l’HTML o els mòduls de `browser/` executa `python3 -m tools.browser` i recarrega la pàgina. Després de canviar el codi C++ cal tornar a generar el WASM. El pont i el client només se serveixen des de l’ordinador de l’usuari. Les proves següents utilitzen directoris temporals i fonts sintètiques.
+
+```sh
+export MICA_WEB_PYTHON="$PWD/build/openclaw-tests/bin/python"
+node --test installer/test/web.test.mjs
+"$MICA_WEB_PYTHON" tests/openclaw_live.py --web
+tools/check_home.sh --web
+"$MICA_WEB_PYTHON" tests/qemu/browser_usb.py
+"$MICA_WEB_PYTHON" tests/qemu/browser_usb.py --bluetooth
+```
+
+La prova d’OpenClaw necessita l’ordre `openclaw` al PATH i un compilador C++17. Les dues últimes proves necessiten la compilació amb perifèrics de `tools/check_qemu.sh`. Per a la de Bluetooth, utilitza Chrome amb Web Bluetooth i el domini de proves `BluetoothEmulation` de DevTools. Pots indicar el navegador amb `CHROME_BIN` i l’executable empaquetat amb `MICA_PANEL_BINARY`. [Què cobreix la prova de dispositiu](../tests/qemu/README.md).
 
 ## Com funciona el taller
 
@@ -158,7 +180,10 @@ python3 -m venv build/panel/env
 build/panel/env/bin/python -m pip install --require-hashes -r tools/openclaw/requirements.lock
 build/panel/env/bin/python -m pip install pyinstaller==6.22.3 certifi
 tools/pack_bridge.sh
+tools/pack_web_mac.sh
 ```
+
+El segon script prepara `build/panel/Mica Web.app` i comprova l’arrencada, la pàgina i l’aturada amb un perfil temporal. S’hi inclouen el pont, les dependències, les llicències i l’instal·lador USB. Quan canviï l’HTML, el pont o algun auxiliar, torna a preparar els dos paquets.
 
 Si no s’especifica `MICA_MAC_SIGN_ID`, els executables i l’aplicació de macOS tenen signatura local. Una distribució pública necessita preparar la signatura i la notarització que corresponguin.
 
@@ -193,4 +218,4 @@ Executa les compilacions anteriors, deixa l’arbre de Git net i posa el model m
 build/flash/env/bin/python tools/package_release.py
 ```
 
-Amb `--without-model` pots preparar un paquet lleuger i deixar que cada usuari triï la descàrrega. Abans de distribuir, revisa el contingut del ZIP, comprova les sumes i completa [les proves de sortida](release-checks.md). L’eina compara el taller inclòs a l’APK i a l’app del Mac amb la versió del codi font, comprova el simulador i descomprimeix el document real del panell dins la imatge del firmware. El ZIP de codi font es lliura per separat i també dins la carpeta d’instal·lació.
+La distribució completa crea també un ZIP independent de Mica Web per a Apple Silicon amb sumes signades. Amb `--without-model` pots preparar un paquet lleuger i deixar que cada usuari triï la descàrrega. Abans de distribuir, revisa el contingut del ZIP, comprova les sumes i completa [les proves de sortida](release-checks.md). L’eina compara el taller inclòs a l’APK i a l’app del Mac amb la versió del codi font, comprova el simulador i descomprimeix el document real del panell dins la imatge del firmware. El ZIP de codi font es lliura per separat i també dins la carpeta d’instal·lació.

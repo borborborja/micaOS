@@ -1,0 +1,311 @@
+// Use the installer’s Web Serial console or the paired Bluetooth service.
+// Inspect the exact running image before opening a Studio transaction or
+// asking the local service for the separate, watch-scoped TLS credentials.
+const usbFilters=[{usbVendorId:0x303a,usbProductId:0x1001}];
+const privateIP=host=>/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(host);
+function transferOption(prefix,id,title,info,checked=false,enabled=true){
+  const row=node("label","","check"),box=document.createElement("input"),note=node("span","");
+  box.id=prefix+"copy-"+id;box.type="checkbox";box.disabled=!enabled;box.checked=enabled&&checked;
+  note.append(node("b",title),node("small",info));row.append(box,note);$(prefix+"selections").append(row);
+  return box;
+}
+function transferOptions(prefix=""){
+  if(usb)return;
+  const usbOption=(...args)=>transferOption(prefix,...args);
+  $(prefix+"selections").replaceChildren();
+  const home=currentHome(),s=bridgeState.saved;
+  const lan=bridgeState.running&&privateIP(s?.host);
+  const local=settings();
+  usbOption("settings","Esfera, alarma, so i ajustos",local.name+" · "+["Mica","Halo","Agulles","Matriu"][local.face]+
+    (local.weather?" · Inclou les coordenades del temps":""),true);
+  usbOption("wifi","Xarxa Wi-Fi"+(wifi.ssid?" · "+wifi.ssid:""),wifi.ssid?"Inclou la contrasenya si en té. Substitueix la xarxa desada.":"Prepara-la a Ajustos.",false,!!wifi.ssid);
+  usbOption("bridge","Enllaç amb el pont",lan?s.host+":"+s.port+" · Certificat i clau exclusiva per al rellotge.":
+    "Inicia el pont a Veu amb la IP privada del Mac.",false,lan);
+  for(let i=0;i<8;i++){
+    const raw=record(g,i);
+    if(!raw)continue;
+    const app=parseApp(isHome(raw)?enc.encode(builtinApps[0]):raw);
+    usbOption("app"+i,app.title+" · v"+app.revision,"Miniapp · "+format(app.size),true);
+    if(isHome(raw)){
+      const opt=usbOption("house","Connexió de Casa · "+home.url,home.tiles.length+
+        " entitats, permisos, giny i testimoni"+(home.tls?".":" · HTTP sense xifrar."));
+      opt.onchange=()=>{if(opt.checked)$(prefix+"copy-app"+i).checked=true};
+      $(prefix+"copy-app"+i).onchange=e=>{if(!e.target.checked)opt.checked=false};
+    }
+  }
+  const pet=record(g,8);
+  if(pet)usbOption("pet","Mascota · "+mpxInfo(pet).name,"Substitueix la mascota de la placa i activa l’esfera de la Mica.",true);
+  usbOption("menu","Menú de micaOS","Visibilitat de les aplicacions del sistema.",!!record(g,9));
+  if(prefix)return;
+  const ok=!!navigator.serial&&!!BOARD_HASH;
+  $("inspect").disabled=!ok;
+  feedback("usbWarning",!navigator.serial?"Per passar el perfil utilitza Chrome o Edge en un ordinador.":
+    !BOARD_HASH?"Falta generar la imatge del firmware d’aquesta edició.":"");
+}
+function freezeProfile(prefix=""){
+  const selected=id=>!!$(prefix+"copy-"+id)?.checked;
+  const opts={settings:selected("settings")?settings():null,wifi:selected("wifi")?{...wifi}:null,
+    link:selected("bridge")?{generation:bridgeState.generation,host:bridgeState.saved?.host,port:+bridgeState.saved?.port}:null,
+    apps:[],home:selected("house")?record(g,g.webHome())?.slice():null,pet:selected("pet")?record(g,8)?.slice():null,
+    mask:selected("menu")?(record(g,9)?new DataView(record(g,9).slice().buffer).getUint16(0,true):0):null};
+  if(opts.link&&(!opts.link.generation||!privateIP(opts.link.host)))throw Error("Inicia el pont amb la IP privada de la xarxa.");
+  for(let i=0;i<8;i++){
+    if(!selected("app"+i))continue;
+    const raw=record(g,i);
+    if(!raw)throw Error("La llista d’apps ha canviat. Torna a obrir la llista.");
+    opts.apps.push(parseApp(isHome(raw)?enc.encode(builtinApps[0]):raw.slice()));
+  }
+  if(opts.home&&!opts.apps.some(x=>x.id==="casa"))throw Error("Inclou l’app Casa per passar la seva connexió.");
+  return opts;
+}
+function boardError(line){
+  if(line.startsWith("MICA ERR locked"))return Error("Desbloqueja la Mica i desactiva el Bluetooth, la veu i el panell Wi-Fi.");
+  if(line.startsWith("MICA ERR busy"))return Error("Atura la gravadora i espera que acabi l’actualització.");
+  if(line.startsWith("MICA ERR web"))return Error("La Mica no ha acceptat el paquet. Tanca les apps i torna a revisar la placa.");
+  return Error("El rellotge ha rebutjat el canvi. Revisa la instal·lació i els ajustos.");
+}
+async function serialCommand(dev,command,accept,timeout=5000){
+  if(dev!==usb||dev.closed)throw cancelled();
+  let timer;
+  const expires=new Promise((_,fail)=>timer=setTimeout(()=>fail(Error("La Mica no respon. Comprova el cable i torna a revisar la placa.")),timeout));
+  try{
+    await Promise.race([dev.writer.write(enc.encode(command+"\n")),expires]);
+    for(;;){
+      if(dev.closed||dev!==usb)throw cancelled();
+      while(dev.buffer.includes("\n")){
+        const n=dev.buffer.indexOf("\n"),reply=dev.buffer.slice(0,n).trim();
+        dev.buffer=dev.buffer.slice(n+1);
+        if(reply.startsWith("MICA ERR"))throw boardError(reply);
+        if(accept(reply))return reply;
+      }
+      const {value,done}=await Promise.race([dev.reader.read(),expires]);
+      if(done)throw Error("S’ha tancat el port USB.");
+      dev.buffer+=dev.decoder.decode(value,{stream:true});
+      if(dev.buffer.length>8192)throw Error("Resposta inesperada del port USB.");
+    }
+  }finally{clearTimeout(timer)}
+}
+const exact=(d,q,a)=>serialCommand(d,q,line=>line===a);
+async function boardStatus(dev,verify=true){
+  const status=await serialCommand(dev,"mica status",s=>/^MICA \S+ (ready|recovery) clock=/.test(s));
+  const [,version,mode,...rest]=status.split(" ");
+  const info=Object.fromEntries(rest.map(x=>x.split("=")));
+  if(version!==$("build").textContent||mode!=="ready"||+info.flash!==33554432||!(+info.ram>=0x780000&&+info.ram<=8388608))
+    throw Error("La placa o la versió no coincideixen. Instal·la el firmware d’aquest paquet.");
+  if(info.lock!=="0"||!["0","1"].includes(info.radio))throw boardError("MICA ERR locked");
+  if(info.ota!=="0"||info.rec!=="1")throw boardError("MICA ERR busy");
+  if(info.nvs!=="1")throw Error("La memòria de configuració de la placa té una incidència.");
+  if(verify){
+    const reply=await serialCommand(dev,"mica image",s=>/^MICA IMAGE [0-9a-f]{64}$/.test(s),12000);
+    if(!BOARD_HASH||reply!=="MICA IMAGE "+BOARD_HASH)
+      throw Error("L’empremta del firmware no coincideix amb aquest paquet. No s’hi ha enviat cap clau.");
+    await exact(dev,"mica w","MICA WEB 1");
+  }
+  return info;
+}
+function usbStudio(dev){
+  const service={
+    async send(bytes){
+      if(dev.stop)throw cancelled();
+      const lines=[];
+      for(let i=0;i<bytes.length;i+=36){
+        const part=bytes.subarray(i,i+36);
+        lines.push("mica w"+(i/36)+(i+part.length===bytes.length?"=":"+")+base64(part));
+      }
+      await exact(dev,lines.join("\n"),"MICA WEB OK");
+    },
+    async read(){
+      if(dev.stop)throw cancelled();
+      const line=await serialCommand(dev,"mica w?",s=>s.startsWith("MICA WEB @")||s==="MICA WEB -");
+      return line==="MICA WEB -"?[]:[line.substring(9)];
+    },
+    approval(){show("progress",false)},wait:48
+  };
+  return studioClient(service,(msg,bad,value)=>{
+    feedback("usbReport",msg,bad);show("progress",value!=null);if(value!=null)$("progress").value=value;
+  });
+}
+async function physical(dev){
+  const status=dev.ble?await readDeviceInfo(dev):await boardStatus(dev);
+  const catalog=await dev.client.request("?");
+  if(!catalog.ready||catalog.demo)throw Error("El taller de la placa no està disponible.");
+  if(catalog.damage)throw Error("Hi ha contingut malmès a la placa. Revisa’l al Taller abans de continuar.");
+  const home=catalog.items.some(x=>x.id==="casa")?await dev.client.request("D"):null;
+  return {status,catalog,home};
+}
+function transferPlan(dev,board){
+  const {status,catalog,home}=board,p=dev.profile;
+  const summary=["Sincronitza l’hora del Mac."],jobs=[],skipped=[];
+  const radio=p.wifi||status.wifi==="1";
+  if(!radio&&(p.link||p.home))throw Error("La placa necessita una xarxa Wi-Fi per a Casa o per al pont. Tria-la abans d’enviar.");
+  if(p.settings)summary.push("Aplica els ajustos de "+p.settings.name+" amb l’alarma "+(p.settings.daily?"activada.":"desactivada."));
+  if(p.wifi)summary.push("Desa la xarxa "+p.wifi.ssid+(p.wifi.password?" amb la contrasenya.":" sense contrasenya."));
+  if(p.link)summary.push("Vincula el pont "+p.link.host+":"+p.link.port+".");
+  let free=catalog.free,slots=8-catalog.items.length;
+  const add=(op,title,bytes,expected)=>{
+    if(bytes&&free<bytes.length+4120)throw Error("Falta espai per a "+title+". No s’ha esborrat res.");
+    if(bytes)free-=bytes.length+24;
+    summary.push(title);jobs.push({op,bytes,expected});
+  };
+  if(p.wifi&&home&&!home.tls&&!p.home)
+    summary.push("Casa utilitza HTTP. Si canvies de xarxa, torna a configurar-la perquè quedi vinculada al nou Wi-Fi.");
+  for(const entry of p.apps){
+    const found=catalog.items.find(x=>x.id===entry.id);
+    if(found&&found.revision>=entry.revision){
+      if(found.revision===entry.revision&&found.crc!==entry.crc)throw Error("Hi ha una altra edició de "+entry.title+" amb la mateixa versió. Revisa-la al Taller.");
+      skipped.push(entry.title);continue;
+    }
+    if(!found&&--slots<0)throw Error("No hi caben totes les apps. Selecciona’n menys o fes lloc al Taller.");
+    add("A",(found?"Actualitza ":"Instal·la ")+entry.title+" · v"+entry.revision+".",entry.bytes,entry);
+  }
+  if(p.home){
+    const want=parseHouse(p.home);
+    if(matchesHome(home,want)&&want.tls)skipped.push("Configuració de Casa");
+    else add("H","Desa Casa · "+want.url+" · "+want.tiles.length+" entitats i testimoni"+(want.tls?".":". El trànsit HTTP serà sense xifrar."),p.home,want);
+  }
+  if(p.pet){
+    const pet=mpxInfo(p.pet);
+    if(catalog.custom?.crc===crc(p.pet)&&catalog.custom.size===p.pet.length)skipped.push(pet.name);
+    else add("P","Adopta "+pet.name+(catalog.custom?" en lloc de "+catalog.custom.title:"")+".",p.pet,pet);
+  }
+  if(p.mask!=null&&p.mask!==catalog.mask)add("M","Aplica el menú de les apps del sistema.",null,p.mask);
+  if(skipped.length)summary.push("Ja a la placa, es conserven · "+skipped.join(", ")+".");
+  const adopts=jobs.some(j=>j.op==="P");
+  const extra=dev.ble?(+(!!(p.wifi||p.link||p.settings&&!adopts))+(!!(adopts&&p.settings))):0;
+  const approvals=jobs.filter(j=>j.op!=="M").length+extra;
+  summary.push(approvals?"Confirmacions a l’esfera del rellotge · "+approvals+".":"No hi ha cap canvi pendent de confirmació.");
+  return {jobs,summary,identity:JSON.stringify([status.slot,status.wifi,status.ai,catalog.mask,catalog.items,catalog.custom,home,summary])};
+}
+function stageTransfer(dev){
+  const list=node("ul","");
+  for(const line of dev.plan.summary)list.append(node("li",line));
+  $("review").replaceChildren(node("b","Waveshare 1.75C · Imatge verificada"),node("p","SHA-256 · "+BOARD_HASH.slice(0,16)+"…","mono"),list);
+  show("review",true);show("transfer",true);$("transfer").disabled=false;
+  $("transfer").scrollIntoView({block:"nearest"});
+}
+async function configureBoard(dev,settings){
+  if(dev.stop)throw cancelled();
+  if(dev.ble){
+    if(Object.keys(settings).length){
+      const bytes=enc.encode(JSON.stringify(settings));
+      try{
+        if(bytes.length>4096)throw Error("Els ajustos superen la capacitat del rellotge.");
+        await dev.client.request("B","",bytes);
+      }finally{bytes.fill(0)}
+    }
+    await sendClock(dev);
+    return;
+  }
+  const encoded=base64(enc.encode(JSON.stringify({...settings,utc:Math.floor(Date.now()/1000)})));
+  if(encoded.length>5464)throw Error("Els ajustos superen la capacitat del rellotge.");
+  await exact(dev,"mica begin","MICA READY");
+  for(let i=0;i<encoded.length;i+=48){
+    if(dev.stop)throw cancelled();
+    const part=encoded.slice(i,i+48);
+    await exact(dev,"mica +"+part,"MICA CHUNK "+(i+part.length));
+  }
+  if(dev.stop)throw cancelled();
+  await exact(dev,"mica end","MICA SAVED");
+}
+async function applyBoard(dev){
+  const checked=transferPlan(dev,await physical(dev));
+  if(checked.identity!==dev.plan.identity)throw Error("La placa ha canviat des de la revisió. Revisa-la de nou.");
+  const p=dev.profile,initial={...p.wifi};
+  if(p.link){
+    const link=await api("/link",{},{generation:p.link.generation});
+    if(link.host!==p.link.host||link.port!==p.link.port||!link.token||!link.ca)
+      throw Error("El pont ha canviat. Torna a revisar la placa.");
+    initial.bridge=link;
+  }
+  const adopts=checked.jobs.some(j=>j.op==="P");
+  if(!adopts&&p.settings)Object.assign(initial,p.settings);
+  feedback(dev.ble?"bleReport":"usbReport","Enviant l’hora i els ajustos seleccionats…");
+  await configureBoard(dev,initial);dev.completed.push("hora i ajustos inicials");
+  for(const job of checked.jobs){
+    if(dev.stop)throw cancelled();
+    const {op,bytes,expected}=job;
+    await dev.client.request(op,op==="M"?hex(expected,3):"",bytes);
+    if(op==="H"){
+      if(!matchesHome(await dev.client.request("D"),expected))throw Error("Casa no coincideix amb el perfil.");
+      dev.completed.push("Casa");continue;
+    }
+    const now=await dev.client.request("?");
+    if(op==="M"&&now.mask!==expected || op==="P"&&(now.custom?.crc!==crc(bytes)||now.custom.size!==bytes.length) ||
+       op==="A"&&!now.items.some(x=>x.id===expected.id&&x.revision===expected.revision&&x.crc===expected.crc))
+      throw Error("La lectura posterior no coincideix amb el canvi.");
+    dev.completed.push(op==="M"?"menú":op==="P"?expected.name:expected.title);
+  }
+  // Adoption sets face, style and name. The selected appearance takes priority.
+  if(adopts&&p.settings){await configureBoard(dev,p.settings);dev.completed.push("aparença")}
+  const final=await physical(dev);
+  if(dev.ble&&p.settings)await verifyAppearance(dev,p.settings);
+  if(final.status.clock!=="1"||(p.wifi&&final.status.wifi!=="1")||(p.link&&final.status.ai!=="1")||
+     (p.home&&!matchesHome(final.home,parseHouse(p.home)))||
+     transferPlan(dev,final).jobs.some(job=>job.op!=="H"))
+    throw Error("No s’ha pogut verificar l’estat final. Torna a revisar la placa.");
+}
+async function closeUSB(){
+  const dev=usb;if(!dev||dev.closed)return;
+  dev.closed=true;clearTimeout(dev.expires);dev.client?.cancel();
+  if(dev.writer&&dev.abortable&&dev.stop){
+    try{await Promise.race([dev.writer.write(enc.encode("mica w!\n")),delay(350)])}catch{}
+  }
+  try{await dev.reader?.cancel()}catch{}
+  try{dev.reader?.releaseLock()}catch{}
+  try{dev.writer?.releaseLock()}catch{}
+  try{await dev.port?.close()}catch{}
+  dev.profile.home?.fill(0);dev.profile=null;
+  usb=null;$("selections").disabled=$("inspect").disabled=false;
+  show("progress",false);show("review",false);show("cancelUSB",false);show("transfer",false);show("inspect",true);
+  $("cancelUSB").textContent="Desconnecta";$("review").replaceChildren();
+  micUI();
+}
+function transferFailure(dev,e){
+  const message=e.name==="NotFoundError"?"No s’ha triat cap placa.":e.name==="AbortError"?"Enviament aturat.":
+    e.name==="NetworkError"?"No es pot obrir el port. Tanca l’instal·lador i comprova el cable.":e.message;
+  feedback("usbReport",message+(dev.completed.length?" Canvis confirmats · "+dev.completed.join(", ")+". Revisa la placa abans de continuar.":""),true);
+}
+async function inspect(){
+  if(radio)throw Error("Desconnecta primer el rellotge a Bluetooth.");
+  safeToReplace();
+  if(!BOARD_HASH||!navigator.serial)throw Error("Obre la versió completa a Chrome o Edge.");
+  requireApplied();
+  const dev=usb={profile:freezeProfile(),decoder:new TextDecoder(),buffer:"",completed:[],working:true};
+  micUI();$("selections").disabled=true;
+  feedback("usbReport","Selecciona la placa amb micaOS en marxa.");
+  try{
+    dev.port=await navigator.serial.requestPort({filters:usbFilters});
+    await dev.port.open({baudRate:115200,bufferSize:16384});
+    await dev.port.setSignals({dataTerminalReady:true,requestToSend:false});
+    dev.reader=dev.port.readable.getReader();dev.writer=dev.port.writable.getWriter();
+    dev.client=usbStudio(dev);
+    await delay(260);feedback("usbReport","Verificant micaOS i les apps de la placa…");
+    const board=await physical(dev);
+    dev.abortable=true;dev.plan=transferPlan(dev,board);
+    dev.working=false;show("inspect",false);show("cancelUSB",true);feedback("usbReport","Revisa els canvis. Encara no s’ha escrit cap dada.");
+    stageTransfer(dev);
+    dev.expires=setTimeout(()=>{
+      if(usb===dev&&!dev.working){closeUSB();feedback("usbReport","La revisió ha caducat. Torna a connectar la placa.")}
+    },120000);
+  }catch(e){transferFailure(dev,e);await closeUSB()}
+}
+function setupTransfer(){
+  operation("inspect","usbReport",inspect);
+  $("transfer").onclick=async()=>{
+    const dev=usb;
+    if(!dev?.plan||dev.working)return;
+    clearTimeout(dev.expires);dev.working=true;
+    $("transfer").disabled=true;$("cancelUSB").textContent="Atura l’enviament";
+    feedback("usbReport","Comprovant que la placa coincideix amb la revisió…");
+    try{
+      await applyBoard(dev);
+      feedback("usbReport","Configuració rebuda. S’han verificat la imatge, l’estat del rellotge i els canvis del Taller. Comprova les connexions a l’esfera.");
+    }catch(e){transferFailure(dev,e)}
+    finally{await closeUSB()}
+  };
+  $("cancelUSB").onclick=()=>{
+    if(!usb)return;
+    usb.stop=true;usb.client?.cancel();
+    if(!usb.working){closeUSB();feedback("usbReport","Placa desconnectada sense canvis.")}
+  };
+}

@@ -17,7 +17,18 @@ def check(folder, expected=None):
     key,files=verify(folder,expected)
     wanted={"Comenca-aqui.html","Installa-micaOS.html","Prova-micaOS.html",
             "Pont/Inicia-el-pont.command","Pont/mica-whisper","Pocket/Mica-Pocket-macOS.zip"}
+    wanted.update({"Obre-Mica-Web.command","Obre-Mica-Web.cmd","docs/mica-web.html",
+                   "Pont/Mica-Web.html","Pont/web_app.py","Pont/web_home.py","Mica Web.app/Contents/MacOS/MicaWeb"})
     wanted.update({"docs/taller.html","docs/casa.html","docs/previews/camera-demo.png","mascotes/receptes.json","mascotes/Xispa.micapet","mascotes/Troc.micapet","mascotes/Nuc.micapet"})
+    client=folder/"Mica Web.app"/"Contents"
+    wanted.update({"docs/previews/mica-web.png","docs/previews/mica-bluetooth.png",
+                   "Mica Web.app/Contents/Info.plist","Mica Web.app/Contents/Resources/AppIcon.icns",
+                   "Mica Web.app/Contents/Resources/Installa-micaOS.html",
+                   "Mica Web.app/Contents/Resources/Installer-THIRD-PARTY.txt"})
+    for name in ("Mica-Pont-arm64","mica-unpack","mica-apple","mica-whisper"):
+        wanted.add("Mica Web.app/Contents/Helpers/"+name)
+        assert (client/"Helpers"/name).read_bytes()==(folder/"Pont"/name).read_bytes()
+    assert (client/"Resources/Installa-micaOS.html").read_bytes()==(folder/"Installa-micaOS.html").read_bytes()
     assert wanted<=files
     names={"aigua","punts","daus","respira","compta","llengua","repartim","series","casa"}
     assert {f for f in files if f.startswith("apps/")}=={"apps/"+name+".micaapp" for name in names}

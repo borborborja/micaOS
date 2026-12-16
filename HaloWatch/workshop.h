@@ -85,11 +85,11 @@ static bool review() {
     halo_damage_all();
   }
   using Studio::Kind;
-  const bool config=offer.kind==Kind::Home;
+  const bool config=offer.kind==Kind::Home,profile=offer.kind==Kind::Profile;
   const bool home=!strcmp(offer.id,Mini::homeId);
   const bool remove=offer.kind==Kind::Remove || offer.kind==Kind::Restore;
   const bool pet=offer.kind==Kind::Adopt || offer.kind==Kind::Restore;
-  const char *verb=config ? tr({"Save","Guardar","Desa","Salva"}) :
+  const char *verb=(config || profile) ? tr({"Save","Guardar","Desa","Salva"}) :
       offer.kind==Kind::Adopt ? tr({"Adopt","Adoptar","Adopta","Adotta"}) :
       offer.kind==Kind::Upgrade ? tr({"Update","Actualizar","Actualitza","Aggiorna"}) :
       offer.kind==Kind::Restore ? tr({"Restore","Restaurar","Restaura","Ripristina"}) :
@@ -109,7 +109,21 @@ static bool review() {
   const uint32_t color=(remove || (config && !offer.tls))?0xFFABA0:Mica::accents[offer.color];
   const uint32_t remaining=45000u-min(45000u,unsigned(millis()-offer.stamp));
   l.arc(CX,CX,226,5,0,HALO_PI*2.f*(remaining/45000.f),color,.84f);
-  if(config) {
+  if(profile) {
+    char code[32],server[32];
+    snprintf(code,sizeof(code),"%08lx",(unsigned long)offer.crc);
+    l.label(t20,"Mica Web · Bluetooth",CX,53,color,1,285);
+    const bool wifi=offer.parts&Studio::Network,ai=offer.parts&Studio::Assistant;
+    const auto *prefs=tr({"Settings and alarm","Ajustes y alarma","Ajustos i alarma","Impostazioni e sveglia"});
+    l.label(t24,offer.parts&Studio::Preferences?prefs:tr({"Connection","Conexión","Connexió","Connessione"}),CX,110,TEXT,1,350);
+    l.label(t24,wifi&&ai?"Wi-Fi + IA":wifi?"Wi-Fi":ai?"IA":"micaOS",CX,153,color,1,354);
+    if(ai){
+      snprintf(server,sizeof(server),"%.15s:%u",offer.host,unsigned(offer.port));
+      l.label(t20,server,CX,192,TEXT,1,366);
+    }
+    l.label(t20,tr({"Check code","Revisa el código","Revisa el codi","Verifica il codice"}),CX,226,DIM,1,320);
+    l.label(t24,code,CX,266,TEXT,1.2f,305);
+  } else if(config) {
     char heading[68],details[86],confirm[26];
     snprintf(heading,sizeof(heading),"Casa · %s · %u",offer.tls?"HTTPS":"HTTP",unsigned(offer.port));
     l.label(t20,heading,CX,49,color,1,248);

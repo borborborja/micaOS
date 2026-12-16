@@ -7,11 +7,13 @@ umask 077
 lab="$PWD/build/ha-lab"
 mkdir -p "$lab/home" "$lab/cache"
 export HOME="$lab/home" UV_CACHE_DIR="$lab/cache" UV_PYTHON_INSTALL_DIR="$lab/pythons"
-if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--qemu" ) ]]; then
-  echo "Usage: tools/check_home.sh [--qemu]" >&2
-  exit 2
-fi
-if [[ $# -eq 1 && ! -f build/qemu/test-firmware/HaloWatch.ino.bin ]]; then
+for arg in "$@"; do
+  if [[ "$arg" != "--qemu" && "$arg" != "--web" ]]; then
+    echo "Usage: tools/check_home.sh [--qemu] [--web]" >&2
+    exit 2
+  fi
+done
+if [[ " $* " == *" --qemu "* && ! -f build/qemu/test-firmware/HaloWatch.ino.bin ]]; then
   echo "Build the emulated board first with tools/check_qemu.sh" >&2
   exit 2
 fi

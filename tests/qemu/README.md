@@ -27,6 +27,14 @@ Les proves fan servir imatges temporals de 32 MiB i QMP. No obren el port USB. L
 
 La prova del panell introdueix els vuit fitxers MICA1 i les dues exportacions reals de Pocket en una zona reservada de la imatge de prova. El client intern envia les dades per HTTP. Es comproven el canvi de menú, una actualització d’app, els comptadors, la substitució de mascota, la recuperació després del tall i l’espai alliberat en retirar els paquets. Les línies `MICA WEB` mostren la mida dels continguts i les mostres de flaix i RAM de l’ESP32 emulat.
 
+## Traspàs de Mica Web
+
+Després de `tools/check_qemu.sh`, genera `build/Mica-Web.html` amb `tools/simulator.sh` i executa `build/openclaw-tests/bin/python tests/qemu/browser_usb.py`. Per provar Web Bluetooth afegeix `--bluetooth`. [Entorn i dependències de Mica Web](../../docs/desenvolupament.md).
+
+El navegador es connecta al servidor local amb un perfil temporal. El transport sèrie de prova lliura les ordres a la consola del convidat per la UART1. El Bluetooth utilitza el selector, els serveis i les escriptures GATT emulats de Chrome. El banc de proves injecta les notificacions rebudes al navegador i representa l’estat de seguretat de l’enllaç a la placa. La imatge de laboratori confirma automàticament els diàlegs de prova i el client de prova compara l’empremta d’aquesta imatge. L’instal·lador i el firmware de distribució exclouen aquests mecanismes.
+
+Es comproven la revisió prèvia, els permisos, la transferència i un altre inici de l’ESP amb la mateixa flaix. La prova no mesura la ràdio, el cable, l’aparellament de macOS ni els gestos d’una persona davant la placa.
+
 ## Prova opcional amb Home Assistant
 
 Amb `uv`, FFmpeg i la biblioteca compartida `libturbojpeg` instal·lats, executa les ordres següents des de l’arrel del repositori. A macOS la biblioteca forma part de `jpeg-turbo`. Utilitza una versió de la biblioteca compatible amb PyTurboJPEG 1.8.3.

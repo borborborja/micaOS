@@ -138,7 +138,35 @@ async def native_turns(directory,options,client,binary):
         await asyncio.gather(server,return_exceptions=True)
 
 
-async def run(root,clients=(),binary=None):
+async def browser_turns(cli,url,token):
+    """Test the actual browser and launcher against this isolated Gateway only."""
+    script=Path(__file__).resolve().parents[1]/"installer/fixtures/voice.mjs"
+    compiler=await asyncio.create_subprocess_exec("c++","-std=c++17","-Wall","-Wextra","-Werror","-O2",
+        "-Itests/ble","-Itests/host","-IHaloWatch/src","tests/ble/watch_peer.cpp","HaloWatch/src/studio.cpp",
+        "-lz","-o","build/web-voice-peer")
+    assert await compiler.wait()==0
+    data=dict(url=url,token=token,port=free_port())
+    count=len(turns)
+    job=await asyncio.create_subprocess_exec("node",str(script),stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.PIPE)
+    try:
+        job.stdin.write(json.dumps(data).encode()+b"\n")
+        while line:=await asyncio.wait_for(job.stdout.readline(),90):
+            if line.strip()==b"PAIR-LAB":
+                assert url.startswith("ws://127.0.0.1:")
+                approval=await cli("devices","approve","--latest","--url",url)
+                await approval.communicate()
+                assert not approval.returncode,"Lab pairing failed"
+                job.stdin.write(b"ok\n")
+            else:print(line.decode(errors="replace").strip(),flush=True)
+        assert not await job.wait(),"The browser did not complete the OpenClaw checks."
+        assert len(turns)-count==4 and all(any(chunk) for chunk in turns[count:])
+    finally:
+        if job.returncode is None:
+            job.terminate()
+            await job.wait()
+
+
+async def run(root,clients=(),binary=None,web=False):
     root=root.resolve()
     port=free_port()
     watch_port=free_port()
@@ -269,6 +297,7 @@ async def run(root,clients=(),binary=None):
                 assert (await post("realtime",key,question,tag))[0]==401
                 assert len(turns)==5
                 print("Pocket · PTT relay, provider voice, text-only frames, revocation and no duplicates OK")
+                if web:await browser_turns(cli,opts.gateway_url,token)
                 if clients:
                     server.cancel()
                     await asyncio.gather(server,return_exceptions=True)
@@ -293,5 +322,6 @@ if __name__=="__main__":
     args=argparse.ArgumentParser(description=__doc__)
     args.add_argument("--native",action="append",default=[],choices=["apple","android-ble"])
     args.add_argument("--binary",type=Path)
+    args.add_argument("--web",action="store_true",help="exercise Mica Web with Chromium and a fake microphone")
     opt=args.parse_args()
-    with tempfile.TemporaryDirectory(prefix="mica-lab-") as folder:asyncio.run(run(Path(folder),opt.native,opt.binary))
+    with tempfile.TemporaryDirectory(prefix="mica-lab-") as folder:asyncio.run(run(Path(folder),opt.native,opt.binary,opt.web))

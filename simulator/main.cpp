@@ -33,6 +33,9 @@ uint32_t recordings_levels(){
 unsigned recordings_count(){return Demo::n;}
 VoiceClip recordings_clip(unsigned index){return index<Demo::n?Demo::library[index]:VoiceClip{};}
 bool recordings_start(uint8_t kind){
+#ifdef MICA_WEB
+  return false; // Browser permissions are scoped to a single assistant turn.
+#endif
   if (recstate!=RecordingState::Idle || Demo::n==12) return false;
   recstate=RecordingState::Recording;
   Demo::markerCount=recordPosition=0;
@@ -78,7 +81,11 @@ void allowNotes(bool on){sample.access=on;}
 void refreshWeather(){}
 void eraseBonds(){enable(false);}
 void talk(bool down){
-  if (sample.mode!=Connected) return;
+#ifdef MICA_WEB
+  if (sample.mode!=Connected && !WatchClaw::active())return;
+#else
+  if (sample.mode!=Connected)return;
+#endif
   if (down) {
     Mica::answer.clear();
     sample.listeningAt=millis();sample.status[0]=0;
@@ -97,10 +104,12 @@ void cancel(){
   sample.listeningAt=sample.level=0;
   sample.streaming=sample.speaking=sample.answering=false;sample.status[0]=0;Demo::speechStart=0;
 }
+#ifndef MICA_WEB
 static const char *script(bool reply) {
   return reply ? tr({"Good morning! It’s 12 degrees.","¡Buenos días! Hace 12 grados.","Bon dia! Som a 12 graus.","Buongiorno! Ci sono 12 gradi."}) :
     tr({"What’s the weather?","¿Qué tiempo hace?","Quin temps fa?","Che tempo fa?"});
 }
+#endif
 void poll(){
   static bool resumeMobile=false;
   if(Mica::wifiPending && Mica::radio==Mica::Radio::Phone) {
@@ -110,6 +119,20 @@ void poll(){
   if(resumeMobile && !Mica::wifiPending && !WatchClaw::active() && Mica::radio==Mica::Radio::Off) {
     resumeMobile=false;enable(true);
   }
+#ifdef MICA_WEB
+  if(WatchClaw::active()) {
+    // The browser always requires a user gesture and a bounded microphone turn.
+    ptMode=true;
+    auto &s=WatchClaw::sample;
+    if(s.push!=bool(sample.listeningAt))talk(s.push);
+    s.assistant=sample.speaking;
+    s.state=sample.speaking?WatchClaw::Speaking:sample.answering?WatchClaw::Thinking:WatchClaw::Listening;
+    s.level=sample.level;
+    strlcpy(s.excerpt,sample.status,sizeof(s.excerpt));
+  }
+  if(sample.streaming && (!assistantShown || dp_locked || ringing || pw_mode!=PW_ACTIVE ||
+      (sample.mode!=Connected && !WatchClaw::active())))cancel();
+#else
   if (Demo::offer && assistantShown && !ringing && !dp_locked) {
     Demo::offer=false;
     const auto text=tr({"Water the plants","Regar las plantas","Regar les plantes","Annaffiare le piante"});
@@ -144,6 +167,7 @@ void poll(){
     sample.streaming=sample.answering=false;
     Demo::speechStart=0;
   }
+#endif
 }
 }
 
@@ -151,6 +175,10 @@ void poll(){
 
 API(init) void init(uint32_t epoch,int camera) {
   hostTime=epoch;
+#ifdef MICA_WEB
+  // The new web profile starts with the original, unconfigured Casa app.
+  if(camera)Studio::Files::put(0,reinterpret_cast<const uint8_t *>(Mini::homeManifest),Mini::homeBytes);
+#else
   if(camera) {
     // Preconfigure just this disposable #camera instance. Reopening the
     // regular simulator still starts with an empty app catalogue.
@@ -159,11 +187,17 @@ API(init) void init(uint32_t epoch,int camera) {
       "eyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890\n";
     Studio::Files::put(0,reinterpret_cast<const uint8_t *>(sample),sizeof(sample)-1);
   }
+#endif
   setup();
-  Demo::library[0]={1,24000*68,epoch-3600,2};
   Phone::enable(true);
+#ifdef MICA_WEB
+  Demo::n=0;
+  watch_set_language(WatchLanguage::Catalan);
+#else
+  Demo::library[0]={1,24000*68,epoch-3600,2};
   Demo::diary[0]={"Estudi de so","Girona",epoch+2760};
   Demo::diary[0].ends=epoch+4560;Demo::events=1;
+#endif
   for(int i=0;i<8;i++){hostms+=17;hf_finger_t=halo_us();update(.017f);}
   pw_active_us=esp_timer_get_time();
 }
@@ -218,6 +252,7 @@ API(action) void action(int page) {
   if(dp_locked && Mica::Screen::gate.enabled())return;
   pw_active_us=esp_timer_get_time();
   if(pw_mode!=PW_ACTIVE)pw_wake(HALO_WAKE_TIMER);
+  #ifndef MICA_WEB
   if(page==31){++mockMotion;return;}
   if(page==32 && !webShown){
     Phone::enable(true);
@@ -225,16 +260,20 @@ API(action) void action(int page) {
     Mica::alert.serial=++Demo::alertSerial;
     return;
   }
+  #endif
   if(page==33){pw_cmd_sleep=true;return;}
   if(page==34){commands["swipe"]("left");return;}
   if(page==35){commands["swipe"]("right");return;}
   if(page==36){commands["swipe"]("up edge");return;}
   if(page==37){halo_nav_back();return;}
+  #ifndef MICA_WEB
   if(page==38){hostTime+=60-hostTime%60;fc_check=true;return;}
   if(page==39){Phone::enable(Phone::sample.mode!=Phone::Connected);claw_stop();return;}
   if(page==40){hostTime=0;halo_nav_to_face(true);return;}
+  #endif
   Demo::nextPage=-1;
   Demo::offer=false;
+  #ifndef MICA_WEB
   if(dp_locked)dp_lock_set(false);
   if(page==42){
     if(webShown||recstate!=RecordingState::Idle||ringing)return;
@@ -253,6 +292,9 @@ API(action) void action(int page) {
     if(!assistantShown)shortcut(ENTRY_OPENCLAW);
     return;
   }
+  #else
+  if(dp_locked)return;
+  #endif
   if(page==20 || page==21){
     shortcutTarget=-1;
     halo_nav_to_face(page==20);
@@ -273,6 +315,7 @@ static void updateTime(uint32_t dt){
     recordPosition+=dt*24;
     if(recstate==RecordingState::Playing && recordPosition>=recordings_clip(rec_selected).frames) recordings_stop();
   }
+  #ifndef MICA_WEB
   if (WatchClaw::active()){
     auto &s=WatchClaw::sample;
     const auto offset=(millis()-s.started)%8200;
@@ -285,6 +328,7 @@ static void updateTime(uint32_t dt){
     s.level=s.muted ? 0 : unsigned(2600+2250*sinf(millis()*.021f));
     strlcpy(s.excerpt,s.muted?"":Phone::script(s.assistant),sizeof(s.excerpt));
   }
+  #endif
   Phone::poll();
 }
 static void step(unsigned dt){
@@ -332,3 +376,6 @@ API(state) uint32_t state() {
     ((uint32_t(answerView.page())&3u)<<27)|(Mica::approval.view().token?1u<<29:0)|
     (ringing.load()?1u<<30:0)|(Mica::reminders.next()>=0?1u<<31:0);
 }
+#ifdef MICA_WEB
+#include "web.h"
+#endif

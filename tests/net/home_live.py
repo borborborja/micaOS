@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise Casa against a fresh loopback-only Home Assistant Core, never a user's account."""
 import asyncio
+import json
 from contextlib import asynccontextmanager
 from datetime import timedelta
 import os
@@ -240,10 +241,41 @@ async def xtensa(directory, hass, port, cabinet):
     print(f"ESP32-S3 QEMU ↔ Home Assistant {version} · real TLS, readbacks, access limits and cleanup OK")
 
 
+async def browser(directory,hass,port,cabinet):
+    """Use a throwaway principal delivered over stdin, never in argv or a web URL."""
+    grant,token=await issue(hass,const.GROUP_ID_USER)
+    changes=[]
+    def record(event):
+        if event.data.get("entity_id")==ENTITY:changes.append(event.data["new_state"].state)
+    listen=hass.bus.async_listen("state_changed",record)
+    for name in cabinet.items:
+        hass.states.async_set(name,"idle",{"friendly_name":name.split(".")[1].title(),"access_token":"private-attribute"})
+    before={id:(camera.queries,camera.streams) for id,camera in cabinet.items.items()}
+    try:
+        job=await asyncio.create_subprocess_exec("node",str(ROOT/"installer/fixtures/home.mjs"),cwd=ROOT,
+            stdin=asyncio.subprocess.PIPE)
+        data=dict(url=f"https://127.0.0.1:{port}",token=token,cert=(directory/"ca.pem").read_text())
+        await asyncio.wait_for(job.communicate(json.dumps(data).encode()),130)
+        assert not job.returncode,"The browser did not complete the Home Assistant checks."
+        assert changes==["on","off"],changes
+        assert cabinet.items["camera.entrada"].streams>before["camera.entrada"][1]
+        assert cabinet.items["camera.foto"].queries>before["camera.foto"][0]
+        unused=cabinet.items["camera.inactiva"]
+        assert (unused.queries,unused.streams)==before["camera.inactiva"]
+        print("Mica Web · Chromium, Home Assistant TLS, exact control, MJPEG and JPEG fallback OK")
+    finally:
+        listen()
+        hass.auth.async_remove_refresh_token(grant)
+        if "job" in locals() and job.returncode is None:
+            job.terminate()
+            await job.wait()
+
+
 async def main():
     import argparse
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--qemu",action="store_true",help="exercise the ESP32-S3 build over the loopback tunnel")
+    parser.add_argument("--web",action="store_true",help="exercise the browser against the loopback Home Assistant instance")
     args=parser.parse_args()
     if not __debug__:
         raise SystemExit("Run without -O so assertions are enabled")
@@ -252,8 +284,12 @@ async def main():
         path=Path(work)
         async with laboratory(path) as (hass,port,cabinet):
             await verify(path,hass,port)
+            # The board checks exact totals including the initial direct probe.
+            # The browser compares deltas, so it can also run after the board.
             if args.qemu:
                 await xtensa(path,hass,port,cabinet)
+            if args.web:
+                await browser(path,hass,port,cabinet)
 
 
 if __name__=="__main__":

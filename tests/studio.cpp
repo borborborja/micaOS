@@ -5,6 +5,7 @@
 #include "device.h"
 #include "recordings.h"
 #include "studio.h"
+#include "studio_usb.h"
 
 namespace Mica {
 std::atomic<bool> locked,closing,otaPending;
@@ -146,8 +147,80 @@ static void home() {
   assert(Fixture::bytes()==initial);
   std::cout<<"Casa origin binding, private IP, credential reuse, widget persistence and atomic uninstall OK\n";
 }
+static void webTransfer() {
+  using Usb::Result;
+  linkType=Link::Usb;Usb::Packet packet;
+  const auto app=readApp("aigua");
+  auto feed=[&](const string &frame) {
+    for(unsigned i=0;i<frame.size();i+=36) {
+      auto length=std::min<unsigned>(36,frame.size()-i);
+      bool last=i+length==frame.size();
+      auto r=packet.append(i/36,last,(const uint8_t *)frame.data()+i,length);
+      assert(r==(last?Result::Received:Result::More));
+    }
+    for(auto byte:packet.bytes)assert(!byte);
+  };
+  auto *data=(const uint8_t *)app.data();
+  assert(packet.append(0,false,data,36)==Result::More);
+  assert(packet.append(2,true,data,11)==Result::Invalid);
+  assert(packet.append(0,false,data,36)==Result::More);hostms+=2501;
+  assert(packet.append(1,true,data,11)==Result::Invalid);
+  assert(packet.append(0,false,data,36)==Result::More);packet.expire(true);
+  assert(!packet.index && !packet.used);
+  for(unsigned i=0;i<4;i++)assert(packet.append(i,false,data,36)==Result::More);
+  assert(packet.append(4,true,data,29)==Result::Invalid);
+  Mica::locked=true;assert(packet.append(0,true,(const uint8_t *)"@?deadbeef",10)==Result::Invalid);
+  Mica::locked=false;
+  feed(announce(app));assert(!input(Link::Panel,"@:deadbeef0000X",15));
+  for(unsigned i=0;i<app.size();i+=chunkSize)feed("@:deadbeef"+hex(i,4)+app.substr(i,chunkSize));
+  feed("@=deadbeef");poll();char row[replySize];
+  assert(!response(Link::Phone,row));approve();
+  feed("@?deadbeef");assert(next().find("H|")==0 && next().find("A|0|aigua|")==0 && next()=="=");
+  feed(drop(0,all().apps[0].crc));approve();
+  assert(!all().apps[0].bytes);
+  linkType=Link::Phone;
+  std::cout<<"Mica Web USB blocks, expiry, ownership, approval and inventory OK\n";
+}
+static void webBluetooth(){
+  static int writes=0;
+  const string value="profile";
+  assert(!send("@Ideadbeef") && !send(announce(value,'B')));
+  bindProfile({
+    [](char *out,size_t size){return snprintf(out,size,"I|1|test")<int(size);},
+    [](const char *bytes,size_t n,Ticket &ticket){
+      if(string(bytes,n)!="profile")return false;
+      ticket.parts=Network|Assistant;
+      return true;
+    },
+    [](const char *bytes,size_t n){assert(string(bytes,n)=="profile");++writes;return true;}
+  });
+  for(auto channel:{Link::Demo,Link::Usb,Link::Panel}){
+    linkType=channel;
+    assert(!send("@Ideadbeef") && !send(announce(value,'B')));
+  }
+  linkType=Link::Phone;
+  assert(send("@Ideadbeef") && next()=="I|1|test" && next()=="=");
+  assert(!send(announce(string(4097,'x'),'B')));
+  Mica::locked=true;assert(!send("@Ideadbeef") && !send(announce(value,'B')));Mica::locked=false;
+  transfer(value,'B',true);assert(next()=="!crc");
+  transfer("broken",'B');assert(next()=="!format");
+  transfer(value,'B');approve("!declined",false);
+  transfer(value,'B');auto ticket=request();
+  assert(ticket.kind==Kind::Profile && ticket.parts==(Network|Assistant));
+  cancel(Link::Phone);assert(!decide(ticket.token,true) && next().empty());
+  transfer(value,'B');ticket=request();
+  hostms+=45000;assert(!decide(ticket.token,true) && next()=="!timeout");
+  transfer(value,'B');ticket=request();
+  Mica::locked=true;assert(!decide(ticket.token,true) && next().empty());Mica::locked=false;
+  transfer(value,'B');ticket=request();assert(writes==0);
+  assert(decide(ticket.token,true) && !decide(ticket.token,true));
+  assert(next()=="+" && writes==1);
+  bindProfile({});
+  std::cout<<"Mica Web Bluetooth profile channel, approval, lock, bad CRC, replay and disconnect OK\n";
+}
 int main() {
   assert(begin());poll();
+  webTransfer();webBluetooth();
   home();
   assert(checksum("123456789",9)==0xcbf43926);
   assert(all().available);

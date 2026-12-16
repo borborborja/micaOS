@@ -1,5 +1,6 @@
 #include "device.h"
 #include "text_wire.h"
+#include "studio_usb.h"
 #include "agenda_alert.h"
 #include "reminders.h"
 #include "wake.h"
@@ -174,6 +175,39 @@ bool strField(cJSON *json, const char *key, char *dest, size_t n) {
   return true;
 }
 
+Studio::Usb::Packet webPacket;
+void clearUpload() {
+  if(upload.length())Casa::wipe(&upload[0],upload.length());
+  upload.clear();
+  uploadTime=0;
+}
+static void usbStudio(const char *arg) {
+  using namespace Studio::Usb;
+  if(!strcmp(arg,"w") || !strcmp(arg,"w!")) {
+    webPacket.reset();
+    if(arg[1]=='!')Studio::cancel(Studio::Link::Usb);
+    Serial.println("MICA WEB 1");
+    return;
+  }
+  if(!strcmp(arg,"w?")) {
+    char reply[Studio::replySize]{};
+    if(Studio::response(Studio::Link::Usb,reply))Serial.printf("MICA WEB %s\n",reply);
+    else Serial.println("MICA WEB -");
+    return;
+  }
+  uint8_t part[36]{};
+  size_t decoded=0;
+  auto result=Result::Invalid;
+  if(arg[1]>='0' && arg[1]<='4' && (arg[2]=='+' || arg[2]=='=') &&
+     strlen(arg+3)<=48 && !mbedtls_base64_decode(part,sizeof(part),&decoded,
+        reinterpret_cast<const uint8_t *>(arg+3),strlen(arg+3)))
+    result=webPacket.append(unsigned(arg[1]-'0'),arg[2]=='=',part,decoded);
+  Casa::wipe(part,sizeof(part));
+  if(result==Result::More)return;
+  if(result==Result::Received)Serial.println("MICA WEB OK");
+  else {webPacket.reset();Serial.println("MICA ERR web");}
+}
+
 void usb(const char *arg) {
   if (!strcmp(arg,"status")) {
     const auto b = halo_battery();
@@ -198,9 +232,19 @@ void usb(const char *arg) {
     return;
   }
   if (locked || closing || (radio != Radio::Off && radio != Radio::Sync)) {
-    uploadTime = 0;
-    upload.clear();
+    clearUpload();webPacket.reset();Studio::cancel(Studio::Link::Usb);
     Serial.println("MICA ERR locked or busy");
+    return;
+  }
+  if (*arg=='w') {
+    if(recordings_state()!=RecordingState::Idle || otaPending || !displayOK) {
+      webPacket.reset();Studio::cancel(Studio::Link::Usb);
+      Serial.println("MICA ERR busy");return;
+    }
+    clearUpload();
+    halo_serial_binary(true);
+    usbStudio(arg);
+    halo_serial_binary(false);
     return;
   }
   if (!strcmp(arg,"image")) {
@@ -213,7 +257,7 @@ void usb(const char *arg) {
     return;
   }
   if (!strcmp(arg,"begin")) {
-    upload.clear();
+    clearUpload();webPacket.reset();
     uploadTime = millis() | 1;
     Serial.println("MICA READY");
     return;
@@ -221,8 +265,7 @@ void usb(const char *arg) {
   if (!uploadTime || due(millis(),uploadTime+30000)) return;
   if (*arg=='+') {
     if (upload.length()+strlen(arg+1)>5500 || !upload.concat(arg+1)) {
-      uploadTime = 0;
-      upload.clear();
+      clearUpload();
       Serial.println("MICA ERR length");
     } else Serial.printf("MICA CHUNK %u\n",unsigned(upload.length()));
     return;
@@ -233,7 +276,8 @@ void usb(const char *arg) {
   size_t len = 0;
   const bool ok = raw && !mbedtls_base64_decode(raw,4096,&len,(const uint8_t *)upload.c_str(),upload.length()) &&
       readConfig(reinterpret_cast<const char *>(raw),len);
-  upload.clear();
+  clearUpload();
+  if(raw)Casa::wipe(raw,4097);
   free(raw);
   Serial.println(ok ? "MICA SAVED" : "MICA ERR config");
 }
@@ -354,13 +398,80 @@ bool ensureClock(unsigned timeoutMs) {
   return validTime(time(nullptr));
 }
 
-bool readConfig(const char *body,size_t length) {
-  if (!configShape(body,length))return false;
+static cJSON *parseConfig(const char *body,size_t length) {
+  if (!configShape(body,length))return nullptr;
   const char *end=nullptr;
   auto *json=cJSON_ParseWithLengthOpts(body,length,&end,false);
   while (json && end<body+length && (*end==' ' || *end=='\t' || *end=='\n' || *end=='\r'))++end;
-  const bool ok=json && end==body+length && applyConfig(json);
-  cJSON_Delete(json);
+  if(json && (end!=body+length || !cJSON_IsObject(json))){cJSON_Delete(json);return nullptr;}
+  return json;
+}
+
+static void clearConfig(cJSON *object) {
+  for(auto *item=object?object->child:nullptr;item;item=item->next){
+    if(cJSON_IsString(item))Casa::wipe(item->valuestring,strlen(item->valuestring));
+    if(cJSON_IsObject(item))for(auto *part=item->child;part;part=part->next)
+      if(cJSON_IsString(part))Casa::wipe(part->valuestring,strlen(part->valuestring));
+  }
+  cJSON_Delete(object);
+}
+
+bool readConfig(const char *body,size_t length) {
+  auto *json=parseConfig(body,length);
+  const bool ok=json && applyConfig(json);
+  clearConfig(json);
+  return ok;
+}
+
+// Only the authenticated GATT characteristic can enter this Studio path.
+// Never return the SSID, locations, bridge keys, or Home Assistant secrets.
+static bool phoneReady() {
+  return radio==Radio::Phone && !locked && !closing && !otaPending && displayOK && !storageError;
+}
+static bool phoneStatus(char *line,size_t cap) {
+  static char digest[65]{};
+  if(!phoneReady() || (!digest[0] && !runningDigest(digest)))return false;
+  const int n=snprintf(line,cap,"I|1|%s|%d|%d|%d|%d|%s",version,network().ssid[0]!=0,
+                       WatchClaw::paired(),validTime(time(nullptr)),batteryPercent(),digest);
+  return n>0 && size_t(n)<cap;
+}
+static bool reviewPhoneProfile(const char *body,size_t length,Studio::Ticket &ticket) {
+  if(!phoneReady())return false;
+  auto *json=parseConfig(body,length);
+  if(!json)return false;
+  // Derive the consent labels from the payload, never from a client label.
+  const auto review=[&](){
+    for(auto *item=json->child;item;item=item->next){
+      const char *key=item->string;
+      if(!key || cJSON_GetObjectItemCaseSensitive(json,key)!=item)return false;
+      if(!strcmp(key,"ssid") || !strcmp(key,"password")){
+        ticket.parts|=Studio::Network;
+      }else if(!strcmp(key,"bridge")){
+        if(!cJSON_IsObject(item) || !strField(item,"host",ticket.host,sizeof(ticket.host)) ||
+           !ticket.host[0] || strspn(ticket.host,"0123456789.")!=strlen(ticket.host) || strlen(ticket.host)>15)
+          return false;
+        long port=0;
+        if(!intField(item,"port",1,65535,port) || !port)return false;
+        ticket.port=uint16_t(port);
+        ticket.parts|=Studio::Assistant;
+      }else{
+        static const char *fields[]={"name","city","lang","zone","lat","lon","weather","face",
+          "color","pixel","brightness","idle","dark","shortcut","volume","dnd","aod","speech",
+          "daily","alarm","economy"};
+        bool known=false;
+        for(auto *field:fields)if(!strcmp(field,key)){known=true;break;}
+        if(!known || !(cJSON_IsNumber(item) || cJSON_IsString(item)))return false;
+        ticket.parts|=Studio::Preferences;
+      }
+    }
+    if(ticket.parts&Studio::Network) {
+      auto *ssid=cJSON_GetObjectItemCaseSensitive(json,"ssid"),*pw=cJSON_GetObjectItemCaseSensitive(json,"password");
+      if(!cJSON_IsString(ssid) || !ssid->valuestring[0] || !cJSON_IsString(pw))return false;
+    }
+    return ticket.parts!=0;
+  };
+  const bool ok=review();
+  clearConfig(json);
   return ok;
 }
 
@@ -490,6 +601,9 @@ bool storeReminder(unsigned slot,const Reminder &item) {
   return ok;
 }
 void begin() {
+  Studio::bindProfile({phoneStatus,reviewPhoneProfile,[](const char *body,size_t length){
+    return phoneReady() && readConfig(body,length);
+  }});
   storageError = !store.begin("mica",false);
   if (store.getBytesLength("prefs")!=sizeof(prefs) || store.getBytes("prefs",&prefs,sizeof(prefs))!=sizeof(prefs)) prefs={};
   if (prefs.speech>3) prefs.speech=0;  // Legacy padding must not reset other preferences.
@@ -554,7 +668,8 @@ void poll() {
   if (stamp && due(now,stamp+1200) && dirty.compare_exchange_strong(stamp,0)) {
     if (!savePrefs()) dirty = (now+30000) | 1;
   }
-  if (uploadTime && (locked || due(now,uploadTime+30000))) { upload.clear(); uploadTime=0; }
+  if (uploadTime && (locked || due(now,uploadTime+30000)))clearUpload();
+  webPacket.expire(locked || closing || (radio!=Radio::Off && radio!=Radio::Sync));
   portalPoll();
   if (closing || wifiPending) { cancelSync=true; return; }
   if (!displayOK || otaPending || age < 2000 || radio!=Radio::Off || !network().ssid[0] ||

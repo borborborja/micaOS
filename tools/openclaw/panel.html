@@ -83,6 +83,7 @@ footer{padding:20px 0 26px;color:var(--soft);border-top:1px solid var(--line)}
 <p class="lead">Tria qui respon a la Mica. Mantén l’ordinador encès i el rellotge a la mateixa xarxa Wi-Fi.</p>
 <div class="quick" id="status" role="status"><b id="state">Connectant…</b><p id="detail"></p></div>
 <p id="message" role="alert"></p>
+<p id="webWatch" hidden><a href="/mica">Obre el rellotge de Mica Web ↗</a></p>
 <p>La Mica rep el certificat i l’accés al pont. La clau del proveïdor es queda a l’ordinador.</p>
 </section>
 <section class="sheet">
@@ -261,6 +262,7 @@ function draw(){
  $("state").textContent=options.running?"Pont de veu actiu":"Pont aturat";
  $("detail").textContent=options.running?options.saved.host+" · port "+options.saved.port+" · "+options.message:"Configura el motor i inicia el servei.";
  $("pair").hidden=!options.installer;
+ $("webWatch").hidden=!options.web;
  if(!options.installer)$("extras").open=true;
  $("bookBox").hidden=!options.running||options.saved.engine==="talk";
  $("library").hidden=$("bookBox").hidden;

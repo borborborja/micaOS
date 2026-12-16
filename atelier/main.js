@@ -91,7 +91,7 @@ function makeWorkshop(host,service) {
     $("dot").classList.toggle("on",!!device);
     $("sync").disabled=busy||!online||!$("homeEditor").hidden;
     $("connection").textContent=device ?
-      (device.demo?"Mostra · ":"")+(device.ready?format(device.free)+" per a apps i notes":"Espai no disponible") :
+      (device.demo?(service.live?"Web · ":"Mostra · "):"")+(device.ready?format(device.free)+" per a apps i notes":"Espai no disponible") :
       online?"Mica · "+(busy?"Consultant…":"Sense dades"):"Connecta la Mica per enviar-hi canvis";
     renderApps();renderMenu();renderPetStatus();
   }

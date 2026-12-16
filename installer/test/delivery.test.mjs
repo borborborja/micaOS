@@ -32,6 +32,10 @@ if(dir){
       assert.deepEqual(issues,[],location+" "+issues.join(", "));
     }
     await page.goto(url);
+    await page.click('a.cta[href="docs/mica-web.html"]');
+    assert.equal(await page.textContent("h1"),"Mica Web");
+    assert.ok((await page.textContent("body")).includes("Connecta per Bluetooth"));
+    await page.goto(url);
     await page.click("#preview");
     await page.waitForSelector("#screen[data-state]",{timeout:8000});
     for(const [id,view] of [["tryAP","#ap:not([hidden])"],["tryPhone","#pocket:not([hidden])"],

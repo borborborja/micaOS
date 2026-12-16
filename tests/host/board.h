@@ -129,10 +129,17 @@ bool setDaily(unsigned minutes,bool enabled){
   return true;
 }
 void publishTraits(const Traits &){}
+Wifi network();
+#ifdef MICA_WEB
+Wifi sampleWifi{"Mica Web",""};
+Forecast weather(){return {};}
+void begin(){}
+#else
 Wifi sampleWifi{"Casa",""};
-Wifi network(){return sampleWifi;}
 Forecast weather(){auto t=uint32_t(hostTime);auto h=t-t%3600;return {t,{h,h+3600,h+7200,h+10800},{12,13,14,12},{0,1,2,3}};}
 void begin(){settings.useWeather=true;strcpy(settings.city,"Girona");}
+#endif
+Wifi network(){return sampleWifi;}
 void booted(bool){}
 void motionProbe(bool){}
 bool setLocalClock(const LocalClock &clock){hostTime=clock.epoch();return hostTime!=0;}

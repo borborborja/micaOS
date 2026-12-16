@@ -14,6 +14,10 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 
 ![Aplicació de macOS](previews/apple-sm.png)
 
+## El Taller des del Mac
+
+El Taller de [Mica Web](mica-web.md) comparteix l’editor i els paquets amb Pocket. Pots provar les apps en una Mica virtual i connectar el dispositiu real al navegador per Bluetooth. Desconnecta Pocket abans de passar al navegador i allibera l’enllaç del navegador abans de tornar al mòbil. Per a l’agenda i els avisos del sistema en segon pla segueix els passos de Pocket.
+
 ## Enllaça el rellotge
 
 1. Activa Bluetooth al telèfon o al Mac. Al rellotge surt del panell web, d’Òrbita i de qualsevol conversa per Wi-Fi. Obre **Apps → Bluetooth → Connecta**.

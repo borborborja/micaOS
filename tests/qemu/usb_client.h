@@ -1,0 +1,52 @@
+#pragma once
+#include <lab_serial.h>
+namespace LabSerial {
+static bool selected(){
+  static int chosen=-1;
+  if(chosen<0){
+    uint8_t header[8]={};
+    chosen=0;
+    if(mu_part && esp_partition_read(mu_part,0,header,8)==ESP_OK){
+      gatt=!memcmp(header,"MICABLE1",8);
+      chosen=gatt || !memcmp(header,"MICAUSB1",8);
+    }
+  }
+  return chosen>0;
+}
+static bool scenario(){
+  if(!selected())return false;
+  if(recordings_state()!=RecordingState::Idle || Mica::frames<5)return true;
+  Studio::Catalog idx;
+  Studio::catalog(idx);
+  if(!idx.available)return true;
+  static bool ready;
+  if(!ready){
+    ready=true;active=!gatt;
+    esp_rom_printf("MICA USB READY\n");
+    if(idx.pet.bytes){
+      Casa::Profile p;Casa::View view;
+      const auto o=Mica::options();
+      const auto w=Mica::network();
+      const bool valid=idx.hidden==2 && !idx.damaged && !strcmp(idx.apps[0].id,"casa") &&
+        !strcmp(idx.apps[1].id,"aigua") && !strcmp(idx.pet.name,"Lluna") &&
+        Studio::homeSlot(true)==0 && Studio::openHome(0,view) && Studio::readHome(p) && p.view.count==1 &&
+        !strcmp(p.view.host,"example.invalid") && !strcmp(p.view.tiles[0].entity,"camera.entrada") &&
+        !strcmp(p.token,"micaOStest.localOnly.AAAAAAAAAAAAAAAAAAAAA") &&
+        !strcmp(w.ssid,"LabWifi") && !strcmp(w.password,"ExampleOnly") &&
+        !strcmp(o.name,"Mica lluna") && o.face==3 && o.speech==1 && o.daily && o.alarm==427 &&
+        WatchClaw::paired() && heap_caps_check_integrity_all(true);
+      Studio::close();
+      if(!valid)esp_rom_printf("USB check flags · mask=%d damaged=%d face=%d speech=%d alarm=%d count=%d paired=%d\n",
+         int(idx.hidden),int(idx.damaged),int(o.face),int(o.speech),int(o.alarm),int(p.view.count),int(WatchClaw::paired()));
+      esp_rom_printf(valid?"MICA USB REBOOT OK\n":"MICA FAIL USB readback\n");
+    }
+  }
+  if(gatt)pollGATT();
+  // Decisions are generated only on this throwaway board with the test
+  // marker. No command on a release build can approve a Studio operation.
+  Studio::Ticket ticket;
+  if(Studio::pending(ticket) && millis()-ticket.stamp>=780 && Studio::decide(ticket.token,true))
+    esp_rom_printf("MICA USB confirmed kind=%d bytes=%u\n",int(ticket.kind),unsigned(ticket.bytes));
+  return true;
+}
+}

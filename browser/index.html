@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>Mica Web · micaOS</title>
+<link rel="icon" href="data:,">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<svg width="0" height="0" class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="mark" viewBox="0 0 32 32"><g fill="currentColor" stroke="none">
+<path d="M17 2h7v3h-3v3h-6V5h2zM7 9h18v3h4v3h2v10h-3v3h-4v2H8v-2H4v-3H1V15h2v-3h4z"/>
+<path fill="#10231e" d="M9 16h3v6H9zm11 0h3v6h-3zm-7 7h6v2h-6z"/></g></symbol>
+<symbol id="i-tiles" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10H3zM9 20v-7h6v7"/></symbol>
+<symbol id="i-pixel" viewBox="0 0 24 24"><path d="M3 7h4V3h4v4h6V3h4v15h-4v3H7v-3H3zM8 11v3m8-3v3m-6 2h4"/></symbol>
+<symbol id="i-adjust" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
+<symbol id="i-watch" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M8 6l1-4h6l1 4M8 18l1 4h6l1-4M12 8v4l3 2"/></symbol>
+<symbol id="i-ble" viewBox="0 0 24 24"><path d="M6 6l12 11-6 5V2l6 5L6 18"/></symbol>
+<symbol id="i-usb" viewBox="0 0 24 24"><path d="M7 8v6a5 5 0 0 0 10 0V8zM9 8V3h6v5M12 19v3"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+<symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-9v4"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="m16 10 6-3v10l-6-3z"/></symbol>
+<symbol id="i-restart" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+</defs></svg>
+<header>
+ <div class="brand"><svg><use href="#mark"/></svg><strong>mica<span>OS</span></strong><i></i><b>Web</b></div>
+ <div id="topStatus"><span class="dot"></span><span id="connected">Obrint…</span></div>
+ <button class="profileButton" data-tab="profile"><svg><use href="#i-lock"/></svg><span id="profileLink">Desa el perfil</span></button>
+</header>
+<div id="issue" class="problem" role="alert" hidden></div>
+<main id="desk">
+ <section id="stage" aria-label="Rellotge virtual">
+  <div class="stageLine"><span class="mono"><span id="previewTag" hidden>Virtual · </span><span id="view">Esfera</span></span><button id="restart" class="flat small" title="Reinicia el rellotge virtual i conserva la configuració"><svg><use href="#i-restart"/></svg>Reinicia</button></div>
+  <div id="rig">
+    <div class="guides" aria-hidden="true"></div>
+    <div id="watch">
+      <button id="boot" class="hw" title="Botó BOOT">BOOT</button>
+      <button id="pwr" class="hw" title="Botó d’encesa">PWR</button>
+      <div id="bezel"><canvas tabindex="0" width="466" height="466" id="screen" aria-label="Pantalla tàctil de la Mica. Prem les fletxes per lliscar."></canvas></div>
+    </div>
+  </div>
+  <p id="hint">Arrencant micaOS…</p>
+  <div class="controls">
+    <button data-go="20" title="Torna a l’esfera" aria-label="Esfera"><svg><use href="#i-watch"/></svg></button>
+    <button data-go="21" title="Menú d’aplicacions" aria-label="Apps"><svg><use href="#i-tiles"/></svg></button>
+    <button id="speak" class="primary"><svg><use href="#i-mic"/></svg><span id="speakLabel">Connecta la veu</span></button>
+    <button data-go="37" title="Torna enrere" aria-label="Enrere"><svg><use href="#i-left"/></svg></button>
+  </div>
+  <div id="inUse" role="status" hidden><span class="dot"></span><span id="using"></span><meter id="meter" min="0" max="1" value="0" aria-label="Nivell del micròfon"></meter><button id="end" class="small danger">Atura</button></div>
+  <div id="watchFeedback" role="status" hidden></div>
+ </section>
+ <div id="work">
+  <nav aria-label="Configuració">
+    <button data-tab="start"><svg><use href="#i-tiles"/></svg>Inici</button>
+    <button data-tab="voice"><svg><use href="#i-wave"/></svg>Veu</button>
+    <button data-tab="home"><svg><use href="#i-home"/></svg>Casa</button>
+    <button data-tab="studio"><svg><use href="#i-pixel"/></svg>Taller</button>
+    <button data-tab="settings"><svg><use href="#i-adjust"/></svg>Ajustos</button>
+    <button data-tab="ble" id="bleTab" aria-label="Bluetooth"><svg><use href="#i-ble"/></svg><span>Bluetooth</span></button>
+    <button data-tab="transfer"><svg><use href="#i-usb"/></svg>USB</button>
+  </nav>
+  <div id="pages">
+   <section data-page="start">
+    <div class="kicker"><i></i> Rellotge virtual</div>
+    <h1>La teva Mica<span>.</span></h1>
+    <p class="lead">Toca l’esfera, prova els teus serveis i prepara el rellotge abans que t’arribi.</p>
+    <button id="welcomeBack" class="primary full" data-tab="profile" hidden><svg><use href="#i-lock"/></svg>Obre el perfil desat</button>
+    <div class="paths">
+     <button data-tab="voice"><span class="art mint"><svg><use href="#i-wave"/></svg></span><span><b>Parla amb OpenClaw</b><small id="helloVoice">Connecta el micròfon del Mac</small></span><svg><use href="#i-next"/></svg></button>
+     <button data-tab="home"><span class="art blue"><svg><use href="#i-home"/></svg></span><span><b>Home Assistant i càmeres</b><small id="helloHome">Tria què vols veure i controlar</small></span><svg><use href="#i-next"/></svg></button>
+     <button data-tab="studio" data-sub="pets"><span class="art lilac"><svg><use href="#i-pixel"/></svg></span><span><b>Mascotes i aplicacions</b><small id="helloPet">Crea la teva mascota píxel</small></span><svg><use href="#i-next"/></svg></button>
+     <button data-tab="settings"><span class="art yellow"><svg><use href="#i-adjust"/></svg></span><span><b>Personalitza el rellotge</b><small>Esfera, alarma, idioma i Wi-Fi</small></span><svg><use href="#i-next"/></svg></button>
+    </div>
+    <div class="devices">
+     <button class="usbLink" data-tab="ble"><svg><use href="#i-ble"/></svg><span id="bleLink">Connecta el rellotge</span></button>
+     <button class="usbLink" data-tab="transfer"><svg><use href="#i-usb"/></svg>Instal·la per USB</button>
+    </div>
+    <details class="guide"><summary>Què puc provar des del Mac?</summary>
+     <p>Aquí s’executen les pantalles, els gestos i les apps de micaOS compilats a WebAssembly. El micròfon i l’àudio són els del Mac. Les connexions que obris amb OpenClaw i Casa passen pel pont local.</p>
+     <p>La bateria, els sensors, les ràdios i els botons físics són simulats. La gravadora, el punt d’accés i la vinculació amb el telèfon requereixen la placa. Deixa aquesta pestanya oberta i visible per provar els avisos.</p>
+     <p>Arrossega el dit o el ratolí pels costats de l’esfera. Des de baix s’obre el menú. Amb la pantalla seleccionada també pots fer servir les fletxes. Mantén premut PWR per desbloquejar.</p>
+    </details>
+   </section>
+   <section data-page="voice" hidden>
+    <div class="kicker"><i></i> Assistent</div>
+    <h2>Veu i OpenClaw</h2>
+    <p id="voiceInfo" class="lead">Tria la passarel·la que atendrà les teves preguntes.</p>
+    <fieldset id="voiceSetup">
+     <label>Motor<select id="engine"><option value="talk">OpenClaw Realtime</option><option value="agent">Agent d’OpenClaw amb dictat local</option></select></label>
+     <button id="detect" class="full"><svg><use href="#i-lock"/></svg>Utilitza l’OpenClaw d’aquest Mac</button>
+     <label>Passarel·la<input id="gateway" type="url" autocomplete="off" spellcheck="false" maxlength="1024" placeholder="wss://openclaw.exemple.cat"></label>
+     <label id="keyRow">Token inicial <small>En blanc si el pont ja està vinculat</small><input type="password" id="gwKey" autocomplete="off" maxlength="4096" spellcheck="false"></label>
+     <p class="note" hidden id="macKey">S’utilitzarà la clau local per a aquesta adreça. <button class="flat" id="manualKey">Canvia-la</button></p>
+     <label>Sessió d’OpenClaw<input id="conversation" autocomplete="off" maxlength="256" spellcheck="false" value="agent:main:mica"></label>
+     <details id="realtime">
+      <summary>Proveïdor, model i veu</summary>
+      <p>Deixa els camps buits per utilitzar les opcions d’OpenClaw.</p>
+      <button id="catalog">Consulta les veus disponibles</button>
+      <p class="feedback" id="catalogInfo" role="status" hidden></p>
+      <label>Proveïdor<input id="provider" list="providers" maxlength="128" placeholder="Automàtic" autocomplete="off"></label><datalist id="providers"></datalist>
+      <div class="pair"><label>Model<input id="talk_model" list="models" maxlength="128" placeholder="Automàtic" autocomplete="off"></label><datalist id="models"></datalist>
+       <label>Veu<input id="talk_voice" list="voices" maxlength="128" placeholder="Automàtica" autocomplete="off"></label><datalist id="voices"></datalist></div>
+      <label>Accés a l’agent<select id="brain"><option value="agent-consult">L’assistent pot consultar l’agent</option><option value="none">Sense consulta a l’agent</option></select></label>
+      <div class="pair"><label>Pausa en ms<input id="silence_ms" type="number" min="200" max="2000" placeholder="200 – 2.000"></label>
+       <label>Llindar de veu<input id="vad_threshold" type="number" min="0.05" max="1" step="0.001" placeholder="0,05 – 1"></label></div>
+     </details>
+     <details id="network">
+      <summary>Pont local i xarxa del rellotge</summary>
+      <p>Per a les proves pots deixar el pont al Mac. Per parlar des de la placa, tria la IP privada del Mac a la mateixa xarxa i mantén el pont en marxa.</p>
+      <div class="pair"><label>Adreça del pont<input id="addr" maxlength="15" value="127.0.0.1" spellcheck="false"></label>
+       <label>Port TLS<input id="port" type="number" value="8765" min="1024" max="65535"></label></div>
+      <div class="row"><button id="lan">Utilitza la IP de xarxa</button><button id="local">Només Mac</button></div>
+     </details>
+     <p class="small" id="voicePrivacy"></p>
+     <button class="primary full" id="connect">Connecta OpenClaw</button>
+    </fieldset>
+    <div id="voiceLive" hidden>
+     <div class="summary"><span class="dot on"></span><b id="activeEngine"></b><p id="destination"></p></div>
+     <div class="row"><button class="primary" data-go="0">Obre l’assistent</button><button id="disconnect">Atura el pont</button></div>
+    </div>
+    <p id="voiceReport" role="status" class="feedback" hidden></p>
+    <div id="answerMode">
+     <h3>Resposta de la Mica</h3>
+     <div class="choice"><button data-reply="0">Veu i text</button><button data-reply="1">Només text</button></div>
+     <p class="small">Prem el micròfon per començar i torna’l a prémer per acabar. A l’assistent del rellotge també pots mantenir premuda la mascota.</p>
+    </div>
+    <div id="captions" hidden>
+      <div class="row between"><h3>Aquest torn</h3><button id="forgetTurn" class="flat">Esborra</button></div>
+      <p id="question"></p><p id="answer" aria-live="polite"></p>
+    </div>
+    <button id="advanced" class="flat full">Obre el panell avançat del pont ↗</button>
+   </section>
+   <section data-page="home" hidden>
+    <div class="kicker blue"><i></i> Casa</div><h2>Home Assistant</h2>
+    <div id="houseSummary" hidden>
+      <div class="summary"><b id="houseHost"></b><p id="houseNames"></p><button id="openHouse" class="primary full">Obre Casa al rellotge</button></div>
+      <p>Toca «Mira» o «Actualitza» a l’esfera i confirma «Usa el Wi-Fi». El Mac utilitzarà la xarxa actual. Llisca a l’esquerra per canviar d’entitat.</p>
+      <button id="editHouse">Edita la connexió i les entitats</button>
+    </div>
+    <fieldset id="houseSetup">
+     <p class="lead">Tria fins a sis entitats. Pots combinar càmeres, sensors, llums, ventiladors i interruptors.</p>
+     <label>Servidor de Home Assistant<input id="haUrl" type="url" autocomplete="off" spellcheck="false" maxlength="94" placeholder="https://casa.exemple.cat"></label>
+     <label id="unsafeRow" class="check warning" hidden><input type="checkbox" id="unsafe">Accepto que HTTP envia el testimoni i les imatges sense xifrar per aquesta xarxa privada.</label>
+     <label>Testimoni d’accés de llarga durada<input id="haKey" type="password" maxlength="768" autocomplete="off" spellcheck="false" placeholder="Enganxa-hi el testimoni"></label>
+     <p class="small" id="reuseText" hidden>Ja hi ha una clau per a aquest servidor. Deixa el camp buit per conservar-la.</p>
+     <details>
+      <summary>Com puc obtenir el testimoni?</summary>
+      <p>A Home Assistant, obre el teu perfil, entra a Seguretat i crea un testimoni d’accés de llarga durada per a la Mica. Tria un usuari dedicat amb els mínims permisos. Enganxa’l només al camp d’aquesta pàgina.</p>
+      <p>Per HTTP cal la IP privada, per exemple http://192.168.1.40:8123. Si tens HTTPS amb un certificat privat, enganxa la CA en format PEM.</p>
+      <label>Autoritat de certificació privada<textarea id="haCA" autocomplete="off" spellcheck="false" rows="4" maxlength="2450"></textarea></label>
+     </details>
+     <button class="primary full" id="discover">Cerca les entitats</button>
+     <p class="feedback" role="status" id="discoverInfo" hidden></p>
+     <div id="finder" hidden>
+      <input type="search" id="filter" autocomplete="off" placeholder="Cerca per nom o ID" aria-label="Filtra entitats">
+      <label class="check"><input type="checkbox" id="onlyCameras">Només càmeres</label>
+      <div id="matches"></div>
+     </div>
+     <div class="row between"><h3>Al rellotge <span id="count"></span></h3><button id="addEntity" class="flat">+ ID manual</button></div>
+     <div id="entities"></div>
+     <label class="check"><input id="pinned" type="checkbox" checked>Mostra el giny quan llisqui des de l’esfera</label>
+     <p class="small">Les ordres que confirmis afectaran casa teva. Les càmeres només s’obren des del rellotge i s’aturen als 45 segons. La Mica prioritza MJPEG i pot passar a captures JPEG cada 3 segons.</p>
+     <div class="row"><button id="saveHouse" class="primary">Desa Casa</button><button id="houseCancel" hidden>Cancel·la</button></div>
+    </fieldset>
+    <p class="feedback" id="homeReport" role="status" hidden></p>
+    <button id="abortHouse" class="danger" hidden>Cancel·la l’enviament</button>
+   </section>
+   <section data-page="studio" hidden>
+    <div class="kicker lilac"><i></i> Taller</div>
+    <h2>Apps i mascotes</h2>
+    <div class="choice" id="destinations" role="group" aria-label="Destí del Taller">
+     <button id="toVirtual" aria-pressed="true"><svg><use href="#i-watch"/></svg>Virtual</button>
+     <button id="toWrist" aria-pressed="false"><svg><use href="#i-ble"/></svg>Rellotge físic</button>
+    </div>
+    <p class="small" id="studioTip">Confirma els canvis a l’esfera virtual. Desa el perfil per conservar les apps, els dissenys desats i la mascota adoptada.</p>
+    <div id="studio"></div>
+   </section>
+<section data-page="settings" hidden>
+    <div class="kicker yellow"><i></i> Ajustos</div><h2>Fes-la teva</h2>
+    <fieldset id="preferences">
+     <div class="pair"><label>Nom<input id="name" maxlength="24" autocomplete="off"></label>
+     <label>Idioma<select id="lang"><option>English</option><option>Castellano</option><option>Català</option><option>Italiano</option></select></label></div>
+     <div class="pair"><label>Esfera<select id="face"><option>Mica</option><option>Halo</option><option>Agulles</option><option>Matriu</option></select></label>
+     <label>Personatge<select id="pixel"><option>Halo</option><option>Píxel</option></select></label></div>
+     <div class="colors" id="colors" role="group" aria-label="Color de la Mica"></div>
+     <label>Hora local<select id="zone"><option>Barcelona · Madrid · Roma</option><option>UTC</option><option>Londres</option><option>Nova York</option><option>Los Angeles</option><option>Tòquio</option><option>Sydney</option><option>Chicago</option></select></label>
+     <div class="pair"><label class="check"><input id="daily" type="checkbox">Alarma diària</label><label>Hora de l’alarma<input id="alarm" type="time" required></label></div>
+     <details>
+      <summary>Pantalla, botons i so</summary>
+      <label>Dos clics a BOOT<select id="shortcut"><option>Assistent</option><option>Gravadora</option><option>Avui</option><option>Rellotges</option></select></label>
+      <div class="pair"><label>Brillantor <output id="bright"></output><input type="range" min="0" max="8" id="brightness"></label>
+       <label>Volum <output id="volumeText"></output><input type="range" min="0" max="100" id="volume"></label></div>
+      <div class="pair"><label>Atenua al cap de<select id="idle"><option>10 s</option><option>15 s</option><option>30 s</option><option>1 min</option><option>2 min</option></select></label>
+       <label>Apaga després de<select id="dark"><option>Mai</option><option>1 min</option><option>5 min</option><option>15 min</option><option>1 h</option></select></label></div>
+      <label class="check"><input id="aod" type="checkbox">Pantalla sempre activa</label>
+      <label class="check"><input id="economy" type="checkbox">Estalvi de bateria</label>
+      <label class="check"><input id="dnd" type="checkbox">No molestis</label>
+      <label class="check"><input id="ptt" type="checkbox">Mantén premut per parlar per Wi-Fi al rellotge</label>
+      <p class="small">Al navegador sempre controles quan comença i s’acaba cada pregunta.</p>
+     </details>
+     <details id="wifiOptions">
+      <summary>Wi-Fi del rellotge</summary>
+      <p>Prepara una xarxa de 2,4 GHz per a la placa. Les proves utilitzen la connexió actual del Mac.</p>
+      <label>Nom de la xarxa<input id="ssid" autocomplete="off" spellcheck="false" maxlength="32"></label>
+      <label>Contrasenya<input id="wifiKey" type="password" maxlength="64" autocomplete="new-password"></label>
+      <label class="check"><input id="openNetwork" type="checkbox">És una xarxa oberta</label>
+     </details>
+     <details>
+      <summary>Previsió del temps a la placa</summary>
+      <label class="check"><input id="weather" type="checkbox">Permet que la placa enviï les coordenades a Open-Meteo</label>
+      <label>Municipi<input id="city" maxlength="24" autocomplete="off"></label>
+      <div class="pair"><label>Latitud<input id="lat" type="number" step="0.0001" min="-90" max="90"></label>
+       <label>Longitud<input id="lon" type="number" step="0.0001" min="-180" max="180"></label></div>
+     </details>
+     <p class="feedback" role="status" id="settingsInfo" hidden></p>
+     <button id="apply" class="primary full">Aplica al rellotge virtual</button>
+     <button id="discard" class="flat full">Desfés els canvis pendents</button>
+    </fieldset>
+   </section>
+   <section data-page="profile" hidden>
+    <div class="kicker"><i></i> Perfil local</div><h2 id="profileTitle">Desa la teva Mica</h2>
+    <p class="lead" id="saveInfo"></p>
+    <div class="summary" id="profileItems"></div>
+    <label id="phraseRow">Contrasenya del perfil<input id="phrase" type="password" minlength="10" maxlength="256" autocomplete="off" placeholder="Com a mínim 10 caràcters"></label>
+    <label id="repeatRow">Repeteix-la<input id="repeat" type="password" maxlength="256" autocomplete="off"></label>
+    <p class="small" id="keepPhrase">Guarda bé la contrasenya. Sense ella no podràs recuperar el perfil.</p>
+    <p class="feedback" role="status" id="profileReport" hidden></p>
+    <div class="row"><button id="persist" class="primary">Desa i xifra</button><button id="lock" hidden>Bloqueja</button><button id="cancelLoad" hidden>Cancel·la</button></div>
+    <div class="row"><button id="export"><svg><use href="#i-save"/></svg>Exporta una còpia</button><button id="import">Importa una còpia</button></div>
+    <input type="file" id="archive" accept=".micaweb,text/plain,application/octet-stream" hidden>
+    <details>
+     <summary>Què es desa?</summary>
+     <p>El navegador xifra els ajustos aplicats, la xarxa Wi-Fi, Casa amb el seu testimoni, les preferències de veu, les apps i les mascotes abans de desar-los al Mac. Si l’obres en un altre ordinador, hauràs de vincular de nou el pont d’OpenClaw.</p>
+     <p>Queden fora de la còpia els enregistraments, la conversa, les imatges de càmera, la clau d’OpenClaw i els canvis que encara estiguis editant. El pont conserva la seva vinculació i les opcions de connexió per separat.</p>
+     <button id="removeProfile" class="danger" hidden>Esborra el perfil desat en aquest Mac</button>
+    </details>
+   </section>
+   <section data-page="ble" hidden>
+    <div class="kicker blue"><i></i> Bluetooth</div><h2>Rellotge físic</h2>
+    <div id="bleIntro">
+     <p class="lead">Connecta una Mica amb micaOS per gestionar les apps, l’aspecte i els ajustos des del Mac.</p>
+     <div class="summary">
+      <b>1 · Prepara la Mica</b>
+      <p>Desbloqueja el rellotge, obre Bluetooth i toca «Connecta». Desconnecta Pocket si ja està connectat.</p>
+      <b>2 · Vincula-la des del navegador</b>
+      <p>Tria «micaOS» al selector. Si el Mac demana el PIN, introdueix-hi les sis xifres que mostra el rellotge. Comprova que és la teva Mica.</p>
+      <button id="connectBLE" class="primary full"><svg><use href="#i-ble"/></svg>Connecta per Bluetooth</button>
+     </div>
+     <p class="small">Utilitza Chrome al Mac i dona-li permís de Bluetooth. Si és el primer cop que engegues la placa, <button class="inline" data-tab="transfer">instal·la-hi micaOS per USB</button>.</p>
+    </div>
+    <div id="bleDevice" hidden>
+     <div class="summary device">
+      <div class="row between"><b id="bleName"></b><button id="disconnectBLE" class="small">Desconnecta</button></div>
+      <p id="bleInfo"></p><p id="bleMeta" class="small"></p>
+      <div class="row"><button id="bleStudio" class="primary"><svg><use href="#i-pixel"/></svg>Obre el Taller físic</button><button id="refreshBLE">Actualitza</button></div>
+     </div>
+     <p class="small">L’esfera del navegador continua sent virtual. Per confirmar els canvis al rellotge físic, toca la pantalla del canell.</p>
+     <div id="bleAssist">
+      <label class="check"><input id="wristEnabled" type="checkbox" autocomplete="off"><span><b>Parla des del canell</b><small id="wristHint">Activa el pont a Veu per fer servir el micròfon del rellotge.</small></span></label>
+      <p class="feedback" id="wristStatus" role="status" hidden></p>
+     </div>
+     <details id="quickBLE">
+      <summary>Hora i aparença</summary>
+      <p class="small">L’aparença inclou el nom, el personatge, el color, l’esfera i l’idioma. La imatge de la mascota s’envia des del Taller.</p>
+      <div class="row"><button id="bleTime">Posa l’hora del Mac</button><button id="bleRead">Copia l’aparença a la virtual</button><button id="bleWear">Aplica l’aparença al canell</button></div>
+     </details>
+     <details id="cloneBLE">
+      <summary>Copia el perfil al rellotge</summary>
+      <p class="small">Tria què vols passar de la Mica virtual. Si ja hi ha apps al canell, es conservaran. Comprova l’equip abans d’enviar claus per Bluetooth.</p>
+      <fieldset id="bt-selections"></fieldset>
+      <button id="reviewBLE" class="full">Revisa els canvis</button>
+      <div id="bt-review" class="summary" hidden></div>
+      <div class="row"><button id="writeBLE" class="primary" hidden>Envia al rellotge</button><button id="cancelBLE" hidden>Cancel·la</button></div>
+      <progress id="bt-progress" max="1" value="0" hidden></progress>
+     </details>
+    </div>
+    <p class="feedback" role="status" id="bleReport" hidden></p>
+    <p class="small">El navegador utilitza una connexió alhora. Desconnecta’l per tornar al mòbil. Utilitza Pocket per als calendaris, les notificacions i les alarmes compartides en segon pla.</p>
+   </section>
+   <section data-page="transfer" hidden>
+    <div class="kicker blue"><i></i> USB</div><h2>Del Mac al canell</h2>
+    <p class="lead">Quan tinguis la Waveshare ESP32-S3 Touch AMOLED 1.75C, instal·la-hi micaOS i passa-hi el teu perfil.</p>
+    <div class="summary"><b>1 · Instal·la micaOS <span id="build"></span></b>
+     <p>Fes una còpia de la placa abans de la primera instal·lació. Quan hagis acabat, tanca l’instal·lador i torna aquí.</p>
+     <a id="installer" class="button" rel="noopener" target="_blank" href="/usb">Obre l’instal·lador ↗</a></div>
+    <h3>2 · Tria què vols passar</h3>
+    <fieldset id="selections"></fieldset>
+    <p class="small">Les apps i la mascota requereixen confirmació al rellotge. Es conservaran les altres apps de la placa. Les converses, els comptadors de les miniapps, les fotos i la clau d’OpenClaw es queden fora.</p>
+    <p id="usbWarning" class="note" hidden></p>
+    <h3>3 · Revisa la placa</h3>
+    <p>Connecta-la amb un cable de dades. Desbloqueja-la i desactiva el Bluetooth, la gravadora i el panell Wi-Fi. Utilitza Chrome o Edge d’escriptori.</p>
+    <button id="inspect" class="full primary">Connecta i revisa</button>
+    <div id="review" hidden></div>
+    <progress id="progress" max="1" value="0" hidden></progress>
+    <p class="feedback" role="status" id="usbReport" hidden></p>
+    <div class="row"><button id="transfer" class="primary" hidden>Envia al rellotge</button><button id="cancelUSB" hidden>Desconnecta</button></div>
+   </section>
+  </div>
+  <div id="foot"><span>micaOS <span id="version"></span></span><button class="flat small" data-tab="profile" id="saveState">Només en aquesta sessió</button></div>
+ </div>
+</main>
+<script type="application/octet-stream" id="program">WASM</script>
+<script>/*JS*/</script>
+</body></html>

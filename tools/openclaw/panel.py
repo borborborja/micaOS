@@ -29,6 +29,8 @@ import webbrowser
 
 import assistant
 import bridge
+import web_app
+from web_home import HomeError
 import intents
 import dictation
 import transcription
@@ -133,10 +135,14 @@ async def voice_sample(path,lang,voice):
 
 
 class Panel:
-    def __init__(self, base, installer):
+    def __init__(self, base, installer, models_root=None):
         self.base, self.installer = base.resolve(), installer
         self.base.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.token = secrets.token_urlsafe(32)
+        self.browser = web_app.Browser(self.base)
+        self.website = ROOT/"Mica-Web.html"
+        if not BUNDLED and not self.website.is_file():
+            self.website = ROOT.parent.parent/"build"/"Mica-Web.html"
         self.host = address()
         self.process = None
         self.job = self.book = None
@@ -148,7 +154,7 @@ class Panel:
         # user's verified copy when available. Never overwrite the release file.
         self.weights={}
         for code,(_,filename,length,checksum) in dictation.MODELS.items():
-            for candidate in (self.base/filename,APP_ROOT/filename):
+            for candidate in (self.base/filename,APP_ROOT/filename,(models_root or self.base)/filename):
                 with contextlib.suppress(OSError):
                     if candidate.is_file() and candidate.stat().st_size==length and fingerprint(candidate)==checksum:
                         self.weights[code]=candidate
@@ -184,7 +190,7 @@ class Panel:
     def status(self):
         job=self.job if self.running else None
         pending=job and job.snapshot()["stage"] not in ("cancelled","error")
-        return {"pendingImport":job.id if pending else "",
+        return {"web":self.website.is_file(),"pendingImport":job.id if pending else "",
                 "pocket":pocket_link.status(self.pocket) if self.running and self.pocket else "",
                 "legacy":bool(self.running and self.pocket and not (bridge.tls_dir(self.pocket)/"ca-key.pem").is_file()),
                 "host": self.host, "saved": self.saved, "running": self.running, "message": self.message,
@@ -274,6 +280,11 @@ class Panel:
                 bridge.agent_session(session)
             model=""
             url = bridge.gateway_url(url or "ws://127.0.0.1:18789")
+            if raw.get("useMac") is True:
+                local=web_app.installed_gateway()
+                if secret or not local or local[0]!=url:
+                    raise ValueError("Torna a triar el perfil d’OpenClaw d’aquest ordinador.")
+                secret=local[1]
             if not re.fullmatch(r"[a-zA-Z0-9._-]+(?::[a-zA-Z0-9._-]+)*",session):
                 raise ValueError("La sessió ha de tenir un nom com agent:main:mica.")
             if secret:
@@ -439,6 +450,7 @@ class Panel:
             raise
 
     def stop(self):
+        self.browser.stop(voice_only=True)
         self.clear_import()
         self.book=None
         proc,self.process=self.process,None
@@ -535,6 +547,7 @@ class Panel:
                 if not self.running or not self.link:
                     raise ValueError("Inicia el pont primer.")
                 if path=="/link":
+                    if generation:self.check_generation(generation)
                     return self.link
                 self.ticket=secrets.token_urlsafe(32)
                 self.expires=time.monotonic()+70
@@ -562,9 +575,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type","text/html; charset=UTF-8" if html else "application/json; charset=UTF-8")
         self.send_header("Content-Length",str(len(block)))
-        self.send_header("Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; "
-                         "style-src 'unsafe-inline'; connect-src 'self'; img-src data:; media-src data:; frame-ancestors 'none'; "
-                         "base-uri 'none'; form-action 'none'; object-src 'none'")
+        live=self.path=="/mica"
+        script=" blob:" if live else ""
+        self.send_header("Content-Security-Policy",f"default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'{script}; "
+                         f"style-src 'unsafe-inline'; connect-src 'self'; img-src data:{script}; media-src data:{script}; "
+                         "frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"+
+                         ("; worker-src blob:" if live else ""))
+        self.send_header("Permissions-Policy","camera=(), microphone="+("(self)" if live else "()")+
+                         ", serial="+("(self)" if live or self.path=="/usb" else "()")+
+                         ", bluetooth="+("(self)" if live else "()"))
         self.send_header("Cache-Control","no-store")
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Cross-Origin-Resource-Policy","same-origin")
@@ -578,6 +597,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond({},403)
         if self.path=="/":
             return self.respond((ROOT/"panel.html").read_bytes())
+        if self.path=="/mica" and self.server.app.website.is_file():
+            return self.respond(self.server.app.website.read_bytes())
         if self.path=="/usb" and self.server.app.installer.is_file():
             # Only the loopback copy can redeem a single-use ticket. The
             # standalone installer keeps connect-src 'none' at all times.
@@ -587,7 +608,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         upload=self.path=="/transcribe"
         kind="application/octet-stream" if upload else "application/json"
-        if (self.headers.get("Host")!=self.server.authority or
+        if (any(len(self.headers.get_all(k,[]))!=1 for k in ("Host","Origin","Content-Type","X-Mica-Session")) or
+                self.headers.get("Host")!=self.server.authority or
                 self.headers.get("Origin")!="http://"+self.server.authority or
                 self.headers.get_content_type()!=kind or self.headers.get("Transfer-Encoding") or
                 len(self.headers.get_all("Content-Length",[]))!=1):
@@ -607,14 +629,22 @@ class Handler(BaseHTTPRequestHandler):
                 if n>transcription.LIMIT:
                     return self.respond({"error":"El límit d’importació és de 400 MiB."},413)
                 return self.respond(app.upload(self.rfile,n,self.headers.get("X-Mica-Job",""),self.headers.get("X-Mica-Language",""),self.headers.get("X-Mica-Profile","")))
-            if not 0<n<={"/save-note":2450000,"/edit":300000}.get(self.path,10000):
+            if not 0<n<={"/save-note":2450000,"/edit":300000,"/web/input":18000,"/web/vault":web_app.VAULT_LIMIT}.get(self.path,10000):
                 return self.respond({},413)
             data=json.loads(self.rfile.read(n))
             if not isinstance(data,dict):
                 raise ValueError("Revisa les dades.")
-            result=app.apply(self.path,data,self.headers.get("X-Mica-Profile",""))
-            self.respond(result)
-        except (json.JSONDecodeError,UnicodeError,TypeError):
+            generation=self.headers.get("X-Mica-Profile","")
+            if self.path.startswith("/web/"):
+                result=app.browser.handle(app,self,self.path,data,generation)
+            else:
+                result=app.apply(self.path,data,generation)
+            if result is not None:self.respond(result)
+        except web_app.Conflict as exc:
+            self.respond({"error":str(exc)},409)
+        except HomeError as exc:
+            self.respond({"error":str(exc),"issue":exc.code},400)
+        except (json.JSONDecodeError,UnicodeError,TypeError,RecursionError):
             self.respond({"error":"Revisa les dades."},400)
         except ValueError as exc:
             self.respond({"error":str(exc)[:280]},400)
@@ -637,15 +667,22 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--home",type=Path,default=Path.home()/".micaos"/"panel")
     parser.add_argument("--no-browser",action="store_true")
+    parser.add_argument("--web",action="store_true",help="Obre el rellotge de Mica Web.")
     parser.add_argument("--installer",type=Path)
+    parser.add_argument("--models-root",type=Path,help="Carpeta amb models multilingües verificats.")
     opts=parser.parse_args()
     standalone=APP_ROOT.parent/"Installa-micaOS.html"
     installer=opts.installer or (standalone if standalone.is_file() else ROOT.parent.parent/"build"/"Installa-micaOS.html")
-    app=Panel(opts.home,installer)
+    app=Panel(opts.home,installer,opts.models_root)
     with Server(app) as server:
-        url="http://"+server.authority+"/#"+app.token
+        if opts.web and not app.website.is_file():
+            raise SystemExit("Falta Mica-Web.html. Genera el rellotge amb tools/simulator.sh.")
+        url="http://"+server.authority+("/mica#" if opts.web else "/#")+app.token
         print("micaOS · Deixa aquesta finestra oberta. Ctrl+C atura el pont.",flush=True)
-        if opts.no_browser or not webbrowser.open(url):
+        browser=webbrowser
+        if opts.web and sys.platform=="darwin" and Path("/Applications/Google Chrome.app").exists():
+            with contextlib.suppress(webbrowser.Error):browser=webbrowser.get("google-chrome")
+        if opts.no_browser or not browser.open(url):
             print(url,flush=True)
         def interrupt(*args):
             raise KeyboardInterrupt
@@ -657,6 +694,7 @@ def main():
         except KeyboardInterrupt:
             pass
         finally:
+            app.browser.stop()
             with app.lock:
                 app.stop()
 

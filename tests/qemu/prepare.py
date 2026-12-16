@@ -13,15 +13,35 @@ halo = OUT / "libraries/Halo/src"
 for filename in ("audio", "power", "touch", "display"):
     (halo / f"halo_{filename}.cpp").unlink()
 shutil.copyfile(HERE / "hardware.cpp", halo / "hardware.cpp")
+shutil.copyfile(HERE / "lab_serial.h", halo / "lab_serial.h")
+core = halo / "halo_core.cpp"
+body = core.read_text()
+assert body.count("while (Serial.available())")==1
+body = body.replace("while (Serial.available())", "while (LabSerial::active?LabSerial::available():Serial.available())")
+body = body.replace("const char ch = Serial.read();", "const char ch = LabSerial::active?LabSerial::read():Serial.read();")
+core.write_text('#include "lab_serial.h"\n'+body)
+device = OUT / "HaloWatch/src/device.cpp"
+body = device.read_text()
+i, j = body.index("static void usbStudio("),body.index("// Hash exactly")
+device.write_text('#include <lab_serial.h>\n'+body[:i]+body[i:j].replace("Serial.","LabSerial::")+body[j:])
+phone = OUT / "HaloWatch/src/phone.cpp"
+body = phone.read_text()
+flat = "ble_hs_mbuf_to_flat(ctx->om,buf,sizeof(buf)-1,&n)"
+assert body.count(flat)==1 and body.count("auto handle=conn.load();")==1
+body = body.replace(flat, "(LabSerial::gatt?LabSerial::packet(buf,&n):"+flat+")")
+body = body.replace("ble_att_mtu(handle)", "(LabSerial::gatt?185:ble_att_mtu(handle))")
+body = body.replace("auto handle=conn.load();", "auto handle=conn.load(); if(LabSerial::gatt)return LabSerial::notify(p,n);")
+shutil.copyfile(HERE / "lab_gatt.h",phone.with_name("lab_gatt.h"))
+phone.write_text('#include <lab_serial.h>\n'+body+'\n#include "lab_gatt.h"\n')
 sketch = OUT / "HaloWatch/HaloWatch.ino"
-for test in ("scenario.h", "portal_client.h", "home_client.h"):
+for test in ("scenario.h", "portal_client.h", "home_client.h", "usb_client.h"):
     shutil.copyfile(HERE / test, sketch.with_name(test))
 shutil.copyfile(HERE / "panel_radio.cpp", sketch.parent / "src/panel_radio.cpp")
 shutil.copyfile(HERE / "casa_radio.cpp", sketch.parent / "src/casa_radio.cpp")
 text = sketch.read_text()
 assert text.count("void setup() {") == text.count("  Mica::poll();") == 1
 text = text.replace("void setup() {", '#include "scenario.h"\nvoid setup() {')
-text = text.replace("  Mica::poll();", "  Mica::poll();\n  scenario();")
+text = text.replace("  Mica::poll();", "  if(LabSerial::selected())Mica::needsSync=false;\n  Mica::poll();\n  scenario();")
 text = text.replace("static void update(float dt) {", "static void reminderCheck();\nstatic void update(float dt) {")
 text = text.replace("  clocks_tick();", "  clocks_tick();\n  reminderCheck();")
 sketch.write_text(text)

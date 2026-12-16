@@ -1,0 +1,112 @@
+import {createServer} from "node:net";
+import {once} from "node:events";
+import {createInterface} from "node:readline";
+import {strict as assert} from "node:assert";
+import {laboratory} from "./live.mjs";
+import {central} from "./gatt.mjs";
+import {provision,labRoutes} from "./transfer.mjs";
+
+const bus=createServer(),connection=once(bus,"connection");
+bus.listen(process.argv[2]);await once(bus,"listening");console.log("READY");
+const [peer]=await connection,stdin=[];
+for await(const chunk of process.stdin)stdin.push(chunk);
+const {digest,link}=JSON.parse(Buffer.concat(stdin));
+let gatt,pending,links=0,writes=0,config=0,fragments=0,validated=false,notifications=Promise.resolve();
+const channel=createInterface({input:peer});
+channel.on("line",line=>{
+  if(line.startsWith("A")){
+    assert(pending);const fn=pending;pending=null;fn(Number(line.slice(1)));return;
+  }
+  assert.match(line,/^N[0-9a-f]{2,364}$/);
+  const bytes=Buffer.from(line.slice(1),"hex");
+  const raw=bytes.toString();
+  assert(!raw.includes(link.token)&&!raw.includes("ExampleOnly")&&!raw.includes("micaOStest.localOnly"));
+  notifications=notifications.then(()=>gatt.notify(bytes));
+});
+async function exchange(value){
+  assert(!pending);
+  const result=new Promise(done=>{pending=done});
+  peer.write(value+"\n");
+  return result;
+}
+const send=bytes=>exchange("W"+bytes.toString("hex"));
+try{
+  await laboratory(async({page,tap,screen,tab})=>{
+    await provision({page,tap,tab});
+    await tab("ble");
+    const report=async re=>{
+      try{await page.locator("#bleReport").filter({hasText:re}).waitFor({timeout:26000})}
+      catch(e){
+        console.error("Stage",await page.textContent("#bleReport"),"GATT",gatt.history.slice(-7));throw e;
+      }
+    };
+    await page.click("#connectBLE");await report(/Connexió establerta/);
+    assert(validated&&gatt.history.includes("selected")&&gatt.history.includes("discovery"));
+    assert.equal(config,0);assert.equal(links,0);
+    await screen("ble-linked");
+    await page.click("#quickBLE summary");await page.click("#bleTime");await report(/sincronitzat/);
+    page.once("dialog",d=>d.accept());await page.click("#bleWear");await report(/Aparença verificada/);
+    assert.equal(await page.textContent("#bleName"),"Mica lluna");
+    await page.click("#quickBLE summary");await page.click("#cloneBLE summary");
+    for(const key of ["wifi","house","bridge"]){
+      const option=page.locator("#bt-copy-"+key);
+      assert(!await option.isChecked());await option.check();
+    }
+    await page.click("#reviewBLE");await report(/Encara no s’ha escrit/);
+    assert.equal(config,0);assert.equal(links,0);
+    await page.click("#cancelBLE");await report(/Revisió cancel·lada/);
+    assert.equal(config,0);assert.equal(links,0);
+    await page.click("#reviewBLE");await report(/Encara no s’ha escrit/);
+    await screen("ble-review");
+    await page.click("#writeBLE");
+    await page.locator("#reviewBLE").waitFor({timeout:135000});
+    assert.match(await page.textContent("#bleReport"),/Configuració rebuda/);
+    assert.equal(links,1);assert.equal(config,2);assert(fragments>=325);
+    await page.click("#cloneBLE summary");await page.click("#bleStudio");
+    const box=page.locator("#studio");
+    const connected=box.locator("#connection");
+    await connected.filter({hasText:/per a apps/}).waitFor();
+    assert.equal(await page.getAttribute("#toWrist","aria-pressed"),"true");
+    const contents=box.locator("#installed"),capacity=box.locator("#capacity");
+    assert.match(await contents.textContent(),/Gots d’aigua/);
+    await screen("ble-workshop");
+    // Returning through the navigation must keep the active workshop target.
+    await tab("settings");await tab("studio");
+    await connected.filter({hasText:/per a apps/}).waitFor();
+    assert.equal(await page.getAttribute("#toWrist","aria-pressed"),"true");
+    const prompt=page.waitForEvent("dialog",{timeout:3500});
+    const switching=page.click("#toVirtual");
+    const dialog=await prompt;
+    assert.match(dialog.message(),/Canvia el destí/);
+    await dialog.dismiss();await switching;
+    assert.equal(await page.getAttribute("#toWrist","aria-pressed"),"true");
+    await box.locator("#catalog .row button").first().click();
+    await capacity.filter({hasText:"3 / 8"}).waitFor();
+    await contents.locator(".danger").last().click();
+    await capacity.filter({hasText:"2 / 8"}).waitFor();
+    await page.click("nav [data-tab=ble]");
+    await page.click("#quickBLE summary");
+    page.once("dialog",d=>d.accept());await page.click("#bleRead");await report(/Aparença copiada/);
+    await notifications;
+    await exchange("disconnect");await gatt.drop();
+    await report(/perdut/);assert(await page.isVisible("#connectBLE"));
+    console.log("Web Bluetooth · CDP chooser, encrypted-write guard, subscription,",writes,"acknowledged writes,",
+      fragments,"Studio fragments, no link before review, physical workshop, readback and disconnect OK");
+  },{timeout:17000,before:async page=>{
+    await labRoutes(page,digest,link,()=>links++);
+    gatt=await central(page,async(op,bytes)=>{
+      if(op==="connect"||op==="subscribe")return exchange(op);
+      if(!validated){
+        assert.equal(bytes.toString(),"H?");
+        // An unauthenticated write must be rejected before emulating the PIN.
+        assert.notEqual(await send(bytes),0);assert.equal(await exchange("secure"),0);validated=true;
+      }
+      writes++;
+      if(bytes[0]===64&&bytes[1]===43&&bytes[10]===66)config++;
+      if(bytes[0]===64&&bytes[1]===58)fragments++;
+      const code=await send(bytes);
+      if(code)console.error("GATT command rejected",bytes[0],bytes[1],code);
+      return code;
+    });
+  }});
+}finally{channel.close();peer.destroy();bus.close()}

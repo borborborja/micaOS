@@ -2,6 +2,8 @@
 
 Aquesta prova arrenca un emulador Android 14 nou, hi instal·la l’APK de Mica Pocket i hi connecta un perifèric Bluetooth virtual. S’executa el codi que rep les ordres al rellotge, inclosos el gestor de paquets i les decisions d’adopció. Es pot repetir sense tenir la placa o cap telèfon connectat.
 
+Per provar el **navegador** amb el protocol del rellotge, consulta [Mica Web](mica-web.md) i el [banc de proves de l’ESP32-S3](../tests/qemu/README.md). L’enllaç que es descriu aquí avalua Pocket.
+
 ## Executa-la
 
 Calen les [dependències de desenvolupament](desenvolupament.md), JDK 17, Android SDK 35 amb build-tools 35.0.0, les eines de plataforma, Android Emulator amb netsim i una imatge de Google APIs per a l’API 34 de la mateixa arquitectura que l’ordinador. Per a Apple Silicon és `system-images;android-34;google_apis;arm64-v8a`. Cal tenir disponibles els ports locals de l’emulador 5678 i 5679 i cap altre emulador Android en execució. El directori temporal conté un disc virtual. Reserva almenys 4 GiB.

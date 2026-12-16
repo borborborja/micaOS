@@ -2,6 +2,8 @@
 
 Amb **Casa** pots obrir el vídeo de l’entrada, veure la temperatura o apagar un llum des del canell. El rellotge parla per Wi-Fi amb el teu servidor de Home Assistant. Un cop configurat pots deixar el telèfon i l’ordinador apagats, sempre que Home Assistant continuï accessible.
 
+**Per provar les teves càmeres abans de tenir la placa**, obre [Mica Web](mica-web.md) i ves a **Casa**. Connecta el teu servidor, tria la càmera i obre-la des de la Mica virtual. Desa el perfil i, quan tinguis el rellotge, tria expressament si vols copiar-hi també la connexió de Casa.
+
 **[Prova la càmera de mostra](../build/Prova-micaOS.html#camera)**. Toca **Mira → Usa el Wi-Fi** a la pantalla rodona. Toca el vídeo per ampliar-lo. Prem **Atura** i llisca a l’esquerra per provar les captures del pati. El simulador utilitza un jardí de píxels que s’anima en local. No cal introduir-hi cap dada personal.
 
 ![La càmera d’exemple al simulador](previews/camera-demo.png)

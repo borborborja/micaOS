@@ -62,12 +62,15 @@ jobs:
           tools/simulator.sh
           if command -v google-chrome >/dev/null; then
             export CHROME_BIN="$(command -v google-chrome)"
+            echo "CHROME_BIN=$CHROME_BIN" >> "$GITHUB_ENV"
           else
             npm exec --prefix installer -- playwright-core install --with-deps chromium
           fi
           npm test --prefix installer -- --test-concurrency=2
       - name: Boot the installed images, interrupt recording and verify OTA rollback
         run: MICA_QEMU_EXISTING_BUILD=1 tools/check_qemu.sh
+      - name: Transfer the browser watch profile over a virtual serial port and verify a cold boot
+        run: build/openclaw-tests/bin/python -B tests/qemu/browser_usb.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: micaOS-ESP32-S3-1.75C
@@ -75,6 +78,7 @@ jobs:
             build/installer/
             build/Installa-micaOS.html
             build/Prova-micaOS.html
+            build/Mica-Web.html
             build/micaOS-*.mica
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0

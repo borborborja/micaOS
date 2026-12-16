@@ -13,6 +13,9 @@ PortalInfo portal(){return Demo::hotspot;}
 void portalOpen(){
   auto &p=Demo::hotspot;
   p={};
+#ifdef MICA_WEB
+  p.phase=PortalInfo::Failed;return; // Browser settings have their own editor.
+#endif
   if (radio!=Radio::Off || locked) {p.phase=PortalInfo::Failed;return;}
   radio=Radio::Portal;
   p.phase=PortalInfo::Ready;
@@ -86,7 +89,11 @@ API(getSettings) int32_t *getSettings(){
   return Demo::fields;
 }
 API(applySettings) bool applySettings(uint32_t local){
+#ifdef MICA_WEB
+  if(dp_locked || !Mica::validTime(local))return false;
+#else
   if(Mica::radio!=Mica::Radio::Portal || !Mica::validTime(local))return false;
+#endif
   const auto *v=Demo::fields;
   auto o=Mica::options();
   o.pixel=v[0];o.color=v[1];o.face=v[2];o.zone=v[4];o.idle=v[5];o.dark=v[6];o.shortcut=v[7];

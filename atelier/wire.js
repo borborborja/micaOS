@@ -1,7 +1,8 @@
 // A transaction is bound to the current connection and a fresh nonce.
 // All commands use the same responses on BLE and the local Wi-Fi panel.
 const reasons={
-  wifi:"Desa primer el Wi-Fi de casa per USB o al panell web.",
+  profile:"S’ha interromput el desament del perfil. Revisa els ajustos i les connexions abans de repetir-lo.",
+  wifi:"Configura primer el Wi-Fi de casa des de Mica Web o al panell del rellotge.",
   origin:"La xarxa o el servidor han canviat. Torna a introduir la clau i el certificat si cal.",
   storage:"No s’ha pogut desar. Comprova l’espai de la gravadora.",
   busy:"Atura la gravadora o la conversa i torna-ho a provar.",
@@ -52,7 +53,7 @@ async function requestStudio(op,detail="",bytes=null) {
     if(bytes) {
       const digest=crc(bytes);
       const header=enc.encode("@+"+id+op+hex(bytes.length,4)+digest);
-      report("Enviant "+(op==="P"?"la mascota":op==="H"?"Casa":"l’app")+"…",false,0);
+      report("Enviant "+(op==="P"?"la mascota":op==="H"?"Casa":op==="B"?"els ajustos":"l’app")+"…",false,0);
       if(service.wide)await sender(concat(header,bytes));
       else {
         await sender(header);
@@ -65,7 +66,7 @@ async function requestStudio(op,detail="",bytes=null) {
         await sender(enc.encode("@="+id));
       }
     } else {
-      if(op!=="?" && op!=="D")report("Esperant la Mica…");
+      if(op!=="?" && op!=="D" && op!=="I")report("Esperant la Mica…");
       await sender(enc.encode("@"+op+id+detail));
     }
     const lines=[];
@@ -81,8 +82,8 @@ async function requestStudio(op,detail="",bytes=null) {
       while(ticket.inbox.length) {
         const row=ticket.inbox.shift().slice(9);
         if(row[0]==="!")throw Error(reasons[row.slice(1)]||"El rellotge ha rebutjat el canvi.");
-        if(op==="?" || op==="D") {
-          if(row==="=")return op==="D"?readHome(lines):inventory(lines);
+        if(op==="?" || op==="D" || op==="I") {
+          if(row==="=")return op==="I"?lines:op==="D"?readHome(lines):inventory(lines);
           if(lines.length>=10)throw Error("Resposta inesperada.");
           lines.push(row);
         } else if(row==="?" && !review && op!=="M") {

@@ -2,13 +2,21 @@
 
 Un rellotge de codi obert amb un assistent de veu, quatre esferes i una gravadora per a la [Waveshare ESP32-S3 Touch AMOLED 1.75C](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C). Basat en [HaloWatch](https://github.com/PopaSpinka/HaloWatch). La pantalla, el personatge i les interaccions s’executen a la placa. Pots connectar la veu a OpenClaw, a un model local o al mòbil.
 
-**0.9.0-rc5 · Candidata per instal·lar i validar.** S’ha compilat per a l’ESP32-S3 i s’ha provat en emulació. Falta validar en una 1.75C real el panell, el tàctil, l’àudio, l’autonomia, les ràdios i l’actualització. Consulta les [proves i els criteris de producció](docs/release-checks.md).
+**0.9.0-rc6 · Candidata per instal·lar i validar.** S’ha compilat per a l’ESP32-S3 i s’ha provat en emulació. Falta validar en una 1.75C real el panell, el tàctil, l’àudio, l’autonomia, les ràdios i l’actualització. Consulta les [proves i els criteris de producció](docs/release-checks.md).
 
 | Mica | OpenClaw | Gravadora | Avui |
 |:---:|:---:|:---:|:---:|
 | ![Esfera de píxels](docs/previews/mica.png) | ![Veu](docs/previews/voice.png) | ![Nota amb marques](docs/previews/recording.png) | ![Agenda](docs/previews/today.png) |
 
 Les captures les genera el mateix codi gràfic del firmware amb dades de prova.
+
+## Prova la Mica abans que arribi la placa
+
+Descomprimeix **Mica Web.app** i obre-la en un Mac amb Apple Silicon i macOS 14 o posterior. A **Veu**, connecta el teu OpenClaw i prova el micròfon del Mac. A **Casa**, podràs triar entitats i veure una càmera de Home Assistant. A **Taller**, instal·la les miniapps, canvia el menú o crea una mascota. Desa un perfil xifrat per recuperar-ho un altre dia.
+
+Quan tinguis el rellotge, instal·la el firmware per USB. Des de la mateixa pestanya de Chrome, connecta la placa per Bluetooth o USB i tria què vols copiar-hi. El Taller permet canviar entre la Mica virtual i el dispositiu físic connectat per Bluetooth. [Guia de Mica Web i alternatives per a altres ordinadors](docs/mica-web.md).
+
+[![Mica Web amb l’esfera de píxels i el tauler de configuració](docs/previews/mica-web.png)](docs/mica-web.md)
 
 ## Instal·lació en cinc passos
 
@@ -18,7 +26,7 @@ Les captures les genera el mateix codi gràfic del firmware amb dades de prova.
 4. Prem **Instal·la per USB**, selecciona el mateix port i espera el resultat de la verificació. L’opció de música és voluntària i substitueix la biblioteca d’exemple. Si el port no apareix, mantén premut BOOT mentre connectes l’USB amb la placa apagada. Deixa’l anar quan aparegui el port.
 5. Quan arrenqui, obre **Configura** i prem **Comprova la placa**. Envia l’hora o completa nom, idioma, esfera i Wi-Fi de 2,4 GHz. També pots configurar l’hora a mà des de la pantalla de benvinguda. A la primera arrencada espera que la gravadora acabi de preparar l’espai. Amb **Prova guiada de la 1.75C** pots verificar l’empremta activa i desar un informe dels components.
 
-L’actualització habitual per Wi-Fi utilitza `micaOS-0.9.0-rc5.mica`. Per a la primera instal·lació utilitza l’HTML per USB. [Guia del rellotge, còpies i recuperació](docs/guia.md).
+L’actualització habitual per Wi-Fi utilitza `micaOS-0.9.0-rc6.mica`. Per a la primera instal·lació utilitza l’HTML per USB. [Guia del rellotge, còpies i recuperació](docs/guia.md).
 
 ## Amb el telèfon o sense?
 

@@ -6,6 +6,10 @@ La ruta **OpenClaw · agent amb veu local** s’ha provat de punta a punta amb e
 
 ![Panell de veu i prova local](previews/bridge.png)
 
+## Prova-ho al navegador
+
+Amb [Mica Web](mica-web.md) pots configurar el pont i parlar amb OpenClaw des de la Mica virtual. Si ja l’has obert, fes servir la pestanya **Veu** de la mateixa sessió. Amb el rellotge físic connectat per Bluetooth també pots fer preguntes des del canell amb **Parla des del canell** mentre la pestanya és visible. Per utilitzar el Wi-Fi de la placa, inclou l’enllaç amb el pont en el traspàs del perfil.
+
 ## Abans d’obrir el pont
 
 - Posa el rellotge i l’ordinador en una xarxa privada on es puguin veure. La placa necessita Wi-Fi de 2,4 GHz. Una xarxa de convidats pot impedir la comunicació entre dispositius.

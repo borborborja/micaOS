@@ -90,7 +90,7 @@ function renderApps() {
   for(const item of device?.items||[]) {
     const source=programs.find(x=>x.crc===item.crc);
     const card=row(item.title,source?.subtitle||item.id,"v"+item.revision+" · "+format(item.size),tile({...item,icon:source?.icon}));
-    if(source?.id==="casa" && item.id==="casa")card.add("Configura",configureHome);
+    if(source?.id==="casa" && item.id==="casa")card.add("Configura",service.configureHome||configureHome);
     if(service.open)card.add("Obre",()=>service.open(item.slot));
     card.add("Desinstal·la",()=>discard(item),"danger");
     list.append(card.card);

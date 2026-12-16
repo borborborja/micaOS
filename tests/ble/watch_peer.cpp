@@ -103,6 +103,10 @@ static int commandLine(const std::string &message){
     const auto s=Phone::snapshot();
     return s.streaming||finished!=1||questions!=0||!same(s.status,"Activa la veu a l’app");
   }
+  else if(message=="check-web-blocked"){
+    const auto s=Phone::snapshot();
+    return s.streaming||finished!=1||questions!=0||!same(s.status,"Activa la veu a Mica Web");
+  }
   else if(message=="check-silent"||message=="check-original"){
     Mica::Answer::Text full;
     if(Phone::snapshot().streaming||questions||!Mica::answer.copy(full)||!same(full.value,"Hola, Mica!"))return 1;
@@ -208,6 +212,14 @@ int main(){
   std::ifstream ogg("build/test.ogg",std::ios::binary);
   recordingData.assign(std::istreambuf_iterator<char>(ogg),std::istreambuf_iterator<char>());
   assert(!recordingData.empty());
+  if(const char *hash=getenv("MICA_LAB_IMAGE")){
+    assert(strlen(hash)==64 && strspn(hash,"0123456789abcdef")==64);
+    // Only the standalone browser voice fixture uses a native BLE host.
+    // The full profile path and image digest are tested on Xtensa in QEMU.
+    Studio::bindProfile({[](char *line,size_t n){
+      return snprintf(line,n,"I|1|%s|1|0|1|71|%s",Mica::version,getenv("MICA_LAB_IMAGE"))<int(n);
+    },nullptr,nullptr});
+  }
   Phone::enable(true);Phone::poll();
   assert(Phone::snapshot().mode==Phone::Advertising);
   assert(Studio::begin());Studio::poll();

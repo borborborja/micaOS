@@ -116,6 +116,8 @@ class Watch:
             note("Voice turn finished")
         elif value[:1] == b"K":
             note("Local reading requested")
+        if value[:2] in (b"UZ", b"US", b"UA") and re.fullmatch(rb"U[SZA][0-9,]+", value):
+            note("Android alarm", value[:2].decode(), "age", int(time.time()) - int(value.split(b",")[1]))
         failure = self.transact("data " + value.hex())
         if failure:
             if value == b"L":
@@ -219,6 +221,8 @@ class Watch:
                             elif frame[:1] == b"F":
                                 note("Sent", self.voice_frames, "microphone packets")
                                 self.voice_frames = 0
+                            if frame[:2] in (b"U!", b"UZ", b"US"):
+                                note("Watch alarm", frame[:2], frame[2:12] if frame[:2] == b"U!" else b"")
                             await self.dev.notify_subscribers(self.tx, frame)
                             if frame[:1] in (b"M", b"O"):
                                 await asyncio.sleep(.004)
@@ -227,8 +231,13 @@ class Watch:
             if await task or "MICA NETSIM PASS" not in output:
                 if "Process crashed." in output:
                     # Only the disposable blank emulator, no data buffers.
-                    crash=adb("logcat", "-d", "-b", "crash", "-t", "64", "AndroidRuntime:E", "*:S")
-                    print(crash[-3400:])
+                    with contextlib.suppress(subprocess.SubprocessError):
+                        summary=adb("shell","dumpsys","activity","exit-info","cat.micaos.pocket")
+                        print("\n".join(summary.splitlines()[:24]))
+                        crash=adb("logcat","-d","-b","crash","-t","64","AndroidRuntime:E","*:S")
+                        print(crash[-3400:])
+                        events=adb("logcat","-d","-b","events","-t","500","am_crash:I","am_kill:I","am_anr:I","am_proc_died:I","*:S")
+                        print("\n".join(row for row in events.splitlines() if "cat.micaos.pocket" in row)[-1600:])
                 raise RuntimeError(output[-2200:])
             if self.display.prompts != 1 or self.bonds < 2 or not self.drops or self.pets != 1 or self.denied != 1:
                 raise AssertionError("Pairing, transfer, note permissions or reconnect were not exercised")

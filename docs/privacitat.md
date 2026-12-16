@@ -35,6 +35,16 @@ No comparteixis claus ni informació que no vulguis que pugui retenir el proveï
 
 La col·lecció del panell web i la del simulador són temporals. El navegador o el sistema poden conservar els fitxers descarregats. Les miniaplicacions MICA1 només poden accedir als seus comptadors i pantalles. Es validen al taller i de nou al firmware. Casa té un paquet reservat que obre un component del sistema. Les funcions de xarxa de Casa només les pot utilitzar aquest component. El CRC de vuit dígits serveix per comparar les dades. Tria fitxers d’origen conegut.
 
+## El perfil de Mica Web
+
+El navegador carrega [Mica Web](mica-web.md) des d’un servei que només escolta a `127.0.0.1`. La clau de la sessió s’elimina de la barra d’adreces i queda a `sessionStorage` de la pestanya. Tanca també les còpies de la pestanya i atura l’app a la barra de menús si comparteixes el Mac. L’opció de xarxa del pont de veu obre per separat un servei TLS per al rellotge.
+
+- Les adreces, les ordres i els testimonis de Casa passen pel servei local per arribar al servidor triat. La imatge de la càmera es demana en obrir-la. A la xarxa privada, HTTP sense TLS deixa el testimoni i la imatge exposats. El perfil pot incloure la contrasenya del Wi-Fi i l’accés a Casa.
+- La contrasenya del perfil es processa a la pestanya. `MWEB1` utilitza AES-GCM de 256 bits i PBKDF2 amb SHA-256, 600.000 iteracions, una sal aleatòria i un vector d’inicialització nou per escriptura. El servei desa el text xifrat a `~/.micaos/panel/rellotge.micaweb`. Sense la contrasenya cal començar de nou. Protegeix les còpies exportades i revisa l’origen dels fitxers abans d’importar-los.
+- Les converses, les imatges de càmera, les gravacions i el token d’OpenClaw queden fora de la còpia. El pont conserva la seva identitat i els seus ajustos per separat. La detecció d’OpenClaw pot llegir la clau local i utilitzar-la dins del pont. La pestanya només rep l’adreça detectada. El micròfon del Mac necessita permís. Per habilitar el del rellotge s’ha d’activar l’opció cada vegada que es torna a Bluetooth.
+- L’emparellament de Bluetooth i la comprovació de la versió tenen funcions diferents. Verifica el PIN del rellotge que tens a les mans. L’empremta anunciada serveix per detectar una imatge incompatible. Un dispositiu maliciós pot declarar una empremta falsa. Per USB utilitza un cable propi i comprova el port seleccionat.
+- Els camps marcats s’instal·len al format natiu de la placa. El xifrat del perfil del Mac acaba abans d’aquesta transferència. No desis en núvol públic cap còpia de la flaix, de la identitat del pont ni de les credencials de la placa.
+
 ## PIN i accés físic
 
 | PIN de pantalla | Teclat | Avís bloquejat |

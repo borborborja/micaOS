@@ -38,6 +38,7 @@ PONT = ROOT / "tools" / "openclaw"
 NATIVE = BUILD / "panel" / "native"
 DOCS = {
     "guia": "Primer ús",
+    "mica-web": "Mica Web",
     "openclaw": "Veu i OpenClaw",
     "pocket": "Mica Pocket",
     "taller": "Apps i mascotes",
@@ -50,7 +51,7 @@ DOCS = {
     "bluetooth": "Bluetooth virtual",
     "credits": "Crèdits",
 }
-PANEL_FILES = ("Inicia-el-pont.command", "Inicia-el-pont.cmd", "start.py", "panel.py",
+PANEL_FILES = ("Inicia-el-pont.command", "Inicia-el-pont.cmd", "start.py", "panel.py", "web_app.py", "web_home.py",
                "panel.html", "pocket_link.py", "realtime.py", "bridge.py", "assistant.py", "intents.py", "mica_book.py", "notes.py", "transcription.py", "dictation.py",
                "AppleModel.swift", "Unpack.swift", "requirements.lock", "requirements.txt")
 CLI_FILES = ("flash.py", "verify.py", "qualify.py", "sign_ota.py", "halo_recordings.py",
@@ -268,6 +269,27 @@ def stage(folder, manifest, commit, whisper, source):
         copy_file(SITE / name, folder / "USB/images" / name)
     for name in CLI_FILES:
         copy_file(ROOT / "tools" / name, folder / "USB" / name)
+    client=BUILD/"Mica-Web.html"
+    markup=client.read_text(encoding="utf-8")
+    if (workshop() not in markup or 'const BOARD_HASH="'+digest(SITE/"firmware.bin")+'";' not in markup or
+            base64.b64encode((BUILD/"simulator/web.wasm").read_bytes()).decode() not in markup):
+        raise ValueError("Rebuild Mica Web against the current firmware, workshop and WASM.")
+    copy_file(client,folder/"Pont"/client.name)
+    mac_web=NATIVE.parent/"Mica Web.app"
+    helpers=mac_web/"Contents/Helpers"
+    for helper in ("Mica-Pont-arm64","mica-unpack","mica-apple","mica-whisper"):
+        if digest(helpers/helper)!=digest(NATIVE/helper):
+            raise ValueError("Rebuild the Mica Web app with the current helper binaries.")
+    if digest(mac_web/"Contents/Resources/Installa-micaOS.html")!=digest(BUILD/"Installa-micaOS.html"):
+        raise ValueError("Mismatched Mica Web installer.")
+    launcher=mac_web/"Contents/MacOS/MicaWeb"
+    require_portable_binary(launcher.read_bytes(),"MicaWeb")
+    if (NATIVE.parent/"client.sha256").read_text().strip()!=digest(client):
+        raise ValueError("Rebuild the embedded browser with tools/pack_bridge.sh.")
+    for src in files_in(mac_web):
+        copy_file(src,folder/mac_web.name/src.relative_to(mac_web))
+    for name in ("Obre-Mica-Web.command","Obre-Mica-Web.cmd"):
+        copy_file(TEMPLATES/name, folder/name)
     for name in PANEL_FILES:
         copy_file(PONT / name, folder / "Pont" / name)
     for name in ("Mica-Pont-arm64", "mica-apple", "mica-unpack", "mica-whisper", "THIRD-PARTY.txt"):
@@ -305,7 +327,7 @@ def stage(folder, manifest, commit, whisper, source):
     print(f"Verified the signature and {len(checked)} files. OTA public key SHA-256 {fingerprint}")
 
 
-def bundle(folder, path):
+def bundle(folder, path, *, web_only=False):
     with zipfile.ZipFile(path, "x", zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for entry in files_in(folder):
             compression = zipfile.ZIP_STORED if entry.suffix == ".zip" or entry.name.startswith("ggml-") else zipfile.ZIP_DEFLATED
@@ -313,8 +335,12 @@ def bundle(folder, path):
     with zipfile.ZipFile(path) as archive:
         if archive.testzip() is not None:
             raise ValueError("Distribution CRC mismatch.")
-        for name in ("Obre-micaOS.command", "Pont/Inicia-el-pont.command", "Pont/Mica-Pont-arm64",
-                     "Pont/mica-whisper", "Pont/mica-unpack", "Pont/mica-apple"):
+        helpers = ("Mica-Pont-arm64", "mica-whisper", "mica-unpack", "mica-apple")
+        programs = ["Contents/MacOS/MicaWeb", *("Contents/Helpers/" + name for name in helpers)]
+        if not web_only:
+            programs = ["Obre-micaOS.command", "Obre-Mica-Web.command", "Pont/Inicia-el-pont.command",
+                        *("Pont/" + name for name in helpers), *("Mica Web.app/" + name for name in programs)]
+        for name in programs:
             if not (archive.getinfo(f"{folder.name}/{name}").external_attr >> 16) & 0o111:
                 raise ValueError(f"Missing executable mode · {name}")
 
@@ -347,6 +373,11 @@ def main():
             dist = tmp / (version + ".zip")
             bundle(folder, dist)
             sums(tmp, version + ".sha256", [dist, source])
+            if not opts.without_model:
+                web = "Mica-Web-" + info["version"] + "-macOS-arm64"
+                application = tmp / (web + ".zip")
+                bundle(folder / "Mica Web.app", application, web_only=True)
+                sums(tmp, web + ".sha256", [application])
             if git("status", "--porcelain") or git("rev-parse", "HEAD").decode().strip() != identity:
                 raise ValueError("Sources changed during release.")
         for file in tmp.iterdir():

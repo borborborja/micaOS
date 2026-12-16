@@ -63,6 +63,7 @@ struct Desk {
   Mini::Program *app=nullptr;
 };
 Desk *desk;
+ProfileAdapter profile{};
 std::mutex mutex;
 using Guard=std::lock_guard<std::mutex>;
 std::atomic<uint32_t> generation;
@@ -268,6 +269,14 @@ const char *prepare(Transfer &t) {
   if(t.op=='?'){inventory(t);return nullptr;}
   if(!idx.available)return "!storage";
   if(t.op=='D')return homeDetails(t);
+  if(t.op=='I'){
+    char info[replySize-9]{};
+    if(Mica::otaPending || !profile.info || !profile.info(info,sizeof(info)))return "!busy";
+    t.sent=0;t.lines=2;
+    snprintf(t.replies[0],replySize,"@%08lx%s",(unsigned long)t.token,info);
+    snprintf(t.replies[1],replySize,"@%08lx=",(unsigned long)t.token);
+    return nullptr;
+  }
   if(recordings_state()!=RecordingState::Idle || Mica::otaPending)return "!busy";
   if(t.op=='M')return nullptr;
   auto &ticket=t.ticket;
@@ -293,6 +302,12 @@ const char *prepare(Transfer &t) {
       memcpy(ticket.icon,app.icon,8);
     }
     return nullptr;
+  }
+  if(t.op=='B'){
+    if(checksum(t.data.get(),t.size)!=t.crc)return "!crc";
+    ticket.kind=Kind::Profile;ticket.color=2;
+    return profile.review && profile.review(reinterpret_cast<const char *>(t.data.get()),t.size,ticket)
+      && ticket.parts ? nullptr : "!format";
   }
   if(t.size+Files::header+4096u>Files::available())return "!space";
   if(checksum(t.data.get(),t.size)!=t.crc)return "!crc";
@@ -328,7 +343,13 @@ const char *prepare(Transfer &t) {
   return nullptr;
 }
 const char *commit(Transfer &t) {
-  if(Mica::otaPending || Mica::closing || Mica::locked || !Files::lock())return "!busy";
+  if(Mica::otaPending || Mica::closing || Mica::locked)return "!busy";
+  if(t.op=='B') {
+    if(t.link!=Link::Phone || !profile.apply || !t.ticket.parts ||
+       checksum(t.data.get(),t.size)!=t.crc)return "!format";
+    return profile.apply(reinterpret_cast<const char *>(t.data.get()),t.size) ? "+" : "!profile";
+  }
+  if(!Files::lock())return "!busy";
   bool ok=false;
   if(t.op=='M') {
     uint8_t data[2];Files::write16(data,t.hidden);
@@ -383,6 +404,7 @@ bool begin() {
   desk=new(memory) Desk{};
   return true;
 }
+void bindProfile(const ProfileAdapter &adapter){profile=adapter;}
 uint32_t revision(){return generation;}
 void catalog(Catalog &out) {
   Guard hold(mutex);
@@ -425,8 +447,8 @@ bool input(Link source,const void *frame,size_t bytes) {
     return true;
   }
   if(t.phase!=Idle)return false;
-  if(op=='?' || op=='D') {
-    if(bytes!=10)return false;
+  if(op=='?' || op=='D' || op=='I') {
+    if(bytes!=10 || (op=='I' && (source!=Link::Phone || !profile.info)))return false;
   } else if(op=='-') {
     if(bytes!=19 || p[10]<'0' || p[10]>'0'+int(petSlot) || !hex(p+11,8,t.crc))return false;
     t.slot=unsigned(p[10]-'0');
@@ -439,6 +461,7 @@ bool input(Link source,const void *frame,size_t bytes) {
     if(bytes!=23 || !hex(p+11,4,size) || !size || !hex(p+15,8,t.crc))return false;
     if(p[10]=='A') {if(size>Mini::maxBytes)return false;}
     else if(p[10]=='P'){if(!Files::validSize(petSlot,size))return false;}
+    else if(p[10]=='B') {if(source!=Link::Phone || !profile.review || !profile.apply || size>4096)return false;}
     else if(p[10]!='H' || size>Casa::maxBytes)return false;
     t.data=Files::allocate(size);
     if(!t.data)return false;
@@ -502,9 +525,9 @@ void poll() {
     Guard hold(mutex);
     if(t.cancelled || Mica::locked || Mica::closing)t.reset();
     else if(issue)t.result(issue);
-    else if(t.op=='?' || t.op=='D') {t.phase=Done;t.time=millis();}
+    else if(t.op=='?' || t.op=='D' || t.op=='I') {t.phase=Done;t.time=millis();}
     else if(t.op=='M') {t.phase=Writing;write=true;}
-    else if(int(t.slot)==desk->active)t.result("!active");
+    else if(t.op=='B'?desk->active>=0:int(t.slot)==desk->active)t.result("!active");
     else {t.result("?",Review);t.ticket.stamp=t.time;}
   }
   if(write) {
@@ -603,6 +626,11 @@ bool show(Screen &out,int button) {
       entry.saved=saved;
       entry.dirty=true;
       ++entry.serial;
+#ifdef MICA_WEB
+      // Prompt the browser to persist changed counters, even if the user
+      // never opens a settings screen before closing the virtual watch.
+      ++generation;
+#endif
       entry.due=now+5000;
     }
   }

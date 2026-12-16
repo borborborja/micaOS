@@ -36,6 +36,8 @@ bool change(unsigned which,bool desired);
 void snapshot(Report &out);
 void cancel();
 bool running();
+#elif defined(MICA_WEB)
+#include "casa_web.h"
 #else
 // The WASM simulator only sees disposable demo entities. It has no network
 // transport and cannot send a request to a home or carry out a real action.
