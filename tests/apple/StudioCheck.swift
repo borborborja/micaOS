@@ -23,7 +23,11 @@ import WebKit
             if home {line("A|0|casa|1|\(profile.isEmpty ? 113:151)|20cd0498|Casa|2")}
             if !pet.isEmpty {line("P|51326|\(pet)|73|NiuTest")}
             line("=")
-        case 75:line("K|1|0||11||4||0");line("=")
+        case 73:
+            line("I|1|0.9.0-rc7|0|0|1|74|"+String(repeating:"d",count:64));line("=")
+        case 75:
+            precondition(bytes.count==10)
+            line("K|1|0||11||4||0");line("=")
         case 68:
             precondition(home)
             if profile.isEmpty {line("D|00000000|0|1|0|0|0|0|")}
@@ -171,9 +175,9 @@ import WebKit
         peer.peer=UUID();engine.connection(peer.peer)
         try await until("!$('adopt').disabled && !$('pets').inert")
         try await click("menuTab")
-        try await until("!$('physicalKeys').hidden && $('key-hold').value==='4' && $('key-triple').value==='11'")
+        try await until("!$('physicalKeys').hidden && $('key-hold').value==='4' && $('key-triple').value==='11' && $('keyLayout').hidden && !$('key-shortcut').querySelector('[value=\"app.llanterna\"]')")
         try await click("designsTab")
-        try await until("$('designSamples').children.length>=6 && !$('designSave').disabled")
+        try await until("$('designSamples').children.length>=7 && !$('designSave').disabled")
         try await click("designSave")
         for _ in 0..<60 where !engine.exporting {try await Task.sleep(nanoseconds:50_000_000)}
         guard let source=engine.file else {throw PocketError("Missing .micaface export")}

@@ -31,6 +31,19 @@ static void clocks() {
   assert(inflection("Ho sento!") == Tone::Gentle && inflection("Auguri!") == Tone::Excited);
   assert(inflection("What now?")==Tone::Question && inflection("Gracias.")==Tone::Joyful);
   assert(inflection("Ara són les cinc.")==Tone::Calm);
+  { // Schema 2 padding may be arbitrary. Do not lose RC7 app targets.
+    Options prev;
+    prev.schema=2;prev.triple=Buttons::App;strcpy(prev.targets[1],"llanterna");
+    prev.swipes=0xfd;prev.lightTone=0xfa;prev.lightLevel=0xfb;
+    assert(migratePrefs(prev) && prev.valid() && prev.schema==3);
+    assert(prev.swipes==QuickApps && !prev.lightTone && prev.lightLevel==3);
+    assert(prev.triple==Buttons::App && !strcmp(prev.targets[1],"llanterna"));
+    prev.swipes=QuickAlerts;assert(prev.valid());
+    prev.swipes=AlertsApps;assert(prev.valid());
+    prev.swipes=SwipeCount;assert(!prev.valid());prev.swipes=QuickApps;
+    prev.lightTone=3;assert(!prev.valid());prev.lightTone=2;
+    prev.lightLevel=0;assert(!prev.valid());prev.lightLevel=4;assert(!prev.valid());
+  }
   { // NVS migration keeps the legacy gesture and all user choices.
     Options prev;
     prev.schema=1;prev.speech=255;prev.volume=15;prev.shortcut=3;

@@ -190,7 +190,7 @@ test("USB configuration sends bounded UTF-8 chunks and awaits the final acknowle
     assert.equal(log.data.password,"just-a-test-123");assert.equal(log.data.lat,411234);assert.equal(log.data.lon,-11112);
     assert.equal(log.data.lang,2);
     assert.equal(log.data.pixel,1);
-    for(const key of ["face","shortcut","triple","hold","doubleApp","tripleApp","holdApp"])assert(!(key in log.data));
+    for(const key of ["face","swipes","shortcut","triple","hold","doubleApp","tripleApp","holdApp"])assert(!(key in log.data));
     assert.equal(await page.locator("#password").inputValue(),"");
     assert.match(await page.locator("#saved").textContent(),/desada al rellotge/);
   });
@@ -205,6 +205,16 @@ test("USB setup changes only selected BOOT gestures, preserves custom face and r
     if(!valid){assert(!log.opened);assert.equal(log.writes.length,0);return}
     assert.deepEqual([log.data.shortcut,log.data.doubleApp,log.data.hold,log.data.holdApp],[16,"pot",4,""]);
     for(const k of ["triple","tripleApp","face"])assert(!(k in log.data));
+  });
+});
+test("USB setup · configure a swipe layout and the resident flashlight by ID",async()=>{
+  for(const mode of ["0","1","2"])await serialScenario("valid",async page=>{
+    await page.locator("#usbButtons summary").click();
+    await page.selectOption("#swipes",mode);
+    await page.selectOption("#triple","app.llanterna");
+    const {data}=await sendConfig(page);
+    assert.deepEqual([data.swipes,data.triple,data.tripleApp],[Number(mode),16,"llanterna"]);
+    for(const k of ["shortcut","doubleApp","hold","holdApp","face"])assert(!(k in data));
   });
 });
 for(const mode of ["locked","invalid","time","check","unsupported","bad-json"]){

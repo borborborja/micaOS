@@ -19,7 +19,9 @@ Funcions de referència a [On its own](https://nuv1.com/on-its-own/), [Character
 | Comportament | Una xarxa petita amb pesos definits al codi escull un estat. Els hàbits persistents varien amb les interaccions i el ritme del dia. Pot llegir, fer bombolles, esmorzar, taral·lejar o mirar les estrelles. No s’escolta el micròfon en repòs. |
 | Avui | Salutació en despertar al matí, data, previsió i agenda quan hi ha dades disponibles. |
 | Quatre esferes integrades | Mica, Halo, analògica i matriu de partícules amb animació al canvi de minut. Repòs amb menys llum, actualització per minuts i desplaçament del contingut. |
-| [Esferes i apps MICA2](mica2.md) | Quatre esferes personalitzades addicionals. Apps amb pantalles, variables guardades i accions tàctils. Sis plantilles, editor visual web, compilador local i format obert. |
+| [Esferes i apps MICA2](mica2.md) | Quatre esferes personalitzades addicionals. Apps amb pantalles, variables guardades i accions tàctils. Set plantilles, editor visual web, compilador local i format obert. |
+| [Dreceres i avisos](gestos.md) | Tres distribucions de gestos verticals. Accés a Apps, ajustos, silenci, estalvi, brillantor i accions de BOOT. Llista de deu avisos, lectura, descart individual i rebuig de trucades autoritzades. |
+| [Llanterna](gestos.md) | Llum blanca, càlida o vermella en tres intensitats, controls ocultables i pausa automàtica. Versió integrada i plantilla editable. |
 | [Botó BOOT](boto.md) | Assignació independent de dos clics, tres clics i pulsació llarga. Obre una app pel seu identificador, canvia d’esfera o inicia un torn de veu, entre altres opcions. |
 | Personalització | Nom, cinc colors, estil de personatge, català, castellà, anglès i italià, brillantor, volum, espera, sempre activa, apagada, estalvi i silenci. |
 | Rellotges | Alarma diària i alarmes d’un sol ús amb tres melodies i mode visual, compte enrere, cronòmetre amb parcials, ajust de data, hora i zona, sis avisos locals persistents amb opció d’ajornar-los. |

@@ -323,12 +323,14 @@ static void menu_build() {
 #include "workshop.h"
 #include "casa_screen.h"
 #include "wake_review.h"
+#include "panels.h"
 
 static const HaloScreen MENU = {menu_enter, menu_update, menu_layout, menu_draw};
 static const HaloScreen FACE = {nullptr, face_update, face_layout, face_draw};
 static HaloItem recording_indicator;
 
 static const HaloScreen &gallery_screen(int entry) {
+  if(entry==showLamp){Workshop::slot=Mini::slots;return Workshop::MINI;}
   if(entry>=FIRST_MINI && entry<FIRST_MINI+int(Mini::slots)) {
     if(entry-FIRST_MINI==Studio::homeSlot()) {
       House::slot=unsigned(entry-FIRST_MINI);
@@ -391,7 +393,10 @@ static void update(float dt) {
     open_req=cmd_open=shortcutTarget=-1;
     halo_nav_reset_face();
   }
-  if (ringing || pw_mode!=PW_ACTIVE) House::stopVideo();
+  if (ringing || pw_mode!=PW_ACTIVE) {
+    House::stopVideo();
+    Workshop::pauseLight();
+  }
   if (dp_locked && Mica::Screen::gate.enabled() && pw_mode!=PW_AOD && pw_mode!=PW_RECORD &&
       (!ringing || Privacy::mode==Privacy::Unlock)) {
     Privacy::overlay=true;
@@ -425,6 +430,7 @@ static void update(float dt) {
     halo_nav_open(gallery_screen(cur));
   }
   open_req = -1;
+  Panels::pull();
   halo_nav_update(dt);  // свайпы к циферблату и назад, переходы, update и раскладка экранов
   quiet_label();
   display_overlay_layout();  // подсказка блокировки — поверх всего
@@ -455,6 +461,7 @@ struct WatchArt {
   BatteryArt battery;
   WaveArt wave;
   QRArt qr;
+  Panels::Art panels;
 };
 static WatchArt *art;
 static bool prepareArt() {
@@ -467,6 +474,7 @@ static bool prepareArt() {
   batteryArt=&art->battery;
   waveArt=&art->wave;
   qrArt=&art->qr;
+  Panels::art=&art->panels;
   return true;
 }
 

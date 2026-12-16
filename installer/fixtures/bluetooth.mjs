@@ -75,9 +75,14 @@ try{
     assert.equal(await box.locator("#key-shortcut").inputValue(),"app.pot");
     assert.equal(await box.locator("#key-hold").inputValue(),"4");
     await box.locator("#key-triple").selectOption("12");
+    assert.equal(await box.locator("#key-swipes").evaluate(e=>e.selectedIndex),2);
+    await box.locator("#key-swipes").selectOption({index:1});
+    await box.locator("#key-shortcut").selectOption("app.llanterna");
     await box.locator("#keySave").click();
     await box.locator("#status").filter({hasText:/Dreceres de BOOT verificades/}).waitFor();
     assert.equal(await box.locator("#key-triple").inputValue(),"12");
+    assert.equal(await box.locator("#key-shortcut").inputValue(),"app.llanterna");
+    assert.equal(await box.locator("#key-swipes").evaluate(e=>e.selectedIndex),1);
     assert.equal(config,3);
     await box.locator("#appsTab").click();
     const contents=box.locator("#installed"),capacity=box.locator("#capacity");

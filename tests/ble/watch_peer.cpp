@@ -219,6 +219,24 @@ int main(){
     Studio::bindProfile({[](char *line,size_t n){
       return snprintf(line,n,"I|1|%s|1|0|1|71|%s",Mica::version,getenv("MICA_LAB_IMAGE"))<int(n);
     },nullptr,nullptr});
+  }else{
+    // Disposable pairing tests. Only one literal settings change is valid,
+    // with an independent CRC checked by the Android instrumentation.
+    static const std::string choice=R"({"shortcut":16,"doubleApp":"llanterna","triple":11,"tripleApp":"","hold":13,"holdApp":"","swipes":1})";
+    Studio::bindProfile({
+      [](char *line,size_t n){
+        return snprintf(line,n,"I|1|%s|0|0|1|75|%s",Mica::version,std::string(64,'a').c_str())<int(n);
+      },
+      [](const char *bytes,size_t n,Studio::Ticket &ticket){
+        ticket.parts=Studio::Preferences;return std::string(bytes,n)==choice;
+      },
+      [](const char *bytes,size_t n){
+        if(std::string(bytes,n)!=choice)return false;
+        auto o=Mica::options();o.shortcut=Mica::Buttons::App;o.swipes=Mica::QuickAlerts;
+        strcpy(o.targets[0],"llanterna");assert(o.valid());Mica::change(o);
+        return true;
+      }
+    });
   }
   Phone::enable(true);Phone::poll();
   assert(Phone::snapshot().mode==Phone::Advertising);

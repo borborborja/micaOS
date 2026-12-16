@@ -76,7 +76,7 @@ async function validated(data){
     if(!guest.webLoad(slot,file.length))throw bad();
   }
   if(!guest.webMount())throw bad();
-  putSettings(guest,{...MicaButtons.defaults,...data.preferences});
+  putSettings(guest,{swipes:0,...MicaButtons.defaults,...data.preferences});
   if(homeConfigured(guest))parseHouse(record(guest,guest.webHome()));
   return {guest,network,shelf,voice:v};
 }

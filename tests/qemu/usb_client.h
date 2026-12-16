@@ -35,7 +35,8 @@ static bool scenario(){
         !strcmp(w.ssid,"LabWifi") && !strcmp(w.password,"ExampleOnly") &&
         !strcmp(idx.apps[2].id,"pot") && idx.apps[2].graphic &&
         !strcmp(idx.faces[0].id,"meridia") && idx.faces[0].seconds && !idx.faces[1].bytes &&
-        o.shortcut==Mica::Buttons::App && !strcmp(o.targets[0],"pot") && o.hold==Mica::Buttons::Voice &&
+        o.shortcut==Mica::Buttons::App && !strcmp(o.targets[0],gatt?"llanterna":"pot") && o.hold==Mica::Buttons::Voice &&
+        o.swipes==(gatt?Mica::QuickAlerts:Mica::AlertsApps) &&
         o.triple==(gatt?Mica::Buttons::Face:Mica::Buttons::Menu) &&
         !strcmp(o.name,"Mica lluna") && o.face==4 && o.speech==1 && o.daily && o.alarm==427 &&
         WatchClaw::paired() && heap_caps_check_integrity_all(true);

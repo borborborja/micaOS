@@ -286,7 +286,8 @@ struct Surface {
     halo_view_commit(i,v);
   }
   bool layout(const Scene::Program &p,unsigned index,const Mini::State &state,const Scene::Data &data,
-              const HaloView &v,uint32_t color,uint32_t version) {
+              const HaloView &v,uint32_t color,uint32_t version,
+              void (*translate)(Scene::Node &)=nullptr) {
     if(index>=p.pageCount)return false;
     const auto &screen=p.pages[index];
     const bool dim=p.face && index;
@@ -302,6 +303,7 @@ struct Surface {
       for(unsigned j=0;j<screen.count;j++){
         art[j].node={};
         if(!ctx.layer(src,art[j].node))return false;
+        if(translate && art[j].node.kind==Scene::Text)translate(art[j].node);
       }
       hasPet=false;
       ++evaluations;
@@ -369,13 +371,15 @@ static void tap(int x,int y){
     case Scene::Alarms:entry=ENTRY_ALARM;break;
     case Scene::Sky:entry=ENTRY_WEATHER;break;
     case Scene::Menu:halo_nav_to_face(false);return;
-    case Scene::Home:case Scene::App:{
-      const int slot=route.effect==Scene::Home ? Studio::homeSlot():Studio::findApp(route.id);
-      if(slot<0){halo_nav_to_face(false);return;}
-      entry=FIRST_MINI+slot;break;
+    case Scene::Home:{
+      const int slot=Studio::homeSlot();
+      if(slot>=0)entry=FIRST_MINI+slot;
+      break;
     }
+    case Scene::App:entry=app_target(route.id);break;
     default:return;
   }
+  if(entry<0){halo_nav_to_face(false);return;}
   launch_from_face(entry);
 }
 static void draw(){if(visible)dial->surface.draw();}

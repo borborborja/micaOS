@@ -1,6 +1,6 @@
 # MIC2 · especificació del binari i del protocol
 
-Aquesta guia complementa [MICA2](mica2.md). Va adreçada a qui vol escriure un compilador, un visor o un client de sincronització. Descriu el format que implementen el Taller, la Mica del navegador i el firmware de la RC7. El [compilador de referència](../sdk/mica.js) produeix el mateix programa a partir de la mateixa font. El lector del firmware comprova el programa complet abans d’autoritzar la instal·lació.
+Aquesta guia complementa [MICA2](mica2.md). Va adreçada a qui vol escriure un compilador, un visor o un client de sincronització. Descriu el format que implementen el Taller, la Mica del navegador i el firmware de la RC8. El [compilador de referència](../sdk/mica.js) produeix el mateix programa a partir de la mateixa font. El lector del firmware comprova el programa complet abans d’autoritzar la instal·lació.
 
 ## Convencions
 
@@ -153,6 +153,7 @@ Les ordres circulen dins del transport de micaOS. Utilitza una sessió autoritza
 |---|---|
 | `@?N` | Inventari. Una línia H, de zero a vuit A, de zero a quatre F, opcionalment una P i el final `@N=`. |
 | `@KN` | Llegeix les dreceres i l’esfera seleccionada. Una línia K i el final `@N=`. |
+| `@KN2` | A partir de la RC8, llegeix també la distribució dels gestos. Manté la resposta original si omets el sufix. |
 | `@+NTLLLLCCCCCCCC` | Comença un fitxer. T és el tipus, LLLL la mida hexadecimal de quatre xifres i CCCCCCCC el CRC hexadecimal de vuit. |
 | `@:NOOOO` + bytes | Afegeix d’1 a 158 bytes en ordre. OOOO és el desplaçament hexadecimal de quatre xifres. El primer és `0000`. |
 | `@=N` | Tanca la càrrega quan s’hagin enviat exactament tots els bytes. |
@@ -220,6 +221,18 @@ La resposta a `@KN` té els camps següents, amb els identificadors buits quan e
 @N=
 ```
 
+La petició `@KN2` afegeix un `2` literal després dels vuit dígits hexadecimals de `N`. A Pocket s’identifica la versió amb `@IN` una vegada per connexió. Mica Web ja n’ha comprovat la versió i l’empremta. Amb la RC7 envia `@KN` i omet `swipes`. Amb la RC8, un exemple de consulta i resposta és el següent.
+
+```text
+@K19a702bc2
+@19a702bcK|2|16|llanterna|11||13||0|1
+@19a702bc=
+```
+
+El camp final `swipes` és un enter. El valor `0` assigna avall a dreceres i amunt a Apps, `1` assigna avall a dreceres i amunt a avisos, i `2` assigna avall a avisos i amunt a Apps. El valor `3` i els valors negatius es rebutgen. Envia `{"swipes":1}` en una actualització parcial de preferències per conservar els altres camps. A Bluetooth s’apliquen les mateixes comprovacions de `B` i cal confirmar al rellotge. Després, torna a consultar `@KN2` i compara el resultat.
+
+L’ID `llanterna` es resol primer a l’inventari d’apps instal·lades. Quan no hi figura, s’utilitza el programa MIC2 integrat a la RC8. No anuncia cap espai addicional ni concedeix permisos a apps de tercers.
+
 Els [codis del botó](boto.md) són de 0 a 16. Per exemple, aquest fragment assigna El pot al doble clic, l’esfera següent al triple clic i l’ordre de veu a la pulsació llarga.
 
 ```json
@@ -237,7 +250,7 @@ La resposta esperada amb la primera esfera personalitzada activa seria `@19a702b
 
 `face` és de 0 a 3 per a les esferes integrades i de 4 a 7 per a les instal·lades. La relació amb l’inventari és `face = espai - 6`. Per transferir una configuració, instal·la primer els paquets que calguin, torna a consultar `@?N`, resol les identitats al dispositiu de destí i aplica l’esfera al final. No copiïs el número d’espai de la Mica virtual a cegues. En acabar verifica `@KN`.
 
-En arrencar, el firmware busca la versió 2 de les opcions a `prefs2`. Si falta o és invàlida, intenta migrar el registre vàlid anterior de `prefs` de 88 bytes. Conserva la drecera de doble clic de 0 a 3 i inicialitza triple clic a menú i pulsació llarga a No molestis. El nou registre d’opcions té 132 bytes. Els perfils xifrats MWEB1 de deu espais poden incorporar-se a la disposició de catorze. La restauració comprova els registres en una instància temporal abans de substituir la sessió.
+En arrencar, el firmware llegeix `prefs3` de 132 bytes. Si falta o és invàlid, intenta migrar `prefs2` de 132 bytes i després `prefs` de 88 bytes. La migració des de la versió 2 preserva les tres dreceres i els identificadors. La versió 1 conserva el doble clic de 0 a 3 i inicialitza el triple clic a menú i la pulsació llarga a No molestis. Les dues migracions inicialitzen els últims tres bytes amb `swipes=0`, to blanc i nivell 3. Es conserven els registres antics per si es torna al firmware anterior. Els perfils xifrats MWEB1 de deu espais poden incorporar-se a la disposició de catorze. La restauració comprova els registres en una instància temporal abans de substituir la sessió.
 
 ## Emmagatzematge intern
 

@@ -69,4 +69,20 @@ function write(name,frames){
   for(let i=0;i<5;i++)tap(98,332);
   assert.equal(new Int32Array(g.memory.buffer,g.getSettings(),21)[20],4);
   write("dreceres",[first,buffer(tick(300))]);
+  const demo=await create(fs.readFileSync("build/simulator/mica.wasm"),Date.UTC(2026,8,19,10,8,17)/1000);
+  const step=n=>{while(n>64){demo.render(64);n-=64}return demo.render(n)};
+  const touch=(x,y)=>{demo.pointer(x,y,1);step(70);demo.pointer(x,y,0);step(120)};
+  const panel=n=>{
+    const ptr=step(160);
+    assert.equal(demo.panelPage(),n);
+    return Buffer.from(new Uint8Array(demo.memory.buffer,ptr,width*width*4));
+  };
+  step(700);
+  for(let i=0;i<4;i++){demo.action(32);step(120)}
+  demo.action(43);step(1100);
+  const panels=[panel(1)];
+  touch(233,97);panels.push(panel(3));
+  touch(233,202);panels.push(panel(4));
+  touch(146,365);touch(233,112);touch(233,286);panels.push(panel(2));
+  write("panells",panels);
 })().catch(err=>{console.error(err);process.exitCode=1});

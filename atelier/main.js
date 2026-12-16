@@ -102,7 +102,7 @@ function makeWorkshop(host,service) {
   $("sync").onclick=()=>transact("?");
   function connect(flag) {
     if(removed)return;
-    closeHome();online=!!flag;
+    closeHome();online=!!flag;pairedVersion=undefined;
     if(current)current.cancel=true;
     refreshWhenIdle=online && active && busy;
     device=null;repaint();

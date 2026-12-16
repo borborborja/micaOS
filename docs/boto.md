@@ -6,12 +6,12 @@ Pots fer que dos clics obrin l’app que fas servir cada dia, tres clics canviï
 
 ## On es canvia
 
-- **Al rellotge**, llisca cap amunt des de l’esfera, entra a **Ajustos** i llisca fins a **Botó BOOT**. També hi arribes a **Ajustos → Personalitza → Botó BOOT**. Toca la meitat esquerra o dreta de cada fila per recórrer les opcions. Les apps instal·lades apareixen després de **Cap acció**. Des d’**Assistent**, un sol toc a «−» arriba a l’última app instal·lada. Es desa automàticament.
+- **Al rellotge**, obre el [panell de dreceres](gestos.md), entra a **Ajustos** i llisca fins a **Botó BOOT**. També hi arribes a **Ajustos → Personalitza → Botó BOOT**. Toca la meitat esquerra o dreta de cada fila per recórrer les opcions. Després de **Cap acció** hi ha la **Llanterna** i les apps instal·lades. Des d’**Assistent**, un sol toc a «−» arriba a l’última app instal·lada. Es desa automàticament.
 - **A Mica Web**, per a la Mica virtual, obre **Ajustos → Botó BOOT · dreceres**, tria els tres valors i prem **Aplica al rellotge virtual**. Prova’ls al botó BOOT que hi ha al costat de l’esfera. [Desa el perfil](mica-web.md) si vols recuperar la configuració després de tancar. En transferir-la al rellotge per USB o Bluetooth, selecciona els ajustos i les apps de destinació que faltin.
 - **Per canviar només el botó del rellotge físic des de Mica Web**, connecta’l a **Bluetooth → Botó BOOT**. A **Menú** del Taller físic, comprova els tres valors llegits del dispositiu, prem **Desa les dreceres** i confirma la petició a la pantalla de la Mica. Es tornen a llegir els valors per comprovar el canvi.
 - **Amb el punt d’accés de la Mica**, obre **Panell web** al rellotge, segueix els dos QR i entra amb el PIN. Ves a **Ajustos → Botó BOOT · dreceres** i prem **Desa els ajustos**. Acaba la sessió per desconnectar el punt d’accés i provar els gestos. Aquesta via funciona sense Web Bluetooth.
 - **Amb Mica Pocket**, connecta el dispositiu i obre **Taller → Menú → Botó BOOT**. Desa i confirma al rellotge.
-- **A l’instal·lador USB**, obre el formulari de personalització i el desplegable **Botó BOOT · dreceres**. El valor **Conserva la drecera** manté el gest anterior. Si tries una app escriu-ne l’identificador, com `pot` o `ritme`. Per triar-la pel nom, utilitza el Taller físic o el panell.
+- **A l’instal·lador USB**, obre el formulari de personalització i el desplegable **Gestos de l’esfera i botó BOOT**. El valor **Conserva la drecera** manté el gest anterior. Si tries una app escriu-ne l’identificador, com `pot` o `ritme`. Per triar-la pel nom, utilitza el Taller físic o el panell.
 - **Sense placa**, a la [demo sense connexió](../build/Prova-micaOS.html#boto), obre **Fes-la teva → Botó BOOT**. Els tres selectors canvien el rellotge virtual al moment. Si canvies una drecera a la pantalla circular, el selector també canvia. Per provar els gestos, torna a l’esfera i prem el botó BOOT que hi ha a sota. La veu és simulada. També pots obrir la [demo del panell](../build/Prova-micaOS.html#panell). La demo conserva els canvis durant la sessió.
 
 ## Gestos i valors inicials
@@ -22,7 +22,7 @@ Pots fer que dos clics obrin l’app que fas servir cada dia, tres clics canviï
 | Tres clics | Menú d’apps | En deixar anar el tercer clic |
 | Pulsació llarga | No molestis | Un cop, quan s’arriba als 950 ms amb el botó premut |
 
-Amb una versió anterior, es conserva la drecera de doble clic ja triada. Les dues altres prenen els valors de fàbrica. Per desactivar un gest, selecciona **Cap acció**.
+Si actualitzes des de la RC7, es conserven les tres dreceres. Des de la RC6 es conserva la drecera de doble clic i les altres dues prenen els valors de fàbrica. Per desactivar un gest, selecciona **Cap acció**.
 
 Entre deixar anar i tornar a prémer disposes de 360 ms. Si mantens premut el segon o el tercer clic fins al llindar, guanya la pulsació llarga. Un clic curt sol apaga la pantalla quan s’acaba l’espera. En repòs, primer desperta el rellotge i desbloqueja’l si cal. **PWR** conserva el control del bloqueig, l’encesa i la gravadora. La combinació per entrar al carregador d’arrencada amb el cable USB continua igual.
 
@@ -46,9 +46,13 @@ Entre deixar anar i tornar a prémer disposes de 360 ms. Si mantens premut el se
 | 13 | No molestis | Activa o desactiva el silenci dels avisos. |
 | 14 | Estalvi de bateria | Alterna el mode d’estalvi. |
 | 15 | Cap acció | Consumeix el gest sense executar una ordre. |
-| 16 | App instal·lada | Obre una miniapp, Casa o una app [MICA2](mica2.md), pel seu identificador. |
+| 16 | App | Obre una miniapp, Casa, una app [MICA2](mica2.md) o la llanterna integrada (`llanterna`) pel seu identificador. |
 
-Si retires una app, la drecera conserva l’identificador i indica que falta l’app. Si instal·les una altra app al mateix espai, el gest continua reservat a l’original. Pots substituir la drecera o reinstal·lar l’app amb el mateix identificador. Revisa sempre l’autor i el fitxer que instal·les.
+El [panell de dreceres](../build/Prova-micaOS.html#dreceres) també permet executar les tres accions amb un toc. Prem **Dreceres** o llisca cap a l’esquerra i toca la fila que vulguis. Si toques **Ordre de veu**, torna a prémer BOOT un cop per enviar.
+
+Si retires una còpia pròpia de la llanterna, l’accés torna a obrir la llanterna integrada. [Funcionament i personalització](gestos.md).
+
+Si retires qualsevol altra app, la drecera conserva l’identificador i indica que falta l’app. Si instal·les una altra app al mateix espai, el gest continua reservat a l’original. Pots substituir la drecera o reinstal·lar l’app amb el mateix identificador. Revisa sempre l’autor i el fitxer que instal·les.
 
 ## Com enviar una ordre de veu
 

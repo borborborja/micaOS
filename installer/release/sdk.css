@@ -15,6 +15,12 @@
 .start h2{font-size:clamp(24px,2.7vw,32px)}
 .start p{margin:13px 0 0;color:#41514f}
 .start pre{margin:18px 0 0;max-width:100%;overflow:auto}
+@media(min-width:801px){
+ .app-samples{grid-template-columns:repeat(3,minmax(0,1fr));gap:2%}
+ .app-samples a{grid-template-columns:1fr;align-content:start;gap:14px;padding:8%}
+ .app-samples .sample{width:clamp(110px,13vw,160px);margin:auto}
+ .app-samples strong{font-size:clamp(21px,2.1vw,26px)}
+}
 @media(max-width:800px){
  .app-samples,.start{grid-template-columns:minmax(0,1fr);gap:22px}
  .app-samples a{grid-template-columns:min(140px,30%) 1fr}

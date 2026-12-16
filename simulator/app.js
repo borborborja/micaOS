@@ -38,7 +38,18 @@
       "Torna a l’esfera, desbloqueja-la i acaba els canvis pendents abans de tornar-ho a provar.";
     draw();
   }));
+  let lastPanel=-1,lastSwipes=-1,lastScene=-1;
+  el("swipes").onchange=()=>{
+    if(!g.demoSwipes(el("swipes").selectedIndex))el("swipes").selectedIndex=g.swipes();
+    draw();
+  };
   function showState(state) {
+    const panel=g.panelPage(),swipes=g.swipes(),scene=g.shopPage()===8?g.scenePage():-1;
+    if(panel!==lastPanel || swipes!==lastSwipes || lastScene!==scene){
+      previousState=-1;lastPanel=panel;lastSwipes=swipes;lastScene=scene;
+      canvas.dataset.panel=String(panel);
+      el("swipes").selectedIndex=swipes;
+    }
     const face=g.dial(),version=g.inventoryRevision();
     const changed=revision!==version;
     if(changed){
@@ -81,6 +92,17 @@
     } else if(state&(1<<29)) {
       label="Confirmació";route=0;
       tip="Has demanat un avís per regar les plantes d’aquí a un minut. Toca Desa per confirmar-lo o Cancel·la per descartar-lo.";
+    } else if(panel){
+      route=panel<3?43:44;
+      label=["","Dreceres","Dreceres BOOT","Avisos","Avís"][panel];
+      tip=["","Toca la llanterna o ajusta la brillantor. A Dreceres tens les accions del botó BOOT.",
+        "Toca una fila per executar la drecera. Per canviar-la, obre Botó BOOT a Fes-la teva.",
+        "Prem Missatge per simular un avís. Toca una targeta per llegir-la. Llisca des de la vora inferior per sortir.",
+        "Treu elimina només la còpia del rellotge. Toca Torna per veure la llista."][panel];
+    } else if(scene>=0){
+      route=45;label="Llanterna";
+      tip=["Tria el color i la intensitat. Els controls s’amaguen al cap de cinc segons.",
+        "Toca la llum per recuperar els controls.","Toca Encén o surt de la llanterna."][scene];
     } else if(scheduled && (state&1024) && !(state&(1<<16))) {
       route=0;label="Avís desat";
       tip="Pots esperar amb el rellotge a la vista o tocar «Ves a l’avís» per avançar el temps de la simulació.";
@@ -106,9 +128,8 @@
     } else if(state&256) {
       route=20;
       label=clocks[face];
-      tip=face===0?"Llisca per canviar d’esfera, acarona la Mica o toca el micròfon per provar l’assistent.":
-        face===3?"Toca «Canvi de minut» per veure com es desfan els dígits. Llisca per canviar d’esfera.":
-        "Llisca cap als costats per canviar d’esfera o des de la vora inferior per obrir les aplicacions.";
+      tip=(swipes===2?"Llisca avall per veure els avisos. ":"Llisca avall per obrir les dreceres. ")+
+          (swipes===1?"Llisca amunt per veure els avisos.":"Llisca amunt per obrir les apps.");
     } else if(state&512) {
       route=21;
       label="Aplicacions";
@@ -200,7 +221,7 @@
   hardwareKey(0,el("boot"));hardwareKey(1,el("pwr"));
   document.addEventListener("keydown",e=>{
     if(e.composedPath().some(x=>x.matches?.("input,select,textarea")) || e.ctrlKey || e.metaKey || e.altKey || e.repeat)return;
-    const cmd={ArrowLeft:34,ArrowRight:35,ArrowUp:36,ArrowDown:37,Escape:37}[e.key];
+    const cmd={ArrowLeft:34,ArrowRight:35,ArrowUp:36,ArrowDown:g.state()&256?46:37,Escape:37}[e.key];
     if(cmd){e.preventDefault();go(cmd);}
   });
   function personalize(toClock=false) {
@@ -233,6 +254,9 @@
     document.querySelector(".display").scrollIntoView({block:"center"});
   };
   if(location.hash==="#boto")el("demoBoot").open=true;
+  if(location.hash==="#dreceres")go(43);
+  if(location.hash==="#avisos"){for(let n=0;n<3;n++)go(32);go(44)}
+  if(location.hash==="#llanterna")go(45);
   if(location.hash==="#camera")go(11);
   if(["#pets","#mascotes"].includes(location.hash))el("tryPets").click();
   requestAnimationFrame(loop);

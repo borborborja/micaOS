@@ -6,7 +6,7 @@ Pots canviar la mascota, afegir miniaplicacions i decidir què apareix al menú 
 
 ## On és el taller
 
-Amb **[Crea](../build/Prova-micaOS.html#crea)** pots partir de quatre esferes i dues apps gràfiques, editar el codi i conservar el fitxer font. A Mica Web i la demo també pots moure, duplicar i editar les capes sobre la vista prèvia. [Guia completa de MICA2](mica2.md). A **Menú** del Taller físic per Bluetooth pots modificar les [tres dreceres de BOOT](boto.md).
+Amb **[Crea](../build/Prova-micaOS.html#crea)** pots partir de quatre esferes i tres apps gràfiques, editar el codi i conservar el fitxer font. A Mica Web i la demo també pots moure, duplicar i editar les capes sobre la vista prèvia. [Guia completa de MICA2](mica2.md). A **Menú** del Taller físic per Bluetooth pots modificar les [tres dreceres de BOOT](boto.md) i els [gestos de l’esfera](gestos.md).
 
 | Si tens… | Obre… | Què es conserva |
 |---|---|---|
@@ -104,7 +104,7 @@ Les cel·les sense ús, a la dreta de cada fila, han de ser completament transpa
 
 El catàleg MICA1 ofereix **nou apps** i el rellotge admet **vuit instal·lacions simultànies**. Cada fitxer MICA1 pot tenir fins a 2.048 bytes. Els vuit exemples locals sumen 2.494 bytes. El paquet de Casa ocupa 113 bytes. En configurar-la, el perfil de fins a 4.096 bytes substitueix aquest paquet a la mateixa plaça. El Taller mostra la mida actual.
 
-Les quatre esferes MICA2 d’exemple sumen **2.717 bytes** compilats. Les dues apps gràfiques sumen **1.814 bytes**. Cada disseny admet fins a 12 KiB. Les esferes disposen de quatre places addicionals i les apps gràfiques ocupen cadascuna una de les vuit places d’app. La mida del fitxer font del navegador no és l’espai que ocupa al canell.
+Les quatre esferes MICA2 d’exemple sumen **2.717 bytes** compilats. Les tres apps gràfiques sumen **3.406 bytes**. La llanterna integrada de la RC8 ja és al firmware. Només cal instal·lar-la si en vols una còpia al menú o una versió personalitzada. Cada disseny admet fins a 12 KiB. Les esferes disposen de quatre places addicionals i les apps gràfiques ocupen cadascuna una de les vuit places d’app. La mida del fitxer font del navegador no és l’espai que ocupa al canell.
 
 El visor de Casa utilitza aproximadament 740 KiB de PSRAM per als dos fotogrames i la descodificació JPEG quan obres la càmera. Els allibera quan es tanquen el visor i la connexió.
 

@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ATELIER = ROOT / "atelier"
 APP_IDS = ("aigua", "casa", "daus", "respira", "punts", "llengua", "compta", "series", "repartim")
 DESIGN_FILES = ("faces/marea.micaface", "faces/meridia.micaface", "faces/radar.micaface",
-                "faces/refugi.micaface", "apps/pot.micaapp", "apps/ritme.micaapp")
+                "faces/refugi.micaface", "apps/pot.micaapp", "apps/ritme.micaapp", "apps/llanterna.micaapp")
 EXAMPLE_FILES = ("Xispa.micapet", "Troc.micapet", "Nuc.micapet", "receptes.json")
 
 

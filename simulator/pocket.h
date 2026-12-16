@@ -12,24 +12,40 @@ char frame[180];
 int jump=-1;
 }
 namespace Mica {
+Card inbox[cardCapacity];
+Card &alert=inbox[0];
+static unsigned alerts;
+void pushCard(const Card &card,bool agenda){
+  if(agenda || locked || options().dnd)return;
+  if(alerts<cardCapacity)++alerts;
+  memmove(inbox+1,inbox,(alerts-1)*sizeof(Card));
+  alert=card;alert.received=millis();
+  alert.serial=++Demo::alertSerial;
+}
+bool dismissAlert(uint32_t serial){return removeAlert(inbox,alerts,serial,millis());}
+void withdrawCall(uint32_t nonce){
+  if(nonce)for(unsigned i=0;i<alerts;i++)if(inbox[i].call==nonce){
+    inbox[i].call=0;dismissAlert(inbox[i].serial);return;
+  }
+}
 void clearCards(bool agenda) {
-  if(!agenda){alert={};return;}
+  if(!agenda){while(alerts)inbox[--alerts]={};return;}
   Demo::events=0;
-  if(alert.lead)alert={};
+  alerts=AgendaAlert::trim(inbox,alerts,nullptr,0,0);
   Demo::agenda.discard();
   for(auto &c:Demo::diary)c={};
 }
 bool replaceAgenda(const Card *list,unsigned n){
   if(locked || n>cardCapacity)return false;
   AgendaAlert::replace(Demo::diary,Demo::events,list,n);
-  if(alert.lead && !AgendaAlert::contains(alert,list,n))alert={};
+  alerts=AgendaAlert::trim(inbox,alerts,list,n,uint32_t(hostTime));
   return true;
 }
 Card card(unsigned index,bool agenda){
-  if(!agenda)return index==0?alert:Card{};
+  if(!agenda)return index<alerts?inbox[index]:Card{};
   return index<Demo::events?Demo::diary[index]:Card{};
 }
-unsigned cardCount(bool agenda){return agenda?Demo::events:alert.serial?1:0;}
+unsigned cardCount(bool agenda){return agenda?Demo::events:alerts;}
 }
 API(now) uint32_t now(){return uint32_t(hostTime);}
 API(pocketState) uint32_t pocketState(){
@@ -97,7 +113,7 @@ API(pocketAction) bool pocketAction(int command,int value){
       auto &c=diary[i];
       if(c.lead && !c.announced && c.utc>hostTime) {
         hostTime=max(time_t(hostTime),time_t(c.utc)-c.lead*60);
-        Mica::alert={};fc_check=true;
+        fc_check=true;
         jump=-1;shortcutTarget=-1;
         halo_nav_to_face(true);
         if(!halo_nav_at_home() && !halo_nav_on_face())halo_nav_back();
@@ -109,11 +125,11 @@ API(pocketAction) bool pocketAction(int command,int value){
   if(command==5 || command==6){
     if(ui.dnd)return false;
     const bool call=command==6;
-    auto &c=Mica::alert;
-    c={};c.utc=uint32_t(hostTime);c.serial=++alertSerial;
-    c.received=millis();c.call=call?c.serial:0;
+    Mica::Card c{};
+    c.utc=uint32_t(hostTime);c.call=call?alertSerial+1:0;
     strlcpy(c.title,value?(call?"Pol":"Júlia"):(call?"Telèfon":"Missatges"),sizeof(c.title));
     strlcpy(c.body,call?"Trucada entrant":value?"Ens trobem al parc a les sis?":"Avís nou",sizeof(c.body));
+    Mica::pushCard(c,false);
     jump=-1;shortcutTarget=-1;
     halo_nav_to_face(true);
     if(!halo_nav_at_home() && !halo_nav_on_face())halo_nav_back();
@@ -127,12 +143,12 @@ static void pocketTick(){
   if(Phone::sample.mode==Phone::Advertising && Mica::due(millis(),expires))Phone::enable(false);
   if(webShown)pocket=false;
   events=Mica::pruneAgenda(diary,events,hostTime);
-  auto &message=Mica::alert;
-  if(message.lead && message.utc<=hostTime)message={};
+  Mica::alerts=Mica::AgendaAlert::trim(Mica::inbox,Mica::alerts,diary,events,uint32_t(hostTime));
+  auto message=Mica::alert;
   if(!dp_locked && !ui.dnd && Mica::radio==Mica::Radio::Phone && halo_nav_on_face() &&
      Mica::AgendaAlert::mayInterrupt(message,millis()) && Mica::AgendaAlert::next(message,diary,events,hostTime)){
-    message.serial=++alertSerial;message.received=millis();
+    Mica::pushCard(message,false);
   }
-  if(Mica::alert.call && millis()-Mica::alert.received>=60000)Mica::alert.call=0;
+  for(auto &c:Mica::inbox)if(c.call && millis()-c.received>=60000)c.call=0;
   if(jump>=0 && todayShown && shortcutTarget<0) {todayPage=jump;jump=-1;}
 }

@@ -200,6 +200,12 @@ static void webBluetooth(){
   }
   linkType=Link::Phone;
   assert(send("@Ideadbeef") && next()=="I|1|test" && next()=="=");
+  const auto saved=Mica::prefs;
+  Mica::prefs={};Mica::prefs.swipes=Mica::AlertsApps;
+  assert(!send("@Kdeadbeef1") && !send("@Kdeadbeef22"));
+  assert(send("@Kdeadbeef2") && next()=="K|2|0||11||13||0|2" && next()=="=");
+  assert(send("@Kdeadbeef") && next()=="K|1|0||11||13||0" && next()=="=");
+  Mica::prefs=saved;
   assert(!send(announce(string(4097,'x'),'B')));
   Mica::locked=true;assert(!send("@Ideadbeef") && !send(announce(value,'B')));Mica::locked=false;
   transfer(value,'B',true);assert(next()=="!crc");

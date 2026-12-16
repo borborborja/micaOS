@@ -36,7 +36,7 @@ def check_fits(font, text, limit):
 
 
 def main():
-    fonts = {name: glyph_widths(name) for name in ("t_title", "t24", "t20", "n48", "ic24", "f_date", "w_hour")}
+    fonts = {name: glyph_widths(name) for name in ("t_title", "t24", "t20", "n48", "ic24", "ic32", "f_date", "w_hour")}
     sources = {path.name: path.read_text(encoding="utf-8") for path in WATCH.glob("*.h")}
     sources.update({p.name:p.read_text(encoding="utf-8") for p in (WATCH/"src").glob("*.cpp") if p.name!="halo_assets.cpp"})
     sources["HaloWatch.ino"] = (WATCH / "HaloWatch.ino").read_text(encoding="utf-8")
@@ -72,7 +72,9 @@ def main():
     for hour in range(24):
         check_fits(fonts["w_hour"], f"{hour:02d}:00", 96)
     text_width(fonts["n48"], "0123456789.,:°%-")
-    text_width(fonts["ic24"], "\uf00c\uf04b\uf04d\uf053\uf054\uf0ac\uf0c1\uf130\uf2ed")
+    text_width(fonts["ic24"], "\uf00c\uf04b\uf04d\uf053\uf054\uf0ac\uf0c1\uf130\uf2ed"
+             "\uf013\uf067\uf068\uf0e7\uf0f3\uf185\uf240")
+    text_width(fonts["ic32"], "\uf186")
     print("Localized watch text fits and its glyphs are available.")
 
 

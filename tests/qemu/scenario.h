@@ -61,10 +61,85 @@ static bool otaScenario() {
   return true;
 }
 
+// Coordinate the first boot with the frame task. Drive samples through the
+// peripheral stub instead of calling the screen handlers directly.
+extern void simulatedContact(int x,int y);
+static std::atomic<int> checkGestures;
+static void panelCheck(){
+  static unsigned task=0,frames=0;
+  static uint32_t released=0;
+  const auto fail=[](){
+    simulatedContact(-1,-1);
+    esp_rom_printf("MICA FAIL gestures task=%u panel=%u light=%u alerts=%u stack=%u\n",
+      task,unsigned(Panels::page),unsigned(Workshop::lightRunning),Mica::cardCount(false),
+      uxTaskGetStackHighWaterMark(nullptr));
+    checkGestures=-1;
+  };
+  if(task==0){
+    if(!halo_nav_on_face() || pw_mode!=PW_ACTIVE || dp_locked || ui.swipes!=Mica::QuickAlerts){fail();return;}
+    Mica::Card message{"Agenda","Canvi de sala"};
+    message.utc=time(nullptr);
+    Mica::pushCard(message,false);
+    strcpy(message.title,"Laia");
+    Mica::pushCard(message,false);
+    esp_rom_printf("MICA SIM seeded=%u locked=%u dnd=%u psram=%u\n",Mica::cardCount(false),
+                   unsigned(Mica::locked.load()),unsigned(Mica::options().dnd),ESP.getFreePsram());
+    if(Mica::cardCount(false)!=2){fail();return;}
+    task=1;
+  }
+  if(released && millis()-released<(task==2?1250u:task==9?1900u:task==13?1300u:260u))return;
+  released=0;
+  if(task>=14 && task<=17){
+    // Exercise two real, debounced long presses and restore the initial state.
+    static uint32_t started;
+    if(!frames){frames=1;started=millis();simulatedBootLevel=task%2;return;}
+    if(millis()-started<(task%2?250u:1350u))return;
+    if(task==15){
+      Mica::Card blocked{"Silenci","No ha de passar"};
+      Mica::pushCard(blocked,false);
+      if(!ui.dnd || Mica::cardCount(false)!=1){fail();return;}
+    }
+    frames=0;++task;return;
+  }
+  if(task==1){
+    if(frames<11){simulatedContact(233,360-int(frames++)*28);return;}
+  }else if(!frames){
+    int x=233,y=0;
+    switch(task){
+      case 2:if(Panels::page!=Panels::Inbox || Mica::cardCount(false)!=2){fail();return;}y=209;break;
+      case 3:if(Panels::page!=Panels::Detail){fail();return;}x=311;y=364;break;
+      case 4:if(Panels::page!=Panels::Inbox || Mica::cardCount(false)!=1 ||
+                strcmp(Mica::card(0,false).title,"Agenda")){fail();return;}y=112;break;
+      case 5:if(Panels::page!=Panels::Quick){fail();return;}x=130;y=382;break;
+      case 6:if(dp_value!=6){fail();return;}y=286;break;
+      case 7:if(Panels::page!=Panels::Keys){fail();return;}y=392;break;
+      case 8:if(Panels::page!=Panels::Quick){fail();return;}x=105;y=187;break;
+      case 9:if(!Workshop::lightRunning || !Workshop::builtIn() || !Workshop::graphicReady){fail();return;}y=160;break;
+      case 10:if(ui.lightTone!=1){fail();return;}x=132;y=260;break;
+      case 11:if(ui.lightLevel!=2){fail();return;}y=365;break;
+      case 12:if(Workshop::session.state.page!=2){fail();return;}y=373;break;
+      case 13:
+        if(!halo_nav_on_face() || Workshop::active || Panels::page!=Panels::Closed ||
+           dp_value!=6 || ui.lightTone!=1 || ui.lightLevel!=2){fail();return;}
+        ++task;return;
+      case 18:
+        if(ui.dnd || Mica::cardCount(false)!=1){fail();return;}
+        Mica::clearCards(false);
+        esp_rom_printf("MICA SIM swipe, inbox, brightness, BOOT and lamp OK stack=%u psram=%u\n",
+                       uxTaskGetStackHighWaterMark(nullptr),ESP.getFreePsram());
+        checkGestures=2;return;
+      default:fail();return;
+    }
+    simulatedContact(x,y);frames=1;return;
+  }
+  simulatedContact(-1,-1);released=millis();frames=0;++task;
+}
+
 // Injected after clocks_tick() so NVS writes and presentation use the frame task's real stack.
 static std::atomic<int> checkBell;
 static void reminderCheck() {
   PanelClient::frame();
+  if(checkGestures==1)panelCheck();
   if (checkBell==1) {
     Mica::Offer o;
     o.kind='A';o.minutes=415;
@@ -124,7 +199,7 @@ static void scenario() {
     esp_rom_printf("MICA SIM stage=%u time=%u frames=%u heap=%u stack=%u\n",count,now,frames,
                    ESP.getFreeHeap(),uxTaskGetStackHighWaterMark(nullptr));
   }
-  CHECK_CASE(now<90000 && checkBell>=0);
+  CHECK_CASE(now<90000 && checkBell>=0 && checkGestures>=0);
   CHECK_CASE(!Mica::storageError && recordings_error()==RecordingError::None);
   switch(step) {
     case 0:
@@ -138,6 +213,9 @@ static void scenario() {
       }
       if (recordings_count()) {
         CHECK_CASE(!strcmp(Mica::options().name,"Bosc"));
+        const auto o=Mica::options();
+        CHECK_CASE(o.swipes==Mica::QuickAlerts && o.lightTone==1 && o.lightLevel==2);
+        esp_rom_printf("MICA SIM gestures and lamp preferences restored\n");
         CHECK_CASE(Mica::options().daily && Mica::options().alarm==430);
         CHECK_CASE(syntheticPin(true));
         checkBell=3;
@@ -153,13 +231,18 @@ static void scenario() {
         break;
       }
       {
-        auto *config=cJSON_Parse(R"({"name":"Bosc","lang":2,"utc":1800090000,"color":2,"face":0})");
+        auto *config=cJSON_Parse(R"({"name":"Bosc","lang":2,"utc":1800090000,"color":2,"face":0,"swipes":1})");
         CHECK_CASE(config && Mica::applyConfig(config));
         cJSON_Delete(config);
       }
+      checkGestures=1;
+      step=6;
+      break;
+    case 6:
+      if(checkGestures!=2)break;
       CHECK_CASE(syntheticPin(false));
       checkBell=1;
-      ++step;
+      step=1;
       break;
     case 1:
       if (checkBell!=2) break;

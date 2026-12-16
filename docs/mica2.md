@@ -17,6 +17,11 @@ MICA2 és un format declaratiu de micaOS. Descrius el que ha d’aparèixer a la
 |---|---|---|
 | [El pot](../designs/apps/pot.micaapp) | Reparteix un compte amb propina. Variables, operacions, decimals, resum i persistència | 935 B |
 | [Ritme](../designs/apps/ritme.micaapp) | Intervals de vint segons. Temporització, canvi de pantalla, progrés circular i recompte | 879 B |
+| [Llanterna](../designs/apps/llanterna.micaapp) | Tres tons i tres intensitats. Opacitat condicional, controls que s’amaguen i pausa per inactivitat | 1.592 B |
+
+![Els tres tons de la llanterna i el mode de pausa](previews/llanterna.png)
+
+La [llanterna integrada](gestos.md) utilitza el mateix programa MIC2 de la plantilla. La pantalla `controls` passa a `feix` al cap de cinc segons. Després de 55 segons sense tocar-la, `feix` passa a `pausa`. Els registres `to` i `nivell` conserven les preferències. Les tres pantalles tenen temporitzador perquè la sessió següent comenci a `controls`. Una app instal·lada amb el mateix identificador substitueix la drecera mentre la tinguis instal·lada. Per crear una variant independent, canvia l’`id`.
 
 Les captures les produeix el motor del rellotge compilat a WebAssembly amb dades de mostra. Les mides corresponen als programes MIC2 de les plantilles, sense les capçaleres de desament ni les dades del transport.
 
@@ -349,6 +354,7 @@ Una esfera només admet una acció `open` per zona. Aquestes són totes les dest
 | `home` | Casa, si està instal·lada |
 | `menu` | Menú d’apps |
 | `app.pot` | App instal·lada amb identificador `pot`. Substitueix `pot` per l’identificador desitjat. |
+| `app.llanterna` | [Llanterna](gestos.md) des d’una zona de l’esfera. La RC8 obre la integrada quan no hi ha cap còpia pròpia amb aquest identificador. |
 
 Si falta la destinació d’una app o de Casa, s’obre el menú. Utilitza `home` per a Casa. El fet d’obrir una pantalla no concedeix permisos de xarxa, càmera ni veu al disseny.
 

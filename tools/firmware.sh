@@ -45,6 +45,7 @@ for spec in runtime.platform.path:arduino-esp32 compiler.sdk.path:esp-idf compil
 done
 mkdir -p build
 python3 tools/embed.py
+node tools/lamp.cjs build/mica/include
 archive=build/opus.tar.gz
 if [[ ! -f $archive ]]; then
   curl -fsSL --retry 3 https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz -o "$archive.part"

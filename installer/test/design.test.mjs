@@ -11,12 +11,12 @@ const load=async path=>readFile(new URL("../../"+path,import.meta.url));
 const sample=async path=>Mica.compile((await load("designs/"+path)).toString());
 const epoch=Date.UTC(2026,8,19,10,8,17)/1000;
 const digest=(g,ptr)=>createHash("sha256").update(new Uint8Array(g.memory.buffer,ptr,466*466*4)).digest("hex");
-async function watch(){
-  const g=await create(await load("build/simulator/web.wasm"),epoch);
+async function watch(offline=false){
+  const g=await create(await load(offline?"build/simulator/mica.wasm":"build/simulator/web.wasm"),epoch);
   const tick=ms=>{while(ms>100){g.render(100);ms-=100}return g.render(ms)};
   const tap=(x,y)=>{g.pointer(x,y,1);tick(70);g.pointer(x,y,0);tick(100)};
   const boot=(n,down=60)=>{for(let i=0;i<n;++i){g.key(0,1);tick(down);g.key(0,0);tick(60)}};
-  const prefs=()=>new Int32Array(g.memory.buffer,g.getSettings(),21);
+  const prefs=()=>new Int32Array(g.memory.buffer,g.getSettings(),22);
   const options=(settings,targets={})=>{
     const v=prefs();
     for(const [key,value] of Object.entries(settings))v[key]=value;
@@ -45,7 +45,15 @@ async function watch(){
     tick(650);tap(315,338);
     assert.equal(reply(),"@"+key+"+");tick(150);
   };
-  return {g,tick,tap,boot,options,prefs,install,send,reply};
+  const swipe=(y0,y1,x0=233,x1=x0)=>{
+    g.pointer(x0,y0,1);tick(56);
+    for(let i=1;i<=12;i++){
+      g.pointer(x0+(x1-x0)*i/12,y0+(y1-y0)*i/12,1);
+      tick(18);
+    }
+    tick(80);g.pointer(x1,y1,0);tick(760);
+  };
+  return {g,tick,tap,boot,options,prefs,install,send,reply,swipe};
 }
 
 test("MICA2 on the watch core · isolated ambient preview, minute cache, seconds, saver and taps",async()=>{
@@ -224,7 +232,7 @@ test("Crea offline at phone width · preview, undo, download, import, reject, in
   const host=page.locator("#tryStudio"),get=s=>host.locator(s);
   const choose=async id=>get("[data-design="+id+"]").click();
   await get("[data-design=pot]").waitFor();
-  assert.equal(await get("#designSamples button").count(),6);
+  assert.equal(await get("#designSamples button").count(),7);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await choose("pot");
   await canvasTap(page,get("#designPreview"),233,399);
@@ -277,6 +285,7 @@ test("AP portal · preserve pending shortcut, list a new app and save three gest
   await doc.locator("#panel").waitFor();
   const field=s=>doc.locator("[name="+s+"]");
   await field("hold").selectOption("4");
+  await field("swipes").selectOption({index:2});
   await doc.locator("[data-tab=studio]").click();
   await host.locator("#designsTab").click();
   await host.locator("[data-design=pot]").click();
@@ -284,8 +293,11 @@ test("AP portal · preserve pending shortcut, list a new app and save three gest
   await host.locator("#designInstall").click();await confirmWatch(page,host);
   await doc.locator("[data-tab=profile]").click();
   assert.equal(await field("hold").inputValue(),"4");
+  assert.equal(await field("swipes").evaluate(e=>e.selectedIndex),2);
   await field("shortcut").selectOption("app.pot");await field("triple").selectOption("12");
   await doc.locator("#save").click();await doc.getByText(/Ajustos desats/).waitFor();
+  assert.equal(await field("swipes").evaluate(e=>e.selectedIndex),2);
+  assert.equal(await page.locator("#swipes").evaluate(e=>e.selectedIndex),2);
   for(const [key,value] of [["hold","4"],["triple","12"],["shortcut","app.pot"]])
     assert.equal(await field(key).inputValue(),value);
 });
@@ -417,4 +429,209 @@ test("Offline BOOT controls · the three settings reflect changes from the round
     await page.waitForFunction(([key,value])=>document.querySelector("#demo-"+key).value===value,[key,action]);
   }
   assert.match(await page.getAttribute("#boot","title"),/Dos clics · Gravadora/);
+});
+test("Panells · short pull cancels, 3 layouts, all built-in faces, MICA2, lock and navigation",async()=>{
+  const {g,tick,tap,swipe,options,prefs,install}=await watch();
+  tick(800);
+  swipe(58,89);
+  assert(g.state()&256);assert.equal(g.panelPage(),0);
+  for(const face of [0,1,2,3]){
+    options({2:face});
+    swipe(39,350);assert.equal(g.panelPage(),1);assert.equal(g.dial(),face);
+    swipe(420,123);assert.equal(g.panelPage(),0);assert(g.state()&256);
+  }
+  swipe(364,90);assert(g.state()&512);
+  g.action(20);tick(1200);
+  install(await sample("faces/radar.micaface"));
+  assert.equal(g.dial(),4);
+  options({21:1});
+  swipe(364,86);assert.equal(g.panelPage(),3);assert.equal(g.alertCount(),0);
+  swipe(35,296);assert(g.state()&256);
+  swipe(95,342);assert.equal(g.panelPage(),1);
+  tap(105,286);tick(1750);assert(g.state()&512);
+  g.action(20);tick(1200);options({21:2});
+  swipe(56,354);assert.equal(g.panelPage(),3);
+  tap(233,112);assert.equal(g.panelPage(),1);
+  g.key(1,2);tick(840);
+  assert(g.state()&4096);assert.equal(g.panelPage(),0);
+  swipe(35,322);assert.equal(g.panelPage(),0);assert(g.state()&4096);
+  g.key(1,2);tick(850);assert(!(g.state()&4096));
+  swipe(377,67);assert(g.state()&512);
+  prefs()[21]=3;
+  assert.equal(g.applySettings(epoch),0);assert.equal(g.swipes(),2);
+});
+
+test("Panells · brightness taps/drag, quiet, saver, shortcuts, protected launch and voice tap",async()=>{
+  const {g,tick,tap,swipe,prefs,options,install}=await watch();
+  tick(730);
+  install(await sample("apps/pot.micaapp"));
+  options({7:16,19:12,20:4,17:5},{0:"pot"});
+  swipe(38,380);
+  tap(130,382);assert.equal(prefs()[17],4);
+  swipe(382,382,162,326);assert.equal(prefs()[17],8);assert.equal(g.panelPage(),1);
+  tap(336,382);assert.equal(prefs()[17],8);
+  tap(233,187);assert.equal(prefs()[13],1);
+  tap(361,187);assert.equal(prefs()[12],1);
+  tap(233,187);tap(361,187);assert.equal(prefs()[12]+prefs()[13],0);
+  swipe(212,212,350,112);assert.equal(g.panelPage(),2);
+  tap(230,133);tick(1700);assert.equal(g.shopPage(),0);
+  g.action(20);tick(1200);swipe(36,380);tap(233,286);tap(233,218);
+  tick(1000);assert.equal(g.dial(),1);assert(g.state()&256);
+  swipe(48,354);tap(233,286);tap(233,302);
+  tick(1900);assert.equal(g.webIntent(),2);
+  g.key(0,1);tick(80);g.key(0,0);tick(120);
+  assert.equal(g.webIntent(),3);
+});
+
+test("Llanterna · resident version, BOOT, installed override and restoration without consuming a slot",async()=>{
+  const {g,tick,tap,swipe,boot,install,options,prefs,send,reply}=await watch();
+  tick(700);
+  options({7:16},{0:"llanterna"});
+  const before=Array.from(prefs());
+  swipe(45,355);tap(105,187);tick(1550);
+  assert.equal(g.shopPage(),8);assert.equal(g.scenePage(),0);
+  tap(233,160);tap(132,260);tap(233,365);tap(233,373);tick(1080);
+  boot(2);tick(1300);
+  assert.deepEqual([g.shopPage(),g.sceneVar(0),g.sceneVar(1)],[8,1,2]);
+  assert.deepEqual(Array.from(prefs()),before);
+  g.action(20);tick(1200);
+  const lamp=await sample("apps/llanterna.micaapp");
+  install(lamp);swipe(44,380);tap(105,187);tick(1550);
+  assert.deepEqual([g.shopPage(),g.sceneVar(0),g.sceneVar(1)],[0,0,3]);
+  g.action(20);tick(1300);
+  send(Buffer.from("@-0007d0ac0"+lamp.crc));assert.equal(reply(),"@0007d0ac?");
+  tick(650);tap(315,338);assert.equal(reply(),"@0007d0ac+");tick(400);
+  boot(2);tick(1400);
+  assert.deepEqual([g.shopPage(),g.sceneVar(0),g.sceneVar(1)],[8,1,2]);
+});
+
+test("Panells · notifications queue, handle arrivals during touch, scroll, decline, lock",async()=>{
+  const {g,tick,tap,swipe}=await watch(true);
+  tick(650);assert(g.demoSwipes(2));tick(75);
+  const note=()=>{g.action(32);tick(140)};
+  note();note();swipe(50,350);
+  assert.equal(g.alertCount(),2);assert.equal(g.panelPage(),3);
+  g.pointer(233,209,1);tick(65);note();g.pointer(0,0,0);tick(240);
+  assert.equal(g.alertCount(),3);assert.equal(g.panelPage(),3);
+  tap(233,209);assert.equal(g.panelPage(),4);
+  const current=digest(g,tick(40));
+  note();assert.equal(g.alertCount(),4);
+  assert.equal(digest(g,tick(40)),current,"New arrival must not replace the current message");
+  tap(311,364);assert.equal(g.alertCount(),3);assert.equal(g.panelPage(),3);
+  for(let i=0;i<10;i++)note();
+  assert.equal(g.alertCount(),10);
+  const top=digest(g,tick(100));swipe(338,91);tick(1000);
+  assert.notEqual(digest(g,tick(60)),top);assert.equal(g.panelPage(),3);
+  swipe(439,142);assert(g.state()&256);
+  g.action(42);tick(1600);assert(g.pairing());
+  assert(g.pocketAction(1,g.pairing()));
+  assert.equal(g.alertCount(),0,"Re-pairing clears messages from the old session");
+  for(let i=0;i<9;i++)assert(g.pocketAction(5,i%2));
+  assert(g.pocketAction(6,1));tick(1600);swipe(41,333);tap(233,209);
+  assert.equal(g.panelPage(),4);assert(g.pocketState()&2048);
+  tap(311,364);assert(!(g.pocketState()&2048));assert.equal(g.alertCount(),9);
+  g.key(1,2);tick(720);assert.equal(g.panelPage(),0);assert.equal(g.alertCount(),0);
+});
+test("Llanterna · sleep and wake cannot relight a beam unintentionally",async()=>{
+  for(const installed of [false,true]){
+    const {g,tick,tap,install}=await watch();
+    if(installed)install(await sample("apps/llanterna.micaapp"));
+    tick(530);g.action(45);tick(5600);
+    assert.equal(g.scenePage(),1);
+    g.action(33);tick(1600);
+    assert.equal(g.scenePage(),2);
+    tap(233,285);tick(620);
+    assert.equal(g.scenePage(),2);
+    tap(233,285);assert.equal(g.scenePage(),0);
+    tick(16700);assert.equal(g.scenePage(),2);
+  }
+});
+
+test("Panells · offline phone layout, swipe preferences and direct access to the beam",async t=>{
+  const page=await offline(t,"avisos",390);
+  const canvas=page.locator("#screen");
+  const wait=async n=>{await page.locator('#screen[data-panel="'+n+'"]').waitFor();await page.waitForTimeout(720)};
+  const tap=(x,y)=>canvasTap(page,canvas,x,y);
+  await wait(3);await tap(233,209);await wait(4);
+  await tap(311,364);await wait(3);await tap(233,112);await wait(1);
+  await tap(233,286);await wait(2);await tap(233,392);await wait(1);
+  await tap(105,187);await page.locator('#screen[data-app="8"]').waitFor();
+  await page.waitForTimeout(950);
+  await tap(233,365);await page.locator("#hint").filter({hasText:"Encén"}).waitFor();
+  await tap(233,375);await page.waitForTimeout(1200);
+  await page.click('[data-route="20"]');await page.waitForTimeout(900);
+  await page.selectOption("#swipes",{index:2});
+  await canvas.press("ArrowDown");await wait(3);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+});
+
+test("Mica Web · swipe settings, quick tile and unique flashlight option",async()=>{
+  await laboratory(async({page,tap,tab})=>{
+    await page.locator('[data-go="43"]').click();
+    await page.locator('#screen[data-panel="1"]').waitFor();
+    await page.waitForTimeout(760);await tap(105,187);
+    await page.locator('#screen[data-page="8"]').waitFor();
+    await tab("settings");await page.locator("#buttonOptions summary").click();
+    await page.selectOption("#shortcut","app.llanterna");
+    await page.locator("details:has(#swipes) summary").first().click();
+    await page.selectOption("#swipes",{index:1});await page.click("#apply");
+    await page.locator("#settingsInfo").filter({hasText:"Ajustos aplicats"}).waitFor();
+    assert.equal(await page.locator('#shortcut option[value="app.llanterna"]').count(),1);
+    assert.equal(await page.inputValue("#shortcut"),"app.llanterna");
+    assert.equal(await page.locator("#swipes").evaluate(e=>e.selectedIndex),1);
+  });
+});
+test("Panells · change layout from Settings and keep previous notifications in quiet mode",async()=>{
+  const {g,tap,tick,swipe,prefs}=await watch(true);
+  tick(700);
+  g.action(32);tick(180);
+  swipe(42,381);tap(361,286);tick(1850);
+  tap(233,206);tick(1080);
+  swipe(233,233,193,385);tap(385,232);
+  assert.equal(g.swipes(),1);
+  g.action(20);tick(1500);
+  swipe(37,387);assert.equal(g.panelPage(),1);
+  tap(233,187);assert.equal(prefs()[13],1);
+  g.action(32);tick(150);assert.equal(g.alertCount(),1);
+  swipe(430,132);assert(g.state()&256);
+  swipe(355,42);assert.equal(g.panelPage(),3);
+  assert.equal(g.alertCount(),1);
+  tap(233,112);tap(233,187);assert.equal(prefs()[13],0);
+  g.action(32);tick(150);assert.equal(g.alertCount(),2);
+});
+
+test("Llanterna · tap from a custom watch face, installed override and missing app fallback",async()=>{
+  const {g,tap,tick,install}=await watch();
+  tick(720);
+  const design=JSON.parse(await load("designs/faces/radar.micaface"));
+  design.taps[0].do=[{open:"app.llanterna"}];
+  design.taps[1].do=[{open:"app.unknown"}];
+  install(Mica.compile(design));
+  tap(162,302);tick(960);
+  assert.deepEqual([g.shopPage(),g.scenePage()],[8,0]);
+  g.action(20);tick(1200);
+  install(await sample("apps/llanterna.micaapp"));
+  tap(162,302);tick(960);
+  assert.deepEqual([g.shopPage(),g.scenePage()],[0,0]);
+  g.action(20);tick(1200);
+  tap(304,302);tick(1700);
+  assert.equal(g.shopPage(),-1);assert(g.state()&512);
+});
+
+test("Llanterna · only the built-in version follows the four system languages",async()=>{
+  const {g,tap,tick,options,install}=await watch();
+  tick(700);
+  for(const custom of [false,true]){
+    if(custom)install(await sample("apps/llanterna.micaapp"));
+    g.action(45);tick(980);
+    tap(233,365);tick(210);
+    assert.equal(g.scenePage(),2);
+    const labels=new Set();
+    for(let i=0;i<4;i++){
+      options({3:i});
+      labels.add(digest(g,tick(90)));
+    }
+    assert.equal(labels.size,custom?1:4);
+    g.action(20);tick(1400);
+  }
 });

@@ -176,4 +176,5 @@ static Mica::Spirit sprite;
 static Mica::Chrono chronoWatch;
 static uint32_t tint() { return Mica::accents[ui.color]; }
 static int64_t uptime_ms() { return esp_timer_get_time()/1000; }
+static int app_target(const char *id);
 static void launch_from_face(int entry);

@@ -96,7 +96,7 @@ int main(){
     }
   }
   std::mt19937 rng{52165};
-  for(const char *id:{"face-marea","face-meridia","face-radar","face-refugi","app-ritme","app-pot","tria","formules"}){
+  for(const char *id:{"face-marea","face-meridia","face-radar","face-refugi","app-ritme","app-pot","tria","formules","app-llanterna"}){
     auto b=file(id);Program p;
     assert(p.load(b.data(),b.size(),0));
     for(unsigned len=0;len<b.size();++len)assert(!p.load(b.data(),len,0));

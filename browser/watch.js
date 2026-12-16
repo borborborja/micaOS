@@ -1,6 +1,6 @@
 // The watch and USB installer share these settings. Only the SSID and its
 // key live outside the simulated radio, so the watch cannot change Mac Wi-Fi.
-const prefsKeys=["pixel","color","face","lang","zone","idle","dark","shortcut","volume","alarm","daily","aod","economy","dnd","weather","lat","lon","brightness","speech","triple","hold"];
+const prefsKeys=["pixel","color","face","lang","zone","idle","dark","shortcut","volume","alarm","daily","aod","economy","dnd","weather","lat","lon","brightness","speech","triple","hold","swipes"];
 const zones=["Europe/Madrid","UTC","Europe/London","America/New_York","America/Los_Angeles","Asia/Tokyo","Australia/Sydney","America/Chicago"].map(timeZone=>
   new Intl.DateTimeFormat("en-GB",{timeZone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}));
 const localTime=zone=>{
@@ -139,7 +139,7 @@ function openStudio(sub,physical=false){
   if(physical){
     const dev=radio;
     studio=makeWorkshop($("studio"),{
-      tab:sub||"apps",preview:g,online:true,library:petLibrary,keys:true,...bleService(dev),
+      tab:sub||"apps",preview:g,online:true,library:petLibrary,keys:true,firmware:dev.info.version,...bleService(dev),
       busy(){queueMicrotask(micUI)},
       approval(){notify("Comprova el codi i confirma al rellotge físic.",false,10000)},
       changed(){notify("Canvi verificat al rellotge físic.")}
@@ -166,7 +166,8 @@ const canvas=$("screen"),ctx=canvas.getContext("2d",{alpha:false});
 let frame,buffer,prev=0,display=0,clockAt=0,viewKey="",readyWatch=false,seenSettings="",seenRevision=0;
 function view(state){
   const voice=g.voiceState(),page=g.shopPage(),tile=g.webHomePage();
-  const key=[g.dial(),g.inventoryRevision(),state&0x6fff_ff03,voice,page,tile,!!g.shopFrame(),g.webHomeTask(),!!call,!!media,!!bridgeState.running,tab].join();
+  const panel=g.panelPage(),swipes=g.swipes();
+  const key=[panel,swipes,g.dial(),g.inventoryRevision(),state&0x6fff_ff03,voice,page,tile,!!g.shopFrame(),g.webHomeTask(),!!call,!!media,!!bridgeState.running,tab].join();
   if(key===viewKey)return;viewKey=key;
   let title="Rellotge",tip="Llisca des de la vora esquerra per tornar enrere.";
   if(state&(1<<19)){title="Apagat";tip="Prem Reinicia per tornar a engegar la Mica."}
@@ -176,6 +177,12 @@ function view(state){
     title="Revisa el canvi";tip="Comprova el nom i el codi. Confirma o cancel·la el canvi a l’esfera.";
   }else if(state&(1<<29)){
     title="Petició de l’assistent";tip="Revisa la petició a l’esfera i decideix si l’autoritzes.";
+  }else if(panel){
+    title=["","Dreceres","Dreceres BOOT","Avisos","Avís"][panel];
+    tip=panel<3?"Toca una opció. Per tornar a l’esfera, llisca cap amunt des de la vora inferior.":
+      "Els avisos del mòbil arriben al rellotge físic amb Mica Pocket. Llisca des de la vora inferior per sortir.";
+  }else if(page===8){
+    title="Llanterna";tip="Toca la llum per veure els controls. Llisca des de baix per sortir.";
   }else if(tile>=0){
     title="Casa";const action=g.webHomeTask();
     tip=action>=100?"Toca la imatge per ampliar-la. Toca Atura o llisca per tancar la càmera.":
@@ -195,11 +202,12 @@ function view(state){
     const face=g.dial();
     title=face<4?["Esfera · Mica","Esfera · Halo","Esfera · Agulles","Esfera · Matriu"][face]:
       "Esfera · "+(MicaButtons.catalog(g,source.string).faces[face-4]||"Mica");
-    tip=homeConfigured()&&currentHome()?.pin?"Llisca a l’esquerra per obrir Casa o des de baix per veure les apps.":
-      "Llisca pels costats per canviar d’esfera o des de baix per obrir les apps.";
+    tip=(swipes===2?"Llisca avall per veure els avisos. ":"Llisca avall per obrir les dreceres. ")+
+      (homeConfigured()&&currentHome()?.pin?"Llisca a l’esquerra per obrir Casa.":
+        swipes===1?"Llisca amunt per veure els avisos.":"Llisca amunt per obrir les apps.");
   }else if(state&512){title="Aplicacions";tip="Desplaça el menú amunt o avall i toca una aplicació."}
   $("view").textContent=title;$("hint").textContent=tip;
-  canvas.dataset.voice=String(voice);canvas.dataset.page=String(page);
+  canvas.dataset.panel=String(panel);canvas.dataset.voice=String(voice);canvas.dataset.page=String(page);
   updateReply(voice);
 }
 function draw(dt=7){

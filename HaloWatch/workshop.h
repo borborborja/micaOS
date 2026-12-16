@@ -1,6 +1,7 @@
 #pragma once
 #include "layer.h"
 #include "src/studio.h"
+#include <mica_lamp.h>
 
 namespace Workshop {
 static Layer app,confirmation;
@@ -11,7 +12,56 @@ static uint32_t opened;
 static Design::Surface *surface;
 static const Scene::Program *program;
 static Scene::Session session;
-static bool graphicReady;
+static bool graphicReady,lightRunning;
+// The fallback is a bounded, read-only MICA2 program stored in flash.
+// Its two registers live in the watch preferences. An installed copy
+// always uses Studio's ordinary per-slot state and permissions.
+static Scene::Program *resident;
+static bool builtIn(){return slot==Mini::slots;}
+// Only system-owned text follows the interface language. A user-edited
+// workshop program, even with the same id, always keeps its own strings.
+static void translateLight(Scene::Node &node) {
+  static constexpr LocalText labels[]={
+    {"White","Blanca","Blanca","Bianca"},
+    {"Warm","Cálida","Càlida","Calda"},
+    {"Red","Roja","Vermella","Rossa"},
+    {"Off","Apaga","Apaga","Spegni"},
+    {"Flashlight off","Linterna apagada","Llanterna apagada","Torcia spenta"},
+    {"Turn on","Enciende","Encén","Accendi"},
+    {"Exit","Salir","Surt","Esci"}
+  };
+  for(const auto &label:labels)if(!strcmp(node.text,label.ca)){
+    strlcpy(node.text,tr(label),sizeof(node.text));
+    break;
+  }
+}
+static bool openLamp(){
+  if(!resident){
+    auto *raw=ps_malloc(sizeof(Scene::Program));
+    if(!raw)return false;
+    resident=new(raw) Scene::Program{};
+    if(!resident->load(bundledLamp,sizeof(bundledLamp),Studio::checksum(bundledLamp,sizeof(bundledLamp)))){
+      free(resident);resident=nullptr;return false;
+    }
+  }
+  program=resident;
+  session={};session.state=program->initial;
+  session.state.reg[0]=ui.lightTone;session.state.reg[1]=ui.lightLevel;
+  session.entered=millis();
+  return true;
+}
+static void closeApp(){
+  if(active && !builtIn())Studio::close();
+  active=false;program=nullptr;lightRunning=false;
+}
+// Waking the display or dismissing an alarm must not relight the beam.
+// Only the exact bundled program has this known pause screen.
+static void pauseLight(){
+  if(!lightRunning || session.state.page==2)return;
+  session.state.page=2;
+  session.entered=millis();
+  halo_damage_all();
+}
 
 static void icon(Layer &out,const uint8_t (&pixels)[8],float y,float size,uint32_t color) {
   for(int j=0;j<8;++j) {
@@ -30,12 +80,18 @@ static float buttonW(unsigned i) {return current.count==3 && i==2?224:276;}
 static void enter() {
   opened=millis();
   current={};
-  active=Studio::open(slot);
-  program=active?Studio::graphic(session):nullptr;
+  program=nullptr;
+  if(builtIn())active=openLamp();
+  else {
+    active=Studio::open(slot);
+    if(active)program=Studio::graphic(session);
+  }
   graphicReady=false;
+  lightRunning=program && (builtIn() || (program->info.bytes==sizeof(bundledLamp) &&
+               !memcmp(program->end-sizeof(bundledLamp),bundledLamp,sizeof(bundledLamp))));
   if(program){
     if(!Design::reserve(surface)){
-      Studio::close();program=nullptr;active=false;
+      closeApp();
     }else{
       surface->ready=false;
       strlcpy(current.title,program->info.title,sizeof(current.title));
@@ -43,7 +99,7 @@ static void enter() {
   }else if(active)Studio::show(current);
   halo_damage_all();
 }
-static void leave(){program=nullptr;graphicReady=false;if(active)Studio::close();active=false;}
+static void leave(){graphicReady=false;closeApp();}
 static void update(float) {
   if(!active)return;
   if(program){
@@ -53,8 +109,14 @@ static void update(float) {
     if(!tap && (!page.timeout || session.elapsed(millis())<page.timeout))return;
     Scene::Route result;
     const auto data=Design::inputs(*program,false,&session);
-    if(Studio::action(session,data,tap?int(f.x):-1,tap?int(f.y):-1,result) && result.effect==Scene::Exit)
-      halo_nav_back();
+    if(builtIn()){
+      const auto now=millis();
+      if(session.tick(*program,now) || !tap || !session.tap(*program,data,int(f.x),int(f.y),now,result))return;
+      if(ui.lightTone!=session.state.reg[0] || ui.lightLevel!=session.state.reg[1]){
+        ui.lightTone=session.state.reg[0];ui.lightLevel=session.state.reg[1];Mica::change(ui);
+      }
+    }else if(!Studio::action(session,data,tap?int(f.x):-1,tap?int(f.y):-1,result))return;
+    if(result.effect==Scene::Exit)halo_nav_back();
     return;
   }
   int pressed=-1;
@@ -78,7 +140,9 @@ static void layout(const HaloView &v) {
     const auto index=session.state.page;
     const auto &page=program->pages[index];
     const auto data=Design::inputs(*program,false,&session,page.mask);
-    graphicReady=surface->layout(*program,index,session.state,data,v,tint(),Studio::revision());
+    const auto revision=builtIn()?uint32_t(watch_language()):Studio::revision();
+    graphicReady=surface->layout(*program,index,session.state,data,v,tint(),revision,
+                                 builtIn()?translateLight:nullptr);
     if(!graphicReady)l.label(t24,tr({"Layout error","Error de diseño","Error de disseny","Errore grafico"}),CX,223,TEXT);
     l.finish();
     return;

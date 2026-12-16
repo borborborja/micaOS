@@ -22,7 +22,9 @@ El navegador executa el codi de les pantalles, els gestos i les miniapps de mica
 
 ## Crea una esfera o una app
 
-Prem **Crea esferes i apps** o **Taller → Crea**. Prova les sis plantilles, edita la paleta i tria **Edita les capes** per situar cada peça amb el ratolí o el dit. Prova també la vista de repòs. A les apps, els tocs de prova tenen el seu propi estat. Exporta la font `.micaface` o `.micaapp` abans de canviar de destí. El perfil conserva els programes instal·lats. [Manual MICA2, esquemes i exemples](mica2.md).
+Llisca avall sobre l’esfera o toca **Dreceres i avisos**. Obre la llanterna, regula la brillantor o prova les tres dreceres del botó. A **Ajustos → Pantalla i so → Gestos de l’esfera** pots canviar què passa quan llisques amunt o avall. Els gestos es guarden al perfil i es poden transferir al rellotge. També pots canviar-los directament a **Menú** del Taller físic per Bluetooth. [Guia dels accessos ràpids](gestos.md).
+
+Prem **Crea esferes i apps** o **Taller → Crea**. Prova les set plantilles, edita la paleta i tria **Edita les capes** per situar cada peça amb el ratolí o el dit. Prova també la vista de repòs. A les apps, els tocs de prova tenen el seu propi estat. Exporta la font `.micaface` o `.micaapp` abans de canviar de destí. El perfil conserva els programes instal·lats. [Manual MICA2, esquemes i exemples](mica2.md).
 
 ![Quatre plantilles d’esfera interpretades al navegador](previews/esferes-mica2.png)
 

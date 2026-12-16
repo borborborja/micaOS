@@ -20,12 +20,13 @@ if [[ ! -x "$folder/$sdk/bin/clang++" ]]; then
 fi
 "$folder/$sdk/bin/clang++" --version | head -1
 
+node tools/lamp.cjs "$folder"
 compile() {
   name=$1
   shift
   "$folder/$sdk/bin/clang++" "$@" -std=c++17 -O3 -DNDEBUG -flto -mexec-model=reactor -fno-exceptions \
  -Wl,--strip-all -Wl,-z,stack-size=524288 -Wl,--initial-memory=16777216 \
- -Wno-unknown-pragmas -Isimulator -Itests/host -Ilibraries/Halo/src -IHaloWatch \
+ -Wno-unknown-pragmas -I"$folder" -Isimulator -Itests/host -Ilibraries/Halo/src -IHaloWatch \
  simulator/main.cpp libraries/Halo/src/halo_{draw,ui,list,nav,roll}.cpp HaloWatch/src/halo_assets.cpp HaloWatch/src/studio.cpp -o "$folder/$name.wasm"
 }
 compile mica

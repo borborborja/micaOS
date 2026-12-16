@@ -41,6 +41,7 @@ DOCS = {
     "mica-web": "Mica Web",
     "openclaw": "Veu i OpenClaw",
     "pocket": "Mica Pocket",
+    "gestos": "Dreceres i avisos",
     "boto": "Botó BOOT",
     "taller": "Apps i mascotes",
     "mica2": "Dissenya amb MICA2",
@@ -105,7 +106,7 @@ def page(folder, version, title, relative, body, *, sdk=False):
 def manuals(folder, info, commit, apk, with_model, archive, *, sdk=False):
     md = MarkdownIt("commonmark", {"html": False}).enable("table")
     images = set()
-    chapters = {k: DOCS[k] for k in ("mica2", "mic2", "boto", "credits")} if sdk else DOCS
+    chapters = {k: DOCS[k] for k in ("mica2", "mic2", "gestos", "boto", "credits")} if sdk else DOCS
     for doc, title in chapters.items():
         source = ROOT / ("tests/qemu/README.md" if doc == "qemu" else f"docs/{doc}.md")
         tokens = md.parse(source.read_text(encoding="utf-8"))

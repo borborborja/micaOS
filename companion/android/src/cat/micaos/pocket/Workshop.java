@@ -166,7 +166,7 @@ final class Workshop {
         case "send":{
           byte[] bytes=Base64.decode(message.getString("frame"),Base64.NO_WRAP);
           if(!ui.link.connected||!ui.link.peer().equals(peer)||bytes.length<10||bytes.length>172||
-              bytes[0]!='@'||"?DKS+:=-MX".indexOf(bytes[1])<0)throw new IOException();
+              bytes[0]!='@'||"?DIKS+:=-MX".indexOf(bytes[1])<0)throw new IOException();
           String nonce=new String(bytes,2,8,UTF_8);
           if(!nonce.matches("[a-f0-9]{8}")||nonce.equals("00000000"))throw new IOException();
           if(bytes[1]==':'||bytes[1]=='='||bytes[1]=='X'){

@@ -75,6 +75,8 @@ static HaloView v_face;
 const char *const HALO_FX_NAME[HALO_FX_COUNT] = {"Zoom", "Fade", "Slide"};
 static HaloScreen over;
 static bool over_on, over_drag, over_closing;
+static int panel_direction; // +1 from above, -1 from below, 0 ordinary overlay
+static bool panel_opening;
 static uint8_t over_fx;
 static float over_x, over_y, over_s;  // откуда открыли: центр элемента и его размер относительно экрана
 static HaloSpring over_q, over_pull;  // 0 — циферблат, 1 — экран; насколько тянут снизу, px
@@ -150,6 +152,7 @@ bool halo_nav_on_face() {
 
 void halo_nav_face_open(const HaloScreen &s, uint8_t fx, float x, float y, float w, float h) {
   if (!halo_nav_on_face()) return;
+  panel_direction=0;panel_opening=false;
   over = s, over_on = true, over_fx = fx < HALO_FX_COUNT ? fx : 0, over_closing = false, over_drag = false;
   over_x = x, over_y = y, over_s = fmaxf(w, h) / HALO_W;
   halo_spring_set(over_q, 0), halo_spring_set(over_pull, 0);
@@ -159,6 +162,14 @@ void halo_nav_face_open(const HaloScreen &s, uint8_t fx, float x, float y, float
   halo_finger.owner = &over_owner;
   if (over.update) over.update(0);
   halo_finger.owner = owner;
+}
+
+void halo_nav_face_panel(const HaloScreen &screen,bool down,bool drag) {
+  if(!halo_nav_on_face())return;
+  if(drag && (!halo_finger.drag_start || halo_finger.horiz || !halo_finger_claim(&over_owner)))return;
+  halo_nav_face_open(screen,HALO_FX_SLIDE,CX,CX,HALO_W,HALO_H);
+  panel_direction=down?1:-1;
+  panel_opening=over_drag=drag;
 }
 
 float halo_nav_pull() {
@@ -174,14 +185,32 @@ static bool over_update(float dt) {
   // не берёт: иначе свайп снизу сразу после «назад» (хотели открыть галерею) хватал его как новый «назад», ставил путь
   // по пальцу как от открытого — и экран погоды на долю секунды показывался снова
   const bool open = over_q.target > 0.5f;
-  if (open && f.drag_start && !f.horiz && f.y < f.y0 && f.y0 > HALO_H - OVER_ZONE && !over_drag &&
-      halo_finger_claim(&over_owner))
+  const bool fromBottom=f.y<f.y0 && f.y0>HALO_H-OVER_ZONE;
+  const bool fromTop=panel_direction<0 && f.y>f.y0 && f.y0<OVER_ZONE;
+  if (open && f.drag_start && !f.horiz && (fromBottom || fromTop) && !over_drag &&
+      halo_finger_claim(&over_owner)){
+    if(panel_direction)panel_direction=fromTop?-1:1;
     over_drag = over_closing = true;
+  }
   if (cmd_back) {
     cmd_back = false;
     if (!over_drag) over_closing = true, over_q.target = 0;
   }
-  if (over_drag) {
+  if(over_drag && panel_direction){
+    const float d=panel_direction*(f.y-f.y0),v=panel_direction*f.vy;
+    if(f.down && f.owner==&over_owner){
+      over_q.x=halo_clamp01((panel_opening?0.f:1.f)+d/OVER_TRAVEL);
+      over_q.v=v/OVER_TRAVEL;
+    }else{
+      // A tiny aborted pull cannot trigger an action, even with a fast release.
+      const float distance=panel_opening?d:-d,velocity=panel_opening?v:-v;
+      const bool commit=f.released && f.owner==&over_owner && velocity>-700 &&
+                        (distance>OVER_TRAVEL/3 || (distance>=38 && velocity>700));
+      over_q.target=panel_opening==commit?1:0;
+      over_closing=over_q.target==0;
+      panel_opening=over_drag=false;
+    }
+  }else if (over_drag) {
     if (f.down && f.owner == &over_owner) {  // переход — за пальцем
       const float d = fmaxf(0, f.y0 - f.y);
       over_pull.x = d, over_pull.v = -f.vy, over_pull.target = 0;
@@ -211,6 +240,14 @@ static bool over_update(float dt) {
 // Виды циферблата (vf) и экрана над ним (vo) по пружине перехода
 static void over_views(HaloView &vf, HaloView &vo) {
   const float q = over_q.x, lift = 0.25f * over_pull.x;
+  if(panel_direction){
+    const float p=halo_clamp01(q);
+    vo={0,-panel_direction*(1-p)*HALO_H,1,p>0?1.f:0.f,false};
+    vf={0,panel_direction*p*60.f,1,1-p};
+    over_cover.x=CX;over_cover.y=CX+vo.y;over_cover.r=CX;
+    over_cover.alpha=p>0 && p<1 ? 1:0;
+    return;
+  }
   switch (over_fx) {
     case HALO_FX_ZOOM: {
       // Экран вырастает из элемента (масштаб — от его размера, центр — от его центра) и проявляется за первую треть;
@@ -293,6 +330,7 @@ void halo_nav_reset_face() {
     if (over.leave) over.leave();
     over = {};
   }
+  panel_direction=0;panel_opening=false;
   over_on = over_drag = over_closing = sheet_drag = back_drag = false;
   cmd_face = -1;
   cmd_back = clip = settle_frame = false;

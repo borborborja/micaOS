@@ -14,7 +14,7 @@ Amb l’HTML autònom només necessites una **Waveshare ESP32-S3 Touch AMOLED 1.
 | `Pont/Inicia-el-pont.command` | Engega l’assistent en un Mac. A Linux fes servir `bash Pont/Inicia-el-pont.command`. |
 | `Pont/Inicia-el-pont.cmd` | Engega el pont a Windows amb Python. |
 | `Pocket/` | Aplicacions d’Android i macOS. Els projectes d’iOS i watchOS són a `companion/apple` del codi font. |
-| `micaOS-0.9.0-rc7.mica` | Actualitza per Wi-Fi un rellotge que ja tingui micaOS i la mateixa clau pública. |
+| `micaOS-0.9.0-rc8.mica` | Actualitza per Wi-Fi un rellotge que ja tingui micaOS i la mateixa clau pública. |
 | `USB/` | Eines de terminal, imatges per segments i manifest de verificació. |
 
 Els ponts d’IA i les aplicacions són opcionals. No cal configurar cap compte per tenir hora, personatge, gravadora, alarma, temporitzador o joc.
@@ -46,7 +46,7 @@ Si tens Python i OpenSSL, obre un terminal a la carpeta descomprimida i executa 
 - **Bluetooth.** Obre **Bluetooth → Connecta**. Vincula [Mica Pocket](pocket.md) i copia el PIN al diàleg del sistema. El rellotge rep l’hora en connectar-se.
 - **Sense xarxa.** Toca **Data i hora** a la benvinguda o obre **Rellotges** i llisca fins a l’editor. Selecciona l’hora, els minuts, el dia, el mes, l’any o el fus. Prem `+` o `−` i després **Desa**. L’hora de Barcelona correspon a Madrid. Si la placa es queda sense alimentació, revisa l’hora en tornar a engegar.
 
-A **Ajustos → Personalitza**, llisca per canviar d’opció. Toca els costats del control per ajustar esfera, color, volum, espera, sempre activa, apagada, silenci, estalvi, dreceres de BOOT i personatge. **Pantalla** permet ajustar la brillantor. A **Idioma** pots escollir català, anglès, castellà o italià.
+A **Ajustos → Personalitza**, llisca per canviar d’opció. Toca els costats del control per ajustar esfera, color, volum, espera, sempre activa, apagada, silenci, estalvi, dreceres de BOOT, personatge i gestos de l’esfera. **Pantalla** permet ajustar la brillantor. A **Idioma** pots escollir català, anglès, castellà o italià.
 
 Per exemple, a **Ajustos → Botó BOOT** pots triar l’app **El pot** amb dos clics, **Esfera següent** amb tres i **Ordre de veu** amb una pulsació llarga. A la demo sense connexió, obre [Fes-la teva → Botó BOOT](../build/Prova-micaOS.html#boto). També ho pots configurar a Mica Web, a Pocket, al panell Wi-Fi i a l’instal·lador USB. [Consulta les dreceres i els modes de veu](boto.md).
 
@@ -82,7 +82,8 @@ El tauler **Mica Pont** que s’obre a l’ordinador configura la veu, el model,
 | Tocar la data a Mica | Obre **Avui**. Si falta l’hora pots entrar a la configuració. |
 | Tocar una esfera d’autor | Cada disseny defineix les zones tàctils. Al Taller obre la plantilla i prova els tocs abans d’instal·lar-la. |
 | Tocar el botó amb el micròfon i el nom de la Mica | Obre l’assistent. [Modes de veu i OpenClaw](openclaw.md). |
-| Lliscar amunt des de l’esfera | Obre **Apps**. Desplaça la llista i toca una aplicació. |
+| Lliscar avall des de l’esfera | Obre les [dreceres](gestos.md). Toca la campana per llegir els avisos o la llanterna per fer llum. |
+| Lliscar amunt des de l’esfera | De fàbrica, obre **Apps**. A **Ajustos → Personalitza → Gestos de l’esfera** pots triar que els avisos s’obrin lliscant amunt o avall. |
 | Arrossegar des de la vora esquerra cap a la dreta | Torna enrere. |
 | Lliscar des de la vora inferior cap amunt | Torna a l’esfera. |
 | BOOT una vegada | Apaga la pantalla. En una conversa, el botó té una funció específica d’àudio. |
@@ -125,6 +126,9 @@ Obre **Gravadora**. Amb un PIN configurat la pantalla es bloqueja en repòs. Pre
 Si la gravadora mostra **Espai no disponible**, fes una còpia de la placa. El sistema només inicialitza automàticament una partició verge. La inicialització manual, amb doble confirmació, esborra els enregistraments d’aquella partició.
 
 ## 6. Avisos, temps i Òrbita
+
+- [Avisos del telèfon](gestos.md). A la llista, toca una targeta per llegir-la. **Treu** elimina només aquella còpia del canell. El rebuig d’una trucada requereix el permís del telèfon. [Configura les fonts a Pocket](pocket.md).
+- [Llanterna](../build/Prova-micaOS.html#llanterna). Toca un color i regula la intensitat amb **−** i **+**. Els controls s’amaguen al cap de cinc segons. Toca la pantalla per recuperar-los. **Apaga** posa la llum en pausa.
 
 - **Rellotges** té cinc pàgines. A la primera, toca la freqüència per alternar **Diària** i **Un cop**. Ajusta l’hora amb **± h** i **± m**. Toca **Activa** per a la diària o **Afegeix** per a una de puntual. **So** permet escoltar Campana, Albada o Pols, ajustar el volum general o triar només pantalla. L’alarma mostra **Atura** i **+ 5 min**, també amb el bloqueig actiu. Es pot [sincronitzar amb Pocket](pocket.md). El temporitzador de fins a tres hores es pot aturar i reprendre. El cronòmetre permet parcials. La quarta pàgina ajusta la data i l’hora. La cinquena permet consultar i esborrar els avisos de veu i les alarmes puntuals.
 - Prova «Recorda’m d’aquí a cinc minuts treure el pastís del forn». Comprova el text i la durada i toca **Desa**. El rellotge admet sis avisos d’entre un minut i 24 hores. Pots ajornar-ne un cinc minuts. Els avisos persisteixen en reiniciar. Si falta l’hora, esperen a recuperar-la. El cronòmetre i el temporitzador són volàtils. Amb el dispositiu apagat no hi ha alertes.

@@ -13,16 +13,17 @@ const MicaButtons=(()=>{
     });
     return o;
   }
-  function show(field,o,apps=[],faces=[]){
+  function show(field,o,apps=[],faces=[],hasLight=true){
     const prefs=checked({...defaults,...o});
     keys.forEach((key,i)=>{
       const select=field(key),id=prefs[ids[i]];
       select.replaceChildren(...names.map((name,n)=>new Option(name,String(n))));
+      if(hasLight&&!apps.some(app=>app.id==="llanterna"))select.add(new Option("Llanterna","app.llanterna"));
       const group=document.createElement("optgroup");
       group.label="Apps instal·lades";
       for(const app of apps)if(valid(app.id))group.append(new Option(app.title,"app."+app.id));
       if(group.children.length)select.append(group);
-      if(id&&!apps.some(app=>app.id===id))select.append(new Option(id+" · pendent d’instal·lar","app."+id));
+      if(id&&!(hasLight&&id==="llanterna")&&!apps.some(app=>app.id===id))select.append(new Option(id+" · pendent d’instal·lar","app."+id));
       select.value=id?"app."+id:String(prefs[key]);
     });
     const face=field("face");

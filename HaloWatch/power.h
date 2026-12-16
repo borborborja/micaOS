@@ -50,6 +50,12 @@ static void pw_wake(uint8_t w) {  // the screen where it was, at full brightness
 // Every frame, first (before the face: Always On wants its digits without rolling)
 static int shortcutTarget=-1;
 static constexpr int showApps=FIRST_MINI+Mini::slots;
+static constexpr int showLamp=showApps+1;
+static int app_target(const char *id){
+  const int slot=Studio::findApp(id);
+  if(slot>=0)return FIRST_MINI+slot;
+  return !strcmp(id,ButtonSettings::lampId)?showLamp:-1;
+}
 static Mica::Buttons::Recognizer bootKey;
 static const char *quietMessage;
 static char shortcutApp[13];
@@ -76,9 +82,8 @@ static void shortcut_tick() {
   if (pw_mode!=PW_ACTIVE || dp_locked || ringing || Mica::due(halo_ms(),shortcutDeadline)) {cancel_keys();return;}
   if (!halo_nav_on_face() && !halo_nav_at_home())return;
   if (shortcutApp[0]) {
-    const int slot=Studio::findApp(shortcutApp);
-    if(slot<0){cancel_keys();return;}
-    shortcutTarget=FIRST_MINI+slot;
+    shortcutTarget=app_target(shortcutApp);
+    if(shortcutTarget<0){cancel_keys();return;}
     shortcutApp[0]=0;
   }
   // Settings has child screens. They need the menu's navigation stack,
@@ -148,14 +153,14 @@ static void key_message(const char *text) {
   quietMessage=text;
   quietUntil=halo_ms()+2000;
 }
-static void run_key(unsigned index) {
+static void run_key(unsigned index,bool physical=true) {
   namespace B=Mica::Buttons;
   pw_active_us=esp_timer_get_time();
   const auto action=ui.action(index);
   switch(action) {
     case B::Voice:
       shortcut(ENTRY_OPENCLAW);
-      bootVoice=index==2 ? BootVoice::Hold : BootVoice::Tap;
+      bootVoice=physical && index==2 ? BootVoice::Hold : BootVoice::Tap;
       voiceDeadline=shortcutDeadline;
       return;
     case B::Menu:shortcut(showApps);return;
@@ -166,7 +171,6 @@ static void run_key(unsigned index) {
       halo_damage_all();return;
     case B::Quiet:
       ui.dnd=!ui.dnd;
-      if (ui.dnd) Mica::clearCards(false);
       Mica::change(ui);
       key_message(ui.dnd ? tr({"Do not disturb","No molestar","No molestis","Non disturbare"}) :
          tr({"Alerts on","Avisos activos","Avisos activats","Avvisi attivi"}));
@@ -179,9 +183,9 @@ static void run_key(unsigned index) {
       return;
     case B::None:return;
     case B::App:{
-      const int slot=Studio::findApp(ui.targets[index]);
+      const int slot=app_target(ui.targets[index]);
       if (slot<0) {key_message(tr({"App missing","Falta la app","Falta l’app","App mancante"}));return;}
-      shortcut(FIRST_MINI+slot);
+      shortcut(slot);
       memcpy(shortcutApp,ui.targets[index],sizeof(shortcutApp));
       return;
     }

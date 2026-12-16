@@ -7,7 +7,7 @@ function panelDemo(g,el,go,canvas){
   const source=new TextDecoder().decode(Uint8Array.from(atob(el("demoPanel").textContent),c=>c.charCodeAt(0)));
   el("demoPanel").remove();
   const dec=new TextDecoder(),enc=new TextEncoder();
-  const keys="pixel color face lang zone idle dark shortcut volume alarm daily aod economy dnd weather lat lon brightness speech triple hold".split(" ");
+  const keys="pixel color face lang zone idle dark shortcut volume alarm daily aod economy dnd weather lat lon brightness speech triple hold swipes".split(" ");
   let stage=0,loaded=false,lastPin="",attempts=0,loggedIn=false,ssid="",pending=false;
   function string(ptr,length){
     const value=new Uint8Array(g.memory.buffer,ptr,length);
@@ -54,6 +54,7 @@ function panelDemo(g,el,go,canvas){
          day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,+x.value]));
     const now=Date.UTC(parts.year,parts.month-1,parts.day,parts.hour,parts.minute,parts.second)/1000;
     if(!g.applySettings(now))throw Error("Revisa el nom i els valors.");
+    el("swipes").selectedIndex=g.swipes();
     if("ssid" in data){ssid=data.ssid;put(g.savedNetwork(),33,ssid)}
     el("name").value=data.name;el("badname").hidden=true;el("name").setAttribute("aria-invalid","false");
     el("feedback").textContent="Canvis aplicats a la mostra";

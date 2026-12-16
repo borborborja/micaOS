@@ -264,8 +264,9 @@ test("phone demo pairs, keeps two events in sync, revokes and declines a call fr
   await page.locator("#details").check();
   await page.locator("#sendCall").click();
   await pause(900);await finger(233,372,true);
-  await wait(1<<25,0);
-  assert.match(await page.locator("#phoneReport").innerText(),/rebutjada/);
+  await page.locator("#phoneReport").filter({hasText:/rebutjada/}).waitFor();
+  // Declining the newer call must leave the preceding message in the inbox.
+  await wait(1<<25);
   await page.locator("#byePhone").click();
   await page.locator('#pocket[data-mode="0"]').waitFor();
   await page.locator("#backHome").click();await wait(256);

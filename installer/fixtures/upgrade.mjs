@@ -1,5 +1,5 @@
 // Optional upgrade test using actual signed helper builds in disposable homes.
-// Usage: node installer/fixtures/upgrade.mjs path/to/rc6-helper path/to/rc7-helper
+// Usage: node installer/fixtures/upgrade.mjs path/to/rc7-helper path/to/rc8-helper
 import {strict as assert} from "node:assert";
 import {join,resolve} from "node:path";
 import {readFile,writeFile} from "node:fs/promises";
@@ -9,15 +9,17 @@ const phrase="La prova de la Mica";
 const file=base=>join(base,"rellotge.micaweb");
 const [previous,current]=process.argv.slice(2);
 assert(previous&&current,"Pass the previous and current helper paths");
-let profile;
+let profile,source;
 process.env.MICA_PANEL_BINARY=resolve(previous);
 await laboratory(async({page,tab,base})=>{
-  assert.match(await page.textContent("#version"),/rc6/);
+  source=await page.textContent("#version");
+  assert.match(source,/rc[67]/);
   await tab("settings");
   await page.fill("#name","Bruna");
   await page.selectOption("#face",{index:2});
   await page.locator("details:has(#shortcut) summary").first().click();
   await page.selectOption("#shortcut",{index:3});
+  if(source.includes("rc7"))await page.selectOption("#triple","5");
   await page.click("#apply");
   await page.locator("#settingsInfo").filter({hasText:"aplicats"}).waitFor();
   await tab("profile");
@@ -29,18 +31,19 @@ await laboratory(async({page,tab,base})=>{
 
 process.env.MICA_PANEL_BINARY=resolve(current);
 await laboratory(async({page,tab,base,tap,ready})=>{
-  assert.match(await page.textContent("#version"),/rc7/);
+  assert.match(await page.textContent("#version"),/rc8/);
   const unlock=async()=>{
     await page.click("#welcomeBack");await page.fill("#phrase",phrase);await page.click("#persist");
     await page.locator("#profileLink").filter({hasText:"El meu perfil"}).waitFor();
     await tab("settings");
     assert.equal(await page.inputValue("#name"),"Bruna");
     assert.equal(await page.inputValue("#shortcut"),"3");
-    assert.equal(await page.inputValue("#triple"),"11");
+    assert.equal(await page.inputValue("#triple"),source.includes("rc7")?"5":"11");
   };
   await unlock();
   assert.equal(await page.locator("#face").evaluate(e=>e.selectedIndex),2);
   assert.equal(await page.inputValue("#hold"),"13");
+  assert.equal(await page.locator("#swipes").evaluate(e=>e.selectedIndex),0);
   assert.deepEqual(await readFile(file(base)),profile,"Reading the original should not overwrite it");
   await tab("studio");
   const host=page.locator("#studio");
@@ -50,11 +53,14 @@ await laboratory(async({page,tab,base,tap,ready})=>{
   await page.waitForTimeout(740);await tap(315,338);
   await page.locator("#view").filter({hasText:"Marea"}).waitFor();
   await tab("settings");await page.click("#buttonOptions summary");
-  await page.selectOption("#hold","4");await page.click("#apply");
+  await page.selectOption("#hold","4");
+  await page.locator("details:has(#swipes) summary").first().click();
+  await page.selectOption("#swipes",{index:1});await page.click("#apply");
   await page.locator("#settingsInfo").filter({hasText:"aplicats"}).waitFor();
   await tab("profile");await page.click("#lock");await page.locator("#welcomeBack").waitFor();await ready();
   await unlock();
   assert.equal(await page.inputValue("#hold"),"4");
+  assert.equal(await page.locator("#swipes").evaluate(e=>e.selectedIndex),1);
   assert.equal(await page.locator("#face").evaluate(e=>e.selectedOptions[0].textContent),"Marea");
-  console.log("MWEB1 · RC6 ciphertext preserved on read, new face and BOOT settings survive saving and reopening in RC7");
+  console.log("MWEB1 · "+source+" ciphertext preserved on read, new face, swipe and BOOT settings survive reopening in RC8");
 },{model:base=>writeFile(file(base),profile,{mode:0o600})});

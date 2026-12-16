@@ -71,7 +71,7 @@ bool savePrefs() {
   std::lock_guard<std::mutex> hold(preferenceWrite);
   const Options o = options();
   const Traits t = traits();
-  const bool ok = store.putBytes("prefs2", &o, sizeof(o)) == sizeof(o) &&
+  const bool ok = store.putBytes("prefs3", &o, sizeof(o)) == sizeof(o) &&
                   store.putBytes("traits", &t, sizeof(t)) == sizeof(t);
   storageError = !ok;
   return ok;
@@ -338,7 +338,7 @@ bool setDaily(unsigned minutes,bool enabled) {
   auto next=options();
   next.daily=enabled;
   next.alarm=minutes;
-  if (!next.valid() || store.putBytes("prefs2",&next,sizeof(next))!=sizeof(next))return false;
+  if (!next.valid() || store.putBytes("prefs3",&next,sizeof(next))!=sizeof(next))return false;
   put(prefs,next);
   return true;
 }
@@ -457,7 +457,7 @@ static bool reviewPhoneProfile(const char *body,size_t length,Studio::Ticket &ti
       }else{
         static const char *fields[]={"name","city","lang","zone","lat","lon","weather","face",
           "color","pixel","brightness","idle","dark","shortcut","volume","dnd","aod","speech",
-          "daily","alarm","economy","triple","hold","doubleApp","tripleApp","holdApp"};
+          "daily","alarm","economy","swipes","triple","hold","doubleApp","tripleApp","holdApp"};
         bool known=false;
         for(auto *field:fields)if(!strcmp(field,key)){known=true;break;}
         if(!known || !(cJSON_IsNumber(item) || cJSON_IsString(item)))return false;
@@ -497,7 +497,7 @@ bool applyConfig(cJSON *json) {
       || !number("idle",0,4,next.idle) || !number("dark",0,4,next.dark) || !number("shortcut",0,Buttons::App,next.shortcut)
       || !number("triple",0,Buttons::App,next.triple) || !number("hold",0,Buttons::App,next.hold)
       || !number("volume",0,100,next.volume) || !number("dnd",0,1,next.dnd) || !number("aod",0,1,next.aod)
-      || !number("speech",0,3,next.speech)
+      || !number("speech",0,3,next.speech) || !number("swipes",0,SwipeCount-1,next.swipes)
       || !number("daily",0,1,next.daily) || !number("alarm",0,1439,next.alarm)
       || !number("economy",0,1,next.economy)) return false;
   static const char *const keys[]={"doubleApp","tripleApp","holdApp"};
@@ -579,6 +579,13 @@ void withdrawCall(uint32_t nonce) {
   }
   portEXIT_CRITICAL(&guard);
 }
+bool dismissAlert(uint32_t serial) {
+  const auto now=millis();
+  portENTER_CRITICAL(&guard);
+  bool ok=removeAlert(feed[0],counts[0],serial,now);
+  portEXIT_CRITICAL(&guard);
+  return ok;
+}
 void clearCards(bool agenda) {
   portENTER_CRITICAL(&guard);
   counts[agenda] = 0;
@@ -614,12 +621,13 @@ void begin() {
   }});
   storageError = !store.begin("mica",false);
   // Keep the old record available to an OTA rollback.
-  if (store.getBytesLength("prefs2")!=sizeof(prefs) ||
-      store.getBytes("prefs2",&prefs,sizeof(prefs))!=sizeof(prefs) || !prefs.valid()) {
+  const auto readPrefs=[](const char *key,size_t size,uint32_t schema) {
     prefs={};
-    if (store.getBytesLength("prefs")!=legacyPrefs ||
-        store.getBytes("prefs",&prefs,legacyPrefs)!=legacyPrefs || !migratePrefs(prefs)) prefs={};
-  }
+    return store.getBytesLength(key)==size && store.getBytes(key,&prefs,size)==size &&
+        prefs.schema==schema && (schema==3 ? prefs.valid() : migratePrefs(prefs));
+  };
+  if(!readPrefs("prefs3",sizeof(prefs),3) && !readPrefs("prefs2",sizeof(prefs),2) &&
+      !readPrefs("prefs",legacyPrefs,1))prefs={};
   if (store.getBytesLength("wifi")==sizeof(wifi)) store.getBytes("wifi",&wifi,sizeof(wifi));
   wifi.ssid[32] = wifi.password[64] = 0;
   if (store.getBytesLength("traits")==sizeof(character)) store.getBytes("traits",&character,sizeof(character));

@@ -64,7 +64,18 @@ bool ht_begin(){
 HaloInputs halo_inputs(){return {true,true,true,0};}
 bool halo_power_off(){return false;}
 HaloBattery halo_battery(){return {true,true,true,false,77,3950};}
-int halo_touch_samples(HaloTouchSample *,int){return 0;}
+// Injected by the frame task, read one sample at a time by Halo's real
+// finger recognizer. Keeping one sample intentionally yields zero velocity.
+static int16_t testX=-1,testY=-1;
+void simulatedContact(int x,int y){testX=x;testY=y;}
+int halo_touch_samples(HaloTouchSample *out,int capacity){
+  if(capacity<=0 || testX<0)return 0;
+  out[0]={testX,testY,uint32_t(esp_timer_get_time())};
+  return 1;
+}
+// GPIO0 is active low. Model the pull-up that is absent in the VM.
+// The debouncer and gesture state machine run unchanged on the frame task.
+int simulatedBootLevel=1;
 uint8_t halo_pwr_event(){return 0;}
 bool halo_i2c_write(HaloI2c,uint8_t,uint8_t){return true;}
 bool halo_i2c_read(HaloI2c,uint8_t,uint8_t *v,int n){memset(v,0,n);return true;}

@@ -103,6 +103,7 @@ esp_err_t details(httpd_req_t *r) {
   cJSON_AddNumberToObject(json,"shortcut",o.shortcut);
   cJSON_AddNumberToObject(json,"triple",o.triple);
   cJSON_AddNumberToObject(json,"hold",o.hold);
+  cJSON_AddNumberToObject(json,"swipes",o.swipes);
   cJSON_AddStringToObject(json,"doubleApp",o.targets[0]);
   cJSON_AddStringToObject(json,"tripleApp",o.targets[1]);
   cJSON_AddStringToObject(json,"holdApp",o.targets[2]);

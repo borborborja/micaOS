@@ -167,7 +167,7 @@ function transferPlan(dev,board){
   if(p.settings){
     summary.push("Aplica els ajustos de "+p.settings.name+" amb l’alarma "+(p.settings.daily?"activada.":"desactivada."));
     for(const id of MicaButtons.ids.map(k=>p.settings[k]).filter(Boolean)){
-      if(![...p.apps,...catalog.items].some(app=>app.id===id))
+      if(id!=="llanterna"&&![...p.apps,...catalog.items].some(app=>app.id===id))
         summary.push("Faltarà instal·lar "+id+" per fer servir la seva drecera de BOOT.");
     }
   }

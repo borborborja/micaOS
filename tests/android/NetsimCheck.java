@@ -203,6 +203,13 @@ final class NetsimCheck {
     studio.until("$('capacity').textContent==='0 / 8' && !$('apps').inert");
     stage("Installed, used, kept after refusal, then removed Gots d’aigua");
     home(studio);
+    studio.js("$('menuTab').click()");
+    studio.until("!$('keyLayout').hidden && $('key-swipes').selectedIndex===0 && !$('menu').inert");
+    studio.js("($('key-shortcut').value='app.llanterna',$('key-swipes').selectedIndex=1,$('keySave').click())");
+    decide("6-a8cd06b6",true);
+    studio.until("$('status').textContent.includes('BOOT verificades') && !$('menu').inert && "+
+        "$('key-swipes').selectedIndex===1 && $('key-shortcut').value==='app.llanterna'");
+    stage("Verified physical gestures and flashlight shortcut with wrist consent");
     studio.js("$('petsTab').click()");
     studio.photo();
     test.runOnMainSync(()->screen.workshop.close());

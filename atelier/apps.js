@@ -123,7 +123,10 @@ function renderApps() {
 const keyField=k=>$("key-"+k);
 function renderMenu(){
   $("physicalKeys").hidden=!device?.keys;
-  if(device?.keys)MicaButtons.show(keyField,device.keys,device.items);
+  const gestures=Number.isInteger(device?.keys?.swipes);
+  $("keyLayout").hidden=!gestures;
+  if(gestures)keyField("swipes").selectedIndex=device.keys.swipes;
+  if(device?.keys)MicaButtons.show(keyField,device.keys,device.items,[],gestures);
   const target=$("switches");
   target.replaceChildren();
   const mask=device?.mask||0;
@@ -140,7 +143,12 @@ function renderMenu(){
   $("applyMenu").disabled=$("restoreMenu").disabled=!device?.ready;
 }
 function setupApps(){
-  $("keySave").onclick=()=>transact("B","",enc.encode(JSON.stringify(MicaButtons.read(keyField))));
+  $("keySave").onclick=()=>{
+    if(!device?.keys)return;
+    const values=MicaButtons.read(keyField);
+    if(Number.isInteger(device.keys.swipes))values.swipes=keyField("swipes").selectedIndex;
+    return transact("B","",enc.encode(JSON.stringify(values)));
+  };
   $("fromDisk").onclick=()=>$("appFile").click();
   $("appFile").onchange=async e=>{
     const f=e.target.files[0];e.target.value="";

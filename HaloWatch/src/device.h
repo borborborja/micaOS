@@ -90,6 +90,19 @@ void pushCard(const Card &card, bool agenda);
 void clearCards(bool agenda);
 void removeAppleCard(uint32_t uid);
 void withdrawCall(uint32_t nonce);
+// Only remove the alert the user actually opened. Never infer a call
+// action from a stale row or write a dismissal back to the phone.
+inline bool removeAlert(Card *list,unsigned &n,uint32_t serial,uint32_t now) {
+  if(!serial || !list)return false;
+  for(unsigned i=0;i<n;++i)if(list[i].serial==serial){
+    if(list[i].call && now-list[i].received<60000)return false;
+    memmove(list+i,list+i+1,(n-i-1)*sizeof(Card));
+    list[--n]={};
+    return true;
+  }
+  return false;
+}
+bool dismissAlert(uint32_t serial);
 Card card(unsigned index, bool agenda);
 unsigned cardCount(bool agenda);
 void portalOpen();

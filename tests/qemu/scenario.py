@@ -17,6 +17,7 @@ def run():
                 vm.wait(lambda: "cut power during recording" in vm.trace(), seconds=130)
                 assert expected in vm.trace()
                 assert "MICA SIM Opus" in vm.trace()
+                assert "swipe, inbox, brightness, BOOT and lamp OK" in vm.trace()
                 assert "screen PIN saved" in vm.trace()
                 assert "seek forward and back in Opus OK" in vm.trace()
                 # Stop the CPU before the app can close its pending note.
@@ -28,6 +29,7 @@ def run():
                 vm.wait(lambda: "restored preferences and recovered note" in vm.trace(), seconds=100)
                 assert expected in vm.trace()
                 assert "mount failed" not in vm.trace()
+                assert "gestures and lamp preferences restored" in vm.trace()
                 assert "screen PIN verified" in vm.trace()
                 assert "durable reminder, due on clock sync, dismissal committed" in vm.trace()
             finally:

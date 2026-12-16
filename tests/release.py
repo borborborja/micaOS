@@ -30,10 +30,10 @@ def check(folder, expected=None):
         assert (client/"Helpers"/name).read_bytes()==(folder/"Pont"/name).read_bytes()
     assert (client/"Resources/Installa-micaOS.html").read_bytes()==(folder/"Installa-micaOS.html").read_bytes()
     designs={"designs/faces/"+n+".micaface" for n in ("meridia","marea","refugi","radar")}
-    designs.update({"designs/apps/pot.micaapp","designs/apps/ritme.micaapp"})
+    designs.update({"designs/apps/pot.micaapp","designs/apps/ritme.micaapp","designs/apps/llanterna.micaapp"})
     wanted.update(designs)
-    wanted.update({"docs/mica2.html","docs/mic2.html","docs/boto.html","docs/previews/dreceres.png",
-                   "docs/previews/esferes-mica2.png","docs/previews/apps-mica2.png",
+    wanted.update({"docs/mica2.html","docs/mic2.html","docs/boto.html","docs/gestos.html","docs/previews/dreceres.png","docs/previews/panells.png",
+                   "docs/previews/esferes-mica2.png","docs/previews/apps-mica2.png","docs/previews/llanterna.png",
                    "sdk/mica.cjs","sdk/mica.js","sdk/buttons.js","sdk/mica.schema.json","sdk/schema.cjs"})
     assert wanted<=files,wanted-files
     subprocess.run(["node","sdk/schema.cjs","--check"],cwd=folder,check=True)

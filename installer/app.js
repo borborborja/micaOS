@@ -46,7 +46,7 @@ MicaButtons.keys.forEach((key,i)=>{
   name.textContent=["Dos clics","Tres clics","Pulsació llarga · 0,95 s"][i];
   const select=document.createElement("select");
   select.id=key;
-  select.append(new Option("Conserva la drecera",""),...MicaButtons.names.map((n,j)=>new Option(n,String(j))),new Option("Obre una app…","16"));
+  select.append(new Option("Conserva la drecera",""),...MicaButtons.names.map((n,j)=>new Option(n,String(j))),new Option("Llanterna","app.llanterna"),new Option("Obre una app…","16"));
   name.append(select);
   const target=document.createElement("label"),id=document.createElement("input");
   target.textContent="Identificador de l’app";target.hidden=true;
@@ -326,9 +326,11 @@ function settings(pairOnly=false) {
   }
   if (pairOnly) return data.ssid ? {ssid:data.ssid, password:data.password} : {};
   if ($("dial").selectedIndex<4)data.face=$("dial").selectedIndex;
+  if ($("swipes").value!=="")data.swipes=Number($("swipes").value);
   MicaButtons.keys.forEach((key,i)=>{
     const choice=$(key).value,id=MicaButtons.ids[i];
     if(!choice)return;
+    if(choice==="app.llanterna"){data[key]=16;data[id]="llanterna";return;}
     data[key]=Number(choice);
     data[id]=choice==="16"?$(id).value.trim():"";
     if(choice==="16"&&!MicaButtons.valid(data[id])){

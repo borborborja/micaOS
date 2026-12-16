@@ -29,7 +29,7 @@ struct Transfer {
   char op=0;
   uint32_t token=0,time=0,crc=0;
   unsigned size=0,position=0,slot=0,hidden=0;
-  bool cancelled=false;
+  bool cancelled=false,gestures=false;
   Buffer data;
   Mini::Info app;
   Pet::Info pet;
@@ -40,7 +40,7 @@ struct Transfer {
   unsigned sent=0,lines=0;
   void reset() {
     data.reset();
-    phase=Idle;cancelled=false;
+    phase=Idle;cancelled=gestures=false;
     lines=sent=position=size=slot=hidden=0;crc=token=0;op=0;
     ticket={};app={};pet={};home=Casa::emptyView;saved={};
   }
@@ -298,8 +298,11 @@ const char *prepare(Transfer &t) {
     // A public preference snapshot, with stable IDs for installed apps.
     const auto o=Mica::options();
     t.sent=0;t.lines=2;
-    snprintf(t.replies[0],replySize,"@%08lxK|1|%u|%s|%u|%s|%u|%s|%u",(unsigned long)t.token,
-        unsigned(o.shortcut),o.targets[0],unsigned(o.triple),o.targets[1],unsigned(o.hold),o.targets[2],unsigned(o.face));
+    char extra[5]{};
+    if(t.gestures)snprintf(extra,sizeof(extra),"|%u",unsigned(o.swipes));
+    snprintf(t.replies[0],replySize,"@%08lxK|%u|%u|%s|%u|%s|%u|%s|%u%s",(unsigned long)t.token,
+        t.gestures?2u:1u,unsigned(o.shortcut),o.targets[0],unsigned(o.triple),o.targets[1],
+        unsigned(o.hold),o.targets[2],unsigned(o.face),extra);
     snprintf(t.replies[1],replySize,"@%08lx=",(unsigned long)t.token);
     return nullptr;
   }
@@ -509,7 +512,11 @@ bool input(Link source,const void *frame,size_t bytes) {
     return true;
   }
   if(t.phase!=Idle)return false;
-  if(op=='?' || op=='D' || op=='I' || op=='K') {
+  if(op=='K'){
+    // Keep @K<nonce> and its v1 response byte-for-byte compatible with RC7.
+    if(bytes!=10 && !(bytes==11 && p[10]=='2'))return false;
+    t.gestures=bytes==11;
+  } else if(op=='?' || op=='D' || op=='I') {
     if(bytes!=10 || (op=='I' && (source!=Link::Phone || !profile.info)))return false;
   } else if(op=='-' || op=='S') {
     if(bytes!=19)return false;

@@ -146,8 +146,9 @@ void booted(bool){}
 void motionProbe(bool){}
 bool setLocalClock(const LocalClock &clock){hostTime=clock.epoch();return hostTime!=0;}
 void poll(){}
-Card alert;
 #ifndef MICA_SIM
+Card alert;
+bool dismissAlert(uint32_t serial){unsigned n=alert.serial?1:0;return removeAlert(&alert,n,serial,millis());}
 void clearCards(bool agenda){if (!agenda) alert={};}
 Card card(unsigned,bool agenda){if (!agenda) return alert;return {"Estudi de so","Revisar el pla de la setmana",uint32_t(hostTime+2760),false};}
 unsigned cardCount(bool agenda){return agenda || alert.serial?1:0;}

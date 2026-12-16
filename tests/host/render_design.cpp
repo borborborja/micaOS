@@ -55,7 +55,7 @@ int main(){
   using namespace Scene;
   setup();
   unsigned version=0;
-  for(const char *id:{"face-meridia","face-marea","face-refugi","face-radar","app-pot","app-ritme","stress"}){
+  for(const char *id:{"face-meridia","face-marea","face-refugi","face-radar","app-pot","app-ritme","app-llanterna","stress"}){
     std::ifstream in(std::string("build/designs/")+id+".mic2",std::ios::binary);
     assert(in.good());
     std::vector<uint8_t> bytes(std::istreambuf_iterator<char>(in),{});
@@ -79,7 +79,8 @@ int main(){
         char time[12];
         snprintf(time,sizeof(time),"10:%02d",frame/12);
         d.names[0]=time;d.names[1]="DC, 16 DES";d.names[2]="DC";d.names[3]="DES";d.names[4]="AM";
-        if(!p.face){state.reg[0]=frame*175;state.reg[1]=frame%8+1;}
+        if(!strcmp(id,"app-llanterna")){state.reg[0]=frame%3;state.reg[1]=(frame/3)%3+1;}
+        else if(!p.face){state.reg[0]=frame*175;state.reg[1]=frame%8+1;}
         HaloView view;
         if(frame>=60)view={float(71-frame),float(frame-60),.77f+.014f*(frame-60),.63f,true};
         resetDamage();

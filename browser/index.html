@@ -14,6 +14,7 @@
 <symbol id="mark" viewBox="0 0 32 32"><g fill="currentColor" stroke="none">
 <path d="M17 2h7v3h-3v3h-6V5h2zM7 9h18v3h4v3h2v10h-3v3h-4v2H8v-2H4v-3H1V15h2v-3h4z"/>
 <path fill="#10231e" d="M9 16h3v6H9zm11 0h3v6h-3zm-7 7h6v2h-6z"/></g></symbol>
+<symbol id="i-light" viewBox="0 0 24 24"><path d="M5 8h14l-4 6v7H9v-7zM9 14h6M12 2v3M5 3l2 2m12-2-2 2"/></symbol>
 <symbol id="i-tiles" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
 <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></symbol>
 <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10H3zM9 20v-7h6v7"/></symbol>
@@ -76,7 +77,8 @@
     <div class="paths">
      <button data-tab="voice"><span class="art mint"><svg><use href="#i-wave"/></svg></span><span><b>Parla amb OpenClaw</b><small id="helloVoice">Connecta el micròfon del Mac</small></span><svg><use href="#i-next"/></svg></button>
      <button data-tab="home"><span class="art blue"><svg><use href="#i-home"/></svg></span><span><b>Home Assistant i càmeres</b><small id="helloHome">Tria què vols veure i controlar</small></span><svg><use href="#i-next"/></svg></button>
-     <button data-tab="studio" data-sub="designs"><span class="art mint"><svg><use href="#i-watch"/></svg></span><span><b>Crea esferes i apps</b><small>Prova sis plantilles i edita les capes</small></span><svg><use href="#i-next"/></svg></button>
+     <button data-go="43"><span class="art yellow"><svg><use href="#i-light"/></svg></span><span><b>Dreceres i avisos</b><small>Prova la llanterna i els controls ràpids</small></span><svg><use href="#i-next"/></svg></button>
+     <button data-tab="studio" data-sub="designs"><span class="art mint"><svg><use href="#i-watch"/></svg></span><span><b>Crea esferes i apps</b><small>Prova set plantilles i edita les capes</small></span><svg><use href="#i-next"/></svg></button>
      <button data-tab="studio" data-sub="pets"><span class="art lilac"><svg><use href="#i-pixel"/></svg></span><span><b>Mascotes i catàleg d’apps</b><small id="helloPet">Crea la teva mascota píxel</small></span><svg><use href="#i-next"/></svg></button>
      <button data-tab="settings"><span class="art yellow"><svg><use href="#i-adjust"/></svg></span><span><b>Personalitza el rellotge</b><small>Botó BOOT, alarma, idioma i Wi-Fi</small></span><svg><use href="#i-next"/></svg></button>
     </div>
@@ -203,6 +205,11 @@
      </details>
      <details>
       <summary>Pantalla i so</summary>
+      <label>Gestos de l’esfera<select id="swipes">
+       <option>↓ Dreceres · ↑ Apps</option>
+       <option>↓ Dreceres · ↑ Avisos</option>
+       <option>↓ Avisos · ↑ Apps</option>
+      </select></label>
       <div class="pair"><label>Brillantor <output id="bright"></output><input type="range" min="0" max="8" id="brightness"></label>
        <label>Volum <output id="volumeText"></output><input type="range" min="0" max="100" id="volume"></label></div>
       <div class="pair"><label>Atenua al cap de<select id="idle"><option>10 s</option><option>15 s</option><option>30 s</option><option>1 min</option><option>2 min</option></select></label>

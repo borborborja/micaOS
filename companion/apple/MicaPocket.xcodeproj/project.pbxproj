@@ -332,6 +332,7 @@
 				"$(SRCROOT)/../../apps/series.micaapp",
 				"$(SRCROOT)/../../sdk/buttons.js",
 				"$(SRCROOT)/../../sdk/mica.js",
+				"$(SRCROOT)/../../designs/apps/llanterna.micaapp",
 				"$(SRCROOT)/../../designs/apps/pot.micaapp",
 				"$(SRCROOT)/../../designs/apps/ritme.micaapp",
 				"$(SRCROOT)/../../designs/faces/marea.micaface",

@@ -156,16 +156,35 @@ static void phone_draw() { phoneLayer.draw(); }
 static const HaloScreen MOBILE = {phone_enter,phone_update,phone_layout,phone_draw,false,HALO_HOME_UP};
 
 #include "shortcuts.h"
+static constexpr LocalText swipeTitle={"Dial gestures","Gestos de esfera","Gestos de l’esfera","Gesti quadrante"};
+static const char *swipeDownLabel(){
+  return ui.swipes==Mica::AlertsApps ? tr({"Alerts","Avisos","Avisos","Notifiche"}) :
+    tr({"Quick settings","Atajos","Dreceres","Comandi"});
+}
+static const char *swipeUpLabel(){
+  return ui.swipes==Mica::QuickAlerts ? tr({"Alerts","Avisos","Avisos","Notifiche"}) : tr(GALLERY_TITLE);
+}
+static void swipeLabels(Layer &l,float y,uint32_t color){
+  char text[64];
+  snprintf(text,sizeof(text),"%s · %s",tr({"Down","Abajo","Avall","Giù"}),swipeDownLabel());
+  l.label(t20,text,CX,y-16,color,1,205);
+  snprintf(text,sizeof(text),"%s · %s",tr({"Up","Arriba","Amunt","Su"}),swipeUpLabel());
+  l.label(t20,text,CX,y+16,color,1,205);
+}
+static void nextSwipes(int d){
+  ui.swipes=(ui.swipes+Mica::SwipeCount+d)%Mica::SwipeCount;
+  Mica::change(ui);
+}
 static constexpr LocalText optLabels[]={
   {"Face","Esfera","Esfera", "Quadrante"}, {"Colour","Color","Color", "Colore"}, {"Volume","Volumen","Volum", "Volume"},
   {"Always on","Siempre activa","Sempre activa", "Sempre attivo"},{"Dim after","Atenuar tras","Atenua al cap de", "Attenua dopo"},
   {"Sleep after","Apagar tras","Apaga al cap de", "Spegni dopo"}, {"Do not disturb","No molestar","No molestis", "Non disturbare"},
   {"Battery saver","Ahorro","Estalvi", "Risparmio"}, ButtonSettings::title,
-  {"Character","Personaje","Personatge","Personaggio"}
+  {"Character","Personaje","Personatge","Personaggio"},swipeTitle
 };
 static void options_enter() { optionPage=0; }
 static void options_update(float) {
-  optionPage=swipe_page(&optionPage,optionPage,10);
+  optionPage=swipe_page(&optionPage,optionPage,11);
   if (!tapped(CX,234,396,124)) return;
   const int d=halo_finger.x<184?-1:1;
   auto &o=ui;
@@ -180,6 +199,7 @@ static void options_update(float) {
     case 7:o.economy=!o.economy;break;
     case 8:halo_nav_open(ButtonSettings::screen);return;
     case 9:o.pixel^=1;break;
+    case 10:nextSwipes(d);return;
   }
   Mica::change(o);
 }
@@ -213,9 +233,10 @@ static void options_layout(const HaloView &v) {
     l.button(81,232,71,71,"-",tint());
     l.button(385,232,71,71,"+",tint());
   }
-  l.label(t_title,value,CX,232,TEXT,1,210);
+  if(optionPage==10)swipeLabels(l,232,TEXT);
+  else l.label(t_title,value,CX,232,TEXT,1,210);
   l.label(t20,tr({"Swipe to change setting","Desliza para cambiar el ajuste","Llisca per canviar d’ajust", "Scorri per cambiare opzione"}),CX,346,DIM);
-  l.dots(10,optionPage,410,tint());
+  l.dots(11,optionPage,410,tint());
   l.finish();
 }
 static void options_draw() { prefsLayer.draw(); }

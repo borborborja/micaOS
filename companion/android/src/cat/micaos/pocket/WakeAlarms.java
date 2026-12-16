@@ -68,7 +68,10 @@ final class WakeAlarms {
     return PendingIntent.getActivity(c,CLOCK_ID,show,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   }
   private static PendingIntent action(Context c,Event e,String action){
+    // A user tapped Stop or Snooze. Run this short, local action promptly
+    // even if background deliveries are queued. BLE remains asynchronous.
     Intent i=new Intent(c,WakeReceiver.class).setAction(action)
+      .addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
       .setData(Uri.parse("mica-private://wake/"+e.key())).putExtra(ARG,e.key());
     return PendingIntent.getBroadcast(c,CLOCK_ID,i,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   }

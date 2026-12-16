@@ -93,6 +93,8 @@ Acceptar la proposta al canell crea un esborrany a Pocket. Revisa’l al mòbil 
 
 ### Notificacions i connexió en segon pla
 
+A la Mica, llisca avall des de l’esfera i toca **Avisos**. Per accedir-hi directament, tria **Taller → Menú → Gestos de l’esfera** a Pocket. També hi pots assignar **Llanterna** a una de les dreceres de BOOT. Desa i confirma el codi al canell. [Gestos, lectura i descart individual](gestos.md).
+
 - **Android.** A **Ajustos → Tria aplicacions**, marca les fonts que et convingui compartir. Prem **Envia els avisos a aquesta Mica** i concedeix l’accés a les notificacions als ajustos del sistema. És un permís ampli. Pocket limita què transmet segons la teva selecció. Pots protegir el text i autoritzar el rebuig de trucades quan l’app d’origen ofereix l’acció. Si vols apagar la pantalla del mòbil, prem **Mantén l’enllaç en segon pla**. La notificació permanent permet desconnectar. El servei pot consumir més bateria.
 - **iPhone.** Permet compartir les notificacions del sistema als ajustos de Bluetooth de l’iPhone. A Pocket, tria les aplicacions, activa **Comparteix amb aquesta Mica** i escull si vols previsualitzacions i rebuig de trucades. El rellotge demana els avisos a iOS per ANCS. Per rebutjar una trucada cal que iOS ofereixi l’acció. En segon pla, iOS decideix quan activa l’app. Cal comprovar-ho en un iPhone real.
 - **macOS.** El client admet veu, notes, agenda i personalització. No reenvia les notificacions de les altres aplicacions.

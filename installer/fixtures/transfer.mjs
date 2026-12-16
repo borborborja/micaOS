@@ -29,6 +29,8 @@ export async function provision({page,tap,tab}){
   await tab("voice");await page.click('[data-reply="1"]');
   await tab("settings");await page.fill("#name","Mica lluna");
   await page.selectOption("#face",{index:5});
+  await page.locator("details:has(#swipes) summary").first().click();
+  await page.selectOption("#swipes",{index:2});
   await page.click("#buttonOptions summary");
   await page.selectOption("#shortcut","app.pot");await page.selectOption("#triple","11");await page.selectOption("#hold","4");
   await page.check("#daily");await page.fill("#alarm","07:07");
@@ -47,6 +49,7 @@ export async function provision({page,tap,tab}){
   catch(e){console.error("Reload",await page.textContent("#profileReport"));throw e}
   assert.equal(await page.inputValue("#name"),"Mica lluna");
   assert.equal(await page.inputValue("#ssid"),"LabWifi");
+  assert.equal(await page.locator("#swipes").evaluate(e=>e.selectedIndex),2);
   assert.equal(await page.inputValue("#shortcut"),"app.pot");assert.equal(await page.inputValue("#hold"),"4");
   assert.equal(await page.locator("#face").evaluate(e=>e.selectedIndex),5);
   assert.equal(await page.inputValue("#haKey"),"");

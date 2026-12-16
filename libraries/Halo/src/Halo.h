@@ -528,6 +528,9 @@ enum : uint8_t {
 };
 extern const char *const HALO_FX_NAME[HALO_FX_COUNT];
 void halo_nav_face_open(const HaloScreen &screen, uint8_t fx, float x, float y, float w, float h);
+// A vertical panel over the dial. Call on drag_start before the gallery
+// sees the gesture, or use drag=false to open from an accessibility control.
+void halo_nav_face_panel(const HaloScreen &screen,bool down,bool drag=true);
 float halo_nav_pull();  // жест назад снизу (и на циферблат снизу): на сколько px тянут (после — пружиной к 0); 0 — не тянут
 // С главного или с открытого на нём (стопка до 4 уровней); главный ещё доезжал к месту — сразу на место.
 // Назад (жест слева, halo_nav_back) — на уровень ниже

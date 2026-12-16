@@ -14,6 +14,14 @@ for filename in ("audio", "power", "touch", "display"):
     (halo / f"halo_{filename}.cpp").unlink()
 shutil.copyfile(HERE / "hardware.cpp", halo / "hardware.cpp")
 shutil.copyfile(HERE / "lab_serial.h", halo / "lab_serial.h")
+# Keep both GPIO readers on one pin state. With QEMU's unconnected
+# input, a permanent low level would trigger a phantom long press at boot.
+for source, read in [(halo / "halo_frame.cpp", "gpio_get_level(GPIO_NUM_0)"),
+                     (OUT / "HaloWatch/power.h", "digitalRead(0)"),
+                     (OUT / "HaloWatch/openclaw.h", "digitalRead(0)")]:
+    body = source.read_text()
+    assert body.count(read) == 1
+    source.write_text("extern int simulatedBootLevel;\n" + body.replace(read,"simulatedBootLevel"))
 core = halo / "halo_core.cpp"
 body = core.read_text()
 assert body.count("while (Serial.available())")==1

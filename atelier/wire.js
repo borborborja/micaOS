@@ -46,12 +46,33 @@ function inventory(lines) {
   if(items.length!==count || +!!custom!==pet || faces.filter(f=>f.active).length>1)throw err();
   return {mask,free,heap,minimum,psram,items,faces,custom,demo:!!demo,ready:!!available,damage};
 }
-function readKeys(lines){
-  const f=lines[0]?.split("|")||[];
-  if(lines.length!==1 || f.length!==9 || f[0]!=="K" || f[1]!=="1" ||
-     ![2,4,6].every(i=>/^(?:[0-9]|1[0-6])$/.test(f[i])) || !/^[0-7]$/.test(f[8]))
+function readKeys(lines,variant){
+  const f=lines[0]?.split("|")||[],gestures=variant==="2";
+  if(lines.length!==1 || f.length!==(gestures?10:9) || f[0]!=="K" || f[1]!== (gestures?"2":"1") ||
+     ![2,4,6].every(i=>/^(?:[0-9]|1[0-6])$/.test(f[i])) || !/^[0-7]$/.test(f[8]) ||
+     (gestures&&!/^[0-2]$/.test(f[9])))
     throw Error("El rellotge no ha confirmat les dreceres.");
-  return MicaButtons.checked({shortcut:+f[2],doubleApp:f[3],triple:+f[4],tripleApp:f[5],hold:+f[6],holdApp:f[7],face:+f[8]});
+  const prefs=MicaButtons.checked({shortcut:+f[2],doubleApp:f[3],triple:+f[4],tripleApp:f[5],hold:+f[6],holdApp:f[7],face:+f[8]});
+  if(gestures)prefs.swipes=+f[9];
+  return prefs;
+}
+// Never send a new command shape to a paired RC7. The web client has
+// already verified the firmware. Pocket queries its version once per link.
+let pairedVersion;
+async function physicalPreferences(){
+  if(!pairedVersion){
+    pairedVersion=service.firmware;
+    if(!pairedVersion){
+      const info=await requestStudio("I"),fields=info[0]?.split("|")||[];
+      if(info.length!==1 || fields.length!==8 || fields[0]!=="I" || fields[1]!=="1" ||
+         !/^[a-z0-9.-]{1,23}$/.test(fields[2]))throw Error("La Mica no ha confirmat la versió.");
+      pairedVersion=fields[2];
+    }
+  }
+  const release=/^0\.9\.0-rc(\d+)$/.exec(pairedVersion);
+  if(release && +release[1]<7)return null;
+  const extended=(release && +release[1]>=8)||pairedVersion==="0.9.0";
+  return requestStudio("K",extended?"2":"");
 }
 async function requestStudio(op,detail="",bytes=null) {
   const id=hex(crypto.getRandomValues(new Uint32Array(1))[0]||1);
@@ -95,7 +116,7 @@ async function requestStudio(op,detail="",bytes=null) {
         const row=ticket.inbox.shift().slice(9);
         if(row[0]==="!")throw Error(reasons[row.slice(1)]||"El rellotge ha rebutjat el canvi.");
         if(op==="?" || op==="D" || op==="I" || op==="K") {
-          if(row==="=")return op==="K"?readKeys(lines):op==="I"?lines:op==="D"?readHome(lines):inventory(lines);
+          if(row==="=")return op==="K"?readKeys(lines,detail):op==="I"?lines:op==="D"?readHome(lines):inventory(lines);
           if(lines.length>=(op==="?"?14:10))throw Error("Resposta inesperada.");
           lines.push(row);
         } else if(row==="?" && !review && op!=="M") {
@@ -151,7 +172,7 @@ async function transact(op,detail="",bytes=null,home=null) {
         detail[0]==="8"?"Has recuperat el personatge original.":"App desinstal·lada i dades esborrades.";
     }
     device=await requestStudio("?");
-    if(service.keys && device.ready)device.keys=await requestStudio("K");
+    if(service.keys && device.ready)device.keys=await physicalPreferences();
     if(changed) {
       const matches=op==="B"?device?.keys&&Object.entries(JSON.parse(text.decode(bytes))).every(([k,v])=>v===device.keys[k]):
         op==="H"?device?.ready && device.items.some(x=>x.id==="casa") &&

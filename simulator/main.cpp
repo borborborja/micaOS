@@ -97,7 +97,8 @@ void talk(bool down){
   }
 }
 void decline(uint32_t id){
-  if(id && id==Mica::alert.call){Mica::alert={};++Demo::declined;}
+  if(!id)return;
+  for(const auto &c:Mica::inbox)if(c.call==id){Mica::withdrawCall(id);++Demo::declined;return;}
 }
 void cancel(){
   Mica::approval.clear(true);
@@ -233,6 +234,9 @@ API(sceneReads) unsigned sceneReads(unsigned app){
   if(app)return Workshop::surface?Workshop::surface->evaluations:0;
   return Design::dial?Design::dial->surface.evaluations:0;
 }
+API(panelPage) int panelPage(){return Panels::page;}
+API(swipes) unsigned swipes(){return Mica::options().swipes;}
+API(alertCount) unsigned alertCount(){return Mica::cardCount(false);}
 API(scenePage) int scenePage(){return Workshop::program?Workshop::session.state.page:-1;}
 API(sceneVar) int sceneVar(unsigned i){return Workshop::program && i<Workshop::program->vars?Workshop::session.state.reg[i]:-1;}
 API(shopName) char *shopName(){return ui.name;}
@@ -256,6 +260,12 @@ API(demoButtonsRevision) uint32_t demoButtonsRevision() {
   if(!version || last.shortcut!=o.shortcut || last.triple!=o.triple || last.hold!=o.hold ||
      memcmp(o.targets,last.targets,sizeof(o.targets))) {last=o;++version;}
   return version;
+}
+API(demoSwipes) bool demoSwipes(unsigned mode){
+  if(mode>=Mica::SwipeCount || dp_locked || Mica::closing || ringing || Workshop::overlay ||
+     Mica::radio==Mica::Radio::Portal || Mica::approval.view().token)return false;
+  auto o=Mica::options();o.swipes=mode;Mica::change(o);
+  return true;
 }
 API(demoShortcut) bool demoShortcut(unsigned index,unsigned value) {
   if(index>=3 || value>Mica::Buttons::App || dp_locked || Mica::closing || ringing ||
@@ -293,8 +303,14 @@ API(action) void action(int page) {
   if(page==31){++mockMotion;return;}
   if(page==32 && !webShown){
     Phone::enable(true);
-    Mica::alert={"Júlia","Ens trobem al parc a les sis?",uint32_t(hostTime),0,0,millis()};
-    Mica::alert.serial=++Demo::alertSerial;
+    Mica::Card message{};
+    switch(Demo::alertSerial%3){
+      case 0:message={"Júlia","Ens trobem al parc a les sis?"};break;
+      case 1:message={"Biblioteca","Pots recollir el llibre fins divendres."};break;
+      default:message={"Andreu","He deixat les claus a l’entrada."};break;
+    }
+    message.utc=uint32_t(hostTime);
+    Mica::pushCard(message,false);
     return;
   }
   #endif
@@ -303,6 +319,19 @@ API(action) void action(int page) {
   if(page==35){commands["swipe"]("right");return;}
   if(page==36){commands["swipe"]("up edge");return;}
   if(page==37){halo_nav_back();return;}
+  if(page==46){commands["swipe"]("down edge");return;}
+  if(page>=43 && page<=45){
+    if(dp_locked || ringing || Workshop::overlay || Mica::approval.view().token || Mica::closing)return;
+    cancel_keys();
+    if(page==45){
+      shortcut(app_target(ButtonSettings::lampId));
+      strlcpy(shortcutApp,ButtonSettings::lampId,sizeof(shortcutApp));
+      return;
+    }
+    if(!halo_nav_on_face()){halo_nav_to_face(true);halo_nav_back();}
+    Demo::nextPage=page;
+    return;
+  }
   #ifndef MICA_WEB
   if(page==38){hostTime+=60-hostTime%60;fc_check=true;return;}
   if(page==39){Phone::enable(Phone::sample.mode!=Phone::Connected);claw_stop();return;}
@@ -378,8 +407,14 @@ static void step(unsigned dt){
     touchHistory[0]={Demo::px,Demo::py,hf_finger_t};
   }else samplesIn=0;
   if (Demo::nextPage>=0) {
-    const bool face=Demo::nextPage==20;
-    if(face?halo_nav_on_face():halo_nav_at_home())Demo::nextPage=-1;
+    const bool face=Demo::nextPage!=21;
+    if(face?halo_nav_on_face():halo_nav_at_home()){
+      if(Demo::nextPage==43 || Demo::nextPage==44){
+        const bool inbox=Demo::nextPage==44;
+        Panels::open(inbox?Panels::Inbox:Panels::Quick,!inbox || ui.swipes!=Mica::QuickAlerts,false);
+      }
+      Demo::nextPage=-1;
+    }
     else if(!halo_finger.down)halo_nav_to_face(face);
   }
   Mica::Screen::gate.process();
