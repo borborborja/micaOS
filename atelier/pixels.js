@@ -31,8 +31,7 @@ function palette(spec) {
     [255,238,204],white,[255,146,153],[190,83,106],mix(a,dark,.44),a,mix(a,white,.54),
     [255,207,88],[66,76,92],[250,255,255]];
 }
-function rig(d,row,k) {
-  const area=new Uint8Array(36*39);
+function rig(d,row,k,pivotOnly=false) {
   const s=d.species,cat=s==="gat",fox=s==="guineu",dog=s==="gos",rabbit=s==="conill";
   const panda=s==="panda",bear=s==="os"||panda,dragon=s==="drac",frog=s==="granota",owl=s==="mussol";
   const penguin=s==="pingui",bird=owl||penguin,bot=s==="robot"||s==="brot",ghost=s==="fantasma",axolotl=s==="axolot";
@@ -44,8 +43,10 @@ function rig(d,row,k) {
   const bounce=jump?[0,1,-2,-3,0][k]:run?-(k%2):0;
   const pulse=looking?0:run?0:jump?(k===1?1:0):sad?1:([0,0,0,-1,-1,0,0,0][k]);
   const base=(ghost?34:35)+bounce;
-  const center=run?18:18;
+  const center=18;
   const fy=base-16+pulse,fx=center+Math.sign(gx),maskY=fy+Math.sign(gy),maskX=fx+Math.sign(gx);
+  if(pivotOnly)return {x:row===2?35-maskX:maskX,y:maskY,side:row===2?-1:1};
+  const area=new Uint8Array(36*39);
   function put(x,y,c){if(x>=0&&x<36&&y>=0&&y<39)area[y*36+x]=c}
   function box(x,y,w,h,c){for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)put(i,j,c)}
   function oval(x,y,rx,ry,c) {

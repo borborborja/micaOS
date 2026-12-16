@@ -270,3 +270,53 @@ test("cancel the watch prompt and return to a readable catalogue",async t=>{
   assert.equal(await get("#capacity").textContent(),"0 / 8");
   assert.equal(await get("#catalog .row").count(),8);
 });
+
+test("draw one mark on a moving face, undo it, revise a single pose, zoom and cancel without changing the saved animation",async t=>{
+  const {page,get,click,status,host}=await workshop(t,"mascotes",320);
+  const original=await exportPet(page,click);
+  await click("#paintTab");
+  await get("#paintCanvas").waitFor();
+  const fit=async()=>assert.ok(await host.evaluate(h=>h.scrollWidth<=h.clientWidth+1));
+  await fit();
+  const draw=async(x,y)=>{
+    const grid=get("#paintCanvas");
+    await grid.scrollIntoViewIfNeeded();
+    const b=await grid.boundingBox();
+    await page.touchscreen.tap(b.x+(x+.5)*b.width/36,b.y+(y+.5)*b.height/39);
+  };
+  await click("#paintPalette button:nth-child(14)");
+  await draw(17,12);
+  await click("#paintUndo");assert.ok(await get("#paintUndo").isDisabled());
+  await click("#paintRedo");assert.ok(await get("#paintRedo").isDisabled());
+  await click("#paintZoom");await fit();await click("#paintPan");
+  assert.ok(await get("#paintPan").getAttribute("aria-pressed")==="true");
+  await click("#paintZoom");
+  await click("#paintApply");await status(/Dibuix aplicat/);
+  const changed=await exportPet(page,click);
+  assert.equal(original.length,changed.length);
+  const differences=[];
+  for(let f=0;f<73;f++) {
+    const start=80+f*702;
+    const modified=[];
+    for(let i=0;i<702;i++)if(original[start+i]!==changed[start+i])modified.push(i);
+    assert.equal(modified.length,1,"Changed pixels in frame "+f);
+    differences.push(modified[0]);
+  }
+  assert.ok(new Set(differences).size>=6,"Stroke follows the head");
+  await click("#paintTab");
+  await get("#paintScope").selectOption("one");
+  await get("#paintPose").selectOption("3");await click("#paintNext");
+  assert.equal(await get("#paintFrame").textContent(),"2/4");
+  await click("#paintMirror");await draw(9,3);
+  await click("#paintApply");await status(/Dibuix aplicat/);
+  const revised=await exportPet(page,click);
+  const at=80+(22+1)*702;
+  assert.deepEqual(revised.subarray(0,at),changed.subarray(0,at));
+  assert.deepEqual(revised.subarray(at+702),changed.subarray(at+702));
+  const nibble=(x,y)=>(revised[at+y*18+(x>>1)]>>(x%2===0?4:0))&15;
+  assert.equal(nibble(9,3),13);assert.equal(nibble(26,3),13);
+  await click("#paintTab");await click("#paintBlank");await click("#paintBlank");await click("#paintApply");
+  await status(/almenys vuit/);
+  await click("#paintBack");
+  assert.deepEqual(await exportPet(page,click),revised);
+});

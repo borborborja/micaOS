@@ -141,7 +141,7 @@ function drawPose(canvas,bytes,index) {
 function stopAnimation(){cancelAnimationFrame(animated);animated=0}
 function animate() {
   stopAnimation();
-  if(removed||!active||tab!=="pets"||!atlas)return;
+  if(removed||!active||tab!=="pets"||!atlas||painting)return;
   const tick=now=>{
     if(!startTime)startTime=now;
     const index=Number($("pose").value);
@@ -369,6 +369,7 @@ function setupCreator(){
   });
   $("keep").onclick=()=>petTask(storePet);
   $("petsSaved").onclick=()=>showCollection(true);
+  setupPainter();
   changeDesign({...defaults,name:"Flama"});
   showCollection();loadCollection();
 }

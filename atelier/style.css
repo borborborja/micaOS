@@ -99,3 +99,40 @@ progress{width:100%;height:7px;display:block;accent-color:var(--teal);margin-top
   h2{font-size:21px}.seg button,.tools button{font-size:13px}.body b{font-size:15px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.painting>:not(#paintLab){display:none!important}
+#paintLab{max-width:470px;margin:auto}
+#paintLab .heading{position:sticky;top:0;background:var(--bg);z-index:3;padding:6px 0;gap:6px;margin:0 0 7px}
+#paintLab .heading h2{flex:1}
+.studio:has(#pets.painting:not([hidden]))>.seg,.studio:has(#pets.painting:not([hidden]))>.connection{display:none}
+#paintApply{font-size:15px;min-height:42px}
+.brushPanel{border-radius:20px;background:#1a2224;padding:12px}
+#paintScope{width:calc(100% - 65px);font-size:15px}
+#paintClip{width:100%;max-width:var(--brushWidth,44svh);aspect-ratio:36/39;overflow:auto;scrollbar-width:thin;margin:11px auto;border-radius:4px;box-shadow:0 0 0 1px #526060;background:#273034}
+#paintCanvas{display:block;width:100%;max-width:none;height:auto;touch-action:none;image-rendering:pixelated}
+#paintClip.zoom #paintCanvas{width:200%}
+#paintCanvas:focus-visible{outline:2px solid var(--teal);outline-offset:-2px}
+#paintPalette{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin:12px 0}
+#paintPalette button{min-height:0;aspect-ratio:1;width:100%;max-height:48px;padding:0;border-radius:12px;font-size:18px;border:1px solid #ffffff38}
+#paintPalette button:first-child{color:#fff;background:repeating-linear-gradient(45deg,#4c5d5c 0 6px,#313a3a 6px 12px)}
+#paintPalette button[aria-pressed=true]{outline:2px solid #fbfff8;outline-offset:2px}
+.brushActions,.stepper{display:flex;align-items:center;gap:6px;justify-content:space-between}
+.brushActions button,.stepper button{min-width:36px;min-height:40px;padding:6px 8px;flex:1;border-radius:14px}
+.brushActions button[aria-pressed=true]{background:var(--teal);color:#08241d}
+#paintUndo,#paintRedo,.stepper button{font-size:22px;line-height:1;max-width:55px}
+#paintInk{padding:0 3px;width:50px;height:36px;min-height:36px}
+#paintBlank{padding-inline:10px}
+#inkLabel{flex:1;font-size:13px}
+.stepper{margin:8px 0;gap:8px}
+.stepper select{flex:3;font-size:15px}
+#paintFrame{font-size:13px;color:var(--ink)}
+#trackOption{font-size:15px}
+@media(max-width:400px){
+  .tools button{padding-inline:1px;font-size:12px}
+  .brushPanel{padding:9px}
+  .brushActions{gap:4px;flex-wrap:wrap}
+  .brushActions button{padding-inline:4px;font-size:12px;min-width:42px}
+  #paintSample,#paintMirror{min-width:56px}
+  #paintUndo,#paintRedo,#paintZoom{min-width:36px;max-width:40px}
+  #paintPalette{gap:7px}
+  #paintPalette button{border-radius:8px}
+}

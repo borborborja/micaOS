@@ -51,7 +51,41 @@
     <div class="tools">
       <button type="button" id="ideaTab" aria-pressed="true">Descriu-la</button>
       <button type="button" id="editTab" aria-pressed="false">Edita</button>
+      <button type="button" id="paintTab" aria-pressed="false">Dibuixa</button>
       <button type="button" id="fileTab" aria-pressed="false">Importa</button>
+    </div>
+    <div id="paintLab" hidden>
+      <div class="heading"><h2>Dibuixa</h2><button class="link" id="paintBack" type="button">Cancel·la</button><button type="button" id="paintApply" class="primary">Aplica</button></div>
+      <div class="brushPanel">
+        <div class="flex">
+          <label for="paintScope">Pinta</label>
+          <select id="paintScope"><option value="all">Tots els gestos</option><option value="pose">Aquest gest</option><option value="one">Aquest fotograma</option></select>
+        </div>
+        <div id="paintClip"><canvas id="paintCanvas" width="432" height="468" tabindex="0" aria-label="Pinta en una graella de 36 per 39. Mou el cursor amb les fletxes i pinta amb la barra d’espai."></canvas></div>
+        <div class="brushActions">
+          <button type="button" id="paintUndo" class="ghost" aria-label="Desfés el traç">↶</button>
+          <button type="button" id="paintRedo" class="ghost" aria-label="Refés el traç">↷</button>
+          <button type="button" id="paintSample" class="ghost" aria-pressed="false">Pipeta</button>
+          <button type="button" id="paintMirror" class="ghost" aria-pressed="false">Mirall</button>
+          <button type="button" id="paintPan" class="ghost" hidden aria-pressed="false">Mou</button>
+          <button type="button" id="paintZoom" class="ghost" aria-label="Amplia la graella" aria-pressed="false">2×</button>
+        </div>
+        <div id="paintPalette" role="group" aria-label="Goma i 15 colors"></div>
+        <div class="flex">
+          <label for="paintInk" id="inkLabel">Canvia el color</label>
+          <input type="color" id="paintInk">
+          <button type="button" class="link" id="paintBlank">En blanc</button>
+        </div>
+        <div class="stepper">
+          <select id="paintPose" aria-label="Gest per dibuixar"></select>
+          <button type="button" class="ghost" id="paintPrev" aria-label="Fotograma anterior">‹</button>
+          <span class="code" id="paintFrame"></span>
+          <button type="button" class="ghost" id="paintNext" aria-label="Fotograma següent">›</button>
+        </div>
+        <label id="trackOption" class="switch"><span>Segueix la cara</span><input id="paintTrack" type="checkbox" checked></label>
+        <p id="paintHint" class="tip"></p>
+        <button class="primary wide" type="button" id="useArt">Aplica el dibuix</button>
+      </div>
     </div>
     <div id="idea">
       <label for="prompt">Com te la imagines?</label>

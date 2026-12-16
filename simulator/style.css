@@ -129,7 +129,7 @@ button[data-route="42"]{background:#e2f1e7;color:#12564f;border-color:#acc4b8}
 #workshop .lead{font-size:16px;min-height:auto;margin-bottom:16px}
 #workshop .return{margin:8px 0}
 #workshop .return button{color:var(--teal);font-size:14px;padding:8px 2px}
-#tryStudio{background:#101617;box-shadow:0 12px 25px -13px #12281b60;padding:15px 16px 0;border-radius:26px;overflow:auto;max-height:clamp(460px,66svh,770px);scrollbar-width:thin;scrollbar-color:#506761 #101617}
+#tryStudio{--brushWidth:34svh;background:#101617;box-shadow:0 12px 25px -13px #12281b60;padding:15px 16px 0;border-radius:26px;overflow:auto;max-height:clamp(460px,66svh,770px);scrollbar-width:thin;scrollbar-color:#506761 #101617}
 #phoneStudio{margin-top:15px;width:100%}
 @media(min-width:881px){main:has(#workshop:not([hidden])){padding:19px 0;gap:6%}}
 @media(max-width:880px){

@@ -83,6 +83,7 @@ function makeWorkshop(host,service) {
   /*pixels*/
   /*import*/
   /*creator*/
+  /*paint*/
   function repaint() {
     $("dot").classList.toggle("on",!!device);
     $("sync").disabled=busy||!online;

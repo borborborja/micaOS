@@ -24,7 +24,7 @@ def workshop():
         "CATALOG": catalog,
     }.items():
         script = script.replace("/*" + marker + "*/", json.dumps(value, ensure_ascii=False).replace("<", "\\u003c"))
-    for name in ("wire", "apps", "pixels", "import", "creator"):
+    for name in ("wire", "apps", "pixels", "import", "creator", "paint"):
         script = script.replace(f"/*{name}*/", read(f"{name}.js"))
     assert "</script" not in script.lower()
     return script
