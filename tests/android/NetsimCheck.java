@@ -1,0 +1,341 @@
+package cat.micaos.pocket;
+
+import android.app.Instrumentation;
+import android.app.UiAutomation;
+import android.content.*;
+import android.net.LocalSocket;
+import android.net.LocalSocketAddress;
+import android.net.Uri;
+import android.os.*;
+import android.provider.CalendarContract.Events;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.io.*;
+import java.nio.file.Files;
+import java.util.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static cat.micaos.pocket.CalendarCheck.require;
+
+/** Only inside the temporary AVD started by tools/check_android_ble.sh. The
+ * instrumentation leaves Link and its BluetoothGattCallback untouched. */
+final class NetsimCheck {
+  private final Instrumentation test;
+  private final Context app;
+  private final UiAutomation ui;
+  private Main screen;
+  private BufferedReader input;
+  private PrintWriter out;
+  private String address;
+  NetsimCheck(Instrumentation test) {
+    this.test=test;app=test.getTargetContext();ui=test.getUiAutomation();
+  }
+  private void stage(String label){
+    Bundle b=new Bundle();b.putString("stage",label);test.sendStatus(0,b);
+  }
+  private void shell(String command)throws IOException{
+    try(InputStream p=new ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command))){
+      while(p.read()!=-1){}
+    }
+  }
+  private String probe(String command)throws IOException{
+    out.println(command);
+    String response=input.readLine();
+    if(response==null)throw new EOFException("Watch command "+command);
+    return response;
+  }
+  private void tap(String key)throws Exception{
+    require("ok".equals(probe(key)),"Rejected tap "+key);
+  }
+  private void await(String command,String value,int seconds)throws Exception{
+    long end=SystemClock.elapsedRealtime()+seconds*1000L;
+    do{
+      if(value.equals(probe(command)))return;
+      Thread.sleep(90);
+    }while(SystemClock.elapsedRealtime()<end);
+    throw new AssertionError("Watch condition missing "+command);
+  }
+  private void check(String condition)throws Exception{await("check-"+condition,"ok",10);}
+  private boolean linked(){
+    boolean[] yes={false};
+    test.runOnMainSync(()->yes[0]=address.equalsIgnoreCase(screen.link.peer()));
+    return yes[0];
+  }
+  private static List<AccessibilityNodeInfo> tree(AccessibilityNodeInfo root){
+    List<AccessibilityNodeInfo> nodes=new ArrayList<>();
+    if(root!=null)nodes.add(root);
+    for(int i=0;i<nodes.size()&&i<400;i++){
+      AccessibilityNodeInfo n=nodes.get(i);
+      for(int k=0;k<n.getChildCount();k++){
+        AccessibilityNodeInfo child=n.getChild(k);
+        if(child!=null)nodes.add(child);
+      }
+    }
+    return nodes;
+  }
+  private static boolean click(AccessibilityNodeInfo node){
+    for(;node!=null;node=node.getParent())
+      if(node.isClickable()&&node.isEnabled())return node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+    return false;
+  }
+  private void pair()throws Exception{
+    test.runOnMainSync(screen.link::start);
+    boolean requested=false,expanded=false,typed=false;
+    long until=SystemClock.elapsedRealtime()+48000,shadeAt=Long.MAX_VALUE;
+    String last="";
+    while(SystemClock.elapsedRealtime()<until){
+      if(linked()){shell("cmd statusbar collapse");return;}
+      Thread.sleep(180);
+      AccessibilityNodeInfo root=ui.getRootInActiveWindow();
+      if(root==null)continue;
+      String window=String.valueOf(root.getPackageName());
+      if(!window.equals(last)){last=window;stage("Pairing window "+window);}
+      List<AccessibilityNodeInfo> nodes=tree(root);
+      if(!requested && window.equals(app.getPackageName())){
+        boolean correct=false;
+        for(AccessibilityNodeInfo node:nodes)
+          if(String.valueOf(node.getText()).toUpperCase(Locale.ROOT).contains(address))correct=true;
+        if(correct)for(AccessibilityNodeInfo node:nodes){
+          if("Vincula".equalsIgnoreCase(String.valueOf(node.getText())) && click(node)){
+            requested=true;shadeAt=SystemClock.elapsedRealtime()+1200;break;
+          }
+        }
+        continue;
+      }
+      if(!requested)continue;
+      if(window.equals("com.android.settings")){
+        expanded=false;shadeAt=SystemClock.elapsedRealtime()+1400;
+        AccessibilityNodeInfo entry=null,confirm=null;
+        boolean named=false;
+        for(AccessibilityNodeInfo node:nodes){
+          String text=String.valueOf(node.getText()).toLowerCase(Locale.ROOT);
+          if(text.contains("micaos")||text.contains(address.toLowerCase(Locale.ROOT)))named=true;
+          if(node.isEditable())entry=node;
+          if(text.equals("pair")||text.equals("ok"))confirm=node;
+        }
+        if(!named)continue;
+        if(entry!=null && !typed){
+          String pin=probe("passkey");
+          if(!pin.matches("[0-9]{6}"))continue;
+          Bundle data=new Bundle();
+          data.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,pin);
+          typed=entry.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,data);
+          require(typed,"PIN input unavailable");
+          continue;
+        }
+        if(confirm!=null && (entry==null||typed) && click(confirm)){
+          stage(entry==null?"Confirmed pairing request":"Entered displayed passkey");
+          Thread.sleep(300);
+        }
+      } else if(window.equals("com.android.systemui")&&expanded){
+        for(AccessibilityNodeInfo node:nodes){
+          String text=String.valueOf(node.getText()).toLowerCase(Locale.ROOT);
+          if((text.contains("pair")||text.contains("micaos"))&&click(node)){
+            Thread.sleep(240);shell("cmd statusbar collapse");
+            expanded=false;shadeAt=SystemClock.elapsedRealtime()+1500;break;
+          }
+        }
+      } else if(!typed && !expanded && SystemClock.elapsedRealtime()>shadeAt){
+        shell("cmd statusbar expand-notifications");expanded=true;
+      }
+    }
+    throw new AssertionError("Pairing timed out. Selected="+requested+", passkey entered="+typed+", window="+last);
+  }
+  private void decide(String ticket,boolean accept)throws Exception{
+    await("review",ticket,35);
+    // Keep the 450 ms physical guard also present on real devices.
+    Thread.sleep(600);
+    tap(accept?"yes":"no");
+  }
+  private void workshop()throws Exception{
+    test.runOnMainSync(screen::openWorkshop);
+    StudioCheck studio=new StudioCheck(test,screen);
+    studio.until("!$('adopt').disabled && !$('pets').inert && $('samples').children.length===2",220);
+    studio.js("[...$('samples').children].find(x=>x.textContent.includes('Troc')).querySelector('button').click()");
+    studio.until("$('petName').value==='Troc' && !$('quickSend').disabled");
+    studio.js("$('quickSend').click()");
+    decide("3-972bc072",true);
+    studio.until("$('status').textContent.includes('ja viu') && !$('pets').inert");
+    stage("Verified Troc on watch and after inventory refresh");
+    studio.js("($('appsTab').click(),$('catalog').querySelector('button').click())");
+    decide("0-d2bb59ed",true);
+    studio.until("$('capacity').textContent==='1 / 8' && !$('apps').inert");
+    tap("glass");
+    String remove="$('installed').querySelector('button').click()";
+    studio.js(remove);
+    decide("2-d2bb59ed",false);
+    studio.until("$('status').textContent.includes('cancel·lat') && $('capacity').textContent==='1 / 8' && !$('apps').inert");
+    studio.js(remove);
+    decide("2-d2bb59ed",true);
+    studio.until("$('capacity').textContent==='0 / 8' && !$('apps').inert");
+    test.runOnMainSync(()->screen.workshop.close());
+    stage("Installed, used, kept after refusal, then removed Gots d’aigua");
+  }
+  private void setup()throws Exception{
+    for(String p:new String[]{"BLUETOOTH_CONNECT","BLUETOOTH_SCAN","POST_NOTIFICATIONS","READ_CALENDAR"})
+      ui.grantRuntimePermission(app.getPackageName(),"android.permission."+p);
+    shell("cmd bluetooth_manager enable");
+    shell("input keyevent KEYCODE_WAKEUP");shell("wm dismiss-keyguard");
+    address=probe("address");
+    require(address.matches("E2(:[0-9A-F]{2}){5}"),"Wrong simulator");
+    screen=(Main)test.startActivitySync(new Intent(app,Main.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
+    test.waitForIdleSync();
+    Thread.sleep(1000);
+  }
+  void run(String name)throws Exception{
+    require(name.matches("mica_[0-9a-f]{32}"),"Test control unavailable");
+    try(LocalSocket control=new LocalSocket()){
+      control.connect(new LocalSocketAddress(name,LocalSocketAddress.Namespace.ABSTRACT));
+      control.setSoTimeout(5000);
+      input=new BufferedReader(new InputStreamReader(control.getInputStream(),UTF_8));
+      out=new PrintWriter(new OutputStreamWriter(control.getOutputStream(),UTF_8),true);
+      out.println(name);
+      setup();
+      try{
+        pair();check("time");stage("Clock set over encrypted GATT");
+        workshop();
+        exercise();
+        speech();
+      }finally{
+        test.runOnMainSync(()->{screen.link.close("Fi de la prova");screen.finish();});
+      }
+    }
+  }
+  private void speech()throws Exception{
+    tap("speak-blocked");check("blocked");stage("Spoken request blocked without device authorisation");
+    if(!Arrays.asList(test.getContext().getAssets().list("")).contains("invitation.json"))return;
+    Brain brain=new Brain(screen.prefs);
+    try{
+      PocketRelay invalid=PocketRelay.read(test.getContext().getAssets().open("wrong.json"));
+      try{invalid.redeem(brain);throw new AssertionError("Trusted the wrong CA");}
+      catch(javax.net.ssl.SSLException expected){}
+      PocketRelay relay=PocketRelay.read(test.getContext().getAssets().open("invitation.json"));
+      String issued=relay.redeem(brain);
+      try{relay.redeem(brain);throw new AssertionError("Invitation reused");}
+      catch(PocketRelay.Failure expected){}
+      brain.link(relay,issued);
+      require(!brain.relaySpeech(),"Missing consent gate");
+      test.runOnMainSync(()->screen.prefs.edit().putString(Main.VOICE_PEER,screen.link.peer())
+        .putBoolean("read",false).putBoolean("relaySpeech",true).apply());
+      stage("Linked temporary relay and authorised speech on this watch");
+      tap("speak-battery");await("check-battery","ok",95);
+      stage("Whisper to local device query to Bateria al 71 per cent.");
+      tap("speak-sum");await("check-sum","ok",95);
+      stage("Whisper to model to verified on-watch answer");
+    }finally{
+      test.runOnMainSync(()->screen.prefs.edit().remove(Main.VOICE_PEER).apply());
+      brain.save(0,"","","");
+    }
+  }
+  private void notes()throws Exception{
+    test.runOnMainSync(()->screen.link.send("L"));
+    await("denied","1",6);
+    // Let Android process the error on its GATT callback before retrying.
+    Thread.sleep(400);
+    tap("permit-notes");
+    test.runOnMainSync(()->screen.link.send("L"));
+    java.lang.reflect.Field field=Main.class.getDeclaredField("remote");field.setAccessible(true);
+    @SuppressWarnings("unchecked") List<String[]> clips=(List<String[]>)field.get(screen);
+    boolean[] found={false};
+    for(int i=0;i<60&&!found[0];i++){
+      Thread.sleep(100);
+      test.runOnMainSync(()->found[0]=clips.size()==1&&clips.get(0)[0].equals("42"));
+    }
+    require(found[0],"Did not receive the note list after grant");
+    test.runOnMainSync(()->screen.link.send("G42"));
+    File vault=new File(app.getFilesDir(),"notes");
+    File[] files=null;
+    for(int i=0;i<100;i++){
+      Thread.sleep(90);
+      files=vault.listFiles(f->f.getName().endsWith(".ogg")&&new File(f+".marks").isFile());
+      if(files!=null && files.length>0)break;
+    }
+    require(files!=null&&files.length==1,"Missing BLE note or marks");
+    try(InputStream asset=test.getContext().getAssets().open("test.ogg")){
+      ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buffer=new byte[4096];
+      int count;
+      while((count=asset.read(buffer))!=-1)bytes.write(buffer,0,count);
+      require(Arrays.equals(bytes.toByteArray(),Files.readAllBytes(files[0].toPath())),"Audio changed");
+      require("250\n".equals(new String(Files.readAllBytes(new File(files[0]+".marks").toPath()),UTF_8)),"Marker changed");
+      stage("Notes denied before consent, then received "+files[0].length()+" bytes and a 250 ms marker");
+    }
+  }
+
+  private void notices()throws Exception{
+    String post="cmd notification post -t MicaTest ";
+    test.runOnMainSync(()->screen.prefs.edit().putString(Alerts.PEER,screen.link.peer())
+      .putStringSet("allowed",Collections.singleton("cat.micaos.example")).putBoolean("details",true).apply());
+    shell(post+"privat Ocult");Thread.sleep(1000);
+    tap("check-quiet");
+    test.runOnMainSync(()->screen.prefs.edit().putStringSet("allowed",Collections.singleton("com.android.shell"))
+      .putBoolean("details",false).apply());
+    shell(post+"generic Pera");check("redacted");
+    test.runOnMainSync(()->screen.prefs.edit().putBoolean("details",true).apply());
+    shell(post+"public Poma");check("alert");
+    stage("Blocked sender filtered, generic notice and full notice verified");
+  }
+
+  private void calendar(CalendarCheck source)throws Exception{
+    ContentResolver resolver=app.getContentResolver();
+    long one=source.calendar("Prova"),two=source.calendar("Privat");
+    Uri first=source.event(one,"Reunió de prova",27);
+    source.event(two,"NO_PRIVATE",32);source.event(one,"NO_LATE",2100);
+    Set<String> selected=new HashSet<>();
+    for(Agenda.Source s:Agenda.calendars(resolver))if(one==s.id)selected.add(s.key);
+    require(selected.size()==1,"Missing calendar");
+    test.runOnMainSync(()->screen.schedule.set(selected,false,true));
+    check("calendar");
+    ContentValues data=new ContentValues();
+    data.put(Events.TITLE,"Reunió moguda");
+    data.put(Events.DTSTART,System.currentTimeMillis()+3600000);
+    data.put(Events.DTEND,System.currentTimeMillis()+4200000);
+    require(resolver.update(first,data,null,null)==1,"Event not updated");
+    check("update");
+    test.runOnMainSync(()->screen.schedule.set(selected,true,true,15));
+    check("place");
+    require(resolver.delete(first,null,null)==1,"Failed to remove event");
+    check("empty");
+    source.event(one,"Reunió de prova",15);
+    check("place");
+    stage("Selected calendar, title change, place opt-in, 15 min lead and cancellation received");
+  }
+
+  private void exercise()throws Exception{
+    notes();
+    CalendarCheck source=new CalendarCheck(test);
+    String listener="cat.micaos.pocket/.Alerts";
+    shell("cmd notification allow_listener "+listener);
+    ui.adoptShellPermissionIdentity("android.permission.WRITE_CALENDAR","android.permission.READ_CALENDAR");
+    try{
+      calendar(source);
+      notices();
+      tap("lock");
+      test.runOnMainSync(()->{
+        screen.prefs.edit().remove(Alerts.PEER).apply();
+        Alerts.revoke(screen.link);
+        screen.schedule.set(Collections.emptySet(),false,false);
+      });
+      check("revoked");tap("unlock");
+      shell("cmd notification post -t MicaTest nou Revocat");
+      Thread.sleep(800);tap("check-revoked");
+      stage("Cleared notifications and agenda while locked, no further notice after revocation");
+      long other=source.calendar("Canvi");
+      source.event(other,"Segona cita",29);
+      Set<String> selected=new HashSet<>();
+      for(Agenda.Source s:Agenda.calendars(app.getContentResolver()))if(other==s.id)selected.add(s.key);
+      require(selected.size()==1,"Second calendar missing");
+      test.runOnMainSync(()->screen.schedule.set(selected,false,true));
+      check("reconnect");
+      test.runOnMainSync(()->screen.link.close("Reconnexió"));
+      check("drop");
+      Thread.sleep(500);test.runOnMainSync(screen.link::start);
+      for(int i=0;i<130&&!linked();i++)Thread.sleep(100);
+      require(linked(),"Automatic reconnection failed");
+      check("reconnect");
+      stage("Reconnected with the same bond and refreshed only the selected source");
+    }finally{
+      test.runOnMainSync(()->screen.schedule.set(Collections.emptySet(),false,false));
+      source.deleteFixtures();
+      ui.dropShellPermissionIdentity();
+      shell("cmd notification disallow_listener "+listener);
+    }
+  }
+}

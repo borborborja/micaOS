@@ -13,7 +13,14 @@ src="$PWD/companion/android/src/cat/micaos/pocket"
 adb=("$sdk/platform-tools/adb" -s "$serial")
 [[ "$("${adb[@]}" shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]] || { echo "Emulator required"; exit 1; }
 unset MICA_KEYSTORE
-tools/android.sh
+apk="$PWD/build/android/Mica-candidate.apk"
+if [[ -n "${MICA_NETSIM:-}" && -n "${MICA_TEST_APK:-}" ]]; then
+  apk="$MICA_TEST_APK"
+  [[ "$apk" = /* && -s "$apk" ]] || { echo "Use an absolute path to the candidate APK"; exit 1; }
+  "$bt/apksigner" verify "$apk"
+else
+  tools/android.sh
+fi
 temp=$(mktemp -d "$PWD/build/android/test.XXXXXX")
 trap 'rm -rf "$temp"' EXIT
 base=$PWD
@@ -28,15 +35,20 @@ fi
 cd "$temp"
 mkdir classes test dex
 javac --release 8 -encoding UTF-8 -classpath "$platform" -d classes "$src"/*.java
-javac --release 8 -encoding UTF-8 -classpath "$platform:classes" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/StudioCheck.java"
+javac --release 8 -encoding UTF-8 -classpath "$platform:classes" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/StudioCheck.java" "$base/tests/android/NetsimCheck.java"
 jar cf test.jar -C test .
 "$bt/aapt2" link -I "$platform" --manifest "$base/tests/android/AndroidManifest.xml" -A assets -o base.apk
 "$bt/d8" --min-api 33 --lib "$platform" --classpath classes --output dex test.jar
 (cd dex && zip -q ../base.apk classes*.dex)
 "$bt/zipalign" -P 16 -f 4 base.apk aligned.apk
 "$bt/apksigner" sign --ks "$base/private-mica/android-candidate.p12" --ks-pass "file:$base/private-mica/android-candidate.pass" --out test.apk aligned.apk
-"${adb[@]}" install -r --no-incremental "$base/build/android/Mica-candidate.apk"
+"${adb[@]}" install -r --no-incremental "$apk"
 "${adb[@]}" install -r --no-incremental test.apk
+if [[ -n "${MICA_NETSIM:-}" ]]; then
+  cd "$base"
+  "$MICA_BLE_PYTHON" -u tests/ble/netsim.py
+  exit 0
+fi
 if [[ -n "${MICA_TEST_POCKET:-}" ]]; then
   "${adb[@]}" shell am instrument -w -e pocket fixture cat.micaos.pocket.test/cat.micaos.pocket.Check | tee pocket.log
   grep -q 'MICA POCKET PASS' pocket.log

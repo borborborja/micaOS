@@ -41,7 +41,7 @@ final class CalendarCheck implements AgendaSync.Sink {
       .appendQueryParameter(Calendars.ACCOUNT_NAME,account)
       .appendQueryParameter(Calendars.ACCOUNT_TYPE,CalendarContract.ACCOUNT_TYPE_LOCAL).build();
   }
-  private long calendar(String name){
+  long calendar(String name){
     ContentValues data=new ContentValues();
     data.put(Calendars.ACCOUNT_NAME,account);
     data.put(Calendars.ACCOUNT_TYPE,CalendarContract.ACCOUNT_TYPE_LOCAL);
@@ -56,7 +56,7 @@ final class CalendarCheck implements AgendaSync.Sink {
     calendars.add(local(ContentUris.withAppendedId(Calendars.CONTENT_URI,id)));
     return id;
   }
-  private Uri event(long id,String title,int shift){
+  Uri event(long id,String title,int shift){
     ContentValues v=new ContentValues();
     v.put(Events.CALENDAR_ID,id);v.put(Events.TITLE,title);
     v.put(Events.DESCRIPTION,"NO_DESCRIPTION");v.put(Events.EVENT_LOCATION,"Parc");
@@ -68,6 +68,10 @@ final class CalendarCheck implements AgendaSync.Sink {
     List<String> pack=batches.poll(12,TimeUnit.SECONDS);
     require(pack!=null&&pack.size()>=2,"No automatic refresh received");
     return String.join("|",pack);
+  }
+  void deleteFixtures(){
+    for(Uri cal:calendars)resolver.delete(cal,null,null);
+    app.deleteSharedPreferences(account);
   }
   void run()throws Exception{
     test.getUiAutomation().adoptShellPermissionIdentity("android.permission.WRITE_CALENDAR","android.permission.READ_CALENDAR");
@@ -109,8 +113,7 @@ final class CalendarCheck implements AgendaSync.Sink {
       require(revoked>=1 && prefs.getInt(AgendaSync.LEAD,-1)==0 && prefs.getString(AgendaSync.AUTO,"").isEmpty(),"Revocation");
     }finally{
       if(sync!=null)test.runOnMainSync(()->sync.destroy());
-      for(Uri cal:calendars)resolver.delete(cal,null,null);
-      app.deleteSharedPreferences(account);
+      deleteFixtures();
       test.getUiAutomation().dropShellPermissionIdentity();
     }
   }

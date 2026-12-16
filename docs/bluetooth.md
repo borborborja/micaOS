@@ -1,0 +1,49 @@
+# Bluetooth de Pocket en un Android buit
+
+Aquesta prova arrenca un emulador Android 14 nou, hi instal·la l’APK de Mica Pocket i hi connecta un perifèric Bluetooth virtual. S’executa el codi que rep les ordres al rellotge, inclosos el gestor de paquets i les decisions d’adopció. Es pot repetir sense tenir la placa o cap telèfon connectat.
+
+## Executa-la
+
+Calen les [dependències de desenvolupament](desenvolupament.md), JDK 17, Android SDK 35 amb build-tools 35.0.0, les eines de plataforma, Android Emulator amb netsim i una imatge de Google APIs per a l’API 34 de la mateixa arquitectura que l’ordinador. Per a Apple Silicon és `system-images;android-34;google_apis;arm64-v8a`. Cal tenir disponibles els ports locals de l’emulador 5678 i 5679 i cap altre emulador Android en execució. El directori temporal conté un disc virtual. Reserva almenys 4 GiB.
+
+Des de l’arrel del repositori, prepara una gravació de referència, un entorn aïllat amb Python 3.12 i el [perifèric Bumble per a Android Emulator](https://google.github.io/bumble/transports/android_emulator.html).
+
+```sh
+tools/check_native.sh
+python3.12 -m venv build/ble-lab/env
+build/ble-lab/env/bin/python -m pip install --only-binary=:all: 'bumble[android]==0.0.236'
+tools/check_android_ble.sh
+```
+
+El darrer missatge d’èxit és `MICA NETSIM PASS`. Per defecte es genera un APK local. Per provar exactament el que s’ha empaquetat, passa el camí absolut del fitxer a `MICA_TEST_APK`. La identitat de signatura local de la instrumentació i la de l’APK han de coincidir. Cada persona que compili el projecte des de zero ha de tenir la seva pròpia clau. Les claus de signatura del projecte no es distribueixen.
+
+## Què ha de passar
+
+1. L’emulador arrenca sense dades. Detecta el servei, comprova l’identificador de la Mica virtual i utilitza els diàlegs d’Android i el PIN efímer. Es requereixen xifratge, autenticació i LE Secure Connections. L’APK envia l’hora després de negociar la mida de paquet.
+2. El taller obre la plantilla d’en Troc, envia 51.326 bytes en 325 fragments i torna a llegir l’inventari. S’instal·la **Gots d’aigua**, s’hi afegeix un got i es rebutja un primer intent de retirar-la. Un segon intent confirmat recupera la plaça.
+3. L’accés a les notes es rebutja abans de donar permís al rellotge. Després s’obté l’índex i una nota Ogg Opus. Es comparen tots els bytes amb l’original i la marca a 250 ms.
+4. El proveïdor de calendaris d’Android crea fonts locals temporals. Es comproven la selecció, els canvis, la cancel·lació, el lloc opcional i l’avís de quinze minuts. Si es transmet la descripció, una cita privada o una de fora del període, la prova falla.
+5. Les notificacions es publiquen amb l’eina del sistema de l’emulador. Es comprova que el paquet exclòs no es reenviï i que funcionin els modes genèric i detallat. Es retiren avisos i agenda amb el rellotge bloquejat. A la reconnexió es comprova el vincle i es rep només la nova selecció.
+6. Es fa un torn de veu sense haver-lo autoritzat. Pocket ha de mostrar l’avís corresponent al canell. El test no necessita el micròfon del Mac.
+
+## Afegeix la veu i OpenClaw
+
+A macOS amb la veu Montse instal·lada pots provar el recorregut d’àudio. Prepara el [pont empaquetat i l’entorn de proves](desenvolupament.md), el fitxer de pesos de Whisper i Ollama local amb `qwen3:4b-instruct` disponible. Assegura’t que l’ordre `openclaw` sigui al PATH. Amb l’entorn Python de proves actiu, adapta el camí del model i el port local d’Ollama.
+
+```sh
+python tests/agent_live.py --pocket android-ble --ollama 11434 \
+  --binary build/panel/native/Mica-Pont-arm64 \
+  --whisper build/voice-test/ggml-large-v3-turbo-q5_0.bin
+```
+
+El programa crea un perfil temporal d’OpenClaw amb les eines desactivades. Genera una invitació d’un sol ús per a l’emulador i la revoca en acabar. Per provar la consulta directa al model local pots substituir `tests/agent_live.py --pocket` per `tests/pocket_live.py --client`.
+
+- Un senyal sintètic de 24 kHz entra al codi de captura del rellotge. La prova comprova el tractament dels paquets Bluetooth a Pocket, el dictat al pont i el text que torna a rebre el rellotge. Durant aquesta prova està desactivada la lectura en veu alta de Pocket.
+- «Quina bateria em queda?» s’ha de resoldre amb una sola consulta local al canell. El valor de prova és del 71 %. El text de la segona pregunta, sobre dos més dos, s’envia a l’agent. La resposta ha d’incloure el resultat.
+- El so és sintètic. Falten proves de soroll, captura i altaveu i la interacció de les ràdios físiques. Aquesta execució no és una mesura de precisió o de latència del producte.
+
+## Límits
+
+El flux utilitza l’aplicació Android, WebView, els serveis de calendari i notificacions i la pila Bluetooth d’Android. La instrumentació estableix la selecció de permisos i opcions en un emulador de prova. L’únic canal auxiliar va de la instrumentació a un port efímer de la interfície local amb un identificador aleatori. Permet llegir el PIN de prova, tocar la pantalla virtual i verificar l’estat. Les dades de Pocket circulen per GATT.
+
+La ràdio i el controlador són virtuals. El costat del rellotge executa els gestors C++ al Mac amb substituts de NimBLE, FreeRTOS, la pantalla, els sensors, els clips i la memòria de dades. Els temps no són una mesura del rendiment de la Waveshare. Cal fer les [proves de recepció de la placa](release-checks.md) per verificar l’abast, els pics de RAM, les pèrdues, el consum i els permisos en dispositius físics.

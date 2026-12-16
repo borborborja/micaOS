@@ -50,6 +50,15 @@ async def run(root,profile,binary,client,emulator,agent=None):
     with wave.open(str(sample),"rb") as wav:
         assert (wav.getframerate(),wav.getsampwidth(),wav.getnchannels())==(16000,2,1)
         (fixtures/"spoken.pcm").write_bytes(wav.readframes(wav.getnframes()))
+    if client=="android-ble":
+        for name,words in [("battery","Quina bateria em queda?"),
+                           ("sum","Bon dia! Quin és el resultat de dos més dos? Respon en català.")]:
+            speaker=await asyncio.create_subprocess_exec("/usr/bin/say","-v","Montse","--file-format=WAVE",
+                                                         "--data-format=LEI16@24000","-o",str(sample),words)
+            assert await speaker.wait()==0
+            with wave.open(str(sample),"rb") as wav:
+                assert (wav.getframerate(),wav.getsampwidth(),wav.getnchannels())==(24000,2,1)
+                (fixtures/(name+".pcm")).write_bytes(wav.readframes(wav.getnframes()))
     ready=asyncio.Event()
     worker=asyncio.create_task(native(root,options,binary,ready))
     try:
@@ -60,11 +69,13 @@ async def run(root,profile,binary,client,emulator,agent=None):
                 "-target","arm64-apple-macos14.0","companion/apple/PocketRelay.swift","tests/apple/RelayCheck.swift","-o",str(binary_test))
             assert await compiler.wait()==0
             cli=[str(binary_test),str(fixtures)]
+        elif client=="android-ble":
+            cli=["tools/check_android_ble.sh"]
         else:
             cli=["tools/check_android.sh",emulator]
         proc=await asyncio.create_subprocess_exec(*cli,env={**os.environ,"MICA_TEST_POCKET":str(fixtures)})
         try:
-            assert await asyncio.wait_for(proc.wait(),220)==0
+            assert await asyncio.wait_for(proc.wait(),420 if client=='android-ble' else 220)==0
         except asyncio.TimeoutError:
             proc.kill()
             await proc.wait()
@@ -79,7 +90,7 @@ async def run(root,profile,binary,client,emulator,agent=None):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--client",required=True,choices=["apple","android"])
+    parser.add_argument("--client",required=True,choices=["apple","android","android-ble"])
     parser.add_argument("--binary",type=Path,required=True)
     parser.add_argument("--emulator")
     parser.add_argument("--whisper",type=Path,required=True)
@@ -88,7 +99,7 @@ if __name__=="__main__":
     args=parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="mica-pocket-") as workdir:
         home=Path(workdir)/"state"
-        bridge.initialize(home,"10.0.2.2" if args.client=="android" else "127.0.0.1")
+        bridge.initialize(home,"10.0.2.2" if args.client.startswith("android") else "127.0.0.1")
         profile=home/"local.json"
         profile.write_text(json.dumps(dict(provider="local",model=args.model,whisper=str(args.whisper.resolve()),tts="none",
             url=f"http://127.0.0.1:{args.ollama}/v1/chat/completions")))

@@ -1,0 +1,164 @@
+// Android's GATT traffic enters the production callback via watch.h. The side
+// channel models screen taps and inspects synthetic cards. Never echo user data.
+#include "watch.h"
+#include <iostream>
+#include <chrono>
+#include <cctype>
+
+using Clock=std::chrono::steady_clock;
+static auto epoch=Clock::now();
+static unsigned notices=0,batches=0,questions=0,finished=0;
+static std::vector<int16_t> microphone;
+static int beginTurn(const std::string &name) {
+  if(Phone::snapshot().streaming||!Phone::linked())return 40;
+  microphone.clear();
+  if(name=="blocked")microphone.resize(12000);
+  else{
+    const char *root=getenv("MICA_TEST_POCKET");
+    if(!root || (name!="battery"&&name!="sum"))return 41;
+    std::ifstream pcm(std::string(root)+"/"+name+".pcm",std::ios::binary);
+    Bytes samples((std::istreambuf_iterator<char>(pcm)),std::istreambuf_iterator<char>());
+    assert(samples.size()>=24000&&samples.size()<15*48000&&samples.size()%2==0);
+    for(size_t i=0;i<samples.size();i+=2)
+      microphone.push_back(int16_t(samples[i]|(samples[i+1]<<8)));
+    microphone.resize((microphone.size()+479)/480*480);
+  }
+  Phone::talk(true);
+  return 0;
+}
+static bool same(const char *a,const char *b){return !strcmp(a,b);}
+
+static bool four(const std::string &answer){
+  std::string word;
+  auto correct=[&](){return word=="4"||word=="quatre";};
+  for(unsigned char c:answer){
+    if(std::isalnum(c))word+=char(std::tolower(c));
+    else if(correct())return true;
+    else word.clear();
+  }
+  return correct();
+}
+static int commandLine(const std::string &message){
+  if(message=="connect")event(BLE_GAP_EVENT_CONNECT);
+  else if(message=="disconnect")event(BLE_GAP_EVENT_DISCONNECT);
+  else if(message=="secure")event(BLE_GAP_EVENT_ENC_CHANGE);
+  else if(message=="notify"||message=="unsubscribe"){
+    ble_gap_event ev{};
+    ev.type=BLE_GAP_EVENT_SUBSCRIBE;
+    ev.subscribe.cur_notify=message=="notify";
+    Phone::event(&ev,nullptr);
+  } else if(message.rfind("mtu ",0)==0)negotiated=std::stoi(message.substr(4));
+  else if(message.rfind("data ",0)==0){
+    assert(message.size()%2==1 && message.size()>=7 && message.size()<=349);
+    Bytes bytes;
+    for(unsigned b=5;b+1<message.size();b+=2)bytes.push_back(std::stoi(message.substr(b,2),nullptr,16));
+    int status=push(bytes);
+    if(bytes[0]=='N' && bytes.size()>2)++notices;
+    if(bytes[0]=='K' && !status)++questions;
+    if(bytes[0]=='D' && !status)++finished;
+    if(bytes[0]=='C' && bytes.size()>1 && bytes[1]=='=' && !status)++batches;
+    if(bytes[0]=='E'){
+      const auto &s=value(bytes);
+      assert(s.find("NO_")==std::string::npos); // private, too late or description
+    }
+    return status;
+  }else if(message=="poll"){}
+  else if(message=="lock")Mica::locked=true;
+  else if(message=="unlock")Mica::locked=false;
+  else if(message=="permit-notes")Phone::allowNotes(true);
+  else if(message.rfind("speak-",0)==0)return beginTurn(message.substr(6));
+  else if(message=="check-blocked"){
+    const auto s=Phone::snapshot();
+    return s.streaming||finished!=1||questions!=0||!same(s.status,"Activa la veu a l’app");
+  }
+  else if(message=="check-battery"||message=="check-sum"){
+    Mica::Answer::Text full;
+    if(Phone::snapshot().streaming || questions!=1 || !Mica::answer.copy(full))return 1;
+    if(message=="check-battery")return finished!=2||!same(full.value,"Bateria al 71 per cent.");
+    return finished!=3||!four(full.value);
+  }
+  else if(message=="yes"||message=="no"){
+    Studio::Ticket offer;
+    if(!Studio::pending(offer)||!Studio::decide(offer.token,message=="yes"))return 50;
+  }else if(message=="glass") {
+    assert(Studio::open(0));
+    Studio::Screen panel;
+    assert(Studio::show(panel) && same(panel.title,"Gots d’aigua"));
+    assert(Studio::show(panel,0) && same(panel.value,"1 / 8"));
+    Studio::close();
+    assert(Studio::flush());
+  }else if(message=="check-time")return !(Mica::clockSet && Phone::linked() && negotiated>=177);
+  else if(message=="check-drop")return Phone::linked()||Mica::size||Mica::last.utc||Phone::snapshot().access;
+  else if(message=="check-clean")return Mica::size||Mica::last.utc;
+  else if(message=="check-quiet")return notices!=0;
+  else if(message=="check-redacted")return !(notices==1 && same(Mica::last.title,"com.android.shell") && same(Mica::last.body,"Avís nou"));
+  else if(message=="check-alert")return !(notices==2 && same(Mica::last.title,"MicaTest") && same(Mica::last.body,"Poma"));
+  else if(message=="check-revoked")return notices!=2||Mica::last.utc||Mica::size;
+  else if(message=="check-calendar")return !(Mica::size==1 && same(Mica::agenda.title,"Reunió de prova") && !Mica::agenda.body[0]);
+  else if(message=="check-update")return !(Mica::size==1 && same(Mica::agenda.title,"Reunió moguda") && !Mica::agenda.body[0]);
+  else if(message=="check-place")return !(Mica::size==1 && same(Mica::agenda.body,"Parc") && Mica::agenda.lead==15);
+  else if(message=="check-empty")return !(batches>=4 && !Mica::size);
+  else if(message=="check-reconnect")return !(batches>=6 && Mica::size==1 && same(Mica::agenda.title,"Segona cita") && !Mica::last.utc);
+  else return 51;
+  return 0;
+}
+static std::string ashex(const Bytes &packet){
+  static const char digits[]="0123456789abcdef";
+  std::string out;
+  for(uint8_t n:packet){out+=digits[n>>4];out+=digits[n&15];}
+  return out;
+}
+static void respond(int status){
+  std::cout<<status;
+  for(auto &x:writes)std::cout<<" n"<<ashex(x);
+  writes.clear();
+  Studio::Ticket offer;
+  if(Studio::pending(offer))std::cout<<" t"<<offer.token<<"="<<unsigned(offer.kind)<<"="<<offer.crc<<"="<<offer.bytes;
+  if(Phone::snapshot().streaming)std::cout<<" v";
+  std::cout<<std::endl;
+}
+static void tickClock(){
+  hostms=200+std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now()-epoch).count();
+}
+// Yield at frame boundaries so GATT replies can reach the real blocking
+// capture worker. There is only one thread touching the host FreeRTOS stubs.
+static void radioFrame(){
+  respond(0);
+  std::string request;
+  while(std::getline(std::cin,request)){
+    tickClock();
+    if(request=="poll")return;
+    if(request.rfind("speak-",0)==0){respond(40);continue;}
+    respond(commandLine(request));
+  }
+  std::exit(0);
+}
+static int sample(int16_t *stereo,size_t frames){
+  assert(frames==480 && micFrames+frames<=microphone.size());
+  radioFrame();
+  for(size_t i=0;i<frames;i++)stereo[2*i]=stereo[2*i+1]=microphone[micFrames+i];
+  micFrames+=frames;
+  if(micFrames>=microphone.size())Phone::talk(false);
+  return int(frames);
+}
+int main(){
+  assert(four("Són quatre.")&&four("4")&&!four("14")&&!four("quadre"));
+  inputFixture=sample;
+  watch_set_language(WatchLanguage::Catalan);
+  onTick=[](int n){if(n==20 && Phone::snapshot().answering)radioFrame();};
+  std::ifstream ogg("build/test.ogg",std::ios::binary);
+  recordingData.assign(std::istreambuf_iterator<char>(ogg),std::istreambuf_iterator<char>());
+  assert(!recordingData.empty());
+  Phone::enable(true);Phone::poll();
+  assert(Phone::snapshot().mode==Phone::Advertising);
+  assert(Studio::begin());Studio::poll();
+  std::string message;
+  while(std::getline(std::cin,message)){
+    tickClock();
+    int status=commandLine(message);
+    Studio::poll();Phone::poll();
+    if(scheduled)runJob();
+    respond(status);
+  }
+  return 0;
+}

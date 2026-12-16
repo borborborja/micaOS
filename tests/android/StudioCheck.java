@@ -24,7 +24,10 @@ final class StudioCheck {
     complete=Link.class.getDeclaredMethod("studioComplete",boolean.class);complete.setAccessible(true);
     receive=Link.class.getDeclaredMethod("receive",byte[].class);receive.setAccessible(true);
   }
-  private String js(String expression)throws Exception{
+  StudioCheck(Instrumentation test,Main activity)throws Exception{
+    this(test);this.activity=activity;
+  }
+  String js(String expression)throws Exception{
     ArrayBlockingQueue<String> response=new ArrayBlockingQueue<>(1);
     test.runOnMainSync(()->{
       require(activity.workshop!=null,"Missing workshop");
@@ -36,8 +39,9 @@ final class StudioCheck {
     require(text!=null,"WebView unresponsive");
     return text;
   }
-  private void until(String expression)throws Exception{
-    for(int i=0;i<80;i++){if("true".equals(js(expression)))return;Thread.sleep(45);}
+  void until(String expression)throws Exception{until(expression,100);}
+  void until(String expression,int attempts)throws Exception{
+    for(int i=0;i<attempts;i++){if("true".equals(js(expression)))return;Thread.sleep(45);}
     throw new AssertionError("Workshop condition failed "+expression+", "+js("$('status').textContent"));
   }
   private byte[] next(char op)throws Exception{

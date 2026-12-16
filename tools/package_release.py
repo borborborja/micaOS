@@ -45,6 +45,7 @@ DOCS = {
     "release-checks": "Validació",
     "desenvolupament": "Compilació",
     "qemu": "Emulació Xtensa",
+    "bluetooth": "Bluetooth virtual",
     "credits": "Crèdits",
 }
 PANEL_FILES = ("Inicia-el-pont.command", "Inicia-el-pont.cmd", "start.py", "panel.py",

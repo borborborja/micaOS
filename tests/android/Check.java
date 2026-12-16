@@ -14,10 +14,18 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class Check extends Instrumentation {
   private void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
   private boolean fixture,session,pocket;
-  @Override public void onCreate(Bundle args){pocket=args!=null&&"fixture".equals(args.getString("pocket"));fixture=args!=null&&"fixture".equals(args.getString("calendars"));session=args!=null&&"display".equals(args.getString("wrist"));start();}
+  private String radio;
+  @Override public void onCreate(Bundle args){
+    radio=args==null?null:args.getString("netsim");
+    pocket=args!=null&&"fixture".equals(args.getString("pocket"));
+    fixture=args!=null&&"fixture".equals(args.getString("calendars"));
+    session=args!=null&&"display".equals(args.getString("wrist"));
+    start();
+  }
   @Override public void onStart(){
     Bundle r=new Bundle();
     try{
+      if(radio!=null){new NetsimCheck(this).run(radio);r.putString("result","MICA NETSIM PASS");finish(-1,r);return;}
       if(pocket){relay();r.putString("result","MICA POCKET PASS");finish(-1,r);return;}
       Appearance style=Appearance.parse("H1432:L·luna");
       check(style!=null && style.color==4 && style.language==2 && style.pixel==1 && "H1432:L·luna".equals(style.packet()),"Style");

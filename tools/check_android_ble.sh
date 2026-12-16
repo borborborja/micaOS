@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Start a blank API 34 AVD with its own data directory. No adb commands sent to
+# other devices. The Bluetooth controller is Android's local netsim simulator.
+set -euo pipefail
+umask 077
+cd "$(dirname "$0")/.."
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+export MICA_BLE_PYTHON="${MICA_BLE_PYTHON:-$PWD/build/ble-lab/env/bin/python}"
+"$MICA_BLE_PYTHON" -c 'from bumble import pairing; import grpc'
+[[ -s build/test.ogg ]] || { echo "Run tools/check_native.sh first." >&2; exit 1; }
+case "$(uname -m)" in
+  aarch64|arm64) arch=arm64; abi=arm64-v8a;;
+  x86_64) arch=x86_64; abi=x86_64;;
+  *) echo "Use a native Android Emulator architecture." >&2; exit 1;;
+esac
+image=system-images/android-34/google_apis/$abi
+[[ -s "$ANDROID_HOME/$image/system.img" ]] || { echo "Install $image." >&2; exit 1; }
+port=5678
+serial=emulator-$port
+if adb devices | grep -q '^emulator-'; then
+  echo "This test needs a separate netsim session. Close other Android emulators first." >&2
+  exit 1
+fi
+export ANDROID_AVD_HOME
+ANDROID_AVD_HOME="$(mktemp -d "$PWD/build/ble-avd.XXXXXXXX")"
+export MICA_NETSIM="mica_radio_$(basename "$ANDROID_AVD_HOME" | cut -d. -f2)"
+avd="$ANDROID_AVD_HOME/$MICA_NETSIM.avd"
+cleanup(){
+  if [[ -n "${emulator_pid:-}" ]]; then
+    if adb -s "$serial" emu avd name 2>/dev/null | tr -d '\r' | grep -Fxq "$MICA_NETSIM"; then
+      adb -s "$serial" emu kill >/dev/null 2>&1 || true
+    else
+      kill "$emulator_pid" 2>/dev/null || true
+    fi
+    wait "$emulator_pid" || true
+  fi
+  rm -rf "$ANDROID_AVD_HOME"
+}
+trap cleanup EXIT
+mkdir "$avd"
+printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-34\n' "$avd" > "$ANDROID_AVD_HOME/$MICA_NETSIM.ini"
+cat > "$avd/config.ini" <<AVD
+avd.ini.encoding=UTF-8
+image.sysdir.1=$image/
+tag.id=google_apis
+tag.display=Google APIs
+abi.type=$abi
+hw.cpu.arch=$arch
+hw.device.name=pixel_6
+hw.lcd.height=2400
+hw.lcd.width=1080
+hw.lcd.density=420
+hw.keyboard=no
+hw.ramSize=2048
+hw.camera.front=none
+hw.camera.back=none
+disk.dataPartition.size=3G
+AVD
+emulator -avd "$MICA_NETSIM" -no-window -no-audio -no-snapshot -no-boot-anim \
+    -port "$port" -gpu swiftshader_indirect -memory 2048 -cores 2 > "$ANDROID_AVD_HOME/log" 2>&1 &
+emulator_pid=$!
+c++ -std=c++17 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=all \
+  -Itests/ble -Itests/host -IHaloWatch/src tests/ble/watch_peer.cpp HaloWatch/src/studio.cpp \
+  -lz -o "$ANDROID_AVD_HOME/watch"
+for ((i=0;i<120;i++)); do
+  if ! kill -0 "$emulator_pid" 2>/dev/null; then tail -20 "$ANDROID_AVD_HOME/log"; exit 1; fi
+  if [[ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
+    adb -s "$serial" emu avd name | tr -d '\r' | grep -Fxq "$MICA_NETSIM"
+    tools/check_android.sh "$serial"
+    exit
+  fi
+  sleep 1
+done
+tail -20 "$ANDROID_AVD_HOME/log"
+exit 1
