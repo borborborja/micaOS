@@ -41,6 +41,7 @@ DOCS = {
     "openclaw": "Veu i OpenClaw",
     "pocket": "Mica Pocket",
     "taller": "Apps i mascotes",
+    "casa": "Casa i càmeres",
     "funcions": "Funcions",
     "privacitat": "Privacitat",
     "release-checks": "Validació",
@@ -125,6 +126,7 @@ def manuals(folder, info, commit, apk, with_model, archive):
         article = md.renderer.render(tokens, md.options, {})
         article = article.replace('href="../tests/qemu/README.md"', 'href="qemu.html"')
         article = article.replace('href="../../docs/', 'href="')
+        article = article.replace('href="../build/Prova-micaOS.html', 'href="../Prova-micaOS.html')
         article = re.sub(r'href="([a-z0-9-]+)\.md(#[a-z0-9-]+)?"', r'href="\1.html\2"', article)
         article = article.replace("<table>", '<div class="tab"><table>').replace("</table>", "</table></div>")
         images.update(re.findall(r'src="(previews/[\w-]+\.png)"', article))

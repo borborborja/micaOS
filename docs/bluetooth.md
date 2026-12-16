@@ -17,10 +17,12 @@ tools/check_android_ble.sh
 
 El darrer missatge d’èxit és `MICA NETSIM PASS`. Per defecte es genera un APK local. Per provar exactament el que s’ha empaquetat, passa el camí absolut del fitxer a `MICA_TEST_APK`. La identitat de signatura local de la instrumentació i la de l’APK han de coincidir. Cada persona que compili el projecte des de zero ha de tenir la seva pròpia clau. Les claus de signatura del projecte no es distribueixen.
 
+Per executar només la instrumentació local de Pocket en un emulador nou, utilitza `tools/check_android_ble.sh --local`. Inclou el taller, els calendaris i el servei de rellotge amb transport simulat. En tots dos modes la carpeta de l’emulador es retira quan acaba la prova.
+
 ## Què ha de passar
 
 1. L’emulador arrenca sense dades. Detecta el servei, comprova l’identificador de la Mica virtual i utilitza els diàlegs d’Android i el PIN efímer. Es requereixen xifratge, autenticació i LE Secure Connections. L’APK envia l’hora després de negociar la mida de paquet.
-2. El taller obre la plantilla d’en Troc, envia 51.326 bytes en 325 fragments i torna a llegir l’inventari. S’instal·la **Gots d’aigua**, s’hi afegeix un got i es rebutja un primer intent de retirar-la. Un segon intent confirmat recupera la plaça.
+2. El taller obre la plantilla d’en Troc, envia 51.326 bytes en 325 fragments i torna a llegir l’inventari. S’instal·la **Gots d’aigua**, s’hi afegeix un got i es rebutja un primer intent de retirar-la. Un segon intent confirmat recupera la plaça. A continuació el client instal·la Casa, afegeix un llum, un sensor i una càmera, canvia de captures a vídeo sense tornar a enviar la clau, treu el giny i desinstal·la l’app.
 3. L’accés a les notes es rebutja abans de donar permís al rellotge. Després s’obté l’índex i una nota Ogg Opus. Es comparen tots els bytes amb l’original i la marca a 250 ms.
 4. El proveïdor de calendaris d’Android crea fonts locals temporals. Es comproven la selecció, els canvis, la cancel·lació, el lloc opcional i l’avís de quinze minuts. Si es transmet la descripció, una cita privada o una de fora del període, la prova falla.
 5. Les notificacions es publiquen amb l’eina del sistema de l’emulador. Es comprova que el paquet exclòs no es reenviï i que funcionin els modes genèric i detallat. Es retiren avisos i agenda amb el rellotge bloquejat. A la reconnexió es comprova el vincle i es rep només la nova selecció.

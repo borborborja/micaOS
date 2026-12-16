@@ -27,6 +27,19 @@ Les proves fan servir imatges temporals de 32 MiB i QMP. No obren el port USB. L
 
 La prova del panell introdueix els vuit fitxers MICA1 i les dues exportacions reals de Pocket en una zona reservada de la imatge de prova. El client intern envia les dades per HTTP. Es comproven el canvi de menú, una actualització d’app, els comptadors, la substitució de mascota, la recuperació després del tall i l’espai alliberat en retirar els paquets. Les línies `MICA WEB` mostren la mida dels continguts i les mostres de flaix i RAM de l’ESP32 emulat.
 
+## Prova opcional amb Home Assistant
+
+Amb `uv`, FFmpeg i la biblioteca compartida `libturbojpeg` instal·lats, executa les ordres següents des de l’arrel del repositori. A macOS la biblioteca forma part de `jpeg-turbo`. Utilitza una versió de la biblioteca compatible amb PyTurboJPEG 1.8.3.
+
+```sh
+tools/check_home.sh
+tools/check_home.sh --qemu
+```
+
+El primer pas crea un entorn a `build/ha-lab` i comprova Home Assistant Core 2026.12.2, amb Python 3.14.7, en un port aleatori de la interfície local. Els usuaris i les claus són temporals. L’única càmera és un patró de colors generat per FFmpeg. La prova no busca dispositius a la xarxa ni utilitza la configuració de casa.
+
+El segon pas requereix la compilació anterior de `tools/check_qemu.sh`. El programa de prova de l’ESP32-S3 instal·la Casa, rep els perfils, comprova els certificats TLS i processa les respostes del servidor. La UART1 transporta els bytes xifrats a un sòcol local. L’ordinador substitueix la ràdio i el transport TCP. La resta del client fa servir el codi, el descodificador JPEG i les biblioteques del xip emulat. La prova finalitza amb `MICA CAMERA PASS` i `MICA HOME PASS` després de validar els píxels, la memòria, la denegació d’accés, el canvi d’estat i l’eliminació del perfil.
+
 Els registres queden a `build/qemu/smoke.log`, `scenario.log`, `portal.log` i `rollback.log`. Un primer muntatge de LittleFS sense cap volum pot mostrar un error abans de la inicialització. El cas de disc desconegut comprova que no es formati si hi ha informació a conservar.
 
 Les simulacions no cobreixen el bus i el panell reals, la RF, la captura i l’altaveu físics ni la bateria. Aquestes proves es fan sobre una 1.75C seguint el [protocol de validació](../../docs/release-checks.md).

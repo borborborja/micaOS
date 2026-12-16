@@ -14,6 +14,8 @@ Funcions de referència a [On its own](https://nuv1.com/on-its-own/), [Character
 | Personatge | Llavor original amb brot, expressions de píxel o formes arrodonides. Mira, parpelleja, reacciona al moviment, al tacte, a les carícies, al nivell de bateria, al moment del dia i a la conversa. |
 | Mascota pròpia | Una animació de píxels creada al [taller](taller.md), amb reaccions al tacte i a la conversa i fins a setze direccions de mirada. Funciona sense xarxa després d’adoptar-la. |
 | Miniaplicacions | Fins a vuit paquets de dades, amb pantalles, botons, comptadors i temporitzadors mentre són oberts. Es poden afegir, actualitzar o esborrar per Bluetooth o pel panell. Set dreceres del sistema es poden amagar. |
+| [Casa](casa.md) | Aplicació instal·lable, giny accessible des de les quatre esferes i connexió directa per Wi-Fi a Home Assistant. Fins a sis entitats, consulta de sensors i encesa o apagada amb confirmació. |
+| Càmeres | Visor MJPEG de Home Assistant i captures JPEG cada tres segons, sense àudio. Ampliació tàctil i límit de 45 segons. |
 | Comportament | Una xarxa petita amb pesos definits al codi escull un estat. Els hàbits persistents varien amb les interaccions i el ritme del dia. Pot llegir, fer bombolles, esmorzar, taral·lejar o mirar les estrelles. No s’escolta el micròfon en repòs. |
 | Avui | Salutació en despertar al matí, data, previsió i agenda quan hi ha dades disponibles. |
 | Quatre esferes | Mica, Halo, analògica i matriu de partícules amb animació al canvi de minut. Repòs amb menys llum, actualització per minuts i desplaçament del contingut. |

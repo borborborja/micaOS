@@ -86,6 +86,7 @@ Les cel·les sense ús, a la dreta de cada fila, han de ser completament transpa
 
 | Fitxer del catàleg | Què fa |
 |---|---|
+| [Casa](../apps/casa.micaapp) | Connexió Wi-Fi amb Home Assistant. [Configura càmeres, sensors, controls i el giny](casa.md). |
 | [Gots d’aigua](../apps/aigua.micaapp) | Comptador manual de gots de 250 ml. El dia es reinicia amb un botó. |
 | [Daus](../apps/daus.micaapp) | Dues tirades i la suma. |
 | [Respira](../apps/respira.micaapp) | Una ronda de quatre i sis segons. |
@@ -99,7 +100,11 @@ Les cel·les sense ús, a la dreta de cada fila, han de ser completament transpa
 
 **Apps → Memòria i espai** informa de l’espai de fitxers, la mida de les miniaplicacions i la de la mascota. En connectar la placa també es veu la RAM interna disponible, el mínim des de l’arrencada i la PSRAM lliure. Prem **Actualitza** per obtenir una altra lectura.
 
-Hi caben vuit miniaplicacions de fins a 2.048 bytes cadascuna. Els fitxers de les vuit del catàleg sumen 2.494 bytes. Una mascota ocupa 40.094 o 51.326 bytes. El sistema de fitxers utilitza blocs i metadades, de manera que la diferència d’espai lliure pot ser superior o inferior a la mida dels fitxers. Les notes de veu comparteixen aquest espai. Convé exportar les notes abans de fer lloc.
+El catàleg ofereix **nou apps** i el rellotge admet **vuit instal·lacions simultànies**. Cada fitxer MICA1 pot tenir fins a 2.048 bytes. Els vuit exemples locals sumen 2.494 bytes. El paquet de Casa ocupa 113 bytes. En configurar-la, el perfil de fins a 4.096 bytes substitueix aquest paquet a la mateixa plaça. El Taller mostra la mida actual.
+
+El visor de Casa utilitza aproximadament 740 KiB de PSRAM per als dos fotogrames i la descodificació JPEG quan obres la càmera. Els allibera quan es tanquen el visor i la connexió.
+
+Una mascota ocupa 40.094 o 51.326 bytes. El sistema de fitxers utilitza blocs i metadades, de manera que la diferència d’espai lliure pot ser superior o inferior a la mida dels fitxers. Les notes de veu comparteixen aquest espai. Convé exportar les notes abans de fer lloc.
 
 El firmware conserva el motor de les miniaplicacions, les funcions del sistema i el catàleg que serveix el panell web. Quan en retires una, alliberes el fitxer instal·lat, l’estat i la memòria de treball corresponent. Les dues ranures de firmware, la partició de música i l’espai per a notes tenen límits independents. Consulta les [mesures d’emulació](release-checks.md).
 
@@ -120,6 +125,8 @@ B|Reinicia|a=0
 - **Temps.** Afegeix `|segons|pantalla` al final d’una pantalla per passar a una altra al cap d’1 a 3.600 segons. Els temporitzadors de les miniaplicacions funcionen mentre són obertes. En tornar d’una pantalla temporitzada, l’app comença a la primera. Per a una alerta de fons utilitza els avisos del sistema.
 - **Botons.** Després de cada pantalla, posa d’un a tres botons `B|etiqueta|accions`. L’etiqueta admet 18 bytes. Cada botó accepta fins a dotze operacions separades per un espai. El salt `:2` passa a la segona pantalla i ha de ser l’última operació.
 - **Valors.** Els registres `a`, `b` i `c` es mantenen entre 0 i 9.999. Utilitza `{a}`, `{b}` i `{c}` dins del valor o del detall. `{s}` indica els segons que falten. `a=3` assigna, `a+b` suma, `a-1` resta, `a*2` multiplica, `a/2` divideix amb enters i `a%2` calcula el residu. `a<8` posa un límit superior, `a>1` un d’inferior i `a?6` tria un nombre d’1 a 6. No s’admet un divisor literal zero. Si el divisor és un registre que val zero, el resultat és zero.
+
+L’identificador `casa` està reservat. Només s’accepta el paquet exacte del catàleg que obre la funció integrada de Home Assistant. Cap miniaplicació de text pot obtenir aquests permisos.
 
 El format MICA1 només permet aquestes pantalles i operacions. No pot carregar codi natiu ni accedir a les notes, els contactes, la xarxa o el micròfon. La comprovació de vuit dígits és un CRC per detectar canvis de dades. Els fitxers `.micaapp` i `.micapet` no estan signats individualment. Per verificar l’autoria del paquet de distribució, segueix la [guia de verificació](guia.md).
 

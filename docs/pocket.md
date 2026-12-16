@@ -27,6 +27,7 @@ Obre **Mica → Apps i mascotes** a la portada. El [taller](taller.md) té tres 
 
 - **Mascotes** permet crear-ne una amb una descripció o una foto, editar-la, dibuixar a mà, importar un full d’animacions i exportar els píxels. Pots desar fins a vuit dissenys a Pocket. **Mostra-la a la portada de Pocket** funciona sense rellotge. Per adoptar-la també a l’esfera, connecta el Bluetooth, prem **Envia al rellotge** i confirma-ho al canell.
 - **Apps** instal·la i retira miniaplicacions connectant amb la Mica. **Memòria i espai** mostra el que queda lliure. Tens els fitxers del catàleg a la carpeta `apps` del paquet.
+- **Casa** és al catàleg d’Apps. Després d’instal·lar-la, prem **Configura** i tria les entitats de Home Assistant. Pots afegir un giny i escollir vídeo o captures per càmera. Les imatges passen del servidor al rellotge per Wi-Fi. [Configura Casa](casa.md).
 - **Menú** permet amagar o recuperar dreceres del sistema. Les funcions integrades continuen al firmware.
 
 Amb **Crea-la en local** n’hi ha prou per començar. **Amb IA** només apareix si tens configurat un motor. Et demanarà permís per enviar-li la descripció. El resultat utilitza els mateixos píxels a Pocket i al canell.

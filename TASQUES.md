@@ -34,10 +34,12 @@ El firmware Xtensa a QEMU ha accedit per TLS a un Home Assistant Core 2026.12.2 
 
 ## 4. Vídeo d’una càmera de Home Assistant
 
-- [ ] Afegir càmeres de només lectura a Casa i obrir-les des del giny.
-- [ ] Mostrar MJPEG al rellotge i distingir-lo de les captures periòdiques quan no hi ha flux compatible.
-- [ ] Limitar el temps i la memòria. Aturar la transferència i retirar la imatge en sortir o bloquejar.
-- [ ] Verificar amb una càmera de laboratori i sense accedir a les imatges de casa.
+- [x] Afegir càmeres de només lectura a Casa i obrir-les des del giny.
+- [x] Mostrar MJPEG al rellotge i distingir-lo de les captures periòdiques quan no hi ha flux compatible.
+- [x] Limitar el temps i la memòria. Aturar la transferència i retirar la imatge en sortir o bloquejar.
+- [x] Verificar amb una càmera de laboratori i sense accedir a les imatges de casa.
 - [ ] Mesurar a la placa la qualitat, la fluïdesa i el consum en una xarxa real.
+
+[Guia de Casa i càmeres](docs/casa.md). A QEMU s’han comprovat els canvis de color dels fotogrames MJPEG, les captures automàtiques i explícites, el rebuig d’una clau revocada i la recuperació de la PSRAM. El simulador i les proves d’interfície cobreixen l’ampliació, el compte enrere, l’aturada i el bloqueig.
 
 Vegeu també les [proves de versió](docs/release-checks.md) i el [Taller de mascotes i miniapps](docs/taller.md).

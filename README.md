@@ -40,6 +40,14 @@ Al simulador, prem **Crea una mascota** i obre **Col·lecció** per provar en Tr
 
 **[Guia del taller, formats i creació de miniaplicacions](docs/taller.md)** · [Catàleg](apps/) · [Mascotes d’exemple](mascotes/)
 
+## Home Assistant i càmeres
+
+Instal·la **Casa** des de Pocket o des del panell. Amb **Configura → Afegeix a l’inici** tindràs un giny a l’esquerra de l’esfera. Consulta sensors, confirma l’encesa o l’apagada d’un llum i mira una càmera sense necessitar el telèfon. El vídeo només s’obre quan ho demanes i es tanca als 45 segons.
+
+![Entrada, vídeo, ampliació i captures de la càmera de mostra](docs/previews/camera-pantalles.png)
+
+**[Configura el giny i la càmera](docs/casa.md)**. Al simulador del paquet, obre `Prova-micaOS.html#camera` i prem **Mira → Usa el Wi-Fi**.
+
 ## Tria l’assistent
 
 | Vull… | Què he d’obrir |
@@ -47,7 +55,6 @@ Al simulador, prem **Crea una mascota** i obre **Col·lecció** per provar en Tr
 | Provar la veu sense compte ni subscripció | `Pont/Inicia-el-pont.command` al Mac. Tria **Ordres de veu**. El paquet complet inclou el motor de dictat per a Apple Silicon i Whisper Large v3 Turbo multilingüe en Q5. |
 | Parlar per OpenClaw Realtime | A Mica Pont, tria **OpenClaw · Realtime Talk** i consulta les veus del teu Gateway. Al rellotge tria **Veu** o **Text**. Sense telèfon, inicia la conversa per Wi-Fi. [Configura Realtime](docs/openclaw.md#openclaw-realtime). |
 | Parlar amb el meu agent OpenClaw | Al pont, **OpenClaw · agent amb veu local**. Vincula una identitat pròpia amb la passarel·la. Activa només les eines que vulguis donar a l’agent. També pots vincular-hi Pocket amb una invitació d’un sol ús. |
-| Utilitzar OpenClaw Realtime Talk | Al pont, **OpenClaw · Realtime Talk**. Necessita una passarel·la amb un proveïdor de veu configurat. |
 | Conversar en local | Al pont, obre Ollama i selecciona un model instal·lat. També hi ha Apple Intelligence en sistemes i idiomes compatibles. |
 | Fer servir el telèfon fora de casa | Instal·la **Mica Pocket**, vincula’l per Bluetooth i autoritza el dictat del canell. El paquet conté l’APK d’Android i l’aplicació de macOS. Els projectes d’iPhone i Apple Watch necessiten Xcode i la teva signatura. |
 
@@ -57,7 +64,7 @@ El pont també admet OpenAI, Anthropic, OpenRouter i servidors compatibles. Els 
 
 ## Un primer minut amb la Mica
 
-- Llisca de costat per canviar d’esfera. Toca o acarona la Mica. Toca la data per veure el dia i llisca cap amunt per obrir **Apps**.
+- Llisca a la dreta per canviar d’esfera. Cap a l’esquerra obriràs Casa si tens el giny activat. Toca o acarona la Mica. Toca la data per veure el dia i llisca cap amunt per obrir **Apps**.
 - A **Assistent**, tria **Prem per parlar** o **Conversa en directe**. Amb el pont d’ordres de veu, prova «Posa un temporitzador de cinc minuts». Confirma al rellotge.
 - Prem PWR dos cops per entrar a la gravadora. Prem de nou per iniciar una nota. Toca la pantalla per marcar el moment i prem PWR per aturar. Les marques es poden exportar amb l’àudio.
 - Un toc a PWR bloqueja la pantalla. Mantén premut PWR per obrir-la. A **Ajustos → PIN de pantalla** pots protegir-la amb sis xifres. El PIN no xifra la flaix.

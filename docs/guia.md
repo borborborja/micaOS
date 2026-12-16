@@ -71,7 +71,7 @@ El tauler **Mica Pont** que s’obre a l’ordinador configura la veu, el model,
 
 | Gest | Resultat |
 |---|---|
-| Lliscar lateralment a l’esfera | Canvia entre Mica, Halo, analògica i matriu. Cada esfera té versió de repòs. |
+| Lliscar lateralment a l’esfera | Canvia entre Mica, Halo, analògica i matriu. Amb el giny de Casa activat, llisca cap a l’esquerra per obrir-lo i cap a la dreta per canviar d’esfera. |
 | Tocar o acaronar la Mica | Reacció del personatge. El comportament també té en compte l’hora, el moviment i la bateria. |
 | Tocar la data | Obre **Avui**. Si falta l’hora pots entrar a la configuració. |
 | Tocar el botó amb el micròfon i el nom de la Mica | Obre l’assistent. [Modes de veu i OpenClaw](openclaw.md). |
@@ -92,6 +92,12 @@ Al [taller](taller.md), prem **Mascotes → Col·lecció → Troc → Tria** per
 ![En Troc al rellotge i al taller](previews/troc-result.png)
 
 A **Apps** pots instal·lar fins a vuit miniaplicacions. Per esborrar-ne una, surt-ne al rellotge, prem **Desinstal·la** al taller i confirma-ho al canell. En retirar-la també perds les dades de l’app. El restabliment de dades per USB esborra les personalitzacions del taller que hi ha al rellotge.
+
+### Home Assistant i càmeres
+
+Obre **Apps** al Taller de Pocket o del panell, instal·la **Casa** i toca **Configura**. Desa una adreça, un testimoni d’accés i fins a sis entitats. Si actives **Afegeix a l’inici**, podràs lliscar cap a l’esquerra des de l’esfera per accedir-hi. La Mica es connecta al servidor per Wi-Fi quan ho demanes. Amb una càmera, toca **Mira** per obrir una sessió de fins a 45 segons.
+
+**[Guia de Casa, vídeo i privacitat](casa.md)** · **[Prova la càmera de mostra](../build/Prova-micaOS.html#camera)**
 
 ## 5. Notes de veu
 
