@@ -1,4 +1,5 @@
 let config={...defaults},atlas=null,importMode=false,still=false,editing="idea",interacting=-1;
+let pinned="";
 let lastFrame=-1,animated=0,startTime=0;
 const portrait=$("portrait");
 const drawing=el("canvas");drawing.width=36;drawing.height=39;
@@ -163,8 +164,33 @@ function renderPetStatus() {
     live.add("Restaura",()=>discard(pet),"danger");box.append(live.card);
   }
   $("adopt").disabled=$("quickSend").hidden=!device?.ready;
+  $("adopt").hidden=!!service.library&&!device?.ready;
+  $("quickPin").hidden=!service.library||!!device?.ready;
+  $("pinHere").hidden=!service.library;
+}
+function isPinned(){
+  if(!pinned||!atlas)return false;
+  try{return crc(currentFile())===pinned}catch{return false}
+}
+function updatePin(){
+  if(!service.library)return;
+  const on=isPinned();
+  $("pinHere").textContent=on?"Retira-la de la portada":"Mostra-la a la portada de Pocket";
+  $("quickPin").textContent=on?"Portada ✓":"A Pocket";
+  $("quickPin").setAttribute("aria-label",$("pinHere").textContent);
+  for(const key of ["pinHere","quickPin"])$(key).setAttribute("aria-pressed",on);
+}
+async function togglePin(){
+  const id=isPinned()?"":await storePet(false);
+  if(removed)return;
+  await service.library("select",id);
+  if(removed)return;
+  pinned=id;showCollection();
+  revealDesign();
+  report(id?"La trobaràs a la portada quan tanquis el taller. Toca-la per fer-la saltar.":"La mascota continua a la col·lecció.");
 }
 function titlePet() {
+  updatePin();
   const name=trimName($("petName").value);
   $("petHeading").textContent=name||"La teva mascota";
   $("quickSend").setAttribute("aria-label",name?"Envia "+name+" al rellotge":"Envia la mascota al rellotge");
@@ -213,7 +239,18 @@ function applyFile(bytes){
   }
   editView("edit");updateSpec();
 }
+function useEntry(entry) {
+  // Preserve the saved animation exactly across changes to the generator.
+  if(entry.recipe){
+    const rebuilt=named(generate(entry.recipe),entry.name,entry.recipe.nature);
+    if(rebuilt.length===entry.bytes.length && rebuilt.every((n,i)=>n===entry.bytes[i])){
+      changeDesign({...entry.recipe,name:entry.name});return;
+    }
+  }
+  applyFile(entry.bytes);
+}
 function showCollection(scroll=false) {
+  updatePin();
   const box=$("shelf");
   box.replaceChildren();
   $("savedCount").textContent=shelf.length+" / 8";
@@ -224,10 +261,9 @@ function showCollection(scroll=false) {
     const canvas=el("canvas","miniPet");
     canvas.width=72;canvas.height=78;
     drawPose(canvas,entry.bytes,0);
-    const item=row(entry.name,entry.recipe?"Disseny editable":"Full de píxel",format(entry.bytes.length),canvas);
+    const item=row(entry.name,entry.id===pinned?"A la portada de Pocket":entry.recipe?"Disseny editable":"Full de píxel",format(entry.bytes.length),canvas);
     item.add("Tria",()=>{
-      if(entry.recipe)changeDesign({...entry.recipe,name:entry.name});
-      else applyFile(entry.bytes);
+      useEntry(entry);
       revealDesign();report("Pots editar-la o enviar-la al rellotge.");
     });
     let confirmation=0;
@@ -240,6 +276,7 @@ function showCollection(scroll=false) {
       b.disabled=true;
       try{
         if(service.library)await service.library("del",entry.id);
+        if(pinned===entry.id)pinned="";
         shelf=shelf.filter(x=>x.id!==entry.id);
         if(!removed)showCollection();
       }catch(e){if(!removed){b.disabled=false;report(e.message,true)}}
@@ -251,6 +288,7 @@ function showCollection(scroll=false) {
 async function loadCollection(){
   if(!service.library)return;
   $("keep").disabled=$("petsSaved").disabled=true;
+  const initial=atlas;
   try {
     const ids=await service.library("list");
     if(!Array.isArray(ids)||ids.length>8)throw Error("No s’ha pogut llegir la col·lecció.");
@@ -265,19 +303,33 @@ async function loadCollection(){
       const recipe=value.recipe?validateRecipe(value.recipe):null;
       entries.push({name:info.name,id,bytes,recipe});
     }
-    if(!removed){shelf=entries;showCollection()}
+    const selected=await service.library("selected");
+    if(!removed){
+      shelf=entries;
+      const chosen=shelf.find(x=>x.id===selected);
+      if(chosen){
+        pinned=chosen.id;
+        if(!painting && atlas===initial && $("petName").value==="Flama" && !$("prompt").value)useEntry(chosen);
+      }
+      showCollection();
+    }
   }catch(e){if(!removed)report(e.message,true)}
-  finally{if(!removed)$("keep").disabled=$("petsSaved").disabled=false}
+  finally{if(!removed)$("keep").disabled=$("petsSaved").disabled=$("pinHere").disabled=$("quickPin").disabled=false}
 }
-async function storePet() {
+async function storePet(scroll=true) {
   const bytes=currentFile(),name=mpxInfo(bytes).name,id=crc(bytes);
-  if(shelf.some(x=>x.id===id)){showCollection(true);return}
+  const copy=shelf.find(x=>x.id===id);
+  if(copy){
+    if(copy.bytes.length!==bytes.length||!bytes.every((n,i)=>n===copy.bytes[i]))throw Error("Aquest disseny coincideix amb un altre identificador. Canvia-li el nom.");
+    showCollection(scroll);return id;
+  }
   if(shelf.length>=8)throw Error("Ja hi tens vuit mascotes. Exporta’n una abans de fer lloc.");
   const recipe=importMode?null:{...config};
   if(service.library)await service.library("put",id,{payload:base64(bytes),recipe});
   if(removed)return;
   shelf.unshift({id,name,bytes,recipe});
-  showCollection(true);
+  showCollection(scroll);
+  return id;
 }
 async function petTask(task) {
   if(busy)return;
@@ -380,6 +432,7 @@ function setupCreator(){
     $("samples").append(card.card);
   }
   $("keep").onclick=()=>petTask(storePet);
+  $("quickPin").onclick=$("pinHere").onclick=()=>petTask(togglePin);
   $("petsSaved").onclick=()=>showCollection(true);
   setupPainter();
   changeDesign({...defaults,name:"Flama"});

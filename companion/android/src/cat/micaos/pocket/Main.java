@@ -32,6 +32,36 @@ public final class Main extends Activity {
   SharedPreferences prefs;
   Link link;
   Workshop workshop;
+  private FrameLayout badge;
+  private byte[] portrait;
+  private boolean tearingDown;
+  private int petRevision;
+  private long receivedAt=-2000;
+  private int petState(){
+    if(watchInput)return 1;
+    if(sending)return 2;
+    return SystemClock.uptimeMillis()-receivedAt<1900?3:0;
+  }
+  void refreshPet(){
+    if(tearingDown||isFinishing()||isDestroyed())return;
+    int request=++petRevision;
+    searchWorker.submit(()->{
+      byte[] latest=new PetShelf(this).selected();
+      runOnUiThread(()->{
+        if(tearingDown||isFinishing()||isDestroyed()||request!=petRevision||Arrays.equals(latest,portrait))return;
+        portrait=latest;
+        badge.removeAllViews();
+        if(latest==null)systemBadge();
+        else badge.addView(new PetView(this,latest,this::petState),-1,-1);
+        if(tab==0)show(0);
+      });
+    });
+  }
+  private void systemBadge(){
+    ImageView icon=new ImageView(this);
+    icon.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
+    badge.addView(icon,-1,-1);
+  }
   private Brain brain;
   private Spoken speech;
   private MediaPlayer player;
@@ -279,7 +309,7 @@ public final class Main extends Activity {
     });
     LinearLayout mast=put(root,group(LinearLayout.HORIZONTAL),0);
     mast.setPadding(dp(20),dp(9),dp(20),dp(8));
-    ImageView badge=new ImageView(this);badge.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
+    badge=new FrameLayout(this);systemBadge();
     badge.setClipToOutline(true);badge.setBackground(shape(CARD,14));
     mast.addView(badge,dp(47),dp(47));
     LinearLayout brand=put(mast,group(LinearLayout.VERTICAL),12);
@@ -297,7 +327,7 @@ public final class Main extends Activity {
       else if(tab!=0)show(0);
       else moveTaskToBack(true);
     });
-    setContentView(root);show(0);
+    setContentView(root);show(0);refreshPet();
   }
   void status(String s){if(!isDestroyed()){status.setText(s);status.setTextColor(link.connected?MINT:INK);}}
   private String language(){return languages[prefs.getInt("lang",0)];}
@@ -395,6 +425,17 @@ public final class Main extends Activity {
     Calendar c=Calendar.getInstance();
     int hour=c.get(Calendar.HOUR_OF_DAY);
     title(hour<12?"Bon dia":hour<20?"Bona tarda":"Bona nit",DateFormat.getDateInstance(DateFormat.FULL,Locale.forLanguageTag("ca")).format(c.getTime()));
+    if(portrait!=null){
+      LinearLayout hello=row(card());
+      PetView pet=new PetView(this,portrait,this::petState);
+      int size=getResources().getConfiguration().screenWidthDp<360?95:124;
+      hello.addView(pet,dp(size),dp(size*39/36));
+      LinearLayout text=put(hello,group(LinearLayout.VERTICAL),10);
+      TextView name=label(text,PetView.name(portrait),23,INK);
+      name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
+      label(text,"Mou el dit o toca’m per saltar.",14,MUTED);
+      button(text,"Obre el xat",MINT,()->show(1));
+    }
     try{
       List<Draft> drafts=Draft.read(prefs);
       if(!drafts.isEmpty())draftCard(drafts);
@@ -752,7 +793,7 @@ public final class Main extends Activity {
     localResult(value,language,reply,null);
   }
   private void localResult(String value,String language,boolean reply,File source){
-    sending=false;
+    sending=false;receivedAt=SystemClock.uptimeMillis();
     // Private receipts and list contents are excluded from model context.
     chat.add(source==null?new String[]{"Acció local",value,"local"}:
       new String[]{"Cerca local",value,"lookup",source.getName()});
@@ -803,7 +844,7 @@ public final class Main extends Activity {
         String result=brain.ask(question,memory,history,language,reply||aloud);
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed())return;
-          sending=false;chat.add(new String[]{caption,result});
+          sending=false;receivedAt=SystemClock.uptimeMillis();chat.add(new String[]{caption,result});
           if(chat.size()>24)chat.remove(0);
           if(composer!=null&&composer.getText().toString().trim().equals(question))composer.setText("");
           if(note||tab==1)show(1);
@@ -1393,6 +1434,7 @@ public final class Main extends Activity {
     });
   }
   @Override public void onDestroy(){
+    tearingDown=true;
     if(workshop!=null)workshop.close();
     timer.removeCallbacks(monitor);searchWorker.shutdownNow();
     Alerts.bind(null);stopPlayer();link.close("Desconnectada");schedule.destroy();cancelSpeech();speech.destroy();worker.shutdownNow();

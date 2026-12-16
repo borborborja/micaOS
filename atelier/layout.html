@@ -29,7 +29,7 @@
     <button type="button" id="restoreMenu" class="link wide">Mostra totes les dreceres</button>
   </section>
   <section id="pets" hidden>
-    <div class="heading petHeading"><h2 id="petHeading">La teva mascota</h2><button type="button" id="petsSaved" class="link">Col·lecció</button><button type="button" id="quickSend" class="primary" hidden>Envia ↑</button></div>
+    <div class="heading petHeading"><h2 id="petHeading">La teva mascota</h2><button type="button" id="petsSaved" class="link">Col·lecció</button><button type="button" id="quickSend" class="primary" hidden>Envia ↑</button><button type="button" id="quickPin" class="primary" hidden disabled>A Pocket</button></div>
     <div id="petOnWatch"></div>
     <div id="stage">
       <div class="scene">
@@ -114,6 +114,7 @@
     <label>Caràcter<select id="nature"></select></label></div>
     <div class="info"><span class="code" id="size"></span><span id="recipe"></span></div>
     <button type="button" class="primary wide" id="adopt">Envia al rellotge</button>
+    <button type="button" class="ghost wide" id="pinHere" hidden disabled>Mostra-la a la portada de Pocket</button>
     <div class="flex fills"><button type="button" class="link" id="keep">Desa a la col·lecció</button><button type="button" class="link" id="exportPet">Exporta .micapet</button></div>
     <div id="collection" hidden><div class="heading"><h3>Col·lecció</h3><span class="code" id="savedCount"></span></div>
       <p class="tip" id="savedNote"></p><div id="shelf"></div>

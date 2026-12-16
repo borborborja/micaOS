@@ -28,6 +28,38 @@ actor PetShelf {
     let root:URL
     init(_ directory:URL){root=directory.appendingPathComponent("mascotes",isDirectory:true)}
     private func identifier(_ s:String)->Bool {s.utf8.count==8 && s.utf8.allSatisfy{(48...57).contains($0)||(97...102).contains($0)}}
+    private var choice:URL {root.appendingPathComponent("active")}
+    private var activeID:String {
+        guard (try? choice.resourceValues(forKeys:[.fileSizeKey]).fileSize)==8,
+              let id=try? String(contentsOf:choice,encoding:.utf8),identifier(id),
+              FileManager.default.fileExists(atPath:root.appendingPathComponent(id).path) else {return ""}
+        return id
+    }
+    private func read(_ id:String)throws->(raw:Data,bytes:Data) {
+        let invalid=PocketError("Revisa la col·lecció de mascotes.")
+        guard identifier(id) else {throw invalid}
+        let url=root.appendingPathComponent(id)
+        let info=try url.resourceValues(forKeys:[.fileSizeKey,.isRegularFileKey])
+        guard info.isRegularFile==true,let count=info.fileSize,count<=75000 else {throw invalid}
+        let raw=try Data(contentsOf:url)
+        guard let value=try JSONSerialization.jsonObject(with:raw) as? [String:Any],
+              let body=value["payload"] as? String else {throw invalid}
+        return (raw,try PetFile.validate(body,id:id))
+    }
+    func selected()->PetFile? {
+        let id=activeID
+        guard !id.isEmpty,let bytes=try? read(id).bytes,
+              let name=String(data:bytes[8..<8+Int(bytes[6])],encoding:.utf8) else {return nil}
+        return PetFile(name:name,bytes:bytes)
+    }
+    private func store(_ raw:Data,at url:URL)throws {
+        #if os(iOS)
+        try raw.write(to:url,options:[.atomic,.completeFileProtection])
+        #else
+        try raw.write(to:url,options:.atomic)
+        #endif
+        guard try Data(contentsOf:url)==raw else {throw PocketError("No s’ha pogut desar la mascota.")}
+    }
     func request(_ packet:Data)throws->Data {
         let invalid=PocketError("Revisa la col·lecció de mascotes.")
         guard let message=try JSONSerialization.jsonObject(with:packet) as? [String:Any],
@@ -40,35 +72,113 @@ actor PetShelf {
             let dated=try files.map{($0.lastPathComponent,try $0.resourceValues(forKeys:[.contentModificationDateKey]).contentModificationDate ?? .distantPast)}
             return try JSONSerialization.data(withJSONObject:dated.sorted{$0.1>$1.1}.map{$0.0})
         }
-        guard let id=message["id"] as? String,identifier(id) else {throw invalid}
+        if op=="selected" {return try JSONSerialization.data(withJSONObject:activeID,options:.fragmentsAllowed)}
+        guard let id=message["id"] as? String else {throw invalid}
+        let ok=Data("true".utf8)
+        if op=="select" {
+            if id.isEmpty {
+                if fm.fileExists(atPath:choice.path){try fm.removeItem(at:choice)}
+            }else{
+                _=try read(id)
+                try store(Data(id.utf8),at:choice)
+            }
+            return ok
+        }
+        guard identifier(id) else {throw invalid}
         // FileManager may enumerate relative URLs on macOS. Match the validated basename.
         let match=files.first{$0.lastPathComponent==id}
         let url=root.appendingPathComponent(id)
         if op=="del" {
+            if activeID==id {try fm.removeItem(at:choice)}
             if let match {try fm.removeItem(at:match)}
-            return Data("true".utf8)
+            return ok
         }
-        if op=="read" {
-            guard let match,let count=try match.resourceValues(forKeys:[.fileSizeKey]).fileSize,
-                  count<=75000 else {throw invalid}
-            let raw=try Data(contentsOf:match)
-            guard let value=try JSONSerialization.jsonObject(with:raw) as? [String:Any],
-                  let bytes=value["payload"] as? String else {throw invalid}
-            _=try PetFile.validate(bytes,id:id)
-            return raw
-        }
+        if op=="read" {return try read(id).raw}
         guard op=="put",files.count<8 || match != nil,
               let value=message["value"] as? [String:Any],let body=value["payload"] as? String else {throw invalid}
-        _=try PetFile.validate(body,id:id)
+        let bytes=try PetFile.validate(body,id:id)
+        if match != nil,try read(id).bytes != bytes {throw invalid}
         let raw=try JSONSerialization.data(withJSONObject:value,options:.withoutEscapingSlashes)
         guard raw.count<=75000 else {throw invalid}
-        #if os(iOS)
-        try raw.write(to:url,options:[.atomic,.completeFileProtection])
-        #else
-        try raw.write(to:url,options:.atomic)
-        #endif
-        guard try Data(contentsOf:url)==raw else {throw invalid}
-        return Data("true".utf8)
+        try store(raw,at:url)
+        return ok
+    }
+}
+
+// Decode just the current MPX1 pose. The same saved file drives both devices.
+extension PetFile {
+    func image(_ frame:Int)->CGImage? {
+        guard bytes.count>=80,frame>=0,frame<Int(bytes[4]),80+702*(frame+1)<=bytes.count else {return nil}
+        var rgba=[UInt8](repeating:0,count:36*39*4)
+        let offset=80+frame*702
+        bytes.withUnsafeBytes { src in
+            let raw=src.bindMemory(to:UInt8.self)
+            for i in 0..<1404 {
+                let both=raw[offset+i/2]
+                let index=Int(i%2==0 ? both>>4:both&15)
+                if index==0 {continue}
+                let p=32+index*3
+                rgba[i*4]=raw[p];rgba[i*4+1]=raw[p+1];rgba[i*4+2]=raw[p+2];rgba[i*4+3]=255
+            }
+        }
+        guard let provider=CGDataProvider(data:Data(rgba) as CFData) else {return nil}
+        return CGImage(width:36,height:39,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:144,
+                       space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedLast.rawValue),
+                       provider:provider,decode:nil,shouldInterpolate:false,intent:.defaultIntent)
+    }
+    static func sector(_ p:CGPoint,_ size:CGSize)->Int? {
+        let x=p.x-size.width/2,y=p.y-size.height/2
+        if hypot(x,y)<size.width*0.07 {return nil}
+        return (16+Int((atan2(x,-y)*8/CGFloat.pi).rounded()))%16
+    }
+    func frame(_ now:Date,jump:Date?,look:Int?,mode:Int,reduced:Bool)->Int {
+        if let look,(0..<16).contains(look),bytes[4]==73 {return 57+look}
+        let start=mode==1 ? 39:mode==2 ? 45:mode==3 ? 51:0
+        if reduced {return start}
+        let rate=[1.0,0.8,1.35,0.92][Int(bytes[5])]
+        if let jump {
+            let elapsed=now.timeIntervalSince(jump)/(0.115*rate)
+            if elapsed>=0 && elapsed<10 {return 26+Int(elapsed)%5}
+        }
+        let step=(start==0 ? 0.245:0.145)*rate
+        return start+Int(abs(now.timeIntervalSinceReferenceDate)/step)%6
+    }
+}
+
+struct PocketPortrait:View {
+    let pet:PetFile
+    var mode:Int
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.scenePhase) private var phase
+    @GestureState private var look:Int?
+    @State private var hover:Int?
+    @State private var jump:Date?
+    @ViewBuilder private func image(_ now:Date)->some View {
+        let f=pet.frame(now,jump:jump,look:look ?? hover,mode:mode,reduced:reduced)
+        if let pose=pet.image(f) {
+            Image(decorative:pose,scale:1).interpolation(.none).resizable().scaledToFit()
+        }
+    }
+    var body:some View {
+        GeometryReader { area in
+            Group {
+                if reduced || phase == .background {image(.now)}
+                else {
+                    TimelineView(.periodic(from:.now,by:0.08)) { clock in image(clock.date) }
+                }
+            }.frame(maxWidth:.infinity,maxHeight:.infinity)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance:0).updating($look){value,state,_ in
+                    state=PetFile.sector(value.location,area.size)
+                }.onEnded{ _ in hover=nil;jump = .now })
+                .onContinuousHover { point in
+                    if case .active(let p)=point {hover=PetFile.sector(p,area.size)}
+                    else {hover=nil}
+                }
+        }
+        .accessibilityElement(children:.ignore).accessibilityLabel(pet.name)
+        .accessibilityAddTraits(.isButton).accessibilityHint("Toca per saltar")
+        .accessibilityAction {jump = .now}
     }
 }
 

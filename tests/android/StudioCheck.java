@@ -100,12 +100,13 @@ final class StudioCheck {
     PetShelf shelf=new PetShelf(app);
     JSONObject list=new JSONObject().put("op","list");
     JSONArray before=(JSONArray)shelf.run(list);
+    String prior=(String)shelf.run(new JSONObject().put("op","selected"));
     require(before.length()<8,"Use a disposable emulator with space for one test design");
     activity=(Main)test.startActivitySync(new Intent(app,Main.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
     String id=null;
     try{
       test.runOnMainSync(activity::openWorkshop);
-      until("$('petName').value==='Flama' && $('savedCount').textContent==='"+before.length()+" / 8'");
+      until("!$('quickPin').disabled && $('savedCount').textContent==='"+before.length()+" / 8'");
       until("$('adopt').disabled && $('catalog').children.length===8 && !window.Pocket");
       js("($('prompt').value='Un mussol blau amb ulleres i un mocador groc que es digui NiuTest',$('create').click())");
       until("$('species').value==='mussol' && $('eyes').value==='ulleres' && $('petName').value==='NiuTest'");
@@ -120,8 +121,29 @@ final class StudioCheck {
       require(bytes.length==51326&&bytes[4]==73&&stored.getJSONObject("recipe").getString("species").equals("mussol"),"Stored data");
       try{PetShelf.pet("00000000",stored.getString("payload"));throw new AssertionError("CRC not checked");}
       catch(IOException expected){}
-      test.runOnMainSync(()->{activity.workshop.close();activity.openWorkshop();});
-      until("$('shelf').textContent.includes('NiuTest')");
+      js("$('quickPin').click()");
+      until("$('pinHere').getAttribute('aria-pressed')==='true' && !$('pets').inert");
+      require(Arrays.equals(bytes,shelf.selected()),"Loaded home portrait");
+      test.runOnMainSync(()->{
+        PetView view=new PetView(activity,bytes,()->0);
+        view.layout(0,0,144,156);
+        require(PetView.sector(1,0)==4&&PetView.sector(-1,0)==12&&PetView.sector(0,-1)==0,"Look sectors");
+        view.performClick();
+        long t=android.os.SystemClock.uptimeMillis();
+        require(view.frame(t,false)>=26&&view.frame(t,false)<31&&view.frame(t,true)==0,"Jump and reduced motion");
+        android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(144,156,android.graphics.Bitmap.Config.ARGB_8888);
+        view.draw(new android.graphics.Canvas(image));
+        int ink=0;
+        for(int p=0;p<1404;p++)if(image.getPixel(p%36*4,p/36*4)!=0)ink++;
+        require(ink>=8&&ink<1404,"Original image with transparent background");
+        activity.workshop.close();activity.openWorkshop();
+      });
+      until("$('shelf').textContent.includes('NiuTest') && $('quickPin').getAttribute('aria-pressed')==='true'");
+      js("$('quickPin').click()");
+      until("$('pinHere').getAttribute('aria-pressed')==='false' && !$('pets').inert");
+      require(shelf.selected()==null,"Unpinned portrait");
+      js("$('pinHere').click()");
+      until("$('pinHere').getAttribute('aria-pressed')==='true' && !$('pets').inert");
       js("[...$('shelf').children].find(x=>x.textContent.includes('NiuTest')).querySelector('button').click()");
       until("$('petName').value==='NiuTest' && $('species').value==='mussol'");
       test.runOnMainSync(()->{
@@ -155,6 +177,7 @@ final class StudioCheck {
       js("("+remove+".click(),"+remove+".click())");
       until("!$('shelf').textContent.includes('NiuTest')");
       require(((JSONArray)shelf.run(list)).length()==before.length(),"Deleted test design only");
+      require(shelf.selected()==null,"Active portrait removed");
     }finally{
       test.runOnMainSync(()->{
         activity.link.connected=false;
@@ -162,6 +185,7 @@ final class StudioCheck {
         activity.finish();
       });
       if(id!=null)shelf.run(new JSONObject().put("op","del").put("id",id));
+      if(!prior.isEmpty())shelf.run(new JSONObject().put("op","select").put("id",prior));
     }
   }
 }

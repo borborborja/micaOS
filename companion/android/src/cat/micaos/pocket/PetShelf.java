@@ -30,6 +30,35 @@ final class PetShelf {
     Arrays.sort(files,(a,b)->Long.compare(b.lastModified(),a.lastModified()));
     return files;
   }
+  private static void write(AtomicFile slot,byte[] bytes)throws IOException {
+    FileOutputStream out=slot.startWrite();
+    try{out.write(bytes);slot.finishWrite(out);}
+    catch(IOException e){slot.failWrite(out);throw e;}
+    if(!Arrays.equals(bytes,slot.readFully()))throw new IOException();
+  }
+  private String active(){
+    File file=new File(dir,"active");
+    if(file.length()!=8)return "";
+    try{
+      String id=new String(new AtomicFile(file).readFully(),UTF_8);
+      if(id.matches("[0-9a-f]{8}")&&new File(dir,id).isFile())return id;
+    }catch(IOException ignored){}
+    return "";
+  }
+  private JSONObject read(String id)throws Exception{
+    if(!id.matches("[0-9a-f]{8}"))throw new IOException();
+    File file=new File(dir,id);
+    if(!file.isFile()||file.length()>75000)throw new IOException();
+    return new JSONObject(new String(new AtomicFile(file).readFully(),UTF_8));
+  }
+  byte[] selected(){
+    synchronized(PetShelf.class){
+      String id=active();
+      if(id.isEmpty())return null;
+      try{return pet(id,read(id).getString("payload"));}
+      catch(Exception e){return null;}
+    }
+  }
   Object run(JSONObject message)throws Exception {
     // A previous Activity may still be finishing an atomic write during rotation.
     synchronized(PetShelf.class){
@@ -40,16 +69,29 @@ final class PetShelf {
         for(File f:files)names.put(f.getName());
         return names;
       }
+      if(op.equals("selected"))return active();
+      AtomicFile marker=new AtomicFile(new File(dir,"active"));
+      if(op.equals("select")){
+        if(!message.has("id"))throw new IOException();
+        if(id.isEmpty()){
+          marker.delete();if(marker.getBaseFile().exists())throw new IOException();
+        }else{
+          pet(id,read(id).getString("payload"));
+          write(marker,id.getBytes(UTF_8));
+        }
+        return true;
+      }
       if(!id.matches("[0-9a-f]{8}"))throw new IOException();
       File file=new File(dir,id);
       AtomicFile slot=new AtomicFile(file);
       if(op.equals("del")){
+        if(id.equals(active()))marker.delete();
         slot.delete();
         if(file.exists())throw new IOException();
         return true;
       }
-      if(op.equals("read") && file.isFile() && file.length()<=75000){
-        JSONObject value=new JSONObject(new String(slot.readFully(),UTF_8));
+      if(op.equals("read")){
+        JSONObject value=read(id);
         pet(id,value.getString("payload"));
         return value;
       }
@@ -58,10 +100,8 @@ final class PetShelf {
       pet(id,value.getString("payload"));
       byte[] bytes=value.toString().getBytes(UTF_8);
       if(bytes.length>75000||(!file.exists()&&files.length>=8))throw new IOException();
-      FileOutputStream out=slot.startWrite();
-      try{out.write(bytes);slot.finishWrite(out);}
-      catch(IOException e){slot.failWrite(out);throw e;}
-      if(!Arrays.equals(bytes,slot.readFully()))throw new IOException();
+      if(file.exists()&&!value.getString("payload").equals(read(id).getString("payload")))throw new IOException();
+      write(slot,bytes);
       return true;
     }
   }

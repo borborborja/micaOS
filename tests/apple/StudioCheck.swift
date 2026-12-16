@@ -112,11 +112,25 @@ import WebKit
         try await until("$('status').textContent.includes('cancel·lada') && !$('pets').inert")
         try await click("keep")
         try await until("$('shelf').textContent.includes('NiuTest') && !$('pets').inert")
+        try await click("quickPin")
+        try await until("$('pinHere').getAttribute('aria-pressed')==='true' && !$('pets').inert")
+        guard let portrait=await engine.shelf.selected() else {throw PocketError("Missing selected portrait")}
+        precondition(portrait.name=="NiuTest" && portrait.image(0)?.width==36 && portrait.image(72)?.height==39)
+        precondition(portrait.image(73)==nil && portrait.image(-1)==nil)
+        let now=Date.now
+        precondition(portrait.frame(now,jump:now,look:nil,mode:0,reduced:false)==26)
+        precondition(portrait.frame(now,jump:now,look:nil,mode:1,reduced:true)==39)
+        for i in 0..<16 {
+            let a=CGFloat(i)*CGFloat.pi/8
+            let point=CGPoint(x:50+30*sin(a),y:50-30*cos(a))
+            let look=PetFile.sector(point,CGSize(width:100,height:100))
+            precondition(look==i && portrait.frame(now,jump:nil,look:look,mode:2,reduced:false)==57+i)
+        }
         try await click("exportPet")
         for _ in 0..<60 where !engine.exporting {try await Task.sleep(nanoseconds:50_000_000)}
         guard let file=engine.file else {throw PocketError("Missing export")}
         let bytes=file.bytes
-        precondition(bytes.count==51326 && file.name.hasSuffix(".micapet"))
+        precondition(bytes.count==51326 && bytes==portrait.bytes && file.name.hasSuffix(".micapet"))
         let digest=String(file.name.dropFirst(5).prefix(8))
         let storage=temporary.appendingPathComponent("mascotes/"+digest)
         precondition(FileManager.default.fileExists(atPath:storage.path))
@@ -128,7 +142,13 @@ import WebKit
         precondition(peer.studio==nil)
         web=engine.attach(html:html)
         window.contentView=web;web.frame=rect
-        try await until("$('shelf').textContent.includes('NiuTest')")
+        try await until("$('shelf').textContent.includes('NiuTest') && $('quickPin').getAttribute('aria-pressed')==='true'")
+        try await click("quickPin")
+        try await until("$('pinHere').getAttribute('aria-pressed')==='false' && !$('pets').inert")
+        let released=await engine.shelf.selected()
+        precondition(released==nil)
+        try await click("pinHere")
+        try await until("$('pinHere').getAttribute('aria-pressed')==='true' && !$('pets').inert")
         _=try await js("$('shelf').querySelector('button').click()")
         try await until("$('petName').value==='NiuTest' && $('species').value==='mussol'")
         peer.peer=UUID();engine.connection(peer.peer)
@@ -150,9 +170,10 @@ import WebKit
         precondition(peer.pet.isEmpty)
         _=try await js("($('shelf').querySelector('.danger').click(),$('shelf').querySelector('.danger').click())")
         try await until("!$('shelf').textContent.includes('NiuTest')")
-        precondition(!FileManager.default.fileExists(atPath:storage.path))
+        let deleted=await engine.shelf.selected()
+        precondition(deleted==nil && !FileManager.default.fileExists(atPath:storage.path))
         peer.peer=nil;engine.connection(nil)
         try await until("$('adopt').disabled && $('applyMenu').disabled && $('status').textContent.includes('sense connexió')")
-        print("WKWebView OK · opt-in model, local creation, export, storage, reopen, 325 chunks, refusal, menu, restore, disconnect · CRC \(digest)")
+        print("WKWebView OK · opt-in model, local creation, portrait and 16 directions, export, storage, reopen, 325 chunks, refusal, menu, restore, disconnect · CRC \(digest)")
     }
 }

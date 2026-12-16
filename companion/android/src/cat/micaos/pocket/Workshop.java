@@ -113,7 +113,7 @@ final class Workshop {
   void close(){
     if(closed)return;
     closed=true;
-    if(ui.workshop==this)ui.workshop=null;
+    if(ui.workshop==this){ui.workshop=null;ui.refreshPet();}
     if(port!=null){port.close();port=null;}
     if(picker!=null){picker.onReceiveValue(null);picker=null;}
     if(authorization!=null)authorization.dismiss();

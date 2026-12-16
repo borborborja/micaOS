@@ -4,8 +4,13 @@ import UniformTypeIdentifiers
 struct PocketView:View {
     @ObservedObject var store:Pocket
     @Environment(\.scenePhase) private var phase
+    @State private var portrait:PetFile?
+    private var mode:Int {store.watch.listening || store.capture != nil ? 1:store.playingReply ? 3:store.busy ? 2:0}
     private var header:some View {
         HStack {
+            if let portrait,store.tab != 0 {
+                PocketPortrait(pet:portrait,mode:mode).frame(width:42,height:46)
+            }
             Text(["Mica Pocket","Conversa","Notes de veu","El meu dia","Ajustos"][store.tab])
                 .font(.system(size:26,weight:.semibold,design:.rounded))
             Spacer()
@@ -21,7 +26,7 @@ struct PocketView:View {
             VStack(alignment:.leading,spacing:15) {
                 header
                 switch store.tab {
-                case 0:Home(store:store)
+                case 0:Home(store:store,portrait:$portrait,mode:mode)
                 case 1:Chat(store:store)
                 case 2:Notes(store:store)
                 case 3:Today(store:store)
@@ -44,7 +49,8 @@ struct PocketView:View {
                 HStack(spacing:0) {
                     VStack(alignment:.leading,spacing:26) {
                         HStack(spacing:6) {
-                            Seed().frame(width:44,height:44)
+                            if let portrait {PocketPortrait(pet:portrait,mode:mode).frame(width:44,height:47)}
+                            else {Seed().frame(width:44,height:44)}
                             Text("micaOS").font(.system(size:19,weight:.semibold,design:.rounded))
                         }
                         NavigationStrip(pane:$store.tab,wide:true)
@@ -78,6 +84,7 @@ struct PocketView:View {
                   message:Text(item.details),primaryButton:.default(Text("Continua")){store.performReview(item)},
                   secondaryButton:.cancel(Text("Cancel·la")))
         }
+        .task {portrait=await PetShelf(store.root).selected()}
         .onChange(of:store.watch.appearance) { _,next in if let next {store.library.style=next.packet} }
         .onChange(of:phase) { _,value in
             if value == .background {store.background()}
@@ -112,6 +119,8 @@ private struct RecordingStrip:View {
 }
 private struct Home:View {
     @ObservedObject var store:Pocket
+    @Binding var portrait:PetFile?
+    let mode:Int
     @State private var showWorkshop=false
     var body:some View {
         let w=store.watch
@@ -119,10 +128,20 @@ private struct Home:View {
             ZStack {
                 Circle().stroke(Paint.mint.opacity(0.13),lineWidth:1).frame(width:189,height:189)
                 Circle().stroke(Paint.mint.opacity(0.18),lineWidth:1).frame(width:156,height:156)
-                Seed(talking:w.listening || store.speaking,pixel:store.character.pixel,tint:store.character.ink).frame(width:150,height:150)
+                if let portrait {
+                    PocketPortrait(pet:portrait,mode:mode).frame(width:144,height:156)
+                } else {
+                    Seed(talking:w.listening || store.speaking,pixel:store.character.pixel,tint:store.character.ink).frame(width:150,height:150)
+                }
                 Circle().fill(Paint.warm).frame(width:7,height:7).offset(x:73,y:-60)
             }
-            Text(w.connected ? "Hola, "+(w.appearance?.name ?? "Mica") : "Connecta la Mica").font(.system(size:25,weight:.medium,design:.rounded))
+            if let portrait {
+                Text(portrait.name).font(.system(size:25,weight:.semibold,design:.rounded))
+                Text("Mou el dit o toca’m per saltar.").font(.callout).foregroundStyle(Paint.muted)
+                if w.connected {Text("Rellotge · "+(w.appearance?.name ?? "Mica")).font(.headline)}
+            } else {
+                Text(w.connected ? "Hola, "+(w.appearance?.name ?? "Mica") : "Connecta la Mica").font(.system(size:25,weight:.medium,design:.rounded))
+            }
             Text(w.state).font(.callout).foregroundStyle(Paint.muted).multilineTextAlignment(.center)
             if w.connecting || w.scanning {ProgressView().controlSize(.small)}
             if !w.connected && !w.connecting {
@@ -141,7 +160,9 @@ private struct Home:View {
                         in:RoundedRectangle(cornerRadius:34))
         Button {showWorkshop=true} label:{
             Label("Apps i mascotes",systemImage:"square.grid.2x2")
-        }.buttonStyle(PocketButton(bright:w.connected)).sheet(isPresented:$showWorkshop) {Workshop(store:store)}
+        }.buttonStyle(PocketButton(bright:w.connected)).sheet(isPresented:$showWorkshop,onDismiss:{
+            Task {portrait=await PetShelf(store.root).selected()}
+        }) {Workshop(store:store)}
         Button {store.showStage=true} label:{
             Label("Parla amb la Mica en 3D",systemImage:"cube")
         }.buttonStyle(PocketButton(color:Paint.lavender,bright:false)).disabled(store.capture != nil)
