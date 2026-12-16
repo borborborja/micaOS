@@ -267,6 +267,26 @@ private actor FixtureCalendar:AgendaProvider {
         precondition(shown.runs.allSatisfy{$0.link==nil && $0.imageURL==nil})
         precondition(String(shown.characters).contains("Resposta\nDemà"))
         precondition(Readable.visible("Resposta<think>notes")=="Resposta")
+        let drafts=try String(contentsOfFile:"tests/drafts.tsv",encoding:.utf8)
+        let zone=TimeZone(identifier:"Europe/Madrid")!
+        let stamp=DateFormatter()
+        stamp.locale=Locale(identifier:"en_US_POSIX")
+        stamp.timeZone=zone;stamp.dateFormat="yyyy-MM-dd HH:mm"
+        for row in drafts.split(separator:"\n") {
+            let item=row.components(separatedBy:"\t")
+            let ref=stamp.date(from:item[0].replacingOccurrences(of:"T",with:" "))!
+            let raw=LocalAction.parse(item[2])!
+            let result=raw.dated(item[1],now:ref,zone:zone)
+            precondition(raw.kind=="E" && result.value.utf8.count<=78)
+            if item[3]=="-" {
+                precondition(result.value==raw.value && result.eventDate==nil,"Unexpected draft for "+item[2]+": "+result.value)
+            } else {
+                precondition(result.value==item[3] && result.eventTitle==String(item[3].dropFirst(19)),"Draft error for "+item[2]+": "+result.value)
+                precondition(result.eventDate==stamp.date(from:String(item[3].prefix(16))))
+                precondition(result.dated(item[1],now:ref.addingTimeInterval(165000),zone:zone).id==result.id)
+            }
+        }
+        print("Apple · calendar draft confirmation, language, DST and date validation OK")
         let actions=try String(contentsOfFile:"tests/intents.tsv",encoding:.utf8)
         for row in actions.split(separator:"\n") {
             let item=row.components(separatedBy:"\t")
@@ -281,6 +301,22 @@ private actor FixtureCalendar:AgendaProvider {
             }
             precondition((a?.kind ?? "?")==item[1] && (a?.value ?? "")==(item.count==3 ? item[2]:""),"Action error on "+item[0])
         }
+        guest.library.eventDraft="Esborrany anterior"
+        guest.answer("Crea una cita demà a dos quarts de nou, Reunió amb la Júlia",language:"ca")
+        for _ in 0..<80 where guest.prompt==nil {try await Task.sleep(nanoseconds:5_000_000)}
+        let proposed=guest.prompt!
+        precondition(proposed.value.hasSuffix("08:30 · Reunió amb la Júlia") && guest.library.eventDraft=="Esborrany anterior")
+        guest.decide(proposed.id+"+",fromWatch:false)
+        for _ in 0..<80 where guest.busy {try await Task.sleep(nanoseconds:5_000_000)}
+        precondition(guest.library.eventDraft=="Reunió amb la Júlia" && guest.library.eventDate==proposed.eventDate)
+        precondition(guest.library.otherDrafts?.first?.title=="Esborrany anterior")
+        var saved=try JSONDecoder().decode(Library.self,from:Data(contentsOf:source.appendingPathComponent("library.json")))
+        precondition(saved.eventDate==proposed.eventDate && saved.eventDraft==guest.library.eventDraft)
+        saved.dismissDraft()
+        precondition(saved.eventDate==nil && saved.eventDraft=="Esborrany anterior" && saved.otherDrafts?.count==0)
+        guest.library.dismissDraft()
+        guest.library.dismissDraft()
+        guest.tab=1
         guest.answer("Afegeix llet a la llista de la compra")
         for _ in 0..<20 where guest.prompt==nil {try await Task.sleep(nanoseconds:5_000_000)}
         let ask=guest.prompt!

@@ -510,19 +510,56 @@ private struct CalendarPanel:View {
     }
 }
 
+private struct AppointmentEditor:View {
+    @ObservedObject var store:Pocket
+    @State private var removing=false
+    private var title:Binding<String>{Binding(get:{store.library.eventDraft ?? ""},set:{store.library.eventDraft=$0})}
+    private var date:Binding<Date>{Binding(get:{store.library.eventDate ?? Date()},set:{store.library.eventDate=$0})}
+    private var others:[CalendarDraft]{store.library.otherDrafts ?? []}
+    var body:some View {
+        SectionPanel("Cita pendent","Revisa el títol, el dia i l’hora. La cita només s’afegeix quan ho confirmis.") {
+            if !others.isEmpty {
+                Menu("Altres esborranys · \(others.count)") {
+                    ForEach(others){draft in
+                        Button(draft.title+(draft.date.map{" · "+$0.formatted(date:.abbreviated,time:.shortened)} ?? "")){
+                            store.library.chooseDraft(draft)
+                        }
+                    }
+                }
+            }
+            TextField("Títol de la cita",text:title).entry()
+            if let time=store.library.eventDate {
+                DatePicker("Quan",selection:date,displayedComponents:[.date,.hourAndMinute])
+                Text(TimeZone.current.identifier+"   ·   30 minuts   ·   Avís 10 minuts abans").font(.caption).foregroundStyle(Paint.muted)
+                if time<=Date(){Text("Tria una hora futura.").foregroundStyle(Paint.warm)}
+                Button("Desa la cita al calendari"){
+                    store.addEvent(title.wrappedValue,at:time)
+                }.buttonStyle(PocketButton()).disabled(title.wrappedValue.trim.isEmpty || time<=Date())
+            } else {
+                Button("Tria el dia i l’hora"){
+                    store.library.eventDate=Date(timeIntervalSince1970:floor(Date().timeIntervalSince1970/60)*60+3600)
+                }.buttonStyle(PocketButton(bright:false))
+            }
+            if !title.wrappedValue.trim.isEmpty || store.library.eventDate != nil {
+                Button("Descarta l’esborrany"){removing=true}.buttonStyle(.plain).foregroundStyle(Paint.warm)
+                    .confirmationDialog("Descarta l’esborrany?",isPresented:$removing,titleVisibility:.visible) {
+                        Button("Descarta",role:.destructive){store.library.dismissDraft()}
+                        Button("Cancel·la",role:.cancel){}
+                    }
+            }
+        }.disabled(store.savingEvent)
+    }
+}
 private struct Today:View {
     @ObservedObject var store:Pocket
-    @State private var date=Date().addingTimeInterval(3600)
-    private var event:Binding<String> {Binding(get:{store.library.eventDraft ?? ""},set:{store.library.eventDraft=$0})}
     var body:some View {
+        if store.library.eventDraft != nil {
+            AppointmentEditor(store:store)
+        }
         CalendarPanel(watch:store.watch,sync:store.schedule)
-        SectionPanel("Nova cita","Confirma el títol i l’hora abans de desar-la al calendari.") {
-            TextField("Nova cita",text:event).entry()
-            DatePicker("Quan",selection:$date)
-            Button("Desa la cita al calendari"){
-                store.addEvent(event.wrappedValue,at:date)
-            }.buttonStyle(PocketButton(bright:false)).disabled(event.wrappedValue.trim.isEmpty)
-            Text("Durada de 30 minuts i avís 10 minuts abans.").font(.caption).foregroundStyle(Paint.muted)
+        if store.library.eventDraft == nil {
+            Button("Prepara una nova cita"){store.library.chooseDraft(nil);store.library.eventDraft=""}
+                .buttonStyle(PocketButton(bright:false))
         }
         SectionPanel("Memòria","Escriu aquí el context que vols que l’assistent tingui en compte. El pots modificar o esborrar.") {
             TextEditor(text:$store.library.memory).scrollContentBackground(.hidden).frame(minHeight:78).entry()
@@ -680,6 +717,6 @@ private struct SettingsPane:View {
         #if os(iOS)
         PhoneAlerts(watch:store.watch)
         #endif
-        Text("Mica Pocket · 0.9.0-rc2").font(.caption).foregroundStyle(Paint.muted)
+        Text("Mica Pocket · 0.9.0-rc3").font(.caption).foregroundStyle(Paint.muted)
     }
 }

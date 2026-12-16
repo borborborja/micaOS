@@ -23,6 +23,22 @@ class Intents(unittest.IsolatedAsyncioTestCase):
                 q,k,v=(line+"\t").split("\t")[:3]
                 self.assertEqual(intents.parse(q) or ("?",""),(k,v),q)
 
+    def test_dated_proposals(self):
+        import datetime as dt
+        from zoneinfo import ZoneInfo
+        path=Path(__file__).resolve().parents[2]/"tests/drafts.tsv"
+        zone=ZoneInfo("Europe/Madrid")
+        for line in path.read_text().splitlines():
+            if not line:continue
+            ref,lang,question,expected=line.split("\t")
+            with self.subTest(question=question):
+                code,raw=intents.parse(question)
+                self.assertEqual(code,"E")
+                now=dt.datetime.fromisoformat(ref).replace(tzinfo=zone)
+                display=intents.event_text(raw,lang,now)
+                self.assertEqual(display,raw if expected=="-" else expected)
+                self.assertLessEqual(len(display.encode()),78)
+
     def test_approval_and_revision(self):
         self.assertFalse(self.book.approved())
         self.book.apply("M","No surto","ca")
@@ -87,7 +103,7 @@ class Intents(unittest.IsolatedAsyncioTestCase):
         phrases=iter(("Afegeix llet a la llista de la compra","Recorda que em dic Pau",
                       "Què hi ha a la llista de la compra?","Temporitzador de tres minuts","Recorda’m en tres minuts obrir la porta",
                       "Recorda’m en cinc minuts sortir","Desperta’m a les set", "Desperta’m cada dia a les 6:45",
-                      "Desactiva l’alarma diària","Busca a les notes els euros","Digue'm una paraula."))
+                      "Desactiva l’alarma diària","Crea una cita demà a dos quarts de nou, Reunió","Busca a les notes els euros","Digue'm una paraula."))
         asked=[]
         async def transcribe(data,lang,live):return next(phrases)
         async def ask(text,lang,history):
@@ -101,7 +117,7 @@ class Intents(unittest.IsolatedAsyncioTestCase):
         for code,answer in [("S",intents.phrase("S","ca")),("M","Cancel·lat."),("","llet"),
                             ("T","Temporitzador en marxa."),("B",intents.phrase("B","ca")),
                             ("B",intents.phrase("f","ca")),("K",intents.phrase("K","ca")),
-                            ("A",intents.phrase("A","ca")),("C",intents.phrase("C","ca")),("","Fira. Ens han donat 350 euros."),("","Afegeix secrets a la llista de la compra")]:
+                            ("A",intents.phrase("A","ca")),("C",intents.phrase("C","ca")),("E","Esborrany a la llibreta del pont."),("","Fira. Ens han donat 350 euros."),("","Afegeix secrets a la llista de la compra")]:
             for _ in range(10):push(reader,b"M",b"\x11\x12"*960)
             push(reader,b"F")
             await writer.read(b"W")
@@ -109,6 +125,10 @@ class Intents(unittest.IsolatedAsyncioTestCase):
             if code:
                 message=await writer.read(b"J")
                 self.assertEqual(message[8:9],code.encode())
+                if code=="E":
+                    self.assertRegex(message[9:].decode(),r"^20[0-9]{2}-[0-9]{2}-[0-9]{2} 08:30 · Reunió$")
+                    self.assertEqual(self.book.snapshot()["values"]["E"],"")
+                    draft=message[9:].decode()
                 if code in "KAC":
                     self.assertEqual(message[9:],{"K":b"07:00","A":b"06:45","C":b"-"}[code])
                 push(reader,b"J",b"00000000+")
@@ -120,6 +140,7 @@ class Intents(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.book.apply("s","","ca"),"llet")
         self.assertEqual(self.book.snapshot()["values"]["M"],"")
         self.assertEqual(self.book.snapshot()["values"]["R"],"")
+        self.assertEqual(self.book.snapshot()["values"]["E"],draft)
         push(reader,b"C")
         await asyncio.wait_for(job,3)
 

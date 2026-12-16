@@ -177,7 +177,7 @@ test("Local bridge panel starts real TLS and pairs the USB installer without a k
     await page.locator("#bookOpen").click();
     await page.locator("#bookS").fill("Llet i plàtans");
     await page.locator("#bookM").fill("Exemple sintètic");
-    await page.locator("#bookE").fill("Fira de la ciència");
+    await page.locator("#bookE").fill("Fira de la ciència\n2027-01-03 11:00 · Reunió amb la Júlia");
     await page.locator("#bookSave").click();
     await page.getByText("Llibreta desada.",{exact:true}).waitFor();
     await page.locator("#bookS").fill("");
@@ -186,6 +186,10 @@ test("Local bridge panel starts real TLS and pairs the USB installer without a k
     assert.equal(await page.locator("#bookShare").isChecked(),false);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.locator("#book details summary").click();
+    assert.equal(await page.inputValue("#eventWhen"),"2027-01-03T11:00");
+    assert.equal(await page.inputValue("#eventTitle"),"Reunió amb la Júlia");
+    await page.selectOption("#eventChoice","Fira de la ciència");
+    assert.equal(await page.inputValue("#eventWhen"),"");
     await page.locator("#eventWhen").fill("2027-01-03T11:00");
     const ical=page.waitForEvent("download");
     await page.locator("#eventExport").click();

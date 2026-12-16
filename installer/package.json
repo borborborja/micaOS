@@ -1,6 +1,6 @@
 {
   "name": "micaos-installer",
-  "version": "0.9.0-rc2",
+  "version": "0.9.0-rc3",
   "scripts": {
     "build": "esbuild app.js --bundle --format=iife --target=chrome110 --minify --legal-comments=inline --outfile=../build/installer/app.js",
     "test": "node --test"

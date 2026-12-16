@@ -5,7 +5,7 @@
 #include <math.h>
 
 namespace Mica {
-constexpr char version[] = "0.9.0-rc2";
+constexpr char version[] = "0.9.0-rc3";
 constexpr uint32_t accents[] = {0x8BEBCC, 0xFFB36C, 0xADC8FF, 0xFF99AC, 0xCDB2FF};
 constexpr char madrid[] = "CET-1CEST,M3.5.0,M10.5.0/3";
 constexpr int timezoneCount = 8;

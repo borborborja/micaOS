@@ -9,7 +9,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.*;
-import android.provider.CalendarContract;
 import android.provider.Settings;
 import android.text.*;
 import android.view.*;
@@ -329,10 +328,75 @@ public final class Main extends Activity {
     }
     after.run();
   }
+  private byte[] eventExport;
+  private String selectedDraft="";
+  private void draftCard(List<Draft> drafts){
+    Draft current=drafts.get(0);
+    for(Draft d:drafts)if(d.id.equals(selectedDraft))current=d;
+    final Draft event=current;
+    LinearLayout panel=card();
+    tag(panel,"CITA PENDENT   ·   "+(drafts.indexOf(event)+1)+" / "+drafts.size(),PEACH);
+    label(panel,event.title,22,INK);
+    label(panel,event.date(),18,MINT);
+    if(event.at>0)label(panel,java.time.ZoneId.systemDefault().toString()+"  ·  30 minuts",14,MUTED);
+    if(drafts.size()>1){
+      String[] choices=new String[drafts.size()];
+      for(int i=0;i<drafts.size();i++)choices[i]=drafts.get(i).title+" · "+drafts.get(i).date();
+      button(panel,"Tria un altre esborrany",INK,()->new AlertDialog.Builder(this).setTitle("Cites pendents")
+        .setItems(choices,(d,i)->{selectedDraft=drafts.get(i).id;show(0);}).setNegativeButton("Cancel·la",null).show());
+    }
+    button(panel,"Edita el títol, el dia i l’hora",INK,()->editDate(event));
+    if(event.at>0){
+      button(panel,"Revisa la cita al calendari",MINT,()->{
+        try{startActivity(event.calendar());}
+        catch(ActivityNotFoundException|SecurityException e){status("No hi ha cap editor de calendari. Pots desar un fitxer ICS.");}
+      });
+      button(panel,"Desa un fitxer ICS",INK,()->{
+        try{
+          eventExport=event.ics();
+          startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("text/calendar").addCategory(Intent.CATEGORY_OPENABLE)
+            .putExtra(Intent.EXTRA_TITLE,"Mica.ics"),13);
+        }catch(ActivityNotFoundException e){eventExport=null;status("No hi ha cap gestor de fitxers.");}
+      });
+      label(panel,"Confirma la cita al calendari o importa-hi l’ICS. El fitxer inclou un avís 10 minuts abans. En acabar, pots retirar l’esborrany.",14,MUTED);
+    }
+    button(panel,"Descarta l’esborrany",RED,()->dialog("Descarta aquesta proposta?",event.title+
+      "\nLes cites que ja has desat al calendari es mantenen.","Descarta",()->{
+        if(Draft.save(prefs,event,false,true)){selectedDraft="";show(0);}
+        else status("No s’ha pogut retirar. Reobre l’agenda.");
+      }));
+  }
+  private void editDate(Draft item){
+    boolean adding=item==null;
+    Draft event=adding?Draft.empty():item;
+    LinearLayout form=group(LinearLayout.VERTICAL);
+    form.setPadding(dp(20),0,dp(20),dp(10));
+    EditText title=input(form,"Títol de la cita",event.title,1);
+    title.setFilters(new InputFilter[]{new InputFilter.LengthFilter(180)});
+    java.time.ZoneId zone=java.time.ZoneId.systemDefault();
+    java.time.LocalDateTime start=event.at>0?java.time.Instant.ofEpochMilli(event.at).atZone(zone).toLocalDateTime():
+      java.time.LocalDateTime.now(zone).plusHours(1);
+    AlertDialog edit=new AlertDialog.Builder(this).setTitle("Esborrany de cita").setView(form)
+      .setNegativeButton("Cancel·la",null).setPositiveButton("Tria el dia",null).show();
+    edit.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+      String text=title.getText().toString().trim();
+      if(text.isEmpty()){title.setError("Escriu un títol.");return;}
+      new DatePickerDialog(this,(picker,y,m,d)->new TimePickerDialog(this,(clock,h,min)->{
+        Draft value=event.edit(text,java.time.LocalDateTime.of(y,m+1,d,h,min),zone);
+        if(value==null){title.setError("Hora inexistent o repetida. Tria’n una altra.");return;}
+        if(!Draft.save(prefs,value,adding,false)){title.setError("Revisa l’espai disponible i els esborranys.");return;}
+        edit.dismiss();selectedDraft=value.id;show(0);status("Esborrany desat. Revisa’l abans d’afegir-lo al calendari.");
+      },start.getHour(),start.getMinute(),true).show(),start.getYear(),start.getMonthValue()-1,start.getDayOfMonth()).show();
+    });
+  }
   private void home(){
     Calendar c=Calendar.getInstance();
     int hour=c.get(Calendar.HOUR_OF_DAY);
     title(hour<12?"Bon dia":hour<20?"Bona tarda":"Bona nit",DateFormat.getDateInstance(DateFormat.FULL,Locale.forLanguageTag("ca")).format(c.getTime()));
+    try{
+      List<Draft> drafts=Draft.read(prefs);
+      if(!drafts.isEmpty())draftCard(drafts);
+    }catch(JSONException bad){label(body,"No s’han pogut llegir els esborranys. Es conserven al telèfon.",15,RED);}
     LinearLayout device=card();
     tag(device,"01   CONNEXIÓ",MINT);
     label(device,"Mica al canell",23,INK);
@@ -363,16 +427,7 @@ public final class Main extends Activity {
         schedule.set(Collections.emptySet(),false,false);show(0);
       });
     }
-    String event=prefs.getString("event","");
-    if(!event.isEmpty()){
-      label(today,event,17,INK);
-      button(today,"Descarta l’esborrany",INK,()->{prefs.edit().remove("event").apply();show(0);});
-    }
-    button(today,event.isEmpty()?"Crea un acte o recordatori":"Revisa la cita al calendari",INK,()->{
-      Intent create=new Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI);
-      if(!event.isEmpty())create.putExtra(CalendarContract.Events.TITLE,event);
-      try{startActivity(create);}catch(ActivityNotFoundException e){status("No hi ha cap calendari disponible.");}
-    });
+    button(today,"Prepara una nova cita",INK,()->editDate(null));
     button(today,allowWeather?"Atura la previsió per Bluetooth":"Temps amb Open-Meteo",INK,()->{
       if(!link.connected){status("Primer connecta el rellotge.");return;}
       if(allowWeather){
@@ -665,15 +720,18 @@ public final class Main extends Activity {
     String result=wire.endsWith("!")?("BAKC".contains(a.kind)?"f":"!"):"-";
     if(wire.endsWith("+")){
       result=a.kind;
-      if(!"TBAKC".contains(a.kind)){
-        String key=a.kind.equals("R")?"reminders":a.kind.equals("D")?"diary":a.kind.equals("S")?"shopping":a.kind.equals("M")?"memory":"event";
+      if(a.kind.equals("E")){
+        Draft next=Draft.proposed(a);
+        if(Draft.save(prefs,next,true,false)){selectedDraft=next.id;show(0);}
+        else result="!";
+      } else if(!"TBAKC".contains(a.kind)){
+        String key=a.kind.equals("R")?"reminders":a.kind.equals("D")?"diary":a.kind.equals("S")?"shopping":"memory";
         String prior=prefs.getString(key,"").trim();
         String value=a.kind.equals("D")?DateFormat.getDateTimeInstance().format(new Date())+" · "+a.value:a.value;
-        String next=prior.isEmpty()||a.kind.equals("E")?value:prior+"\n"+value;
+        String next=prior.isEmpty()?value:prior+"\n"+value;
         SharedPreferences.Editor change=prefs.edit().putString(key,next);
         if(a.kind.equals("M"))change.putBoolean("remember",false);
         if(next.length()>8000||!change.commit())result="!";
-        else if(a.kind.equals("E"))show(0);
       }
     }
     localResult(LocalAction.say(result,actionLang),actionLang,fromWatch);
@@ -704,7 +762,7 @@ public final class Main extends Activity {
     voice=reply;phoneReply=aloud;
     if(!note){
       LocalAction action=LocalAction.parse(question);
-      if(action!=null){local(action,language,reply);return;}
+      if(action!=null){local(action.dated(language,java.time.ZonedDateTime.now()),language,reply);return;}
     }
     int index=prefs.getInt("provider",0);
     if(index==0){
@@ -880,7 +938,7 @@ public final class Main extends Activity {
       try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
       catch(ActivityNotFoundException e){status("Obre els permisos especials d’Android.");}
     });
-    label(body,"micaOS Pocket    0.9.0-rc2    ·    Android 13+",13,MUTED);
+    label(body,"micaOS Pocket    0.9.0-rc3    ·    Android 13+",13,MUTED);
   }
   private void chooseApps(){
     Intent app=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
@@ -1263,6 +1321,20 @@ public final class Main extends Activity {
   }
   @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
     super.onActivityResult(requestCode,resultCode,data);
+    if(requestCode==13){
+      byte[] content=eventExport;eventExport=null;
+      if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
+      if(content==null){status("Torna a triar la cita per desar-la.");return;}
+      Uri destination=data.getData();
+      worker.submit(()->{
+        try(OutputStream out=getContentResolver().openOutputStream(destination,"wt")){
+          if(out==null)throw new IOException();
+          out.write(content);
+        }catch(IOException|RuntimeException e){runOnUiThread(()->status("No s’ha pogut desar la cita."));return;}
+        runOnUiThread(()->status("Obre l’ICS amb el calendari per confirmar la cita."));
+      });
+      return;
+    }
     if(resultCode!=RESULT_OK||data==null||data.getData()==null)return;
     Uri uri=data.getData();
     if(requestCode==12){

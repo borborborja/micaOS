@@ -166,6 +166,7 @@ footer{padding:20px 0 26px;color:var(--soft);border-top:1px solid var(--line)}
 <p>Les llistes, el diari i les cites queden a l’ordinador. Afegir memòria per veu en desactiva l’enviament fins que el tornis a permetre.</p>
 <button type="submit" class="primary" id="bookSave">Desa els canvis</button>
 <details><summary>Prepara una cita per importar</summary>
+<label id="chooseDraft" hidden>Esborrany<select id="eventChoice"></select></label>
 <label>Títol<input id="eventTitle" maxlength="180" placeholder="Tria l’esborrany i edita’l aquí"></label>
 <label>Dia i hora<input id="eventWhen" type="datetime-local"></label>
 <p>El fitxer de calendari conté una cita de 30 minuts i un avís 10 minuts abans. Cal obrir-lo i importar-lo al calendari.</p>
@@ -240,7 +241,7 @@ function draw(){
  $("library").hidden=$("bookBox").hidden;
  if(activeGeneration!==options.generation){
    activeGeneration=options.generation;clearNotes();
-   $("pocketFingerprint").textContent="";$("pocketFingerprint").hidden=true;$("pocketBox").open=false;$("book").reset();$("book").hidden=true;$("bookBox").open=false;$("bookStatus").textContent="";
+   $("pocketFingerprint").textContent="";$("pocketFingerprint").hidden=true;$("pocketBox").open=false;$("book").reset();draftPicker("");$("book").hidden=true;$("bookBox").open=false;$("bookStatus").textContent="";
  }
  $("pending").hidden=!options.pendingImport||!!importing;
  $("pocketBox").hidden=!options.pocket;
@@ -256,7 +257,7 @@ function draw(){
        options.pocket==="invited"?"Esperant que Pocket importi el fitxer…":"Cap telèfon autoritzat.";
    if(options.pocket!=="invited")$("pocketFingerprint").hidden=true;
  }
- if(!options.running){$("book").reset();$("book").hidden=true;$("bookBox").open=false;$("bookStatus").textContent="";}
+ if(!options.running){$("book").reset();draftPicker("");$("book").hidden=true;$("bookBox").open=false;$("bookStatus").textContent="";}
  $("sessionRow").hidden=!native;
  $("urlRow").hidden=!(kind in defaults);
  $("destination").textContent=native?"Passarel·la WebSocket":"Adreça completa";
@@ -549,6 +550,20 @@ async function runImport(file,existing=""){
    }
  }
 };
+function showDraft(line){
+ const parts=/^(\d{4}-\d\d-\d\d) (\d\d:\d\d) · (.+)$/u.exec(line);
+ $("eventTitle").value=parts?parts[3]:line;
+ $("eventWhen").value=parts?parts[1]+"T"+parts[2]:"";
+}
+function draftPicker(raw){
+ const lines=raw.split("\n").map(v=>v.trim()).filter(Boolean).reverse();
+ const choice=$("eventChoice");
+ choice.replaceChildren(...lines.map(s=>new Option(s,s)));
+ $("chooseDraft").hidden=lines.length<2;
+ showDraft(lines[0]||"");
+}
+$("eventChoice").onchange=()=>showDraft($("eventChoice").value);
+$("bookE").onchange=()=>draftPicker($("bookE").value);
 let bookRevision=-1;
 async function bookRequest(write){
  $("bookStatus").textContent="";
@@ -563,7 +578,7 @@ async function bookRequest(write){
    $("bookShare").checked=reply.values.share;
    $("book").hidden=false;
    $("bookStatus").textContent=write?"Llibreta desada.":"";
-   if(!write)$("eventTitle").value=reply.values.E.trim().split("\n").pop()||"";
+   if(!write)draftPicker(reply.values.E);
  }catch(e){$("bookStatus").textContent=e.message;}
 }
 $("bookOpen").onclick=()=>bookRequest(false);
@@ -571,6 +586,8 @@ $("book").onsubmit=e=>{e.preventDefault();bookRequest(true);};
 $("eventExport").onclick=()=>{
  const start=new Date($("eventWhen").value), title=$("eventTitle").value.trim();
  if(!title||!Number.isFinite(start.getTime())){$("bookStatus").textContent="Indica un títol, el dia i l’hora.";return;}
+ const local=new Date(start.getTime()-start.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ if(local!==$("eventWhen").value.slice(0,16)){$("bookStatus").textContent="Revisa l’hora. No existeix al fus horari de l’ordinador.";return;}
  const stamp=d=>d.toISOString().slice(0,19).replace(/[-:]/g,"")+"Z";
  const safe=title.replace(/[\x00-\x1f]/g," ").replace(/[\\,;]/g,c=>"\\"+c);
  const fields=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//micaOS//Mica Pocket//CA","BEGIN:VEVENT",

@@ -2,7 +2,11 @@
 import Foundation
 
 struct LocalAction:Identifiable {
-    let kind:String, value:String
+    let kind:String, value:String, eventTitle:String
+    let eventDate:Date?
+    init(kind:String,value:String,eventTitle:String?=nil,eventDate:Date?=nil){
+        self.kind=kind;self.value=value;self.eventTitle=eventTitle ?? value;self.eventDate=eventDate
+    }
     let id=String(format:"%08x",UInt32.random(in:1...UInt32.max))
     var wire:String { "J"+id+kind+value }
     var fact:Bool { "hdpcy".contains(kind) }
@@ -22,11 +26,11 @@ struct LocalAction:Identifiable {
         ("p","(?:quanta bateria (?:em |et )?queda(?: al rellotge)?|quina bateria (?:em |et )?queda|com (?:està|va) la bateria(?: del rellotge)?|nivell de bateria|cuánta batería (?:me |te )?queda(?: en el reloj)?|nivel de batería|how much battery (?:is left|do (?:i|you) have(?: left)?)|(?:what(?:'s| is) (?:the |my |your )?)?battery (?:level|percentage)|quanta batteria (?:mi |ti )?(?:resta|rimane)|livello (?:di |della )?batteria)"),
         ("c","(?:a quina hora (?:tinc|està) (?:el despertador|l'alarma(?: diària)?)|tinc (?:el despertador activat|l'alarma(?: diària)? activada)|a qué hora (?:tengo|está) (?:el despertador|la alarma(?: diaria)?)|what time is my (?:daily )?alarm(?: set for)?|is my daily alarm (?:on|set)|a che ora (?:è |ho )?(?:impostata )?la sveglia)"),
         ("y","(?:quin temps fa(?: ara)?|quina temperatura (?:fa|tenim)(?: ara)?|com està el temps|qué tiempo hace(?: ahora)?|qué temperatura (?:hay|hace)(?: ahora)?|what(?:'s| is) the (?:weather(?: like)?|temperature)(?: (?:right )?now)?|che tempo fa(?: adesso)?|che temperatura c'è)"),
-        ("A","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:cada dia|cada día|tots els dies|todos los días|every day|daily|ogni giorno|tutti i giorni) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?)(.+)"),
-        ("A","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?)(.+?) (?:cada dia|cada día|tots els dies|todos los días|every day|daily|ogni giorno|tutti i giorni)"),
-        ("A","(?:set (?:a )?daily alarm|(?:posa |pon )?(?:una |la |l')?alarma diària|(?:posa |pon )?(?:una |la )?alarma diaria|(?:imposta )?(?:una |la )?sveglia giornaliera) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?)(.+)"),
+        ("A","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:cada dia|cada día|tots els dies|todos los días|every day|daily|ogni giorno|tutti i giorni) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?|a l' ?)(.+)"),
+        ("A","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?|a l' ?)(.+?) (?:cada dia|cada día|tots els dies|todos los días|every day|daily|ogni giorno|tutti i giorni)"),
+        ("A","(?:set (?:a )?daily alarm|(?:posa |pon )?(?:una |la |l')?alarma diària|(?:posa |pon )?(?:una |la )?alarma diaria|(?:imposta )?(?:una |la )?sveglia giornaliera) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?|a l' ?)(.+)"),
         ("C","(?:desactiva (?:l'alarma diària|el despertador diari|la alarma diaria|el despertador diario)|(?:disable|turn off|cancel) (?:the |my )?daily alarm|disattiva la sveglia giornaliera)"),
-        ("K","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?)(.+)"),
+        ("K","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?|a l' ?)(.+)"),
         ("q","(?:(?:busca|cerca|troba|mira) (?:(?:a|en|entre) )?les (?:meves )?notes|(?:busca|encuentra|mira) en (?:las|mis) notas|(?:search|look in|check) (?:my |the )?notes|(?:cerca|trova) (?:nelle (?:mie )?note|nei (?:miei )?appunti))[,:]?(?: (?:sobre|for|about))?(?: (.+))?"),
         ("q","(?:busca|cerca|troba|encuentra|find|look for|search for|trova) (.+?) (?:a les (?:meves )?notes|en (?:las|mis) notas|in (?:my |the )?notes|nelle (?:mie )?note|nei (?:miei )?appunti)"),
         ("s","(?:què (?:hi ha|tinc) a la llista(?: de la compra)?|llegeix(?:-me)? la llista de la compra|qué (?:hay|tengo) en la lista de la compra|lee (?:mi|la) lista de la compra|(?:read|show)(?: me)? (?:the|my) shopping list|what(?:'s| is) on my shopping list|leggi la lista della spesa|cosa c'è nella lista della spesa)"),
@@ -46,7 +50,7 @@ struct LocalAction:Identifiable {
         ("@","(?:recorda[' -]me?|avisa[' -]me?|recuérdame|avísame|remind me|ricordami)[, ]+(?:(?:que|to|di) )?(.+?)[, ]+(?:d'aquí (?:a|uns)|d'aqui (?:a|uns)|en|dentro de|in|tra|fra) ([^,]{1,23}?) (minuts?|minutos?|minutes?|minut[io]|min|hora|hores|horas|hours?|ora|ore)"),
         ("R","(?:recorda[' -]m|recorda'm que|crea un recordatori(?: per)?|recuérdame|crea un recordatorio(?: para)?|remind me(?: to)?|add a reminder(?: to)?|ricordami(?: di)?|crea un promemoria)[,:]? (.+)"),
         ("D","(?:apunta al diari|anota al diari|escriu al diari|diari|apunta en el diario|anota en el diario|diario|add to my diary|diary entry|write in my diary|scrivi nel diario)[,:]? (.+)"),
-        ("E","(?:crea una cita(?: per)?|afegeix (?:una cita|un acte)(?: per)?|añade una cita(?: para)?|create an? (?:event|appointment)(?: for)?|add an event(?: for)?|crea un (?:appuntamento|evento)(?: per)?)[,:]? (.+)"),
+        ("E","(?:(?:crea|afegeix|anota|apunta) (?:una cita|un acte|un esdeveniment)(?: per| para)?|(?:crea|añade|apunta) (?:una cita|un evento)(?: para)?|(?:create|add|schedule) an? (?:event|appointment)(?: for)?|(?:crea|aggiungi) un (?:appuntamento|evento)(?: per)?)[,:]? (.+)"),
     ]
     private static let phrases:[String:[String]]=[
         "j":["No upcoming timed appointments in the synced calendar.", "No hay próximas citas con hora en la agenda sincronizada.", "No hi ha cap cita amb hora pendent a l’agenda sincronitzada.", "Non ci sono altri appuntamenti con orario nell’agenda sincronizzata."],
@@ -81,6 +85,7 @@ struct LocalAction:Identifiable {
         "-":["Cancelled.", "Cancelado.", "Cancel·lat.", "Annullato."],
         "!":["Could not save. Check the app.", "No se ha podido guardar. Revisa la app.", "No s’ha pogut desar. Revisa l’aplicació.", "Salvataggio non riuscito. Controlla l’app."],
         "w":["Start the timer from the watch.", "Inicia el temporizador desde el reloj.", "Inicia el temporitzador des del rellotge.", "Avvia il timer dall’orologio."],
+        "eventTitle":["Appointment", "Cita", "Cita", "Appuntamento"],
     ]
     private static let words:[String:Int]=[
         "un":1,
@@ -245,6 +250,90 @@ struct LocalAction:Identifiable {
             h=h%12+(["pm", "p.m", "de la tarda", "del vespre", "de la nit", "de la tarde", "de la noche", "di sera"].contains(period) ? 12:0)
         }
         return String(format:"%02d:%02d",h,minute)
+    }
+    private static let days:[String:Int]=[
+        "avui":0,
+        "hoy":0,
+        "today":0,
+        "oggi":0,
+        "demà":1,
+        "dema":1,
+        "mañana":1,
+        "tomorrow":1,
+        "domani":1,
+        "demà passat":2,
+        "dema passat":2,
+        "passat demà":2,
+        "pasado mañana":2,
+        "the day after tomorrow":2,
+        "day after tomorrow":2,
+        "dopodomani":2,
+        "dilluns":11,
+        "lunes":11,
+        "monday":11,
+        "lunedì":11,
+        "dimarts":12,
+        "martes":12,
+        "tuesday":12,
+        "martedì":12,
+        "dimecres":13,
+        "miércoles":13,
+        "wednesday":13,
+        "mercoledì":13,
+        "dijous":14,
+        "jueves":14,
+        "thursday":14,
+        "giovedì":14,
+        "divendres":15,
+        "viernes":15,
+        "friday":15,
+        "venerdì":15,
+        "dissabte":16,
+        "sábado":16,
+        "saturday":16,
+        "sabato":16,
+        "diumenge":17,
+        "domingo":17,
+        "sunday":17,
+        "domenica":17,
+    ]
+    /// Only unique future instants are proposed. Keep the original text
+    /// on a gap, fold, missing title connector or an invalid date.
+    func dated(_ lang:String,now:Date=Date(),zone:TimeZone = .current)->Self {
+        guard kind=="E",eventDate==nil,value.utf8.count<=78,
+              let re=try? NSRegularExpression(pattern:"^(?:" + "(?:(.{1,70}?)(?:, | )(?:(?:per|para|for) )?)??(?:(?:el|on|il) )?(the day after tomorrow|day after tomorrow|pasado mañana|demà passat|dema passat|passat demà|dopodomani|miércoles|wednesday|mercoledì|divendres|tomorrow|dimecres|thursday|dissabte|saturday|diumenge|domenica|dilluns|dimarts|tuesday|martedì|giovedì|viernes|venerdì|domingo|mañana|domani|monday|lunedì|martes|dijous|jueves|friday|sábado|sabato|sunday|today|lunes|avui|oggi|demà|dema|hoy|20[0-9]{2}-[0-9]{2}-[0-9]{2}),? (?:(?:a les|a las|a la|at|for|alle|a) |all' ?|a l' ?)((?:un quart|dos quarts|tres quarts) (?:de |d')(?:[a-zà-ÿ0-9]+)|(?:[a-zà-ÿ0-9]+)(?:[:.h](?:[0-9]{2})| (?:i quart|i mitja|i tres quarts|y cuarto|y media|e un quarto|e mezza|thirty))?(?: *(?:am|pm|a\\.m|p\\.m|del matí|de la tarda|del vespre|de la nit|de la mañana|de la tarde|de la noche|di mattina|di sera|h))?)(?:(?:[,.:] | (?:per a|per|para|for|called|titulat|titulada|titulado|intitolato) )(.+)| ((?:amb|con|with) .+))?" + ")$",options:.caseInsensitive),
+              let m=re.firstMatch(in:value,range:NSRange(value.startIndex...,in:value)) else {return self}
+        func field(_ i:Int)->String? {
+            guard let r=Range(m.range(at:i),in:value) else {return nil}
+            return String(value[r])
+        }
+        guard field(1)==nil || (field(4)==nil && field(5)==nil),
+              let day=field(2)?.lowercased(),let raw=field(3),let hour=Self.clock(raw),
+              let h=Int(hour.prefix(2)),let minute=Int(hour.suffix(2)) else {return self}
+        var cal=Calendar(identifier:.gregorian)
+        cal.timeZone=zone
+        var date:DateComponents
+        if let tag=Self.days[day] {
+            let weekday=(cal.component(.weekday,from:now)+5)%7+1
+            let delta=tag<11 ? tag:(tag-11-weekday+7)%7+1
+            guard let day=cal.date(byAdding:.day,value:delta,to:cal.startOfDay(for:now)) else {return self}
+            date=cal.dateComponents([.year,.month,.day],from:day)
+        } else {
+            let parts=day.split(separator:"-").compactMap{Int($0)}
+            guard parts.count==3 else {return self}
+            date=DateComponents(year:parts[0],month:parts[1],day:parts[2])
+        }
+        guard let midnight=cal.date(from:date),let y=date.year,let month=date.month,let d=date.day else {return self}
+        let floor=cal.startOfDay(for:midnight).addingTimeInterval(-1)
+        let at=DateComponents(hour:h,minute:minute,second:0)
+        guard let first=cal.nextDate(after:floor,matching:at,matchingPolicy:.strict,repeatedTimePolicy:.first),
+              let last=cal.nextDate(after:floor,matching:at,matchingPolicy:.strict,repeatedTimePolicy:.last),
+              first==last,first>now,cal.dateComponents([.year,.month,.day],from:first)==date else {return self}
+        let person=field(5).map{" "+$0} ?? ""
+        let title=field(1) ?? field(4) ?? (Self.say("eventTitle",lang)+person)
+        let display=String(format:"%04d-%02d-%02d",y,month,d)+" "+hour+" · "+title
+        guard display.utf8.count<=78 else {return self}
+        return Self(kind:kind,value:display,eventTitle:title,eventDate:first)
     }
     static func parse(_ text:String)->Self? {
         guard text.utf8.count<=8192 else {return nil}

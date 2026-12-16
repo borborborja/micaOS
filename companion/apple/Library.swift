@@ -13,6 +13,11 @@ struct Note:Identifiable,Codable,Equatable {
     var lookup:Bool?
     var reference:String { "["+String(id.uuidString.prefix(7))+"]" }
 }
+struct CalendarDraft:Codable,Identifiable,Equatable {
+    let id:UUID
+    var title:String
+    var date:Date?
+}
 struct Library:Codable {
     var notes:[Note]=[]
     var profile=Profile()
@@ -20,6 +25,19 @@ struct Library:Codable {
     var contextStart=0
     var memory="",shopping="",diary=""
     var reminders:String?, eventDraft:String?
+    var eventDate:Date?
+    var otherDrafts:[CalendarDraft]?
+    mutating func chooseDraft(_ proposal:CalendarDraft?){
+        var items=otherDrafts ?? []
+        if let proposal {items.removeAll{$0.id==proposal.id}}
+        if let old=eventDraft, !old.trim.isEmpty {items.insert(CalendarDraft(id:UUID(),title:old,date:eventDate),at:0)}
+        otherDrafts=items
+        eventDraft=proposal?.title;eventDate=proposal?.date
+    }
+    mutating func dismissDraft(){
+        eventDraft=nil;eventDate=nil
+        if let next=otherDrafts?.first {chooseDraft(next)}
+    }
     var shareMemory=false
     var name="Mica"
     var style:String?
@@ -55,6 +73,7 @@ struct Library:Codable {
     @Published var busy=false
     @Published var speaking=false
     @Published var loadingNotes=false
+    @Published private(set) var savingEvent=false
     @Published var status=""
     @Published var noteStatus=""
     @Published var message=""
@@ -211,8 +230,10 @@ struct Library:Codable {
         } catch { self.error=error.localizedDescription }
     }
     func addEvent(_ title:String,at date:Date) {
-        guard !title.trim.isEmpty else {return}
+        guard !title.trim.isEmpty,!savingEvent,date > Date() else {return}
+        savingEvent=true
         Task {
+            defer { savingEvent=false }
             let store=EKEventStore()
             do {
                 guard try await store.requestWriteOnlyAccessToEvents(),let dest=store.defaultCalendarForNewEvents
@@ -222,7 +243,8 @@ struct Library:Codable {
                 event.startDate=date;event.endDate=date.addingTimeInterval(1800)
                 event.addAlarm(EKAlarm(relativeOffset:-600))
                 try store.save(event,span:.thisEvent,commit:true)
-                if library.eventDraft==title {library.eventDraft=nil}
+                if library.eventDraft==title && library.eventDate==date {library.dismissDraft();save()}
+                if schedule.active {schedule.refresh()}
                 status="Cita desada al calendari."
             } catch { self.error=error.localizedDescription }
         }
@@ -313,7 +335,9 @@ struct Library:Codable {
             let now=Date().formatted(date:.abbreviated,time:.shortened)
             library.diary=adding(now+" · "+action.value,to:library.diary)
         case "T","B","A","K","C":return say(action.kind)
-        case "E":library.eventDraft=action.value;tab=3
+        case "E":
+            guard !savingEvent,(library.otherDrafts?.count ?? 0)<31 else {return say("!")}
+            library.chooseDraft(CalendarDraft(id:UUID(),title:action.eventTitle,date:action.eventDate));tab=3
         default:return say("!")
         }
         guard library.memory.count<=8000,library.shopping.count<=16000,
@@ -371,7 +395,7 @@ struct Library:Codable {
                 try Task.checkCancellation()
                 let history=Array(library.turns.dropFirst(max(0,library.contextStart)))
                 let memory=library.shareMemory ? library.memory : ""
-                let action=LocalAction.parse(query)
+                let action=LocalAction.parse(query)?.dated(locale)
                 if action==nil {library.turns.append(Turn(role:"user",content:query))}
                 message=""
                 if speaking {watch.enqueue("A"+query)}

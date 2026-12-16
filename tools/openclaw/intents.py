@@ -22,7 +22,7 @@ ALARM = (r"(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el
          r"despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|"
          r"wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia)")
 DAILY = r"(?:cada dia|cada día|tots els dies|todos los días|every day|daily|ogni giorno|tutti i giorni)"
-AT = r"(?:(?:a les|a las|a la|at|for|alle|a) |all' ?)"
+AT = r"(?:(?:a les|a las|a la|at|for|alle|a) |all' ?|a l' ?)"
 HOURS = {"midnight":0,"mitjanit":0,"medianoche":0,"mezzanotte":0,"noon":12,"migdia":12,
          "mediodía":12,"mezzogiorno":12}
 TIME = r"([a-zà-ÿ0-9]+)(?:[:.h]([0-9]{2})| (i quart|i mitja|i tres quarts|y cuarto|y media|e un quarto|e mezza|thirty))?(?: *(am|pm|a\.m|p\.m|del matí|de la tarda|del vespre|de la nit|de la mañana|de la tarde|de la noche|di mattina|di sera|h))?"
@@ -63,7 +63,7 @@ RULES = (
     ("@", REMIND + JOIN + r"(.+?)[, ]+" + DELAY),
     ("R", r"(?:recorda[' -]m|recorda'm que|crea un recordatori(?: per)?|recuérdame|crea un recordatorio(?: para)?|remind me(?: to)?|add a reminder(?: to)?|ricordami(?: di)?|crea un promemoria)[,:]? (.+)"),
     ("D", r"(?:apunta al diari|anota al diari|escriu al diari|diari|apunta en el diario|anota en el diario|diario|add to my diary|diary entry|write in my diary|scrivi nel diario)[,:]? (.+)"),
-    ("E", r"(?:crea una cita(?: per)?|afegeix (?:una cita|un acte)(?: per)?|añade una cita(?: para)?|create an? (?:event|appointment)(?: for)?|add an event(?: for)?|crea un (?:appuntamento|evento)(?: per)?)[,:]? (.+)"),
+    ("E", r"(?:(?:crea|afegeix|anota|apunta) (?:una cita|un acte|un esdeveniment)(?: per| para)?|(?:crea|añade|apunta) (?:una cita|un evento)(?: para)?|(?:create|add|schedule) an? (?:event|appointment)(?: for)?|(?:crea|aggiungi) un (?:appuntamento|evento)(?: per)?)[,:]? (.+)"),
 )
 NUMBERS = {
     1: "un u uno una one an a", 2: "dos dues two due", 3: "tres three tre", 4: "quatre cuatro four quattro",
@@ -104,6 +104,73 @@ def clock(raw):
             return None
         h=h%12+(12 if period in PM else 0)
     return f"{h:02d}:{minute:02d}"
+
+
+# The phone and the bridge use their local civil time. A proposal always
+# shows an absolute date. Missing, past or ambiguous times stay undated.
+DAYS = {
+    0: ("avui","hoy","today","oggi"),
+    1: ("demà","dema","mañana","tomorrow","domani"),
+    2: ("demà passat","dema passat","passat demà","pasado mañana","the day after tomorrow","day after tomorrow","dopodomani"),
+    11: ("dilluns","lunes","monday","lunedì"),
+    12: ("dimarts","martes","tuesday","martedì"),
+    13: ("dimecres","miércoles","wednesday","mercoledì"),
+    14: ("dijous","jueves","thursday","giovedì"),
+    15: ("divendres","viernes","friday","venerdì"),
+    16: ("dissabte","sábado","saturday","sabato"),
+    17: ("diumenge","domingo","sunday","domenica"),
+}
+EVENT_DAY = {word:k for k,words in DAYS.items() for word in words}
+_DAY = ("("+"|".join(sorted(EVENT_DAY,key=len,reverse=True))+r"|20[0-9]{2}-[0-9]{2}-[0-9]{2})")
+_TIME = "(" + re.sub(r"\((?!\?)","(?:",QUARTS+"|"+TIME) + ")"
+# An explicit connector prevents treating the unparsed part of an hour
+# (e.g. "a les set i vint") as an event title.
+EVENT = (r"(?:(.{1,70}?)(?:, | )(?:(?:per|para|for) )?)??(?:(?:el|on|il) )?"
+         + _DAY + r",? " + AT + _TIME +
+         r"(?:(?:[,.:] | (?:per a|per|para|for|called|titulat|titulada|titulado|intitolato) )(.+)| ((?:amb|con|with) .+))?")
+EVENT_NAME = {"en":"Appointment","es":"Cita","ca":"Cita","it":"Appuntamento"}
+
+
+def event_text(raw,lang,now=None):
+    """Return a short human-readable calendar draft for confirmation.
+
+    Never default to an arbitrary time. Preserve incomplete input verbatim
+    for manual review and require a second, explicit calendar action.
+    """
+    import datetime as dt
+    if len(raw.encode())>78:
+        return raw
+    match=re.fullmatch(EVENT,raw,flags=re.I)
+    if not match:
+        return raw
+    leading,day,when,trailing,person=match.groups()
+    if leading and (trailing or person):
+        return raw
+    when=clock(when)
+    if not when:
+        return raw
+    reference=now or dt.datetime.now()
+    day=day.lower()
+    try:
+        index=EVENT_DAY.get(day)
+        if index is None:
+            date=dt.date.fromisoformat(day)
+        else:
+            delta=((index-10-reference.isoweekday()-1)%7+1) if index>=11 else index
+            date=reference.date()+dt.timedelta(days=delta)
+        local=dt.datetime.combine(date,dt.time.fromisoformat(when))
+        instant=local.replace(tzinfo=reference.tzinfo)
+        # Both folds must describe the same UTC instant, with a round trip
+        # through local time. This also handles the spring-forward gap.
+        stamp=instant.timestamp()
+        if (stamp<=reference.timestamp() or instant.replace(fold=1).timestamp()!=stamp or
+                dt.datetime.fromtimestamp(stamp,reference.tzinfo).replace(tzinfo=None)!=local):
+            return raw
+    except (ValueError,OverflowError,OSError):
+        return raw
+    title=leading or trailing or EVENT_NAME[lang]+(" "+person if person else "")
+    display=f"{date.isoformat()} {when} · {title}"
+    return display if len(display.encode())<=78 else raw
 
 
 def parse(question):

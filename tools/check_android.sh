@@ -21,7 +21,7 @@ mkdir "$temp/assets"
 c++ -std=c++17 -IHaloWatch/src tests/voice.cpp -o "$temp/check"
 "$temp/check" "$temp/assets/voice.sample"
 cp build/test.ogg "$temp/assets/test.ogg"
-cp tests/intents.tsv "$temp/assets/intents.tsv"
+cp tests/intents.tsv tests/drafts.tsv "$temp/assets/"
 if [[ -n "${MICA_TEST_POCKET:-}" ]]; then
   cp "$MICA_TEST_POCKET"/{invitation.json,wrong.json,spoken.pcm} "$temp/assets"
 fi

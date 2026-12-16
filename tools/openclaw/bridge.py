@@ -645,7 +645,7 @@ async def ask_agent(gateway, session, question, directions, writer):
 async def converse(pipeline, reader, writer, lang, agent=None, session=None, extended=False):
     """Live VAD / PTT with local speech recognition and synthesis."""
     from assistant import SpeechGate
-    from intents import parse, phrase, FACTS
+    from intents import parse, phrase, FACTS, event_text
 
     feedback = None
     decision = None
@@ -654,6 +654,8 @@ async def converse(pipeline, reader, writer, lang, agent=None, session=None, ext
     async def direct(action):
         nonlocal decision, nonce, feedback
         code, value = action
+        if code=="E":
+            value=event_text(value,lang)
         if code in FACTS:
             if not extended:
                 return phrase("g",lang)

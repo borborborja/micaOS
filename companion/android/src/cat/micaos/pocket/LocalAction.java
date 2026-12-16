@@ -7,11 +7,16 @@ import java.util.Locale;
 import java.util.regex.*;
 
 final class LocalAction {
-  final String kind, value;
+  final String kind, value, eventTitle;
+  final long eventMs;
   final String nonce;
   private static final SecureRandom rng=new SecureRandom();
   private LocalAction(String kind,String value){
+    this(kind,value,value,0);
+  }
+  private LocalAction(String kind,String value,String title,long time){
     this.kind=kind;this.value=value;
+    eventTitle=title;eventMs=time;
     nonce=String.format(Locale.ROOT,"%08x",1+rng.nextInt(Integer.MAX_VALUE-1));
   }
   static final java.util.Set<String> ignored=new java.util.HashSet<>(java.util.Arrays.asList("a abbiamo about al alle als amb an and at can che com come con cosa cuando cui da de dei del della delle dels detto di did dijo dir do does donde el els em en era es esta for from fue gli ha habia had han has have havia he hemos hi ho how i il in is it la las le les lo los meu meva meves mi mia mio mis my nei nel of on or para pel pels per por quan que qui said say se ser sobre su sul sull that the this to un una unas unes uno unos uns va vaig vam van was we were what when where who why will".split(" ")));
@@ -21,11 +26,11 @@ final class LocalAction {
     {"p","(?:quanta bateria (?:em |et )?queda(?: al rellotge)?|quina bateria (?:em |et )?queda|com (?:està|va) la bateria(?: del rellotge)?|nivell de bateria|cuánta batería (?:me |te )?queda(?: en el reloj)?|nivel de batería|how much battery (?:is left|do (?:i|you) have(?: left)?)|(?:what(?:'s| is) (?:the |my |your )?)?battery (?:level|percentage)|quanta batteria (?:mi |ti )?(?:resta|rimane)|livello (?:di |della )?batteria)"},
     {"c","(?:a quina hora (?:tinc|està) (?:el despertador|l'alarma(?: diària)?)|tinc (?:el despertador activat|l'alarma(?: diària)? activada)|a qué hora (?:tengo|está) (?:el despertador|la alarma(?: diaria)?)|what time is my (?:daily )?alarm(?: set for)?|is my daily alarm (?:on|set)|a che ora (?:è |ho )?(?:impostata )?la sveglia)"},
     {"y","(?:quin temps fa(?: ara)?|quina temperatura (?:fa|tenim)(?: ara)?|com està el temps|qué tiempo hace(?: ahora)?|qué temperatura (?:hay|hace)(?: ahora)?|what(?:'s| is) the (?:weather(?: like)?|temperature)(?: (?:right )?now)?|che tempo fa(?: adesso)?|che temperatura c'è)"},
-    {"A","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:cada dia|cada día|tots els dies|todos los días|every day|daily|ogni giorno|tutti i giorni) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?)(.+)"},
-    {"A","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?)(.+?) (?:cada dia|cada día|tots els dies|todos los días|every day|daily|ogni giorno|tutti i giorni)"},
-    {"A","(?:set (?:a )?daily alarm|(?:posa |pon )?(?:una |la |l')?alarma diària|(?:posa |pon )?(?:una |la )?alarma diaria|(?:imposta )?(?:una |la )?sveglia giornaliera) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?)(.+)"},
+    {"A","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:cada dia|cada día|tots els dies|todos los días|every day|daily|ogni giorno|tutti i giorni) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?|a l' ?)(.+)"},
+    {"A","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?|a l' ?)(.+?) (?:cada dia|cada día|tots els dies|todos los días|every day|daily|ogni giorno|tutti i giorni)"},
+    {"A","(?:set (?:a )?daily alarm|(?:posa |pon )?(?:una |la |l')?alarma diària|(?:posa |pon )?(?:una |la )?alarma diaria|(?:imposta )?(?:una |la )?sveglia giornaliera) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?|a l' ?)(.+)"},
     {"C","(?:desactiva (?:l'alarma diària|el despertador diari|la alarma diaria|el despertador diario)|(?:disable|turn off|cancel) (?:the |my )?daily alarm|disattiva la sveglia giornaliera)"},
-    {"K","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?)(.+)"},
+    {"K","(?:desperta[' -]me?|(?:posa |activa )?(?:(?:una |l')?alarma|(?:un |el )?despertador)|despiértame|(?:pon |activa )?(?:(?:una |la )?alarma|(?:un |el )?despertador)|wake me(?: up)?|(?:set )?(?:an? )?alarm|svegliami|(?:imposta )?(?:una |la )?sveglia) (?:(?:a les|a las|a la|at|for|alle|a) |all' ?|a l' ?)(.+)"},
     {"q","(?:(?:busca|cerca|troba|mira) (?:(?:a|en|entre) )?les (?:meves )?notes|(?:busca|encuentra|mira) en (?:las|mis) notas|(?:search|look in|check) (?:my |the )?notes|(?:cerca|trova) (?:nelle (?:mie )?note|nei (?:miei )?appunti))[,:]?(?: (?:sobre|for|about))?(?: (.+))?"},
     {"q","(?:busca|cerca|troba|encuentra|find|look for|search for|trova) (.+?) (?:a les (?:meves )?notes|en (?:las|mis) notas|in (?:my |the )?notes|nelle (?:mie )?note|nei (?:miei )?appunti)"},
     {"s","(?:què (?:hi ha|tinc) a la llista(?: de la compra)?|llegeix(?:-me)? la llista de la compra|qué (?:hay|tengo) en la lista de la compra|lee (?:mi|la) lista de la compra|(?:read|show)(?: me)? (?:the|my) shopping list|what(?:'s| is) on my shopping list|leggi la lista della spesa|cosa c'è nella lista della spesa)"},
@@ -45,7 +50,7 @@ final class LocalAction {
     {"@","(?:recorda[' -]me?|avisa[' -]me?|recuérdame|avísame|remind me|ricordami)[, ]+(?:(?:que|to|di) )?(.+?)[, ]+(?:d'aquí (?:a|uns)|d'aqui (?:a|uns)|en|dentro de|in|tra|fra) ([^,]{1,23}?) (minuts?|minutos?|minutes?|minut[io]|min|hora|hores|horas|hours?|ora|ore)"},
     {"R","(?:recorda[' -]m|recorda'm que|crea un recordatori(?: per)?|recuérdame|crea un recordatorio(?: para)?|remind me(?: to)?|add a reminder(?: to)?|ricordami(?: di)?|crea un promemoria)[,:]? (.+)"},
     {"D","(?:apunta al diari|anota al diari|escriu al diari|diari|apunta en el diario|anota en el diario|diario|add to my diary|diary entry|write in my diary|scrivi nel diario)[,:]? (.+)"},
-    {"E","(?:crea una cita(?: per)?|afegeix (?:una cita|un acte)(?: per)?|añade una cita(?: para)?|create an? (?:event|appointment)(?: for)?|add an event(?: for)?|crea un (?:appuntamento|evento)(?: per)?)[,:]? (.+)"},
+    {"E","(?:(?:crea|afegeix|anota|apunta) (?:una cita|un acte|un esdeveniment)(?: per| para)?|(?:crea|añade|apunta) (?:una cita|un evento)(?: para)?|(?:create|add|schedule) an? (?:event|appointment)(?: for)?|(?:crea|aggiungi) un (?:appuntamento|evento)(?: per)?)[,:]? (.+)"},
   };
   String wire(){return "J"+nonce+kind+value;}
   boolean fact(){return "hdpcy".contains(kind);}
@@ -91,6 +96,7 @@ final class LocalAction {
       case "-":words=new String[]{"Cancelled.", "Cancelado.", "Cancel·lat.", "Annullato."};break;
       case "!":words=new String[]{"Could not save. Check the app.", "No se ha podido guardar. Revisa la app.", "No s’ha pogut desar. Revisa l’aplicació.", "Salvataggio non riuscito. Controlla l’app."};break;
       case "w":words=new String[]{"Start the timer from the watch.", "Inicia el temporizador desde el reloj.", "Inicia el temporitzador des del rellotge.", "Avvia il timer dall’orologio."};break;
+      case "eventTitle":words=new String[]{"Appointment", "Cita", "Cita", "Appuntamento"};break;
       default:throw new IllegalArgumentException("Invalid action");
     }
     return words[lang.equals("en")?0:lang.equals("es")?1:lang.equals("it")?3:2];
@@ -259,6 +265,80 @@ final class LocalAction {
       h=h%12+(java.util.Arrays.asList("pm", "p.m", "de la tarda", "del vespre", "de la nit", "de la tarde", "de la noche", "di sera").contains(period)?12:0);
     }
     return String.format(Locale.ROOT,"%02d:%02d",h,minute);
+  }
+  // Resolve a date once, before showing the offer, never on a later tap.
+  LocalAction dated(String lang,java.time.ZonedDateTime now){
+    if(!kind.equals("E")||eventMs!=0||value.getBytes(StandardCharsets.UTF_8).length>78)return this;
+    Matcher m=Pattern.compile("(?:(.{1,70}?)(?:, | )(?:(?:per|para|for) )?)??(?:(?:el|on|il) )?(the day after tomorrow|day after tomorrow|pasado mañana|demà passat|dema passat|passat demà|dopodomani|miércoles|wednesday|mercoledì|divendres|tomorrow|dimecres|thursday|dissabte|saturday|diumenge|domenica|dilluns|dimarts|tuesday|martedì|giovedì|viernes|venerdì|domingo|mañana|domani|monday|lunedì|martes|dijous|jueves|friday|sábado|sabato|sunday|today|lunes|avui|oggi|demà|dema|hoy|20[0-9]{2}-[0-9]{2}-[0-9]{2}),? (?:(?:a les|a las|a la|at|for|alle|a) |all' ?|a l' ?)((?:un quart|dos quarts|tres quarts) (?:de |d')(?:[a-zà-ÿ0-9]+)|(?:[a-zà-ÿ0-9]+)(?:[:.h](?:[0-9]{2})| (?:i quart|i mitja|i tres quarts|y cuarto|y media|e un quarto|e mezza|thirty))?(?: *(?:am|pm|a\\.m|p\\.m|del matí|de la tarda|del vespre|de la nit|de la mañana|de la tarde|de la noche|di mattina|di sera|h))?)(?:(?:[,.:] | (?:per a|per|para|for|called|titulat|titulada|titulado|intitolato) )(.+)| ((?:amb|con|with) .+))?",Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE).matcher(value);
+    if(!m.matches() || (m.group(1)!=null && (m.group(4)!=null||m.group(5)!=null)))return this;
+    String hour=clock(m.group(3));
+    if(hour==null)return this;
+    String day=m.group(2).toLowerCase(Locale.ROOT);
+    String title=m.group(1)!=null?m.group(1):m.group(4);
+    if(title==null)title=say("eventTitle",lang)+(m.group(5)==null?"":" "+m.group(5));
+    try{
+      int tag;
+      switch(day){
+        case "avui":tag=0;break;
+        case "hoy":tag=0;break;
+        case "today":tag=0;break;
+        case "oggi":tag=0;break;
+        case "demà":tag=1;break;
+        case "dema":tag=1;break;
+        case "mañana":tag=1;break;
+        case "tomorrow":tag=1;break;
+        case "domani":tag=1;break;
+        case "demà passat":tag=2;break;
+        case "dema passat":tag=2;break;
+        case "passat demà":tag=2;break;
+        case "pasado mañana":tag=2;break;
+        case "the day after tomorrow":tag=2;break;
+        case "day after tomorrow":tag=2;break;
+        case "dopodomani":tag=2;break;
+        case "dilluns":tag=11;break;
+        case "lunes":tag=11;break;
+        case "monday":tag=11;break;
+        case "lunedì":tag=11;break;
+        case "dimarts":tag=12;break;
+        case "martes":tag=12;break;
+        case "tuesday":tag=12;break;
+        case "martedì":tag=12;break;
+        case "dimecres":tag=13;break;
+        case "miércoles":tag=13;break;
+        case "wednesday":tag=13;break;
+        case "mercoledì":tag=13;break;
+        case "dijous":tag=14;break;
+        case "jueves":tag=14;break;
+        case "thursday":tag=14;break;
+        case "giovedì":tag=14;break;
+        case "divendres":tag=15;break;
+        case "viernes":tag=15;break;
+        case "friday":tag=15;break;
+        case "venerdì":tag=15;break;
+        case "dissabte":tag=16;break;
+        case "sábado":tag=16;break;
+        case "saturday":tag=16;break;
+        case "sabato":tag=16;break;
+        case "diumenge":tag=17;break;
+        case "domingo":tag=17;break;
+        case "sunday":tag=17;break;
+        case "domenica":tag=17;break;
+        default:tag=-1;
+      }
+      java.time.LocalDate date;
+      if(tag<0)date=java.time.LocalDate.parse(day);
+      else {
+        int step=tag<11?tag:Math.floorMod(tag-11-now.getDayOfWeek().getValue(),7)+1;
+        date=now.toLocalDate().plusDays(step);
+      }
+      java.time.LocalDateTime local=java.time.LocalDateTime.of(date,java.time.LocalTime.parse(hour));
+      java.util.List<java.time.ZoneOffset> offsets=now.getZone().getRules().getValidOffsets(local);
+      if(offsets.size()!=1)return this;
+      java.time.Instant when=local.toInstant(offsets.get(0));
+      String display=date+" "+hour+" · "+title;
+      if(!when.isAfter(now.toInstant())||display.getBytes(StandardCharsets.UTF_8).length>78)return this;
+      return new LocalAction(kind,display,title,when.toEpochMilli());
+    }catch(java.time.DateTimeException invalid){return this;}
   }
   static LocalAction parse(String text){
     if(text.getBytes(StandardCharsets.UTF_8).length>8192)return null;

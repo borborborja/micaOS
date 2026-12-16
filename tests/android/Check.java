@@ -31,7 +31,40 @@ public class Check extends Instrumentation {
       r.putString("failure",android.util.Log.getStackTraceString(e));finish(0,r);
     }
   }
+  private void testDrafts()throws Exception {
+    SharedPreferences p=getTargetContext().getSharedPreferences("isolated-drafts",0);
+    p.edit().clear().putString("event","Antic").commit();
+    try{
+      java.time.ZoneId zone=java.time.ZoneId.of("Europe/Madrid");
+      java.time.ZonedDateTime ref=java.time.LocalDateTime.of(2026,12,16,16,32).atZone(zone);
+      Draft a=Draft.proposed(LocalAction.parse("Crea una cita demà a les deu, Llibres").dated("ca",ref));
+      check(Draft.save(p,a,true,false)&&Draft.read(p).size()==2,"Keep RC2 draft");
+      Draft b=Draft.proposed(LocalAction.parse("Crea una cita el divendres, Teatre").dated("ca",ref));
+      check(b.at==0 && Draft.save(p,b,true,false),"Preserve a missing time");
+      Intent intent=a.calendar();
+      check(Intent.ACTION_INSERT.equals(intent.getAction()) &&
+        android.provider.CalendarContract.Events.CONTENT_URI.equals(intent.getData()) &&
+        "Llibres".equals(intent.getStringExtra(android.provider.CalendarContract.Events.TITLE)) &&
+        intent.getLongExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME,-1)==a.at &&
+        intent.getLongExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME,-1)==a.at+1800000,"Send a 30 minute draft to the calendar editor");
+      check(a.edit("test",java.time.LocalDateTime.of(2026,10,25,2,45),zone)==null &&
+        a.edit("test",java.time.LocalDateTime.of(2026,3,29,2,15),zone)==null,"No impossible times");
+      String value="Visita, lectura; cafè\\\r\nBEGIN:VALARM "+"Àngel i Núria. Àngel i Núria. Àngel i Núria. Àngel i Núria. Àngel i Núria.";
+      Draft edited=b.edit(value,java.time.LocalDateTime.of(2027,1,3,11,0),zone);
+      check(edited!=null&&Draft.save(p,edited,false,false),"Manual edit");
+      String ics=new String(edited.ics(),UTF_8);
+      for(String piece:ics.split("\r\n"))check(piece.getBytes(UTF_8).length<=75,"Folding by UTF-8 bytes");
+      check(ics.contains("DTSTART:20270103T100000Z\r\nDTEND:20270103T103000Z") &&
+        ics.replace("\r\n ","").contains("Visita\\, lectura\\; cafè\\\\  BEGIN:VALARM") &&
+        ics.contains("\r\nTRIGGER:-PT10M\r\n") && ics.indexOf("\r\nBEGIN:VALARM")==ics.lastIndexOf("\r\nBEGIN:VALARM"),"ICS");
+      check(Draft.save(p,a,false,true)&&!Draft.save(p,a,false,true)&&Draft.read(p).get(0).title.equals(value.trim())&&
+        Draft.read(p).get(1).title.equals("Antic"),"Other drafts survive stale UI");
+      p.edit().putString("calendarDrafts","{").commit();
+      check(!Draft.save(p,b,true,false)&&p.getString("calendarDrafts","").equals("{"),"Reject unreadable storage");
+    }finally{p.edit().clear().commit();}
+  }
   private void review()throws Exception{
+    testDrafts();
     StringBuilder many=new StringBuilder();
     for(int i=0;i<2000;i++)many.append("El gat dorm a la porta. ");
     many.append("L’última factura va ser de 146 euros.");
@@ -86,6 +119,24 @@ public class Check extends Instrumentation {
     check(Weather.encode(sample,332,200).equals("W332,1,-2,0,14,1,22,3,32,95"),"forecast");
     try{Weather.encode(sample,332,360000);throw new AssertionError("stale forecast");}
     catch(IOException expected){}
+    try(BufferedReader in=new BufferedReader(new InputStreamReader(getContext().getAssets().open("drafts.tsv"),UTF_8))){
+      java.time.ZoneId zone=java.time.ZoneId.of("Europe/Madrid");
+      for(String row;(row=in.readLine())!=null;){
+        if(row.isEmpty())continue;
+        String[] parts=row.split("\t");
+        java.time.ZonedDateTime ref=java.time.LocalDateTime.parse(parts[0]).atZone(zone);
+        LocalAction raw=LocalAction.parse(parts[2]);
+        check(raw!=null&&raw.kind.equals("E"),row);
+        LocalAction event=raw.dated(parts[1],ref);
+        check(event.value.getBytes(UTF_8).length<=78,row);
+        if(parts[3].equals("-"))check(event==raw&&event.eventMs==0,row);
+        else {
+          check(event.value.equals(parts[3])&&event.eventTitle.equals(parts[3].substring(19)),row+" got "+event.value);
+          long at=java.time.LocalDateTime.parse(parts[3].substring(0,16).replace(' ','T')).atZone(zone).toInstant().toEpochMilli();
+          check(event.eventMs==at&&event.dated(parts[1],ref.plusDays(2))==event,row);
+        }
+      }
+    }
     try(BufferedReader in=new BufferedReader(new InputStreamReader(getContext().getAssets().open("intents.tsv"),UTF_8))){
       for(String row;(row=in.readLine())!=null;){
         if(row.isEmpty())continue;
