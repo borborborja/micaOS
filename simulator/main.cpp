@@ -101,6 +101,14 @@ static const char *script(bool reply) {
     tr({"What’s the weather?","¿Qué tiempo hace?","Quin temps fa?","Che tempo fa?"});
 }
 void poll(){
+  static bool resumeMobile=false;
+  if(Mica::wifiPending && Mica::radio==Mica::Radio::Phone) {
+    resumeMobile=sample.mode==Connected;
+    enable(false);
+  }
+  if(resumeMobile && !Mica::wifiPending && !WatchClaw::active() && Mica::radio==Mica::Radio::Off) {
+    resumeMobile=false;enable(true);
+  }
   if (Demo::offer && assistantShown && !ringing && !dp_locked) {
     Demo::offer=false;
     const auto text=tr({"Water the plants","Regar las plantas","Regar les plantes","Annaffiare le piante"});
@@ -121,8 +129,8 @@ void poll(){
   if (!Demo::speechStart) return;
   const auto elapsed=millis()-Demo::speechStart;
   strcpy(sample.status,script(elapsed>1000));
-  sample.speaking=elapsed>1000 && elapsed<4000;
-  if (sample.speaking && !Mica::answer.ready()) {
+  sample.speaking=elapsed>1000 && elapsed<4000 && !ui.textOnly();
+  if (elapsed>1000 && !Mica::answer.ready()) {
     const char *reply=tr({
       "=Good morning! It’s 12 degrees. It will be sunny in Girona, with some clouds later today. If you’re going out this morning, bring a light jacket. It should be a bit warmer around noon.",
       "=¡Buenos días! Hace 12 grados. En Girona tendrás sol y algunas nubes a última hora de la tarde. Si sales por la mañana, te irá bien una chaqueta ligera. Al mediodía hará un poco más de calor.",
@@ -131,7 +139,7 @@ void poll(){
     });
     Mica::answer.part((const uint8_t *)reply,strlen(reply));
   }
-  if (elapsed>=4000) {
+  if (elapsed>=(ui.textOnly()?1100u:4000u)) {
     sample.streaming=sample.answering=false;
     Demo::speechStart=0;
   }
@@ -249,8 +257,12 @@ static void updateTime(uint32_t dt){
   if (WatchClaw::active()){
     auto &s=WatchClaw::sample;
     const auto offset=(millis()-s.started)%8200;
-    s.state=offset<3600 || s.muted || s.push ? WatchClaw::Listening:WatchClaw::Speaking;
-    s.assistant=s.state==WatchClaw::Speaking;
+    s.assistant=offset>=3600 && !s.muted && !s.push;
+    s.state=!s.assistant || ui.textOnly()?WatchClaw::Listening:WatchClaw::Speaking;
+    if(s.assistant && !Mica::answer.ready()){
+      char line[182];snprintf(line,sizeof(line),"=%s",Phone::script(true));
+      Mica::answer.part((const uint8_t *)line,strlen(line));
+    }
     s.level=s.muted ? 0 : unsigned(2600+2250*sinf(millis()*.021f));
     strlcpy(s.excerpt,s.muted?"":Phone::script(s.assistant),sizeof(s.excerpt));
   }
@@ -287,6 +299,10 @@ API(render) uint32_t *render(int elapsed) {
     Demo::pixels[i]=0xFF000000u|((c>>11)*255/31)|(((c>>5&63)*255/63)<<8)|(((c&31)*255/31)<<16);
   }
   return Demo::pixels;
+}
+API(voiceState) uint32_t voiceState() {
+  return ui.speech|(assistantSettings<<2)|(voiceWifi.active()<<3)|(WatchClaw::active()<<4)|
+    (assistant_mobile()<<5)|(Mica::answer.ready()<<6)|(Phone::sample.mode==Phone::Connected?128u:0);
 }
 API(state) uint32_t state() {
   return ui.face|(ui.pixel<<2)|(ui.color<<3)|(uint32_t(watch_language())<<6)|(halo_nav_on_face()<<8)|

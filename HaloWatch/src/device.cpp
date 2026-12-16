@@ -385,6 +385,7 @@ bool applyConfig(cJSON *json) {
       || !number("pixel",0,1,next.pixel) || !number("brightness",0,brightnessSteps,level)
       || !number("idle",0,4,next.idle) || !number("dark",0,4,next.dark) || !number("shortcut",0,3,next.shortcut)
       || !number("volume",0,100,next.volume) || !number("dnd",0,1,next.dnd) || !number("aod",0,1,next.aod)
+      || !number("speech",0,3,next.speech)
       || !number("daily",0,1,next.daily) || !number("alarm",0,1439,next.alarm)
       || !number("economy",0,1,next.economy) || !next.valid()) return false;
   auto *when = cJSON_GetObjectItemCaseSensitive(json,"utc");
@@ -490,8 +491,9 @@ bool storeReminder(unsigned slot,const Reminder &item) {
 }
 void begin() {
   storageError = !store.begin("mica",false);
-  if (store.getBytesLength("prefs")!=sizeof(prefs) || !store.getBytes("prefs",&prefs,sizeof(prefs)) ||
-      !prefs.valid()) prefs = {};
+  if (store.getBytesLength("prefs")!=sizeof(prefs) || store.getBytes("prefs",&prefs,sizeof(prefs))!=sizeof(prefs)) prefs={};
+  if (prefs.speech>3) prefs.speech=0;  // Legacy padding must not reset other preferences.
+  if (!prefs.valid()) prefs={};
   if (store.getBytesLength("wifi")==sizeof(wifi)) store.getBytes("wifi",&wifi,sizeof(wifi));
   wifi.ssid[32] = wifi.password[64] = 0;
   if (store.getBytesLength("traits")==sizeof(character)) store.getBytes("traits",&character,sizeof(character));
@@ -554,7 +556,7 @@ void poll() {
   }
   if (uploadTime && (locked || due(now,uploadTime+30000))) { upload.clear(); uploadTime=0; }
   portalPoll();
-  if (closing) { cancelSync=true; return; }
+  if (closing || wifiPending) { cancelSync=true; return; }
   if (!displayOK || otaPending || age < 2000 || radio!=Radio::Off || !network().ssid[0] ||
       recordings_state()==RecordingState::Recording) return;
   const auto opts = options();

@@ -95,8 +95,9 @@ uint32_t clockMs(){return millis();}
 namespace WatchClaw {
 Snapshot sample;
 void begin(){ sample.state=Idle; }
+bool paired(){return true;}
 void enter(){}
-bool start(const char*){sample.state=Listening;sample.started=hostms;sample.muted=false;return true;}
+bool start(const char*){Mica::answer.clear();sample.state=Listening;sample.started=hostms;sample.muted=false;return true;}
 void stop(){sample.state=Idle;}
 bool active(){return sample.state==Listening || sample.state==Speaking || sample.state==Thinking;}
 Snapshot snapshot(){return sample;}
@@ -128,7 +129,7 @@ bool setDaily(unsigned minutes,bool enabled){
   return true;
 }
 void publishTraits(const Traits &){}
-Wifi sampleWifi;
+Wifi sampleWifi{"Casa",""};
 Wifi network(){return sampleWifi;}
 Forecast weather(){auto t=uint32_t(hostTime);auto h=t-t%3600;return {t,{h,h+3600,h+7200,h+10800},{12,13,14,12},{0,1,2,3}};}
 void begin(){settings.useWeather=true;strcpy(settings.city,"Girona");}

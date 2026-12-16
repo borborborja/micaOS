@@ -134,7 +134,7 @@ static bool boot_action() {
     bell_dismiss();
     return false;
   }
-  if (click && assistantShown && (Phone::snapshot().mode==Phone::Connected ||
+  if (click && assistantShown && (assistant_mobile() ||
       (ptMode && WatchClaw::active()))) {
     pressBoot=true;
     assistant_hold(true);

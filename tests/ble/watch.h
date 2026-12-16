@@ -77,7 +77,7 @@ void watch_mic_stop(){micOn=false;}
 int command(std::string text,uint16_t handle=22);
 int (*inputFixture)(int16_t *,size_t)=nullptr;
 int watch_mic_read(int16_t *out,size_t frames,uint32_t) {
-  assert(micOn && fill && frames>0);
+  assert(micOn && (Mica::settings.textOnly()?!fill:!!fill) && frames>0);
   if(inputFixture)return inputFixture(out,frames);
   uint32_t n=min<size_t>(frames,187);
   for(unsigned i=0;i<n;i++)out[2*i]=out[2*i+1]=int16_t((micFrames+i)*691);

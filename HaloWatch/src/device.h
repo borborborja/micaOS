@@ -4,7 +4,7 @@
 
 struct cJSON;
 namespace Mica {
-enum class Radio : uint8_t { Off, Sync, Portal, Voice, Phone, Nearby };
+enum class Radio : uint8_t { Off, Sync, Portal, Voice, Phone, Nearby, Home };
 enum class Sync : uint8_t { Waiting, Joining, Clock, Forecast, Ready, WifiFailed, NoTime, WeatherFailed };
 inline std::atomic<int> brightness{7};
 constexpr int brightnessSteps=8;
@@ -58,6 +58,7 @@ struct PortalInfo {
   bool saved = false;
 };
 extern std::atomic<Radio> radio;
+inline std::atomic<bool> wifiPending{false};
 extern std::atomic<Sync> sync;
 extern std::atomic<bool> locked, needsSync, otaPending, storageError;
 extern std::atomic<uint32_t> frames;

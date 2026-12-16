@@ -351,3 +351,22 @@ test("alarm pairing, one-shot and daily recurrence, Stop and Snooze on either si
   await page.click("#wakeDailyOff");
   await page.locator("#wakeDailyOff").waitFor({state:"hidden"});
 });
+test("voice settings, silent reply, Wi-Fi warning, cancel and Bluetooth return",async t=>{
+  const {page,go,finger,wait}=await demo(t);
+  const voice=(mask,expected=mask)=>page.waitForFunction(([m,v])=>
+    (Number(document.querySelector("canvas").dataset.voice)&m)===v,[mask,expected]);
+  await go(0);await wait(1024);await voice(32);
+  await pause(500);await finger(233,46,true);await voice(4);
+  await finger(313,107,true);await voice(1);
+  await finger(233,386,true);await voice(4,0);
+  await finger(233,155);await wait(1<<16);await pause(220);await page.mouse.up();
+  await voice(64);await wait(3<<16,0);
+  await finger(233,46,true);await voice(4);
+  await finger(233,305,true);await voice(8|128);
+  await finger(233,386,true);await voice(8|16|128,128);
+  await finger(233,46,true);await voice(4);
+  await finger(153,107,true);await voice(1,0);
+  await finger(233,305,true);await voice(8);
+  await finger(233,312,true);await voice(8|16|128,16);
+  await finger(233,386,true);await voice(16|128,128);
+});

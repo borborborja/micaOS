@@ -41,6 +41,7 @@ struct Config {
 struct Call {
   Config config;
   char language[3];
+  bool textOnly=false;
   int16_t *speaker = nullptr;
   int16_t stereo[AudioFrames * 2];
   int16_t mono[AudioFrames];
@@ -200,6 +201,9 @@ static State remoteError(uint8_t code) {
     case 'A': return BridgeAuth;
     case 'B': return Busy;
     case 'T': return TalkError;
+    case 'N': return NoTranscript;
+    case 'L': return RateLimited;
+    case 'O': return TurnTimeout;
     default: return GatewayError;
   }
 }
@@ -211,21 +215,32 @@ static State runSession(Call &call, WiFiClientSecure &peer, bool &speakerClaimed
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(false);
-  WiFi.begin(wifi.ssid, wifi.password[0] ? wifi.password : nullptr);
-  const uint32_t wifiStart = millis();
-  while (WiFi.status() != WL_CONNECTED && !stopped.load() && millis() - wifiStart < 17000) delay(50);
-  if (stopped.load()) return Idle;
+  for (int attempt=0;attempt<2 && !stopped && !Mica::locked;++attempt) {
+    WiFi.begin(wifi.ssid,wifi.password[0] ? wifi.password : nullptr);
+    const uint32_t wifiStart=millis();
+    while (WiFi.status()!=WL_CONNECTED && !stopped && !Mica::locked && millis()-wifiStart<9500) delay(50);
+    if (WiFi.status()==WL_CONNECTED) break;
+    if (!attempt) { WiFi.disconnect(false,false); delay(400); }
+  }
+  if (stopped || Mica::locked) return Idle;
   if (WiFi.status() != WL_CONNECTED) return WiFiError;
   WiFi.setSleep(false);
   show(Securing);
-  if (!Mica::validTime(time(nullptr)) && !Mica::ensureClock(5500)) return TLSError;
+  if (!Mica::validTime(time(nullptr)) && !Mica::ensureClock(5500)) return ClockError;
   if (stopped) return Idle;
   peer.setCACert(call.config.ca);
   peer.setHandshakeTimeout(6);
-  if (!peer.connect(call.config.host, call.config.port, 4000)) return TLSError;
-  if (stopped.load()) return Idle;
+  if (!peer.connect(call.config.host,call.config.port,4000)) {
+    if (WiFi.status()!=WL_CONNECTED) return WiFiError;
+    peer.stop();
+    delay(500);
+    if (stopped || Mica::locked) return Idle;
+    peer.setCACert(call.config.ca);
+    if (!peer.connect(call.config.host,call.config.port,4000)) return TLSError;
+  }
+  if (stopped || Mica::locked) return Idle;
   char login[80];
-  const int loginLength = snprintf(login, sizeof(login), "2\n%s\n%s", call.config.token, call.language);
+  const int loginLength=snprintf(login,sizeof(login),call.textOnly?"3\n%s\n%s\ntext":"2\n%s\n%s",call.config.token,call.language);
   if (!sendPacket(peer, call, 'L', login, loginLength)) return TLSError;
   const uint32_t linkedAt = millis();
   uint32_t receivedAt = linkedAt, sentAt = linkedAt;
@@ -263,16 +278,19 @@ static State runSession(Call &call, WiFiClientSecure &peer, bool &speakerClaimed
         case 'R':
           if (ready) break;
           if (stopped.load()) return Idle;
-          call.speaker = static_cast<int16_t *>(ps_malloc(PlaybackFrames * sizeof(int16_t)));
-          if (!call.speaker) return AudioError;
-          resetPlayback(call.speaker);
-          speakerClaimed = watch_audio_claim(fillPlayback);
-          if (!speakerClaimed) return AudioError;
+          if (!call.textOnly) {
+            call.speaker = static_cast<int16_t *>(ps_malloc(PlaybackFrames * sizeof(int16_t)));
+            if (!call.speaker) return AudioError;
+            resetPlayback(call.speaker);
+            speakerClaimed = watch_audio_claim(fillPlayback);
+            if (!speakerClaimed) return AudioError;
+          }
           if (pushMode && !sendPacket(peer,call,'P')) return GatewayError;
           ready = true;
           sessionReady();
           break;
         case 'V':
+          if (call.textOnly) break;
           if (!ready || !enqueuePlayback(call.input, reader.length)) return AudioError;
           speaking = true;
           thinking = false;
@@ -554,6 +572,7 @@ bool start(const char *language) {
   portENTER_CRITICAL(&configLock);
   call->config = config;
   portEXIT_CRITICAL(&configLock);
+  call->textOnly=Mica::options().textOnly();
   snprintf(call->language, sizeof(call->language), "%.2s", language);
   stopped.store(false);
   clearStatus(JoiningWiFi);

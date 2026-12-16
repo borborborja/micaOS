@@ -50,7 +50,7 @@ int watch_mic_read(int16_t *samples,size_t count,uint32_t timeout){
 }
 void delay(int ms){
   std::this_thread::sleep_for(std::chrono::milliseconds(ms));
-  if(!sink)return;
+  if(!sink && mode!="text")return;
   auto s=WatchClaw::snapshot();
   if (std::getenv("MICA_TRACE")) {
     static uint32_t last;
@@ -64,14 +64,14 @@ void delay(int ms){
     WatchClaw::push(true);
     lastAudio=millis();
   }
-  if(millis()-lastAudio>=20){
+  if(sink && millis()-lastAudio>=20){
     int16_t samples[480];
     int n=sink(samples,480);
     assert(n>=0 && n<=480);
     if(n){seenSpeaker=true;output.insert(output.end(),samples,samples+n);}
     lastAudio+=20;
   }
-  if(seenSpeaker && s.state==WatchClaw::Listening && Mica::answer.ready() && WatchClaw::queuedFrames==0)WatchClaw::stop();
+  if((seenSpeaker || mode=="text") && s.state==WatchClaw::Listening && Mica::answer.ready() && WatchClaw::queuedFrames==0)WatchClaw::stop();
   if(mode=="cancel" && s.state==WatchClaw::Thinking && s.task=='A') {
     WatchClaw::interrupt();
     mode="cancelling";
@@ -89,6 +89,7 @@ int main(int argc,char **argv){
   assert(!input.empty() && input.size()%2==0);
   using namespace WatchClaw;
   Call call{};
+  call.textOnly=mode=="text";
   WiFiClientSecure peer;
   auto &cfg=call.config;
   cfg.port=uint16_t(std::stoul(argv[2]));
@@ -112,6 +113,10 @@ int main(int argc,char **argv){
   if(mode=="host"||mode=="issuer")assert(result==TLSError && !pressed && !claimed);
   else if(mode=="auth")assert(result==BridgeAuth && !pressed && !claimed);
   else if(mode=="invalid")assert(result==GatewayError && !pressed);
+  else if(mode=="text"){
+    Mica::Answer::Text reply;
+    assert(result==Idle && released && output.empty() && Mica::answer.copy(reply) && !seenSpeaker && !claimed && !call.speaker);
+  }
   else if(mode=="cancelling")assert(result==Idle && released && output.empty() && !Mica::answer.ready());
   else {
     Mica::Answer::Text reply;

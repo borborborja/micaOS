@@ -102,6 +102,7 @@ esp_err_t details(httpd_req_t *r) {
   cJSON_AddNumberToObject(json,"dark",o.dark);
   cJSON_AddNumberToObject(json,"shortcut",o.shortcut);
   cJSON_AddNumberToObject(json,"volume",o.volume);
+  cJSON_AddNumberToObject(json,"speech",o.speech);
   cJSON_AddNumberToObject(json,"alarm",o.alarm);
   cJSON_AddNumberToObject(json,"daily",o.daily);
   cJSON_AddNumberToObject(json,"aod",o.aod);

@@ -5,7 +5,7 @@ enum Mode { Off, Starting, Advertising, Connected, Busy, Error };
 struct Snapshot {
   Mode mode = Off;
   uint32_t pin = 0;
-  bool streaming = false;
+  bool streaming = false, transferring = false;
   bool access = false;
   uint16_t level = 0;
   bool answering = false, speaking = false;

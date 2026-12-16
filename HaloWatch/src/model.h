@@ -47,14 +47,20 @@ struct Options {
   uint8_t volume = 55;
   bool aod = true, dnd = false, economy = false, useWeather = false, daily = false;
   uint8_t pixel = 1;
+  // Uses the last padding byte of schema 1. Bit 0 disables playback.
+  // Bit 1 selects push-to-talk on Wi-Fi. Bluetooth is always PTT.
+  uint8_t speech=0;
+  bool textOnly() const { return speech&1; }
+  bool pushToTalk() const { return speech&2; }
   bool valid() const {
     return schema == 1 && !name[24] && watchName(name,strlen(name)) && !city[32] &&
       latE4 >= -900000 && latE4 <= 900000 && lonE4 >= -1800000 && lonE4 <= 1800000 &&
       alarm < 1440 && face < 4 && color < 5 && zone < timezoneCount && idle < 5 && dark < 5 &&
-      shortcut < 4 && volume <= 100 && pixel<=1;
+      shortcut < 4 && volume <= 100 && pixel<=1 && speech<=3;
   }
 };
 
+static_assert(sizeof(Options)==88,"Preserve the schema-1 NVS footprint");
 // Intervals fit a signed millisecond difference, including at the millis() rollover.
 inline uint32_t syncDelay(bool weather, bool economy, uint8_t failures) {
   if (!failures) return weather && !economy ? 3600000u : 86400000u;

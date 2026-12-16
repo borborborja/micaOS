@@ -63,6 +63,12 @@ public:
     if(live)mbedtls_ssl_close_notify(&ssl);
     live=false;
     mbedtls_net_free(&net);
+    mbedtls_ssl_free(&ssl);
+    mbedtls_ssl_config_free(&config);
+    mbedtls_ctr_drbg_free(&gen);
+    mbedtls_ssl_init(&ssl);
+    mbedtls_ssl_config_init(&config);
+    mbedtls_ctr_drbg_init(&gen);
   }
   bool connected()const{return live;}
   int available(){

@@ -376,6 +376,7 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
       writing=true;
       struct ClearWrite { ~ClearWrite(){ writing=false; } } clear;
       if (!audioReady || cancelled) return BLE_ATT_ERR_UNLIKELY;
+      if (!speaker) break;  // A text-only request must never claim or feed the DAC.
       auto *packet=reinterpret_cast<uint8_t *>(buf);
       if (packet[1]!=expected) return BLE_ATT_ERR_UNLIKELY;
       static int16_t mono[320], output[480];
@@ -392,7 +393,7 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
     }
     case 'D':
       if (n!=1) return BLE_ATT_ERR_UNLIKELY;
-      if (audioReady) { speaking=true; endVoice=true; replyUntil=0; }
+      if (audioReady) { speaking=speaker && xStreamBufferBytesAvailable(speaker); endVoice=true; replyUntil=0; }
       break;
     case 'L': case 'G': {
       if (!canExport() || ble_att_mtu(handle)<177 || recording || audioReady || Studio::busy())
@@ -460,13 +461,14 @@ int play(int16_t *out,int n) {
 }
 void voice(void *) {
   bool mic=false;
-  const bool claimed=watch_audio_claim(play);
+  const bool silent=Mica::options().textOnly();
+  const bool claimed=!silent && watch_audio_claim(play);
   StaticStreamBuffer_t control;
-  auto *buffer=static_cast<uint8_t *>(ps_malloc(48000*3+1));
+  auto *buffer=silent ? nullptr : static_cast<uint8_t *>(ps_malloc(48000*3+1));
   speaker=buffer ? xStreamBufferCreateStatic(48000*3+1,1,buffer,&control) : nullptr;
   char open[6];
-  snprintf(open,sizeof(open),"B%s",watch_language_code());
-  bool ok=!cancelled && claimed && speaker && (mic=watch_mic_start()) && text(open);
+  snprintf(open,sizeof(open),"B%s%s",watch_language_code(),silent?"T":"");
+  bool ok=!cancelled && (silent || (claimed && speaker)) && (mic=watch_mic_start()) && text(open);
   uint8_t seq=0;
   VoicePacket::Codec codec;
   unsigned filled=0;
@@ -509,9 +511,9 @@ void voice(void *) {
     }
     char choice[11];
     if (Mica::approval.response(true,millis(),choice) && !text(choice)) {ok=false;break;}
-    if (endVoice && !xStreamBufferBytesAvailable(speaker)) { delay(80); break; }
-    if (!speaking && xStreamBufferBytesAvailable(speaker) && millis()-rxTime>500) speaking=true;
-    if (speaking && millis()-rxTime>6000 && !xStreamBufferBytesAvailable(speaker)) break;
+    if (endVoice && (!speaker || !xStreamBufferBytesAvailable(speaker))) { delay(80); break; }
+    if (speaker && !speaking && xStreamBufferBytesAvailable(speaker) && millis()-rxTime>500) speaking=true;
+    if (speaker && speaking && millis()-rxTime>6000 && !xStreamBufferBytesAvailable(speaker)) break;
     delay(20);
   }
   replyUntil=0;
@@ -535,6 +537,7 @@ Snapshot snapshot() {
   portEXIT_CRITICAL(&lock);
   s.access=canExport();
   s.streaming=recording;
+  s.transferring=exporting;
   s.level=amplitude;
   s.answering=audioReady;
   s.speaking=speaking;
@@ -555,7 +558,7 @@ void allowNotes(bool on) { permissionUntil=millis()+600000; permission=on && lin
 void talk(bool down) { pressed=down && linked(); }
 void poll() {
   if (Mica::radio!=Mica::Radio::Phone) {
-    if (!wanted) return;
+    if (!wanted || Mica::wifiPending || Mica::radio==Mica::Radio::Voice || Mica::radio==Mica::Radio::Home) return;
     if (!Mica::acquire(Mica::Radio::Phone)) {
       if (Mica::radio!=Mica::Radio::Sync) { wanted=false; mode(Busy); }
       return;
@@ -576,7 +579,7 @@ void poll() {
   if (!linked() && millis()-started>180000) wanted=false;
   if (Mica::locked && recording) cancel();
   if (Mica::locked || (permission && Mica::due(millis(),permissionUntil))) permission=false;
-  if (!wanted) {
+  if (!wanted || Mica::wifiPending) {
     Studio::cancel(Studio::Link::Phone);
     Mica::Wake::shared.disconnect();
     permission=pressed=false;

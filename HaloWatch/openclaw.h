@@ -5,14 +5,21 @@
 #include "src/reminders.h"
 #include "spirit.h"
 #include "answer_view.h"
+#include "wifi_request.h"
 
 static Layer assistant;
-static bool pressing, ptMode;
+static bool pressing, ptMode, assistantSettings, assistantWifi;
+static WifiRequest voiceWifi;
+static bool assistant_mobile() {
+  return !assistantWifi && !voiceWifi.active() && !assistantSettings && Phone::snapshot().mode==Phone::Connected;
+}
 static float signalLevel;
 static bool claw_active() {
   return WatchClaw::active() || Phone::snapshot().streaming;
 }
 static void claw_stop() {
+  voiceWifi.cancel();
+  assistantSettings=assistantWifi=false;
   answerView.close();
   Mica::answer.clear();
   WatchClaw::stop();
@@ -24,6 +31,9 @@ static void claw_enter() {
   answerView.close();
   Mica::answer.clear();
   WatchClaw::enter();
+  ptMode=Mica::options().pushToTalk();
+  assistantSettings=assistantWifi=false;
+  voiceWifi.cancel();
   WatchClaw::setPushMode(ptMode);
   signalLevel=0;
   pressing=false;
@@ -47,6 +57,10 @@ static const char *claw_status(WatchClaw::State state) {
     case Busy: return tr({"Bridge busy", "Puente ocupado", "Pont ocupat", "Ponte occupato"});
     case GatewayError: return tr({"Connection lost", "Conexión perdida", "Connexió perduda", "Connessione persa"});
     case TalkError: return tr({"No response", "Sin respuesta", "Sense resposta", "Nessuna risposta"});
+    case ClockError: return tr({"Check the time","Comprueba la hora","Comprova l’hora","Verifica l’ora"});
+    case RateLimited: return tr({"Too many requests","Demasiadas consultas","Massa consultes","Troppe richieste"});
+    case NoTranscript: return tr({"No transcript","Sin transcripción","Sense transcripció","Trascrizione assente"});
+    case TurnTimeout: return tr({"Reply timed out","Se agotó el tiempo","Temps d’espera esgotat","Tempo scaduto"});
     case AudioError: return tr({"Audio unavailable", "Audio no disponible", "Àudio no disponible", "Audio non disponibile"});
   }
   return "";
@@ -65,6 +79,10 @@ static const char *claw_hint(WatchClaw::State state) {
     case Busy: return tr({"Another call is active", "Hay otra llamada activa", "Hi ha una altra trucada activa", "C’è una chiamata attiva"});
     case GatewayError: return tr({"Check the gateway and the bridge", "Revisa el gateway y el puente", "Revisa la passarel·la i el pont", "Controlla gateway e ponte"});
     case TalkError: return tr({"Check the model and permissions", "Revisa el modelo y los permisos", "Revisa el model i els permisos", "Verifica il modello e i permessi"});
+    case ClockError: return tr({"Set date and time to verify TLS","Ajusta fecha y hora para TLS","Ajusta la data i l’hora per al TLS","Imposta data e ora per TLS"});
+    case RateLimited: return tr({"Wait before asking again","Espera antes de preguntar","Espera abans de tornar-hi","Attendi e riprova"});
+    case NoTranscript: return tr({"Choose Voice or check OpenClaw","Elige Voz o revisa OpenClaw","Tria Veu o revisa OpenClaw","Scegli Voce o verifica OpenClaw"});
+    case TurnTimeout: return tr({"Check actions before repeating","Revisa la acción antes de repetir","Comprova l’acció abans de repetir","Verifica prima di ripetere"});
     case AudioError: return tr({"Check the recorder and speaker", "Revisa la grabadora y el altavoz", "Revisa la gravadora i l’altaveu", "Verifica registratore e audio"});
     default: return "";
   }
@@ -74,14 +92,14 @@ static bool assistantShown;
 static bool pressBoot;
 static uint32_t assistantPressedAt;
 static void assistant_hold(bool down) {
-  if (down && (answerView.active() || Mica::approval.view().token)) return;
+  if (down && (voiceWifi.active() || assistantSettings || answerView.active() || Mica::approval.view().token)) return;
   if (down && ptMode && WatchClaw::active()) {
     const auto state=WatchClaw::snapshot().state;
     if (state==WatchClaw::Thinking || state==WatchClaw::Speaking) WatchClaw::interrupt();
   }
   pressing=down;
   if (down) assistantPressedAt=millis();
-  if (Phone::snapshot().mode==Phone::Connected) Phone::talk(down);
+  if (assistant_mobile()) Phone::talk(down);
   else if (WatchClaw::active()) WatchClaw::push(down);
 }
 static void assistant_leave() {
@@ -174,6 +192,29 @@ static void offer_layout(Layer &l,const Mica::Offer &o) {
   l.button(CX,390,208,51,tr({"Cancel","Cancelar","Cancel·la","Annulla"}),CARD_HI,TEXT);
   presentedOffer=o.token;
 }
+static void assistant_preference(uint8_t speech) {
+  auto value=Mica::options();
+  value.speech=speech;
+  Mica::change(value);
+  ptMode=value.pushToTalk();
+  WatchClaw::setPushMode(ptMode);
+}
+static void assistant_preferences(Layer &l) {
+  const bool mobile=Phone::snapshot().mode==Phone::Connected;
+  l.label(t24,tr({"Reply","Respuesta","Resposta","Risposta"}),CX,51,DIM);
+  auto choice=[&](int x,int y,bool on,const char *label) {
+    l.button(x,y,148,55,label,on?tint():CARD_HI,on?0x10201C:TEXT);
+  };
+  choice(153,107,!ui.textOnly(),tr({"Voice","Voz","Veu","Voce"}));
+  choice(313,107,ui.textOnly(),tr({"Text","Texto","Text","Testo"}));
+  l.label(t20,tr({"Wi-Fi microphone","Micrófono Wi-Fi","Micròfon Wi-Fi","Microfono Wi-Fi"}),CX,168,DIM);
+  choice(153,217,!ptMode,tr({"Hands-free","Manos libres","Mans lliures","Mani libere"}));
+  choice(313,217,ptMode,tr({"Hold to talk","Pulsa y habla","Prem i parla","Tieni premuto"}));
+  const auto route=mobile?tr({"Switch to Wi-Fi","Pasar a Wi-Fi","Canvia a Wi-Fi","Passa al Wi-Fi"}):
+      tr({"Wi-Fi without phone","Wi-Fi sin móvil","Wi-Fi sense mòbil","Wi-Fi senza telefono"});
+  l.button(CX,305,278,57,route,0x1B3933,tint());
+  l.button(CX,386,195,53,tr({"Done","Listo","Fet","Fatto"}),CARD_HI,TEXT);
+}
 static void claw_update(float dt) {
   using namespace WatchClaw;
   assistantShown=true;
@@ -181,7 +222,26 @@ static void claw_update(float dt) {
   if (answerView.active()) {answerView.update();return;}
   const auto s=snapshot();
   const auto p=Phone::snapshot();
-  const bool phone=p.mode==Phone::Connected;
+  if (voiceWifi.active()) {
+    if (voiceWifi.update(paired())) {
+      assistantWifi=true;
+      start(watch_language_code());
+      voiceWifi.cancel();
+    }
+    return;
+  }
+  if (assistantWifi && !active() && s.state==Idle) assistantWifi=false;
+  if (assistantSettings) {
+    if (tapped(153,107,148,61)) assistant_preference(ui.speech&2);
+    if (tapped(313,107,148,61)) assistant_preference(ui.speech|1);
+    if (tapped(153,217,148,61)) assistant_preference(ui.speech&1);
+    if (tapped(313,217,148,61)) assistant_preference(ui.speech|2);
+    if (tapped(CX,305,278,61)) {assistantSettings=false;voiceWifi.review();}
+    if (tapped(CX,386,195,56)) {assistantSettings=false;assistantWifi=false;enter();}
+    return;
+  }
+  if (!active() && !p.streaming && !pressing && tapped(CX,45,218,58)) {assistantSettings=true;return;}
+  const bool phone=assistant_mobile();
   const auto &f=halo_finger;
   const bool ready=s.state==Listening || s.state==Thinking || s.state==Speaking;
   if (f.pressed && !f.owner && fabsf(f.x-CX)<137 && f.y>=81 && f.y<=219) {
@@ -195,8 +255,7 @@ static void claw_update(float dt) {
   if (pressing && ((!pressBoot && (!f.down || f.owner)) ||
       millis()-assistantPressedAt>=(phone ? 15000u : 22000u))) assistant_hold(false);
   if (!phone && !active() && tapped(CX,251,312,48)) {
-    ptMode=!ptMode;
-    setPushMode(ptMode);
+    assistant_preference(ui.speech^2);
   }
   const bool readable=!pressing && Mica::answer.ready();
   if (readable && tapped(166,382,129,65)) { answerView.open();return; }
@@ -204,7 +263,7 @@ static void claw_update(float dt) {
     if (phone) { Phone::cancel(); halo_nav_back(); }
     else if (active()) stop();
     else if (s.state==Setup) halo_nav_back();
-    else start(watch_language_code());
+    else voiceWifi.review();
   }
   if (active() && s.started && millis()-s.started>1800000u) stop();
   signalLevel += (fminf(1,sqrtf((phone ? p.level : s.level)/8500.f))-signalLevel)*fminf(dt*15,1);
@@ -213,7 +272,7 @@ static void claw_layout(const HaloView &v) {
   using namespace WatchClaw;
   const auto s=snapshot();
   const auto phone=Phone::snapshot();
-  const bool mobile=phone.mode==Phone::Connected;
+  const bool mobile=assistant_mobile();
   const bool error=!mobile && s.state>=WiFiError;
   const bool online=s.state==Listening || s.state==Thinking || s.state==Speaking;
   const bool hold=mobile || (ptMode && online);
@@ -233,7 +292,13 @@ static void claw_layout(const HaloView &v) {
   auto o=Mica::approval.view();
   if (o.token) {offer_layout(l,o);l.finish();return;}
   if (answerView.active()) {answerView.layout(l);l.finish();return;}
-  l.label(t24,mobile ? "Bluetooth" : "micaOS · IA",CX,40,0xC7CCCC,.92f,202);
+  if (voiceWifi.active()) {voiceWifi.layout(l,paired());l.finish();return;}
+  if (assistantSettings) {assistant_preferences(l);l.finish();return;}
+  char header[38];
+  snprintf(header,sizeof(header),"%s · %s",mobile?"Bluetooth":"Wi-Fi",
+    ui.textOnly()?tr({"Text","Texto","Text","Testo"}):tr({"Voice","Voz","Veu","Voce"}));
+  if (!busy && !phone.streaming) l.button(CX,46,218,43,header,CARD_HI,TEXT);
+  else l.label(t24,header,CX,42,0xC7CCCC,.91f,202);
   const auto ms=halo_ms()/33*33;
   const float tick=(ms%1800)/1800.f*2*HALO_PI;
   if (hold && (pressing || (mobile && voiceIn))) {
@@ -268,10 +333,11 @@ static void claw_layout(const HaloView &v) {
   }
   l.label(t24,state,CX,268,accent,1,397);
   const char *hint=claw_hint(s.state);
-  if (mobile) hint=phone.status;
+  if (mobile) hint=phone.status[0] || phone.streaming ? phone.status:
+    tr({"Tap Bluetooth for reply or Wi-Fi","Toca Bluetooth para configurar","Toca Bluetooth per triar la resposta o el Wi-Fi","Tocca Bluetooth per configurare"});
   else if (online && s.excerpt[0]) hint=s.excerpt;
   else if (online && !hold) hint=tr({"Tap Mica to mute or interrupt","Toca para silenciar o interrumpir","Toca per silenciar o interrompre", "Tocca per silenziare o interrompere"});
-  else if (!busy && s.state==Idle) hint=tr({"Tap above to change mode","Toca arriba para cambiar de modo","Toca a dalt per canviar de mode", "Tocca sopra per cambiare modalità"});
+  else if (!busy && s.state==Idle) hint=tr({"Tap Wi-Fi for voice or text","Toca Wi-Fi para voz o texto","Toca Wi-Fi per triar veu o text","Tocca Wi-Fi per voce o testo"});
   l.lines(hint,307,2,330,TEXT,t20);
   const char *action=mobile || s.state==Setup ? tr({"Back","Atrás","Torna", "Indietro"}):
         busy ? tr({"End call","Colgar","Penja", "Riaggancia"}) : error ? tr({"Try again","Reintentar","Torna-hi", "Riprova"}):

@@ -6,7 +6,7 @@ struct cJSON;
 namespace WatchClaw {
 enum State : uint8_t {
   Setup, Idle, JoiningWiFi, Securing, Linking, Listening, Thinking, Speaking, Ending,
-  WiFiError, TLSError, Pairing, BridgeAuth, Busy, GatewayError, TalkError, AudioError
+  WiFiError, TLSError, Pairing, BridgeAuth, Busy, GatewayError, TalkError, AudioError, ClockError, RateLimited, NoTranscript, TurnTimeout
 };
 
 struct Snapshot {

@@ -298,7 +298,7 @@ function field(id, limit, required = false) {
 function settings(pairOnly=false) {
   const data = pairOnly ? {} : {
     name: field("name", 24, true).trim(), lang: Number($("lang").value), zone: $("zone").selectedIndex,
-    face: $("dial").selectedIndex, color: $("color").selectedIndex, pixel: $("pixel").selectedIndex, volume: Number($("volume").value),
+    face: $("dial").selectedIndex, color: $("color").selectedIndex, pixel: $("pixel").selectedIndex, speech: $("speech").selectedIndex, volume: Number($("volume").value),
   };
   if (!pairOnly && !/^[ -~ÀÁÈÉÌÍÏÒÓÙÚÜÇÑàáèéìíïòóùúüçñ’¡¿–—−°«»…·]+$/u.test(data.name)) {
     $("name").focus();

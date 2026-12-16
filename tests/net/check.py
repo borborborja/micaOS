@@ -36,7 +36,7 @@ async def run(root):
             assert nonce not in credentials
             await send(b"E",b"A")
             return
-        assert credentials==b"2\n"+nonce+b"\nca"
+        assert credentials==(b"3\n"+nonce+b"\nca\ntext" if mode=="text" else b"2\n"+nonce+b"\nca")
         if mode=="invalid":
             writer.write(b"A\x08\x01")
             await writer.drain()
@@ -63,7 +63,9 @@ async def run(root):
             await send(b"W",b"T")
             await bridge.long_answer(writer,answer)
             await send(b"A",bridge.caption(answer))
-            for pos in range(0,len(speech),1920):
+            if mode=="text":
+                await send(b"V",speech[:1920])  # Defensive drop if a mismatched bridge sends audio anyway.
+            for pos in range(0,len(speech) if mode!="text" else 0,1920):
                 await send(b"V",speech[pos:pos+1920])
                 await asyncio.sleep(.035)
         await send(b"D")
@@ -84,7 +86,7 @@ async def run(root):
 
     async with await asyncio.start_server(dispatch,"127.0.0.1",0,ssl=tls) as server:
         port=str(server.sockets[0].getsockname()[1])
-        for mode in ("host","issuer","auth","invalid","cancel","ptt"):
+        for mode in ("host","issuer","auth","invalid","cancel","text","ptt"):
             proc=await asyncio.create_subprocess_exec("build/terminal",str(root),port,mode)
             try:
                 status=await asyncio.wait_for(proc.wait(),15)
@@ -94,7 +96,7 @@ async def run(root):
                 raise
             if errors:raise errors[0]
             assert status==0,(mode,status)
-    assert jobs==["auth","invalid","cancel","ptt"]
+    assert jobs==["auth","invalid","cancel","text","ptt"]
     assert speech==(root/"speaker.pcm").read_bytes()
     reply=(root/"reply.txt").read_text()
     assert reply.endswith("…") and 1836<=len(reply.encode())<=1840

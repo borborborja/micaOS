@@ -49,9 +49,14 @@
     } else if(state&1024) {
       route=0;
       label="Assistent";
-      tip=state&(1<<17)?"La Mica et respon. Toca Llegeix per passar les pàgines o torna a prémer el personatge per interrompre-la.":
+      const mode=g.voiceState();
+      tip=mode&8?"El canvi de ràdio és simulat. Toca «Usa el Wi-Fi» per veure què passa sense el telèfon.":
+        mode&4?"Tria com vols rebre la resposta i com vols parlar-hi sense el mòbil.":
+        mode&16?"Conversa de mostra per Wi-Fi. Penja per tornar al mòbil o toca Llegeix per obrir la resposta.":
+        mode&1 && mode&64?"En mode text, toca Llegeix per obrir la resposta. Per sentir-ne la veu, toca el botó de dalt.":
+        state&(1<<17)?"La Mica et respon. Toca Llegeix per passar les pàgines o torna a prémer el personatge per interrompre-la.":
         state&(1<<16)?"Deixa anar el botó o el personatge i espera la resposta de mostra.":
-        "Mantén premut el personatge o el botó BOOT per parlar. La pregunta i la resposta són de mostra.";
+        "Prem la mascota o BOOT per parlar. Toca Bluetooth per triar text, veu o Wi-Fi. La conversa és de mostra.";
     } else if(state&2048) {
       route=1;
       label=state&(1<<18)?"Gravant":"Notes";
@@ -82,6 +87,8 @@
       frame=new ImageData(new Uint8ClampedArray(buffer,ptr,466*466*4),466,466);
     }
     ctx.putImageData(frame,0,0);
+    const voice=String(g.voiceState());
+    if(canvas.dataset.voice!==voice){canvas.dataset.voice=voice;previousState=-1;}
     if(g.portalStage())previousState=-1;
     else showState(g.state());
     refreshPocket();refreshPanel();refreshStudio();

@@ -247,6 +247,43 @@ void conversation(){
   assert(value(writes.back())=="I" && snapshot().status[0]==0 && !fill);
   puts("BLE · real capture worker, 25 frames, 200 ms prefill, speaker, private action acknowledgement, interruption OK");
 }
+void silent(){
+  using namespace Phone;
+  writes.clear();Mica::settings.speech=1;
+  talk(true);poll();
+  assert(snapshot().streaming);
+  bool answered=false;
+  onTick=[&](int n){
+    if(n!=20 || answered)return;
+    assert(!micOn && !fill && snapshot().answering && !speaker);
+    assert(value(writes[0])=="BcaT" && value(writes.back())=="F");
+    auto unexpected=writes[1];unexpected[0]='P';
+    assert(!push(unexpected) && !snapshot().speaking);
+    assert(!command("Z=Bon dia!") && !command("ABon dia!") && !command("D"));
+    answered=true;
+  };
+  runJob();onTick=nullptr;
+  assert(answered && !snapshot().streaming && Mica::answer.ready() && !fill && !micOn);
+  assert(!strcmp(snapshot().status,"Bon dia!"));
+  Mica::settings.speech=0;
+  puts("BLE · text-only response with no output buffer or speaker claim OK");
+}
+void radio(){
+  using namespace Phone;
+  authenticated=true;
+  enable(true);poll();assert(snapshot().mode==Advertising);
+  Mica::wifiPending=true;poll();
+  assert(snapshot().mode==Off && Mica::radio==Mica::Radio::Off);
+  for(auto purpose:{Mica::Radio::Voice,Mica::Radio::Home}){
+    assert(Mica::acquire(purpose));Mica::wifiPending=false;poll();
+    assert(snapshot().mode==Off && Mica::radio==purpose);
+    Mica::release();poll();assert(snapshot().mode==Advertising);
+    Mica::wifiPending=true;poll();
+  }
+  enable(false);Mica::wifiPending=false;poll();
+  assert(snapshot().mode==Off && Mica::radio==Mica::Radio::Off);
+  puts("BLE · automatic return only to an enabled companion after Wi-Fi voice or Home Assistant OK");
+}
 void unpair(){
   using namespace Phone;
   allowNotes(true);
@@ -270,5 +307,5 @@ int main(){
   Bytes clip((std::istreambuf_iterator<char>(ogg)),std::istreambuf_iterator<char>());
   assert(!clip.empty());
   for(int i=0;i<10;i++)recordingData.insert(recordingData.end(),clip.begin(),clip.end());
-  start();modules();cards();calendar();transfers();conversation();unpair();
+  start();modules();cards();calendar();transfers();conversation();silent();unpair();radio();
 }

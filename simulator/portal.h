@@ -6,7 +6,7 @@ Mica::PortalInfo hotspot;
 uint32_t traffic,sequence;
 int review=0;
 char city[33]{};
-int32_t fields[18]{};
+int32_t fields[19]{};
 }
 namespace Mica {
 PortalInfo portal(){return Demo::hotspot;}
@@ -78,7 +78,7 @@ API(cityName) char *cityName(){return Demo::city;}
 API(getSettings) int32_t *getSettings(){
   const auto o=Mica::options();
   const int32_t fields[]={o.pixel,o.color,o.face,int(watch_language()),o.zone,o.idle,o.dark,o.shortcut,
-                         o.volume,o.alarm,o.daily,o.aod,o.economy,o.dnd,o.useWeather,o.latE4,o.lonE4,Mica::brightness.load()};
+                         o.volume,o.alarm,o.daily,o.aod,o.economy,o.dnd,o.useWeather,o.latE4,o.lonE4,Mica::brightness.load(),o.speech};
   static_assert(sizeof(fields)==sizeof(Demo::fields));
   memcpy(Demo::fields,fields,sizeof(fields));
   strlcpy(Demo::nickname,o.name,sizeof(Demo::nickname));
@@ -91,7 +91,7 @@ API(applySettings) bool applySettings(uint32_t local){
   auto o=Mica::options();
   o.pixel=v[0];o.color=v[1];o.face=v[2];o.zone=v[4];o.idle=v[5];o.dark=v[6];o.shortcut=v[7];
   o.volume=v[8];o.alarm=v[9];o.daily=v[10];o.aod=v[11];o.economy=v[12];o.dnd=v[13];
-  o.useWeather=v[14];o.latE4=v[15];o.lonE4=v[16];
+  o.useWeather=v[14];o.latE4=v[15];o.lonE4=v[16];o.speech=v[18];
   strlcpy(o.name,Demo::nickname,sizeof(o.name));strlcpy(o.city,Demo::city,sizeof(o.city));
   if(!o.valid() || v[3]<0 || v[3]>3 || v[17]<0 || v[17]>8)return false;
   Mica::brightness=v[17];

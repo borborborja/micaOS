@@ -7,7 +7,7 @@ function panelDemo(g,el,go,canvas){
   const source=new TextDecoder().decode(Uint8Array.from(atob(el("demoPanel").textContent),c=>c.charCodeAt(0)));
   el("demoPanel").remove();
   const dec=new TextDecoder(),enc=new TextEncoder();
-  const keys="pixel color face lang zone idle dark shortcut volume alarm daily aod economy dnd weather lat lon brightness".split(" ");
+  const keys="pixel color face lang zone idle dark shortcut volume alarm daily aod economy dnd weather lat lon brightness speech".split(" ");
   let stage=0,loaded=false,lastPin="",attempts=0,loggedIn=false,ssid="",pending=false;
   function string(ptr,length){
     const value=new Uint8Array(g.memory.buffer,ptr,length);
