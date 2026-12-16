@@ -40,8 +40,9 @@ function makeWorkshop(host,service) {
   }
   const decode=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
   let tab="",active=true,removed=false,online=!!service.online,device=null,busy=false,current=null,hideTimer=0;
-  let imported=null,programs=[],shelf=[],useAI=!!service.ai;
+  let imported=null,programs=[],shelf=[],useAI=!!service.ai,refreshWhenIdle=false;
   function report(message,bad=false,progress=null) {
+    if(removed)return;
     clearTimeout(hideTimer);
     $("statusBox").hidden=!message;
     $("statusBox").classList.toggle("warning",bad);
@@ -49,7 +50,7 @@ function makeWorkshop(host,service) {
     $("progress").hidden=progress===null;
     $("progress").value=progress||0;
     $("cancel").hidden=!current || current.cancel || current.op==="?";
-    if(!busy && message)hideTimer=setTimeout(()=>{if(!busy)$("statusBox").hidden=true},bad?11000:6500);
+    if(!busy && message)hideTimer=setTimeout(()=>{if(!removed&&!busy)$("statusBox").hidden=true},bad?11000:6500);
   }
   function setBusy(value) {
     busy=value;
@@ -59,10 +60,16 @@ function makeWorkshop(host,service) {
       $(k+"Tab").disabled=value;
     }
     service.busy?.(value);
-    if(!value)$("cancel").hidden=true;
+    if(!value){
+      $("cancel").hidden=true;
+      if(refreshWhenIdle) {
+        refreshWhenIdle=false;
+        queueMicrotask(()=>{if(online&&!busy&&!removed)transact("?")});
+      }
+    }
   }
   function changeTab(which) {
-    if(busy || !["pets","apps","menu"].includes(which))return;
+    if(removed || busy || !["pets","apps","menu"].includes(which))return;
     if(tab!==which)report("");
     tab=which;
     for(const k of ["pets","apps","menu"]) {
@@ -88,8 +95,10 @@ function makeWorkshop(host,service) {
   $("cancel").onclick=()=>{if(current){current.cancel=true;report("Cancel·lant…")}};
   $("sync").onclick=()=>transact("?");
   function connect(flag) {
+    if(removed)return;
     online=!!flag;
     if(current)current.cancel=true;
+    refreshWhenIdle=online && active && busy;
     device=null;repaint();
     if(online && active && !busy)transact("?");
     else if(!online)report("Pots crear i previsualitzar una mascota sense connexió.");
@@ -101,7 +110,7 @@ function makeWorkshop(host,service) {
   if(online)transact("?");
   return {
     receive(line) {
-      if(current && typeof line==="string" && line.startsWith("@"+current.id) && line.length<=143 && current.inbox.length<14)
+      if(!removed && current && typeof line==="string" && line.startsWith("@"+current.id) && line.length<=143 && current.inbox.length<14)
         current.inbox.push(line);
     },
     connect,changeTab,
@@ -110,6 +119,7 @@ function makeWorkshop(host,service) {
       if(active && !removed){animate();if(online && !busy)transact("?")}
     },
     close() {
+      if(removed)return;
       removed=true;active=false;
       if(current)current.cancel=true;
       clearTimeout(hideTimer);stopAnimation();

@@ -29,6 +29,11 @@ p{font-size:15px;color:var(--dim);margin:8px 0 15px}
 .flex,.seg,.tools,.heading,.connection,.controls,.info,.pair,.row,.switch{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .heading{margin:6px 0 12px;min-height:36px}
 .heading .link,.connection .link{min-height:36px}
+.petHeading h2{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.petHeading{gap:7px}
+#pets{scroll-margin-block-start:68px}
+#quickSend{font-size:14px;min-height:40px;padding:8px 13px}
+#quickSend:hover{filter:brightness(1.05)}
 .seg,.tools{border-radius:25px;padding:4px;background:var(--surface);gap:3px}
 .seg button,.tools button{background:transparent;padding:9px 5px;color:var(--dim);flex:1}
 .seg button[aria-pressed=true]{background:var(--teal);color:#08241d}

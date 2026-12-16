@@ -48,12 +48,17 @@ function workshopDemo(g,el,go,canvas){
     if(g.pocketState()&1)g.pocketAction(0,0);
     go(20);
     launched=true;controls.hidden=true;box.hidden=false;
-    if(page){page.visible(true);page.changeTab(tab)}
+    if(page){page.changeTab(tab);page.visible(true)}
     else page=makeWorkshop(host,{
       tab,online:true,send:source.send,read:source.read,wait:50,busy:toggle,
       approval(){host.scrollTop=0;bringWatch()},
       open(slot){go(11+slot);bringWatch()},
-      changedPet(pet){el("name").value=pet?.title||"Mica"},
+      changedPet(){
+        g.getSettings();
+        el("name").value=source.string(g.nickname(),25);
+        el("name").setAttribute("aria-invalid","false");el("badname").hidden=true;
+      },
+      reveal(){host.scrollTop=0},
       changed(op){
         host.scrollTop=0;
         if(op==="P")go(20);

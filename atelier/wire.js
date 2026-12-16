@@ -83,12 +83,14 @@ async function requestStudio(op,detail="",bytes=null) {
           if(row==="=")return inventory(lines);
           if(lines.length>=10)throw Error("Resposta inesperada.");
           lines.push(row);
-        } else if(row==="?") {
+        } else if(row==="?" && !review && op!=="M") {
           review=true;expiry=Date.now()+52000;
           const digest=bytes?crc(bytes):detail.substring(1);
           report("Confirma el canvi al rellotge. Comprova el codi "+digest+".");
           service.approval?.();
-        } else if(row==="+" && (review || op==="M"))return true;
+        // The wrist may finish before the first HTTP poll. A matching
+        // success still requires the separate inventory check below.
+        } else if(row==="+")return true;
         else throw Error("No s’ha pogut confirmar el canvi.");
       }
       await delay(service.wait||35);
@@ -100,6 +102,18 @@ async function requestStudio(op,detail="",bytes=null) {
     throw e;
   } finally {current=null}
 }
+function reflectsChange(op,detail,bytes) {
+  if(!device?.ready)return false;
+  if(op==="P")return device.custom?.crc===crc(bytes) && device.custom.size===bytes.length;
+  if(op==="A") {
+    const app=parseApp(bytes);
+    return device.items.some(x=>x.id===app.id && x.revision===app.revision && x.crc===app.crc);
+  }
+  if(op==="M")return device.mask===parseInt(detail,16);
+  if(op!=="-")return false;
+  const slot=+detail[0];
+  return !(device.damage & (1<<slot)) && (slot===8?!device.custom:!device.items.some(x=>x.slot===slot));
+}
 async function transact(op,detail="",bytes=null) {
   if(busy || removed)return;
   if(!online){report("Connecta la Mica abans d’enviar-hi canvis.",true);return}
@@ -109,20 +123,25 @@ async function transact(op,detail="",bytes=null) {
     if(op!=="?"){
       await requestStudio(op,detail,bytes);
       changed=true;
-      if(op==="A")imported=null;
       final=op==="A"?"App instal·lada. La tens al menú del rellotge.":
         op==="P"?"La nova mascota ja viu al rellotge.":op==="M"?"Menú desat.":
         detail[0]==="8"?"Has recuperat el personatge original.":"App desinstal·lada i dades esborrades.";
     }
     device=await requestStudio("?");
     if(changed) {
+      if(!reflectsChange(op,detail,bytes)) {
+        bad=true;
+        final="El rellotge ha respost, però la llista no coincideix. Actualitza-la abans de repetir el canvi.";
+        return;
+      }
+      if(op==="A")imported=null;
       if(op==="P" || (op==="-" && detail[0]==="8"))await service.changedPet?.(device.custom);
-      service.changed?.(op);
+      await service.changed?.(op);
     }
   } catch(e) {
     if(op==="?" || changed || !online)device=null;
-    final=changed?"El canvi s’ha desat. Actualitza per comprovar la llista.":e.message||"Revisa la connexió.";
-    bad=!changed;
+    final=changed?"La Mica ha respost. Actualitza per confirmar com ha quedat la llista.":e.message||"Revisa la connexió.";
+    bad=true;
   } finally {
     if(!removed){setBusy(false);repaint();report(final,bad)}
   }

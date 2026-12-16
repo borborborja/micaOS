@@ -105,11 +105,11 @@ function enterWorkshop(){
   if(studio){studio.visible(true);return}
   if(typeof makeWorkshop!=="function")return;
   const session=info?.session;
-  const exchange=async(body)=>{
+  const exchange=async(body,path="/studio")=>{
     if(!pin || !session || session!==info?.session || !await sameSession())throw Error("La sessió ha caducat.");
     const ac=new AbortController(),timeout=setTimeout(()=>ac.abort(),14000);
     try {
-      const result=await request("/studio",{"X-Mica-PIN":pin},body,ac.signal);
+      const result=await request(path,{"X-Mica-PIN":pin},body,ac.signal);
       if(!info || info.session!==session)throw Error("Sessió tancada.");
       if(result.status===403){clearPanel("Torna a entrar amb el PIN.");throw Error("Revisa el PIN.")}
       const reply=await result.text();
@@ -122,14 +122,23 @@ function enterWorkshop(){
     online:true,tab:"pets",wide:true,send:exchange,read:async()=>(await exchange()).split("\n"),wait:300,
     busy(flag){$("finish").disabled=flag;for(const b of document.querySelectorAll("nav button"))b.disabled=flag},
     approval:()=>$("studio").scrollIntoView({block:"start"}),
-    changedPet(pet){
-      const name=pet?.title || (info?.name===field("name").value?"Mica":field("name").value);
-      field("name").value=name;$("device").textContent=name;
-      if(pet){field("face").selectedIndex=0;field("pixel").selectedIndex=1}
+    async changed(){
+      const fresh=JSON.parse(await exchange(undefined,"/state"));
+      if(fresh.session!==session || !info || info.session!==session)throw Error("La sessió ha canviat.");
+      // Keep any edits in progress when the workshop updates the watch.
+      for(const key of ["name","face","pixel"]){
+        const f=field(key),select=f.tagName==="SELECT";
+        if((select?f.selectedIndex:f.value)!==info[key])continue;
+        if(select)f.selectedIndex=fresh[key];else f.value=fresh[key];
+      }
+      info=fresh;
+      $("device").textContent=fresh.name;
+      notes();
     }
   });
 }
 function panelTab(name){
+  if(info && (active || studio?.busy))return;
   for(const b of document.querySelectorAll('nav button')){
     const chosen=b.dataset.tab===name;
     b.classList.toggle('active',chosen);b.setAttribute('aria-pressed',chosen);$(b.dataset.tab).hidden=!chosen;

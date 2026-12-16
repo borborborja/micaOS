@@ -1,0 +1,272 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { after, before, test } from "node:test";
+import { chromium } from "playwright-core";
+
+const url = new URL("../../build/Prova-micaOS.html",import.meta.url);
+let browser;
+before(async()=>{browser=await chromium.launch({executablePath:process.env.CHROME_BIN})});
+after(async()=>{await browser?.close()});
+
+function crc(bytes) {
+  let n=-1;
+  for(const byte of bytes){
+    n^=byte;
+    for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);
+  }
+  return ((~n)>>>0).toString(16).padStart(8,"0");
+}
+async function workshop(t,tab="mascotes",width=1280) {
+  const page=await browser.newPage({offline:true,viewport:{width,height:width<360?640:860},
+    hasTouch:width<500,isMobile:width<500});
+  page.setDefaultTimeout(7500);
+  const errors=[];
+  page.on("pageerror",err=>errors.push(err.message));
+  page.on("request",r=>{if(!/^(?:file|blob|data):/.test(r.url()))errors.push(r.url().slice(0,40))});
+  t.after(async()=>{await page.close();assert.deepEqual(errors,[])});
+  await page.goto(url.href+"#"+tab);
+  const screen=page.locator("#screen"),inPanel=tab==="panell";
+  let doc=page;
+  if(inPanel) {
+    for(const n of [1,2])await page.locator('#ap[data-step="'+n+'"] #proceed').click();
+    await page.locator('#ap[data-step="3"]').waitFor();
+    doc=page.frameLocator("#preview");
+    const pin=(await screen.getAttribute("aria-label")).match(/\d{6}/)[0];
+    await doc.locator("#pin").fill(pin);
+    await doc.locator("#login button").click();
+    await doc.locator("#panel").waitFor();
+    await doc.locator("[name=name]").fill("Canvi pendent");
+    await doc.locator("[data-tab=studio]").click();
+  }
+  const host=doc.locator(inPanel?"#studio":"#tryStudio");
+  const get=selector=>host.locator(selector),click=selector=>get(selector).click();
+  const status=async re=>get("#status").filter({hasText:re}).waitFor({state:"visible"});
+  const ready=async()=>get("#connection").filter({hasText:/MiB|KiB/}).waitFor();
+  await ready();
+  const tap=async(x,y)=>{
+    await screen.scrollIntoViewIfNeeded();
+    const rect=await screen.boundingBox();
+    await page.mouse.click(rect.x+x*rect.width/466,rect.y+y*rect.height/466);
+  };
+  const approve=async(yes=true)=>{
+    await status(/Confirma el canvi/);
+    await page.locator('#screen[data-app="-2"]').waitFor();
+    await page.waitForTimeout(720);
+    await tap(yes?315:149,338);
+  };
+  return {page,doc,screen,get,click,status,ready,tap,approve,host};
+}
+async function exportPet(page,click){
+  const [file]=await Promise.all([page.waitForEvent("download"),click("#exportPet")]);
+  assert.equal(await file.failure(),null);
+  const bytes=await readFile(await file.path());
+  assert.equal(file.suggestedFilename(),"mica-"+crc(bytes)+".micapet");
+  assert.equal(bytes.subarray(0,4).toString(),"MPX1");
+  assert.equal(bytes.length,80+bytes[4]*702);
+  return bytes;
+}
+test("create offline, name, edit, save, reject, adopt and restore an animated companion",async t=>{
+  const {page,get,click,status,approve,screen}=await workshop(t);
+  assert.equal(await get("#species option").count(),14);
+  assert.equal(await get("#pose option").count(),10);
+  assert.ok(await get("#imagine").isHidden());
+  await get("#prompt").fill("Un gat taronja amb ulleres i un mocador blau. Que es digui Xispa");
+  await click("#create");
+  await status(/Disseny creat aquí/);
+  assert.equal(await get("#petName").inputValue(),"Xispa");
+  assert.equal(await get("#species").inputValue(),"gat");
+  assert.equal(await get("#wear").inputValue(),"mocador");
+  assert.equal(await get("#eyes").inputValue(),"ulleres");
+  await click("#editTab");
+  await get("#pattern").selectOption("ratlles");
+  await get("#nature").selectOption("2");
+  await click("#keep");
+  assert.equal(await get("#savedCount").textContent(),"1 / 8");
+  await click("#next");
+  assert.notEqual(await get("#species").inputValue(),"gat");
+  await click("#shelf .row button:first-child");
+  assert.equal(await get("#pattern").inputValue(),"ratlles");
+  const pet=await exportPet(page,click);
+  assert.equal(pet.length,51326);
+  assert.equal(pet[5],2);
+  assert.equal(pet.subarray(8,8+pet[6]).toString(),"Xispa");
+  const cells=new Set();
+  for(let f=57;f<73;++f)cells.add(crc(pet.subarray(80+f*702,80+(f+1)*702)));
+  assert.equal(cells.size,16);
+  await click("#quickSend");
+  await approve(false);
+  await status(/cancel·lat/);
+  assert.equal(await get("#petOnWatch .row").count(),0);
+  await click("#adopt");await approve();
+  await status(/ja viu al rellotge/);
+  assert.match(await get("#petOnWatch").textContent(),new RegExp("Xispa.*"+crc(pet)));
+  assert.equal(await page.locator("#name").inputValue(),"Xispa");
+  await click("#quickSend");await status(/ja és al rellotge/);
+  await click("#petOnWatch .danger");await approve();await status(/recuperat/);
+  assert.equal(await page.locator("#name").inputValue(),"Mica");
+  assert.equal(await screen.getAttribute("data-app"),null);
+  await click("#shelf .danger");await click("#shelf .danger");
+  assert.equal(await get("#savedCount").textContent(),"0 / 8");
+});
+
+test("install and use a real WASM miniapp, retain state on exit, update and remove it",async t=>{
+  const {page,get,click,status,tap,approve,screen}=await workshop(t,"apps");
+  assert.equal(await get("#catalog .row").count(),8);
+  assert.equal(await get("#capacity").textContent(),"0 / 8");
+  await click("#catalog .row:first-child button");await approve();await status(/App instal·lada/);
+  assert.equal(await get("#capacity").textContent(),"1 / 8");
+  await click("#installed button:first-child");
+  await page.locator('#screen[data-value="0 / 8"]').waitFor();
+  await page.waitForTimeout(470);
+  for(let i=0;i<3;i++){await tap(233,264);await page.waitForTimeout(140)}
+  await page.locator('#screen[data-value="3 / 8"]').waitFor();
+  await click("#installed .danger");await status(/surt d’aquesta app/);
+  await page.locator("#showFace").click();
+  await page.waitForTimeout(560);
+  await click("#installed button:first-child");
+  await page.locator('#screen[data-value="3 / 8"]').waitFor();
+  await page.locator("#showFace").click();
+  await page.waitForTimeout(560);
+  const original=await readFile(new URL("../../apps/aigua.micaapp",import.meta.url),"utf8");
+  const upgrade=original.replace("|aigua|1|","|aigua|2|");
+  const input=get("#appFile");
+  await input.setInputFiles({name:"nova.micaapp",mimeType:"text/plain",buffer:Buffer.from(upgrade)});
+  await get("#imported button").first().click();await approve();await status(/App instal·lada/);
+  assert.match(await get("#installed").textContent(),/v2/);
+  await click("#installed button:first-child");
+  await page.locator('#screen[data-value="0 / 8"]').waitFor();
+  await page.locator("#showFace").click();await page.waitForTimeout(550);
+  await click("#installed .danger");await approve();await status(/dades esborrades/);
+  assert.equal(await get("#capacity").textContent(),"0 / 8");
+  await click("#menuTab");
+  assert.equal(await get("#switches input").count(),7);
+  assert.equal(await get("#switches .code").count(),3);
+  await get("#switches input").first().uncheck();
+  await click("#applyMenu");await status(/Menú desat/);
+  await click("#sync");await get("#sync:enabled").waitFor();
+  assert.equal(await get("#switches input").first().isChecked(),false);
+  await click("#restoreMenu");await status(/Menú desat/);
+  assert.equal(await get("#switches input").first().isChecked(),true);
+  assert.equal(await screen.getAttribute("data-app"),null);
+  await page.locator("#leaveStudio").click();
+  await page.locator("#tryPets").click();
+  await get("#stage").waitFor();
+});
+
+test("strict file inputs leave the installed inventory untouched",async t=>{
+  const {page,get,click,status}=await workshop(t);
+  const original=await exportPet(page,click);
+  await click("#fileTab");
+  const load=async buffer=>get("#petFile").setInputFiles({name:"prova.micapet",mimeType:"application/octet-stream",buffer});
+  const badName=Buffer.from(original);badName[6]=240;
+  const empty=Buffer.from(original);empty.fill(0,80,782);
+  for(const bytes of [badName,empty,original.subarray(0,81)]){
+    await load(bytes);
+    await status(/incomplet|incompatible/);
+  }
+  await load(original);await status(/Importació completada/);
+  assert.equal(await get("#recolor input").count(),15);
+  assert.deepEqual(await exportPet(page,click),original);
+  await get("#petName").fill("A|B");
+  await click("#quickSend");await status(/Tria un nom/);
+  await click("#appsTab");
+  const originalApp=await readFile(new URL("../../apps/daus.micaapp",import.meta.url),"utf8");
+  for(const source of ["<script>throw 1</script>","x".repeat(2050),originalApp.replace("a?6","a/0"),
+    originalApp.replace("a?6",":8"),originalApp.replace("Daus","A\nB"),originalApp.replace("a?6","a=99999")]){
+    await get("#appFile").setInputFiles({name:"no.micaapp",mimeType:"text/plain",buffer:Buffer.from(source)});
+    await status(/MICA1|2.048/);
+  }
+  assert.equal(await get("#imported .row").count(),0);
+  assert.equal(await get("#capacity").textContent(),"0 / 8");
+  const safe=originalApp.replace("Daus","<b>Daus</b>").replace("daus|1","extra|1");
+  await get("#appFile").setInputFiles({name:"text.micaapp",mimeType:"text/plain",buffer:Buffer.from(safe)});
+  await status(/Revisa el nom/);
+  assert.equal(await get("#imported b").innerText(),"<b>Daus</b>");
+  assert.equal(await get("#imported b b").count(),0);
+});
+
+test("the PIN-protected AP and the simulator use the same firmware inventory and preserve unsaved settings",async t=>{
+  const {page,get,click,doc,status,approve}=await workshop(t,"panell");
+  await get("#prompt").fill("Una granota rosa amb corona que es digui Salt");
+  await click("#create");await click("#quickSend");
+  await approve();await status(/viu al rellotge/);
+  assert.match(await get("#petOnWatch").textContent(),/Salt/);
+  assert.equal(await doc.locator("#device").textContent(),"Salt");
+  await doc.locator("[data-tab=profile]").click();
+  assert.equal(await doc.locator("[name=name]").inputValue(),"Canvi pendent");
+  await doc.locator("[data-tab=studio]").click();
+  await get("#sync:enabled").waitFor();await click("#appsTab");
+  await click("#catalog .row:first-child button");await approve();await status(/App instal·lada/);
+  await page.locator("#quit").click();
+  await page.locator("#tryApps").click();
+  await page.locator("#tryStudio #installed .row").waitFor();
+  assert.match(await page.locator("#tryStudio #installed").textContent(),/Gots d’aigua/);
+  await page.locator("#tryStudio #petsTab").click();
+  assert.match(await page.locator("#tryStudio #petOnWatch").textContent(),/Salt/);
+});
+
+for(const width of [320,390,840,970,1440])test("workshop fits "+width+"px and stays usable",async t=>{
+  const {get,click,host,page}=await workshop(t,"mascotes",width);
+  const fits=async()=>{
+    assert.ok(await host.evaluate(h=>h.scrollWidth<=h.clientWidth+1));
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+  };
+  await fits();
+  assert.ok(await get("#quickSend").evaluate(b=>b.getBoundingClientRect().width>=54));
+  await click("#editTab");await get("#petName").fill("MMMMMMMMMMMMMMMMMMMMMMMM");await fits();
+  await click("#keep");await fits();
+  await click("#appsTab");await fits();
+  await click("#menuTab");await fits();
+});
+
+// Synthetic stationary tiles only exercise the importer. No user pet account
+// or external artwork is consulted, and nothing is sent to a remote service.
+test("local conversion of v1 PNG and v2 WebP sheets preserves grid boundaries and rejects stray ink",async t=>{
+  const {page,get,click,status,approve}=await workshop(t,"mascotes",390);
+  const generate=async(rows,format,problem=false)=>{
+    const image=await page.evaluate(([rows,format,problem])=>{
+      const canvas=document.createElement("canvas");
+      canvas.width=1536;canvas.height=rows*208;
+      const c=canvas.getContext("2d");
+      for(let y=0;y<rows;y++){
+        for(let x=0;x<[6,8,8,4,5,8,6,6,6,8,8][y];x++){
+          c.fillStyle="hsl("+((y*35+x*3)%360)+"deg,73%,58%)";
+          c.fillRect(192*x+45,208*y+20,90,160);
+          c.fillStyle="#101617";c.fillRect(192*x+62+x*4,208*y+60,14,19);
+          c.fillStyle="#f1faf5";c.fillRect(192*x+116,208*y+121,32,27);
+        }
+      }
+      if(problem)c.fillRect(7*192+10,10,9,9);
+      return canvas.toDataURL("image/"+format,.9);
+    },[rows,format,problem]);
+    assert.ok(image.startsWith("data:image/"+format+";base64,"));
+    return {name:"Estel."+format,mimeType:"image/"+format,buffer:Buffer.from(image.split(",")[1],"base64")};
+  };
+  await click("#fileTab");
+  await get("#petFile").setInputFiles(await generate(9,"png",true));
+  await status(/fora de les cel·les/);
+  await get("#petFile").setInputFiles(await generate(9,"png"));
+  await status(/Importació completada/);
+  assert.equal(await get("#petName").inputValue(),"Estel");
+  assert.ok(await get('#pose option[value="9"]').isDisabled());
+  const v1=await exportPet(page,click);assert.equal(v1.length,40094);
+  assert.equal(v1[4],57);
+  await click("#fileTab");await get("#petFile").setInputFiles(await generate(11,"webp"));
+  await status(/Importació completada/);
+  assert.ok(await get('#pose option[value="9"]').isEnabled());
+  const v2=await exportPet(page,click);assert.equal(v2.length,51326);
+  assert.equal(v2[4],73);
+  await click("#quickSend");await approve();await status(/viu al rellotge/);
+  assert.match(await get("#petOnWatch").textContent(),new RegExp("Estel.*"+crc(v2)));
+});
+
+test("cancel the watch prompt and return to a readable catalogue",async t=>{
+  const {page,get,click,status}=await workshop(t,"apps");
+  await click("#catalog .row:first-child button");await status(/Confirma el canvi/);
+  await click("#cancel");await status(/cancel·lada/);
+  await page.locator('#screen[data-app="-2"]').waitFor({state:"detached"});
+  await click("#sync");
+  await get("#sync:enabled").waitFor();
+  assert.equal(await get("#capacity").textContent(),"0 / 8");
+  assert.equal(await get("#catalog .row").count(),8);
+});

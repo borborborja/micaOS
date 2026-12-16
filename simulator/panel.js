@@ -30,7 +30,9 @@ function panelDemo(g,el,go,canvas){
     for(let i=0;i<library.length;i+=4){
       clips.push({id:library[i],seconds:library[i+1]/24000,utc:library[i+2]+offset,kind:library[i+3]&255});
     }
-    return Object.assign(data,{name:string(g.nickname(),25),city:string(g.cityName(),33),ssid,
+    el("name").value=string(g.nickname(),25);
+    el("name").setAttribute("aria-invalid","false");el("badname").hidden=true;
+    return Object.assign(data,{name:el("name").value,city:string(g.cityName(),33),ssid,
       version:string(g.buildNumber(),24),paired:false,clips,free:7370,session:"offline-sample",battery:76});
   }
   function apply(data){

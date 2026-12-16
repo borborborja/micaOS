@@ -1,6 +1,7 @@
 let config={...defaults},atlas=null,importMode=false,still=false,editing="idea",interacting=-1;
-let lastFrame=-1,animated=0,lastPaint=0,startTime=0;
+let lastFrame=-1,animated=0,startTime=0;
 const portrait=$("portrait");
+const drawing=el("canvas");drawing.width=36;drawing.height=39;
 const shortNames=["Mica","Pip","Núvol","Niu","Foc","Lila","Truc","Nina","Xic","Poma","Mel","Lluna"];
 function option(list,id){
   for(const [key,value] of list)$(id).append(new Option(value,key));
@@ -116,14 +117,14 @@ async function createAI(){
     const start=reply.indexOf("{"),end=reply.lastIndexOf("}");
     const item=JSON.parse(reply.slice(start,end+1));
     const combined=aiDesign(item,description);
+    revealDesign();
     report(combined?"He completat la proposta de la IA amb peces locals. Revisa-les a Edita.":"Proposta a punt. Pots ajustar-la a Edita.");
   }catch(e){if(!removed)report(e instanceof SyntaxError?"La IA ha retornat una proposta incompleta. Prova la versió local.":e.message,true)}
   finally{if(!removed)setBusy(false)}
 }
 function drawPose(canvas,bytes,index) {
   const target=canvas.getContext("2d");
-  const tmp=el("canvas");
-  tmp.width=36;tmp.height=39;
+  const tmp=drawing;
   const context=tmp.getContext("2d"),im=context.createImageData(36,39);
   const start=80+Math.max(0,Math.min(index,bytes[4]-1))*702;
   for(let i=0;i<1404;i++){
@@ -147,7 +148,7 @@ function animate() {
     const step=[245,145,145,175,115,145,145,145,145,180][index]*[1,.80,1.35,.92][+$("nature").value];
     const count=index===9?16:offsets[index+1]-offsets[index];
     const f=interacting>=0&&atlas[4]===73?57+interacting:offsets[index]+(Math.floor((now-startTime)/step)%count);
-    if(f!==lastFrame){drawPose(portrait,atlas,f);lastFrame=f;lastPaint=now}
+    if(f!==lastFrame){drawPose(portrait,atlas,f);lastFrame=f}
     if(!still&&!removed&&active&&tab==="pets")animated=requestAnimationFrame(tick);
   };
   tick(performance.now());
@@ -161,10 +162,21 @@ function renderPetStatus() {
     const live=row(pet.title,"Al rellotge · "+pet.frames+" fotogrames",format(pet.size)+" · "+pet.crc);
     live.add("Restaura",()=>discard(pet),"danger");box.append(live.card);
   }
-  $("adopt").disabled=!device?.ready;
+  $("adopt").disabled=$("quickSend").hidden=!device?.ready;
+}
+function titlePet() {
+  const name=trimName($("petName").value);
+  $("petHeading").textContent=name||"La teva mascota";
+  $("quickSend").setAttribute("aria-label",name?"Envia "+name+" al rellotge":"Envia la mascota al rellotge");
+}
+function revealDesign() {
+  $("prompt").blur();
+  if(service.reveal)service.reveal();
+  else $("pets").scrollIntoView({block:"start",behavior:"auto"});
 }
 function updateSpec() {
   if(!atlas)return;
+  titlePet();
   $("size").textContent=atlas[4]+" fotogrames · "+format(atlas.length);
   $("recipe").textContent=importMode?"Full importat":choices.species.find(x=>x[0]===config.species)[1]+" · "+$("nature").selectedOptions[0].text;
   $("pose").lastElementChild.disabled=atlas[4]===57;
@@ -216,7 +228,7 @@ function showCollection(scroll=false) {
     item.add("Tria",()=>{
       if(entry.recipe)changeDesign({...entry.recipe,name:entry.name});
       else applyFile(entry.bytes);
-      $("stage").scrollIntoView({block:"start"});report("Pots editar-la o enviar-la al rellotge.");
+      revealDesign();report("Pots editar-la o enviar-la al rellotge.");
     });
     let confirmation=0;
     item.add("Esborra",async e=>{
@@ -238,6 +250,7 @@ function showCollection(scroll=false) {
 }
 async function loadCollection(){
   if(!service.library)return;
+  $("keep").disabled=$("petsSaved").disabled=true;
   try {
     const ids=await service.library("list");
     if(!Array.isArray(ids)||ids.length>8)throw Error("No s’ha pogut llegir la col·lecció.");
@@ -254,6 +267,7 @@ async function loadCollection(){
     }
     if(!removed){shelf=entries;showCollection()}
   }catch(e){if(!removed)report(e.message,true)}
+  finally{if(!removed)$("keep").disabled=$("petsSaved").disabled=false}
 }
 async function storePet() {
   const bytes=currentFile(),name=mpxInfo(bytes).name,id=crc(bytes);
@@ -305,7 +319,7 @@ function setupCreator(){
   $("create").onclick=()=>{
     const words=$("prompt").value.trim();
     if(!words){$("prompt").focus();report("Prova d’escriure «una granota rosa amb corona».");return}
-    changeDesign(idea(words));report("Disseny creat aquí. Pots ajustar-lo a Edita.");
+    changeDesign(idea(words));revealDesign();report("Disseny creat aquí. Pots ajustar-lo a Edita.");
   };
   $("imagine").hidden=!useAI;
   $("imagine").onclick=createAI;
@@ -327,7 +341,8 @@ function setupCreator(){
   }
   portrait.onpointerdown=look;portrait.onpointermove=look;
   portrait.onpointerleave=portrait.onpointerup=portrait.onpointercancel=()=>{interacting=-1;if(still)animate()};
-  $("adopt").onclick=()=>{
+  $("petName").oninput=titlePet;
+  $("adopt").onclick=$("quickSend").onclick=()=>{
     try{const bytes=currentFile();mpxInfo(bytes);transact("P","",bytes)}
     catch(e){report(e.message,true);$("petName").focus()}
   };
@@ -339,7 +354,7 @@ function setupCreator(){
       report("Preparant els fotogrames…");
       const bytes=await readPet(file);
       if(removed)return;
-      applyFile(bytes);
+      applyFile(bytes);revealDesign();
       report("Importació completada. Comprova les animacions abans d’enviar-les.");
     });
   };
