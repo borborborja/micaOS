@@ -3,7 +3,8 @@
 let previousHome=null;
 const houseDemo=()=>!!device?.demo && !service.library;
 const canChange=id=>/^(light|switch|fan|input_boolean)\./.test(id);
-const entityID=id=>/^(light|switch|fan|input_boolean|sensor|binary_sensor)\.[a-z0-9][a-z0-9_]*$/.test(id) &&
+const cameraTile=id=>id.startsWith("camera.");
+const entityID=id=>/^(light|switch|fan|input_boolean|sensor|binary_sensor|camera)\.[a-z0-9][a-z0-9_]*$/.test(id) &&
   id.length<=72 && !id.includes("__") && !id.endsWith("_");
 function homeEndpoint(input) {
   const match=input.trim().toLowerCase().match(/^(https?):\/\/([a-z0-9.-]{1,80})(?::([1-9]\d{0,4}))?\/?$/);
@@ -35,9 +36,9 @@ function readHome(lines) {
   for(const line of lines){
     const row=line.split("|"),[,id,name,writable]=row;
     if(row.length!==4 || row[0]!=="E" || !entityID(id) || !label(name,22) ||
-        !/^[01]$/.test(writable) || +writable&&!canChange(id) ||
+        !/^[012]$/.test(writable) || writable==="1"&&!canChange(id) || writable==="2"&&!cameraTile(id) ||
         tiles.some(t=>t.id===id || t.name===name))throw bad();
-    tiles.push({id,name,control:!!+writable});
+    tiles.push({id,name,control:writable==="1",still:writable==="2"});
   }
   return {...endpoint,stamp,bytes:+bytes,custom:!!+ca,pin:!!+pin,tiles};
 }
@@ -83,14 +84,22 @@ function homeTile(tile={}) {
   field("Nom al rellotge","homeName",tile.name,"Menjador").maxLength=22;
   const wrap=el("label","switch","Permet encendre i apagar"),toggle=el("input","homeControl");
   toggle.type="checkbox";toggle.checked=!!tile.control;wrap.append(toggle);
+  const snapshots=el("label","switch","Només captures cada 3 s"),still=el("input","homeStill");
+  still.type="checkbox";still.checked=!!tile.still;snapshots.append(still);
   const hint=el("div","homeTarget","Només lectura");
   const update=()=>{
-    const available=canChange(id.value.trim());
+    const current=id.value.trim(),available=canChange(current),camera=cameraTile(current);
+    if(!camera)still.checked=false;
+    snapshots.hidden=!camera;
+    hint.textContent=!camera?"Només lectura":still.checked?
+      "Captures JPEG sense àudio. S’atura als 45 s.":
+      "Vídeo MJPEG sense àudio. Si cal, es faran captures. S’atura als 45 s.";
     if(!available)toggle.checked=false;
     wrap.hidden=!available;hint.hidden=available;
   };
-  id.oninput=()=>{toggle.checked=false;update()};
-  row.append(title,body,wrap,hint);parent.append(row);
+  id.oninput=()=>{toggle.checked=still.checked=false;update()};
+  still.onchange=update;
+  row.append(title,body,wrap,snapshots,hint);parent.append(row);
   update();enumerateTiles();
   return id;
 }
@@ -120,11 +129,14 @@ function showHome(profile) {
   $("homeIcon").replaceChildren(tile(programs.find(x=>x.id==="casa")));
   $("homeOrigin").textContent=demo?"Simulador · Connexió local":profile?profile.host+" · "+format(profile.bytes):"Connexió directa per Wi-Fi";
   for(const d of $("homeEditor").querySelectorAll("details"))d.open=false;
-  for(const entry of profile?.tiles||(demo?[
+  const example=[
     {id:"light.menjador",name:"Menjador",control:true},
     {id:"sensor.cuina",name:"Cuina"},
-    {id:"switch.taula",name:"Escriptori",control:true}
-  ]:[{}]))homeTile(entry);
+    {id:"switch.taula",name:"Escriptori",control:true},
+    {id:"camera.entrada",name:"Entrada"}
+  ];
+  if(demo && service.cameraFirst)example.unshift(example.pop());
+  for(const entry of profile?.tiles||(demo?example:[{}]))homeTile(entry);
   credentials();service.reveal?.();
   $("homeEditor").scrollIntoView({block:"nearest"});
 }
@@ -155,14 +167,15 @@ function collectHome() {
   for(const row of $("homeTiles").children) {
     const id=row.querySelector(".homeID").value.trim(),name=trimName(row.querySelector(".homeName").value);
     const control=canChange(id)&&row.querySelector(".homeControl").checked;
-    if(!entityID(id))throw Error("Revisa l’ID de l’entitat "+(tiles.length+1)+". Admet light, switch, fan, input_boolean, sensor i binary_sensor.");
+    const still=cameraTile(id)&&row.querySelector(".homeStill").checked;
+    if(!entityID(id))throw Error("Revisa l’ID de l’entitat "+(tiles.length+1)+". Admet light, switch, fan, input_boolean, sensor, binary_sensor i camera.");
     if(!label(name,22) || /[{}]/.test(name))throw Error("Escriu un nom breu per a l’entitat "+(tiles.length+1)+". Tens fins a 22 bytes, els accents n’ocupen més d’un.");
     if(tiles.some(x=>x.id===id||x.name===name))throw Error("Tria un nom i un ID diferents per a cada entitat.");
-    tiles.push({id,name,control});
+    tiles.push({id,name,control,still});
   }
   if(!tiles.length || tiles.length>6)throw Error("Tria entre una i sis entitats.");
   const fields=["MHA1",+pin,+endpoint.tls,endpoint.host,endpoint.port,tiles.length,
-    ...tiles.flatMap(t=>[t.id,t.name,+t.control]),token,""];
+    ...tiles.flatMap(t=>[t.id,t.name,t.still?2:+t.control]),token,""];
   const bytes=enc.encode(fields.join("\n")+cert);
   if(bytes.length>4096)throw Error("La configuració supera els 4.096 bytes. Redueix el nombre d’entitats.");
   const expected={...endpoint,pin,tiles,custom:reuse?previousHome.custom:!!cert,stamp:reuse?null:crc(bytes)};

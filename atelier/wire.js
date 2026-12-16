@@ -27,7 +27,7 @@ function inventory(lines) {
   for(const line of lines) {
     const f=line.split("|");
     if(f[0]==="A" && f.length===8 && /^[0-7]$/.test(f[1]) && /^[a-z][a-z0-9_]{0,11}$/.test(f[2]) &&
-       /^\d{1,5}$/.test(f[3]) && +f[3]>0 && +f[3]<=65535 && /^\d{1,4}$/.test(f[4]) && +f[4]<=2048 &&
+       /^\d{1,5}$/.test(f[3]) && +f[3]>0 && +f[3]<=65535 && /^\d{1,4}$/.test(f[4]) && +f[4]>0 && +f[4]<=(f[2]==="casa"?4096:2048) &&
        /^[a-f0-9]{8}$/.test(f[5]) && label(f[6],22) && /^[0-4]$/.test(f[7]) &&
        !items.some(a=>a.id===f[2]) && !slots.has(f[1])) {
       slots.add(f[1]);

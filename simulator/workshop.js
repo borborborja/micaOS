@@ -37,6 +37,8 @@ function studioTransport(g){
 function workshopDemo(g,el,go,canvas){
   const controls=document.querySelector(".actions"),box=el("workshop"),host=el("tryStudio");
   const source=studioTransport(g);
+  const tip=el("studioTip"),normalTip=tip.textContent;
+  const cameraTip="Càmera de mostra. Toca «Mira» al rellotge i després «Usa el Wi-Fi». Toca la imatge per ampliar-la. Atura el vídeo i llisca a l’esquerra per provar les captures del pati.";
   let page=null,launched=false,before=false,leavingApp=false;
   const bringWatch=()=>{
     if(matchMedia("(max-width:880px)").matches)canvas.scrollIntoView({block:"center",behavior:"smooth"});
@@ -50,7 +52,7 @@ function workshopDemo(g,el,go,canvas){
     launched=true;controls.hidden=true;box.hidden=false;
     if(page){page.changeTab(tab);page.visible(true)}
     else page=makeWorkshop(host,{
-      tab,online:true,casaFirst:location.hash==="#casa",send:source.send,read:source.read,wait:50,busy:toggle,
+      tab,online:true,casaFirst:["#casa","#camera"].includes(location.hash),cameraFirst:location.hash==="#camera",send:source.send,read:source.read,wait:50,busy:toggle,
       approval(){host.scrollTop=0;bringWatch()},
       open(slot){go(11+slot);bringWatch()},
       changedPet(){
@@ -66,7 +68,8 @@ function workshopDemo(g,el,go,canvas){
       }
     });
     host.scrollTop=0;
-    if(matchMedia("(max-width:880px)").matches)box.scrollIntoView({block:"start"});
+    if(location.hash==="#camera" && !page?.busy)bringWatch();
+    else if(matchMedia("(max-width:880px)").matches)box.scrollIntoView({block:"start"});
   }
   el("tryApps").onclick=()=>start("apps");
   el("tryPets").onclick=el("phoneStudio").onclick=()=>start("pets");
@@ -99,7 +102,11 @@ function workshopDemo(g,el,go,canvas){
       if(g.portalStage() || (g.pocketState()&1)){leave();return}
       controls.hidden=true;
     }
-    const slot=g.shopPage();
+    const slot=g.shopPage(),frame=g.shopFrame();
+    if(frame && canvas.dataset.frame!==String(frame))canvas.dataset.frame=String(frame);
+    else if(!frame && canvas.hasAttribute("data-frame"))canvas.removeAttribute("data-frame");
+    const help=location.hash==="#camera" && slot===0 && source.string(g.shopTitle(),23)==="Casa"?cameraTip:normalTip;
+    if(tip.textContent!==help)tip.textContent=help;
     if(leavingApp && slot===-1)finishExit();
     if(slot!==-1) {
       const title=slot===-2?"Confirma al rellotge":source.string(g.shopTitle(),23);

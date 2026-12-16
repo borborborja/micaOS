@@ -458,7 +458,7 @@ test("Casa · install, pin, verify consent, read, cancel, change, leave, unpin a
   await click("#catalog .row:first-child button");await approve();await status(/Casa instal·lada/);
   await config();await get("#homeEditor").waitFor();
   assert.ok(await get("#homeServer").isHidden());
-  assert.equal(await get("#homeTiles .homeTile").count(),3);
+  assert.equal(await get("#homeTiles .homeTile").count(),4);
   assert.ok(await get("#homePin").isChecked());
   assert.ok(await get(".homeControl").nth(1).isHidden());
   await get(".homeID").nth(1).fill("script.some_script");await click("#homeSave");
@@ -502,7 +502,7 @@ test("Casa · setup from the authenticated AP on a narrow phone, revoke from the
   await approve();await status(/Casa instal·lada/);
   await get("#installed").getByRole("button",{name:/Configura/}).click();
   await get("#homeEditor").waitFor();
-  for(let n=3;n<6;n++) {
+  for(let n=4;n<6;n++) {
     await click("#homeAdd");
     await get(".homeName").nth(n).fill("Ventilador "+n);
     await get(".homeID").nth(n).fill("fan.prova_"+n);
@@ -527,4 +527,51 @@ test("Casa · setup from the authenticated AP on a narrow phone, revoke from the
   const rect=await page.locator("#screen").boundingBox();
   await page.mouse.click(rect.x+315*rect.width/466,rect.y+338*rect.height/466);
   await manager.locator("#status").filter({hasText:/dades esborrades/}).waitFor();
+});
+
+test("Casa · direct camera demo, fresh frames, fit and fill, stop, snapshots, edit and disconnect",async t=>{
+  const {page,screen,get,click,tap,status,approve}=await workshop(t,"camera");
+  const value=name=>page.locator('#screen[data-value="'+name+'"]').waitFor();
+  const stamp=async()=>Number(await screen.getAttribute("data-frame"));
+  const start=async mode=>{
+    await tap(233,341);await value("Wi-Fi");assert.equal(await stamp(),0);
+    await tap(233,314);await value(mode);
+  };
+  await value("Entrada");
+  await page.waitForTimeout(1250);
+  assert.equal(await get("#capacity").textContent(),"1 / 8");
+  assert.match(await page.locator("#studioTip").textContent(),/Càmera de mostra/);
+  const bytes=new TextEncoder().encode("MHA1\n1\n1\nmica.invalid\n443\n4\ncamera.entrada\nEntrada\n0\ncamera.pati\nPati\n2\nlight.menjador\nMenjador\n1\nsensor.cuina\nCuina\n0\neyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890\n");
+  assert.ok((await get("#installed").textContent()).includes(bytes.length+" B"));
+  assert.equal(await stamp(),0);
+  await start("MJPEG");
+  await page.waitForFunction(()=>Number(document.querySelector("#screen").dataset.frame)>=4);
+  const corner=()=>screen.evaluate(c=>[...c.getContext('2d').getImageData(233,76,1,1).data].slice(0,3));
+  assert.deepEqual(await corner(),[0,0,0]);
+  await tap(233,220);
+  await page.waitForFunction(()=>document.querySelector("#screen").getContext("2d").getImageData(233,76,1,1).data[0]>35);
+  await tap(233,410);await value("Entrada");assert.equal(await stamp(),0);
+  await page.keyboard.press("ArrowLeft");await value("Pati");
+  await start("Captures");
+  await page.waitForTimeout(1030);assert.equal(await stamp(),1);
+  await page.waitForFunction(()=>Number(document.querySelector("#screen").dataset.frame)>=2);
+  await page.keyboard.press("ArrowRight");await value("Pati");assert.equal(await stamp(),0);
+  await page.locator("#showFace").click();await page.locator("#tryStudio:not([inert])").waitFor();
+  await get("#installed").getByRole("button",{name:/Configura/}).click();
+  await get("#homeEditor").waitFor();
+  for(let i=0;i<2;i++){
+    assert.ok(await get(".homeControl").nth(i).isHidden());
+    assert.equal(await get(".homeStill").nth(i).isChecked(),!!i);
+  }
+  assert.ok(await get(".homeStill").nth(2).isHidden());
+  await get(".homeStill").nth(0).check();
+  await get(".homeID").nth(1).fill("light.pati");
+  assert.ok(await get(".homeStill").nth(1).isHidden());
+  assert.equal(await get(".homeControl").nth(1).isChecked(),false);
+  await click("#homeSave");await approve();await status(/Casa desada/);
+  await page.waitForFunction(()=>Number(document.querySelector("#screen").dataset.state)&256);
+  await page.keyboard.press("ArrowLeft");await value("Entrada");await page.waitForTimeout(1300);
+  await start("Captures");
+  await page.locator("#showFace").click();await page.locator("#tryStudio:not([inert])").waitFor();
+  assert.equal(await stamp(),0);
 });

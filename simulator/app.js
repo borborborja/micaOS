@@ -3,7 +3,7 @@
   const el=id=>document.getElementById(id);
   const bytes=Uint8Array.from(atob(el("program").textContent),c=>c.charCodeAt(0));
   el("program").remove();
-  const g=await createSimulator(bytes,Math.floor(Date.now()/1000)-new Date().getTimezoneOffset()*60);
+  const g=await createSimulator(bytes,Math.floor(Date.now()/1000)-new Date().getTimezoneOffset()*60,location.hash==="#camera");
   const canvas=el("screen"), ctx=canvas.getContext("2d",{alpha:false});
   const routeButtons=[...document.querySelectorAll("[data-route]")];
   const colors=[...document.querySelectorAll(".colors button:not(#reset)")];
@@ -179,7 +179,8 @@
   draw(17);
   if(location.hash==="#panell")go(6);
   if(["#pocket","#alarmes"].includes(location.hash))go(42);
-  if(["#apps","#casa"].includes(location.hash))el("tryApps").click();
+  if(["#apps","#casa","#camera"].includes(location.hash))el("tryApps").click();
+  if(location.hash==="#camera")go(11);
   if(["#pets","#mascotes"].includes(location.hash))el("tryPets").click();
   requestAnimationFrame(loop);
 })().catch(err=>{

@@ -158,21 +158,27 @@ final class NetsimCheck {
       "$('homeTiles').querySelector('.homeID').dispatchEvent(new Event('input')),"+
       "$('homeTiles').querySelector('.homeName').value='Menjador',$('homeTiles').querySelector('.homeControl').click(),"+
       "$('homeAdd').click(),$('homeTiles').lastChild.querySelector('.homeID').value='sensor.cuina',"+
-      "$('homeTiles').lastChild.querySelector('.homeName').value='Cuina',$('homeSave').click())");
-    decide("5-ff311417",true);
+      "$('homeTiles').lastChild.querySelector('.homeName').value='Cuina',"+
+      "$('homeAdd').click(),$('homeTiles').lastChild.querySelector('.homeID').value='camera.entrada',"+
+      "$('homeTiles').lastChild.querySelector('.homeID').dispatchEvent(new Event('input')),"+
+      "$('homeTiles').lastChild.querySelector('.homeName').value='Entrada',"+
+      "$('homeTiles').lastChild.querySelector('.homeStill').click(),$('homeSave').click())");
+    decide("5-f3a95aea",true);
     studio.until("$('status').textContent.includes('Casa desada') && $('homeToken').value==='' && !$('apps').inert");
     tap("check-casa");
     studio.js(configure);
     studio.until("!$('homeEditor').hidden && !$('apps').inert && $('homeKeep').checked && $('homePin').checked && $('homeAuth').hidden");
-    studio.js("($('homePin').click(),$('homeTiles').lastChild.querySelector('.homeName').value='Estudi',$('homeSave').click())");
-    decide("5-0fe3cc93",true);
+    studio.until("$('homeTiles').lastChild.querySelector('.homeStill').checked && $('homeTiles').lastChild.querySelector('.homeControl').parentElement.hidden");
+    studio.js("($('homePin').click(),$('homeTiles').lastChild.querySelector('.homeStill').click(),"+
+      "$('homeTiles').lastChild.querySelector('.homeName').value='Estudi',$('homeSave').click())");
+    decide("5-c9ba9fa4",true);
     studio.until("$('status').textContent.includes('Casa desada') && !$('apps').inert && $('homeEditor').hidden");
     tap("check-edited");
     studio.js("$('installed').querySelector('.danger').click()");
     decide("2-20cd0498",true);
     studio.until("$('capacity').textContent==='0 / 8' && !$('apps').inert");
     tap("check-removed");
-    stage("Casa installed, Home Assistant provisioned, edited with saved key, unpinned and removed");
+    stage("Casa installed, Home Assistant and camera provisioned, edited with saved key, unpinned and removed");
   }
   private void workshop()throws Exception{
     test.runOnMainSync(screen::openWorkshop);

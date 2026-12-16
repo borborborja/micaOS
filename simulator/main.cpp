@@ -2,6 +2,7 @@
 // It runs the watch's own UI and input handling with deterministic sensors.
 #define MICA_SIM
 #include "board.h"
+#include "src/studio_store.h"
 #define API(name) extern "C" __attribute__((export_name(#name)))
 
 namespace Demo {
@@ -148,8 +149,16 @@ void poll(){
 
 #include "portal.h"
 
-API(init) void init(uint32_t epoch) {
+API(init) void init(uint32_t epoch,int camera) {
   hostTime=epoch;
+  if(camera) {
+    // Preconfigure just this disposable #camera instance. Reopening the
+    // regular simulator still starts with an empty app catalogue.
+    static constexpr char sample[]="MHA1\n1\n1\nmica.invalid\n443\n4\ncamera.entrada\nEntrada\n0\n"
+      "camera.pati\nPati\n2\nlight.menjador\nMenjador\n1\nsensor.cuina\nCuina\n0\n"
+      "eyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890\n";
+    Studio::Files::put(0,reinterpret_cast<const uint8_t *>(sample),sizeof(sample)-1);
+  }
   setup();
   Demo::library[0]={1,24000*68,epoch-3600,2};
   Phone::enable(true);
@@ -178,11 +187,13 @@ API(shopValue) const char *shopValue(){
   if(!House::live)return Workshop::current.value;
   auto &s=*House::live;
   if(s.wifi.active())return "Wi-Fi";
+  if(s.video)return !s.picture.stamp?"Connectant":s.still?"Captures":"MJPEG";
   if(s.confirming)return "Confirma";
   if(!s.view.count)return "Configura";
   auto &v=s.report.values[s.page];
   return v.at?v.text:s.view.tiles[s.page].label;
 }
+API(shopFrame) unsigned shopFrame(){return House::live?House::live->picture.stamp:0;}
 API(shopName) char *shopName(){return ui.name;}
 API(pointer) void pointer(int x,int y,int down) {
   Demo::finger=down;

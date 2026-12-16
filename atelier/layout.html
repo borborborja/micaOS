@@ -14,7 +14,7 @@
         <label class="switch">Afegeix a l’inici<input type="checkbox" id="homePin"></label>
         <p class="tip" id="homeSwipe">Llisca cap a l’esquerra des de l’esfera per obrir el giny. El Wi-Fi només s’activa quan ho demanes.</p>
       </div>
-      <p class="tip" id="homeDemo" hidden>Simulació local amb entitats de prova. No es fan connexions ni cal cap clau real.</p>
+      <p class="tip" id="homeDemo" hidden>Simulació local amb entitats de prova i una càmera animada. No es fan connexions ni cal cap clau real.</p>
       <div id="homeServer">
         <h3>Connexió</h3>
         <label>Adreça de Home Assistant<input id="homeURL" inputmode="url" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="96" placeholder="https://casa.exemple.cat:8123"></label>
@@ -39,6 +39,7 @@
       <p class="tip">A Home Assistant obre els ajustos de cada entitat i copia’n l’ID. La primera és la que veuràs en obrir Casa.</p>
       <div id="homeTiles"></div>
       <button id="homeAdd" type="button" class="ghost wide">+ Afegeix una entitat</button>
+      <p class="tip">Per veure una càmera, afegeix-ne l’ID, com ara <strong>camera.entrada</strong>. Al rellotge, toca «Mira» i confirma el Wi-Fi. Toca la imatge per ampliar-la.</p>
       <p class="tip">Pots consultar sensors i sensors binaris. Per als llums, interruptors, ventiladors i ajudants booleans també pots permetre encendre i apagar. Cal confirmar cada acció al rellotge.</p>
       <p id="homeError" class="problem" role="alert" hidden></p>
       <button id="homeSave" type="button" class="primary wide">Desa al rellotge</button>

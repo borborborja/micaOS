@@ -1,6 +1,6 @@
 // Isolated single-threaded WASI reactor. No filesystem, microphone,
 // network, environment or USB APIs are provided to the guest.
-async function createSimulator(bytes,epoch) {
+async function createSimulator(bytes,epoch,camera=false) {
   let guest;
   const memory=()=>new DataView(guest.memory.buffer);
   const shim={
@@ -26,7 +26,7 @@ async function createSimulator(bytes,epoch) {
   };
   const {instance}=await WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:shim});
   guest=instance.exports;
-  guest._initialize();guest.init(epoch);
+  guest._initialize();guest.init(epoch,Number(camera));
   return guest;
 }
 if(typeof module==="object")module.exports=createSimulator;

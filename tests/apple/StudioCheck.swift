@@ -20,16 +20,17 @@ import WebKit
         case 63:
             studio?.receive("@00000000!stale")
             line("H|\(hidden)|12453123|81522|62482|5623123|\(home ? 1:0)|\(pet.isEmpty ? 0:1)|0|1|0")
-            if home {line("A|0|casa|1|113|20cd0498|Casa|2")}
+            if home {line("A|0|casa|1|\(profile.isEmpty ? 113:151)|20cd0498|Casa|2")}
             if !pet.isEmpty {line("P|51326|\(pet)|73|NiuTest")}
             line("=")
         case 68:
             precondition(home)
             if profile.isEmpty {line("D|00000000|0|1|0|0|0|0|")}
             else {
-                line("D|\(profile)|126|1|1|2|0|8123|ha.example.test")
+                line("D|\(profile)|151|1|1|3|0|8123|ha.example.test")
                 line("E|light.menjador|Menjador|1")
                 line("E|sensor.cuina|Cuina|0")
+                line("E|camera.entrada|Entrada|2")
             }
             line("=")
         case 43:
@@ -50,7 +51,7 @@ import WebKit
             line("?")
             if kind=="P" {precondition(size==51326);pet=digest;accepted+=1;line("+")}
             else if kind=="A" && digest=="20cd0498" {home=true;line("+")}
-            else if kind=="H" {precondition(home && digest=="ff311417");profile=digest;line("+")}
+            else if kind=="H" {precondition(home && digest=="f3a95aea");profile=digest;line("+")}
             else {precondition(kind=="A");appData=payload;line("!declined")}
         case 77:hidden=Int(header.suffix(3),radix:16)!;line("+")
         case 45:
@@ -191,12 +192,17 @@ import WebKit
            $('homeTiles').querySelector('.homeID').dispatchEvent(new Event('input')),
            $('homeTiles').querySelector('.homeName').value='Menjador',$('homeTiles').querySelector('.homeControl').click(),
            $('homeAdd').click(),$('homeTiles').lastChild.querySelector('.homeID').value='sensor.cuina',
-           $('homeTiles').lastChild.querySelector('.homeName').value='Cuina',$('homeSave').click())
+           $('homeTiles').lastChild.querySelector('.homeName').value='Cuina',
+           $('homeAdd').click(),$('homeTiles').lastChild.querySelector('.homeID').value='camera.entrada',
+           $('homeTiles').lastChild.querySelector('.homeID').dispatchEvent(new Event('input')),
+           $('homeTiles').lastChild.querySelector('.homeName').value='Entrada',
+           $('homeTiles').lastChild.querySelector('.homeStill').click(),$('homeSave').click())
           """)
         try await until("$('status').textContent.includes('Casa desada') && $('homeToken').value==='' && !$('apps').inert")
-        precondition(peer.profile=="ff311417")
+        precondition(peer.profile=="f3a95aea")
         _=try await js(config)
         try await until("!$('homeEditor').hidden && !$('apps').inert && $('homeKeep').checked && $('homePin').checked && $('homeAuth').hidden")
+        try await until("$('homeTiles').lastChild.querySelector('.homeStill').checked && $('homeTiles').lastChild.querySelector('.homeControl').parentElement.hidden")
         if CommandLine.arguments.contains("--render") {
             _=try await js("window.scrollTo(0,0)")
             try await Task.sleep(nanoseconds:220_000_000)
@@ -242,6 +248,6 @@ import WebKit
         try await until("$('shelf').textContent.includes('BoscTest')")
         _=try await js("$('shelf').querySelector('button').click()")
         try await until("!$('coatBadge').hidden && $('species').value==='gos' && $('petName').value==='BoscTest'")
-        print("WKWebView OK · Casa setup, HTTP risk, token isolation, local JPEG coat and reload, opt-in model, local creation, portrait and 16 directions, export, storage, reopen, 325 chunks, refusal, menu, restore, disconnect · CRC \(digest)")
+        print("WKWebView OK · Casa cameras, setup, HTTP risk, token isolation, local JPEG coat and reload, opt-in model, local creation, portrait and 16 directions, export, storage, reopen, 325 chunks, refusal, menu, restore, disconnect · CRC \(digest)")
     }
 }

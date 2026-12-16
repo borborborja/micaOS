@@ -3,11 +3,17 @@
 # other devices. The Bluetooth controller is Android's local netsim simulator.
 set -euo pipefail
 umask 077
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--local" ) ]]; then
+  echo "Usage: tools/check_android_ble.sh [--local]" >&2
+  exit 2
+fi
 cd "$(dirname "$0")/.."
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 export MICA_BLE_PYTHON="${MICA_BLE_PYTHON:-$PWD/build/ble-lab/env/bin/python}"
-"$MICA_BLE_PYTHON" -c 'from bumble import pairing; import grpc'
+if [[ $# -eq 0 ]]; then
+  "$MICA_BLE_PYTHON" -c 'from bumble import pairing; import grpc'
+fi
 [[ -s build/test.ogg ]] || { echo "Run tools/check_native.sh first." >&2; exit 1; }
 case "$(uname -m)" in
   aarch64|arm64) arch=arm64; abi=arm64-v8a;;
@@ -60,14 +66,20 @@ AVD
 emulator -avd "$MICA_NETSIM" -no-window -no-audio -no-snapshot -no-boot-anim \
     -port "$port" -gpu swiftshader_indirect -memory 2048 -cores 2 > "$ANDROID_AVD_HOME/log" 2>&1 &
 emulator_pid=$!
-c++ -std=c++17 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=all \
-  -Itests/ble -Itests/host -IHaloWatch/src tests/ble/watch_peer.cpp HaloWatch/src/studio.cpp \
-  -lz -o "$ANDROID_AVD_HOME/watch"
+if [[ $# -eq 0 ]]; then
+  c++ -std=c++17 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=all \
+    -Itests/ble -Itests/host -IHaloWatch/src tests/ble/watch_peer.cpp HaloWatch/src/studio.cpp \
+    -lz -o "$ANDROID_AVD_HOME/watch"
+fi
 for ((i=0;i<120;i++)); do
   if ! kill -0 "$emulator_pid" 2>/dev/null; then tail -20 "$ANDROID_AVD_HOME/log"; exit 1; fi
   if [[ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
     adb -s "$serial" emu avd name | tr -d '\r' | grep -Fxq "$MICA_NETSIM"
-    tools/check_android.sh "$serial"
+    if [[ $# -eq 1 ]]; then
+      MICA_NETSIM="" MICA_TEST_CALENDAR=1 MICA_TEST_WRIST=1 tools/check_android.sh "$serial"
+    else
+      tools/check_android.sh "$serial"
+    fi
     exit
   fi
   sleep 1

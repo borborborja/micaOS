@@ -14,7 +14,7 @@ adb=("$sdk/platform-tools/adb" -s "$serial")
 [[ "$("${adb[@]}" shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]] || { echo "Emulator required"; exit 1; }
 unset MICA_KEYSTORE
 apk="$PWD/build/android/Mica-candidate.apk"
-if [[ -n "${MICA_NETSIM:-}" && -n "${MICA_TEST_APK:-}" ]]; then
+if [[ -n "${MICA_TEST_APK:-}" ]]; then
   apk="$MICA_TEST_APK"
   [[ "$apk" = /* && -s "$apk" ]] || { echo "Use an absolute path to the candidate APK"; exit 1; }
   "$bt/apksigner" verify "$apk"
