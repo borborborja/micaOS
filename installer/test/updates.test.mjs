@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {createHash, generateKeyPairSync, sign} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import {createServer} from "node:http";
+import {gzipSync} from "node:zlib";
 import {after, before, test} from "node:test";
 import {chromium} from "playwright-core";
 
@@ -112,6 +113,23 @@ test("Updates · hosted subpath, anonymous 132-byte check, one signed file for a
   for(const r of requests){
     assert.equal(r.url,"/test-site/latest.mica");
     for(const k of ["authorization","referer","cookie"])assert.equal(r.headers[k],undefined);
+  }
+});
+test("Updates · a gzip response keeps the signed size of the decoded firmware",async t=>{
+  const compressed=gzipSync(raw);
+  assert.notEqual(compressed.length,raw.length);
+  for(const supportsRange of [true,false]){
+    const serve=(req,res)=>{
+      if(req.headers.range)return deliver(raw,supportsRange)(req,res);
+      res.writeHead(200,{"Content-Encoding":"gzip","Content-Length":compressed.length}).end(compressed);
+    };
+    const page=await visit(t,url,main,serve);
+    assert.equal(await page.textContent("#releaseVersion"),model.version,
+      "ranges="+supportsRange+" "+await page.textContent("#updateStatus"));
+    assert(await page.isEnabled("#install"));
+    await download(page,raw);
+    assert.deepEqual(requests.map(r=>r.headers.range),["bytes=0-131",undefined]);
+    await page.close();
   }
 });
 test("Updates · autonomous HTML can export the bundled OTA and import a signed file without network",async t=>{

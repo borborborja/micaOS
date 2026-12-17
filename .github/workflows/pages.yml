@@ -1,0 +1,71 @@
+name: micaOS · refresh the web installer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: micaOS-distribution
+  cancel-in-progress: false
+
+env:
+  MICA_UPDATE_URL: ${{ vars.MICA_UPDATE_URL || format('https://{0}.github.io/{1}/latest.mica', github.repository_owner, github.event.repository.name) }}
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: installer/package-lock.json
+      - name: Rebuild the browser code around the existing signed firmware
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 tools/package_installer.py --version)
+          tag="micaOS-v$version"
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = false
+          mkdir -p build/release
+          gh release download "$tag" --dir build/release --pattern latest.mica --pattern micaOS-web.zip --pattern Installa-micaOS.html
+          python3 tools/refresh_web.py build/installer --archive build/release/micaOS-web.zip --firmware build/release/latest.mica
+          cp build/release/latest.mica "build/micaOS-$version.mica"
+          cp build/release/Installa-micaOS.html build
+          npm ci --prefix installer
+          npm run build --prefix installer
+          flags=()
+          [[ "$version" != *-rc* ]] || flags+=(--candidate)
+          python3 tools/refresh_web.py build/installer "${flags[@]}"
+      - name: Exercise browser verification, compressed downloads and signed recovery
+        run: |
+          if command -v google-chrome >/dev/null; then
+            export CHROME_BIN="$(command -v google-chrome)"
+          else
+            npm exec --prefix installer -- playwright-core install --with-deps chromium
+          fi
+          node --test installer/test/updates.test.mjs
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
+        with:
+          path: build/installer/
+
+  publish:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy installer
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

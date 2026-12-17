@@ -63,7 +63,12 @@ async function fetchFile(probe,size) {
     if (response.status===404) fail("Encara no s’ha publicat el fitxer latest.mica en aquest web.");
     const partial=probe && response.status===206;
     if (!partial && response.status!==200) fail("El servidor d’actualitzacions no està disponible.");
-    const declared=response.headers.get("Content-Length");
+    // Fetch exposes decoded bytes, while Content-Length counts the transfer
+    // bytes when Pages applies gzip. Still bound the decoded stream below.
+    const encoding=response.headers.get("Content-Encoding")?.trim().toLowerCase();
+    const identity=!encoding || encoding==="identity";
+    if (partial && !identity) fail();
+    const declared=identity?response.headers.get("Content-Length"):null;
     if (declared!==null && (Number(declared)>LIMIT || ((!probe || partial) && Number(declared)!==size))) fail();
     const out=new Uint8Array(size);
     reader=response.body.getReader();
