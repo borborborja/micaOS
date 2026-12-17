@@ -386,7 +386,7 @@ async function applyBoard(dev){
 async function closeUSB(){
   const dev=usb;if(!dev||dev.closed)return;
   dev.closed=true;clearTimeout(dev.expires);dev.client?.cancel();
-  if(dev.networks){wifiUSB.reset();show("leaveWifiUSB",false)}
+  if(dev.networks){wifiUSB.reset();copiesUSB.reset();show("leaveWifiUSB",false)}
   if(dev.writer&&dev.abortable&&dev.stop){
     try{await Promise.race([dev.writer.write(enc.encode("mica w!\n")),delay(350)])}catch{}
   }
@@ -414,12 +414,12 @@ async function usbSession(dev){
   await delay(260);
   if(dev.stop||dev.closed)throw cancelled();
 }
-const wifiUSB=MicaWireless.remote($("usbWifiBody"),{
+const usbSettings={
   async request(op,bytes){
     let dev=usb;
     if(dev && (!dev.networks||dev.working||dev.closed))throw Error("Acaba la connexió USB en curs.");
     if(!dev){
-      if(op!=="N")throw Error("Torna a llegir les xarxes de la Mica.");
+      if(op!=="N"&&op!=="Q")throw Error("Torna a llegir la configuració de la Mica.");
       safeToReplace();
       if(!BOARD_HASH||!navigator.serial)throw Error("Utilitza la versió completa de Mica Web a Chrome o Edge.");
       dev=usb={networks:true,profile:{},decoder:new TextDecoder(),buffer:"",completed:[],working:true};
@@ -448,10 +448,12 @@ const wifiUSB=MicaWireless.remote($("usbWifiBody"),{
       },300000);
     }
   }
-});
+};
+const wifiUSB=MicaWireless.remote($("usbWifiBody"),usbSettings);
+const copiesUSB=MicaCopies.panel($("usbBackup"),usbSettings);
 $("leaveWifiUSB").onclick=()=>{
   if(usb?.networks){
-    if(!usb.working&&wifiUSB.dirty&&!confirm("Tanca l’USB i descarta els canvis de Wi-Fi que encara no has desat?")){
+    if(!usb.working&&(wifiUSB.dirty||copiesUSB.dirty)&&!confirm("Tanca l’USB i descarta els canvis de configuració que encara no has desat?")){
       $("usbNetworks").open=true;return;
     }
     usb.stop=true;usb.client?.cancel();

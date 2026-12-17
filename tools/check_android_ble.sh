@@ -81,7 +81,8 @@ emulator_pid=$!
 if [[ $# -eq 0 ]]; then
   c++ -std=c++17 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=all \
     -Itests/ble -Itests/host -IHaloWatch/src tests/ble/watch_peer.cpp HaloWatch/src/studio.cpp \
-    -lz -o "$ANDROID_AVD_HOME/watch"
+    -DMICA_BACKUP_TEST -Ibuild/mbedtls-3.6.6/include -Lbuild/mbed-host/library HaloWatch/src/backup.cpp \
+    -lmbedcrypto -lz -o "$ANDROID_AVD_HOME/watch"
 fi
 for ((i=0;i<120;i++)); do
   if ! kill -0 "$emulator_pid" 2>/dev/null; then tail -20 "$ANDROID_AVD_HOME/log"; exit 1; fi

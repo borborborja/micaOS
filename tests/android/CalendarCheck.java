@@ -118,6 +118,9 @@ final class CalendarCheck implements AgendaSync.Sink {
     }
   }
   void service()throws Exception{
+    require(Link.archiveRetry(true,600000,0)==3000&&Link.archiveRetry(true,300000,5)==30000&&
+        Link.archiveRetry(false,600000,1)==0&&Link.archiveRetry(true,600000,19)==0&&
+        Link.archiveRetry(true,1400,4)==0,"WebDAV handover bounds");
     require(Link.retryDelay(8,true,true,145000,0)==2000 &&
         Link.retryDelay(133,true,true,60000,4)==30000&&Link.retryDelay(19,true,true,60000,0)==0&&
         Link.retryDelay(8,true,false,60000,0)==0&&Link.retryDelay(8,false,true,60000,0)==0&&

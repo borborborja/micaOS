@@ -155,7 +155,7 @@ function openStudio(sub,physical=false){
     const homeDraft=wristDraft?.peer===dev.device.id?wristDraft?.draft:null;
     wristDraft=null;
     studio=makeWorkshop($("studio"),{...taskBridge,
-      homeDraft,
+      homeDraft,backup:true,
       tab:sub||"apps",preview:g,dock:MicaStage.attach,online:true,library:petLibrary,keys:true,firmware:dev.info.version,...bleService(dev),
       networkChanged(state){if(radio===dev){dev.info.wifi=String(+(state.enabled&&state.rows.length>0));displayBLE(dev)}},
       layout(state){if(radio===dev){dev.appearance.face=Number(state.face);displayBLE(dev)}},

@@ -328,6 +328,8 @@
 				"$(SRCROOT)/../../atelier/taskwire.js",
 				"$(SRCROOT)/../../atelier/taskdav.js",
 				"$(SRCROOT)/../../atelier/tasks.js",
+				"$(SRCROOT)/../../atelier/backup.js",
+				"$(SRCROOT)/../../atelier/backup.html",
 				"$(SRCROOT)/../../atelier/coat.js",
 				"$(SRCROOT)/../../atelier/creator.js",
 				"$(SRCROOT)/../../atelier/design.js",

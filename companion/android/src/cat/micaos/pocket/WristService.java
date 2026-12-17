@@ -53,7 +53,7 @@ public final class WristService extends Service {
       Intent stop=new Intent(this,WristService.class).setAction("disconnect").putExtra("session",session);
       int opts=PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT;
       Notification n=new Notification.Builder(this,CHANNEL).setSmallIcon(getApplicationInfo().icon)
-        .setContentTitle("Mica · Enllaç en segon pla").setContentText("Bluetooth per a l’agenda i els avisos autoritzats")
+        .setContentTitle("Mica · Enllaç en segon pla").setContentText("Bluetooth per a les còpies, l’agenda i els avisos autoritzats")
         .setContentIntent(PendingIntent.getActivity(this,24,open,opts))
         .addAction(new Notification.Action.Builder(null,"Desconnecta",PendingIntent.getService(this,session.hashCode(),stop,opts)).build())
         .setCategory(Notification.CATEGORY_SERVICE).setOngoing(true).setVisibility(Notification.VISIBILITY_PRIVATE)

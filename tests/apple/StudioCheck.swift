@@ -10,7 +10,7 @@ import WebKit
     var pet="",hidden=0,changed=false,fault=false
     var chunks=0,accepted=0,appData=Data()
     var home=false,profile="",legacy=true,arranged=false,wireless=false
-    var tasks=false,list=Data()
+    var tasks=false,list=Data(),copies=false
     func tasksReply(_ line:(String)->Void){
         let rows=String(decoding:list,as:UTF8.self).split(separator:"\n")
         var crc=CRC32();crc.update(list)
@@ -36,6 +36,10 @@ import WebKit
         case 73:
             line("I|1|0.9.0-rc"+(legacy ? "7":"13")+"|0|0|1|74|"+String(repeating:"d",count:64));line("=")
         case 74:precondition(tasks);line("?");tasksReply(line)
+        case 81:
+            precondition(!legacy && bytes.count==10)
+            line(copies ? "Q|1|00000001|2|5|0|0|0|0|0|0|0|1":"Q|1|00000000|0|0|0|0|0|0|0|0|0|1")
+            line("=")
         case 78:
             precondition(!legacy && bytes.count==10)
             line("?")
@@ -84,6 +88,11 @@ import WebKit
             precondition(id==token && size==payload.count && digest==checksum.hex)
             line("?")
             if kind=="P" {precondition(size==51326);pet=digest;accepted+=1;line("+")}
+            else if kind=="Y" {
+                precondition(!legacy && !copies)
+                precondition(String(decoding:payload,as:UTF8.self)=="MAB10000000025\n\nhttps://dav.example.org/Notes/\nlab\nonly-for-test")
+                copies=true;line("+")
+            }
             else if kind=="W" {
                 var expected=Data([87,1,0,1,2,7,0,0,0,3,255])
                 expected.append(Data("Lab".utf8))
@@ -342,8 +351,26 @@ import WebKit
         try await until("$('wifiRemote').textContent.includes('desats i verificats') && !$('wifi').inert")
         precondition(peer.wireless)
         try await until("$('wifiRemote').querySelectorAll('.wnName').length===2 && !$('wifiRemote').querySelector('[type=password]').value")
-        try await click("arrangeTab")
+        try await click("backupTab")
         try await until("!$('wifiRemote').querySelector('.wnName')")
+        let panel="$('backupRemote').shadowRoot"
+        try await until("!\(panel).getElementById('editPanel').hidden && \(panel).getElementById('android').disabled && !$('backup').inert")
+        _=try await js("""
+          (()=>{const f=id=>\(panel).getElementById(id);
+            f('dav').click();f('folder').value='https://dav.example.org/Notes';
+            f('login').value='lab';f('password').value='only-for-test';
+            f('power').click();f('erase').click();return true})()
+          """)
+        try await until("!\(panel).getElementById('save').disabled")
+        try await Task.sleep(nanoseconds:140_000_000)
+        precondition(engine.backupPending && engine.pendingEdits)
+        _=try await js("\(panel).getElementById('save').click()")
+        try await until("\(panel).getElementById('notice').textContent.includes('verificada') && !\(panel).getElementById('password').value")
+        try await Task.sleep(nanoseconds:140_000_000)
+        precondition(peer.copies && !engine.backupPending)
+        try await click("arrangeTab")
+        try await until("\(panel).getElementById('editPanel').hidden && !\(panel).getElementById('folder').value")
+        print("WKWebView audio · DAV only, pending edits, approved write, verification, credentials cleared OK")
         print("WKWebView Wi-Fi · list consent, W1, retain existing password by reference, verified update and cleared editor OK")
         try await click("sync")
         try await until("!$('arrange').inert && [...$('arrangeList').children].map(r=>r.dataset.code).join('')==='80123D'")

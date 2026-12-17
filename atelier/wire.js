@@ -1,12 +1,14 @@
 // A transaction is bound to the current connection and a fresh nonce.
 // All commands use the same responses on BLE and the local Wi-Fi panel.
 const reasons={
+  physical:"Les còpies automàtiques requereixen una Mica física amb la RC13.",
+  phone:"Activa la destinació Android a Mica Pocket des del mòbil de destí.",
   netfull:"Ja tens cinc xarxes. Oblida’n una abans d’afegir-ne una altra.",
   profile:"S’ha interromput el desament del perfil. Revisa els ajustos i les connexions abans de repetir-lo.",
   wifi:"Configura primer el Wi-Fi de casa des de Mica Web o al panell del rellotge.",
   origin:"La xarxa o el servidor han canviat. Torna a introduir la clau i el certificat si cal.",
   storage:"No s’ha pogut desar. Comprova l’espai de la gravadora.",
-  busy:"Atura la gravadora o la conversa i torna-ho a provar.",
+  busy:"La Mica està ocupada. Espera que acabi la còpia, la gravació o la conversa i torna-ho a provar.",
   space:"Falta espai. Fes una còpia de les notes abans d’esborrar-ne cap.",
   crc:"El contingut ha arribat incomplet. Torna a enviar el fitxer.",
   format:"La Mica no reconeix aquest fitxer. Comprova el format i els textos.",
@@ -105,7 +107,7 @@ async function requestStudio(op,detail="",bytes=null) {
     if(bytes) {
       const digest=crc(bytes);
       const header=enc.encode("@+"+id+op+hex(bytes.length,4)+digest);
-      report("Enviant "+(op==="P"?"la mascota":op==="F"?"l’esfera":op==="H"?"Casa":op==="W"?"les xarxes":op==="T"?"les tasques":op==="B"?"els ajustos":op==="L"?"l’inici":"l’app")+"…",false,0);
+      report("Enviant "+(op==="P"?"la mascota":op==="F"?"l’esfera":op==="H"?"Casa":op==="W"?"les xarxes":op==="T"?"les tasques":op==="Y"?"els ajustos de còpia":op==="B"?"els ajustos":op==="L"?"l’inici":"l’app")+"…",false,0);
       if(service.wide)await sender(concat(header,bytes));
       else {
         await sender(header);
@@ -134,6 +136,11 @@ async function requestStudio(op,detail="",bytes=null) {
       while(ticket.inbox.length) {
         const row=ticket.inbox.shift().slice(9);
         if(row[0]==="!")throw Error(reasons[row.slice(1)]||"El rellotge ha rebutjat el canvi.");
+        if(op==="Q"){
+          if(row==="=")return MicaCopies.parse(lines);
+          if(lines.length)throw Error("Estat de les còpies incorrecte.");
+          lines.push(row);continue;
+        }
         if(op==="J"||op==="T"){
           if(row==="?"&&!review){
             review=true;expiry=Date.now()+52000;
@@ -162,7 +169,7 @@ async function requestStudio(op,detail="",bytes=null) {
           lines.push(row);
         } else if(row==="?" && !review && op!=="M") {
           review=true;expiry=Date.now()+52000;
-          const digest=bytes?crc(bytes):detail.substring(1);
+          const digest=op==="Y"?id:bytes?crc(bytes):detail.substring(1);
           report("Confirma el canvi al rellotge. Comprova el codi "+digest+".");
           service.approval?.();
         // The wrist may finish before the first HTTP poll. A matching
@@ -241,7 +248,10 @@ async function transact(op,detail="",bytes=null,home=null) {
     final=changed?"La Mica ha respost. Actualitza per confirmar com ha quedat la llista.":e.message||"Revisa la connexió.";
     bad=true;
   } finally {
-    if(!removed){setBusy(false);repaint();report(final,bad);if(tab==="arrange")scheduleDeckCheck()}
+    if(!removed){
+      setBusy(false);repaint();report(final,bad);if(tab==="arrange")scheduleDeckCheck();
+      if(tab==="backup"&&online&&active&&device&&op==="?"&&!bad&&!backupPanel.known)backupPanel.load();
+    }
   }
 }
 function discard(item){transact("-",hex(item.slot,1)+item.crc)}

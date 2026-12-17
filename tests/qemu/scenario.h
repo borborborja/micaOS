@@ -7,6 +7,7 @@
 #include <Preferences.h>
 #include "portal_client.h"
 #include "home_client.h"
+#include "dav_client.h"
 #include "usb_client.h"
 
 #define CHECK_CASE(expr) do { if (!(expr)) { \
@@ -205,7 +206,7 @@ static bool syntheticPin(bool rebooted) {
   return true;
 }
 static void scenario() {
-  if (LabSerial::scenario() || HomeClient::scenario() || PanelClient::scenario() || otaScenario()) return;
+  if (LabSerial::scenario() || DavClient::scenario() || HomeClient::scenario() || PanelClient::scenario() || otaScenario()) return;
   static int step=0;
   static uint32_t count=0;
   static bool mark=false;

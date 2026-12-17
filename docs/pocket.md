@@ -162,6 +162,8 @@ Les captures corresponen a un emulador amb una adreça i un certificat de prova.
 
 ## Notes de veu
 
+A Android, a **Notes → Còpies d’àudio**, pots activar la recepció automàtica de les gravacions del canell. Activa **Mantén l’enllaç en segon pla** si vols continuar quan apaguis la pantalla del telèfon. També pots activar [WebDAV i l’alliberament d’espai](copies-audio.md).
+
 1. Grava al mòbil o a l’ordinador des de **Notes**. Afegeix marques mentre parles i atura la gravació. A Android, permet les notificacions per veure els controls en segon pla. La durada màxima de captura a Pocket és de dues hores, condicionada per l’espai disponible. En reobrir l’app s’intenta recuperar la part llegible d’una nota interrompuda.
 2. Per importar des de la placa, obre **Bluetooth → Comparteix les notes** al rellotge. Demana la llista des de Pocket i tria la nota. Desbloqueja la pantalla i repeteix l’autorització si caduquen els deu minuts. Per a fitxers llargs utilitza **Panell web**, descarrega l’Ogg o el WAV i importa’l a Pocket.
 3. Reprodueix l’àudio i revisa les marques. Transcriu al dispositiu quan hi hagi un motor local disponible. Revisa el text i corregeix noms o paraules abans de fer consultes.

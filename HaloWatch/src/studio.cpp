@@ -1,4 +1,5 @@
 #include "studio_store.h"
+#include "backup.h"
 #include "device.h"
 #include <new>
 #include <mutex>
@@ -44,7 +45,7 @@ struct Transfer {
   unsigned sent=0,lines=0;
   void reset() {
     data.reset();
-    if(op=='N' || op=='W' || op=='J' || op=='T')Casa::wipe(replies,sizeof(replies));
+    if(op=='N' || op=='W' || op=='J' || op=='T' || op=='Q' || op=='Y')Casa::wipe(replies,sizeof(replies));
     phase=Idle;cancelled=false;keyVersion=0;
     lines=sent=position=size=slot=hidden=0;crc=token=0;op=0;
     ticket={};app={};pet={};home=Casa::emptyView;saved={};
@@ -479,6 +480,20 @@ const char *tasks(Transfer &t,bool commit){
 const char *prepare(Transfer &t) {
   const auto &idx=desk->index;
   if(t.op=='?'){inventory(t);return nullptr;}
+  if(t.op=='Q'){
+    char state[104];
+    if(!VoiceBackup::status(state,sizeof(state)))return "!physical";
+    t.sent=0;t.lines=2;
+    snprintf(t.replies[0],replySize,"@%08lx%s",(unsigned long)t.token,state);
+    snprintf(t.replies[1],replySize,"@%08lx=",(unsigned long)t.token);
+    return nullptr;
+  }
+  if(t.op=='Y'){
+    if(checksum(t.data.get(),t.size)!=t.crc)return "!crc";
+    t.ticket.token=t.ticket.crc=t.token;
+    t.ticket.bytes=t.size;
+    return VoiceBackup::configure(t.data.get(),t.size,t.link==Link::Phone,t.ticket,false);
+  }
   if(t.op=='N' || t.op=='W')return networks(t,false);
   if(!idx.available)return "!storage";
   if(t.op=='J' || t.op=='T')return tasks(t,false);
@@ -594,6 +609,10 @@ const char *prepare(Transfer &t) {
 }
 const char *commit(Transfer &t) {
   if(Mica::otaPending || Mica::closing || Mica::locked)return "!busy";
+  if(t.op=='Y'){
+    if(checksum(t.data.get(),t.size)!=t.crc)return "!crc";
+    return VoiceBackup::configure(t.data.get(),t.size,t.link==Link::Phone,t.ticket,true);
+  }
   if(t.op=='N' || t.op=='W')return networks(t,true);
   if(t.op=='L')return layoutChange(t,true);
   if(t.op=='J' || t.op=='T')return tasks(t,true);
@@ -738,7 +757,7 @@ bool input(Link source,const void *frame,size_t bytes) {
     // Keep @K<nonce> and its v1 response byte-for-byte compatible with RC7.
     if(bytes!=10 && !(bytes==11 && p[10]>='2' && p[10]<='4'))return false;
     t.keyVersion=bytes==11?p[10]:'1';
-  } else if(op=='?' || op=='D' || op=='I' || op=='N' || op=='J') {
+  } else if(op=='?' || op=='D' || op=='I' || op=='N' || op=='J' || op=='Q') {
     if(bytes!=10 || (op=='I' && (source!=Link::Phone || !profile.info)))return false;
   } else if(op=='-' || op=='S') {
     if(bytes!=19)return false;
@@ -756,6 +775,7 @@ bool input(Link source,const void *frame,size_t bytes) {
     else if(p[10]=='P'){if(!Files::validSize(petSlot,size))return false;}
     else if(p[10]=='L'){if(size<15 || size>14+Mica::HomeOrder::limit)return false;}
     else if(p[10]=='T') {if(size<8+Productivity::header || size>8+Productivity::maxBytes)return false;}
+    else if(p[10]=='Y'){if(size<18 || size>VoiceBackup::maximum || source==Link::Demo)return false;}
     else if(p[10]=='W') {if(size<Mica::Wireless::header || size>Mica::Wireless::maximum)return false;}
     else if(p[10]=='B') {if(source!=Link::Phone || !profile.review || !profile.apply || size>4096)return false;}
     else if(p[10]!='H' || size>Casa::maxBytes)return false;
@@ -822,7 +842,8 @@ void poll() {
     Guard hold(mutex);
     if(t.cancelled || Mica::locked || Mica::closing)t.reset();
     else if(issue)t.result(issue);
-    else if(t.op=='?' || t.op=='D' || t.op=='I' || t.op=='K') {t.phase=Done;t.time=millis();}
+    else if(t.op=='?' || t.op=='D' || t.op=='I' || t.op=='K' || t.op=='Q') {t.phase=Done;t.time=millis();}
+    else if(t.op=='Y'){t.result("?",Review);t.ticket.stamp=t.time;}
     else if(t.op=='M') {t.phase=Writing;write=true;}
     else if(t.op=='J' || t.op=='T'){
       if(t.link==Link::Demo || t.link==Link::Panel){t.phase=Writing;write=true;}

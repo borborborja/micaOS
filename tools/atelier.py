@@ -39,7 +39,8 @@ def workshop(*, visual=False):
         script = script.replace(f"/*{name}*/", read(f"{name}.js"))
     shared = [(ROOT / "sdk" / item).read_text(encoding="utf-8") for item in ("buttons.js","mica.js")]
     networks = read("wifi.js").replace("/*WIFI_STYLE*/", json.dumps(read("wifi.css"), ensure_ascii=False))
-    script = "\n".join(shared + [networks,read("taskwire.js"),script])
+    copies = read("backup.js").replace("/*COPIES_UI*/", json.dumps(read("backup.html"), ensure_ascii=False))
+    script = "\n".join(shared + [networks,copies,read("taskwire.js"),script])
     assert "</script" not in script.lower()
     return script
 

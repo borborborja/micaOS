@@ -41,7 +41,7 @@ function makeWorkshop(host,service) {
   const decode=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
   let tab="",active=true,removed=false,online=!!service.online,device=null,busy=false,current=null,hideTimer=0;
   let imported=null,programs=[],shelf=[],useAI=!!service.ai,refreshWhenIdle=false;
-  const workshopTabs=["pets","apps","designs","menu","arrange","wifi"];
+  const workshopTabs=["pets","apps","designs","menu","arrange","wifi","backup"];
   function report(message,bad=false,progress=null) {
     if(removed)return;
     clearTimeout(hideTimer);
@@ -77,7 +77,12 @@ function makeWorkshop(host,service) {
   }
   function changeTab(which) {
     if(removed || busy || !workshopTabs.includes(which))return;
+    if(which==="backup"&&!service.backup)return;
     if(which!==tab&&!taskPanel.canLeave())return;
+    if(tab==="backup"&&which!==tab){
+      if(backupPanel.dirty&&!confirm("Descarta els canvis de les còpies que no has desat?"))return;
+      backupPanel.reset();
+    }
     if(tab==="wifi"&&which!==tab&&wifiPanel.dirty){
       wifiPanel.notice("Desa els canvis a la Mica o prem «Desfés» abans de sortir.",true);return;
     }
@@ -93,6 +98,10 @@ function makeWorkshop(host,service) {
     if(tab==="designs")openDesign();else {clearTimeout(designTick);syncDisplay()}
     animate();
     showConnection();
+    if(tab==="backup"){
+      if(!backupPanel)backupPanel=MicaCopies.panel($("backupRemote"),backupBridge);
+      if(online&&active&&device)backupPanel.load();
+    }
     if(refresh){transact("?")}
     else if(tab==="arrange")renderDeck();
   }
@@ -112,6 +121,22 @@ function makeWorkshop(host,service) {
     }
   });
   $("wifiTab").hidden=!service.keys;
+  $("backupTab").hidden=!service.backup;
+  let backupPanel;
+  const backupBridge={
+    android:service.backupKey,pending:service.pendingBackup,
+    async request(op,bytes){
+      if(!service.backup||!online||!active||removed)throw Error("Connecta la Mica i obre Còpies.");
+      if(busy)throw Error("Acaba primer la transferència i torna-hi.");
+      if(pairedVersion&&/^0\.9\.0-rc(?:[0-9]|1[0-2])$/.test(pairedVersion))
+        throw Error("Actualitza micaOS a la RC13 per gestionar les còpies.");
+      setBusy(true);
+      try{
+        if(arrangeCheck)await arrangeCheck;
+        return await requestStudio(op,"",bytes);
+      }finally{setBusy(false);report("")}
+    }
+  };
   /*wire*/
   /*arrange*/
   /*apps*/
@@ -125,6 +150,7 @@ function makeWorkshop(host,service) {
   /*coat*/
   function showConnection() {
     $("dot").classList.toggle("on",!!device);
+    $("sync").hidden=tab==="backup";
     $("sync").disabled=busy||!online||!$("homeEditor").hidden||taskPanel.shown();
     $("connection").textContent=tab==="arrange" && device?.ready ?
       (deckVirtual?"Rellotge virtual":service.wide?"Mica · Wi-Fi":"Mica · Bluetooth") : device ?
@@ -143,7 +169,7 @@ function makeWorkshop(host,service) {
     taskPanel.close();closeHome();
     if(sameWatch && deckDirty())stopDeck();
     else resetDeck();
-    online=!!flag;pairedVersion=undefined;wifiPanel.reset();
+    online=!!flag;pairedVersion=undefined;wifiPanel.reset();backupPanel?.reset();
     if(current)current.cancel=true;
     refreshWhenIdle=online && active && busy;
     device=null;repaint();
@@ -175,13 +201,13 @@ function makeWorkshop(host,service) {
       report("Instal·la Casa i confirma-ho al rellotge. Després toca Configura.");
     },
     visible(flag) {
-      active=!!flag;if(!active){taskPanel.close();closeHome();stopDeck();wifiPanel.reset()}
+      active=!!flag;if(!active){taskPanel.close();closeHome();stopDeck();wifiPanel.reset();backupPanel?.reset()}
       if(tab==="designs")previewTick();
       if(active && !removed){animate();if(online && !busy)transact("?")}
     },
     close() {
       if(removed)return;
-      taskPanel.close();closeHome();resetDeck();wifiPanel.reset();document.removeEventListener("visibilitychange",deckVisibility);removed=true;active=false;displayDock?.close();
+      taskPanel.close();closeHome();resetDeck();wifiPanel.reset();backupPanel?.reset();document.removeEventListener("visibilitychange",deckVisibility);removed=true;active=false;displayDock?.close();
       layerEditor?.reset();
       if(designGuest)document.removeEventListener("visibilitychange",previewTick);
       if(current)current.cancel=true;
@@ -190,6 +216,7 @@ function makeWorkshop(host,service) {
     },
     get busy(){return busy},
     get dirtyTasks(){return taskPanel.dirty()},
+    get dirtyBackup(){return !!backupPanel?.dirty},
     get dirtyWifi(){return wifiPanel.dirty},
     get dirtyHome(){return deckDirty()},
     get homeDraft(){return deckDirty()?{...deck}:null},

@@ -41,15 +41,32 @@ body = body.replace("ble_att_mtu(handle)", "(LabSerial::gatt?185:ble_att_mtu(han
 body = body.replace("auto handle=conn.load();", "auto handle=conn.load(); if(LabSerial::gatt)return LabSerial::notify(p,n);")
 shutil.copyfile(HERE / "lab_gatt.h",phone.with_name("lab_gatt.h"))
 phone.write_text('#include <lab_serial.h>\n'+body+'\n#include "lab_gatt.h"\n')
+# The instrumented image uses the same UART1 relay for DAV as for Casa.
+# Only substitute radio association. Keep the ESP-IDF TLS + HTTP client,
+# streamed recorder, policy, approvals, NVS and LittleFS untouched.
+platform = OUT / "HaloWatch/src/backup_platform.h"
+body = platform.read_text()
+assert body.count("Mica::Wireless::join(stop,16500)") == body.count("Mica::Wireless::leave()") == 1
+body = body.replace("Mica::Wireless::join(stop,16500)", "Casa::Radio::joinDav(stop)")
+body = body.replace("Mica::Wireless::leave()", "Casa::Radio::leave()")
+platform.write_text('#include "casa_radio.h"\nnamespace Casa::Radio {bool joinDav(bool (*)());}\n' + body)
+archive = platform.with_name("backup.cpp")
+body = archive.read_text()
+assert body.count("  finished=true;") == 1
+diagnostic = r'''  esp_rom_printf("MICA DAV worker issue=%u stack=%u internal=%u low=%u\n",unsigned(q->result),
+    unsigned(uxTaskGetStackHighWaterMark(nullptr)),unsigned(heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)),
+    unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)));
+  finished=true;'''
+archive.write_text('#include <esp_rom_sys.h>\n' + body.replace("  finished=true;", diagnostic))
 sketch = OUT / "HaloWatch/HaloWatch.ino"
-for test in ("scenario.h", "portal_client.h", "home_client.h", "usb_client.h"):
+for test in ("scenario.h", "portal_client.h", "home_client.h", "usb_client.h", "dav_client.h"):
     shutil.copyfile(HERE / test, sketch.with_name(test))
 shutil.copyfile(HERE / "panel_radio.cpp", sketch.parent / "src/panel_radio.cpp")
 shutil.copyfile(HERE / "casa_radio.cpp", sketch.parent / "src/casa_radio.cpp")
 text = sketch.read_text()
 assert text.count("void setup() {") == text.count("  Mica::poll();") == 1
 text = text.replace("void setup() {", '#include "scenario.h"\nvoid setup() {')
-text = text.replace("  Mica::poll();", "  if(LabSerial::selected())Mica::needsSync=false;\n  Mica::poll();\n  scenario();")
+text = text.replace("  Mica::poll();", "  if(LabSerial::selected() || DavClient::selected())Mica::needsSync=false;\n  Mica::poll();\n  scenario();")
 text = text.replace("static void update(float dt) {", "static void reminderCheck();\nstatic void update(float dt) {")
 text = text.replace("  clocks_tick();", "  clocks_tick();\n  reminderCheck();")
 sketch.write_text(text)

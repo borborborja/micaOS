@@ -44,7 +44,10 @@ static bool scenario(){
       const bool tasks=Studio::readTasks(list,version) && version && list.count==2 &&
         !strcmp(list.rows[0].title,"Pa i cafè") && list.rows[0].priority==1 && !list.rows[0].done &&
         !strcmp(list.rows[1].title,"Regar") && list.rows[1].done==!gatt;
-      const bool valid=tasks && idx.hidden==2 && !idx.damaged && !strcmp(idx.apps[0].id,"casa") &&
+      const auto copies=VoiceBackup::view();
+      const bool backup=copies.revision==2 && copies.targets==VoiceBackup::dav &&
+        copies.flags==VoiceBackup::charging && !copies.pending[1] && !copies.paused;
+      const bool valid=backup && tasks && idx.hidden==2 && !idx.damaged && !strcmp(idx.apps[0].id,"casa") &&
         !strcmp(idx.apps[1].id,"aigua") && !strcmp(idx.pet.name,"Lluna") &&
         Studio::homeSlot(true)==0 && Studio::openHome(0,view) && Studio::readHome(p) && p.view.count==1 &&
         !strcmp(p.view.host,"example.invalid") && !strcmp(p.view.tiles[0].entity,"camera.entrada") &&

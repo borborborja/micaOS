@@ -54,6 +54,20 @@ El flux utilitza l’aplicació Android, WebView, els serveis de calendari i not
 
 La ràdio i el controlador són virtuals. El costat del rellotge executa els gestors C++ al Mac amb substituts de NimBLE, FreeRTOS, la pantalla, els sensors, els clips i la memòria de dades. Els temps no són una mesura del rendiment de la Waveshare. Cal fer les [proves de recepció de la placa](release-checks.md) per verificar l’abast, els pics de RAM, les pèrdues, el consum i els permisos en dispositius físics.
 
+## Còpies automàtiques de la RC13
+
+La [guia de còpies](copies-audio.md) explica les opcions i els permisos. La lectura `@Q` amb un nonce de vuit dígits hexadecimals respon amb `Q|1|revisió|destins|opcions|pausa|pendentsAndroid|pendentsWebDAV|estatAndroid|estatWebDAV|actiu|nota|wifi` i el final `=`. Cap resposta conté l’usuari, l’adreça, la contrasenya o la clau del mòbil.
+
+Per configurar les còpies s’envia `@+` amb el tipus `Y`, longitud i CRC32. S’exigeix aprovació al canell. El cos de fins a 600 bytes comença amb `MAB1`, vuit dígits hexadecimals de revisió, un dígit de destins i un d’opcions en hexadecimal. Després hi ha quatre camps encapçalats per LF amb la clau de Pocket, la carpeta HTTPS, l’usuari i la contrasenya. El signe `-` al camp de clau o de carpeta conserva les dades anteriors sense revelar-les. Els destins són Android (1) i WebDAV (2), combinables. Els bits d’opció són alliberar espai (1), incloure les notes actuals per a aquest canvi (2), exigir alimentació USB (4) i admetre el bloqueig després del primer desbloqueig (8). Una revisió desfasada es rebutja.
+
+Pocket anuncia el canal de còpies amb `^H` després de la sincronització horària. Quan la Mica avisa amb `^W` que necessita el Wi-Fi, el servei de segon pla intenta recuperar l’enllaç amb el mateix dispositiu vinculat. Amb bloqueig i permís de còpies, `^L` habilita només aquest canal. L’enllaç general es reprèn amb el desbloqueig i la comprovació de l’hora. Els dos missatges de disponibilitat requereixen GATT autenticat i xifrat, amb una MTU de 177 o més.
+
+1. Per a cada nota, la Mica emet `^?` i un repte aleatori de 32 dígits hexadecimals. Pocket respon `^+repte,hmac` amb HMAC-SHA-256 de la representació ASCII del repte. La clau de 128 bits també es codifica amb 32 caràcters hexadecimals en minúscules. Pocket protegeix la clau amb Android Keystore.
+2. `^Brepte,id,utc,format` anuncia `ogg` o `wav`. Els paquets `^M` de marques i `^O` d’àudio comparteixen un comptador de 16 bits en ordre de byte menys significatiu primer, a partir de zero i amb retorn a zero. Cada paquet duu d’1 a 170 bytes de dades. Les marques són mil·lisegons en decimal amb LF.
+3. `^Frepte,bytes,empremta` conté la mida de l’àudio i SHA-256 de la concatenació dels dos resums binaris SHA-256, primer les marques, després l’àudio. Si no hi ha marques s’utilitza el resum de l’entrada buida. La resposta `^=repte,empremta` arriba després de desar, sincronitzar i rellegir els fitxers. `^!repte` rebutja la transferència i `^Xrepte` la cancel·la. Una desconnexió invalida la sessió.
+
+La cua confirma cada destinació per separat a LittleFS. L’autorització d’enviament automàtic és independent del permís temporal per enumerar i descarregar notes. La prova amb Android emulat simula també la pausa de ràdio, la reconnexió durant el bloqueig i la pèrdua d’un rebut.
+
 ## Tasques de la RC13
 
 L’inventari general `@?` mostra la fitxa de l’app. Els títols i les dates es consulten per separat. El Taller de Pocket i Mica Web demana `@J` amb el nonce de vuit dígits hexadecimals. El rellotge demana permís i retorna una capçalera `J|versió|origen|nombre`, fins a 24 files `T|…` i el final `=`. Cada resposta duu el mateix nonce. El panell local usa la sessió aprovada amb PIN.

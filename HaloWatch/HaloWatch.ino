@@ -8,6 +8,7 @@ SET_LOOP_TASK_STACK_SIZE(16384);
 #include "localization.h"
 #include "src/device.h"
 #include "src/studio.h"
+#include "src/backup.h"
 #include "src/casa_link.h"
 
 #define W 466
@@ -333,6 +334,7 @@ static void menu_build() {
 #include "tasks_screen.h"
 #include "home_screen.h"
 #include "wifi_screen.h"
+#include "backup_screen.h"
 #include "settings.h"
 #include "workshop.h"
 #include "casa_screen.h"
@@ -500,6 +502,7 @@ static bool prepareArt() {
 }
 
 void setup() {
+  VoiceBackup::initMemory();
   Mica::begin();
   if (!prepareArt()) {
     Mica::storageError=true;
@@ -550,6 +553,7 @@ void loop() {
   Studio::poll();
   Mica::Screen::gate.process();
   Phone::poll();
+  VoiceBackup::poll();
   Nearby::poll();
   alarm_audio_poll();
   settings_save_poll();  // яркость — во флеш (не из задачи кадров)

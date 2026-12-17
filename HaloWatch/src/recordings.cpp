@@ -1,4 +1,5 @@
 #include "recordings.h"
+#include "backup.h"
 #include "device.h"
 #include "watch_audio.h"
 #include "note_format.h"
@@ -26,14 +27,14 @@ namespace NF = NoteFormat;
 static_assert(WATCH_AUDIO_RATE == NF::rate);
 constexpr char PARTITION[] = "recordings", MOUNT_POINT[] = "/recordings";
 constexpr char OLD_PENDING[] = "/.halowatch-pending.pcm", PENDING[] = "/.mica-pending.mca";
-constexpr size_t MAX_CLIPS = 99, FREE_RESERVE = 96 * 1024;
+constexpr size_t MAX_CLIPS = VoiceBackup::limit, FREE_RESERVE = 96 * 1024;
 constexpr size_t block = NF::samples;
 constexpr size_t pcmBytes = block * 4;
 
 std::atomic<RecordingState> state{RecordingState::Loading};
 std::atomic<RecordingError> error{RecordingError::None};
 std::atomic<uint32_t> position_frames, sample_peaks, availableBytes, writableBytes;
-std::atomic<bool> stop_requested, marker;
+std::atomic<bool> stop_requested, marker, copying;
 enum class Pause { Live, Pausing, Paused, Resuming };
 std::atomic<Pause> pauseState{Pause::Live};
 std::atomic<unsigned> marks;
@@ -363,13 +364,21 @@ void play_clip() {
   playback = nullptr;
 }
 
+void restore_recordings() {
+  const uint32_t high=VoiceBackup::mount();
+  portENTER_CRITICAL(&catalog_lock);
+  largest_id=high;
+  portEXIT_CRITICAL(&catalog_lock);
+  if (!recover()) error = RecordingError::Filesystem;
+  state = RecordingState::Idle;
+}
+
 void recorder_task(void *) {
   if (!mount_recordings()) {
     error = RecordingError::Filesystem;
     state = RecordingState::Unavailable;
   } else {
-    if (!recover()) error = RecordingError::Filesystem;
-    state = RecordingState::Idle;
+    restore_recordings();
   }
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
@@ -377,8 +386,7 @@ void recorder_task(void *) {
     if (job == RecordingState::Initializing) {
       const auto *partition = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, PARTITION);
       if (partition && LittleFS.format() && LittleFS.begin(false, MOUNT_POINT, 4, PARTITION)) {
-        refresh_clips();
-        state = RecordingState::Idle;
+        restore_recordings();
       } else {
         error = RecordingError::Filesystem;
         state = RecordingState::Unavailable;
@@ -401,6 +409,7 @@ void recorder_task(void *) {
 bool request(RecordingState job, uint32_t id = 0, uint8_t kind = 0) {
   auto idle = RecordingState::Idle;
   if (!state.compare_exchange_strong(idle, job)) return false;
+  if (job==RecordingState::Deleting && copying) {state=RecordingState::Idle;return false;}
   error = RecordingError::None;
   target_id = id;
   target_kind = kind;
@@ -412,7 +421,7 @@ bool request(RecordingState job, uint32_t id = 0, uint8_t kind = 0) {
   return true;
 }
 
-bool stream(Source &src, ClipFormat format, ClipWriter send, void *ctx) {
+bool stream(Source &src, ClipFormat format, ClipWriter send, void *ctx, bool (*cancelled)()=nullptr) {
   const auto clip = src.clip;
   if (format == ClipFormat::Wav) {
     uint8_t header[44] = {
@@ -451,16 +460,20 @@ bool stream(Source &src, ClipFormat format, ClipWriter send, void *ctx) {
       (!send(ctx, ogg.data, ogg.header()) || !send(ctx, ogg.data, ogg.tags()))) return false;
   const uint32_t total = clip.frames / block;
   for (uint32_t pos = 0; pos < total;) {
+    // A long note can have no marks at all. Still yield to the user on
+    // every batch, even when there is no data to pass to the callback.
+    if(cancelled && cancelled())return false;
     unsigned n = min(uint32_t(NF::Ogg::batch), total - pos);
     for (unsigned i = 0; i < n; ++i) {
       NF::Packet packet;
       if (!src.read(&packet, sizeof(packet))) return false;
+      if (cancelled && packet.flag>1)return false;
       if (format == ClipFormat::Marks && packet.flag) {
         char line[24];
         int length = snprintf(line, sizeof(line), "%lu\n", (unsigned long)((pos + i)*20));
         if (!send(ctx, reinterpret_cast<uint8_t *>(line), length)) return false;
       }
-      ogg.add(n, i, packet);
+      if(format==ClipFormat::Ogg)ogg.add(n, i, packet);
     }
     pos += n;
     if (format == ClipFormat::Ogg && !send(ctx, ogg.data, ogg.wrap(pos == total ? 4 : 0, pos * 960, n, NF::payload)))
@@ -573,6 +586,25 @@ bool recordings_export(uint32_t id, ClipFormat format, ClipWriter send, void *ct
     ok = src.open(id, format == ClipFormat::Wav) && stream(src, format, send, ctx);
   }
   state = RecordingState::Idle;
+  return ok;
+}
+
+uint32_t recordings_last_id(){
+  portENTER_CRITICAL(&catalog_lock);
+  const uint32_t result=largest_id;
+  portEXIT_CRITICAL(&catalog_lock);
+  return result;
+}
+bool recordings_copy(uint32_t id,ClipFormat format,ClipWriter send,void *ctx,bool (*cancelled)()){
+  if(copying.exchange(true))return false;
+  bool ok=false;
+  {
+    Source src;
+    if(state==RecordingState::Idle && src.open(id,false) &&
+       (format==ClipFormat::Marks || (src.clip.compact()?format==ClipFormat::Ogg:format==ClipFormat::Wav)))
+      ok=stream(src,format,send,ctx,cancelled);
+  }
+  copying=false;
   return ok;
 }
 

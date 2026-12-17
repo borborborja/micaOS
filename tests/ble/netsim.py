@@ -176,6 +176,14 @@ class Watch:
                     result = self.ticket
                 elif query == "denied":
                     result = str(self.denied)
+                elif query == "handover" and self.active:
+                    # Exercise the real bonded reconnect path with the same
+                    # notice and peer-initiated disconnect as a switch to Wi-Fi.
+                    if self.transact(query):
+                        raise RuntimeError("Handover was refused")
+                    await asyncio.sleep(.4)
+                    await self.active.disconnect()
+                    result = "ok"
                 elif query in PERMITTED or re.fullmatch("check-[a-z]+", query):
                     result = "ok" if not self.transact(query) else "no"
                 else:

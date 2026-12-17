@@ -67,7 +67,7 @@ public final class Main extends Activity {
   private Spoken speech;
   private MediaPlayer player;
   private TextView status;
-  private Button keep,shareAlerts,shareVoice;
+  private Button keep,backupKeep,shareAlerts,shareVoice;
   static final String VOICE_PEER="voicePeer";
   private void updateSharing(){
     if(shareVoice!=null)shareVoice.setText(link.authorized(VOICE_PEER)?"Desactiva la veu del canell":
@@ -96,7 +96,9 @@ public final class Main extends Activity {
     else grant.run();
   }
   void keepState(boolean active){
-    if(keep!=null)keep.setText(active?"Atura el segon pla":"Mantén l’enllaç en segon pla");
+    String caption=active?"Atura el segon pla":"Mantén l’enllaç en segon pla";
+    if(keep!=null)keep.setText(caption);
+    if(backupKeep!=null)backupKeep.setText(caption);
   }
   private void background(){
     if(WristService.keeping(link)){WristService.stop(link);return;}
@@ -353,7 +355,7 @@ public final class Main extends Activity {
     searchId++;
     if(composer!=null){draft=composer.getText().toString();composer=null;}
     if(tab!=i){details="";stopPlayer();if(talkingHere!=null)cancelSpeech();}
-    tab=i;body.removeAllViews();nav.removeAllViews();
+    tab=i;keep=backupKeep=null;body.removeAllViews();nav.removeAllViews();
     for(int k=0;k<tabs.length;k++){
       final int j=k;Button b=button(nav,tabs[k],k==tab?MINT:MUTED,()->{details="";show(j);});
       b.setTextSize(14);b.setSelected(k==tab);b.setPadding(dp(2),dp(9),dp(2),dp(9));
@@ -1297,6 +1299,10 @@ public final class Main extends Activity {
         Alerts.bind(link);show(3);
       }).show();
   }
+  void receivedBackup(){
+    status("Còpia automàtica verificada a Notes");
+    if(tab==2&&details.isEmpty()&&workshop==null&&!showedCapture&&!(getCurrentFocus() instanceof EditText))show(2);
+  }
   void remoteNote(String payload){
     if(payload.equals(".")){
       if(tab==2)show(2);
@@ -1411,7 +1417,11 @@ public final class Main extends Activity {
     recorder();
     if(showedCapture)return;
     LinearLayout sync=card();
-    tag(sync,"DES DE LA MICA",MINT);
+    tag(sync,"CÒPIES AUTOMÀTIQUES",MINT);
+    label(sync,"Desa les gravacions a Pocket, a WebDAV o a tots dos. Per rebre-les amb la pantalla apagada, mantén l’enllaç en segon pla.",15,MUTED);
+    button(sync,"Còpies d’àudio",MINT,()->openWorkshop("backup"));
+    if(link.connected)backupKeep=button(sync,WristService.keeping(link)?"Atura el segon pla":"Mantén l’enllaç en segon pla",INK,this::background);
+    tag(sync,"IMPORTACIÓ MANUAL",MINT);
     label(sync,"A Bluetooth, toca Comparteix les notes. L’accés es tanca al cap de deu minuts. Per a fitxers llargs utilitza el panell web.",15,MUTED);
     button(sync,"Cerca notes al canell",MINT,()->{remote.clear();link.send("L");});
     for(String[] r:remote){
@@ -1459,7 +1469,8 @@ public final class Main extends Activity {
     });
     for(File f:audio){
       String name=textOf(side(f,".name"));
-      button(matches,name.isEmpty()?date(f)+"   ·   "+f.length()/1024+" kB":name,INK,()->{details=f.getName();show(2);});
+      String source=side(f,".origin").isFile()?"Mica · ":"";
+      button(matches,source+(name.isEmpty()?date(f)+"   ·   "+f.length()/1024+" kB":name),INK,()->{details=f.getName();show(2);});
     }
   }
   private String date(File file){
@@ -1479,7 +1490,7 @@ public final class Main extends Activity {
   private void reader(File file){
     button(body,"‹  Totes les notes",INK,()->{stopPlayer();details="";show(2);});
     LinearLayout paper=card();
-    tag(paper,"NOTA   ·   "+date(file),MINT);
+    tag(paper,(side(file,".origin").isFile()?"MICA":"NOTA")+"   ·   "+date(file),MINT);
     EditText title=input(paper,"Títol de la nota",textOf(side(file,".name")),1);
     EditText tags=input(paper,"Etiquetes",textOf(side(file,".tags")),1);
     tags.setFilters(new InputFilter[]{new InputFilter.LengthFilter(240)});
@@ -1556,7 +1567,7 @@ public final class Main extends Activity {
       stopPlayer();cancelSpeech();
       if(!file.delete()){status("No s’ha pogut esborrar.");return;}
       allow(file,false);
-      for(String suffix:new String[]{".marks",".txt",".name",".summary",".tags"})side(file,suffix).delete();
+      for(String suffix:new String[]{".marks",".txt",".name",".summary",".tags",".origin"})side(file,suffix).delete();
       details="";show(2);
     }));
   }
@@ -1731,7 +1742,7 @@ public final class Main extends Activity {
     timer.removeCallbacks(monitor);searchWorker.shutdownNow();
     wake.destroy();
     if(wakeDialog!=null)wakeDialog.dismiss();
-    Alerts.bind(null);stopPlayer();link.close("Desconnectada");schedule.destroy();calendar.destroy();cancelSpeech();speech.destroy();worker.shutdownNow();
+    Alerts.bind(null);stopPlayer();link.close("Desconnectada");link.copies.close();schedule.destroy();calendar.destroy();cancelSpeech();speech.destroy();worker.shutdownNow();
     super.onDestroy();
   }
 }

@@ -16,6 +16,10 @@ Instal·la [Pomodoro](build/Prova-micaOS.html#pomodoro) o [Tasques](build/Prova-
 
 [Com instal·lar-les, ordenar els ginys i sincronitzar les tasques](docs/pomodoro-tasques.md)
 
+## Còpies de la gravadora
+
+Per alliberar espai, activa les [còpies automàtiques d’àudio](docs/copies-audio.md) a Pocket per a Android, a WebDAV per Wi-Fi o a tots dos. Pots esborrar els originals quan s’hagin verificat a totes les destinacions.
+
 ## Com vols connectar-la?
 
 **La primera vegada**, [instal·la micaOS per USB](build/Installa-micaOS.html) amb Chrome o Edge per a ordinador. **Si ja el tens**, [obre directament el gestor](build/Installa-micaOS.html#gestiona). Les dues opcions són al mateix fitxer.

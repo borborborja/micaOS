@@ -1,0 +1,23 @@
+--- a/hw/xtensa/esp32s3.c
++++ b/hw/xtensa/esp32s3.c
+@@ -788,5 +788,19 @@
+     /* GDMA Realization */
+     {
+-        object_property_set_link(OBJECT(&ss->gdma), "soc_mr", OBJECT(dram), &error_abort);
++        /* ESP32-S3 descriptors live in DRAM, but AES and SHA can read or
++         * write record data in octal PSRAM via the external data window.
++         * Map only these memory windows, not the SoC peripheral bus. */
++        MemoryRegion *dma = g_new(MemoryRegion, 1);
++        MemoryRegion *internal = g_new(MemoryRegion, 1);
++        MemoryRegion *external = g_new(MemoryRegion, 1);
++
++        memory_region_init(dma, NULL, "esp32s3.gdma.ram", UINT64_MAX);
++        memory_region_init_alias(internal, NULL, "esp32s3.gdma.dram",
++                                 dram, 0, memmap[ESP32S3_MEMREGION_DRAM].size);
++        memory_region_init_alias(external, NULL, "esp32s3.gdma.external",
++                                 &ss->cache.dcache, 0, memmap[ESP32S3_MEMREGION_DCACHE].size);
++        memory_region_add_subregion(dma, memmap[ESP32S3_MEMREGION_DRAM].base, internal);
++        memory_region_add_subregion(dma, memmap[ESP32S3_MEMREGION_DCACHE].base, external);
++        object_property_set_link(OBJECT(&ss->gdma), "soc_mr", OBJECT(dma), &error_abort);
+         sysbus_realize(SYS_BUS_DEVICE(&ss->gdma), &error_fatal);
+         MemoryRegion *mr = sysbus_mmio_get_region(SYS_BUS_DEVICE(&ss->gdma), 0);

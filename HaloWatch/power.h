@@ -291,7 +291,7 @@ static void power_tick(float dt) {
   if (f.down || Privacy::waiting || (!dp_locked && (Studio::busy() || Mica::Wake::shared.pending())) || (moved && !capture) || (in_recorder && !capture) || in_call || ringing || (practice && !training.finished()) || radio==Mica::Radio::Nearby || radio==Mica::Radio::Home || radio==Mica::Radio::Portal || Mica::otaPending)
     pw_active_us = now;
   pw_motion = halo_motion_count();
-  const bool keep_awake = pl_playing || in_call || in_recorder || ringing || radio!=Mica::Radio::Off || Mica::otaPending;
+  const bool keep_awake = pl_playing || in_call || in_recorder || ringing || VoiceBackup::running() || radio!=Mica::Radio::Off || Mica::otaPending;
   if (keep_awake != pw_held) pw_held = keep_awake, halo_stay_awake(pw_held);
   notice_tick(radio==Mica::Radio::Phone && !dp_locked && !ui.dnd && !ringing && !in_call &&
               !in_recorder && halo_nav_on_face());

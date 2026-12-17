@@ -180,6 +180,7 @@ static void layout(const HaloView &v) {
 static void draw(){if(graphicReady)surface->draw();app.draw();}
 static const HaloScreen MINI={enter,update,layout,draw,false,HALO_HOME_BOTH,leave};
 
+static bool prompt(const Studio::Ticket &offer,uint32_t firstFrame);
 // An install is valid only after a new press on this exact prompt. Never
 // accept the release of a finger that was already touching the old screen.
 static bool review() {
@@ -196,8 +197,13 @@ static bool review() {
     m_armed=-1;eb_armed=false;open_req=cmd_open=shortcutTarget=-1;
     halo_damage_all();
   }
+  return prompt(offer,firstFrame);
+}
+static bool prompt(const Studio::Ticket &offer,uint32_t firstFrame) {
   using Studio::Kind;
   const bool config=offer.kind==Kind::Home,profile=offer.kind==Kind::Profile;
+  const bool backup=offer.kind==Kind::Backup;
+  const bool reclaim=backup && (offer.controls&VoiceBackup::reclaim);
   const bool layout=offer.kind==Kind::Layout;
   const bool readList=offer.kind==Kind::TaskRead,saveList=offer.kind==Kind::TaskEdit;
   const bool names=offer.kind==Kind::NetworkNames,wireless=offer.kind==Kind::NetworkEdit;
@@ -205,7 +211,7 @@ static bool review() {
   const bool remove=offer.kind==Kind::Remove || offer.kind==Kind::Restore;
   const bool pet=offer.kind==Kind::Adopt || offer.kind==Kind::Restore;
   const char *verb=(names || readList) ? tr({"Allow","Permitir","Permet","Consenti"}):
-      (config || profile || layout || wireless || saveList) ? tr({"Save","Guardar","Desa","Salva"}) :
+      (config || profile || layout || wireless || saveList || backup) ? tr({"Save","Guardar","Desa","Salva"}) :
       offer.kind==Kind::Select ? tr({"Activate","Activar","Activa","Attiva"}) :
       offer.kind==Kind::Adopt ? tr({"Adopt","Adoptar","Adopta","Adotta"}) :
       offer.kind==Kind::Upgrade ? tr({"Update","Actualizar","Actualitza","Aggiorna"}) :
@@ -216,17 +222,52 @@ static bool review() {
   if(ready && Mica::due(halo_finger.t0,firstFrame+450)) {
     const bool yes=tapped(315,338,155,64);
     if(yes || tapped(149,338,155,64)) {
-      Studio::decide(shown,yes);
+      Studio::decide(offer.token,yes);
       halo_finger.tap=false;
     }
   }
   auto &l=confirmation;
   if(!l.begin({}))return false;
   overlay=true;
-  const uint32_t color=(remove || (config && !offer.tls))?0xFFABA0:Mica::accents[offer.color];
+  const uint32_t color=(remove || reclaim || (config && !offer.tls))?0xFFABA0:Mica::accents[offer.color];
   const uint32_t remaining=45000u-min(45000u,unsigned(millis()-offer.stamp));
   l.arc(CX,CX,226,5,0,HALO_PI*2.f*(remaining/45000.f),color,.84f);
-  if(readList || saveList){
+  if(backup){
+    char text[96];
+    const bool web=offer.parts&VoiceBackup::dav;
+    l.label(t24,tr(BackupScreen::title),CX,49,color,1,242);
+    l.label(t24,!offer.parts?tr({"Turn off?","¿Desactivar?","Desactives?","Disattivare?"}):
+      offer.parts==VoiceBackup::all?"Android + WebDAV":web?"WebDAV":"Android",CX,90,TEXT,1,303);
+    if(web){
+      if(halo_text_width(t20,offer.host)>390){
+        // Keep the entire approved authority legible, including its suffix
+        // and any non-default port. Host validation allows ASCII only.
+        const unsigned split=(strlen(offer.host)+1)/2;
+        memcpy(text,offer.host,split);text[split]=0;
+        l.label(t20,text,CX,115,color,.91f,350);
+        l.label(t20,offer.host+split,CX,135,color,.91f,364);
+      }else l.label(t20,offer.host,CX,128,color,.94f,362);
+    }
+    if(offer.parts){
+      if(offer.controls&VoiceBackup::existing)
+        snprintf(text,sizeof(text),tr({"New + %u stored","Nuevas y %u guardadas","Noves i %u de desades","Nuove e %u salvate"}),unsigned(offer.entities));
+      else snprintf(text,sizeof(text),"%s",tr({"New recordings only","Solo grabaciones nuevas","Només gravacions noves","Solo nuove registrazioni"}));
+      l.label(t20,text,CX,164,TEXT,1,368);
+      l.label(t20,reclaim?tr({"Delete after checking","Borrar tras verificar","Esborra en verificar","Elimina dopo verifica"}):
+        tr({"Keep originals","Conserva originales","Conserva els originals","Conserva originali"}),CX,199,reclaim?color:DIM,1,376);
+      const bool usb=offer.controls&VoiceBackup::charging;
+      const auto hint=(offer.controls&VoiceBackup::whileLocked)?
+        tr({"Also when locked","También con bloqueo","També amb bloqueig","Anche con blocco"}):
+        tr({"Only when unlocked","Solo sin bloqueo","Només sense bloqueig","Solo senza blocco"});
+      snprintf(text,sizeof(text),"%s%s%s",web?"Wi-Fi · ":"",usb?"USB · ":"",hint);
+      l.label(t20,text,CX,232,DIM,.92f,368);
+    }else{
+      l.lines(tr({"Keep all recordings. Forget destinations.","Conserva las notas. Olvida los destinos.",
+        "Conserva les notes. Oblida les destinacions.","Conserva le note. Rimuovi le destinazioni."}),159,3,342,DIM);
+    }
+    snprintf(text,sizeof(text),"%08lx",(unsigned long)offer.crc);
+    l.label(t24,text,CX,271,color,1.08f,305);
+  } else if(readList || saveList){
     char text[96];
     l.label(t24,tr(HomePages::tile('T').title),CX,59,color);
     l.label(t24,readList?tr({"Share your list?","¿Compartir la lista?","Comparteixes la llista?","Condividi l’elenco?"}):

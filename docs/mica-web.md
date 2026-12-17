@@ -105,6 +105,7 @@ La targeta d’**Avui** prioritza la reunió en curs o la cita següent amb hora
 
 ### Obre una nota gravada al rellotge
 
+- **Per fer [còpies automàtiques](copies-audio.md)**, ves a **Taller → Rellotge físic → Còpies** o a **Connecta → USB**. Pots configurar WebDAV i conservar la vinculació amb Pocket per a Android.
 - **Amb Bluetooth**, connecta el rellotge, obre **Bluetooth → Comparteix les notes** al canell i torna a **Connecta → Bluetooth → Notes del rellotge** al Mac. El permís dura deu minuts. Prem **Llegeix la llista**, tria una nota i prem **Obre la nota al Mac**. Es copia l’àudio amb les marques, sense esborrar-lo del rellotge.
 - **Amb un fitxer**, per exemple descarregat del panell Wi-Fi, prem **Veu → Obre un àudio**. S’admeten Ogg Opus mono del rellotge de fins a 18 MB i WAV PCM de 16 bits de fins a 87 MB.
 - **Veu → Última importació** recupera l’última còpia de la pestanya. Pots escoltar-la, baixar l’original i transcriure’l. Desa el text abans de prémer **Tanca la còpia** o d’obrir una altra nota.

@@ -48,6 +48,7 @@ DOCS = {
     "pocket": "Mica Pocket",
     "calendari": "Calendari",
     "pomodoro-tasques": "Pomodoro i Tasques",
+    "copies-audio": "Còpies d’àudio",
     "gestos": "Inici, dreceres i avisos",
     "boto": "Botó BOOT",
     "taller": "Apps i mascotes",

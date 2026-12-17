@@ -1,4 +1,5 @@
 #include "phone.h"
+#include "backup.h"
 #include "wake.h"
 #include "studio.h"
 #include "ancs.h"
@@ -52,7 +53,9 @@ bool initialized;
 std::atomic<bool> recording;
 Mica::Fact pendingFact;
 bool mayReport;
-std::atomic<uint32_t> permissionUntil;
+std::atomic<uint32_t> permissionUntil,session{1};
+std::atomic<bool> archiveClient;
+void invalidateBackup(){archiveClient=false;++session;VoiceBackup::disconnected();}
 bool linked() {
   return wanted && secure && subscribed && conn!=BLE_HS_CONN_HANDLE_NONE;
 }
@@ -75,10 +78,11 @@ void caption(const char *text) {
   portEXIT_CRITICAL(&lock);
 }
 
-bool send(const void *p,size_t n,unsigned timeout=140,bool wakeReceipt=false) {
+bool send(const void *p,size_t n,unsigned timeout=140,bool wakeReceipt=false,uint32_t epoch=0) {
   uint32_t at=millis();
   while (linked() && (!Mica::locked || wakeReceipt)) {
     auto handle=conn.load();
+    if(epoch && (epoch!=session.load() || !linked() || handle!=conn))return false;
     if (ble_att_mtu(handle)<n+3) return false;
     auto *buf=ble_hs_mbuf_from_flat(p,n);
     if (buf && ble_gatts_notify_custom(handle,outHandle,buf)==0) return true;
@@ -97,6 +101,7 @@ int event(ble_gap_event *ev,void *) {
           ble_gap_terminate(ev->connect.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
           break;
         }
+        invalidateBackup();
         secure=subscribed=false;
         conn=ev->connect.conn_handle;
         int result=ble_gap_security_initiate(conn);
@@ -113,6 +118,7 @@ int event(ble_gap_event *ev,void *) {
       Ancs::disconnect();
       agendaBatch.discard();recheckAgenda=false;
       conn=BLE_HS_CONN_HANDLE_NONE;
+      invalidateBackup();
       secure=subscribed=permission=pressed=false;
       rejecting=0;
       forecastEnabled=forecastWanted=profileWanted=false;
@@ -129,6 +135,7 @@ int event(ble_gap_event *ev,void *) {
       if (ev->subscribe.conn_handle==conn && ev->subscribe.attr_handle==outHandle) {
         subscribed=ev->subscribe.cur_notify;
         if (!subscribed) {
+          invalidateBackup();
           Studio::cancel(Studio::Link::Phone);
           Mica::Wake::shared.disconnect();
           Ancs::disconnect();
@@ -146,7 +153,7 @@ int event(ble_gap_event *ev,void *) {
       ble_gap_conn_desc desc{};
       secure=!ev->enc_change.status && !ble_gap_conn_find(ev->enc_change.conn_handle,&desc)
              && desc.sec_state.encrypted && desc.sec_state.authenticated;
-      if (!secure) ble_gap_terminate(ev->enc_change.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
+      if (!secure) {invalidateBackup();ble_gap_terminate(ev->enc_change.conn_handle,BLE_ERR_REM_USER_CONN_TERM);}
       break;
     }
     case BLE_GAP_EVENT_PASSKEY_ACTION: {
@@ -252,11 +259,26 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
   // Authenticated revocations must also work while the screen is locked.
   const bool revoke=(n==1 && buf[0]=='C') || (n==2 && (buf[0]=='N' || buf[0]=='Y') && buf[1]=='-') ||
                     (n==2 && buf[0]=='Y' && buf[1]=='0');
-  if (Mica::locked && !revoke) {
+  // This hello advertises support for the archive framing, never access to
+  // a note. While locked a previously bonded Pocket may resume just this
+  // channel, subject to the explicit background grant and a new challenge.
+  if(n==2 && buf[0]=='^' && (buf[1]=='H' || buf[1]=='L')){
+    if(ble_att_mtu(handle)<177 || (buf[1]=='H'?bool(Mica::locked):(!Mica::locked || !VoiceBackup::background())))
+      return BLE_ATT_ERR_UNLIKELY;
+    if(buf[1]=='L')recheckAgenda=true;
+    archiveClient=true;
+    return 0;
+  }
+  const bool archiveReply=buf[0]=='^' && VoiceBackup::background() && VoiceBackup::busyPhone();
+  if (Mica::locked && !revoke && !archiveReply) {
     agendaBatch.discard();
     return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
   }
   char *data=buf+1;
+  if (buf[0]=='^') {
+    if(ble_att_mtu(handle)<177 || memchr(data,0,n-1))return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+    return VoiceBackup::input(data,n-1)?0:BLE_ATT_ERR_UNLIKELY;
+  }
   if (buf[0]=='@') {
     if (ble_att_mtu(handle)<177 || recording || exporting || audioReady)
       return BLE_ATT_ERR_INSUFFICIENT_RES;
@@ -398,7 +420,7 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
       if (audioReady) { speaking=speaker && xStreamBufferBytesAvailable(speaker); endVoice=true; replyUntil=0; }
       break;
     case 'L': case 'G': {
-      if (!canExport() || ble_att_mtu(handle)<177 || recording || audioReady || Studio::busy())
+      if (!canExport() || VoiceBackup::busyPhone() || ble_att_mtu(handle)<177 || recording || audioReady || Studio::busy())
         return BLE_ATT_ERR_INSUFFICIENT_AUTHOR;
       uint32_t id=0;
       if ((buf[0]=='L' && n!=1) || (buf[0]=='G' && (!decimal(data,n-1,id) || !id || !recordings_find(id).id)))
@@ -533,13 +555,22 @@ void voice(void *) {
   vTaskDelete(nullptr);
 }
 }
+bool backupReady(){
+  return archiveClient && linked() && !recording && !pressed && !exporting && !audioReady && !speaking &&
+         !canExport() && (!Mica::locked || VoiceBackup::background()) && !Mica::wifiPending &&
+         Mica::radio==Mica::Radio::Phone && ble_att_mtu(conn)>=177;
+}
+uint32_t backupEpoch(){return session.load();}
+bool backupSend(const void *p,unsigned n,uint32_t epoch){
+  return epoch && epoch==session.load() && backupReady() && send(p,n,1200,VoiceBackup::background(),epoch);
+}
 Snapshot snapshot() {
   portENTER_CRITICAL(&lock);
   Snapshot s=state;
   portEXIT_CRITICAL(&lock);
   s.access=canExport();
   s.streaming=recording;
-  s.transferring=exporting;
+  s.transferring=exporting || VoiceBackup::busyPhone();
   s.level=amplitude;
   s.answering=audioReady;
   s.speaking=speaking;
@@ -548,7 +579,7 @@ Snapshot snapshot() {
 }
 void refreshWeather() { forecastWanted=true; }
 void enable(bool on) { wanted=on; }
-void eraseBonds() { forget=true; wanted=true; }
+void eraseBonds() { VoiceBackup::action(VoiceBackup::ForgetPhone);forget=true;wanted=true; }
 void decline(uint32_t call) {
   if (linked() && !Mica::locked && call) {
     rejecting=call;
@@ -561,7 +592,7 @@ void talk(bool down) { pressed=down && linked(); }
 void poll() {
   if (Mica::radio!=Mica::Radio::Phone) {
     if (!wanted || Mica::wifiPending || Mica::radio==Mica::Radio::Scan || Mica::radio==Mica::Radio::Test ||
-        Mica::radio==Mica::Radio::Voice || Mica::radio==Mica::Radio::Home) return;
+        Mica::radio==Mica::Radio::Voice || Mica::radio==Mica::Radio::Home || Mica::radio==Mica::Radio::Backup) return;
     if (!Mica::acquire(Mica::Radio::Phone)) {
       if (Mica::radio!=Mica::Radio::Sync) { wanted=false; mode(Busy); }
       return;
@@ -587,7 +618,7 @@ void poll() {
     Mica::Wake::shared.disconnect();
     permission=pressed=false;
     endVoice=true;
-    if (recording || exporting) return;
+    if (recording || exporting || VoiceBackup::busyPhone()) return;
     if (initialized) {
       if (conn!=BLE_HS_CONN_HANDLE_NONE) ble_gap_terminate(conn,BLE_ERR_REM_USER_CONN_TERM);
       if (synced) ble_gap_adv_stop();
@@ -598,6 +629,7 @@ void poll() {
       Mica::clearCards(false);
       Mica::clearCards(true);
     }
+    invalidateBackup();
     initialized=false;
     synced=secure=subscribed=false;
     conn=BLE_HS_CONN_HANDLE_NONE;

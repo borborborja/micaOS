@@ -146,3 +146,38 @@ export async function wireless({page,box,screen,kind}){
   await screen("wireless-"+kind);
   console.log(kind,"· three Wi-Fi SSIDs, private keys, signed-in list editing, pause and readback OK");
 }
+// Provision only future notes, so the isolated guest never contacts an
+// upstream server. Exercise the real NVS write and cold boot verification.
+export async function archive({page,box,screen,kind}){
+  const read=box.locator("#read");
+  if(kind==="usb")await read.click();
+  await box.locator("#editPanel").waitFor({timeout:26000});
+  assert.equal(await box.locator("#headline").textContent(),"Còpies desactivades");
+  assert(await box.locator("#android").isDisabled());
+  await box.locator("#dav").check();
+  await box.locator("#power").check();
+  await box.locator("#folder").fill("http://invalid.example/records/");
+  await box.locator("#login").fill("test-copy");
+  await box.locator("#password").fill("copy-local-123");
+  await box.locator("#save").click();
+  await box.locator("#notice").filter({hasText:/carpeta HTTPS/}).waitFor();
+  await box.locator("#folder").fill("https://backup.example.invalid/Mica Àudio/");
+  await box.locator("#erase").check();
+  assert(await box.locator("#caution").isVisible());
+  assert(!await box.locator("#include").isChecked());
+  await box.locator("#save").click();
+  await box.locator("#notice").filter({hasText:/verificada/}).waitFor({timeout:26000});
+  assert.equal(await box.locator("#password").inputValue(),"");
+  assert.equal(await box.locator("#login").inputValue(),"");
+  assert.equal(await box.locator("#folder").inputValue(),"");
+  assert.match(await box.locator("#counts").textContent(),/WebDAV · 0 pendents/);
+  assert(await box.locator("#editRow").isVisible());
+  await box.locator("#erase").uncheck();await box.locator("#save").click();
+  await box.locator("#notice").filter({hasText:/verificada/}).waitFor({timeout:26000});
+  await read.click();await box.locator("#notice").waitFor({state:"hidden"});
+  assert(await box.locator("#power").isChecked());
+  assert(!await box.locator("#erase").isChecked());
+  assert(!/test-copy|copy-local-123/.test(await box.innerText()));
+  await screen("backup-"+kind);
+  console.log(kind,"· WebDAV approval, reject HTTP, write-only credentials, reuse, reclaim and power policy OK");
+}

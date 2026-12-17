@@ -121,6 +121,8 @@ summary{cursor:pointer;color:#a6e2d0}
 <small>Selecciona mica-private.json. Conté la credencial del rellotge. Guarda el fitxer en un lloc segur.</small></article>
 <button id="save">Desa els ajustos</button></form>
 <section id="notes" hidden><article><h2>Notes de veu</h2><p id="space"></p>
+<button type="button" class="alt" data-workshop="backup">Còpies automàtiques</button>
+<p>Configura WebDAV aquí. Per copiar a Android, obre Mica Pocket al mòbil.</p>
 <div id="progress" hidden><div class="transfer"><span id="bytes"></span><button id="cancel" class="alt">Cancel·la</button></div><progress id="meter"></progress></div>
 <div id="player" hidden><div class="tools"><b id="track"></b><button id="stop" class="alt">Tanca l’àudio</button></div>
 <audio id="audio" controls preload="metadata"></audio><div id="marks"></div></div>
@@ -171,7 +173,7 @@ function enterWorkshop(which){
     }finally{clearTimeout(timeout)}
   };
   studio=makeWorkshop($("studio"),{
-    online:true,tab:which||"pets",wide:true,send:exchange,read:async()=>(await exchange()).split("\n"),wait:300,
+    online:true,tab:which||"pets",wide:true,backup:true,send:exchange,read:async()=>(await exchange()).split("\n"),wait:300,
     busy(flag){$("finish").disabled=flag;for(const b of document.querySelectorAll("nav button"))b.disabled=flag},
     approval:()=>$("studio").scrollIntoView({block:"start"}),
     async changed(){
@@ -192,8 +194,15 @@ function enterWorkshop(which){
     }
   });
 }
+addEventListener("beforeunload",event=>{
+  if(info&&(studio?.dirtyBackup||studio?.dirtyTasks)){
+    event.preventDefault();event.returnValue="";
+  }
+});
 function panelTab(name,which){
   if(info && (active || studio?.busy))return;
+  if(info && name!=="studio" && (studio?.dirtyBackup || studio?.dirtyTasks) &&
+      !confirm("Descarta els canvis que encara no has desat al rellotge?"))return;
   for(const b of document.querySelectorAll('nav button')){
     const chosen=b.dataset.tab===name;
     b.classList.toggle('active',chosen);b.setAttribute('aria-pressed',chosen);$(b.dataset.tab).hidden=!chosen;

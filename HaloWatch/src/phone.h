@@ -22,3 +22,9 @@ void decline(uint32_t call);
 void poll();
 Snapshot snapshot();
 }
+namespace Phone {
+// Reserved exclusively for the paired, per-recording backup exchange.
+bool backupReady();
+bool backupSend(const void *p,unsigned n,uint32_t epoch);
+uint32_t backupEpoch();
+}

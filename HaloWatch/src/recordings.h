@@ -46,3 +46,7 @@ uint32_t recordings_free_bytes();
 enum class ClipFormat { Wav, Ogg, Marks, Raw };
 using ClipWriter = bool (*)(void *, const uint8_t *, size_t);
 bool recordings_export(uint32_t id, ClipFormat format, ClipWriter send, void *ctx);
+uint32_t recordings_last_id();
+// Read a finalized recording without invoking the decoder or reserving the
+// microphone. A new recording / playback takes priority over background I/O.
+bool recordings_copy(uint32_t id,ClipFormat format,ClipWriter send,void *ctx,bool (*cancelled)());

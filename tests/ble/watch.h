@@ -64,9 +64,36 @@ bool acquire(Radio r){if(radio!=Radio::Off)return false;radio=r;return true;}
 void release(){radio=Radio::Off;}
 }
 RecordingState recordings_state(){return RecordingState::Idle;}
+#ifdef MICA_BACKUP_TEST
+uint32_t fixtureId=42;
+bool fixturePresent=true,fixtureDeleteFails=false;
+uint32_t fixtureOlder=0;
+uint32_t recordings_last_id(){return fixtureId;}
+bool recordings_lock_files(){return true;}
+void recordings_unlock_files(bool){}
+bool recordings_delete(uint32_t id){
+  if(fixtureDeleteFails)return false;
+  if(fixtureOlder && id==fixtureOlder){fixtureOlder=0;return true;}
+  if(id!=fixtureId || !fixturePresent)return false;
+  fixturePresent=false;return true;
+}
+bool recordings_copy(uint32_t id,ClipFormat format,ClipWriter fn,void *arg,bool (*cancelled)()){
+  if(cancelled())return false;
+  return id && ((id==fixtureId && fixturePresent) || id==fixtureOlder) && recordings_export(42,format,fn,arg);
+}
+unsigned recordings_count(){return unsigned(fixturePresent)+unsigned(fixtureOlder!=0);}
+VoiceClip recordings_clip(unsigned index){
+  return index>=recordings_count()?VoiceClip{}:VoiceClip{index||!fixturePresent?fixtureOlder:fixtureId,72000,1780000000,2};
+}
+VoiceClip recordings_find(uint32_t id){
+  for(unsigned i=0;i<recordings_count();++i)if(recordings_clip(i).id==id)return recordings_clip(i);
+  return {};
+}
+#else
 unsigned recordings_count(){return 1;}
 VoiceClip recordings_clip(unsigned index){return index==0?VoiceClip{42,72000,1780000000,2}:VoiceClip{};}
 VoiceClip recordings_find(uint32_t id){return recordings_clip(id!=42);}
+#endif
 bool recordings_export(uint32_t id,ClipFormat format,ClipWriter fn,void *arg){
   assert(id==42);
   if(format==ClipFormat::Marks)return fn(arg,reinterpret_cast<const uint8_t*>("250\n"),4);

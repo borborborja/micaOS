@@ -67,6 +67,8 @@ build/access
 build/ancs
 "${check[@]}" "${ble[@]}" tests/phone.cpp HaloWatch/src/studio.cpp -lz -o build/phone
 build/phone
+"${check[@]}" "${ble[@]}" "${mbed[@]}" -DMICA_BACKUP_TEST tests/backup.cpp HaloWatch/src/studio.cpp -lmbedcrypto -lz -o build/test-backup
+build/test-backup
 "${check[@]}" -Itests/net "${ble[@]}" "${mbed[@]}" tests/net/terminal.cpp -lmbedtls -lmbedx509 -lmbedcrypto -pthread -o build/terminal
 "$py" tests/net/check.py
 "$py" tools/export_intents.py --check

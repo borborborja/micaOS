@@ -307,3 +307,8 @@ progress{width:100%;height:7px;display:block;accent-color:var(--teal);margin-top
 #taskMessage{position:sticky;bottom:6px;z-index:2;margin:8px 0 0;background:#1a3b33;padding:12px 14px;border-radius:16px;color:var(--teal);font-size:14px}
 #taskMessage.problem{background:#462b2b;color:var(--bad)}
 @container tasks (max-width:320px){.taskFields{grid-template-columns:1fr;gap:0}#taskCommit .primary{font-size:14px;padding-inline:12px}}
+.connection:has(#backupTab:not([hidden])){flex-wrap:wrap;row-gap:0}
+.connection:has(#backupTab:not([hidden])) #connection{min-width:76px}
+.connection #backupTab[aria-pressed=true]{color:var(--ink)}
+.connection #backupTab{white-space:nowrap;flex:none}
+@media(max-width:425px){.connection:has(#backupTab:not([hidden])) #connection{flex-basis:calc(100% - 32px)}.connection:has(#backupTab:not([hidden])) #sync{margin-inline-start:auto}}

@@ -5,7 +5,7 @@ import {createInterface} from "node:readline";
 import {strict as assert} from "node:assert";
 import {laboratory} from "./live.mjs";
 import {central} from "./gatt.mjs";
-import {provision,labRoutes,wireless} from "./transfer.mjs";
+import {provision,labRoutes,wireless,archive} from "./transfer.mjs";
 
 const bus=createServer(),connection=once(bus,"connection");
 bus.listen(process.argv[2]);await once(bus,"listening");console.log("READY");
@@ -103,6 +103,8 @@ try{
     await page.click("#bleWifi");
     await page.locator("#studio #connection").filter({hasText:/per a apps/}).waitFor();
     await wireless({page,box:page.locator("#studio #wifiRemote"),screen,kind:"ble"});
+    await page.locator("#studio #backupTab").click();
+    await archive({page,box:page.locator("#studio #backupRemote"),screen,kind:"ble"});
     await tab("ble");
     await page.click("#quickBLE summary");await page.click("#bleKeys");
     const box=page.locator("#studio");

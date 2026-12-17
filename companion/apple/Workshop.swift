@@ -203,7 +203,8 @@ struct PocketPortrait:View {
     @Published var promptVisible=false
     @Published var homePending=false
     @Published var tasksPending=false
-    var pendingEdits:Bool {homePending || tasksPending}
+    @Published var backupPending=false
+    var pendingEdits:Bool {homePending || tasksPending || backupPending}
     @Published var failure=""
     private var exportKey:Int?
     private var idea:(Int,String)?
@@ -250,7 +251,7 @@ struct PocketPortrait:View {
             channel.studio=nil
             if !transaction.isEmpty,let watch,channel.peer==watch {channel.studioCancel(transaction)}
         }
-        transaction="";watch=nil;previousPeer=nil;homePending=false;tasksPending=false
+        transaction="";watch=nil;previousPeer=nil;homePending=false;tasksPending=false;backupPending=false
     }
     func webView(_ view:WKWebView,decidePolicyFor action:WKNavigationAction,
                  decisionHandler:@escaping @MainActor (WKNavigationActionPolicy)->Void) {
@@ -293,7 +294,7 @@ struct PocketPortrait:View {
         let invalid=PocketError("Revisa l’enllaç amb la Mica.")
         guard channel.studio===self,let watch,watch==channel.peer,frame.utf8.count<=232,
               let data=Data(base64Encoded:frame),(10...172).contains(data.count),data[0]==64,
-              "?DIKSNJ+:=-MX".utf8.contains(data[1]) else {throw invalid}
+              "?DIKSNJQ+:=-MX".utf8.contains(data[1]) else {throw invalid}
         let id=String(decoding:data[2..<10],as:UTF8.self)
         guard id.utf8.count==8,let token=UInt32(id,radix:16),token != 0,
               id==String(format:"%08x",token) else {throw invalid}
@@ -336,6 +337,9 @@ struct PocketPortrait:View {
             case "ready":
                 watch=channel.peer;previousPeer=watch
                 ok(key,["connected":watch != nil,"tab":initialTab,"ai":profile.provider != .none,"provider":profile.provider.rawValue])
+            case "pendingBackup":
+                backupPending=item["value"] as? Bool == true
+                ok(key)
             case "pendingTasks":
                 tasksPending=item["value"] as? Bool == true
                 ok(key)

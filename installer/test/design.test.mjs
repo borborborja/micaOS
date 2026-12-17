@@ -315,6 +315,7 @@ test("AP portal · preserve pending shortcut, list a new app and save three gest
   await field("swipes").selectOption({index:2});
   await doc.locator("[data-tab=studio]").click();
   await host.locator("#designsTab").click();
+  assert.equal(await host.locator("#backupRemote").evaluate(node=>node.shadowRoot),null);
   await host.locator("[data-design=pot]").click();
   assert(!(await host.locator("#designDisplay").isVisible()));
   await host.locator("#designInstall").click();await confirmWatch(page,host);
@@ -322,11 +323,19 @@ test("AP portal · preserve pending shortcut, list a new app and save three gest
   assert.equal(await field("hold").inputValue(),"4");
   assert.equal(await field("swipes").evaluate(e=>e.selectedIndex),2);
   await field("shortcut").selectOption("app.pot");await field("triple").selectOption("12");
-  await doc.locator("#save").click();await doc.getByText(/Ajustos desats/).waitFor();
+  await doc.locator("#profile #save").click();await doc.getByText(/Ajustos desats/).waitFor();
   assert.equal(await field("swipes").evaluate(e=>e.selectedIndex),2);
   assert.equal(await page.locator("#swipes").evaluate(e=>e.selectedIndex),2);
   for(const [key,value] of [["hold","4"],["triple","12"],["shortcut","app.pot"]])
     assert.equal(await field(key).inputValue(),value);
+  // The simulator must not offer to take a real user's WebDAV password.
+  await doc.locator("[data-tab=notes]").click();
+  await doc.locator("[data-workshop=backup]").click();
+  const copies=host.locator("#backupRemote");
+  await copies.locator("#notice.bad").filter({hasText:/Mica física/}).waitFor();
+  assert(await copies.locator("#editPanel").isHidden());
+  await doc.locator("[data-tab=profile]").click();
+  await doc.locator("#profile #save").waitFor();
 });
 
 test("Mica Web · set BOOT from Ajustos, switch face and open a user app",async()=>{

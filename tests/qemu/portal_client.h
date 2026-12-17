@@ -185,8 +185,20 @@ static bool workApps(){
   esp_rom_printf("MICA WEB Pomodoro, Tasques, 24 full rows through PIN panel, uninstall OK\n");
   return true;
 }
+static bool backups(){
+  static constexpr char set[]="MAB10000000026\n\nhttps://dav.example.invalid/Notes/\nlocal-test\nlocal-test-password";
+  static constexpr char off[]="MAB10000000100\n\n\n\n";
+  if(call("/studio","@Q0000ffeb")!=200 || !studioResult("@0000ffebQ|1|00000000|0|0|0") ||
+     !studioChange('Y',reinterpret_cast<const uint8_t *>(set),sizeof(set)-1) ||
+     call("/studio","@Q0000ffec")!=200 || !studioResult("@0000ffecQ|1|00000001|2|4|0|0|2|") ||
+     strstr(data,"local-test") || strstr(data,"dav.example") ||
+     !studioChange('Y',reinterpret_cast<const uint8_t *>(off),sizeof(off)-1) ||
+     call("/studio","@Q0000ffed")!=200 || !studioResult("@0000ffedQ|1|00000002|0|0|0|0|0|"))return false;
+  esp_rom_printf("MICA WEB backup approval, count, private receipt and revocation OK\n");
+  return true;
+}
 static bool installStudio() {
-  if(!workApps())return false;
+  if(!backups() || !workApps())return false;
   const auto left=recordings_free_bytes();
   const auto psram=ESP.getFreePsram();
   unsigned offset=0x500000,appBytes=0;

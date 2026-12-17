@@ -128,6 +128,21 @@ MICA_QEMU_EXISTING_BUILD=1 tools/check_qemu.sh
 
 Per a QEMU consulta [l’entorn d’emulació](../tests/qemu/README.md). La prova del panell en navegador amb model de veu s’activa amb `MICA_PANEL_TEST_MODEL` apuntant al fitxer de pesos multilingüe verificat. Pots afegir `MICA_PANEL_BINARY` per provar la distribució empaquetada i `MICA_PANEL_TEST_NOTE` amb un Ogg de prova de micaOS per validar el dictat de notes. Per defecte la llista de models d’Ollama es prova amb un servidor local temporal. `MICA_TEST_OLLAMA` permet utilitzar un servidor real amb `qwen3:4b-instruct` instal·lat.
 
+## Proves de les còpies d’àudio
+
+Després de les proves natives, compila el client de prova amb les capçaleres de libcurl i executa un servidor WebDAV amb TLS en una carpeta temporal. Calen Python 3.9 o posterior i OpenSSL.
+
+```sh
+python3 -m venv build/lab/dav13
+build/lab/dav13/bin/python -m pip install --require-hashes -r tools/openclaw/requirements.lock
+build/lab/dav13/bin/python -m pip install WsgiDAV==4.4.1
+tools/check_webdav.sh
+```
+
+`MICA_DAV_PYTHON` permet seleccionar un altre entorn. `tests/dav/check.py` fa servir el codi C++ del client amb una adaptació de transport per al Mac o Linux. Cobreix àudio, marques, HTTP 401, carpeta absent, certificat incorrecte, redirecció, interrupció, fitxer existent, corrupció i truncament. També comprova que un WAV de 16.320.044 bytes rebut correctament no es torni a escriure si es perd la confirmació. Després de preparar la [imatge de prova d’Xtensa](../tests/qemu/README.md), `tools/check_webdav.sh --qemu` hi afegeix la prova del client HTTP i TLS d’ESP-IDF amb dues arrencades normals i dues més amb la memòria limitada. A la darrera arrencada, la captura estèreo s’atura per falta d’espai i la Mica ha de recuperar-lo després de verificar la còpia.
+
+`tools/check_native.sh` també prova la cua, la persistència dels rebuts, la pausa, la càrrega, la reutilització d’identificadors i la retirada després de la confirmació doble. Les [proves de Bluetooth](bluetooth.md) fan servir l’APK i GATT en Android emulat. `tests/android/InboxCheck.java` cobreix els errors d’escriptura, la repetició, les marques i una transferència de 65.537 paquets. La prova d’interfície és `node --test installer/test/backup.test.mjs`.
+
 ## Xarxes i gestió des de l’instal·lador
 
 `tools/build_installer.sh` també genera el simulador després del firmware, de manera que Mica Web pugui comparar l’empremta del dispositiu abans d’enviar-hi dades. `tools/package_installer.py` incorpora el gestor amb el mateix WASM a `Installa-micaOS.html#gestiona` i a `build/installer/Mica-Web.html` per al desplegament web. Les dues vies funcionen sense un servidor de perfils. A la versió incrustada es llegeix la plantilla quan l’usuari entra al gestor. Les opcions que necessiten el pont local queden fora d’aquest mode.

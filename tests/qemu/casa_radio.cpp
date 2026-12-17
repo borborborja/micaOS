@@ -1,5 +1,5 @@
 // QEMU has no Wi-Fi. Connect the guest's own TCP loopback to an opaque
-// UART1 byte stream, consumed by a disposable Home Assistant on the host.
+// UART1 byte stream, consumed by a disposable Home Assistant or WebDAV server.
 // All HTTP, certificates, authentication and JSON stay in production code.
 #include "casa_radio.h"
 #include <esp_event.h>
@@ -73,9 +73,7 @@ static void relay(void *ptr) {
   }
 }
 }
-Issue join(const Profile &profile,bool (*stopping)()) {
-  if(strcmp(profile.view.host,"127.0.0.1") || profile.view.port!=8123 || !profile.view.tls || !profile.view.custom)
-    return Issue::Network;
+static Issue loopback(bool (*stopping)()) {
   if(ready)return Issue::Ok;
   const auto status=esp_netif_init();
   if(status!=ESP_OK && status!=ESP_ERR_INVALID_STATE)return Issue::Wifi;
@@ -86,5 +84,11 @@ Issue join(const Profile &profile,bool (*stopping)()) {
   while(!ready && !stopping() && millis()-since<2500)delay(10);
   return ready?Issue::Ok:Issue::Wifi;
 }
+Issue join(const Profile &profile,bool (*stopping)()) {
+  if(strcmp(profile.view.host,"127.0.0.1") || profile.view.port!=8123 || !profile.view.tls || !profile.view.custom)
+    return Issue::Network;
+  return loopback(stopping);
+}
+bool joinDav(bool (*stopping)()){return loopback(stopping)==Issue::Ok;}
 void leave(){}
 } // namespace Casa::Radio

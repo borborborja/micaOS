@@ -77,6 +77,14 @@ static int commandLine(const std::string &message){
   else if(message=="lock")Mica::locked=true;
   else if(message=="unlock")Mica::locked=false;
   else if(message=="permit-notes")Phone::allowNotes(true);
+#ifdef MICA_BACKUP_TEST
+  else if(message=="handover")return !Mica::locked || !VoiceBackup::background() ||
+    !Phone::backupSend("^W",2,Phone::backupEpoch());
+  else if(message=="check-copies"){
+    const auto state=VoiceBackup::view();
+    return state.targets!=1||state.active||state.pending[0]||!fixturePresent||Phone::snapshot().access;
+  }
+#endif
   else if(message=="check-nextclock")return Mica::Wake::shared.mobile().state!=Mica::Wake::Handset::Scheduled;
   else if(message=="check-clockringing")return chronoWatch.bell!=Mica::Chrono::Handset ||
          Mica::Wake::shared.mobile().state!=Mica::Wake::Handset::Action;
@@ -252,6 +260,9 @@ int main(){
       }
     });
   }
+#ifdef MICA_BACKUP_TEST
+  VoiceBackup::mount();
+#endif
   Phone::enable(true);Phone::poll();
   assert(Phone::snapshot().mode==Phone::Advertising);
   assert(Studio::begin());Studio::poll();
@@ -259,7 +270,7 @@ int main(){
   while(std::getline(std::cin,message)){
     tickClock();
     int status=commandLine(message);
-    alarms();Studio::poll();Phone::poll();
+    alarms();Studio::poll();Phone::poll();VoiceBackup::poll();
     if(scheduled)runJob();
     respond(status);
   }

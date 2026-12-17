@@ -1,4 +1,4 @@
-import {provision,labRoutes,wireless} from "./transfer.mjs";
+import {provision,labRoutes,wireless,archive} from "./transfer.mjs";
 import {createServer} from "node:net";
 import {once} from "node:events";
 import {strict as assert} from "node:assert";
@@ -41,9 +41,10 @@ try{
     await screen("usb-done");
     await page.click("#usbNetworks summary");
     await wireless({page,box:page.locator("#usbWifiBody"),screen,kind:"usb"});
+    await archive({page,box:page.locator("#usbBackup"),screen,kind:"usb"});
     await page.click("#leaveWifiUSB");
     await page.locator("#leaveWifiUSB").waitFor({state:"hidden"});
-    assert.equal(approvals,13);
+    assert.equal(approvals,15);
     assert.equal(await page.locator("#usbWifiBody .wnName").count(),0);
   },{standalone,timeout:17000,before:async page=>{
     if(!standalone)await labRoutes(page,digest,link,()=>links++);

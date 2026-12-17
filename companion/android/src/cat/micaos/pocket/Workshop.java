@@ -32,7 +32,7 @@ final class Workshop {
   private int exportKey;
   private byte[] document;
   private AlertDialog authorization,discard;
-  private boolean imagining,homePending,tasksPending;
+  private boolean imagining,homePending,tasksPending,backupPending;
 
   private final String initialTab;
   Workshop(Main ui,String tab){
@@ -121,7 +121,7 @@ final class Workshop {
   }
   void requestClose(){
     if(closed)return;
-    if(!homePending&&!tasksPending){close();return;}
+    if(!homePending&&!tasksPending&&!backupPending){close();return;}
     if(discard!=null && discard.isShowing())return;
     discard=new AlertDialog.Builder(ui)
       .setTitle("Tanca el Taller?")
@@ -183,19 +183,20 @@ final class Workshop {
       switch(message.getString("action")){
         case "ready":
           previousPeer=peer=ui.link.peer();
-          ok(id,new JSONObject().put("connected",ui.link.connected).put("tab",initialTab)
+          ok(id,new JSONObject().put("connected",ui.link.connected).put("tab",initialTab).put("androidBackup",true)
               .put("ai",provider()!=0).put("provider",Brain.providers[provider()]));
           return;
-        case "pendingHome":case "pendingTasks":
+        case "pendingHome":case "pendingTasks":case "pendingBackup":
           if("pendingHome".equals(message.getString("action")))homePending=message.getBoolean("value");
+          else if("pendingBackup".equals(message.getString("action")))backupPending=message.getBoolean("value");
           else tasksPending=message.getBoolean("value");
-          if(!homePending && !tasksPending && discard!=null)discard.dismiss();
+          if(!homePending && !tasksPending && !backupPending && discard!=null)discard.dismiss();
           ok(id,true);
           return;
         case "send":{
           byte[] bytes=Base64.decode(message.getString("frame"),Base64.NO_WRAP);
           if(!ui.link.connected||!ui.link.peer().equals(peer)||bytes.length<10||bytes.length>172||
-              bytes[0]!='@'||"?DIKSNJ+:=-MX".indexOf(bytes[1])<0)throw new IOException();
+              bytes[0]!='@'||"?DIKSNJQ+:=-MX".indexOf(bytes[1])<0)throw new IOException();
           String nonce=new String(bytes,2,8,UTF_8);
           if(!nonce.matches("[a-f0-9]{8}")||nonce.equals("00000000"))throw new IOException();
           if(bytes[1]==':'||bytes[1]=='='||bytes[1]=='X'){
@@ -205,6 +206,20 @@ final class Workshop {
           ui.link.studio(bytes,accepted->{
             if(accepted)ok(id,true);
             else error(id,"La Mica no ha acceptat el paquet. Comprova l’enllaç i torna-hi.");
+          });
+          return;
+        }
+        case "backupKey":{
+          final String owner=peer;
+          if(owner.isEmpty()||!ui.link.peer().equals(owner))throw new IOException();
+          worker.submit(()->{
+            try{
+              String key=AutoCopies.key(ui,owner,true);
+              ui.runOnUiThread(()->{
+                if(!closed&&owner.equals(ui.link.peer())&&owner.equals(peer))ok(id,key);
+                else error(id,"Ha canviat l’enllaç. Torna a connectar la Mica.");
+              });
+            }catch(Exception e){error(id,"No es pot vincular la biblioteca d’aquest Android.");}
           });
           return;
         }

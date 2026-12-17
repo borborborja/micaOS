@@ -119,11 +119,24 @@ final class NetsimCheck {
           data.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,pin);
           typed=entry.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,data);
           require(typed,"PIN input unavailable");
+          // The keyboard may steal the active accessibility window as it
+          // appears. Keep the positive control from the verified peer dialog.
+          if(confirm!=null && confirm.refresh() && click(confirm)){
+            stage("Entered displayed passkey");
+            Thread.sleep(300);
+          }
           continue;
         }
         if(confirm!=null && (entry==null||typed) && click(confirm)){
           stage(entry==null?"Confirmed pairing request":"Entered displayed passkey");
           Thread.sleep(300);
+        }
+      } else if(window.equals("com.android.systemui")&&typed){
+        // A pending shade animation can obscure Settings after the PIN
+        // was entered. Close it and re-read the peer dialog before clicking.
+        if(SystemClock.elapsedRealtime()>shadeAt){
+          shell("cmd statusbar collapse");
+          shadeAt=SystemClock.elapsedRealtime()+1500;
         }
       } else if(window.equals("com.android.systemui")&&expanded){
         for(AccessibilityNodeInfo node:nodes){
@@ -177,6 +190,57 @@ final class NetsimCheck {
       Thread.sleep(100);
     }while(SystemClock.elapsedRealtime()<end);
     throw new AssertionError("Missing request type "+kind);
+  }
+  private void copies(StudioCheck studio)throws Exception{
+    String ui="$('backupRemote').shadowRoot.getElementById";
+    studio.js("$('backupTab').click()");
+    studio.until("!$('backup').hidden&&!$('backup').inert&&!"+ui+"('editPanel').hidden");
+    studio.js("("+ui+"('android').click(),"+ui+"('include').click(),"+ui+"('save').click())");
+    decideKind(13,false);
+    studio.until(ui+"('notice').textContent.includes('cancel·lat')&&!$('backup').inert");
+    studio.js(ui+"('save').click()");
+    decideKind(13,true);
+    studio.until(ui+"('notice').textContent.includes('verificada')&&!$('backup').inert");
+    check("copies");
+    File dir=new File(app.getFilesDir(),"notes");
+    File[] files=dir.listFiles(f->f.getName().endsWith(".ogg")&&new File(f+".origin").isFile());
+    require(files!=null&&files.length==1,"Automatic recording missing");
+    try(InputStream asset=test.getContext().getAssets().open("test.ogg")){
+      ByteArrayOutputStream bytes=new ByteArrayOutputStream();byte[] buffer=new byte[4096];
+      int count;
+      while((count=asset.read(buffer))!=-1)bytes.write(buffer,0,count);
+      require(Arrays.equals(bytes.toByteArray(),Files.readAllBytes(files[0].toPath())),"Automatic audio changed");
+      require("250\n".equals(new String(Files.readAllBytes(new File(files[0]+".marks").toPath()),UTF_8)),"Automatic marker changed");
+    }
+    studio.js(ui+"('read').click()");
+    studio.until(ui+"('headline').textContent==='Tot al dia'&&!$('backup').inert");
+    // Include the same note again. A lost receipt must never duplicate it.
+    studio.js("("+ui+"('include').click(),"+ui+"('locked').click(),"+ui+"('save').click())");decideKind(13,true);
+    studio.until(ui+"('notice').textContent.includes('verificada')&&!$('backup').inert");
+    test.runOnMainSync(()->WristService.keep(screen.link));
+    Thread.sleep(250);
+    tap("lock");tap("handover");
+    boolean[] limited={false};
+    for(int tries=0;tries<220&&!limited[0];tries++){
+      Thread.sleep(100);
+      test.runOnMainSync(()->limited[0]=screen.link.peer().isEmpty()&&address.equalsIgnoreCase(screen.link.archivePeer()));
+    }
+    require(limited[0],"Did not resume the private archive channel while locked");
+    await("check-copies","ok",18);
+    require(!linked(),"General device access while locked");
+    tap("unlock");
+    for(int i=0;i<100&&!linked();i++)Thread.sleep(100);
+    require(linked(),"General link not resumed after unlock");
+    test.runOnMainSync(()->WristService.stop(screen.link));
+    studio.until("!$('backup').inert");
+    studio.js("$('backupTab').click()");
+    studio.until("!"+ui+"('editPanel').hidden&&!$('backup').inert&&"+ui+"('locked').checked");
+    stage("Wi-Fi handover · bonded archive-only reconnect while locked, restored full channel on unlock");
+    files=dir.listFiles(f->f.getName().endsWith(".ogg"));
+    require(files!=null&&files.length==1,"Duplicate after retransmission");
+    studio.js("("+ui+"('android').click(),"+ui+"('save').click())");decideKind(13,true);
+    studio.until(ui+"('headline').textContent==='Còpies desactivades'&&!$('backup').inert");
+    stage("Private automatic archive · refused, accepted, HMAC, SHA-256, metadata, deduplication, manual access still off");
   }
   private void workApps(StudioCheck studio)throws Exception{
     studio.js("$('appsTab').click()");
@@ -295,6 +359,7 @@ final class NetsimCheck {
     stage("Verified physical gestures and flashlight shortcut with wrist consent");
     wifi(studio);
     workApps(studio);
+    copies(studio);
     studio.js("$('petsTab').click()");
     studio.photo();
     test.runOnMainSync(()->screen.workshop.close());
@@ -386,7 +451,7 @@ final class NetsimCheck {
     File[] files=null;
     for(int i=0;i<100;i++){
       Thread.sleep(90);
-      files=vault.listFiles(f->f.getName().endsWith(".ogg")&&new File(f+".marks").isFile());
+      files=vault.listFiles(f->f.getName().endsWith(".ogg")&&new File(f+".marks").isFile()&&!new File(f+".origin").exists());
       if(files!=null && files.length>0)break;
     }
     require(files!=null&&files.length==1,"Missing BLE note or marks");

@@ -4,6 +4,8 @@ El conjunt utilitza el [QEMU d’Espressif](https://github.com/espressif/qemu) p
 
 La configuració original d’aquesta versió limita la flaix emulada a 16 MiB. El pedaç `tests/qemu/esp32s3-32m.patch` modifica només l’emulador de prova. Incorpora el model `is25lp256`, corregeix la selecció de la PSRAM durant les operacions de la ROM, ajusta els cicles buits de lectura QIO i permet compilar sense slirp. Es distribueix amb els termes de la font corresponent de QEMU. Cap d’aquests canvis forma part del firmware instal·lable.
 
+El segon pedaç, `tests/qemu/esp32s3-gdma.patch`, permet que el controlador GDMA d’Xtensa vegi també la memòria externa a través de la finestra de dades del model. El firmware usa aquesta ruta per als blocs TLS de les còpies. Es mantenen els motors AES i SHA de l’emulador. La finestra de perifèrics queda fora de l’abast del controlador. Si utilitzes `MICA_QEMU_BIN`, compila el teu executable amb els dos pedaços.
+
 ## Reprodueix les proves
 
 En un Ubuntu de desenvolupament calen les dependències de [compilació de micaOS](../../docs/desenvolupament.md) i les d’aquesta compilació de QEMU.
@@ -14,7 +16,7 @@ tools/build_installer.sh
 MICA_QEMU_EXISTING_BUILD=1 tools/check_qemu.sh
 ```
 
-`tools/check_qemu.sh` clona la revisió a `build/qemu/source`, comprova el commit, aplica el pedaç i construeix `qemu-system-xtensa` a `build/qemu/out`. El mode de reutilització compara l’aplicació amb la de `build/installer` i reutilitza la seva clau pública. També es pot executar `tools/check_qemu.sh` sense variable per generar un firmware nou. Per al lector de QR cal haver executat `npm ci --prefix installer`. Ja s’executa durant `tools/build_installer.sh`. Es pot especificar una còpia pròpia de l’emulador modificat amb `MICA_QEMU_BIN`.
+`tools/check_qemu.sh` clona la revisió a `build/qemu/source`, comprova el commit, aplica els dos pedaços i construeix `qemu-system-xtensa` a `build/qemu/out`. El mode de reutilització compara l’aplicació amb la de `build/installer` i reutilitza la seva clau pública. També es pot executar `tools/check_qemu.sh` sense variable per generar un firmware nou. Per al lector de QR cal haver executat `npm ci --prefix installer`. Ja s’executa durant `tools/build_installer.sh`. Es pot especificar una còpia pròpia de l’emulador modificat amb `MICA_QEMU_BIN`.
 
 Les proves fan servir imatges temporals de 32 MiB i QMP. No obren el port USB. L’emulador arrenca amb `-machine esp32s3 -m 8M -nographic -global driver=ssi_psram,property=is_octal,value=on`. El programari s’executa a les CPU emulades. Els temps observats a l’emulador no mesuren el rendiment de la placa.
 
@@ -37,7 +39,7 @@ El navegador es connecta al servidor local amb un perfil temporal. El transport 
 
 Es comproven la revisió prèvia, els permisos, la transferència i un altre inici de l’ESP amb la mateixa flaix. El perfil de la prova inclou una app MICA1, una de gràfica MICA2, dues esferes, una mascota, Casa i les dreceres. L’esfera de destí ocupa una plaça diferent a l’ESP. En transferir el perfil, l’ordre `0H125D3` es transforma en `0H124D3`. Per USB es comprova el mateix ordre després del reinici. Per Bluetooth, el Taller modifica també el triple clic, llegeix les pàgines amb K4, amaga Casa i Avui, afegeix Temps i sincronitza `W01243`. Tot seguit recupera Casa, arrossega Meridià al principi i talla el Bluetooth abans de sincronitzar. La prova torna a anunciar el servei GATT del mateix perifèric al navegador de laboratori i obre l’esborrany des de la portada. L’usuari ha de prémer **Sincronitza** per enviar `4W0123H`. Es comproven la lectura final, l’aïllament del perfil virtual i la persistència després del reinici. També es crea una nota amb el micròfon de prova, es comprova el permís del canell i es llegeixen l’àudio i les marques des de Chrome. El receptor valida la seqüència i el CRC i comprova l’exportació Opus. La prova no mesura la ràdio, el cable, l’aparellament de macOS ni els gestos d’una persona davant la placa.
 
-Per repetir els dos traspassos sense el servei de Mica Web, genera l’instal·lador i executa les mateixes ordres amb `MICA_STATIC_LAB=1`. S’obre una còpia de l’HTML autònom amb l’empremta de laboratori. En les quatre variants es comprova el permís per llegir les xarxes, l’edició, l’ordre, la pausa, la represa i la persistència de les claus després d’una nova arrencada. El panell, al seu torn, comprova que no es retornin contrasenyes i que no s’acceptin revisions obsoletes.
+Per repetir els dos traspassos sense el servei de Mica Web, genera l’instal·lador i executa les mateixes ordres amb `MICA_STATIC_LAB=1`. S’obre una còpia de l’HTML autònom amb l’empremta de laboratori. Les quatre variants comproven també l’aprovació de les còpies a WebDAV, el rebuig de les adreces HTTP i la persistència dels ajustos. En les quatre variants es comprova el permís per llegir les xarxes, l’edició, l’ordre, la pausa, la represa i la persistència de les claus després d’una nova arrencada. El panell, al seu torn, comprova que no es retornin contrasenyes i que no s’acceptin revisions obsoletes.
 
 En cada traspàs s’instal·len també Pomodoro i Tasques. El test comprova que la llista està desmarcada per defecte, la selecciona i desa una tasca pendent amb accent i prioritat i una de feta. Per Bluetooth les torna a llegir i reobre la segona. La verificació de l’estat després d’un reinici comprova títols, prioritat, contingut i estat de les dues files. Les traces de la consola no poden contenir els títols.
 
@@ -67,3 +69,14 @@ El segon pas requereix la compilació anterior de `tools/check_qemu.sh`. El prog
 Els registres queden a `build/qemu/smoke.log`, `scenario.log`, `portal.log` i `rollback.log`. Un primer muntatge de LittleFS sense cap volum pot mostrar un error abans de la inicialització. El cas de disc desconegut comprova que no es formati si hi ha informació a conservar.
 
 Les simulacions no cobreixen el bus i el panell reals, la RF, la captura i l’altaveu físics ni la bateria. Aquestes proves es fan sobre una 1.75C seguint el [protocol de validació](../../docs/release-checks.md).
+
+## Enviament d’àudio a WebDAV
+
+Després de compilar la imatge de prova, segueix la [preparació de l’entorn WebDAV](../../docs/desenvolupament.md) i executa `tools/check_webdav.sh --qemu`. Es creen una carpeta WebDAV, una autoritat TLS i una clau d’un sol ús. Cap credencial del rellotge ni del sistema amfitrió intervé en la prova.
+
+`tests/dav/xtensa.py` arrenca dues vegades la mateixa flaix temporal. El marcador `MICADAV1` només s’interpreta a la compilació de QEMU. `dav_client.h` introdueix la configuració a través de Studio i en simula l’aprovació. La transmissió usa el client HTTP d’ESP-IDF, la verificació TLS amb l’arrel de prova, el micro simulat, Opus, NVS i LittleFS. `casa_radio.cpp` substitueix l’associació a una xarxa Wi-Fi per TCP local. `opaque_tcp.py` transporta els bytes xifrats de la UART1 al servidor WsgiDAV temporal.
+
+La primera arrencada grava una nota amb una marca. El servidor altera un sol byte de la primera lectura de l’Ogg. El test exigeix que es conservi l’original, que els dos fitxers es verifiquin al reintent sense cap segona escriptura i que la Mica alliberi espai. En arrencar de nou, la Mica ha de recuperar el darrer identificador, reutilitzar els ajustos i copiar una gravació estèreo amb el número següent. Es verifiquen les onze peticions, els noms, els resums, les marques i el WAV. La mateixa seqüència es repeteix amb 40 KiB de RAM interna addicionals ocupats per fer més exigent l’obertura de la sessió TLS. A cada execució es registra el mínim de memòria interna disponible.
+
+A la segona sèrie també es redueix la partició `recordings` de la imatge temporal a 35 blocs de 4 KiB, sense canviar l’adreça d’inici ni les altres particions. La gravadora conserva els 96 KiB de reserva. Després de la primera còpia hi ha 32 KiB disponibles per a àudio. S’exigeix que la captura estèreo s’aturi amb `RecordingError::Full`, que no quedi cap byte per continuar gravant, que es copiïn totes les mostres i que es recuperin els 32 KiB. La imatge d’instal·lació conserva el mapa original de 32 MiB.
+ La prova no mesura la recepció de ràdio ni el consum d’una placa física.

@@ -22,7 +22,7 @@ final class Link implements AgendaSync.Sink {
   private BluetoothGattCharacteristic input;
   private BluetoothLeScanner scanner;
   private final ArrayDeque<byte[]> outgoing=new ArrayDeque<>();
-  private boolean writing,requesting,authenticating;
+  private boolean writing,requesting,authenticating,archiveOnly;
   private byte[] currentWrite,endCalendar;
   private byte[] studioFrame;
   private java.util.function.Consumer<Boolean> studioAck;
@@ -47,6 +47,11 @@ final class Link implements AgendaSync.Sink {
   @Override public boolean extended(){return fullCalendar;}
   private Runnable done,rejected;
   public String peer(){return connected?authenticated:"";}
+  // Keep the limited channel out of the regular link and authorizations.
+  String archivePeer(){return (connected||archiveOnly)?authenticated:"";}
+  void archiveReply(String reply){
+    if(!archivePeer().isEmpty()&&reply.startsWith("^")&&reply.length()<=100)enqueue(reply.getBytes(UTF_8));
+  }
   static boolean allowed(String peer,String approved){return !peer.isEmpty() && peer.equals(approved);}
   boolean authorized(String option){return allowed(peer(),ui.prefs.getString(option,""));}
   void clearAlerts() {
@@ -78,11 +83,17 @@ final class Link implements AgendaSync.Sink {
     drain();
   }
   private int generation;
-  private long reconnectUntil;
+  private long reconnectUntil,handoverUntil;
+  private boolean wifiHandover;
   private int attempts;
   static int retryDelay(int status,boolean keeping,boolean bonded,long remaining,int attempt){
     if(!keeping||!bonded||status==19||status==22||remaining<4000||attempt<0||attempt>=7)return 0;
     int wait=Math.min(30000,2000<<Math.min(4,attempt));
+    return remaining>wait+2000?wait:0;
+  }
+  static int archiveRetry(boolean bonded,long remaining,int attempt){
+    if(!bonded||attempt<0||attempt>=19||remaining<4000)return 0;
+    int wait=Math.min(30000,3000<<Math.min(4,attempt));
     return remaining>wait+2000?wait:0;
   }
   private void lost(BluetoothGatt old,int status,String message){
@@ -92,10 +103,14 @@ final class Link implements AgendaSync.Sink {
     try{own=device.getAddress().equals(ui.prefs.getString("paired","")) &&
       device.getBondState()==BluetoothDevice.BOND_BONDED;}catch(SecurityException ignored){}
     long now=SystemClock.elapsedRealtime();
-    if(connected){reconnectUntil=now+145000;attempts=0;}
-    int delay=retryDelay(status,true,own,reconnectUntil-now,attempts++);
+    if(connected||archiveOnly){
+      wifiHandover=now<handoverUntil;handoverUntil=0;
+      reconnectUntil=now+(wifiHandover?600000:145000);attempts=0;
+    }
+    int delay=wifiHandover?archiveRetry(own,reconnectUntil-now,attempts++):
+      retryDelay(status,true,own,reconnectUntil-now,attempts++);
     if(delay==0){close(message);return;}
-    reset("Enllaç interromput. Tornant a connectar la Mica…");
+    reset(wifiHandover?"La Mica està fent una còpia per Wi-Fi. Es reprendrà el Bluetooth.":"Enllaç interromput. Tornant a connectar la Mica…");
     int id=generation;
     main.postDelayed(()->{
       if(generation!=id)return;
@@ -122,17 +137,18 @@ final class Link implements AgendaSync.Sink {
   private boolean failed;
   private final Runnable timeout=()->{if(!connected)lost(gatt,8,"Sense resposta. Obre Bluetooth a la Mica i torna-hi.");};
 
-  Link(Main ui){this.ui=ui;}
+  final AutoCopies copies;
+  Link(Main ui){this.ui=ui;copies=new AutoCopies(this);}
   private void note(String s){ui.status(s);}
   void close(String reason){
-    WristService.stop(this);reconnectUntil=0;attempts=0;
+    WristService.stop(this);reconnectUntil=handoverUntil=0;wifiHandover=false;attempts=0;
     reset(reason);
   }
   private void reset(String reason){
-    generation++;
+    generation++;copies.reset();
     main.removeCallbacksAndMessages(null);
     if(connected)ui.cancelSpeech();
-    connected=writing=requesting=authenticating=false;
+    connected=archiveOnly=writing=requesting=authenticating=false;
     currentWrite=null;authenticated="";fullCalendar=false;studioComplete(false);
     Alerts.end(this);
     outgoing.clear();
@@ -222,7 +238,15 @@ final class Link implements AgendaSync.Sink {
           if(sent==studioFrame)studioComplete(status==BluetoothGatt.GATT_SUCCESS);
           drain();return;
         }
+        if(authenticating && sent!=null && sent.length==2 && sent[0]=='^' && sent[1]=='L'){
+          if(status!=BluetoothGatt.GATT_SUCCESS){clockProbe();return;}
+          main.removeCallbacks(timeout);authenticating=false;archiveOnly=true;
+          authenticated=g.getDevice().getAddress();
+          note("Mica bloquejada · Només còpies autoritzades");
+          drain();return;
+        }
         if(status!=BluetoothGatt.GATT_SUCCESS){
+          if(sent!=null && sent[0]=='^'){drain();return;}
           if(sent!=null && sent[0]=='U'){
             ui.wake.failed("Revisa el bloqueig del rellotge i la versió de micaOS.");drain();return;
           }
@@ -236,13 +260,13 @@ final class Link implements AgendaSync.Sink {
           outgoing.clear();studioComplete(false);note("La Mica ha rebutjat la petició. Revisa els permisos i el bloqueig.");
           return;
         }
-        if(authenticating){
-          authenticating=false;connected=true;main.removeCallbacks(timeout);reconnectUntil=0;attempts=0;
+        if(authenticating && sent!=null && sent[0]=='T'){
+          archiveOnly=false;authenticating=false;connected=true;main.removeCallbacks(timeout);reconnectUntil=handoverUntil=0;wifiHandover=false;attempts=0;
           authenticated=g.getDevice().getAddress();
           ui.prefs.edit().putString("paired",authenticated).apply();
           g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
           note("Mica connectada · Hora sincronitzada");
-          send("H?");
+          send("^H");send("H?");
           ui.connectedPhone();
         }else if(sent!=null && sent==endCalendar){
           Runnable success=done;flushCalendar(false);
@@ -252,7 +276,14 @@ final class Link implements AgendaSync.Sink {
       });
     }
     @Override public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] data){
-      current(g,()->{if(connected)receive(data);});
+      current(g,()->{
+        if(connected || (archiveOnly && data.length>0 && data[0]=='^'))receive(data);
+        else if(archiveOnly && !authenticating && data.length==2 && data[0]=='C' && data[1]=='?'){
+          // The watch sends the agenda refresh only after unlocking. Finish
+          // the usual clock handshake before allowing any general traffic.
+          authenticating=true;main.postDelayed(timeout,14000);clockProbe();
+        }
+      });
     }
   };
   private void waitForBond(BluetoothGatt g){
@@ -263,6 +294,11 @@ final class Link implements AgendaSync.Sink {
     if(connected||authenticating)return;
     authenticating=true;
     note("Comprovant l’enllaç…");
+    if(WristService.keeping(this) && g.getDevice().getAddress().equals(ui.prefs.getString("paired","")))
+      enqueue("^L".getBytes(UTF_8));
+    else clockProbe();
+  }
+  private void clockProbe(){
     enqueue(("T"+System.currentTimeMillis()/1000).getBytes(UTF_8));
   }
   void wake(String text){
@@ -306,7 +342,7 @@ final class Link implements AgendaSync.Sink {
     outgoing.add(data);drain();
   }
   private void drain(){
-    if((!connected&&!authenticating)||gatt==null||writing)return;
+    if((!connected&&!archiveOnly&&!authenticating)||gatt==null||writing)return;
     java.util.Deque<byte[]> queue=outgoing.isEmpty()?calendarFrames:outgoing;
     if(queue.isEmpty())return;
     byte[] data=queue.peek();
@@ -331,6 +367,13 @@ final class Link implements AgendaSync.Sink {
   }
   private void receive(byte[] raw) {
     if(raw.length==0)return;
+    if(raw[0]=='^'){
+      if(raw.length==2&&raw[1]=='W'){
+        if(WristService.keeping(this))handoverUntil=SystemClock.elapsedRealtime()+5000;
+        note("La Mica pausa el Bluetooth per copiar a WebDAV.");
+      }else copies.receive(raw);
+      return;
+    }
     String payload=raw[0]=='V'||raw[0]=='O'?"":new String(raw,1,raw.length-1,UTF_8);
     try {
       switch(raw[0]){

@@ -133,6 +133,8 @@ Obre **Apps** al Taller de Pocket o del panell, instal·la **Casa** i toca **Con
 
 ## 5. Notes de veu
 
+Si et falta espai, obre **Notes → Còpies d’àudio** a Pocket per a Android o **Notes → Còpies automàtiques** al panell de la Mica. La [guia de còpies](copies-audio.md) explica com desar-les al mòbil i a WebDAV i quan es poden retirar els originals.
+
 Des de **Avui** pots consultar la cita en curs o la propera. Toca la targeta, obre **Nota de reunió** i prepara una nota amb el tipus **Reunió**. Només s’inicia en donar-li l’ordre. Demana permís a les persones que hi participin.
 
 | Gravació | Pausa |

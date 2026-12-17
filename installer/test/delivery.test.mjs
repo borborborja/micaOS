@@ -49,10 +49,20 @@ if(dir){
       await page.locator(view).waitFor({state:"visible",timeout:8000});
     }
     await page.goto(url);
+    await page.click('a[href="docs/copies-audio.html"]');
+    assert.equal(await page.textContent("h1"),"Còpies automàtiques d’àudio");
+    await page.locator('article img[src="previews/copies-approve.png"]').waitFor({state:"attached"});
+    await page.goto(url);
     await page.click("#manageMica");
     await page.locator("body.direct #transports").waitFor({timeout:8000});
     await page.click('#transports [data-tab="transfer"]');
     await page.locator("body.direct #usbNetworks").waitFor();
+    await page.click("#usbNetworks > summary");
+    const copies=page.locator("#usbBackup");
+    await copies.locator("#read").waitFor({timeout:8000});
+    assert.equal(await copies.locator("h3").textContent(),"Còpies d’àudio");
+    assert(await copies.locator("#editPanel").isHidden());
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.goto(url);
     await page.click("#start");
     assert.ok(new URL(page.url()).pathname.endsWith("Installa-micaOS.html"));

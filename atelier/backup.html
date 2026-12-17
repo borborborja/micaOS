@@ -1,0 +1,62 @@
+<style>
+:host{display:block;color-scheme:dark;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#f6faf8;--green:#98efd0;--dim:#b3c2c0;--sub:#283334;--bad:#ffbaaa}
+*{box-sizing:border-box;min-width:0} [hidden]{display:none!important}
+h3,p,fieldset{margin:0}fieldset{padding:0;border:none}
+h3{font-size:18px;letter-spacing:-.3px}p,small{font-size:14px;color:var(--dim);margin-top:5px;display:block}
+header,footer,.choice{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:13px;flex-wrap:wrap}footer{margin-top:13px;flex-wrap:wrap}
+.card,#status{background:#1b2324;border:1px solid #2d3a3b;border-radius:20px;margin-top:12px;padding:12px 16px}
+#status{background:#16322e;border-color:#264942}#status p{color:#d2e7df}#status b{color:var(--green)}
+#status small{margin:0 0 3px;font-size:12px;color:#b9d1c9;font-weight:600;letter-spacing:.04em}
+#status #draftLabel{color:#ffdc95}
+#notice{scroll-margin:96px 0 16px;background:#21453c;border-radius:16px;padding:12px 15px;color:#c0ffe8;margin:14px 0}
+#notice.bad{background:#452a2a;color:var(--bad)}
+input,button{font:inherit;border:0;border-radius:13px;color:inherit;appearance:none}
+input:not([type=checkbox]){background:#101718;padding:12px;width:100%;margin-top:6px;font-size:16px}
+input:disabled,button:disabled{opacity:.52}button{color:var(--green);font-weight:600;background:var(--sub);padding:11px 16px;border-radius:24px;cursor:pointer;font-size:14px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+#save{background:var(--green);color:#08241d;flex:1;font-size:16px}
+label:not(.choice){display:block;font-size:14px;margin:12px auto;color:var(--dim)}
+.choice{min-height:55px;cursor:pointer;padding:9px 0;font-weight:600;font-size:16px}
+.choice+.choice,#davInfo{border-top:1px solid #354344}#davInfo{padding:9px 0}
+.choice small{font-weight:400;font-size:13px;line-height:1.35}
+input[type=checkbox]{flex-shrink:0;cursor:pointer;background:#526461;border-radius:18px;position:relative;width:49px;height:30px;margin:0}
+input[type=checkbox]:before{content:"";position:absolute;inset:4px auto auto 4px;background:white;width:22px;height:22px;border-radius:50%}
+input[type=checkbox]:checked{background:#48c39c}input[type=checkbox]:checked:before{transform:translateX(19px)}
+#server,#caution,#newPolicy{color:var(--bad)}#androidHelp{margin:0 0 10px}
+#notes{margin:15px auto 10px;font-size:13px}
+</style>
+<header><h3>Còpies d’àudio</h3><button type="button" id="read">Llegeix la Mica</button></header>
+<p id="intro">Tria on vols guardar les gravacions i les marques de temps del rellotge. Pots activar una o totes dues destinacions.</p>
+<div id="status" hidden><div id="dirty" hidden><small id="draftLabel">CANVIS SENSE DESAR</small><b id="destination"></b><p id="effect"></p></div><div id="saved"><small>A LA MICA</small><b id="headline"></b><div id="counts"></div><p id="policy"></p></div></div>
+<p role="status" id="notice" hidden></p>
+<div id="editPanel" hidden>
+<fieldset id="fields">
+<div class="card">
+  <label class="choice"><span>Android<small>Biblioteca privada de Pocket</small></span><input type="checkbox" id="android" aria-label="Android"></label>
+  <p id="androidHelp"></p>
+  <label class="choice" id="replaceRow"><span>Vincula aquest Android<small>Substitueix el mòbil anterior.</small></span><input type="checkbox" id="replace"></label>
+  <label class="choice"><span>WebDAV<small>Directament des del rellotge</small></span><input type="checkbox" id="dav" aria-label="WebDAV"></label>
+  <div id="davInfo">
+    <p id="wifi"></p><small id="server">El Wi-Fi pot gastar més bateria.</small>
+    <label class="choice" id="editRow">Canvia la carpeta o l’accés<input type="checkbox" id="edit"></label>
+    <div id="details">
+      <label>Carpeta WebDAV existent<input type="url" autocomplete="off" spellcheck="false" autocapitalize="off" id="folder" placeholder="https://núvol.exemple/Mica/" maxlength="256"></label>
+      <label>Usuari<input autocomplete="off" autocapitalize="off" spellcheck="false" id="login" maxlength="80"></label>
+      <label>Contrasenya d’aplicació<input type="password" autocomplete="new-password" id="password" maxlength="160"></label>
+      <small>Fes servir una clau exclusiva amb permís de lectura i escriptura. La Mica la desarà sense xifrar a la memòria del rellotge.</small>
+    </div>
+  </div>
+</div>
+<div class="card" id="options">
+  <label class="choice"><span>Inclou les gravacions actuals<small>També es copiaran les que ja hi ha a la Mica.</small></span><input type="checkbox" id="include"></label>
+  <label class="choice"><span>Només amb USB<small>Espera fins que el rellotge estigui endollat.</small></span><input type="checkbox" id="power"></label>
+  <label class="choice"><span>També amb la Mica bloquejada<small>Després de cada reinici, desbloqueja-la una vegada. Sense aquest permís, la còpia s’atura en bloquejar la pantalla.</small></span><input type="checkbox" id="locked"></label>
+  <label class="choice"><span>Allibera espai<small>Esborra l’original del rellotge quan se n’hagi verificat la còpia a cada destinació.</small></span><input type="checkbox" id="erase"></label>
+  <p id="caution" hidden>La supressió de l’original és definitiva. Si només en queda una còpia a Android, desinstal·lar Pocket també l’esborrarà.</p>
+  <p id="newPolicy" hidden>Hi ha còpies pendents. Si vols mantenir-les a la cua amb els nous ajustos, activa «Inclou les gravacions actuals».</p>
+</div>
+<footer><button type="button" id="discard">Desfés</button><button type="button" id="save">Desa a la Mica</button></footer>
+</fieldset>
+<p id="notes">Pots pausar o desactivar les còpies des d’Ajustos → Còpies d’àudio al rellotge. Les notes de veu no s’envien a la IA.</p>
+</div>

@@ -601,6 +601,28 @@ int main() {
   show(TODAY,"today-it");
   show(LANGUAGE_SCREEN,"languages-it");
   watch_set_language(WatchLanguage::Catalan);
+  show(BackupScreen::screen,"copies-off");
+  {
+    VoiceBackup::View sample{};
+    sample.targets=3;sample.flags=VoiceBackup::reclaim;
+    sample.pending[0]=1;sample.issues[0]=VoiceBackup::Issue::Transfer;
+    sample.pending[1]=2;sample.issues[1]=VoiceBackup::Issue::Wifi;
+    BackupScreen::paint({},sample);
+    captureScreen("copies",BackupScreen::draw);
+    BackupScreen::confirm=true;BackupScreen::paint({},sample);
+    captureScreen("copies-disable",BackupScreen::draw);
+    BackupScreen::confirm=false;
+    Studio::Ticket review{};
+    review.kind=Studio::Kind::Backup;
+    review.stamp=hostms;review.crc=review.token=0x4912a3cf;
+    review.controls=15;review.parts=3;review.entities=3;review.color=2;
+    strcpy(review.host,"nuvol.example.org");
+    assert(Workshop::prompt(review,hostms-800));
+    captureScreen("copies-approve",draw);
+    strcpy(review.host,"gravacions.una.carpeta.amb.un.nom.extraordinariament.llarg.example.org:8443");
+    assert(Workshop::prompt(review,hostms-800));captureScreen("copies-long",draw);
+    Workshop::overlay=false;
+  }
   show(RECORDER_SCREEN,"recorder");
   recstate=RecordingState::Recording;
   for (int i=0;i<22;i++) {hostms+=44;rec_update(.044f);}
