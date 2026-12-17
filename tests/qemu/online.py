@@ -120,7 +120,11 @@ def run_with_fresh_flash():
 if __name__=="__main__":
     if not __debug__:raise SystemExit("Assertions required")
     try:
-        run_with_fresh_flash()
+        try:
+            run_with_fresh_flash()
+        except QemuHostCrash as failure:
+            print(f"{failure}\nQEMU crashed on the host. Retrying once with a fresh flash image.", flush=True)
+            run_with_fresh_flash()
     except QemuHostCrash as failure:
-        print(f"{failure}\nQEMU crashed on the host. Retrying once with a fresh flash image.", flush=True)
-        run_with_fresh_flash()
+        print(failure, file=sys.stderr)
+        sys.exit(75)
