@@ -84,6 +84,8 @@ Si només has canviat l’instal·lador, executa [micaOS · refresh the web inst
 
 ### Comprovació local i allotjament propi
 
+També pots baixar el [web de la RC15 per a allotjament propi](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/micaOS-web-0.9.0-rc15-pages.zip) amb el mateix fitxer OTA signat. Mantén les respostes sense compressió quan el rellotge demani la versió amb `Accept-Encoding: identity`.
+
 Després de [compilar el projecte](desenvolupament.md), prepara una carpeta nova. L’opció `--pinned` comprova que la identitat és la de la distribució. Omet-la només si estàs provant una compilació amb clau pròpia de laboratori.
 
 ```sh
