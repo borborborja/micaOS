@@ -4,7 +4,10 @@ import { clearTest, collect, finishTest } from "./qualification.js";
 import MicaButtons from "../sdk/buttons.js";
 
 const $ = id => document.getElementById(id);
-const { manifest: embedded, files } = JSON.parse($("payload").textContent);
+import { releases, digest, bytes } from "./updates.js";
+const bundle=JSON.parse($("payload").textContent);
+const { manifest: embedded, files } = bundle;
+let versions, installedChoice=false;
 const progress = $("progress");
 const filters = [{ usbVendorId: 0x303a, usbProductId: 0x1001 }];
 const encoder = new TextEncoder();
@@ -14,7 +17,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 let manifest, busy = false, localLink = null, recovery = null;
 
 function navigate() {
-  const route = ["#config", "#help"].includes(location.hash) ? location.hash : "#install-panel";
+  const route = ["#actualitza", "#config", "#help"].includes(location.hash) ? location.hash : "#install-panel";
   for (const section of document.querySelectorAll("main>section")) section.hidden = "#" + section.id !== route;
   for (const a of document.querySelectorAll("nav a")) {
     if (a.hash === route) a.setAttribute("aria-current", "page");
@@ -71,9 +74,14 @@ function report(message, state = "", target = "status") {
 function setBusy(on) {
   busy = on;
   for (const b of document.querySelectorAll(".manage")) b.disabled=on;
-  for (const k of ["install", "backup", "save", "check", "qualify", "duration", "time", "music", "pair", "image", "showReset", "resetWord", "removeData"]) $(k).disabled = on;
-  $("overwrite").disabled = on || !recovery;
-  $("restore").disabled = on || !recovery || !$("overwrite").checked;
+  for(const k of ["chooseUpdate","refreshUpdate","keepUpdate"])$(k).disabled=on || !versions;
+  $("downloadUpdate").disabled=on || !installedChoice;
+  const unavailable=on || !navigator.serial || !manifest || !window.isSecureContext || !crypto.subtle;
+  $("install").disabled=unavailable || !installedChoice;
+  for (const k of ["backup", "save", "check", "qualify", "duration", "time", "music", "pair", "image", "showReset", "resetWord", "removeData"]) $(k).disabled = unavailable;
+  for(const k of ["qualify","showReset"])$(k).disabled=unavailable || !installedChoice;
+  $("overwrite").disabled = unavailable || !recovery;
+  $("restore").disabled = unavailable || !recovery || !$("overwrite").checked;
   updateErase();
 }
 function problem(message) { const e = new Error(message); e.local = true; return e; }
@@ -109,12 +117,9 @@ function readManifest(data) {
   }
   return data;
 }
-async function digest(data) {
-  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
-  return Array.from(hash, b => b.toString(16).padStart(2, "0")).join("");
-}
 async function loadPart(part) {
-  const data = files ? Uint8Array.from(atob(files[part.path]), ch => ch.charCodeAt(0)) :
+  const encoded = (files || bundle.boot)[part.path];
+  const data = part.path==="firmware.bin" ? await versions.image() : encoded ? bytes(encoded) :
     new Uint8Array(await (await getFile(new URL(part.path, manifestUrl))).arrayBuffer());
   if (data.length !== part.size || (await digest(data)) !== part.sha256) throw problem("El fitxer " + part.path + " està malmès.");
   return { data, address: part.offset };
@@ -220,6 +225,7 @@ async function eraseUserData(loader,md5) {
 }
 async function flash(readOnly, restore=false, erase=false) {
   if (erase && !canErase())return;
+  if (!readOnly && !restore && !installedChoice)return;
   if (busy || !manifest || (restore && (!recovery || !$("overwrite").checked))) return;
   setBusy(true);
   progress.hidden = $("next").hidden = true;
@@ -520,23 +526,121 @@ async function localPair() {
     report("L’enllaç ha caducat. Torna al panell i prem Continua per USB.","error","saved");
   }
 }
+function showEdition() {
+  manifest = versions.manifest;
+  const {size,sha256}=manifest.parts[3];
+  const stable=manifest.channel==="stable";
+  $("digest").textContent=$("releaseHash").textContent=sha256.slice(0,16);
+  $("version").textContent=stable?"Versió "+manifest.version:manifest.version+" · Pendent de validar en placa";
+  $("releaseVersion").textContent=manifest.version;
+  $("releaseKind").textContent=stable?"Versió estable":"Candidata · Pendent de validar en placa";
+  $("releaseSize").textContent=((size+132)/1e6).toFixed(2).replace(".",",")+" MB";
+  $("releaseSource").textContent={file:"Fitxer seleccionat",embedded:"Inclosa a l’instal·lador",web:"Versió del web"}[versions.origin];
+  const canInstall=!!navigator.serial && window.isSecureContext;
+  if(canInstall)document.querySelector(".local").classList.remove("error");
+  $("usbFromFile").hidden=versions.origin!=="file" || !canInstall;
+  $("keepUpdate").hidden=true;
+  installedChoice=true;
+  clearTest();
+}
+function updateError(error) {
+  return error.local?error.message:"No s’ha pogut verificar el paquet .mica.";
+}
+async function refresh() {
+  installedChoice=false;
+  $("keepUpdate").hidden=$("usbFromFile").hidden=true;
+  report("Comprovant la versió i la signatura…","","updateStatus");
+  report("","","fileStatus");
+  await versions.latest();
+  showEdition();
+  report("Signatura verificada. El web comprovarà tot el fitxer abans de desar-lo o instal·lar-lo.","done","updateStatus");
+}
+function task(action) {
+  return async()=>{
+    if(busy || !versions)return;
+    setBusy(true);
+    try {await action();}
+    catch(error) {
+      report(updateError(error),"error","updateStatus");
+      if(!installedChoice) report(updateError(error)+" Ves a Actualitza.","error");
+    } finally {setBusy(false);}
+  };
+}
+$("refreshUpdate").onclick=task(async()=>{
+  await refresh();
+  report("Versió preparada per instal·lar.","done");
+});
+$("downloadUpdate").onclick=task(async()=>{
+  if(!installedChoice)return;
+  report("Verificant les dades del fitxer…","","updateStatus");
+  const data=await versions.package();
+  const url=URL.createObjectURL(new Blob([data],{type:"application/octet-stream"}));
+  const link=document.createElement("a");
+  link.href=url;
+  link.download="micaOS-"+manifest.version+".mica";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  $("manualOta").open=true;
+  report("Paquet verificat. Obre el panell Wi-Fi de la Mica i tria el fitxer a Sistema.","done","updateStatus");
+});
+$("chooseUpdate").onchange=task(async()=>{
+  const input=$("chooseUpdate"),file=input.files[0];
+  if(!file)return;
+  input.value="";
+  $("usbFromFile").hidden=true;
+  if(installedChoice)$("keepUpdate").hidden=false;
+  installedChoice=false;
+  report("Verificant el fitxer…","","fileStatus");
+  try {
+    await versions.choose(file);
+    showEdition();
+    report("La signatura i l’empremta coincideixen.","done","fileStatus");
+    report("Fitxer local verificat. No s’ha enviat a cap servidor.","done","updateStatus");
+    report("S’ha seleccionat el fitxer .mica verificat.","done");
+  } catch(error) {
+    report(updateError(error),"error","fileStatus");
+    throw error;
+  }
+});
+$("keepUpdate").onclick=task(async()=>{
+  showEdition();
+  report("","","fileStatus");
+  report("S’ha conservat la versió "+manifest.version+".","done","updateStatus");
+  report("Comprova el model 1.75C. Si hi tens dades, fes primer una còpia.");
+});
 async function init() {
   try {
-    manifest = readManifest(embedded || await (await getFile(manifestUrl)).json());
-    $("digest").textContent = manifest.parts[3].sha256.slice(0, 16);
-    $("version").textContent = manifest.channel === "stable" ? "Versió " + manifest.version :
-      manifest.version + " · Pendent de validar en placa";
-    if (!window.isSecureContext || !navigator.serial || !crypto.subtle) {
-      throw problem("Obre l’HTML autònom amb Chrome o Edge per a ordinador. Si és el lloc web, cal HTTPS o localhost.");
+    setBusy(true);
+    manifest=readManifest(embedded || bundle.site);
+    $("refreshUpdate").hidden=!!embedded;
+    if(embedded){
+      const site=new URL("./",bundle.url);
+      if(site.protocol!=="https:")throw problem("L’adreça de les versions no és vàlida.");
+      site.hash="actualitza";
+      $("openVersions").href=site.href;
+      $("openVersions").hidden=false;
     }
+    if(!window.isSecureContext || !crypto.subtle)throw problem("Obre l’HTML autònom o utilitza HTTPS o localhost.");
+    versions=await releases(bundle,manifest);
+    if(embedded){
+      showEdition();
+      report(manifest.channel==="stable"?"Pots extreure el fitxer sense Internet. Per cercar una versió nova, obre el web de versions.":"Pots extreure el fitxer sense Internet. El canal públic estarà disponible quan es publiqui la versió estable.","","updateStatus");
+    }else{
+      document.querySelector(".local").lastChild.textContent=" Web · USB";
+      await refresh();
+    }
+    if(!navigator.serial)throw problem("Per instal·lar per USB, obre Chrome o Edge per a ordinador. Pots baixar el .mica des d’Actualitza.");
     report("Comprova el model 1.75C. Si hi tens dades, fes primer una còpia.");
     await localPair();
-    setBusy(false);
   } catch (error) {
-    const msg = error.local ? error.message : "No s’ha pogut obrir el paquet. Fes servir l’HTML autònom.";
-    for (const id of ["status", "device", "saved"]) report(msg, "error", id);
+    const msg=error.local?error.message:"No s’ha pogut obrir el paquet. Fes servir l’HTML autònom.";
+    for(const id of ["status","device","saved"])report(msg,"error",id);
+    if(!installedChoice){
+      $("version").textContent="Paquet no disponible";
+      $("releaseVersion").textContent="Sense verificar";
+      report(msg,"error","updateStatus");
+    }
     document.querySelector(".local").classList.add("error");
-    if (!manifest) $("version").textContent = "Paquet no disponible";
-  }
+  } finally {setBusy(false);}
 }
 init();

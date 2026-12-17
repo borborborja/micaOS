@@ -38,6 +38,9 @@ before(async () => {
             async detectFlashSize() { return window.scenario === 'small-flash' ? '16MB' : '32MB'; }
             async writeFlash(options) {
               window.log.writes = options.fileArray.map(file => file.address);
+              const app=options.fileArray.find(f=>f.address===0x10000);
+              if(app)window.log.application=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",app.data)),
+                b=>b.toString(16).padStart(2,"0")).join("");
               window.log.fullErase = options.eraseAll;
               window.log.md5 = options.calculateMD5Hash(new Uint8Array());
               options.reportProgress(0, 1, 1);
@@ -85,9 +88,16 @@ async function run(scenario, check) {
       } });
     }, scenario);
     await page.route("**/app.js", (route) => route.fulfill({ contentType: "application/javascript", body: mockBundle }));
-    if (scenario === "corrupt") await page.route("**/firmware.bin", (route) => route.fulfill({ body: "changed" }));
+    if (scenario === "corrupt") await page.route("**/latest.mica", route => route.request().headers().range ? route.continue() : route.fulfill({ body:"changed" }));
     await page.goto(origin);
     const button = page.locator(scenario.includes("backup") ? "#backup" : "#install");
+    if(scenario==="import"){
+      await page.click("nav a[href='#actualitza']");
+      await page.click("#importUpdate summary");
+      await page.setInputFiles("#chooseUpdate",{name:"update.mica",mimeType:"application/octet-stream",
+        buffer:await readFile(new URL("latest.mica",site))});
+      await page.locator("#usbFromFile").click();
+    }
     if (scenario === "music") { await page.locator("#extras summary").click(); await page.locator("#music").check(); }
     await button.click();
     await page.waitForFunction(() => !document.querySelector("#install").disabled);
@@ -104,6 +114,15 @@ test("updates the firmware through the native USB port without erasing user data
     assert.equal(log.reset && log.closed, true);
     assert.match(await page.getByRole("status").textContent(), /instal·lat i verificat/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  });
+});
+
+test("an imported .mica writes exactly the signed application over USB, without the 132-byte envelope", async()=>{
+  const {parts}=JSON.parse(await readFile(new URL("manifest.json",site)));
+  await run("import",log=>{
+    assert.deepEqual(log.writes,expected);
+    assert.equal(log.application,parts[3].sha256);
+    assert.equal(log.fullErase,false);
   });
 });
 
@@ -138,10 +157,10 @@ test("standalone installer includes the exact five images and needs no server", 
   try {
     await page.goto(file.href);
     assert.ok(await page.locator("#install").isEnabled());
-    assert.match(await page.locator("#version").textContent(), /0\.9\./);
     const bundle=JSON.parse(await page.locator("#payload").textContent());
     const manifest=JSON.parse(await readFile(new URL("manifest.json",site),"utf-8"));
     assert.deepEqual(bundle.manifest,manifest);
+    assert((await page.locator("#version").textContent()).includes(manifest.version));
     for(const part of manifest.parts)assert.deepEqual(Buffer.from(bundle.files[part.path],"base64"),await readFile(new URL(part.path,site)));
     await page.locator(".switch button").nth(2).click();
     assert.equal(await page.locator(".glass img:visible").getAttribute("alt"),"Gravadora amb marcador");
@@ -302,7 +321,7 @@ for (const standalone of [true,false]) test("Direct control from "+(standalone?"
   const errors=[],calls=[];
   page.on("pageerror",e=>errors.push(e.message));
   page.on("console",m=>{if(/Content Security Policy|viola.*directive/.test(m.text()))errors.push(m.text().slice(0,200))});
-  page.on("request",r=>{if(!["document","image","script","stylesheet"].includes(r.resourceType())&&!r.url().endsWith("/manifest.json")&&!r.url().startsWith("blob:"))calls.push(r.url())});
+  page.on("request",r=>{if(!["document","image","script","stylesheet"].includes(r.resourceType())&&r.url()!==origin+"latest.mica"&&!r.url().startsWith("blob:"))calls.push(r.url())});
   try{
     await page.goto(standalone?file.href:origin);
     await page.locator("#manage").click();

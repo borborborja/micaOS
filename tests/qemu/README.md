@@ -14,6 +14,7 @@ En un Ubuntu de desenvolupament calen les dependències de [compilació de micaO
 sudo apt-get install build-essential python3-venv ninja-build pkg-config libgcrypt20-dev libfdt-dev libpixman-1-dev libglib2.0-dev zlib1g-dev
 tools/build_installer.sh
 MICA_QEMU_EXISTING_BUILD=1 tools/check_qemu.sh
+build/openclaw-tests/bin/python -Bu tests/qemu/online.py
 ```
 
 `tools/check_qemu.sh` clona la revisió a `build/qemu/source`, comprova el commit, aplica els dos pedaços i construeix `qemu-system-xtensa` a `build/qemu/out`. El mode de reutilització compara l’aplicació amb la de `build/installer` i reutilitza la seva clau pública. També es pot executar `tools/check_qemu.sh` sense variable per generar un firmware nou. Per al lector de QR cal haver executat `npm ci --prefix installer`. Ja s’executa durant `tools/build_installer.sh`. Es pot especificar una còpia pròpia de l’emulador modificat amb `MICA_QEMU_BIN`.
@@ -25,11 +26,20 @@ Les proves fan servir imatges temporals de 32 MiB i QMP. No obren el port USB. L
 | `smoke.py` | Carregador, particions i firmware sense modificacions | Arrencada SPI, OPI de 8 MiB, NVS, inicialització de LittleFS per sobre de 16 MiB, segon muntatge sense canvis i conservació d’un volum desconegut. L’arrencada arriba a la inicialització de la pantalla. |
 | `scenario.py` | Una segona compilació en una carpeta temporal amb dispositius simulats a `hardware.cpp` | Gestos tàctils, pulsació llarga a l’esfera, giny Avui, canvi de posició, esfera Brisa, recuperació de l’inici, obertura dels avisos, lectura i retirada de l’avís seleccionat, brillantor, dreceres BOOT, silenci, llanterna, nota amb marca, còdec Opus, desplaçament i lectura, tall durant una altra gravació, recuperació, preferències, PIN i avís persistent quan torna l’hora. |
 | `portal.py` | Servidor del firmware i client d’ESP-IDF sobre TCP intern. Només se substitueix el controlador de ràdio i els perifèrics de la placa de prova. | Dos QR recuperats per QMP i llegits amb jsQR, PIN, rebutjos, ajustos, àudio, codificació i marques. Enviament del paquet signat a la ranura inactiva, comprovació byte a byte, cancel·lació, segon enviament, aprovació, arrencada de l’aplicació original, tall i recuperació amb notes i ajustos. |
+| `online.py` | Servidor HTTPS local, certificat efímer i UART1 com a transport de prova sota TLS | Cerca parcial, resposta sencera, signatura, nivell de bateria, xarxa interrompuda, corrupció, cancel·lació, aprovació i recuperació. |
 | `rollback.py` | Carregador original, API OTA d’ESP-IDF, aplicació de prova i, en el cas del tall, candidata sense modificar a `app1` | Validació després d’arrencar, retorn explícit quan falla el tàctil i retorn automàtic del carregador després d’interrompre l’arrencada abans de confirmar la candidata. |
 
 A `scenario.py`, l’entrada tàctil simulada envia una mostra per fotograma al reconeixedor del firmware. El GPIO0 de BOOT està a nivell alt mentre el botó està lliure i a nivell baix durant dues pulsacions llargues. Es comprova que el silenci impedeix l’entrada d’un avís nou, que es conserva l’anterior i que després del reinici es recuperen els gestos, el color i la intensitat de la llanterna.
 
 La prova del panell introdueix els vuit fitxers MICA1, les quatre esferes MICA2 i dues exportacions de Pocket en una zona reservada de la imatge de prova. El client intern envia les dades per HTTP. Es comproven el canvi de menú, una actualització d’app, els comptadors, la selecció d’esfera, les tres dreceres de BOOT, els gestos de l’esfera, la lectura K4 i el canvi d’ordre L1 amb confirmació, la substitució de mascota, la recuperació després del tall i l’espai alliberat en retirar els paquets. Les línies `MICA WEB` mostren la mida dels continguts i les mostres de flaix i RAM de l’ESP32 emulat.
+
+## Actualització directa per HTTPS
+
+Amb `tools/build_installer.sh` i `tools/check_qemu.sh` completats, executa `build/openclaw-tests/bin/python -Bu tests/qemu/online.py`. Cal l’entorn de [proves de micaOS](../../docs/desenvolupament.md). El servidor es limita a la interfície local. Només al firmware instrumentat, la prova fixa un certificat temporal, canvia l’adreça de descàrrega, simula la ràdio i la bateria i redueix la revisió que s’usa a la comparació. La validació de la signatura utilitza la clau pública de la compilació.
+
+El client ESP-IDF obre 16 peticions amb TLS. Un servidor respon amb un 404, ignora una petició parcial, presenta una signatura alterada, proposa una redirecció, canvia la mida total i trunca una baixada a 4.096 bytes. La prova també altera l’últim byte d’un fitxer de longitud correcta. Comprova que tots els rebuigs deixen `app0` com a ranura d’arrencada. A continuació cancel·la una còpia bona, compara `app1` amb el binari de distribució i repeteix la baixada fins a confirmar-la. Interromp la nova arrencada abans de la validació i comprova la recuperació de les preferències. La UART1 a 4 Mbaud només transporta el TCP del banc de proves. Aquest temps no mesura la velocitat Wi-Fi.
+
+Per provar el salt des del panell de la RC13, prepara el seu firmware de prova amb la mateixa clau pública i executa `python3 tests/qemu/portal.py --from-firmware ../micaOS-0.9.0-rc13-source/build/qemu/test-firmware`. El fitxer d’actualització i el binari que es comparen provenen de la compilació actual.
 
 ## Traspàs de Mica Web
 
@@ -43,15 +53,16 @@ Per repetir els dos traspassos sense el servei de Mica Web, genera l’instal·l
 
 En cada traspàs s’instal·len també Pomodoro i Tasques. El test comprova que la llista està desmarcada per defecte, la selecciona i desa una tasca pendent amb accent i prioritat i una de feta. Per Bluetooth les torna a llegir i reobre la segona. La verificació de l’estat després d’un reinici comprova títols, prioritat, contingut i estat de les dues files. Les traces de la consola no poden contenir els títols.
 
-## Migració des de la RC8 fins a la RC12
+## Migració de versions anteriors a la RC14
 
-Compila la RC d’origen amb `tools/firmware.sh --test-qemu` en una carpeta separada amb la mateixa clau pública. Per reproduir el cas amb Wi-Fi, en aquesta còpia de prova afegeix `CHECK_CASE(Mica::setNetwork({"Lab11","sample-fixture"}));` just abans del missatge `cut power during recording` a `tests/qemu/scenario.h`. Utilitza només credencials fictícies. Des de la RC12 compilada, executa l’ordre següent.
+Compila la RC d’origen amb `tools/firmware.sh --test-qemu` en una carpeta separada amb la mateixa clau pública. Per reproduir el cas amb Wi-Fi, en aquesta còpia de prova afegeix `CHECK_CASE(Mica::setNetwork({"Lab11","sample-fixture"}));` just abans del missatge `cut power during recording` a `tests/qemu/scenario.h`. Utilitza només credencials fictícies. Des de la RC14 compilada, executa l’ordre següent.
 
 ```sh
+python3 tests/qemu/upgrade.py ../micaOS-0.9.0-rc13-source/build/qemu/test-firmware
 python3 tests/qemu/upgrade.py ../micaOS-0.9.0-rc12-source/build/qemu/test-firmware
 ```
 
-El programa crea una flaix temporal i arrenca la versió d’origen amb els perifèrics de prova. A partir de la RC9 també desa un ordre personalitzat de pàgines. Canvia només `app0` per la RC13 sense modificar, fa dues arrencades i llegeix les preferències amb el monitor de QEMU. Si hi ha una Wi-Fi prèvia, comprova els 98 bytes del registre antic dins de la llista nova sense mostrar-ne el contingut. Finalment, recupera el programa anterior a la mateixa partició abans de fer canvis a la llista. El protocol OTA i la recuperació automàtica es proven per separat amb `portal.py` i `rollback.py`.
+El programa crea una flaix temporal i arrenca la versió d’origen amb els perifèrics de prova. A partir de la RC9 també desa un ordre personalitzat de pàgines. Canvia només `app0` per la RC14 sense modificar, fa dues arrencades i llegeix les preferències amb el monitor de QEMU. Si hi ha una Wi-Fi prèvia, comprova els 98 bytes del registre antic dins de la llista nova sense mostrar-ne el contingut. Finalment, recupera el programa anterior a la mateixa partició abans de fer canvis a la llista. El protocol OTA i la recuperació automàtica es proven per separat amb `portal.py` i `rollback.py`.
 
 ## Prova opcional amb Home Assistant
 

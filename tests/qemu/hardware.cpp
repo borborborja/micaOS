@@ -64,7 +64,11 @@ bool ht_begin(){
 }
 HaloInputs halo_inputs(){return {true,true,true,0};}
 bool halo_power_off(){return false;}
-HaloBattery halo_battery(){return {true,true,true,false,77,3950};}
+bool onlineLowBattery=false;
+HaloBattery halo_battery(){
+  if(onlineLowBattery)return {true,true,false,false,20,3660};
+  return {true,true,true,false,77,3950};
+}
 // Injected by the frame task, read one sample at a time by Halo's real
 // finger recognizer. Keeping one sample intentionally yields zero velocity.
 static int16_t testX=-1,testY=-1;

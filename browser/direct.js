@@ -12,6 +12,7 @@ function prepareDirect(){
   const liveSite=document.querySelector('meta[name="mica-site"]');
   const target=inside?location.pathname:liveSite?"index.html":location.pathname.endsWith("/Pont/Mica-Web.html")?"../Installa-micaOS.html":"Installa-micaOS.html";
   const installer=$("installer");
+  $("openUpdate").href=target+"#actualitza";
   installer.href=target;installer.removeAttribute("target");installer.textContent="Torna a l’instal·lador";
   if(inside){
     installer.onclick=e=>{

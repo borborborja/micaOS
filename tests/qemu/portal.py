@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the actual HTTPd, lwIP, LittleFS and OTA API entirely inside Xtensa."""
+import argparse
 from pathlib import Path
 import tempfile
 import subprocess
@@ -14,7 +15,7 @@ import package_installer
 import sign_ota
 
 
-def run():
+def run(sim):
     version=package_installer.firmware_version()
     chosen=BUILD / f"micaOS-{version}.mica"
     release=(BUILD / "firmware" / f"{APP}.bin").read_bytes()
@@ -23,7 +24,7 @@ def run():
         blob=sign_ota.package(release,version)
     sign_ota.verify(blob,BUILD / "mica/ota-public.pem",sign_ota.revision(version))
     fingerprint=hashlib.sha256(release).hexdigest()[:16]
-    sim=QEMU / "test-firmware"
+    print(f"Portal {sim.name} -> {version} · {fingerprint}",flush=True)
     with tempfile.TemporaryDirectory() as work:
         path=Path(work)/"flash.bin"
         image(path,sim)
@@ -88,4 +89,7 @@ def run():
 if __name__=="__main__":
     if not __debug__:
         raise SystemExit("Run without -O so assertions are enabled")
-    run()
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--from-firmware",type=Path,default=QEMU/"test-firmware",
+                     help="Instrumented app0 folder from an earlier compatible version")
+    run(cli.parse_args().from_firmware)

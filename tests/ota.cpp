@@ -14,6 +14,12 @@ int main(int argc,char **argv) {
   assert(fread(v.data(),1,n,f)==size_t(n));
   fclose(f);
   using namespace Mica::Update;
+  assert(validRevision(1) && validRevision(999999999));
+  assert(!validRevision(0) && !validRevision(1000) && !validRevision(1000000000));
+  assert(newer(900014,900013) && newer(900999,900014));
+  assert(!newer(900013,900014) && !newer(900014,900014));
+  assert(!newer(901001,900999) && newer(901999,900999));
+  assert(!newer(901000,900014));
   assert(authenticate(v.data(),n));
   assert(!authenticate(v.data(),n-1));
   assert(!authenticate(v.data(),n+1));

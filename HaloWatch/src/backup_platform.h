@@ -6,32 +6,11 @@
 #include <LittleFS.h>
 #include <Preferences.h>
 #include <esp_system.h>
-#include <esp_heap_caps.h>
-#include <mbedtls/platform.h>
+#include "tls_space.h"
 
 namespace VoiceBackup::Platform {
-// The pinned Arduino core allocates both full TLS records in internal RAM.
-// Install the hook once at startup. Only large allocations owned by the
-// WebDAV worker go to PSRAM. All other tasks retain the IDF memory policy.
-#if CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC && defined(MBEDTLS_PLATFORM_MEMORY)
-inline std::atomic<TaskHandle_t> tlsWorker{nullptr};
-inline void *tlsCalloc(size_t count,size_t bytes){
-  if(bytes && count>SIZE_MAX/bytes)return nullptr;
-  const bool record=count*bytes>=CONFIG_MBEDTLS_SSL_MAX_CONTENT_LEN &&
-                    tlsWorker.load()==xTaskGetCurrentTaskHandle();
-  return heap_caps_calloc(count,bytes,MALLOC_CAP_8BIT|(record?MALLOC_CAP_SPIRAM:MALLOC_CAP_INTERNAL));
-}
-inline void initMemory(){
-  mbedtls_platform_set_calloc_free(tlsCalloc,heap_caps_free);
-}
-struct TransferBuffers {
-  TransferBuffers(){tlsWorker=xTaskGetCurrentTaskHandle();}
-  ~TransferBuffers(){tlsWorker=nullptr;}
-};
-#else
-inline void initMemory(){}
-struct TransferBuffers {};
-#endif
+using Mica::TLS::initMemory;
+using Mica::TLS::TransferBuffers;
 inline bool power(const Policy &p){
   const auto b=halo_battery();
   return b.ok && (b.usb || (!(p.flags&charging) && b.present && b.percent>=20));

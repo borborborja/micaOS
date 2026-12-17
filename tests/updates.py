@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Public bundle invariants and GitHub release gates. Never contact an account."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+import zipfile
+from unittest.mock import Mock, patch
+
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"tools"))
+import package_installer
+import publish_update
+import sign_ota
+import update_site
+
+
+class Site(unittest.TestCase):
+    def test_single_file(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder=Path(work)/"static"
+            update_site.stage(folder)
+            self.assertEqual(set(f.name for f in folder.iterdir()),set(update_site.PUBLIC))
+            self.assertFalse((folder/"firmware.bin").exists())
+            name=f"micaOS-{package_installer.firmware_version()}.mica"
+            blob=(folder/"latest.mica").read_bytes()
+            self.assertEqual(blob,(ROOT/"build"/name).read_bytes())
+            self.assertEqual(blob[132:],(ROOT/"build/firmware/HaloWatch.ino.bin").read_bytes())
+            self.assertEqual(blob[16:48],hashlib.sha256(blob[132:]).digest())
+            with self.assertRaises(ValueError):update_site.stage(folder)
+            with self.assertRaises(ValueError),patch.dict(os.environ,{"MICA_UPDATE_URL":"https://example.invalid/x/latest.mica"}):
+                update_site.check_site(folder)
+            (folder/"latest.mica").write_bytes(blob[:-1]+bytes([blob[-1]^1]))
+            with self.assertRaises(ValueError):update_site.check_site(folder)
+            (folder/"latest.mica").write_bytes(blob)
+            html=folder/"index.html"
+            html.write_text(html.read_text().replace('"key":"','"key":"XX',1))
+            with self.assertRaises(ValueError):update_site.check_site(folder)
+
+    def test_wrong_version_or_signer_before_signing(self):
+        image=(ROOT/"build/installer/firmware.bin").read_bytes()
+        public=ROOT/"build/installer/ota-public.pem"
+        der=sign_ota.openssl("ec","-pubin","-in",public,"-outform","DER")
+        version=package_installer.firmware_version()
+        package_installer.require_release_image(image,version,der)
+        with self.assertRaises(ValueError):package_installer.require_release_image(image,"9.9.9-rc778" if version!="9.9.9-rc778" else "9.9.9",der)
+        with self.assertRaises(ValueError):package_installer.require_release_image(image,version,der[::-1])
+
+    def test_static_zip_whitelist(self):
+        with tempfile.TemporaryDirectory() as work,patch("builtins.print"):
+            folder=Path(work)/"site"
+            update_site.stage(folder)
+            (folder/"extra.txt").write_text("private fixture")
+            first=Path(work)/"site.zip"
+            second=Path(work)/"copy.zip"
+            update_site.archive(folder,first)
+            update_site.archive(folder,second)
+            self.assertEqual(first.read_bytes(),second.read_bytes())
+            with zipfile.ZipFile(first) as packed:
+                self.assertEqual(packed.namelist(),sorted(update_site.PUBLIC))
+                self.assertEqual(packed.read("latest.mica"),(folder/"latest.mica").read_bytes())
+            with self.assertRaises(FileExistsError):update_site.archive(folder,first)
+            with self.assertRaises(ValueError):update_site.archive(folder,folder/"site.zip")
+
+    def test_urls(self):
+        for url in ("http://example.org/latest.mica","https://user:pass@server/latest.mica",
+                    "https://host:99999/latest.mica","https://host:0/latest.mica","https://h/x/../latest.mica",
+                    "https://host/latest.mica#fragment","https://host/latest.mica?token=key",
+                    "https://host/\"\n/latest.mica","https://host/other.bin"):
+            with self.subTest(url=url),patch.dict(os.environ,{"MICA_UPDATE_URL":url}),self.assertRaises(ValueError):
+                sign_ota.update_url()
+        for url in ("https://org.github.io/micaOS/latest.mica","https://ota.example.org:8443/latest.mica"):
+            with patch.dict(os.environ,{"MICA_UPDATE_URL":url}):
+                self.assertEqual(sign_ota.update_url(),url)
+
+    def test_stable_gate(self):
+        path=ROOT/"build/installer/latest.mica"
+        with patch.object(update_site,"firmware_version",lambda:"1.0.0-rc3"):
+            with self.assertRaises(ValueError):update_site.approved(path)
+        # Another signer's key must never be treated as the release key.
+        with patch.object(update_site,"public_key",lambda:b"not the release key"):
+            with self.assertRaises(ValueError):update_site.check_site(path.parent,pinned=True)
+
+
+class Live(unittest.TestCase):
+    def setUp(self):
+        self.payload=b"envelope".ljust(132,b"_")+b"contents"
+        self.events=[]
+        self.host="https://updates.example.org:8443/mica/latest.mica"
+    def probe(self,partial=True,**changes):
+        def receive(host,port,timeout):
+            self.assertEqual((host,port),("updates.example.org",8443))
+            self.assertGreater(timeout,0)
+            client=Mock()
+            def request(method,path,headers):
+                self.events.append(headers.get("Range"))
+                self.assertEqual((method,path),("GET","/mica/latest.mica"))
+                self.assertEqual(headers["Accept-Encoding"],"identity")
+                self.assertTrue(set(headers)<={"Range","Accept-Encoding","Cache-Control","Connection"})
+                short=partial and "Range" in headers
+                body=self.payload[:132] if short else self.payload
+                head={"Content-Length":str(len(body))}
+                if short:head["Content-Range"]=f"bytes 0-131/{len(self.payload)}"
+                out=client.getresponse.return_value
+                out.status=206 if short else 200
+                if len(self.events)==changes.get("step",1):
+                    head.update(changes.get("headers",{}))
+                    out.status=changes.get("status",out.status)
+                    body=changes.get("body",body)
+                out.getheader.side_effect=head.get
+                out.read.return_value=body
+            client.request.side_effect=request
+            return client
+        with patch.dict(os.environ,{"MICA_UPDATE_URL":self.host}):
+            update_site.published(self.payload,receive)
+
+    def test_watch_readback(self):
+        for partial in (True,False):
+            self.events.clear()
+            self.probe(partial)
+            self.assertEqual(self.events,["bytes=0-131",None])
+
+    def test_unsafe_delivery(self):
+        for change in (dict(status=302),dict(status=404),dict(headers={"Content-Range":"bytes 1-131/140"}),
+                       dict(headers={"Content-Encoding":"gzip"}),dict(step=2,headers={"Transfer-Encoding":"chunked"}),
+                       dict(step=2,headers={"Content-Length":"0"}),dict(step=2,status=206),
+                       dict(body=b"?"*132),dict(step=2,body=self.payload[:-1]+b"?")):
+            self.events.clear()
+            with self.subTest(case=change),self.assertRaises(ValueError):self.probe(**change)
+
+    def test_stop_before_contact_and_retry_cached_page(self):
+        with patch.object(update_site,"published") as fetch,patch.object(update_site,"firmware_version",lambda:"1.0.0-rc3"):
+            with self.assertRaises(ValueError):update_site.check_deployment(Path("unused"))
+            fetch.assert_not_called()
+        with patch.object(update_site,"approved",return_value=self.payload),patch.object(update_site,"published",side_effect=[ValueError(),None]) as fetch,patch.object(update_site.time,"sleep") as pause:
+            with patch("builtins.print"):update_site.check_deployment(Path("test"),attempts=2)
+            self.assertEqual(fetch.call_count,2)
+            pause.assert_called_once()
+
+
+class GitHub(unittest.TestCase):
+    def setUp(self):
+        self.sha="a"*40
+        self.env={"GITHUB_ACTIONS":"true","GITHUB_EVENT_NAME":"workflow_dispatch","PUBLISH_STABLE":"true",
+                  "GITHUB_REF":"refs/heads/main","GITHUB_SHA":self.sha,"GITHUB_REPOSITORY":"unit/watch"}
+        self.tags=[]
+        self.remote=b"unit-test"
+        self.calls=[]
+    def run_gh(self,*args):
+        self.calls.append(args[:2])
+        if args[0]=="api":return self.sha
+        if args[:2]==("release","list"):return json.dumps(self.tags)
+        if args[:2]==("release","create"):
+            self.assertEqual(args[2],"micaOS-v1.2.3")
+            self.assertEqual(args[args.index("--target")+1],self.sha)
+            self.assertIn("--latest",args)
+        elif args[:2]==("release","download"):
+            (Path(args[args.index("--dir")+1])/"latest.mica").write_bytes(self.remote)
+        else:self.fail("Unexpected CLI operation")
+
+    def simulate(self,**change):
+        with patch.object(publish_update,"firmware_version",lambda:"1.2.3"), \
+             patch.object(publish_update,"approved",lambda path:b"unit-test"):
+            publish_update.publish(Path("latest.mica"),dict(self.env,**change),self.run_gh)
+    def test_protected(self):
+        for change in ({"GITHUB_REF":"refs/heads/staging"},{"GITHUB_EVENT_NAME":"push"},
+                       {"GITHUB_ACTIONS":"false"},{"PUBLISH_STABLE":"false"}):
+            with self.assertRaises(ValueError):self.simulate(**change)
+        self.assertEqual(self.calls,[])
+        with self.assertRaises(ValueError):self.simulate(GITHUB_SHA="b"*40)
+        self.assertNotIn(("release","create"),self.calls)
+    def test_publish_once(self):
+        self.simulate()
+        self.assertIn(("release","create"),self.calls)
+        self.tags=[dict(tagName="micaOS-v1.2.3",isDraft=False,isPrerelease=False)]
+        self.simulate()
+        self.remote=b"wrong artifact"
+        with self.assertRaises(ValueError):self.simulate()
+        self.assertEqual(self.calls.count(("release","create")),1)
+    def test_prevent_reversal(self):
+        self.tags=[dict(tagName="micaOS-v1.2.4",isDraft=False,isPrerelease=False)]
+        with self.assertRaises(ValueError):self.simulate()
+        self.assertNotIn(("release","create"),self.calls)
+
+
+if __name__=="__main__":unittest.main()

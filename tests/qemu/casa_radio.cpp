@@ -46,7 +46,7 @@ static void relay(void *ptr) {
         if(n>0) {
           length(unsigned(n));
           for(int i=0;i<n;i++)byteOut(buffer[i]);
-        } else if(!n || (errno!=EAGAIN && errno!=EWOULDBLOCK) || millis()-since>15000) {
+        } else if(!n || (errno!=EAGAIN && errno!=EWOULDBLOCK) || millis()-since>300000) {
           length(0);
           sent=true;
         }
@@ -60,9 +60,10 @@ static void relay(void *ptr) {
           while(n) {
             unsigned part=min(n,unsigned(sizeof(buffer)));
             for(unsigned i=0;i<part;i++)buffer[i]=byteIn();
-            if(!sent && send(peer,buffer,part,0)!=part) {
-              length(0);
-              sent=true;
+            for(unsigned pos=0;!sent && pos<part;){
+              const auto written=send(peer,buffer+pos,part-pos,0);
+              if(written<=0){length(0);sent=true;}
+              else pos+=unsigned(written);
             }
             n-=part;
           }
@@ -73,6 +74,9 @@ static void relay(void *ptr) {
   }
 }
 }
+// Only the HTTPS update fixture drives the emulated UART1 at 4 Mbaud.
+// The default 115200 baud holds up the TLS peer for over four minutes.
+void fastRelay(){REG_WRITE(UART_CLKDIV_REG(1),10);}
 static Issue loopback(bool (*stopping)()) {
   if(ready)return Issue::Ok;
   const auto status=esp_netif_init();

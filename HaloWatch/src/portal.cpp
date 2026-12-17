@@ -1,7 +1,7 @@
 #include "device.h"
 #include "wake.h"
 #include "screen_code.h"
-#include "ota.h"
+#include "ota_stream.h"
 #include "recordings.h"
 #include "studio.h"
 #include "note_format.h"
@@ -180,34 +180,16 @@ esp_err_t update(httpd_req_t *r) {
   if (!partition || r->content_len <= sizeof(header) || r->content_len > partition->size + sizeof(header) ||
       !receive(r,header,sizeof(header)))
     return fail(r,"400 Bad Request","Paquet incompatible");
-  size_t size = r->content_len-sizeof(header);
   if (!Update::authenticate(header,r->content_len))
     return fail(r,"400 Bad Request","Revisa la signatura, el dispositiu i la versió");
   auto p = portal();
   p.phase = PortalInfo::Writing;
   p.progress = 0;
   publish(p);
-  esp_ota_handle_t handle;
-  mbedtls_sha256_context sha;
-  mbedtls_sha256_init(&sha);
-  bool ok = esp_ota_begin(partition, OTA_WITH_SEQUENTIAL_WRITES, &handle) == ESP_OK;
-  if (ok) {
-    uint8_t buf[2048], digest[32];
-    ok = mbedtls_sha256_starts(&sha,0)==0;
-    for (size_t pos=0;ok && pos<size;) {
-      const auto n = min(size-pos,sizeof(buf));
-      ok = receive(r,buf,n) && !locked && esp_ota_write(handle,buf,n)==ESP_OK &&
-           mbedtls_sha256_update(&sha,buf,n)==0;
-      pos += n;
-      p.progress = int(pos*100/size);
-      publish(p);
-    }
-    ok = ok && mbedtls_sha256_finish(&sha,digest)==0 && !memcmp(header+16,digest,32);
-    if (!ok) esp_ota_abort(handle);
-    else ok = esp_ota_end(handle)==ESP_OK;
-  }
-  mbedtls_sha256_free(&sha);
-  if (!ok || !allowed()) {
+  const auto result=Update::stage(partition,header,
+    [&](uint8_t *buf,size_t n){return receive(r,buf,n) && allowed();},
+    [&](unsigned value){p.progress=int(value);publish(p);});
+  if (result!=Update::Result::Verified || !allowed()) {
     p.phase = PortalInfo::Ready;
     publish(p);
     return fail(r,"422 Unprocessable Content","No s’ha pogut verificar la imatge");

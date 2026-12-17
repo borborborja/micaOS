@@ -1,5 +1,6 @@
 #pragma once
 #include "layer.h"
+#include "update_screen.h"
 
 static Layer systemLayer, stopLayer;
 static float shutKnob;
@@ -57,6 +58,7 @@ static void stop_layout() {
 }
 static void system_enter() { shutKnob=0; }
 static void system_update(float dt) {
+  if(!dp_locked && !Mica::locked && tapped(CX,176,302,58)){halo_nav_open(UpdateScreen::screen);return;}
   const auto &f=halo_finger;
   if (f.pressed && !f.owner && fabsf(f.y-342)<44 && fabsf(f.x-120)<48) halo_finger_claim(&shutKnob);
   if (f.owner==&shutKnob) {
@@ -68,15 +70,15 @@ static void system_layout(const HaloView &v) {
   auto &l=systemLayer;
   if (!l.begin(v)) return;
   char line[80];
-  l.label(t_title,"micaOS",CX,62,tint());
-  l.label(t24,Mica::version,CX,108,TEXT);
-  l.label(t20,"ESP32-S3 · AMOLED 1.75C",CX,157,DIM);
+  l.label(t24,"micaOS · 1.75C",CX,42,tint(),1,218);
+  l.label(t24,Mica::version,CX,81,TEXT);
   Mica::diagnostics(line,sizeof(line));
-  l.label(t20,line,CX,192,TEXT);
+  l.label(t20,line,CX,116,DIM,1,340);
+  l.button(CX,176,302,56,tr(UpdateScreen::title),CARD_HI,tint());
   const auto b=halo_battery();
   if (b.ok && b.present && b.percent>=0) snprintf(line,sizeof(line),"%d%% · %u mV%s",b.percent,b.mv,b.usb?" · USB":"");
   else snprintf(line,sizeof(line),"%s",b.usb?"USB":"-");
-  l.label(t24,line,CX,238,TEXT);
+  l.label(t24,line,CX,236,TEXT);
   const auto caption=Mica::storageError ? tr({"Storage error","Error de memoria","Error de memòria","Errore memoria"}) :
           Mica::otaPending ? tr({"Checking update","Verificando versión","Verificant versió","Verifica versione"}) :
           stopFailed?tr({"Could not power off","Error al apagar","No s’ha pogut apagar","Spegnimento fallito"}):

@@ -592,7 +592,8 @@ void talk(bool down) { pressed=down && linked(); }
 void poll() {
   if (Mica::radio!=Mica::Radio::Phone) {
     if (!wanted || Mica::wifiPending || Mica::radio==Mica::Radio::Scan || Mica::radio==Mica::Radio::Test ||
-        Mica::radio==Mica::Radio::Voice || Mica::radio==Mica::Radio::Home || Mica::radio==Mica::Radio::Backup) return;
+        Mica::radio==Mica::Radio::Voice || Mica::radio==Mica::Radio::Home || Mica::radio==Mica::Radio::Backup ||
+        Mica::radio==Mica::Radio::Update) return;
     if (!Mica::acquire(Mica::Radio::Phone)) {
       if (Mica::radio!=Mica::Radio::Sync) { wanted=false; mode(Busy); }
       return;

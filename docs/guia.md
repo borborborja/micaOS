@@ -14,7 +14,7 @@ Amb l’HTML autònom només necessites una **Waveshare ESP32-S3 Touch AMOLED 1.
 | `Pont/Inicia-el-pont.command` | Engega l’assistent en un Mac. A Linux fes servir `bash Pont/Inicia-el-pont.command`. |
 | `Pont/Inicia-el-pont.cmd` | Engega el pont a Windows amb Python. |
 | `Pocket/` | Aplicacions d’Android i macOS. Els projectes d’iOS i watchOS són a `companion/apple` del codi font. |
-| `micaOS-0.9.0-rc13.mica` | Actualitza per Wi-Fi un rellotge que ja tingui micaOS i la mateixa clau pública. |
+| `micaOS-0.9.0-rc14.mica` | [Sistema signat](actualitzacions.md) per a l’instal·lador USB o per actualitzar per Wi-Fi una Mica amb la mateixa clau pública. |
 | `USB/` | Eines de terminal, imatges per segments i manifest de verificació. |
 
 Els ponts d’IA i les aplicacions són opcionals. No cal configurar cap compte per tenir hora, personatge, gravadora, alarma, temporitzador o joc.
@@ -167,7 +167,9 @@ Si la gravadora mostra **Espai no disponible**, fes una còpia de la placa. El s
 
 ## 7. Actualitza i recupera
 
-**Actualització per Wi-Fi.** Mantén la placa alimentada. A **Panell web**, connecta el mòbil a la xarxa temporal i introdueix el PIN. Selecciona el fitxer `.mica`. Compara l’inici de l’empremta de l’aplicació amb el que apareix al rellotge i al manifest. Confirma a la pantalla. La nova versió arrenca a l’altra ranura. Si no supera la validació, el carregador pot tornar a l’anterior. Si no hi ha cap imatge vàlida, utilitza USB.
+**Directament al rellotge, des de la RC14.** Desa una xarxa de 2,4 GHz amb internet. Connecta l’USB o tingues almenys un 35 % de bateria. Obre **Ajustos → Sistema → Actualitzacions → Cerca** i prem **Usa el Wi-Fi**. Quan hi hagi una versió nova, revisa-la, prem **Baixa** i confirma **Reinicia**. [Guia d’actualització i comprovacions](actualitzacions.md).
+
+**Amb el fitxer, també des de la RC13.** Desa el fitxer des d’[Actualitza](../build/Installa-micaOS.html#actualitza) abans de connectar-te al rellotge. Mantén la placa alimentada. A **Panell web**, connecta el mòbil a la xarxa temporal i introdueix el PIN. A **Sistema**, selecciona el fitxer `.mica`. Compara l’inici de l’empremta de l’aplicació amb el que apareix al rellotge i al manifest. Confirma a la pantalla. La nova versió arrenca a l’altra ranura. Si no supera la validació, el carregador pot tornar a l’anterior. Si no hi ha cap imatge vàlida, utilitza USB.
 
 **Si no apareix el port**, prova un cable de dades i un port directe de l’ordinador. Amb la placa apagada, mantén premut BOOT en connectar l’USB i deixa’l anar en veure el port. Si després de la verificació quedes en mode de descàrrega, reinicia-la sense prémer BOOT. [Preguntes de Waveshare](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C/FAQ).
 

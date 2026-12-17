@@ -595,6 +595,28 @@ int main() {
   orbit_leave();
   show(SETTINGS,"settings");
   show(SYSTEM_SCREEN,"system");
+  {
+    using namespace Mica::Online;
+    char tag[32];
+    format(900014,tag,sizeof(tag));assert(!strcmp(tag,"0.9.0-rc14"));
+    format(10203999,tag,sizeof(tag));assert(!strcmp(tag,"1.2.3"));
+    View transfer{Phase::Idle,63,900015,2742032,"a371b06c48f6c883"};
+    auto picture=[&](Phase p,const char *name){
+      transfer.phase=p;
+      UpdateScreen::paint({},transfer);captureScreen(name,UpdateScreen::draw);
+    };
+    picture(Phase::Idle,"ota-check");
+    UpdateScreen::radio.review();
+    picture(Phase::Idle,"ota-wifi");
+    UpdateScreen::leave();
+    picture(Phase::Checking,"ota-search");
+    picture(Phase::Battery,"ota-low");
+    picture(Phase::Available,"ota-new");
+    picture(Phase::Downloading,"ota-download");
+    picture(Phase::Staged,"ota-review");
+    picture(Phase::Invalid,"ota-invalid");
+    picture(Phase::Demo,"ota-demo");
+  }
   show(LANGUAGE_SCREEN,"languages");
   watch_set_language(WatchLanguage::Italian);
   assert(!strcmp(watch_language_code(),"it"));

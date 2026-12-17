@@ -22,6 +22,7 @@
     </a>
     <nav aria-label="Passos">
       <a href="#install-panel" aria-current="page">Instal·la</a>
+      <a href="#actualitza">Actualitza</a>
       <a href="#config">Configura</a>
       <a href="#help">Ajuda</a>
     </nav>
@@ -34,7 +35,7 @@
         <h1 id="page-title">Instal·la <br>micaOS<span>.</span></h1>
         <p class="lead">Un company de veu al canell. Connecta la placa amb un cable USB de dades i tria el port a Chrome o Edge per a ordinador.</p>
         <p class="caution">Si canvies de sistema, fes primer una còpia i guarda-la en privat. Instal·la només a la placa 1.75C.</p>
-        <p class="sub" id="version">Comprovant el paquet…</p>
+        <div class="buildRow"><p class="sub" id="version">Comprovant el paquet…</p><a href="#actualitza">Versions i OTA</a></div>
         <div class="controls">
           <button type="button" class="primary" id="install" disabled>Instal·la per USB <span aria-hidden="true">↗</span></button>
           <button type="button" id="backup" disabled>Fes una còpia</button>
@@ -84,6 +85,46 @@
           <span class="small">Vista simulada · 466 × 466</span>
         </figcaption>
       </figure>
+    </section>
+    <section id="actualitza" class="panel" hidden aria-labelledby="updateTitle">
+      <div class="left">
+        <div class="eyebrow">micaOS &nbsp; / &nbsp; Wi-Fi</div>
+        <h2 id="updateTitle">Actualitza <br>la Mica<span>.</span></h2>
+        <p class="lead">Si ja tens la RC14 o una versió posterior, ho pots fer des del rellotge sense ordinador ni telèfon.</p>
+        <ol class="steps">
+          <li>Desa una xarxa de 2,4 GHz a <b>Ajustos → Wi-Fi</b>.</li>
+          <li>Obre <b>Ajustos → Sistema → Actualitzacions</b> i prem <b>Cerca</b>.</li>
+          <li>Comprova la versió. Prem <b>Baixa</b> i, quan s’hagi verificat, <b>Reinicia</b>.</li>
+        </ol>
+        <p class="caution">Connecta l’USB o tingues almenys un 35 % de bateria. No apaguis la Mica durant l’actualització.</p>
+      </div>
+      <div class="sheet release">
+        <div class="eyebrow" id="releaseSource">Versió del sistema</div>
+        <h3 id="releaseVersion">Comprovant…</h3>
+        <p id="releaseKind"></p>
+        <dl>
+          <dt>Placa</dt><dd>AMOLED 1.75C</dd>
+          <dt>Fitxer signat</dt><dd id="releaseSize">—</dd>
+          <dt>Inici de SHA-256</dt><dd><code id="releaseHash">—</code></dd>
+        </dl>
+        <div class="controls">
+          <button type="button" class="primary" id="downloadUpdate" disabled>Baixa el .mica <span aria-hidden="true">↓</span></button>
+          <button type="button" id="refreshUpdate" disabled>Cerca de nou</button>
+        </div>
+        <p class="status" id="updateStatus" aria-live="polite"></p>
+        <a id="openVersions" hidden target="_blank" rel="noopener noreferrer">Obre el web de versions ↗</a>
+        <details id="manualOta"><summary>Com instal·lar el .mica per Wi-Fi</summary>
+          <p>Baixa el fitxer abans de connectar-te al <b>Panell web</b> de la Mica. Entra-hi amb el QR i el PIN, obre <b>Sistema</b> i selecciona el <b>.mica</b>. Compara l’empremta i confirma al rellotge.</p>
+          <p>Amb la RC13 cal que qui signa les dues versions sigui el mateix. Es conserven les notes, els ajustos i les apps.</p>
+        </details>
+        <details id="importUpdate"><summary>Ja tinc un .mica</summary>
+          <p>Verifica la signatura i prepara aquest fitxer per instal·lar-lo per USB. El contingut es comprova en aquest navegador.</p>
+          <label>Fitxer del sistema<input type="file" id="chooseUpdate" accept=".mica" disabled></label>
+          <p class="status" id="fileStatus" aria-live="polite"></p>
+          <a id="usbFromFile" href="#install-panel" hidden>Continua amb la instal·lació USB →</a>
+          <button type="button" id="keepUpdate" hidden>Conserva la selecció anterior</button>
+        </details>
+      </div>
     </section>
     <section id="config" class="panel" hidden aria-labelledby="config-title">
       <div class="left">
@@ -196,7 +237,8 @@
           <p>Si el firmware ja està escrit però l’esfera no apareix, apaga del tot i engega amb PWR. <a href="https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C/FAQ" target="_blank" rel="noopener noreferrer">Guia del fabricant ↗</a></p>
         </details>
         <details><summary>Com puc parlar amb OpenClaw?</summary>
-          <p>Obre la carpeta <code>Pont</code> i executa l’iniciador del teu sistema. Tria «OpenClaw · agent amb veu local» per fer servir el model de l’agent o «Realtime Talk» per enviar la veu al proveïdor configurat. Autoritza el pont i prem Continua per USB. A <a href="#config">Configura</a>, indica la Wi-Fi i prem Enllaça el pont.</p>
+          <p>Obre la carpeta <code>Pont</code> i executa l’iniciador del teu sistema. Tria «OpenClaw · agent amb veu local» per fer servir el model de l’agent o «Realtime Talk» per enviar la veu al proveïdor configurat. Autoritza el pont i prem Continua per USB. A <a href="#actualitza">Actualitza</a>
+      <a href="#config">Configura</a>, indica la Wi-Fi i prem Enllaça el pont.</p>
           <p>Al rellotge, obre l’assistent i tria conversa en directe o prem per parlar. Pots silenciar, interrompre o penjar. Amb «Llegeix» podràs passar pàgines sense mantenir el micròfon obert. Consulta el manual del paquet per a la instal·lació del pont.</p>
         </details>
         <details><summary>Puc provar la veu sense configurar un compte?</summary>
@@ -209,7 +251,7 @@
         </details>
         <details><summary>On són les notes i les actualitzacions?</summary>
           <p>Obre el panell web a la Mica, escaneja el QR i connecta’t a la xarxa privada. Obre <code>http://192.168.4.1</code> i entra amb el PIN de la pantalla. Descarrega els àudios en Ogg o WAV.</p>
-          <p>Per actualitzar, selecciona el fitxer signat <code>.mica</code> del paquet i compara l’empremta de la pantalla abans de confirmar. Si canvies de signant, cal una instal·lació per USB.</p>
+          <p>Ves a <a href="#actualitza">Actualitza</a>. Pots cercar la versió nova al canell o baixar el fitxer signat <code>.mica</code> i passar-lo pel panell Wi-Fi. Si canvies de signant, cal una instal·lació per USB.</p>
           <p>Petjada d’aquesta aplicació <code id="digest"></code></p>
         </details>
         <details><summary>Com puc protegir la pantalla?</summary>

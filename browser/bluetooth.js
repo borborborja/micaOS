@@ -108,7 +108,7 @@ async function readDeviceInfo(dev){
   const [kind,proto,version,wifi,ai,clock,power,digest]=parts;
   if(lines.length!==1||parts.length!==8||kind!=="I"||proto!=="1"||![wifi,ai,clock].every(v=>/^[01]$/.test(v))||
      !/^(?:-1|[0-9]{1,2}|100)$/.test(power)||!BOARD_HASH||version!==$("version").textContent||digest!==BOARD_HASH){
-    const reason="El firmware no coincideix amb aquesta edició. Instal·la la mateixa versió per USB abans d’enviar-hi dades.";
+    const reason="El firmware no coincideix amb aquesta edició. Obre Mica Web de la mateixa versió o actualitza la Mica per Wi-Fi o USB.";
     if(dev.verified)disconnectBLE(dev,reason);
     throw Error(reason);
   }

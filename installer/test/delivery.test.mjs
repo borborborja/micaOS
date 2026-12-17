@@ -1,6 +1,6 @@
 import {after,before,test} from "node:test";
 import {strict as assert} from "node:assert";
-import {readdir} from "node:fs/promises";
+import {readdir,readFile} from "node:fs/promises";
 import {join,resolve} from "node:path";
 import {pathToFileURL} from "node:url";
 import {chromium} from "playwright-core";
@@ -32,6 +32,15 @@ if(dir){
       });
       assert.deepEqual(issues,[],location+" "+issues.join(", "));
     }
+    await page.goto(url);
+    await page.click('.files a[href="docs/actualitzacions.html"]');
+    assert.equal(await page.textContent("h1"),"Instal·la i actualitza micaOS");
+    await page.click('article a[href="../Installa-micaOS.html#actualitza"]');
+    await page.locator("#downloadUpdate:enabled").waitFor({timeout:8000});
+    const [download]=await Promise.all([page.waitForEvent("download"),page.click("#downloadUpdate")]);
+    const file=download.suggestedFilename();
+    assert.match(file,/^micaOS-\d+\.\d+\.\d+(?:-rc\d+)?\.mica$/);
+    assert((await readFile(await download.path())).equals(await readFile(join(root,file))));
     await page.goto(url);
     await page.click('#liveGuide[href="docs/mica-web.html"]');
     assert.equal(await page.textContent("h1"),"Mica Web");

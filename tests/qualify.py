@@ -8,8 +8,12 @@ from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root/"tools"))
 import qualify
+from package_installer import firmware_version
 
-sample=re.search(rb'reply\("(MICA \d[^"]+)"\)', (root/"installer/test/usb-fixture.mjs").read_bytes())[1]
+version=firmware_version()
+fixture=(root/"installer/test/usb-fixture.mjs").read_bytes()
+fields=re.search(rb'reply\("MICA "\+version\+" (ready [^"]+)"\)',fixture)[1]
+sample=b"MICA "+version.encode("ascii")+b" "+fields
 
 
 class Port:
@@ -37,7 +41,7 @@ class Checks(unittest.TestCase):
         self.assertIsNone(qualify.parse(sample+b" heap=0"))
         self.assertIsNone(qualify.parse(sample[:120]))
         self.assertEqual(self.first,qualify.parse(sample+b" other=141"))
-        self.assertEqual(qualify.issues([self.first,self.last],version="0.9.0-rc13"),[])
+        self.assertEqual(qualify.issues([self.first,self.last],version=version),[])
 
     def test_image(self):
         port=Port()
@@ -56,7 +60,7 @@ class Checks(unittest.TestCase):
                               **dict.fromkeys(qualify.PROBES,0)).items():
             with self.subTest(key=key):
                 self.assertTrue(qualify.issues([self.first,dict(self.last,**{key:value})]))
-        self.assertTrue(qualify.issues([self.first,self.last],version="1.0.0"))
+        self.assertTrue(qualify.issues([self.first,self.last],version="1.0.0" if version!="1.0.0" else "0.9.0"))
         self.assertTrue(qualify.issues([]))
 
     def test_manual(self):

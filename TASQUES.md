@@ -81,3 +81,13 @@ Vegeu també les [proves de versió](docs/release-checks.md) i el [Taller de mas
 - [ ] Validar amb la placa els temps de reconnexió, WPA2, WPA3 en els routers compatibles, els punts d’accés de telèfons, el consum i la tornada a Bluetooth. Validar l’app signada en un iPhone.
 
 [Guia de connexions](docs/connexions.md) · [Validació](docs/release-checks.md)
+
+## 9. Distribució i actualitzacions
+
+- [x] Distribuir el sistema signat en un sol fitxer `.mica` i comprovar que el web, l’HTML autònom i el panell Wi-Fi utilitzen la mateixa imatge.
+- [x] Preparar la compilació amb GitHub Actions, la signatura manual protegida, la publicació a Releases i el desplegament a Pages amb comprovació final del fitxer.
+- [x] Cercar, baixar i confirmar una versió al canell amb Wi-Fi. Provar la recuperació amb fitxers malmesos, cancel·lacions i talls en emulació.
+- [ ] Validar en una 1.75C el salt de la RC13 pel panell i una actualització directa des de la RC14 amb la bateria, el Wi-Fi i el Bluetooth físics.
+- [ ] Quan s’autoritzi la publicació, preparar els entorns protegits del repositori, executar una candidata signada i comprovar el canal públic amb la primera versió estable.
+
+[Com actualitzar i publicar micaOS](docs/actualitzacions.md)

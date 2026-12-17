@@ -19,6 +19,8 @@ def check(folder, expected=None):
             "Pont/Inicia-el-pont.command","Pont/mica-whisper","Pocket/Mica-Pocket-macOS.zip"}
     wanted.update({"Obre-Mica-Web.command","Obre-Mica-Web.cmd","docs/mica-web.html",
                    "Pont/Mica-Web.html","Pont/web_app.py","Pont/web_home.py","Mica Web.app/Contents/MacOS/MicaWeb"})
+    wanted.update({"docs/actualitzacions.html","docs/previews/ota-new.png","docs/previews/ota-review.png",
+                   "docs/previews/ota-download.png","docs/previews/web-actualitza.png","docs/previews/ota-invalid.png"})
     wanted.update({"docs/copies-audio.html","docs/previews/copies-approve.png",
                    "docs/previews/copies.png","docs/previews/copies-disable.png"})
     wanted.update({"docs/connexions.html","docs/previews/wifi-status.png","docs/previews/web-wireless-ble.png"})
@@ -47,7 +49,7 @@ def check(folder, expected=None):
     subprocess.run(["node","sdk/schema.cjs","--check"],cwd=folder,check=True)
     subprocess.run(["node","sdk/mica.cjs","check",*sorted(designs)],cwd=folder,check=True)
     assert 'href="Prova-micaOS.html#crea"' in (folder/"Comenca-aqui.html").read_text()
-    for link in ("docs/copies-audio.html", "Prova-micaOS.html#pomodoro", "Prova-micaOS.html#tasques", "docs/pomodoro-tasques.html",
+    for link in ("docs/actualitzacions.html","docs/copies-audio.html", "Prova-micaOS.html#pomodoro", "Prova-micaOS.html#tasques", "docs/pomodoro-tasques.html",
                  "Prova-micaOS.html#calendari", "Prova-micaOS.html#wifi", "Installa-micaOS.html#gestiona", "docs/connexions.html"):
         assert f'href="{link}"' in (folder/"Comenca-aqui.html").read_text()
     for doc in ("connexions", "copies-audio"):

@@ -549,6 +549,7 @@ void loop() {
   if (!art) { Mica::poll(); delay(10); return; }
   halo_loop();
   Mica::poll();
+  Mica::Online::poll();
   WifiScreen::poll();
   Studio::poll();
   Mica::Screen::gate.process();

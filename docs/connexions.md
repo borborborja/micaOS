@@ -8,6 +8,7 @@ La primera vegada, [instal·la micaOS per USB](guia.md). A partir d’aquí, tri
 |---|---|---|
 | Gestionar-lo des de l’ordinador | **Installa-micaOS.html → Gestiona la Mica → Connecta** | Tria USB o Bluetooth. Envia un perfil, ajustos, apps, esferes, ginys i xarxes. Per editar el Taller directament al dispositiu, tria Bluetooth. |
 | Configurar-lo amb qualsevol mòbil | **Apps → Panell web** a la Mica | Connecta’t a la xarxa temporal amb el QR i el PIN. El navegador parla amb el rellotge. Pots cercar Wi-Fi, configurar-lo, gestionar fitxers i actualitzar-lo. |
+| [Actualitzar per Wi-Fi](actualitzacions.md) | **Ajustos → Sistema → Actualitzacions** | A partir de la RC14 pots cercar una versió signada i instal·lar-la directament. Des de la RC13 passa el `.mica` pel panell local. |
 | Rebre cites i avisos durant el dia | **Mica Pocket** al telèfon | Amb Bluetooth i els permisos que concedeixis, sincronitza calendaris, avisos, alarmes compartides, hora i previsió. També hi ha veu i Taller. |
 | [Copiar gravacions automàticament](copies-audio.md) | **Pocket Android → Notes → Còpies d’àudio** o **Panell web → Notes** | Escull el mòbil i/o WebDAV. La Mica puja a WebDAV per Wi-Fi sense necessitat de tenir el mòbil a prop. |
 | Fer servir Wi-Fi sense el telèfon | **Ajustos → Wi-Fi** a la Mica | Cerca, desa i comprova les xarxes. La Mica les utilitza quan les necessita. |

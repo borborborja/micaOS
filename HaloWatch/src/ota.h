@@ -11,12 +11,22 @@ constexpr size_t headerLength=132;
 inline uint32_t little(const uint8_t *p) {
   return uint32_t(p[0]) | uint32_t(p[1])<<8 | uint32_t(p[2])<<16 | uint32_t(p[3])<<24;
 }
+inline bool validRevision(uint32_t number) {
+  return number<1000000000 && number%1000!=0;
+}
+// A release candidate may follow the test channel. A stable device only
+// offers a later stable build over the network. The local portal still
+// accepts an explicit, signed reinstall with the same revision.
+inline bool newer(uint32_t offered,uint32_t current) {
+  return validRevision(offered) && offered>current &&
+         (current%1000!=999 || offered%1000==999);
+}
 // Verify the origin and minimum version before writing even the inactive slot.
 // The signed header binds the board, the exact image size, SHA-256 and release.
 inline bool authenticate(const uint8_t *p,size_t total) {
   if (!p || total<=headerLength || total>0x480000+headerLength ||
       memcmp(p,"MICA-S3-175C",12) || little(p+12)!=total-headerLength ||
-      memcmp(p+48,"SIG2",4) || little(p+52)<Trust::minimum) return false;
+      memcmp(p+48,"SIG2",4) || !validRevision(little(p+52)) || little(p+52)<Trust::minimum) return false;
   const uint32_t length=little(p+56);
   if (length<8 || length>72) return false;
   for (size_t i=60+length;i<headerLength;i++) if (p[i]) return false;

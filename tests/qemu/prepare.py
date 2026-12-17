@@ -58,15 +58,32 @@ diagnostic = r'''  esp_rom_printf("MICA DAV worker issue=%u stack=%u internal=%u
     unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)));
   finished=true;'''
 archive.write_text('#include <esp_rom_sys.h>\n' + body.replace("  finished=true;", diagnostic))
+# Feed the real HTTPS download worker over the same opaque relay. These
+# substitutions exist only in the temporary QEMU build, never in the release.
+online = platform.with_name("online_update.cpp")
+body = online.read_text()
+for before, after in (
+    ("Wireless::join(stopped,16500)", "Casa::Radio::joinDav(stopped)"),
+    ("Wireless::leave()", "Casa::Radio::leave()"),
+    ("options.url=Trust::updateUrl;", 'options.url="https://127.0.0.1:8123/latest.mica";'),
+    ("namespace Mica::Online {", "namespace Mica::Online {\nuint32_t testInstalled=Trust::minimum;"),
+    ("newer(result.revision,Trust::minimum)", "newer(result.revision,testInstalled)"),
+    ("const auto code=Update::stage", "unsigned received=0;\n    const auto code=Update::stage"),
+    ("return read(p,n);", "if(!read(p,n))return false;received+=n;return true;"),
+    ("if(code==Update::Result::Storage)", 'esp_rom_printf("MICA OTA NET received=%u stage=%d complete=%d\\n",received,int(code),int(esp_http_client_is_complete_data_received(client)));\n    if(code==Update::Result::Storage)'),
+    ("  vTaskDelete(nullptr);", '  esp_rom_printf("MICA OTA NET phase=%u stack=%u low=%u\\n",unsigned(result.phase),unsigned(uxTaskGetStackHighWaterMark(nullptr)),unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)));\n  vTaskDelete(nullptr);')):
+    assert body.count(before)==1, before
+    body = body.replace(before,after)
+online.write_text('#include "casa_radio.h"\n#include <esp_rom_sys.h>\nnamespace Casa::Radio {bool joinDav(bool (*)());}\n'+body)
 sketch = OUT / "HaloWatch/HaloWatch.ino"
-for test in ("scenario.h", "portal_client.h", "home_client.h", "usb_client.h", "dav_client.h"):
+for test in ("scenario.h", "portal_client.h", "home_client.h", "usb_client.h", "dav_client.h", "online_client.h"):
     shutil.copyfile(HERE / test, sketch.with_name(test))
 shutil.copyfile(HERE / "panel_radio.cpp", sketch.parent / "src/panel_radio.cpp")
 shutil.copyfile(HERE / "casa_radio.cpp", sketch.parent / "src/casa_radio.cpp")
 text = sketch.read_text()
 assert text.count("void setup() {") == text.count("  Mica::poll();") == 1
 text = text.replace("void setup() {", '#include "scenario.h"\nvoid setup() {')
-text = text.replace("  Mica::poll();", "  if(LabSerial::selected() || DavClient::selected())Mica::needsSync=false;\n  Mica::poll();\n  scenario();")
+text = text.replace("  Mica::poll();", "  if(LabSerial::selected() || DavClient::selected() || OnlineClient::selected())Mica::needsSync=false;\n  Mica::poll();\n  scenario();")
 text = text.replace("static void update(float dt) {", "static void reminderCheck();\nstatic void update(float dt) {")
 text = text.replace("  clocks_tick();", "  clocks_tick();\n  reminderCheck();")
 sketch.write_text(text)

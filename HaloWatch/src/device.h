@@ -6,7 +6,7 @@
 
 struct cJSON;
 namespace Mica {
-enum class Radio : uint8_t { Off, Sync, Portal, Voice, Phone, Nearby, Home, Scan, Test, Backup };
+enum class Radio : uint8_t { Off, Sync, Portal, Voice, Phone, Nearby, Home, Scan, Test, Backup, Update };
 enum class Sync : uint8_t { Waiting, Joining, Clock, Forecast, Ready, WifiFailed, NoTime, WeatherFailed };
 inline std::atomic<int> brightness{7};
 constexpr int brightnessSteps=8;

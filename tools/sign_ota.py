@@ -13,12 +13,14 @@ import stat
 import struct
 import subprocess
 import tempfile
+from urllib.parse import urlsplit
 
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/"build"/"mica"
 DEFAULT_KEY=ROOT/"private-mica"/"ota-signing.pem"
 MAGIC=b"MICA-S3-175C"
 DOMAIN=b"SIG2"
+DEFAULT_UPDATE_URL="https://borborborja.github.io/HaloWatch/latest.mica"
 HEADER=132
 CURVE_PREFIX=bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d03010703420004")
 
@@ -59,6 +61,17 @@ def key_der(private):
     return openssl("ec","-in",private,"-pubout","-outform","DER")
 
 
+def update_url():
+    """Unauthenticated public file, never a URL supplied at run time."""
+    raw=os.environ.get("MICA_UPDATE_URL",DEFAULT_UPDATE_URL)
+    url=urlsplit(raw)
+    if (len(raw)>220 or not re.fullmatch(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/(?:[A-Za-z0-9._-]+/)*latest\.mica",raw)
+            or not url.hostname or url.port==0 or ".." in url.path.split("/") or "." in url.path.split("/")
+            or any(not part or part.startswith("-") or part.endswith("-") for part in url.hostname.split("."))):
+        raise ValueError("MICA_UPDATE_URL must be a public HTTPS URL ending in /latest.mica, with no credentials, query or fragment.")
+    return raw
+
+
 def prepare(version):
     public=os.environ.get("MICA_OTA_PUBLIC_KEY")
     der=openssl("ec","-pubin","-in",public,"-pubout","-outform","DER") if public else key_der(private_path(True))
@@ -70,6 +83,7 @@ def prepare(version):
     (OUT/"ota-public.pem").write_bytes(pem)
     body=("#pragma once\n#include <stdint.h>\nnamespace Mica::Trust {\n"
           f"inline constexpr uint32_t minimum={revision(version)};\n"
+          f'inline constexpr char updateUrl[]="{update_url()}";\n'
           "inline constexpr uint8_t publicKey[]={"+",".join(map(str,der))+"};\n}\n")
     header=inc/"mica_trust.h"
     if not header.exists() or header.read_text()!=body:
@@ -90,7 +104,7 @@ def package(image,version,private=None):
 
 
 def verify(blob,public,minimum=0):
-    if (len(blob)<=HEADER or blob[:12]!=MAGIC or blob[48:52]!=DOMAIN or
+    if (len(blob)<=HEADER or len(blob)>HEADER+0x480000 or blob[:12]!=MAGIC or blob[48:52]!=DOMAIN or
             len(blob)-HEADER!=struct.unpack_from("<I",blob,12)[0] or
             blob[16:48]!=hashlib.sha256(blob[HEADER:]).digest()):
         raise ValueError("Incorrect file, size or digest")

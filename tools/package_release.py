@@ -30,6 +30,7 @@ import diary
 import flash
 from atelier import APP_IDS, DESIGN_FILES, EXAMPLE_FILES, native_document, portal
 from package_installer import controller, firmware_version, require_portable_binary
+from update_site import check_site
 from openclaw.dictation import MODELS
 import sign_ota
 from verify import digest, member, verify
@@ -42,6 +43,7 @@ PONT = ROOT / "tools" / "openclaw"
 NATIVE = BUILD / "panel" / "native"
 DOCS = {
     "guia": "Primer ús",
+    "actualitzacions": "Actualitzacions i OTA",
     "connexions": "Connexions i Wi-Fi",
     "mica-web": "Mica Web",
     "openclaw": "Veu i OpenClaw",
@@ -242,6 +244,8 @@ def check_images():
     if (BUILD / "firmware" / "HaloWatch.ino.bin").read_bytes() != image:
         raise ValueError("The Arduino output and installer firmware differ.")
     blob = (BUILD / f"micaOS-{version}.mica").read_bytes()
+    if check_site(SITE) != blob:
+        raise ValueError("The website and the local OTA package differ.")
     if sign_ota.verify(blob, public, sequence) != sequence or blob[sign_ota.HEADER:] != image:
         raise ValueError("The OTA package and USB installer differ.")
     if hashlib.sha256(sign_ota.key_der(sign_ota.private_path())).hexdigest() != manifest["update"]["key"]:
@@ -252,7 +256,10 @@ def check_images():
             "<head>", '<head><meta name="mica-site" content="1">', 1):
         raise ValueError("Rebuild the installer with the current direct USB/Bluetooth controller.")
     payload = json.loads(re.search(r'id="payload">(\{.+?\})</script>', installer)[1])
-    if manifest != payload["manifest"] or set(payload["files"]) != {p["path"] for p in manifest["parts"]}:
+    if (manifest != payload["manifest"] or set(payload["files"]) != {p["path"] for p in manifest["parts"]}
+            or base64.b64decode(payload["envelope"], validate=True) != blob[:sign_ota.HEADER]
+            or base64.b64decode(payload["key"], validate=True) != sign_ota.key_der(sign_ota.private_path())
+            or payload["url"] != sign_ota.update_url()):
         raise ValueError("Standalone installer manifest mismatch.")
     for name, encoded in payload["files"].items():
         if base64.b64decode(encoded, validate=True) != (SITE / name).read_bytes():

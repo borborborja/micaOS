@@ -20,6 +20,14 @@ BUILD = ROOT / "build" / "firmware"
 SITE = ROOT / "build" / "installer"
 
 
+def require_release_image(image,version,der):
+    """Do not sign a stale build under a new version or for another trust anchor."""
+    if b"\0"+version.encode("ascii")+b"\0" not in image:
+        raise ValueError("The firmware does not contain this version. Rebuild before signing.")
+    if image.count(der)!=1 or sign_ota.update_url().encode("ascii")+b"\0" not in image:
+        raise ValueError("Recompile with the expected OTA public key and MICA_UPDATE_URL.")
+
+
 def require_portable_binary(data, name):
     """Keep local source and user paths out of shipped diagnostics."""
     for folder in (ROOT, Path.home()):
@@ -109,10 +117,12 @@ def package(version, channel):
     if image[0] != 0xE9 or struct.unpack_from("<H",image,12)[0] != 9:
         raise ValueError("Not an ESP32-S3 application")
     flash.segments(SITE, True)
+    require_release_image(image,version,sign_ota.key_der(sign_ota.private_path()))
     blob=sign_ota.package(image,version)
     sign_ota.verify(blob,public,sign_ota.revision(version))
     (ROOT / "build" / f"micaOS-{version}.mica").write_bytes(blob)
-    embed(manifest)
+    (SITE / "latest.mica").write_bytes(blob)
+    embed(manifest, blob)
 
 
 def firmware_version():
@@ -128,13 +138,27 @@ def controller(document):
             '<span id="embeddedControl" hidden></span>' + body + '</template>')
 
 
-def embed(manifest):
+def embed(manifest, blob):
     """Emit a single network-independent installer that runs from file://."""
     def encode(name):
         return base64.b64encode((SITE / name).read_bytes()).decode("ascii")
 
-    data = {"manifest": manifest, "files": {part["path"]: encode(part["path"]) for part in manifest["parts"]}}
+    # The protected HTML is the root of trust. Never import a key, scripts,
+    # flash addresses or a partition table from a downloaded update. A static
+    # host needs just one replaceable file, latest.mica, for the application.
+    key = sign_ota.key_der(sign_ota.private_path())
+    seed = {"key": base64.b64encode(key).decode("ascii"),
+            "envelope": base64.b64encode(blob[:sign_ota.HEADER]).decode("ascii"),
+            "url": sign_ota.update_url()}
+    images = {part["path"]: encode(part["path"]) for part in manifest["parts"]}
+    data = dict(seed, manifest=manifest, files=images)
+    web = dict(seed, site=manifest, boot={k:images[k] for k in ("bootloader.bin","partitions.bin","boot_app0.bin")})
     html = (SITE / "index.html").read_text(encoding="utf-8")
+    marker = 'id="payload">{}</script>'
+    if html.count(marker) != 1:
+        raise ValueError("Missing or repeated installer payload.")
+    hosted = html.replace(marker, 'id="payload">' + json.dumps(web, separators=(",",":")) + "</script>")
+    (SITE/"index.html").write_text(hosted,encoding="utf-8")
     html = html.replace("connect-src 'self'", "connect-src 'none'")
     html = html.replace('<link rel="stylesheet" href="./style.css">',
                         "<style>" + (SITE / "style.css").read_text(encoding="utf-8") + "</style>")

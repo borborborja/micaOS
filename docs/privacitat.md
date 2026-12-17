@@ -89,7 +89,9 @@ El panell del rellotge crea una xarxa Wi-Fi temporal WPA2 amb nom i contrasenya 
 
 ## Actualitzacions i distribució
 
-Els paquets `.mica` es validen amb ECDSA P-256 i SHA-256. El carregador de l’aplicació comprova dispositiu, mida, signatura, revisió mínima i empremta abans d’escollir la ranura següent. També cal confirmar a la pantalla. La política admet reinstal·lar la mateixa revisió. El canal USB de recuperació continua disponible. No s’han activat Secure Boot, xifrat de flaix ni canvis irreversibles d’eFuse.
+A [Actualitzacions](actualitzacions.md), la Mica obre la connexió HTTPS quan demanes cercar o baixar una versió. L’host d’actualitzacions pot veure l’adreça IP, l’hora i els encapçalaments HTTP, inclòs l’interval sol·licitat. La petició no inclou cap número de sèrie, identificador del compte, gravació o credencial del rellotge. La versió web consulta el fitxer del mateix origen en obrir-se i omet les galetes de la petició. L’HTML autònom pot verificar i desar el paquet localment sense consultar el canal. El panell del punt d’accés rep el fitxer per la xarxa temporal protegida amb el PIN.
+
+Els paquets `.mica` es validen amb ECDSA P-256 i SHA-256. El carregador de l’aplicació comprova dispositiu, mida, signatura, revisió mínima i empremta abans d’escollir la ranura següent. També cal confirmar a la pantalla. La cerca per internet només ofereix una revisió posterior i exclou les candidates quan el sistema ja és estable. El panell local permet reinstal·lar la mateixa revisió signada. El canal USB de recuperació continua disponible. No s’han activat Secure Boot, xifrat de flaix ni canvis irreversibles d’eFuse.
 
 Si mantens la versió, **guarda una còpia xifrada i separada de `private-mica/`**. Inclou la clau privada d’OTA i la identitat d’Android amb el fitxer de contrasenya. No copiïs aquesta carpeta als lliuraments ni a Git. Perdre la clau d’OTA obliga a canviar la confiança de cada rellotge per USB. Perdre la d’Android pot obligar a reinstal·lar l’aplicació. Consulta les [instruccions de compilació](desenvolupament.md).
 
