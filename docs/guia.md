@@ -2,7 +2,9 @@
 
 ## 1. Escull com vols començar
 
-Amb l’HTML autònom només necessites una **Waveshare ESP32-S3 Touch AMOLED 1.75C**, un cable USB-C de dades i Chrome o Edge per a ordinador. Pots fer la instal·lació amb alimentació USB. Consulta [la documentació de la placa](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C) per al maquinari. Les instruccions corresponen a la **1.75C de 32 MiB i PSRAM de 8 MiB**.
+Obre l’[instal·lador web](https://borborborja.github.io/micaOS/) o descarrega l’HTML autònom de [GitHub Releases](https://github.com/borborborja/micaOS/releases). Per començar, només necessites una **Waveshare ESP32-S3 Touch AMOLED 1.75C**, un cable USB-C de dades i Chrome o Edge per a ordinador. Pots fer la instal·lació amb alimentació USB. Consulta [la documentació de la placa](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C) per al maquinari. Les instruccions corresponen a la **1.75C de 32 MiB i PSRAM de 8 MiB**.
+
+El paquet complet que pots generar amb les [eines de distribució](desenvolupament.md) inclou els fitxers següents.
 
 | Fitxer del paquet | Ús |
 |---|---|
@@ -14,7 +16,7 @@ Amb l’HTML autònom només necessites una **Waveshare ESP32-S3 Touch AMOLED 1.
 | `Pont/Inicia-el-pont.command` | Engega l’assistent en un Mac. A Linux fes servir `bash Pont/Inicia-el-pont.command`. |
 | `Pont/Inicia-el-pont.cmd` | Engega el pont a Windows amb Python. |
 | `Pocket/` | Aplicacions d’Android i macOS. Els projectes d’iOS i watchOS són a `companion/apple` del codi font. |
-| `micaOS-0.9.0-rc14.mica` | [Sistema signat](actualitzacions.md) per a l’instal·lador USB o per actualitzar per Wi-Fi una Mica amb la mateixa clau pública. |
+| `micaOS-0.9.0-rc15.mica` | [Sistema signat](actualitzacions.md) per a l’instal·lador USB o per actualitzar per Wi-Fi una Mica amb la mateixa clau pública. |
 | `USB/` | Eines de terminal, imatges per segments i manifest de verificació. |
 
 Els ponts d’IA i les aplicacions són opcionals. No cal configurar cap compte per tenir hora, personatge, gravadora, alarma, temporitzador o joc.
@@ -37,9 +39,9 @@ Si tens Python i OpenSSL, obre un terminal a la carpeta descomprimida i executa 
 
 ## 3. Posa l’hora i personalitza’l
 
-**Ja has instal·lat micaOS?** Obre [Gestiona la Mica](../build/Installa-micaOS.html#gestiona). Tria USB o Bluetooth. Si prefereixes fer-ho sense ordinador, obre el panell des del rellotge o enllaça Pocket. [Quina connexió em convé?](connexions.md)
+**Ja has instal·lat micaOS?** Obre [Gestiona la Mica](https://borborborja.github.io/micaOS/Mica-Web.html). Tria USB o Bluetooth. Si prefereixes fer-ho sense ordinador, obre el panell des del rellotge o enllaça Pocket. [Quina connexió em convé?](connexions.md)
 
-**Per tenir internet**, obre **Ajustos → Wi-Fi → Cerca xarxes** al canell. Desa les xarxes de casa, de la feina o el punt d’accés del mòbil. Pots consultar la preferida i fer una prova. La Mica admet fins a cinc xarxes de 2,4 GHz i combina la connexió directa sota demanda amb l’enllaç de Pocket. [Prova amb xarxes de mostra](../build/Prova-micaOS.html#wifi).
+**Per tenir internet**, obre **Ajustos → Wi-Fi → Cerca xarxes** al canell. Desa les xarxes de casa, de la feina o el punt d’accés del mòbil. Pots consultar la preferida i fer una prova. La Mica admet fins a cinc xarxes de 2,4 GHz i combina la connexió directa sota demanda amb l’enllaç de Pocket. [Prova amb xarxes de mostra](https://borborborja.github.io/micaOS/Prova-micaOS.html#wifi).
 
 **Si ja tens un perfil de [Mica Web](mica-web.md)**, completa l’inici de la placa i tanca l’instal·lador. A Mica Web desbloqueja el perfil, prem **Connecta** i tria **Bluetooth** o **USB**. Revisa els canvis, comprova que és el teu rellotge i envia-hi els camps que triïs. Per editar les apps directament al canell, utilitza **Bluetooth → Connecta per Bluetooth** i després **Taller → Rellotge físic**.
 
@@ -52,13 +54,13 @@ Si tens Python i OpenSSL, obre un terminal a la carpeta descomprimida i executa 
 - **Bluetooth.** Obre **Bluetooth → Connecta**. Vincula [Mica Pocket](pocket.md) i copia el PIN al diàleg del sistema. El rellotge rep l’hora en connectar-se.
 - **Sense xarxa.** Toca **Data i hora** a la benvinguda o obre **Rellotges** i llisca fins a l’editor. Selecciona l’hora, els minuts, el dia, el mes, l’any o el fus. Prem `+` o `−` i després **Desa**. L’hora de Barcelona correspon a Madrid. Si la placa es queda sense alimentació, revisa l’hora en tornar a engegar.
 
-Per organitzar l’inici des del mòbil o el navegador, toca **Ordena l’inici** a Mica Pocket o Mica Web, o **Taller → Inici** al panell Wi-Fi. Arrossega una esfera o un giny des d’**Afegeix**, mou-lo pels sis punts o deixa’l anar a **Treu de l’inici**. Prem **Sincronitza** i confirma al rellotge. [Prova-ho abans d’instal·lar](../build/Prova-micaOS.html#ordena).
+Per organitzar l’inici des del mòbil o el navegador, toca **Ordena l’inici** a Mica Pocket o Mica Web, o **Taller → Inici** al panell Wi-Fi. Arrossega una esfera o un giny des d’**Afegeix**, mou-lo pels sis punts o deixa’l anar a **Treu de l’inici**. Prem **Sincronitza** i confirma al rellotge. [Prova-ho abans d’instal·lar](https://borborborja.github.io/micaOS/Prova-micaOS.html#ordena).
 
 Per canviar les pàgines directament al canell, **mantén el dit quiet un segon sobre l’esfera** o obre **Ajustos → Edita l’inici**. Amb **Afegeix** tria una esfera o un giny. **Treu** l’amaga i **Mou** et deixa triar la posició. Prem **Fet** després de moure i **Desa** en acabar. [Guia amb captures](gestos.md).
 
 A **Ajustos → Personalitza**, llisca per canviar d’opció. Toca els costats del control per ajustar esfera, color, volum, espera, sempre activa, apagada, silenci, estalvi, dreceres de BOOT, personatge i gestos de l’esfera. **Pantalla** permet ajustar la brillantor. A **Idioma** pots escollir català, anglès, castellà o italià.
 
-Per exemple, a **Ajustos → Botó BOOT** pots triar l’app **El pot** amb dos clics, **Esfera següent** amb tres i **Ordre de veu** amb una pulsació llarga. A la demo sense connexió, obre [Fes-la teva → Botó BOOT](../build/Prova-micaOS.html#boto). També ho pots configurar a Mica Web, a Pocket, al panell Wi-Fi i a l’instal·lador USB. [Consulta les dreceres i els modes de veu](boto.md).
+Per exemple, a **Ajustos → Botó BOOT** pots triar l’app **El pot** amb dos clics, **Esfera següent** amb tres i **Ordre de veu** amb una pulsació llarga. A la demo sense connexió, obre [Fes-la teva → Botó BOOT](https://borborborja.github.io/micaOS/Prova-micaOS.html#boto). També ho pots configurar a Mica Web, a Pocket, al panell Wi-Fi i a l’instal·lador USB. [Consulta les dreceres i els modes de veu](boto.md).
 
 ### Com funciona el panell web del rellotge
 
@@ -109,7 +111,7 @@ El tauler **Mica Pont** que s’obre a l’ordinador configura la veu, el model,
 
 ### Personalitza les apps i l’esfera
 
-Obre **Taller → Crea**. Pots instal·lar quatre esferes pròpies a més de les sis integrades. Les dues opcionals, **Brisa** i **Anells**, són a **Edita l’inici → Afegeix → Esferes**. Les apps gràfiques comparteixen les vuit places de les miniaplicacions. Per fer el primer disseny, [tria una plantilla](../build/Prova-micaOS.html#crea), canvia el nom, mou les capes i desa la font. [Guia dels formats .micaface i .micaapp](mica2.md).
+Obre **Taller → Crea**. Pots instal·lar quatre esferes pròpies a més de les sis integrades. Les dues opcionals, **Brisa** i **Anells**, són a **Edita l’inici → Afegeix → Esferes**. Les apps gràfiques comparteixen les vuit places de les miniaplicacions. Per fer el primer disseny, [tria una plantilla](https://borborborja.github.io/micaOS/Prova-micaOS.html#crea), canvia el nom, mou les capes i desa la font. [Guia dels formats .micaface i .micaapp](mica2.md).
 
 ![Les quatre esferes MICA2 d’exemple](previews/esferes-mica2.png)
 
@@ -129,7 +131,7 @@ A Pocket, entra a **Calendari i agenda → Tria calendaris**. Afegeix subscripci
 
 Obre **Apps** al Taller de Pocket o del panell, instal·la **Casa** i toca **Configura**. Desa una adreça, un testimoni d’accés i fins a sis entitats. Si actives **Afegeix a l’inici**, llisca fins al giny i prem **Obre**. Si mantens l’ordre de fàbrica, n’hi ha prou de lliscar cap a l’esquerra des de qualsevol esfera. La Mica es connecta al servidor per Wi-Fi quan ho demanes. Amb una càmera, toca **Mira** per obrir una sessió de fins a 45 segons.
 
-**[Guia de Casa, vídeo i privacitat](casa.md)** · **[Prova la càmera de mostra](../build/Prova-micaOS.html#camera)**
+**[Guia de Casa, vídeo i privacitat](casa.md)** · **[Prova la càmera de mostra](https://borborborja.github.io/micaOS/Prova-micaOS.html#camera)**
 
 ## 5. Notes de veu
 
@@ -157,7 +159,7 @@ Si la gravadora mostra **Espai no disponible**, fes una còpia de la placa. El s
 ## 6. Avisos, temps i Òrbita
 
 - [Avisos del telèfon](gestos.md). A la llista, toca una targeta per llegir-la. **Treu** elimina només aquella còpia del canell. El rebuig d’una trucada requereix el permís del telèfon. [Configura les fonts a Pocket](pocket.md).
-- [Llanterna](../build/Prova-micaOS.html#llanterna). Toca un color i regula la intensitat amb **−** i **+**. Els controls s’amaguen al cap de cinc segons. Toca la pantalla per recuperar-los. **Apaga** posa la llum en pausa.
+- [Llanterna](https://borborborja.github.io/micaOS/Prova-micaOS.html#llanterna). Toca un color i regula la intensitat amb **−** i **+**. Els controls s’amaguen al cap de cinc segons. Toca la pantalla per recuperar-los. **Apaga** posa la llum en pausa.
 
 - **Rellotges** té cinc pàgines. A la primera, toca la freqüència per alternar **Diària** i **Un cop**. Ajusta l’hora amb **± h** i **± m**. Toca **Activa** per a la diària o **Afegeix** per a una de puntual. **So** permet escoltar Campana, Albada o Pols, ajustar el volum general o triar només pantalla. L’alarma mostra **Atura** i **+ 5 min**, també amb el bloqueig actiu. Es pot [sincronitzar amb Pocket](pocket.md). El temporitzador de fins a tres hores es pot aturar i reprendre. El cronòmetre permet parcials. La quarta pàgina ajusta la data i l’hora. La cinquena permet consultar i esborrar els avisos de veu i les alarmes puntuals.
 - Prova «Recorda’m d’aquí a cinc minuts treure el pastís del forn». Comprova el text i la durada i toca **Desa**. El rellotge admet sis avisos d’entre un minut i 24 hores. Pots ajornar-ne un cinc minuts. Els avisos persisteixen en reiniciar. Si falta l’hora, esperen a recuperar-la. El cronòmetre i el temporitzador són volàtils. Amb el dispositiu apagat no hi ha alertes.
@@ -169,7 +171,7 @@ Si la gravadora mostra **Espai no disponible**, fes una còpia de la placa. El s
 
 **Directament al rellotge, des de la RC14.** Desa una xarxa de 2,4 GHz amb internet. Connecta l’USB o tingues almenys un 35 % de bateria. Obre **Ajustos → Sistema → Actualitzacions → Cerca** i prem **Usa el Wi-Fi**. Quan hi hagi una versió nova, revisa-la, prem **Baixa** i confirma **Reinicia**. [Guia d’actualització i comprovacions](actualitzacions.md).
 
-**Amb el fitxer, també des de la RC13.** Desa el fitxer des d’[Actualitza](../build/Installa-micaOS.html#actualitza) abans de connectar-te al rellotge. Mantén la placa alimentada. A **Panell web**, connecta el mòbil a la xarxa temporal i introdueix el PIN. A **Sistema**, selecciona el fitxer `.mica`. Compara l’inici de l’empremta de l’aplicació amb el que apareix al rellotge i al manifest. Confirma a la pantalla. La nova versió arrenca a l’altra ranura. Si no supera la validació, el carregador pot tornar a l’anterior. Si no hi ha cap imatge vàlida, utilitza USB.
+**Amb el fitxer, també des de la RC13.** Desa el fitxer des d’[Actualitza](https://borborborja.github.io/micaOS/#actualitza) abans de connectar-te al rellotge. Mantén la placa alimentada. A **Panell web**, connecta el mòbil a la xarxa temporal i introdueix el PIN. A **Sistema**, selecciona el fitxer `.mica`. Compara l’inici de l’empremta de l’aplicació amb el que apareix al rellotge i al manifest. Confirma a la pantalla. La nova versió arrenca a l’altra ranura. Si no supera la validació, el carregador pot tornar a l’anterior. Si no hi ha cap imatge vàlida, utilitza USB.
 
 **Si no apareix el port**, prova un cable de dades i un port directe de l’ordinador. Amb la placa apagada, mantén premut BOOT en connectar l’USB i deixa’l anar en veure el port. Si després de la verificació quedes en mode de descàrrega, reinicia-la sense prémer BOOT. [Preguntes de Waveshare](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C/FAQ).
 

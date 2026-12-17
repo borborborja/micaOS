@@ -53,7 +53,7 @@ Per repetir els dos traspassos sense el servei de Mica Web, genera l’instal·l
 
 En cada traspàs s’instal·len també Pomodoro i Tasques. El test comprova que la llista està desmarcada per defecte, la selecciona i desa una tasca pendent amb accent i prioritat i una de feta. Per Bluetooth les torna a llegir i reobre la segona. La verificació de l’estat després d’un reinici comprova títols, prioritat, contingut i estat de les dues files. Les traces de la consola no poden contenir els títols.
 
-## Migració de versions anteriors a la RC14
+## Migració de versions anteriors a la RC15
 
 Compila la RC d’origen amb `tools/firmware.sh --test-qemu` en una carpeta separada amb la mateixa clau pública. Per reproduir el cas amb Wi-Fi, en aquesta còpia de prova afegeix `CHECK_CASE(Mica::setNetwork({"Lab11","sample-fixture"}));` just abans del missatge `cut power during recording` a `tests/qemu/scenario.h`. Utilitza només credencials fictícies. Des de la RC14 compilada, executa l’ordre següent.
 

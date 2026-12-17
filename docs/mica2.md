@@ -27,7 +27,7 @@ Les captures les produeix el motor del rellotge compilat a WebAssembly amb dades
 
 ## Primer disseny en cinc minuts
 
-1. Obre [Crea sense connexió](../build/Prova-micaOS.html#crea) o ves a **Mica Web → Taller → Crea** i tria el destí virtual. Per començar, toca **Marea**.
+1. Obre [Crea sense connexió](https://borborborja.github.io/micaOS/Prova-micaOS.html#crea) o ves a **Mica Web → Taller → Crea** i tria el destí virtual. Per començar, toca **Marea**.
 2. Escriu un títol, per exemple «Badia», canvia l’identificador a `badia` i tria els colors. Un identificador diferent conserva l’original. Si vols actualitzar un disseny ja instal·lat, mantén l’identificador i augmenta la versió.
 3. A la mateixa pantalla circular, prem **Disseny** per veure el projecte i **Rellotge** per tornar a la Mica en ús. Prova la vista activa i **Repòs**. Canvia l’hora, la bateria, l’estalvi i la disponibilitat de la previsió. Toca la vista per comprovar les zones. A les apps també pots provar pantalles i modificar comptadors. La vista prèvia té el seu propi estat. Cap toc de prova inicia una conversa ni envia ordres a casa.
 4. Obre l’editor de codi i modifica el JSON. El Taller comprova el document, mostra els errors i calcula la mida i el CRC. **Desa el fitxer** conserva la font editable. El botó per recuperar l’edició anterior conserva un canvi de projecte durant la sessió. Exporta el fitxer abans de tancar o de canviar de destí.

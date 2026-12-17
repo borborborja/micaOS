@@ -2,7 +2,7 @@
 
 ## Ordena l’inici des del mòbil o el navegador
 
-[Prova-ho sense connexió](../build/Prova-micaOS.html#ordena) · Disponible des de la RC10
+[Prova-ho sense connexió](https://borborborja.github.io/micaOS/Prova-micaOS.html#ordena) · Disponible des de la RC10
 
 - **Mica Pocket**. Connecta la Mica per Bluetooth i toca **Ordena l’inici** a la portada.
 - **Mica Web**. Obre [Gestiona la Mica](connexions.md) des de l’instal·lador o obre l’app del Mac. A **Inici**, prem **Ordena l’inici**. Si has connectat la Mica per Bluetooth, obriràs la llista del rellotge físic. També hi pots entrar des de **Connecta → Bluetooth**. Al Taller pots triar entre **Virtual** i **Rellotge físic**.
@@ -36,7 +36,7 @@ Amb la Mica desbloquejada, **mantén el dit quiet un segon sobre l’esfera o un
 
 Si acabes d’estrenar la Mica i encara veus la benvinguda, ajusta primer la data i l’hora. Ho pots fer directament amb **Data i hora** o en [configurar el rellotge](guia.md).
 
-[Prova l’editor al simulador](../build/Prova-micaOS.html#inici) · Disponible des de la RC9
+[Prova l’editor al simulador](https://borborborja.github.io/micaOS/Prova-micaOS.html#inici) · Disponible des de la RC9
 
 ![L’editor de la Mica, afegir el giny Avui, moure’l entre Halo i Agulles i obrir-lo](previews/inici.png)
 
@@ -77,7 +77,7 @@ Desperta la Mica i desbloqueja-la. Des de qualsevol esfera, **llisca cap avall**
 
 ![Accessos ràpids, llista d’avisos, lectura d’un missatge i dreceres BOOT al simulador](previews/panells.png)
 
-[Obre les dreceres](../build/Prova-micaOS.html#dreceres) · [Llegeix avisos de mostra](../build/Prova-micaOS.html#avisos) · [Encén la llanterna](../build/Prova-micaOS.html#llanterna)
+[Obre les dreceres](https://borborborja.github.io/micaOS/Prova-micaOS.html#dreceres) · [Llegeix avisos de mostra](https://borborborja.github.io/micaOS/Prova-micaOS.html#avisos) · [Encén la llanterna](https://borborborja.github.io/micaOS/Prova-micaOS.html#llanterna)
 
 ## Tria què obre cada gest
 
@@ -118,7 +118,7 @@ Amb el telèfon vinculat, activa només les fonts que vulguis compartir a [Mica 
 2. Toca una targeta per veure el text que ha enviat el mòbil. Si té més d’una pàgina, toca el text o llisca de costat.
 3. **Torna** recupera la llista. **Treu** elimina només la còpia seleccionada del rellotge. Una trucada activa amb permís de rebuig ofereix **Rebutja**. Aquesta acció sí que es demana al telèfon.
 
-A [Mica Web sense connexió](../build/Prova-micaOS.html#avisos), afegeix avisos amb **Mostres → Missatge**. A l’app del Mac pots provar els avisos de **Inici → Calendari**. El rellotge virtual no llegeix les notificacions del Mac ni del mòbil.
+A [Mica Web sense connexió](https://borborborja.github.io/micaOS/Prova-micaOS.html#avisos), afegeix avisos amb **Mostres → Missatge**. A l’app del Mac pots provar els avisos de **Inici → Calendari**. El rellotge virtual no llegeix les notificacions del Mac ni del mòbil.
 
 ## Fes servir la llanterna
 
@@ -132,6 +132,6 @@ Després de 55 segons de llum contínua sense controls, l’app entra en pausa. 
 
 ### Personalitza la llum
 
-La versió integrada de la RC8 segueix l’idioma de la Mica i deixa lliures les vuit places d’app. També pots obrir-la des d’una [esfera pròpia](mica2.md) amb l’acció `{"open":"app.llanterna"}`. Pots [editar la plantilla](../build/Prova-micaOS.html#crea/llanterna) i [desar-ne la font](../designs/apps/llanterna.micaapp). Si instal·les una còpia amb l’identificador `llanterna`, el botó, el menú d’apps i el panell obren la teva versió. La còpia ocupa una plaça i té dades i textos propis. Quan la retires, torna a estar disponible la integrada amb els valors que tenia. Les còpies modificades controlen els seus propis temporitzadors i pantalles.
+La versió integrada de la RC8 segueix l’idioma de la Mica i deixa lliures les vuit places d’app. També pots obrir-la des d’una [esfera pròpia](mica2.md) amb l’acció `{"open":"app.llanterna"}`. Pots [editar la plantilla](https://borborborja.github.io/micaOS/Prova-micaOS.html#crea/llanterna) i [desar-ne la font](../designs/apps/llanterna.micaapp). Si instal·les una còpia amb l’identificador `llanterna`, el botó, el menú d’apps i el panell obren la teva versió. La còpia ocupa una plaça i té dades i textos propis. Quan la retires, torna a estar disponible la integrada amb els valors que tenia. Les còpies modificades controlen els seus propis temporitzadors i pantalles.
 
 Si vols mantenir dues versions, assigna a la segona un identificador diferent. A la RC7 pots instal·lar [Llanterna](../designs/apps/llanterna.micaapp) des del Taller i assignar-la a BOOT. Per tenir també el panell desplegable cal actualitzar el firmware.

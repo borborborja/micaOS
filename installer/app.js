@@ -624,7 +624,7 @@ async function init() {
     versions=await releases(bundle,manifest);
     if(embedded){
       showEdition();
-      report(manifest.channel==="stable"?"Pots extreure el fitxer sense Internet. Per cercar una versió nova, obre el web de versions.":"Pots extreure el fitxer sense Internet. El canal públic estarà disponible quan es publiqui la versió estable.","","updateStatus");
+      report("Pots extreure el fitxer sense internet. Per cercar una versió nova, obre el web de versions.","","updateStatus");
     }else{
       document.querySelector(".local").lastChild.textContent=" Web · USB";
       await refresh();

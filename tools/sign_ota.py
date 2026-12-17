@@ -20,7 +20,7 @@ OUT=ROOT/"build"/"mica"
 DEFAULT_KEY=ROOT/"private-mica"/"ota-signing.pem"
 MAGIC=b"MICA-S3-175C"
 DOMAIN=b"SIG2"
-DEFAULT_UPDATE_URL="https://borborborja.github.io/HaloWatch/latest.mica"
+DEFAULT_UPDATE_URL="https://borborborja.github.io/micaOS/latest.mica"
 HEADER=132
 CURVE_PREFIX=bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d03010703420004")
 

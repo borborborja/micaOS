@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check an in-place RC8, RC9, RC10, RC11, RC12 or RC13 to RC14 settings migration on a disposable QEMU flash."""
+"""Check an in-place RC8, RC9, RC10, RC11, RC12, RC13 or RC14 to RC15 settings migration on a disposable QEMU flash."""
 from pathlib import Path
 import argparse
 import tempfile
@@ -67,7 +67,7 @@ def run(previous):
                 assert "mount failed" not in vm.trace()
         if wifi and wifi[0]:
             print("Single wireless record migrated, SSID and credential retained privately across both boots", flush=True)
-        print("Unmodified RC14 booted twice, retained all preferences, home order and PIN", flush=True)
+        print("Unmodified RC15 booted twice, retained all preferences, home order and PIN", flush=True)
 
         app(path, previous)
         with Machine(path, previous) as vm:
@@ -76,12 +76,12 @@ def run(previous):
             if wifi and wifi[0]:
                 assert preferences(vm, 98, "wifi") == wifi
             assert "gestures and lamp preferences restored" in vm.trace()
-        print("Previous firmware re-read its settings, home, screen PIN and notes after RC14", flush=True)
+        print("Previous firmware re-read its settings, home, screen PIN and notes after RC15", flush=True)
 
 
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without -O so assertions are enabled")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("previous", type=Path, help="RC8, RC9, RC10, RC11, RC12 or RC13 build/qemu/test-firmware directory")
+    parser.add_argument("previous", type=Path, help="RC8, RC9, RC10, RC11, RC12, RC13 or RC14 build/qemu/test-firmware directory")
     run(parser.parse_args().previous.resolve())

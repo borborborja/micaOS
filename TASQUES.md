@@ -88,6 +88,8 @@ Vegeu també les [proves de versió](docs/release-checks.md) i el [Taller de mas
 - [x] Preparar la compilació amb GitHub Actions, la signatura manual protegida, la publicació a Releases i el desplegament a Pages amb comprovació final del fitxer.
 - [x] Cercar, baixar i confirmar una versió al canell amb Wi-Fi. Provar la recuperació amb fitxers malmesos, cancel·lacions i talls en emulació.
 - [ ] Validar en una 1.75C el salt de la RC13 pel panell i una actualització directa des de la RC14 amb la bateria, el Wi-Fi i el Bluetooth físics.
-- [ ] Quan s’autoritzi la publicació, preparar els entorns protegits del repositori, executar una candidata signada i comprovar el canal públic amb la primera versió estable.
+- [x] Crear el repositori independent micaOS amb tot el codi, configurar Pages amb Actions i reservar els entorns de signatura i desplegament a la branca main.
+- [ ] Comprovar la primera candidata pública contra GitHub Releases, l’instal·lador i l’adreça OTA del rellotge.
+- [ ] Qualificar la primera versió estable sobre maquinari real i publicar-la pel mateix canal.
 
 [Com actualitzar i publicar micaOS](docs/actualitzacions.md)

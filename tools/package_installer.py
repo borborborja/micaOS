@@ -159,6 +159,8 @@ def embed(manifest, blob):
         raise ValueError("Missing or repeated installer payload.")
     hosted = html.replace(marker, 'id="payload">' + json.dumps(web, separators=(",",":")) + "</script>")
     (SITE/"index.html").write_text(hosted,encoding="utf-8")
+    # A standalone download need not have the demo next to it.
+    html = html.replace('<a href="Prova-micaOS.html">Prova la Mica ↗</a>', '')
     html = html.replace("connect-src 'self'", "connect-src 'none'")
     html = html.replace('<link rel="stylesheet" href="./style.css">',
                         "<style>" + (SITE / "style.css").read_text(encoding="utf-8") + "</style>")
@@ -172,6 +174,12 @@ def embed(manifest, blob):
     import browser
     managed = browser.render()
     (SITE / "Mica-Web.html").write_text(managed.replace("<head>", '<head><meta name="mica-site" content="1">', 1), encoding="utf-8")
+    # Keep the offline demo's local links in the standalone package. The
+    # hosted demo returns to the small, signed online installer or manager.
+    demo = (ROOT / "build" / "Prova-micaOS.html").read_text(encoding="utf-8")
+    demo = demo.replace("./Installa-micaOS.html#gestiona", "./Mica-Web.html")
+    demo = demo.replace("./Installa-micaOS.html", "./index.html")
+    (SITE / "Prova-micaOS.html").write_text(demo, encoding="utf-8")
     bootstrap = (ROOT / "installer/embedded.js").read_text(encoding="utf-8")
     assert bootstrap.count("/*FLASH*/") == 1
     html = html.replace('<script type="module" src="./app.js"></script>',

@@ -25,6 +25,10 @@ class Site(unittest.TestCase):
             update_site.stage(folder)
             self.assertEqual(set(f.name for f in folder.iterdir()),set(update_site.PUBLIC))
             self.assertFalse((folder/"firmware.bin").exists())
+            demo=(folder/"Prova-micaOS.html").read_text(encoding="utf-8")
+            self.assertIn('href="./Mica-Web.html"',demo)
+            self.assertIn('href="./index.html#actualitza"',demo)
+            self.assertNotIn('href="./Installa-micaOS.html',demo)
             name=f"micaOS-{package_installer.firmware_version()}.mica"
             blob=(folder/"latest.mica").read_bytes()
             self.assertEqual(blob,(ROOT/"build"/name).read_bytes())
@@ -65,6 +69,23 @@ class Site(unittest.TestCase):
             with self.assertRaises(FileExistsError):update_site.archive(folder,first)
             with self.assertRaises(ValueError):update_site.archive(folder,folder/"site.zip")
 
+    def test_release_downloads(self):
+        with tempfile.TemporaryDirectory() as work,patch("builtins.print"):
+            folder=Path(work)/"site"
+            update_site.stage(folder)
+            zipfile_path=folder/"micaOS-web.zip"
+            update_site.archive(folder,Path(work)/zipfile_path.name)
+            (Path(work)/zipfile_path.name).rename(zipfile_path)
+            html=folder/"Installa-micaOS.html"
+            html.write_bytes((ROOT/"build"/html.name).read_bytes())
+            path=folder/"latest.mica"
+            with patch.object(update_site,"public_key",return_value=(folder/"ota-public.pem").read_bytes()):
+                actual=publish_update.assets(path,path.read_bytes())
+                self.assertEqual(set(actual),{path,zipfile_path,html})
+                with self.assertRaises(ValueError):publish_update.assets(path,b"stale")
+                html.write_text(html.read_text().replace('"key":"','"key":"XX',1))
+                with self.assertRaises(ValueError):publish_update.assets(path,path.read_bytes())
+
     def test_urls(self):
         for url in ("http://example.org/latest.mica","https://user:pass@server/latest.mica",
                     "https://host:99999/latest.mica","https://host:0/latest.mica","https://h/x/../latest.mica",
@@ -80,6 +101,11 @@ class Site(unittest.TestCase):
         path=ROOT/"build/installer/latest.mica"
         with patch.object(update_site,"firmware_version",lambda:"1.0.0-rc3"):
             with self.assertRaises(ValueError):update_site.approved(path)
+        with patch.object(update_site,"firmware_version",lambda:"1.0.0"):
+            with self.assertRaises(ValueError):update_site.approved(path,candidate=True)
+        version=package_installer.firmware_version()
+        with patch.object(update_site,"public_key",return_value=(path.parent/"ota-public.pem").read_bytes()):
+            self.assertEqual(update_site.approved(path,candidate="-rc" in version),path.read_bytes())
         # Another signer's key must never be treated as the release key.
         with patch.object(update_site,"public_key",lambda:b"not the release key"):
             with self.assertRaises(ValueError):update_site.check_site(path.parent,pinned=True)
@@ -147,6 +173,7 @@ class GitHub(unittest.TestCase):
         self.env={"GITHUB_ACTIONS":"true","GITHUB_EVENT_NAME":"workflow_dispatch","PUBLISH_STABLE":"true",
                   "GITHUB_REF":"refs/heads/main","GITHUB_SHA":self.sha,"GITHUB_REPOSITORY":"unit/watch"}
         self.tags=[]
+        self.version="1.2.3"
         self.remote=b"unit-test"
         self.calls=[]
     def run_gh(self,*args):
@@ -154,20 +181,27 @@ class GitHub(unittest.TestCase):
         if args[0]=="api":return self.sha
         if args[:2]==("release","list"):return json.dumps(self.tags)
         if args[:2]==("release","create"):
-            self.assertEqual(args[2],"micaOS-v1.2.3")
+            self.assertEqual(args[2],"micaOS-v"+self.version)
             self.assertEqual(args[args.index("--target")+1],self.sha)
-            self.assertIn("--latest",args)
+            if "-rc" in self.version:
+                self.assertIn("--prerelease",args)
+                self.assertIn("--latest=false",args)
+                self.assertNotIn("--latest",args)
+            else:
+                self.assertIn("--latest",args)
+                self.assertNotIn("--prerelease",args)
         elif args[:2]==("release","download"):
             (Path(args[args.index("--dir")+1])/"latest.mica").write_bytes(self.remote)
         else:self.fail("Unexpected CLI operation")
 
     def simulate(self,**change):
-        with patch.object(publish_update,"firmware_version",lambda:"1.2.3"), \
-             patch.object(publish_update,"approved",lambda path:b"unit-test"):
+        with patch.object(publish_update,"firmware_version",lambda:self.version), \
+             patch.object(publish_update,"approved",lambda path,*,candidate:b"unit-test"), \
+             patch.object(publish_update,"assets",lambda path,data:{path:data}):
             publish_update.publish(Path("latest.mica"),dict(self.env,**change),self.run_gh)
     def test_protected(self):
         for change in ({"GITHUB_REF":"refs/heads/staging"},{"GITHUB_EVENT_NAME":"push"},
-                       {"GITHUB_ACTIONS":"false"},{"PUBLISH_STABLE":"false"}):
+                       {"GITHUB_ACTIONS":"false"},{"PUBLISH_STABLE":"false"},{"PUBLISH_CANDIDATE":"true"}):
             with self.assertRaises(ValueError):self.simulate(**change)
         self.assertEqual(self.calls,[])
         with self.assertRaises(ValueError):self.simulate(GITHUB_SHA="b"*40)
@@ -180,6 +214,19 @@ class GitHub(unittest.TestCase):
         self.remote=b"wrong artifact"
         with self.assertRaises(ValueError):self.simulate()
         self.assertEqual(self.calls.count(("release","create")),1)
+    def test_public_candidate_before_first_stable(self):
+        self.version="1.2.3-rc5"
+        request=dict(PUBLISH_STABLE="false",PUBLISH_CANDIDATE="true")
+        self.tags=[dict(tagName="micaOS-v1.2.3-rc4",isDraft=False,isPrerelease=True)]
+        self.simulate(**request)
+        self.tags.append(dict(tagName="micaOS-v1.2.3-rc5",isDraft=False,isPrerelease=True))
+        self.simulate(**request)
+        self.assertEqual(self.calls.count(("release","create")),1)
+        for previous,rc in (("1.2.2",False),("1.2.3-rc6",True),("1.2.3-rc5",False)):
+            self.tags=[dict(tagName="micaOS-v"+previous,isDraft=False,isPrerelease=rc)]
+            with self.assertRaises(ValueError):self.simulate(**request)
+        self.assertEqual(self.calls.count(("release","create")),1)
+
     def test_prevent_reversal(self):
         self.tags=[dict(tagName="micaOS-v1.2.4",isDraft=False,isPrerelease=False)]
         with self.assertRaises(ValueError):self.simulate()

@@ -1,6 +1,6 @@
 # Crèdits i llicències
 
-micaOS és una continuació oberta de [HaloWatch](https://github.com/PopaSpinka/HaloWatch) de PopaSpinka i del treball previ al [fork de borborborja](https://github.com/borborborja/HaloWatch). Conserva el motor Halo, els controladors, els gestos, recursos, pantalles i eines d’aquests projectes. El codi propi i HaloWatch es distribueixen amb la [llicència MIT](../LICENSE). Les marques pertanyen als seus titulars.
+[micaOS](https://github.com/borborborja/micaOS) té repositori propi i conserva l’historial original. És una continuació oberta de [HaloWatch](https://github.com/PopaSpinka/HaloWatch) de PopaSpinka i del treball previ al [fork de borborborja](https://github.com/borborborja/HaloWatch). Conserva el motor Halo, els controladors, els gestos, recursos, pantalles i eines d’aquests projectes. El codi propi i HaloWatch es distribueixen amb la [llicència MIT](../LICENSE). Les marques pertanyen als seus titulars.
 
 ## Recursos del rellotge
 

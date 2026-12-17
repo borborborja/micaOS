@@ -6,9 +6,9 @@
 
 ## Quin accés trio?
 
-- **Ja tinc el rellotge i vull configurar-lo**. [Obre el gestor de l’instal·lador](../build/Installa-micaOS.html#gestiona) amb Chrome o Edge. La web es pot utilitzar amb el fitxer descarregat. Permet enviar configuració, apps i perfils per USB o Bluetooth. A **Connecta** també tens els passos per al panell i per a Pocket. Desa una còpia xifrada si vols recuperar els canvis un altre dia.
+- **Ja tinc el rellotge i vull configurar-lo**. [Obre el gestor de l’instal·lador](https://borborborja.github.io/micaOS/Mica-Web.html) amb Chrome o Edge. La web es pot utilitzar amb el fitxer descarregat. Permet enviar configuració, apps i perfils per USB o Bluetooth. A **Connecta** també tens els passos per al panell i per a Pocket. Desa una còpia xifrada si vols recuperar els canvis un altre dia.
 - **Vull provar la veu, els calendaris remots o les càmeres**. Obre Mica Web amb el servei local que s’explica a continuació. Disposaràs del mateix gestor i de les connexions als teus serveis.
-- **Només vull provar la interfície**. [Prova la Mica amb exemples](../build/Prova-micaOS.html). La llista de Wi-Fi del simulador és fictícia. Pots exportar-ne el disseny i portar-lo al gestor.
+- **Només vull provar la interfície**. [Prova la Mica amb exemples](https://borborborja.github.io/micaOS/Prova-micaOS.html). La llista de Wi-Fi del simulador és fictícia. Pots exportar-ne el disseny i portar-lo al gestor.
 
 ## Abans de començar
 
@@ -16,7 +16,7 @@
 - A la barra de menús del Mac, **Mica → Obre Mica Web** recupera la pàgina si l’has tancada. **Atura el pont i surt** tanca el servei local. Desa primer els canvis. Si tens el paquet complet, deixa l’app al costat de la carpeta `Pont` per aprofitar el model de dictat inclòs.
 - El paquet complet i el lleuger també tenen `Obre-Mica-Web.command` per al Mac o Bash a Linux, i `Obre-Mica-Web.cmd` per a Windows. Fora del Mac amb xip Apple, cal Python amb `venv` i connexió per preparar les dependències la primera vegada. Deixa oberta la finestra del terminal.
 - El servei escolta a `127.0.0.1` en un port temporal. La primera adreça porta una clau de sessió que la pàgina retira en obrir-se. No la comparteixis. Si caduca, torna a obrir la pàgina des de l’app. Obre **Mica Web** des de l’ordinador on vols utilitzar el micròfon, el Bluetooth o l’USB.
-- [Mica Web sense connexió](../build/Prova-micaOS.html) s’obre des de `Prova-micaOS.html`. És la mateixa interfície amb exemples locals per a la veu, els sensors, Casa i Pocket. Pots fer-hi dissenys abans d’instal·lar res al Mac. Per parlar amb el teu agent, gravar amb el micròfon o connectar la placa, obre **Mica Web.app**. `Pont/Mica-Web.html` és un recurs intern de l’app.
+- [Mica Web sense connexió](https://borborborja.github.io/micaOS/Prova-micaOS.html) s’obre des de `Prova-micaOS.html`. És la mateixa interfície amb exemples locals per a la veu, els sensors, Casa i Pocket. Pots fer-hi dissenys abans d’instal·lar res al Mac. Per parlar amb el teu agent, gravar amb el micròfon o connectar la placa, obre **Mica Web.app**. `Pont/Mica-Web.html` és un recurs intern de l’app.
 
 ## Un rellotge, cinc pestanyes
 
@@ -36,7 +36,7 @@ El navegador executa les pantalles, els gestos i les miniapps de micaOS compilat
 
 ## Ordena les pàgines de l’inici
 
-A **Inici → Ordena l’inici** o **Taller → Inici**, obre **Afegeix** i arrossega esferes i ginys a la llista. Mou-los pels sis punts o deixa’ls anar a **Treu de l’inici**. Toca l’esfera que vols activar i prem **Sincronitza**. [Prova l’arrossegament](../build/Prova-micaOS.html#ordena) o [practica els gestos del rellotge](../build/Prova-micaOS.html#inici).
+A **Inici → Ordena l’inici** o **Taller → Inici**, obre **Afegeix** i arrossega esferes i ginys a la llista. Mou-los pels sis punts o deixa’ls anar a **Treu de l’inici**. Toca l’esfera que vols activar i prem **Sincronitza**. [Prova l’arrossegament](https://borborborja.github.io/micaOS/Prova-micaOS.html#ordena) o [practica els gestos del rellotge](https://borborborja.github.io/micaOS/Prova-micaOS.html#inici).
 
 ![El giny Avui abans d’Halo, durant un arrossegament](previews/ordena-inici.png)
 

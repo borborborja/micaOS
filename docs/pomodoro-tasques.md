@@ -5,7 +5,7 @@ Pots instal·lar-ne només una, tenir-les totes dues o deixar lliures les dues p
 | Pomodoro | Tasques |
 |---|---|
 | ![Inici d’un bloc de 25 minuts](previews/pomodoro.png) | ![Llista de pendents amb data i prioritat](previews/tasques.png) |
-| [Prova Pomodoro](../build/Prova-micaOS.html#pomodoro) | [Prova Tasques](../build/Prova-micaOS.html#tasques) |
+| [Prova Pomodoro](https://borborborja.github.io/micaOS/Prova-micaOS.html#pomodoro) | [Prova Tasques](https://borborborja.github.io/micaOS/Prova-micaOS.html#tasques) |
 
 ## Comença al Taller
 

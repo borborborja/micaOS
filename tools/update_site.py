@@ -19,7 +19,7 @@ import sign_ota
 
 # Deliberately omit build logs, raw flash segments, local profiles, dotfiles,
 # private keys and the temporary test directory. The boot data is in the HTML.
-PUBLIC = ("index.html","style.css","app.js","Mica-Web.html","latest.mica",
+PUBLIC = ("index.html","style.css","app.js","Mica-Web.html","Prova-micaOS.html","latest.mica",
           "music.bin","mica.png","voice.png","recording.png","today.png",
           "ota-public.pem","LICENSE","THIRD-PARTY.txt")
 
@@ -109,10 +109,10 @@ def archive(folder,target,*,pinned=False):
     print("Website",target.name,hashlib.sha256(target.read_bytes()).hexdigest())
 
 
-def approved(path):
+def approved(path, *, candidate=False):
     version=firmware_version()
-    if "-" in version:
-        raise ValueError("Only a final version can be published to the stable channel")
+    if candidate != ("-rc" in version):
+        raise ValueError("The chosen release channel does not match the firmware version")
     with tempfile.TemporaryDirectory() as work:
         public=Path(work)/"public.pem"
         public.write_bytes(public_key())
@@ -143,9 +143,9 @@ def published(blob, connection=http.client.HTTPSConnection):
             client.close()
 
 
-def check_deployment(path,attempts=6):
+def check_deployment(path,attempts=10,*,candidate=False):
     # Check the protected artifact first. Never send it to the server.
-    blob=approved(path)
+    blob=approved(path,candidate=candidate)
     for count in range(attempts):
         try:
             published(blob)
@@ -168,7 +168,8 @@ if __name__=="__main__":
     p.add_argument("--zip",type=Path,help="Also write a static web ZIP for another host")
     p=tasks.add_parser("stable",help="Check a downloaded release artifact before publishing")
     p.add_argument("path",type=Path)
-    p=tasks.add_parser("live",help="Verify the stable HTTPS channel after the Pages deployment")
+    p=tasks.add_parser("live",help="Verify the HTTPS channel after the Pages deployment")
+    p.add_argument("--channel",choices=("stable","candidate"),default="stable")
     p.add_argument("path",type=Path)
     args=parser.parse_args()
     if args.action=="public":
@@ -177,7 +178,7 @@ if __name__=="__main__":
     elif args.action=="stage":
         stage(args.path,args.pinned)
         if args.zip:archive(args.path,args.zip,pinned=args.pinned)
-    elif args.action=="live":check_deployment(args.path)
+    elif args.action=="live":check_deployment(args.path,candidate=args.channel=="candidate")
     elif args.action=="stable":
         approved(args.path)
         print(firmware_version())

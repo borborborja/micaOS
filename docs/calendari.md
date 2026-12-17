@@ -1,6 +1,6 @@
 # Calendari
 
-[Prova el calendari al navegador](../build/Prova-micaOS.html#calendari) · Disponible des de micaOS RC11
+[Prova el calendari al navegador](https://borborborja.github.io/micaOS/Prova-micaOS.html#calendari) · Disponible des de micaOS RC11
 
 A la Mica, obre **Apps → Calendari**. També hi pots entrar des del giny **Avui** o assignar **Calendari** a una [drecera del botó](boto.md). Pots consultar els dies del mes sense tenir cap compte. Per veure les cites, tria els calendaris a Pocket o a Mica Web i sincronitza’ls per Bluetooth.
 
@@ -57,8 +57,8 @@ Pots utilitzar **només les subscripcions** sense donar accés al calendari del 
 
 ![Calendari al simulador i al panell de Mica Web](previews/calendar-browser.png)
 
-- **Prova sense connexió**. Obre [la demostració](../build/Prova-micaOS.html#calendari). Hi ha cites fictícies que pots posar en pausa o treure. Prem **Obre un .ics** per veure un fitxer teu. Només s’utilitza durant aquella sessió i es llegeix al navegador.
-- **Gestor de l’instal·lador**. A [Gestiona la Mica](../build/Installa-micaOS.html#gestiona), obre un `.ics` i envia les cites de la sessió per Bluetooth. Les subscripcions que ja contingui un perfil importat es conserven quan n’exportes una còpia xifrada. Per consultar-les i actualitzar-les cal Pocket o Mica Web amb el servei local.
+- **Prova sense connexió**. Obre [la demostració](https://borborborja.github.io/micaOS/Prova-micaOS.html#calendari). Hi ha cites fictícies que pots posar en pausa o treure. Prem **Obre un .ics** per veure un fitxer teu. Només s’utilitza durant aquella sessió i es llegeix al navegador.
+- **Gestor de l’instal·lador**. A [Gestiona la Mica](https://borborborja.github.io/micaOS/Mica-Web.html), obre un `.ics` i envia les cites de la sessió per Bluetooth. Les subscripcions que ja contingui un perfil importat es conserven quan n’exportes una còpia xifrada. Per consultar-les i actualitzar-les cal Pocket o Mica Web amb el servei local.
 - **Mica Web amb el servei local**. Obre Mica Web al Mac o inicia el servei del paquet. El punt d’accés Wi-Fi temporal del rellotge serveix per a la configuració del dispositiu. Les subscripcions es gestionen a Mica Web o Pocket. Pots utilitzar subscripcions reals i la Mica virtual. Per recuperar les fonts després de tancar la pestanya, prem **Desa el perfil** i guarda bé la frase de pas. Una còpia completa xifrada inclou les adreces i les credencials de subscripció. La còpia de disseny no les inclou.
 - **Rellotge físic**. Prem **Connecta → Bluetooth**, verifica la Mica i torna a **Calendari → Rellotge**. Revisa els llocs i els avisos abans de prémer **Envia a la Mica**. Confirma la substitució. Si vols buidar el calendari prem **Retira les cites**. El navegador requereix un enviament explícit cada vegada. Per mantenir l’agenda actualitzada mentre portes la Mica, utilitza Pocket.
 

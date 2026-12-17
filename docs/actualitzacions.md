@@ -1,15 +1,15 @@
 # Instal·la i actualitza micaOS
 
-**Un mateix fitxer per a tres vies.** El sistema per a la Waveshare ESP32-S3 Touch AMOLED **1.75C** es distribueix en un `.mica` signat. La RC14 ocupa 2,74 MB. El pots baixar amb el mòbil, obrir amb l’instal·lador USB o rebre directament al rellotge per Wi-Fi (OTA).
+**Un mateix fitxer per a tres vies.** El sistema per a la Waveshare ESP32-S3 Touch AMOLED **1.75C** es distribueix en un `.mica` signat. La RC15 ocupa 2,74 MB. El pots baixar amb el mòbil, obrir amb l’instal·lador USB o rebre directament al rellotge per Wi-Fi (OTA).
 
 | Què tens ara? | Quin camí et convé? |
 |---|---|
-| Una placa nova o un sistema que no arrenca | Obre l’[instal·lador](../build/Installa-micaOS.html) en un ordinador, fes una còpia i utilitza **Instal·la per USB**. |
-| La RC13 d’aquesta distribució | Baixa la RC14 a **[Actualitza](../build/Installa-micaOS.html#actualitza)** i passa el fitxer pel **Panell web** del rellotge. |
-| La RC14 o una versió posterior | Quan hi hagi una versió publicada, obre **Ajustos → Sistema → Actualitzacions**. Només cal internet per Wi-Fi. |
+| Una placa nova o un sistema que no arrenca | Obre l’[instal·lador](https://borborborja.github.io/micaOS/) en un ordinador, fes una còpia i utilitza **Instal·la per USB**. |
+| RC13 o RC14 amb la mateixa clau | Baixa la RC15 a **[Actualitza](https://borborborja.github.io/micaOS/#actualitza)** i passa el fitxer pel **Panell web** del rellotge. |
+| La RC15 o una versió posterior | Obre **Ajustos → Sistema → Actualitzacions**. Només cal internet per Wi-Fi. |
 | Un fitxer desat i cap connexió a internet | Des del mòbil, obre el panell del rellotge. Des de l’ordinador també pots obrir **Actualitza → Ja tinc un .mica** a l’instal·lador local. |
 
-La RC14 és una **candidata de prova**. Es pot instal·lar amb el paquet local encara que no hi hagi cap versió al canal públic. Abans d’actualitzar, exporta les [notes importants](copies-audio.md) i conserva una [còpia de recuperació](guia.md).
+La RC15 és una **candidata de prova**. La RC14 conserva l’adreça del projecte antic. Si no troba cap versió, utilitza el panell Wi-Fi per fer el primer salt. La RC15 i les següents ja consulten el nou canal. Abans d’actualitzar, exporta les [notes importants](copies-audio.md) i conserva una [còpia de recuperació](guia.md).
 
 ## Des del rellotge
 
@@ -26,7 +26,7 @@ La RC14 és una **candidata de prova**. Es pot instal·lar amb el paquet local e
 |---|---|---|---|
 | ![Indicador de progrés](previews/ota-download.png) | ![Revisa i confirma](previews/ota-review.png) | ![Paquet rebutjat](previews/ota-invalid.png) | ![Menú de prova del simulador](previews/ota-demo.png) |
 
-Les captures les dibuixa el firmware. La RC15, les mides i les empremtes de l’exemple són dades de prova. Al [simulador web](../build/Prova-micaOS.html) pots consultar el menú en mode de demostració. La descàrrega des del canell i el canvi de ranura necessiten el dispositiu.
+Les captures les dibuixa el firmware. La RC15, les mides i les empremtes de l’exemple són dades de prova. Al [simulador web](https://borborborja.github.io/micaOS/Prova-micaOS.html) pots consultar el menú en mode de demostració. La descàrrega des del canell i el canvi de ranura necessiten el dispositiu.
 
 **Tu decideixes quan reiniciar.** Si cancel·les, surts de la pantalla o deixes passar 90 segons a la confirmació, es manté el sistema actual. Si es talla la xarxa, torna a cercar i a baixar el paquet. Si la primera arrencada falla abans que el sistema es confirmi, el carregador pot recuperar la versió anterior a l’arrencada següent. Si la Mica no arrenca, utilitza la [recuperació per USB](guia.md).
 
@@ -58,7 +58,7 @@ Per preparar una placa buida, l’instal·lador aporta també el carregador, el 
 
 ## Publica una versió a GitHub
 
-Aquesta part és per a qui manté el sistema. La configuració de la RC14 apunta a `https://borborborja.github.io/HaloWatch/latest.mica`. És l’adreça prevista per a la primera publicació. El rellotge accedeix al fitxer de Pages directament. [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) conserva una còpia per versió.
+Des de la RC15, el rellotge consulta directament [latest.mica](https://borborborja.github.io/micaOS/latest.mica). El web comprova la mateixa signatura. [GitHub Releases](https://github.com/borborborja/micaOS/releases) conserva una còpia per versió, l’instal·lador autònom i el ZIP del web. Les candidates apareixen com a *Pre-release*. La versió que ofereix Pages es pot descarregar sense iniciar sessió.
 
 ### Preparació inicial
 
@@ -73,9 +73,10 @@ Aquesta part és per a qui manté el sistema. La configuració de la RC14 apunta
 |---|---|
 | Pujada de codi o petició d’integració | Compilació i proves amb clau de laboratori temporal. Es poden descarregar `latest.mica`, `micaOS-web.zip` per allotjar el web i el paquet de l’instal·lador. Aquesta signatura només serveix amb el firmware de la mateixa prova. |
 | **Run workflow → main → sign_candidate** amb versió `-rcN` | Candidata signada amb la identitat protegida. Es pot descarregar des de l’execució. El canal públic es manté intacte. |
+| **Run workflow → main → publish_candidate** amb versió `-rcN` | Publica el web, la descàrrega OTA i una versió de prova a Releases si encara no hi ha cap estable. Rebutja una reversió i una etiqueta amb fitxers o codi diferents. |
 | **Run workflow → main → publish** amb versió final | Després de les proves i l’aprovació, el flux crea la publicació `micaOS-vVERSIÓ`, torna a baixar `latest.mica`, el compara byte a byte i desplega l’instal·lador i el fitxer a Pages. Finalment comprova l’URL del rellotge amb una petició de capçalera i una de completa. |
 
-Escull com a màxim una de les dues opcions. Incrementa la versió a cada canvi distribuït i segueix la [validació en placa](release-checks.md) abans de publicar com a estable. Un rellotge estable només ofereix per internet versions estables més noves. El panell local permet reinstal·lar explícitament la mateixa revisió signada. Si falla el desplegament de Pages després de crear la publicació, reprèn la feina de publicació amb el mateix artefacte. El flux rebutja sobreescriure una versió amb bytes diferents.
+Escull com a màxim una de les tres opcions. Incrementa la versió a cada canvi distribuït i segueix la [validació en placa](release-checks.md) abans de publicar com a estable. Un rellotge estable només ofereix per internet versions estables més noves. El panell local permet reinstal·lar explícitament la mateixa revisió signada. Si falla el desplegament de Pages després de crear la publicació, reprèn la feina de publicació amb el mateix artefacte. El flux rebutja sobreescriure una versió amb bytes diferents.
 
 ### Comprovació local i allotjament propi
 

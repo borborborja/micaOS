@@ -1,10 +1,20 @@
-# Validació de la candidata 0.9.0-rc14
+# Validació de micaOS
+
+## 0.9.0-rc15 · Distribució des del repositori propi
+
+La RC15 canvia el canal d’actualització a [micaOS](https://github.com/borborborja/micaOS) i conserva la clau pública de la RC14. Les proves de distribució verifiquen que el web, l’HTML autònom i el fitxer OTA comparteixen la mateixa aplicació. La publicació d’una candidata està separada de les versions estables. Consulta el [flux de compilació](https://github.com/borborborja/micaOS/actions/workflows/firmware.yml) i la [guia d’actualització](actualitzacions.md).
+
+En local han passat 13 proves de preparació i publicació i 35 de navegador per a la instal·lació i l’actualització. En QEMU s’ha arrencat dues vegades la RC15 amb dades de la RC14 i s’ha tornat a la versió d’origen. S’han conservat el PIN, l’ordre de l’inici, les preferències i les notes. El panell de la RC14 ha verificat i escrit l’aplicació de la RC15 a la partició inactiva. En interrompre l’arrencada abans de confirmar la nova versió, s’ha recuperat la RC14.
+
+**Validació física pendent.** Les proves d’emulació no acrediten la placa real. El protocol de recepció i la matriu de proves de maquinari del final d’aquest document continuen vigents.
+
+## Històric de la RC14
 
 **Decisió del 17 de desembre de 2026. Apta per començar les proves d’instal·lació en una Waveshare 1.75C de 32 MiB. Validació de producció pendent.** No hi ha una placa d’aquest model connectada a l’entorn de compilació. Per tant, les proves no acrediten la pantalla, el so, les ràdios, la càrrega, la temperatura ni l’autonomia de la unitat final.
 
-## Què s’ha executat
+### Proves executades a la RC14
 
-La RC14 incorpora [un únic fitxer signat per a USB i OTA](actualitzacions.md), la descàrrega per HTTPS al canell i la preparació d’un canal de versions amb GitHub Actions. S’ha provat la generació local del lloc, la signatura i els dos camins Wi-Fi amb maquinari simulat. En una carpeta aïllada s’ha repetit la compilació amb una versió final fictícia, un domini de prova i una clau d’un sol ús. Han passat la comprovació de sortida del canal estable, 35 proves web i el recorregut d’actualització per HTTPS a QEMU. La versió que es lliura continua sent una candidata. El flux remot, la distribució pública i la validació amb una 1.75C real queden pendents.
+La RC14 incorpora [un únic fitxer signat per a USB i OTA](actualitzacions.md), la descàrrega per HTTPS al canell i la preparació d’un canal de versions amb GitHub Actions. S’ha provat la generació local del lloc, la signatura i els dos camins Wi-Fi amb maquinari simulat. En una carpeta aïllada s’ha repetit la compilació amb una versió final fictícia, un domini de prova i una clau d’un sol ús. Han passat la comprovació de sortida del canal estable, 35 proves web i el recorregut d’actualització per HTTPS a QEMU. La versió que es lliura continua sent una candidata. En aquella versió, el flux remot, la distribució pública i la validació amb una 1.75C real van quedar pendents.
 
 La RC13 va incorporar [Pomodoro i Tasques](pomodoro-tasques.md), els dos ginys opcionals, la sincronització explícita amb CalDAV i les [còpies d’àudio](copies-audio.md) a Android, a WebDAV o a tots dos. Manté la [gestió de connexions](connexions.md) i el [Calendari](calendari.md). S’han repetit les proves del firmware, els clients web, l’APK i el client de macOS. La taula també conserva resultats de les candidates anteriors per a funcions sense canvis, com les ràdios virtuals d’Android, els servidors de veu, les càmeres i els sensors. S’han utilitzat fonts de prova i comptes efímers.
 
@@ -92,7 +102,7 @@ En una execució de la prova de Casa a QEMU, amb altres emuladors actius, s’ha
 
 **Antecedent d’Android.** En una arrencada de l’emulador amb la RC5 la instrumentació local s’ha tancat amb `Process crashed.` abans d’informar dels resultats. Amb el mateix APK, cinc arrencades noves han completat les quatre comprovacions i la prova Bluetooth ha funcionat. S’ha afegit la recollida del motiu de sortida i s’ha corregit l’espera entre emuladors consecutius. Es desconeix la causa del tancament. Cal repetir la prova d’estabilitat amb el telèfon físic.
 
-Les [instruccions de desenvolupament](desenvolupament.md) permeten repetir les proves. Els resultats locals no acrediten una execució de GitHub Actions. No hi ha publicació en botigues, a GitHub Pages ni cap OTA enviada a rellotges.
+Les [instruccions de desenvolupament](desenvolupament.md) permeten repetir les proves. Aquests resultats corresponen a la RC14 local. No es va publicar en botigues ni a GitHub Pages.
 
 ## Memòria de la RC14
 
@@ -127,7 +137,7 @@ python3 -m venv ../mica-usb-env
 . ../mica-usb-env/bin/activate
 python -m pip install -r USB/requirements-flash.txt
 python USB/flash.py list
-python USB/qualify.py --port "$PORT" --seconds 60 --manual --version 0.9.0-rc14 --out board.json
+python USB/qualify.py --port "$PORT" --seconds 60 --manual --version 0.9.0-rc15 --out board.json
 ```
 
 4. Durant els 60 segons mou la placa, fes tocs a l’esfera i torna a la pantalla principal. En acabar el mostreig segueix les preguntes. Cal que els fotogrames i els comptadors de tàctil i moviment avancin, que els components declarin disponibilitat, que la gravadora estigui en repòs i que no hi hagi reinicis ni una actualització pendent. Si falta un criteri, conserva l’informe, corregeix la causa i genera un altre informe amb un nom diferent.

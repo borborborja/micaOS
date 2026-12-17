@@ -35,7 +35,7 @@
         <h1 id="page-title">Instal·la <br>micaOS<span>.</span></h1>
         <p class="lead">Un company de veu al canell. Connecta la placa amb un cable USB de dades i tria el port a Chrome o Edge per a ordinador.</p>
         <p class="caution">Si canvies de sistema, fes primer una còpia i guarda-la en privat. Instal·la només a la placa 1.75C.</p>
-        <div class="buildRow"><p class="sub" id="version">Comprovant el paquet…</p><a href="#actualitza">Versions i OTA</a></div>
+        <div class="buildRow"><p class="sub" id="version">Comprovant el paquet…</p><a href="#actualitza">Versions i OTA</a><a href="Prova-micaOS.html">Prova la Mica ↗</a></div>
         <div class="controls">
           <button type="button" class="primary" id="install" disabled>Instal·la per USB <span aria-hidden="true">↗</span></button>
           <button type="button" id="backup" disabled>Fes una còpia</button>
@@ -115,7 +115,7 @@
         <a id="openVersions" hidden target="_blank" rel="noopener noreferrer">Obre el web de versions ↗</a>
         <details id="manualOta"><summary>Com instal·lar el .mica per Wi-Fi</summary>
           <p>Baixa el fitxer abans de connectar-te al <b>Panell web</b> de la Mica. Entra-hi amb el QR i el PIN, obre <b>Sistema</b> i selecciona el <b>.mica</b>. Compara l’empremta i confirma al rellotge.</p>
-          <p>Amb la RC13 cal que qui signa les dues versions sigui el mateix. Es conserven les notes, els ajustos i les apps.</p>
+          <p>La RC13 i la RC14 també es poden actualitzar així si les dues versions tenen la mateixa clau de signatura. Es conserven les notes, els ajustos i les apps.</p>
         </details>
         <details id="importUpdate"><summary>Ja tinc un .mica</summary>
           <p>Verifica la signatura i prepara aquest fitxer per instal·lar-lo per USB. El contingut es comprova en aquest navegador.</p>
@@ -265,7 +265,7 @@
       </div>
     </section>
   </main>
-  <footer><span>micaOS &nbsp; · &nbsp; Codi obert sobre HaloWatch</span><span>ESP32-S3 &nbsp; / &nbsp; 32 MiB &nbsp; / &nbsp; PSRAM 8 MiB</span></footer>
+  <footer><span><a href="https://github.com/borborborja/micaOS" target="_blank" rel="noopener noreferrer">micaOS a GitHub ↗</a> &nbsp; · &nbsp; Basat en HaloWatch</span><span>ESP32-S3 &nbsp; / &nbsp; 32 MiB &nbsp; / &nbsp; PSRAM 8 MiB</span></footer>
   <script type="application/json" id="payload">{}</script>
   <script type="module" src="./app.js"></script>
 </body>

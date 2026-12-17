@@ -11,7 +11,7 @@ Per estalviar espai, activa **Allibera espai**. Si tries dues destinacions, la M
 | Android | [Mica Pocket](pocket.md) → Notes → Còpies d’àudio. És on pots autoritzar aquest mòbil com a destinació. |
 | Mac o iPhone | A Mica Pocket, obre Taller → Còpies per configurar WebDAV. |
 | Només el rellotge i un navegador | Obre Panell web al canell. Entra a la xarxa temporal amb el QR i el PIN. Ves a Notes → Còpies automàtiques. |
-| L’ordinador amb Bluetooth | [Gestiona la Mica](../build/Installa-micaOS.html#gestiona) → Connecta → Bluetooth → Taller → Rellotge físic → Còpies. |
+| L’ordinador amb Bluetooth | [Gestiona la Mica](https://borborborja.github.io/micaOS/Mica-Web.html) → Connecta → Bluetooth → Taller → Rellotge físic → Còpies. |
 | L’ordinador amb USB | A Connecta → USB desplega «Gestiona les xarxes Wi-Fi i les còpies per USB». Prem «Llegeix la Mica» a Còpies d’àudio. |
 | El rellotge en ús | A Ajustos → Còpies d’àudio mira les pendents de cada destinació, posa la cua en pausa, reprèn-la, reintenta o desactiva les còpies. |
 

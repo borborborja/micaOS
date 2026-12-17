@@ -12,7 +12,7 @@ Pots fer que dos clics obrin l’app que fas servir cada dia, tres clics canviï
 - **Amb el punt d’accés de la Mica**, obre **Panell web** al rellotge, segueix els dos QR i entra amb el PIN. Ves a **Ajustos → Botó BOOT · dreceres** i prem **Desa els ajustos**. Acaba la sessió per desconnectar el punt d’accés i provar els gestos. Aquesta via funciona sense Web Bluetooth.
 - **Amb Mica Pocket**, connecta el dispositiu i obre **Taller → Menú → Botó BOOT**. Desa i confirma al rellotge.
 - **A l’instal·lador USB**, obre el formulari de personalització i el desplegable **Gestos de l’esfera i botó BOOT**. El valor **Conserva la drecera** manté el gest anterior. Si tries una app escriu-ne l’identificador, com `pot` o `ritme`. Per triar-la pel nom, utilitza el Taller físic o el panell.
-- **Sense placa**, a la [demo sense connexió](../build/Prova-micaOS.html#boto), obre **Ajustos → Botó BOOT**. Els tres selectors canvien el rellotge virtual al moment. Si canvies una drecera a la pantalla circular, el selector també canvia. Per provar els gestos, torna a l’esfera i prem el botó BOOT del costat dret. La veu és simulada. També pots obrir la [demo del panell](../build/Prova-micaOS.html#panell). Amb **Desa el perfil** pots portar les dreceres al Mac.
+- **Sense placa**, a la [demo sense connexió](https://borborborja.github.io/micaOS/Prova-micaOS.html#boto), obre **Ajustos → Botó BOOT**. Els tres selectors canvien el rellotge virtual al moment. Si canvies una drecera a la pantalla circular, el selector també canvia. Per provar els gestos, torna a l’esfera i prem el botó BOOT del costat dret. La veu és simulada. També pots obrir la [demo del panell](https://borborborja.github.io/micaOS/Prova-micaOS.html#panell). Amb **Desa el perfil** pots portar les dreceres al Mac.
 
 ## Gestos i valors inicials
 
@@ -48,7 +48,7 @@ Entre deixar anar i tornar a prémer disposes de 360 ms. Si mantens premut el se
 | 15 | Cap acció | Consumeix el gest sense executar una ordre. |
 | 16 | App | Obre una miniapp, Casa, una app [MICA2](mica2.md) o una app integrada pel seu identificador. Hi ha la llanterna (`llanterna`) i, des de la RC11, el [Calendari](calendari.md) (`calendari`). |
 
-El [panell de dreceres](../build/Prova-micaOS.html#dreceres) també permet executar les tres accions amb un toc. Prem **Dreceres** o llisca cap a l’esquerra i toca la fila que vulguis. Si toques **Ordre de veu**, torna a prémer BOOT un cop per enviar.
+El [panell de dreceres](https://borborborja.github.io/micaOS/Prova-micaOS.html#dreceres) també permet executar les tres accions amb un toc. Prem **Dreceres** o llisca cap a l’esquerra i toca la fila que vulguis. Si toques **Ordre de veu**, torna a prémer BOOT un cop per enviar.
 
 Si retires una còpia pròpia de la llanterna, l’accés torna a obrir la llanterna integrada. [Funcionament i personalització](gestos.md).
 
@@ -67,6 +67,6 @@ Quan falta el telèfon i hi ha un pont Wi-Fi configurat, la Mica mostra l’aví
 
 El bloqueig, despertar la pantalla, aturar una alarma, les confirmacions, les transferències, el panell i els controls d’una sessió d’àudio tenen prioritat. Les dreceres funcionen amb la Mica activa i desbloquejada. Una app de tercers no pot reassignar el botó ni invocar el micròfon.
 
-Per comprovar una configuració, instal·la **El pot** al [Taller](../build/Prova-micaOS.html#crea), assigna-li dos clics i tria **Esfera següent** per a tres clics. Des de l’esfera, fes tres clics ràpids. Canvia l’esfera una vegada i El pot queda tancat. Ara fes dos clics i espera una mica més d’un terç de segon. S’ha d’obrir El pot. Fes la prova de veu només quan vulguis parlar amb l’assistent.
+Per comprovar una configuració, instal·la **El pot** al [Taller](https://borborborja.github.io/micaOS/Prova-micaOS.html#crea), assigna-li dos clics i tria **Esfera següent** per a tres clics. Des de l’esfera, fes tres clics ràpids. Canvia l’esfera una vegada i El pot queda tancat. Ara fes dos clics i espera una mica més d’un terç de segon. S’ha d’obrir El pot. Fes la prova de veu només quan vulguis parlar amb l’assistent.
 
 Si desenvolupes un client, consulta el [protocol de les dreceres](mic2.md).

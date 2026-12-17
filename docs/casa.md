@@ -4,7 +4,7 @@ Amb **Casa** pots obrir el vídeo de l’entrada, veure la temperatura o apagar 
 
 **Per provar les teves càmeres abans de tenir la placa**, obre [Mica Web](mica-web.md) i ves a **Casa**. Connecta el teu servidor, tria la càmera i obre-la des de la Mica virtual. Desa el perfil i, quan tinguis el rellotge, tria expressament si vols copiar-hi també la connexió de Casa.
 
-**[Prova la càmera de mostra](../build/Prova-micaOS.html#camera)**. Toca **Mira → Usa el Wi-Fi** a la pantalla rodona. Toca el vídeo per ampliar-lo. Prem **Atura** i llisca a l’esquerra per provar les captures del pati. El simulador utilitza un jardí de píxels que s’anima en local. No cal introduir-hi cap dada personal.
+**[Prova la càmera de mostra](https://borborborja.github.io/micaOS/Prova-micaOS.html#camera)**. Toca **Mira → Usa el Wi-Fi** a la pantalla rodona. Toca el vídeo per ampliar-lo. Prem **Atura** i llisca a l’esquerra per provar les captures del pati. El simulador utilitza un jardí de píxels que s’anima en local. No cal introduir-hi cap dada personal.
 
 ![La càmera d’exemple al simulador](previews/camera-demo.png)
 
@@ -18,7 +18,7 @@ Amb **Casa** pots obrir el vídeo de l’entrada, veure la temperatura o apagar 
 6. Activa **Afegeix a l’inici** i prem **Desa al rellotge**. Comprova el servidor, el port, el tipus de connexió, els permisos i el codi que apareixen al canell. Confirma amb **Desa**. Si utilitzaves el panell, surt-ne per alliberar la ràdio.
 7. Amb l’ordre de fàbrica, **llisca cap a l’esquerra** des de qualsevol esfera. Si has personalitzat l’inici, llisca fins a **Casa** i toca **Obre**. Mantén premut el giny un segon per [canviar-lo de lloc](gestos.md). Si l’has amagat, el pots recuperar a **Ajustos → Edita l’inici → Afegeix → Ginys → Casa** mentre hi hagi entitats configurades. A dins de Casa, les fletxes i el gest cap a l’esquerra recorren les entitats. Llisca a la dreta per tornar. **Treu de l’inici** amaga el giny i conserva l’app a **Apps**.
 
-Pots [provar tota la instal·lació amb dades de mostra](../build/Prova-micaOS.html#casa). A la Mica, afegir el giny a l’inici no activa la càmera ni engega el Wi-Fi.
+Pots [provar tota la instal·lació amb dades de mostra](https://borborborja.github.io/micaOS/Prova-micaOS.html#casa). A la Mica, afegir el giny a l’inici no activa la càmera ni engega el Wi-Fi.
 
 ![Del giny als controls, lectura de temperatura i desinstal·lació](previews/casa-pantalles.png)
 

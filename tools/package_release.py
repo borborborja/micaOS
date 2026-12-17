@@ -146,8 +146,15 @@ def manuals(folder, info, commit, apk, with_model, archive, *, sdk=False):
         article = md.renderer.render(tokens, md.options, {})
         article = article.replace('href="../tests/qemu/README.md"', 'href="qemu.html"')
         article = article.replace('href="../../docs/', 'href="')
-        article = article.replace('href="../build/Prova-micaOS.html', 'href="../Prova-micaOS.html')
-        article = article.replace('href="../build/Installa-micaOS.html', 'href="../Installa-micaOS.html')
+        # README and online guides use the published pages. The install kit
+        # must retain the same navigation without an internet connection.
+        site = 'href="https://borborborja.github.io/micaOS/'
+        article = article.replace(site+'Prova-micaOS.html', 'href="../Prova-micaOS.html')
+        if not sdk:
+            article = article.replace(site+'Mica-Web.html"', 'href="../Installa-micaOS.html#gestiona"')
+            article = article.replace(site+'#actualitza"', 'href="../Installa-micaOS.html#actualitza"')
+            article = article.replace(site+'"', 'href="../Installa-micaOS.html"')
+            article = article.replace(site+'latest.mica"', f'href="../micaOS-{info["version"]}.mica"')
         article = re.sub(r'href="([a-z0-9-]+)\.md(#[a-z0-9-]+)?"', r'href="\1.html\2"', article)
         article = article.replace("<table>", '<div class="tab"><table>').replace("</table>", "</table></div>")
         images.update(re.findall(r'src="(previews/[\w-]+\.png)"', article))

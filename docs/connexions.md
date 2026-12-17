@@ -1,6 +1,6 @@
 # Com connecto la Mica?
 
-[Gestiona la Mica per USB o Bluetooth](../build/Installa-micaOS.html#gestiona) · [Prova el Wi-Fi amb dades de mostra](../build/Prova-micaOS.html#wifi)
+[Gestiona la Mica per USB o Bluetooth](https://borborborja.github.io/micaOS/Mica-Web.html) · [Prova el Wi-Fi amb dades de mostra](https://borborborja.github.io/micaOS/Prova-micaOS.html#wifi)
 
 La primera vegada, [instal·la micaOS per USB](guia.md). A partir d’aquí, tria com vols controlar el rellotge. Per donar-li internet, afegeix una Wi-Fi de 2,4 GHz. Pots fer les dues coses directament al canell.
 
