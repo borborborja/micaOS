@@ -20,6 +20,7 @@ void start(){
   poll();
   assert(value(writes.back())=="H1432:L·luna");
   assert(command("H?")==0);poll();assert(value(writes.back())=="H1432:L·luna");
+  assert(writes.size()>=2 && value(writes[writes.size()-2])=="C:96");
   assert(command("H1531:Corall") && Mica::settings.color==4 && !strcmp(watch_language_code(),"ca"));
   puts("BLE · authenticated link, lock gate, clock, profile echo and invalid fields OK");
 }
@@ -157,6 +158,46 @@ void calendar(){
   Mica::locked=false;poll();assert(value(writes.back())=="C?");
   assert(!command("C+76,0")&&!command("C=76")&&Mica::size==0);
   puts("BLE · atomic agenda replacement, expiry, cancellations, sync on unlock and locked privacy clear OK");
+  const auto today=uint32_t(time(nullptr));
+  const auto number=[](uint32_t v){return std::to_string(v);};
+  const auto start=[&](unsigned total,unsigned lead=10,unsigned days=90,unsigned partial=0){
+    return "C*81,"+number(total)+","+number(lead)+","+number(today-86400)+","+number(today+(days-1)*86400)+","+number(partial);};
+  const auto occurrence=[&](int i,int offset,int flags=4){
+    return "E+81,"+number(i)+","+number(today+offset)+","+number(today+offset+600)+","+number(flags)+"\tActe "+number(i)+"\tOrdis";};
+  assert(command(start(97)) && command(start(20,1)) && command(start(17,15,101)) && command(start(12,5,90,2)));
+  assert(!command(start(96,15,90,1)));
+  for(int i=0;i<96;i++)assert(!command(occurrence(i,(i-1)*1800,i==1?7:4)));
+  assert(!Mica::size && !command("C=81"));
+  auto *saved=Mica::calendarStore.book;
+  assert(saved && saved->span.partial && saved->span.count==96 && saved->events[95].flags==4 &&
+    !strcmp(saved->events[95].title,"Acte 95") && Mica::size==10);
+  assert(!strcmp(Mica::agenda.title,"Acte 2") && Mica::agenda.lead==15);
+  Mica::synced[1].announced=true;
+  const auto rev=Mica::calendarStore.revision;
+  auto advance=[&](uint32_t after){
+    Mica::AgendaAlert::advance(Mica::calendarStore,Mica::synced,Mica::size,today+after);
+    assert(rev==Mica::calendarStore.revision);
+  };
+  advance(2400);
+  assert(Mica::size==10 && !strcmp(Mica::synced[0].title,"Acte 3") && Mica::synced[0].announced);
+  assert(!strcmp(Mica::synced[9].title,"Acte 12") && Mica::synced[9].lead==15);
+  advance(86400);
+  assert(Mica::size==10 && !strcmp(Mica::synced[0].title,"Acte 49"));
+  advance(2*86400);
+  assert(!Mica::size && !Mica::synced[0].title[0]);
+  advance(1);
+  assert(Mica::size==10 && !strcmp(Mica::synced[0].title,"Acte 2"));
+  assert(!command(start(1)) && command(occurrence(0,-90000)) && command("C=81"));
+  assert(!command(start(1)) && command(occurrence(0,200,16)) && command("C=81"));
+  assert(!command(start(2)) && !command(occurrence(0,500)) && command(occurrence(1,100)));
+  assert(!command(start(2)) && !command(occurrence(0,500)) && command("C=81"));
+  assert(!command(start(1)) && !command(occurrence(0,900)));
+  hostms+=60000;assert(command("C=81") && Mica::calendarStore.book==saved && saved->span.count==96);
+  assert(!command(start(1)) && !command(occurrence(0,600,15)) && !command("C=81"));
+  assert(!saved->span.count && !saved->events[95].title[0] && Mica::size==1 && Mica::agenda.allDay && !Mica::agenda.lead);
+  Mica::locked=true;assert(command(start(0)) && !command("C") && !Mica::calendarStore.info(0).count);
+  Mica::locked=false;
+  puts("BLE · full 96-row calendar, projection, bounds, aborted updates, erasure and lock OK");
 }
 void transfers(){
   using namespace Phone;

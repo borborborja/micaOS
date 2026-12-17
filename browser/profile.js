@@ -7,7 +7,7 @@ function profileData(){
   const voice=voiceOptions();
   if(voice.url)validateGateway(voice.url);
   return {version:1,preferences:settings(),radio:{...wifi},voice,
-    files:snapshotRecord(g),pets:collection};
+    files:snapshotRecord(g),pets:collection,calendars:agenda.subscriptions()};
 }
 const seal=(key,salt)=>sealArchive(key,salt,profileData());
 // The frame loop checks for watch-side edits once a second. If a change
@@ -54,7 +54,7 @@ async function validated(data,overlays=new Map()){
   if(!guest.webMount())throw bad();
   putSettings(guest,{swipes:0,...MicaButtons.defaults,...data.preferences});
   if(homeConfigured(guest))parseHouse(record(guest,guest.webHome()));
-  return {guest,network,shelf,voice:v};
+  return {guest,network,shelf,voice:v,calendars:MicaCalendar.sources(data.calendars??[])};
 }
 function activeChanges(){return changeId!==savedId}
 function profileLabel(){
@@ -76,6 +76,7 @@ function profileView(){
     "Xifra el que has preparat i recupera-ho quan vulguis. Els canvis aplicats es desaran automàticament en aquest Mac.";
   $("profileItems").replaceChildren(node("b","Sessió actual · "+s.name),
     node("p",[s.daily?"Alarma "+pad(Math.floor(s.alarm/60))+":"+pad(s.alarm%60):"",
+      agenda.subscriptions().length?agenda.subscriptions().length+" subscripcions amb les dades d’accés":"",
       wifi.ssid?"Wi-Fi configurat":"",home?home.tiles.length+" entitats":"",record(g,8)?"Mascota personalitzada":"",
       Array.from({length:8},(_,i)=>record(g,i)).filter(Boolean).length+" apps"].filter(Boolean).join(" · ")));
   show("phraseRow",!active);show("repeatRow",!active&&!load);show("keepPhrase",!active&&!load);
@@ -135,6 +136,7 @@ async function loadProfile(){
     const summary=[copy?"Importa aquest perfil?":"Substitueix la sessió actual?",
       "Rellotge · "+data.preferences.name,
       "OpenClaw · "+(data.voice.url||"sense configurar"),"Casa · "+(house?.url||"sense configurar"),
+      copy&&next.calendars.length?"En acceptar, Mica Web podrà consultar amb les credencials desades aquests calendaris · "+next.calendars.map(c=>new URL(c.url).host).join(", "):"",
       house&&!house.tls?"ATENCIÓ · Aquest perfil utilitza HTTP sense xifrar.":"",
       notes.count()?"Les notes de veu de la pestanya es perdran.":"",
       agenda.hasData()?"Es perdran les cites i els esborranys de l’agenda de la pestanya.":"",
@@ -152,7 +154,7 @@ async function loadProfile(){
   clearEditor();tickets.clear();clearTurn();wifi=next.network;collection=next.shelf;
   installGuest(next.guest);setVoice(next.voice);
   profileKey=key;profileSalt=salt;importing="";changeId=savedId=0;conflict=false;
-  profileView();updateOverview();showTab("start");
+  agenda.restore(next.calendars);profileView();updateOverview();showTab("start");
   notify("Perfil obert. Les càmeres i el micròfon continuen apagats.");
 }
 function passForExport(){

@@ -1,0 +1,63 @@
+<div id="mcRoot" class="mc">
+  <div id="mcLinks" class="mcLine" hidden>
+    <button type="button" class="mcGhost" id="mcManage">Gestiona calendaris</button>
+    <button type="button" class="mcGhost" id="mcToWatch">Rellotge</button>
+  </div>
+  <div class="mcSwitch" role="group" aria-label="Vista del calendari">
+    <button type="button" data-mc-view="month" aria-pressed="true">Mes</button>
+    <button type="button" data-mc-view="week" aria-pressed="false">Setmana</button>
+    <button type="button" data-mc-view="day" aria-pressed="false">Dia</button>
+    <button type="button" data-mc-view="list" aria-pressed="false">Llista</button>
+  </div>
+  <div class="mcLine mcNav">
+    <strong id="mcTitle" aria-live="polite"></strong>
+    <button type="button" id="mcToday" class="mcGhost">Avui</button>
+    <button type="button" id="mcPrev" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button type="button" id="mcNext" aria-label="Següent"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
+  <div id="mcGrid" aria-label="Dies"></div>
+  <div id="mcEvents"></div>
+  <button type="button" id="mcMore" class="mcGhost" hidden>Mostra més cites</button>
+  <div id="mcSpan"></div>
+  <div class="mcLine mcHeading"><h3 id="mcHeading" tabindex="-1">Els meus calendaris</h3><button type="button" id="mcRefresh" class="mcGhost">Actualitza</button></div>
+  <div id="mcSources"></div>
+  <div class="mcLine" id="mcActions">
+    <button type="button" id="mcAdd" class="mcPrimary">+ Subscripció</button>
+    <button type="button" id="mcImport">Obre un .ics</button>
+    <input type="file" id="mcFile" accept=".ics,text/calendar" hidden>
+  </div>
+  <form id="mcEdit" hidden autocomplete="off">
+    <label>Tipus de calendari<select id="mcKind"><option value="ics">iCal · enllaç .ics o webcal</option><option value="dav">CalDAV · servidor o col·lecció</option></select></label>
+    <label>Adreça<input type="url" required id="mcURL" maxlength="2048" placeholder="https://exemple.cat/agenda.ics" autocapitalize="off" spellcheck="false" autocomplete="off"></label>
+    <div id="mcAccess">
+      <label>Usuari · si cal<input id="mcLogin" maxlength="320" autocapitalize="off" spellcheck="false" autocomplete="off"></label>
+      <label>Contrasenya d’aplicació<input type="password" maxlength="512" id="mcPassword" autocomplete="off"></label>
+    </div>
+    <div id="mcDAV" hidden>
+      <button type="button" id="mcDiscover">Cerca calendaris</button>
+      <label id="mcFound" hidden>Calendari<select id="mcChoices"></select></label>
+      <small>Pots enganxar directament l’adreça de la col·lecció CalDAV o cercar-la al servidor.</small>
+    </div>
+    <div class="mcLine mcFields">
+      <label>Nom<input id="mcName" maxlength="60" placeholder="Personal"></label>
+      <label>Color<select id="mcColor"><option value="0">Menta</option><option value="1">Lila</option><option value="2">Préssec</option><option value="3">Blau</option><option value="4">Rosa</option><option value="5">Llimona</option><option value="6">Verd</option><option value="7">Orquídia</option></select></label>
+    </div>
+    <small>Només lectura per HTTPS. Utilitza una contrasenya específica de l’aplicació si el proveïdor en demana una. No comparteixis els enllaços privats.</small>
+    <div class="mcLine"><button type="button" id="mcCancel">Cancel·la</button><button type="submit" class="mcPrimary" id="mcSave">Comprova i desa</button></div>
+  </form>
+  <div id="mcStatus" role="status" hidden></div>
+  <p id="mcHint"></p>
+  <div id="mcSend" hidden>
+    <div class="mcLine mcHeading"><h3 id="mcWatchHeading" tabindex="-1">Rellotge</h3></div>
+    <label class="mcCheck"><input type="checkbox" id="mcPlace">Inclou el lloc de les cites</label>
+    <label class="mcCheck" id="mcAutoRow" hidden><input type="checkbox" id="mcAuto">Actualitza la Mica vinculada automàticament</label>
+    <label id="mcLeadRow" hidden>Avís abans de la cita<select id="mcLead"><option value="0">Sense avís</option><option value="5">5 minuts</option><option value="10">10 minuts</option><option value="15">15 minuts</option><option value="30">30 minuts</option></select></label>
+    <div class="mcLine"><button type="button" id="mcSync" class="mcPrimary">Envia a la Mica</button><button type="button" id="mcClear">Retira les cites</button></div>
+    <small id="mcSyncText"></small>
+  </div>
+  <details class="mcHelp"><summary>Què se sincronitza?</summary>
+    <p>Tria els calendaris que vols veure. S’inclouen 14 dies passats, avui i 75 dies més. Al rellotge hi caben 96 cites. Primer hi van les que estan en curs i les pròximes. «Avui» en mostra fins a 10 de les pròximes 24 hores.</p>
+    <p>La Mica rep el títol, l’hora, el color i, si ho permets, el lloc. Les subscripcions, les claus, els assistents i les notes es queden aquí. En desconnectar, la Mica esborra les cites.</p>
+    <p>Per a les recurrències es fa servir ICAL.js 2.2.1, © Philipp Kewisch i col·laboradors, amb llicència MPL 2.0. Codi font disponible a github.com/kewisch/ical.js/tree/v2.2.1.</p>
+  </details>
+</div>

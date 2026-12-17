@@ -68,6 +68,12 @@ static void homeEditorTests(){
     char dest[]="open-X";dest[5]=code;captureScreen(dest,draw);
     gesture("back","");
     assert(halo_nav_on_face() && H::widget==code && !WatchClaw::active() && !recShown);
+    if(code=='D'){
+      gesture("tap","313 365");
+      assert(CalendarScreen::shown && !todayShown);
+      gesture("back","");
+      assert(halo_nav_on_face() && !CalendarScreen::shown && H::widget=='D');
+    }
   }
   gesture("swipe","left");assert(!H::widget && ui.face==0);
   assert(Studio::nextFace(0,1)==0 && Studio::nextFace(0,-1)==0);

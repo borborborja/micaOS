@@ -70,8 +70,11 @@
    </section>
    <section data-page="agenda" hidden>
     <div class="row between"><button data-tab="start" class="flat"><svg><use href="#i-left"/></svg>Inici</button><span class="mono" id="dayZone"></span></div>
-    <h2>Agenda</h2>
-    <p>Prova les properes cites a la Mica. Només es desen en aquesta pestanya i fins que les cites s’acabin.</p>
+    <h2>Calendari</h2>
+    <button class="full" id="openCalendar" data-go="48">Obre el calendari al rellotge</button>
+    <!--CALENDAR-->
+    <h3>Cites puntuals</h3>
+    <p>Crea esborranys o prepara cites per a l’agenda. Només es conserven en aquesta pestanya. Per al rellotge s’aplica el període indicat al calendari.</p>
     <div id="dayList"></div>
     <div id="dayNotice" role="status" hidden></div>
     <form id="dayForm" autocomplete="off">
@@ -82,9 +85,9 @@
       <button class="primary full" id="dayAdd">Afegeix la cita</button>
     </form>
     <label>Avís abans de cada cita amb hora<select id="dayLead"><option value="0">Sense avís</option><option value="5">5 minuts</option><option value="10" selected>10 minuts</option><option value="15">15 minuts</option><option value="30">30 minuts</option></select></label>
-    <div class="row between"><button type="button" class="flat" id="dayImport"><svg><use href="#i-date"/></svg>Importa .ics</button><button type="button" class="flat" id="dayClear">Buida</button></div>
+    <div class="row between"><button type="button" class="flat" id="dayImport"><svg><use href="#i-date"/></svg>Importa cites puntuals</button><button type="button" class="flat" id="dayClear">Buida</button></div>
     <input type="file" id="dayFile" accept=".ics,text/calendar" hidden>
-    <p class="small">Fins a 10 cites. S’admeten actes puntuals amb hora final o de tot el dia. Les sèries recurrents i els fitxers adjunts s’ometen. Les alarmes del fitxer no s’activen.</p>
+    <p class="small">Fins a 10 esborranys puntuals. Per veure també les recurrències, fes servir «Obre un .ics» a Els meus calendaris. Els fitxers adjunts i les alarmes no s’importen.</p>
     <button class="full" id="dayOpen" data-go="2">Veure Avui al rellotge</button>
    </section>
    <section data-page="voice" hidden>
@@ -261,7 +264,7 @@
      <summary>Què es desa?</summary>
      <p>El navegador xifra els ajustos aplicats, la xarxa Wi-Fi, Casa amb el seu testimoni, les preferències de veu, les apps i les mascotes abans de desar-los al Mac. Si l’obres en un altre ordinador, hauràs de vincular de nou el pont d’OpenClaw.</p>
      <p>Si importes un disseny de la prova sense connexió, podràs revisar les apps i esferes abans d’afegir-les. Es conserven la xarxa i les connexions del perfil obert.</p>
-     <p>Queden fora de la còpia els enregistraments, l’agenda de la pestanya, la conversa, les imatges de càmera, la clau d’OpenClaw i els canvis que encara estiguis editant. El pont conserva la seva vinculació i les opcions de connexió per separat.</p>
+     <p>La còpia xifrada inclou les subscripcions iCal i CalDAV i les seves credencials. Queden fora els enregistraments, les cites i els fitxers .ics de la pestanya, la conversa, les imatges de càmera, la clau d’OpenClaw i els canvis que encara estiguis editant. El pont conserva la seva vinculació i les opcions de connexió per separat.</p>
      <button id="removeProfile" class="danger" hidden>Esborra el perfil desat en aquest Mac</button>
     </details>
    </section>

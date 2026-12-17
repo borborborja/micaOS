@@ -57,9 +57,10 @@ struct Entry {
   uint32_t color;
 };
 enum GalleryEntry { ENTRY_OPENCLAW, ENTRY_RECORDER, ENTRY_TODAY, ENTRY_ALARM, ENTRY_WEATHER,
-                    ENTRY_PHONE, ENTRY_WEB, ENTRY_ORBIT, ENTRY_MUSIC, ENTRY_SETTINGS };
+                    ENTRY_PHONE, ENTRY_WEB, ENTRY_ORBIT, ENTRY_MUSIC, ENTRY_SETTINGS, ENTRY_CALENDAR };
 static constexpr LocalText GALLERY_TITLE{"Apps", "Apps", "Apps", "App"};
 static constexpr LocalText MORE_TITLE{"Personalise", "Personalizar", "Personalitza", "Personalizza"};
+static constexpr LocalText CALENDAR_TITLE{"Calendar","Calendario","Calendari","Calendario"};
 static const Entry ENTRIES[] = {
     {{"Assistant", "Asistente", "Assistent", "Assistente"}, {"voice and OpenClaw", "voz y OpenClaw", "veu i OpenClaw", "voce e OpenClaw"}, "\uf130", 0x8BEBCC},
     {{"Recorder", "Grabadora", "Gravadora", "Registratore"}, {"notes and markers", "notas y marcas", "notes i marques", "note e marcatori"}, "\uf001", 0xFFABA0},
@@ -71,6 +72,7 @@ static const Entry ENTRIES[] = {
     {{"Orbit","Órbita","Òrbita","Orbita"}, {"play with a friend","juega con un amigo","juga amb un amic","gioca con un amico"}, "\uf185", 0xCDB2FF},
     {{"Music", "Música", "Música", "Musica"}, {"piano classics", "clásicos de piano", "clàssics de piano", "classici al piano"}, "\uf028", 0xF6B5EA},
     {UI_SETTINGS, {"display and language", "pantalla e idioma", "pantalla i idioma", "schermo e lingua"}, "\uf013", 0xA8C7FA},
+    {CALENDAR_TITLE, {"day, week and month","día, semana y mes","dia, setmana i mes","giorno, settimana e mese"}, "31", 0x8BEBCC},
 };
 #define N_ENTRIES (int)(sizeof(ENTRIES) / sizeof(ENTRIES[0]))
 
@@ -86,10 +88,11 @@ static const Entry ENTRIES[] = {
 #define EB_FULL 107.0f         // во весь рост: 140 px (70 dp) выдвигалась слишком далеко — край по пробе пальцем
 #define EB_R 227.0f            // низ — по кругу экрана с отступом 3 dp
 #define EB_W 300.0f
-#define EB_ID N_ENTRIES        // open N_ENTRIES — экран кнопки
+// Keep slots 11–18 stable on the simulator, USB and button paths.
+#define EB_ID (N_ENTRIES+int(Mini::slots))
 static HaloList menu;
-static constexpr int FIRST_MINI=EB_ID+1, MAX_ROWS=N_ENTRIES+Mini::slots;
-static_assert(MAX_ROWS+1<=HALO_LIST_MAX && N_ENTRIES==10);
+static constexpr int FIRST_MINI=N_ENTRIES, MAX_ROWS=N_ENTRIES+Mini::slots;
+static_assert(MAX_ROWS+1<=HALO_LIST_MAX && N_ENTRIES==11);
 static Press m_press[MAX_ROWS];
 static int m_armed = -1, open_req = -1, cur;  // cur — открытый пункт
 static volatile int cmd_open = -1;
@@ -139,7 +142,8 @@ static void menu_refresh() {
   art.version=Studio::revision();
   Studio::catalog(art.catalog);
   art.rows=0;
-  for(unsigned i=0;i<N_ENTRIES;++i) {
+  for(unsigned pos=0;pos<N_ENTRIES;++pos) {
+    const unsigned i=pos==3?unsigned(ENTRY_CALENDAR):pos>3?pos-1:pos;
     if(!(art.catalog.hidden&(1u<<i)))art.ids[art.rows++]=uint8_t(i);
     if(i==ENTRY_OPENCLAW) {
       for(unsigned j=0;j<Mini::slots;++j) {
@@ -228,7 +232,12 @@ static void menu_layout(const HaloView &v) {
       icon.text=nullptr;icon.font=nullptr;icon.on=nullptr;icon.on_black=false;
     } else {
       icon.image=nullptr;
-      text_mid(icon,ic24,d.icon,mid_icon,ix,iy,s,0x1B1B1F,ac,&dc);
+      if(id==ENTRY_CALENDAR){
+        static char number[4];
+        const time_t stamp=time(nullptr);tm t{};localtime_r(&stamp,&t);
+        snprintf(number,sizeof(number),"%u",unsigned(t.tm_mday)%100);
+        text_mid(icon,t24,number,halo_text_mid(t24,number),ix,iy,s*1.14f,0x112A25,ac,&dc);
+      }else text_mid(icon,ic24,d.icon,mid_icon,ix,iy,s,0x1B1B1F,ac,&dc);
     }
     const auto *name=app ? app->title:tr(d.title);
     const auto *detail=app ? app->subtitle:tr(d.sub);
@@ -315,6 +324,7 @@ static void menu_build() {
 #include "clocks.h"
 #include "web_panel.h"
 #include "companion.h"
+#include "calendar_screen.h"
 #include "orbit_ui.h"
 #include "privacy.h"
 #include "power.h"
@@ -344,6 +354,7 @@ static const HaloScreen &gallery_screen(int entry) {
   switch (entry) {
     case ENTRY_ALARM: return CLOCKS;
     case ENTRY_TODAY: return TODAY;
+    case ENTRY_CALENDAR: return CalendarScreen::screen;
     case ENTRY_WEB: return WEB_SCREEN;
     case ENTRY_PHONE: return MOBILE;
     case ENTRY_ORBIT: return ORBIT_SCREEN;
@@ -512,7 +523,7 @@ void setup() {
   settings_build();
   halo_nav_begin(MENU);  // главный — меню; команда back — назад
   halo_nav_face(FACE);   // под ним — циферблат: с него запуск
-  halo_command("open", [](const char *a) { cmd_open = constrain(atoi(a), 0, EB_ID); });
+  halo_command("open", [](const char *a) { cmd_open = atoi(a)==48 ? int(ENTRY_CALENDAR) : atoi(a)==10 ? EB_ID : constrain(atoi(a), 0, 9); });
 
   HaloConfig cfg;
   cfg.name = "micaOS";

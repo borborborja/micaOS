@@ -355,7 +355,7 @@ final class NetsimCheck {
     ContentResolver resolver=app.getContentResolver();
     long one=source.calendar("Prova"),two=source.calendar("Privat");
     Uri first=source.event(one,"Reunió de prova",27);
-    source.event(two,"NO_PRIVATE",32);source.event(one,"NO_LATE",2100);
+    source.event(two,"NO_PRIVATE",32);source.event(one,"Cap de setmana",2100);
     Set<String> selected=new HashSet<>();
     for(Agenda.Source s:Agenda.calendars(resolver))if(one==s.id)selected.add(s.key);
     require(selected.size()==1,"Missing calendar");
@@ -373,7 +373,9 @@ final class NetsimCheck {
     check("empty");
     source.event(one,"Reunió de prova",15);
     check("place");
-    stage("Selected calendar, title change, place opt-in, 15 min lead and cancellation received");
+    for(int i=0;i<96;i++)source.event(one,"Activitat "+i,2240+i*60);
+    await("check-extended","ok",37);
+    stage("90-day calendar, 96 sorted occurrences, truncated flag, privacy, 15 min lead and cancellation received");
   }
 
   private void waitWake(String message,java.util.function.BooleanSupplier check)throws Exception{

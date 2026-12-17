@@ -600,6 +600,7 @@ private struct Notes:View {
 private struct CalendarPanel:View {
     @ObservedObject var watch:WatchLink
     @ObservedObject var sync:AgendaSync
+    @State private var showCalendar=false
     @State private var marked=Set<String>()
     @State private var sendPlace=false
     @State private var lead=0
@@ -615,7 +616,7 @@ private struct CalendarPanel:View {
         target=watch.peer;sync.list()
     }
     var body:some View {
-        SectionPanel("Agenda de les pròximes 24 h","Fins a deu cites amb l’hora i el títol. El lloc és opcional. S’esborren del rellotge en desconnectar.") {
+        SectionPanel("Calendari i agenda","Dia, setmana, mes i llista. Combina els teus calendaris amb iCal i CalDAV. La Mica conserva fins a 96 cites mentre hi està connectada.") {
             if let calendars=sync.choices {
                 if calendars.isEmpty {Text("No hi ha calendaris disponibles.").foregroundStyle(Paint.warm)}
                 ForEach(calendars){ cal in
@@ -629,7 +630,7 @@ private struct CalendarPanel:View {
                 Divider()
                 Toggle("Inclou el lloc de cada cita",isOn:$sendPlace).toggleStyle(.switch)
                 Toggle("Sincronitza automàticament amb aquesta Mica",isOn:$automatic)
-                    .toggleStyle(.switch).disabled(!watch.connected || marked.isEmpty || target != watch.peer)
+                    .toggleStyle(.switch).disabled(!watch.connected || (marked.isEmpty && !sync.subscribed) || target != watch.peer)
                 Text(watch.connected ? "S’actualitza en connectar, quan canvies una cita i en desbloquejar la Mica.":
                     "Connecta el rellotge per activar la sincronització automàtica.").font(.callout).foregroundStyle(Paint.muted)
                 Picker("Avís al canell",selection:$lead){
@@ -645,9 +646,15 @@ private struct CalendarPanel:View {
                 }.buttonStyle(PocketButton()).disabled(target != watch.peer)
                 Button("Cancel·la"){sync.cancelEdit()}.buttonStyle(PocketButton(bright:false))
             } else {
+                Button("Obre Calendari · iCal i CalDAV"){showCalendar=true}.buttonStyle(PocketButton())
                 Button(sync.chosen.isEmpty ? "Tria calendaris":"Tria calendaris · \(sync.chosen.count)"){open()}
                     .buttonStyle(PocketButton(bright:false)).disabled(sync.loading)
-                if !sync.chosen.isEmpty {
+                if !sync.allowed {
+                    Button("Deixa d’utilitzar els calendaris locals"){
+                        sync.configure([],place:sync.locations,automatic:false,minutes:sync.lead)
+                    }.buttonStyle(PocketButton(bright:false))
+                }
+                if !sync.chosen.isEmpty || sync.subscribed {
                     Text(sync.mode).font(.callout).foregroundStyle(sync.active ? Paint.mint:Paint.muted)
                     Button("Sincronitza ara"){sync.refresh(manual:true)}.buttonStyle(PocketButton()).disabled(!watch.connected)
                     Button("Retira l’agenda de la Mica"){sync.retire()}.buttonStyle(.plain).foregroundStyle(Paint.warm)
@@ -657,6 +664,7 @@ private struct CalendarPanel:View {
             if !sync.status.isEmpty {Text(sync.status).font(.callout).foregroundStyle(Paint.muted)}
         }
         .onChange(of:watch.peer){_,_ in sync.cancelEdit()}
+        .sheet(isPresented:$showCalendar){CalendarSheet(page:sync.page)}
     }
 }
 
@@ -875,6 +883,6 @@ private struct SettingsPane:View {
         #if os(iOS)
         PhoneAlerts(watch:store.watch)
         #endif
-        Text("Mica Pocket · 0.9.0-rc10").font(.caption).foregroundStyle(Paint.muted)
+        Text("Mica Pocket · 0.9.0-rc11").font(.caption).foregroundStyle(Paint.muted)
     }
 }

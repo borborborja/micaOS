@@ -80,10 +80,10 @@ Obre `Prova-micaOS.html`, prem **Connecta → Mica Pocket** i introdueix les sis
 
 ## Agenda del telèfon i avisos al canell
 
-1. A **Agenda de les pròximes 24 h**, prem **Tria calendaris**. Autoritza l’accés i marca només els calendaris que vols veure. S’envien **fins a deu cites** amb l’hora d’inici, el final i el títol. Pots afegir-hi el lloc. Els assistents i les notes de l’esdeveniment queden fora de l’enviament.
+1. A **Calendari i agenda**, prem **Tria calendaris**. Autoritza l’accés i marca només els calendaris que vols veure. A **Obre Calendari · iCal i CalDAV** pots afegir subscripcions i combinar-les amb el calendari del sistema. [Guia del Calendari](calendari.md).
 2. Tria **Sincronitza automàticament amb aquesta Mica** per actualitzar l’agenda en connectar, quan es modifiqui una cita i quan desbloquegis la Mica. Pocket també la revisa cada deu minuts mentre el sistema li permet executar-se. Per enviar-la puntualment pots prémer **Sincronitza ara**.
 3. Amb **Avís al canell**, tria 5, 10, 15 o 30 minuts abans, o deixa **Cap avís**. L’avís visual requereix que el rellotge continuï connectat i desbloquejat. Respecta **No molestis** i no apareix per als actes de tot el dia. Si canvia l’hora, es torna a calcular. Toca l’avís a l’esfera per veure la cita.
-4. Desa la selecció. Comprova l’agenda a **Avui** al rellotge. La targeta prioritza la cita en curs o la propera amb hora. Toca-la i prem **Nota de reunió** per obrir la gravadora amb el tipus de nota preparat. El micròfon s’activa quan inicies la nota. **Retira l’agenda de la Mica** atura l’enviament automàtic i buida l’agenda del rellotge. En tallar l’enllaç, el rellotge elimina les dades de calendari de la memòria. Els calendaris originals queden intactes.
+4. Desa la selecció i obre **Apps → Calendari** al canell. Hi caben **96 cites** de 90 dies amb hora, títol, color i lloc opcional. **Avui** en mostra deu de les pròximes 24 hores. Toca la cita i prem **Nota de reunió** per preparar la gravadora. El micròfon s’activa quan inicies la nota. **Retira l’agenda de la Mica** atura l’enviament automàtic i buida l’agenda del rellotge.
 
 ![Calendaris de prova i hora de la trobada al canell](previews/companion-sync.png)
 

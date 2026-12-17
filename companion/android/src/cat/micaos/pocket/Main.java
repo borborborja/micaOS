@@ -138,6 +138,8 @@ public final class Main extends Activity {
     localResult(result,actionLang,true);
   }
   AgendaSync schedule;
+  CalendarPage calendar;
+  void calendarClosed(){if(tab==0&&!isDestroyed()&&!isFinishing())show(0);}
   WakeAlarms wake;
   private AlertDialog wakeDialog;
   private LinearLayout wakeForm;
@@ -311,7 +313,9 @@ public final class Main extends Activity {
     for(File f:Objects.requireNonNull(getCacheDir().listFiles()))if(f.getName().endsWith(".part")||
       f.getName().startsWith("mica-say-"))f.delete();
     brain=new Brain(prefs);speech=new Spoken(this);link=new Link(this);Alerts.bind(link);
-    schedule=new AgendaSync(this,prefs,link,this::status);
+    calendar=new CalendarPage(this);
+    schedule=new AgendaSync(this,prefs,link,s->{status(s);calendar.status(s);});
+    schedule.remote=calendar;
     wake=new WakeAlarms(this);
     LinearLayout root=group(LinearLayout.VERTICAL);root.setBackgroundColor(PAPER);
     getWindow().setDecorFitsSystemWindows(false);
@@ -468,22 +472,29 @@ public final class Main extends Activity {
     keepState(WristService.keeping(link));
     label(device,"Pots bloquejar el telèfon mentre Pocket s’encarrega de l’agenda i els avisos. Desconnecta des de la notificació.",14,MUTED);
     LinearLayout today=card();
-    tag(today,"02   AVUI",PEACH);
-    label(today,"Agenda de les pròximes 24 h",20,INK);
+    tag(today,"02   CALENDARI",PEACH);
+    label(today,"Calendari i agenda",20,INK);
     int chosen=schedule.selected().size();
-    label(today,"Fins a deu cites amb l’hora i el títol. El lloc és opcional. S’esborren del rellotge en desconnectar.",15,MUTED);
+    label(today,"Dia, setmana, mes i llista. Combina els calendaris del telèfon amb iCal i CalDAV. La Mica conserva fins a 96 cites mentre hi està connectada.",15,MUTED);
+    button(today,"Obre Calendari · iCal i CalDAV",MINT,calendar::show);
     button(today,"Tria calendaris"+(chosen>0?" · "+chosen:""),INK,()->
       authorize(new String[]{Manifest.permission.READ_CALENDAR},this::chooseCalendars));
-    if(chosen>0){
+    if(chosen>0&&checkSelfPermission(Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED){
+      button(today,"Deixa d’utilitzar els calendaris locals",PEACH,()->{
+        schedule.set(Collections.emptySet(),prefs.getBoolean(AgendaSync.PLACE,false),false,schedule.lead());show(0);
+      });
+    }
+    if(chosen>0||calendar.enabled()){
       String auto=prefs.getString(AgendaSync.AUTO,"");
       label(today,schedule.active()?"Sincronització automàtica activa":auto.isEmpty()?"Enviament manual":
         "Automàtica amb el rellotge autoritzat",14,schedule.active()?MINT:PEACH);
       button(today,"Sincronitza ara",INK,()->{
         if(!link.connected){status("Connecta la Mica per enviar l’agenda.");return;}
-        authorize(new String[]{Manifest.permission.READ_CALENDAR},()->schedule.refresh(true));
+        if(chosen==0)schedule.refresh(true);
+        else authorize(new String[]{Manifest.permission.READ_CALENDAR},()->schedule.refresh(true));
       });
       button(today,"Retira l’agenda de la Mica",RED,()->{
-        schedule.set(Collections.emptySet(),false,false);show(0);
+        schedule.stopSharing();show(0);
       });
     }
     button(today,"Prepara una nova cita",INK,()->editDate(null));
@@ -684,7 +695,7 @@ public final class Main extends Activity {
       tag(form,"PRIVACITAT",PEACH);
       CheckBox where=option(form,"Inclou el lloc de cada cita",prefs.getBoolean(AgendaSync.PLACE,false));
       CheckBox auto=option(form,"Sincronitza automàticament amb aquesta Mica",schedule.active());
-      auto.setEnabled(link.connected&&!entries.isEmpty());
+      auto.setEnabled(link.connected&&(!entries.isEmpty()||schedule.subscribed()));
       label(form,link.connected?"S’actualitza en connectar, quan canvies una cita i en desbloquejar la Mica.":
         "Connecta el rellotge per activar la sincronització automàtica.",14,MUTED);
       tag(form,"AVÍS DE CITA AL CANELL",MINT);
@@ -694,7 +705,7 @@ public final class Main extends Activity {
       ScrollView container=new ScrollView(this);container.addView(form);
       new AlertDialog.Builder(this).setTitle("Calendaris del telèfon").setView(container)
         .setNegativeButton("Cancel·la",null)
-        .setNeutralButton("Desactiva",(d,w)->{schedule.set(Collections.emptySet(),false,false);if(tab==0)show(0);})
+        .setNeutralButton("Desmarca-ho tot",(d,w)->{schedule.set(Collections.emptySet(),false,false);if(tab==0)show(0);})
         .setPositiveButton("Desa",(d,w)->{
           if(!peer.equals(link.peer())){status("Ha canviat l’enllaç. Revisa la Mica connectada.");return;}
           HashSet<String> ids=new HashSet<>();
@@ -1259,7 +1270,7 @@ public final class Main extends Activity {
       try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
       catch(ActivityNotFoundException e){status("Obre els permisos especials d’Android.");}
     });
-    label(body,"micaOS Pocket    0.9.0-rc10    ·    Android 13+",13,MUTED);
+    label(body,"micaOS Pocket    0.9.0-rc11    ·    Android 13+",13,MUTED);
   }
   private void chooseApps(){
     Intent app=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
@@ -1719,7 +1730,7 @@ public final class Main extends Activity {
     timer.removeCallbacks(monitor);searchWorker.shutdownNow();
     wake.destroy();
     if(wakeDialog!=null)wakeDialog.dismiss();
-    Alerts.bind(null);stopPlayer();link.close("Desconnectada");schedule.destroy();cancelSpeech();speech.destroy();worker.shutdownNow();
+    Alerts.bind(null);stopPlayer();link.close("Desconnectada");schedule.destroy();calendar.destroy();cancelSpeech();speech.destroy();worker.shutdownNow();
     super.onDestroy();
   }
 }

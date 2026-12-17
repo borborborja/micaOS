@@ -1,5 +1,6 @@
 #pragma once
 #include "model.h"
+#include "calendar_data.h"
 #include <atomic>
 
 struct cJSON;
@@ -38,7 +39,16 @@ struct Card {
   bool announced = false;
 };
 constexpr unsigned cardCapacity = 10;
-bool replaceAgenda(const Card *list, unsigned count);
+bool replaceAgenda(const Card *list, unsigned count,Diary::Book **batch=nullptr);
+inline Diary::Event diaryCard(const Card &c){
+  Diary::Event event;
+  event.start=c.utc;event.end=c.ends>c.utc?c.ends:c.utc+60;event.flags=c.allDay?1:0;
+  memcpy(event.title,c.title,sizeof(event.title));
+  size_t n=strnlen(c.body,sizeof(event.place)-1);
+  while(n && (uint8_t(c.body[n])&0xc0)==0x80)--n;
+  memcpy(event.place,c.body,n);
+  return event;
+}
 // Runs while holding the feed guard on the device.
 inline unsigned pruneAgenda(Card *list,unsigned count,time_t now) {
   if (!list || !validTime(now)) return count;

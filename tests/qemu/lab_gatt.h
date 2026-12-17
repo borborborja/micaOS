@@ -9,6 +9,14 @@ static int labCommand(const char *msg){
   }
   if(!strcmp(msg,"subscribe")){subscribed=true;return 0;}
   if(!strcmp(msg,"secure")){secure=true;return 0;}
+  if(!strcmp(msg,"calendar")){
+    const auto span=Mica::Diary::info();
+    const auto first=Mica::Diary::read(0,span.revision);
+    const auto last=Mica::Diary::read(2,span.revision);
+    return span.count==3 && !span.partial && !strcmp(first.title,"Classe de prova") && !first.place[0] &&
+      !strcmp(last.title,first.title) && last.start>first.start && Mica::cardCount(true)==1?0:1;
+  }
+  if(!strcmp(msg,"calendar-clear"))return Mica::Diary::info().count||Mica::cardCount(true)?1:0;
   if(!strcmp(msg,"consent")){allowNotes(true);return canExport()?0:1;}
   if(!strcmp(msg,"revoke")){allowNotes(false);return canExport()?1:0;}
   if(!strcmp(msg,"disconnect")){

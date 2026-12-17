@@ -28,7 +28,7 @@ La instrumentació local s’ha d’acabar amb `MICA CALENDAR PASS`, `MICA ANDRO
 1. L’emulador arrenca sense dades. Detecta el servei, comprova l’identificador de la Mica virtual i utilitza els diàlegs d’Android i el PIN efímer. Es requereixen xifratge, autenticació i LE Secure Connections. L’APK envia l’hora després de negociar la mida de paquet.
 2. El taller obre la plantilla d’en Troc, envia 51.326 bytes en 325 fragments i torna a llegir l’inventari. S’instal·la **Gots d’aigua**, s’hi afegeix un got i es rebutja un primer intent de retirar-la. Un segon intent confirmat recupera la plaça. A continuació el client instal·la Casa, afegeix un llum, un sensor i una càmera, canvia de captures a vídeo sense tornar a enviar la clau, treu el giny i desinstal·la l’app. A **Inici**, afegeix Avui i Brisa i arrossega Brisa al principi amb esdeveniments tàctils d’Android. La Mica denega un primer desament i accepta el segon. El client rellegeix l’ordre. El perifèric comprova per separat la llista `80123D` i l’esfera 8. També es prova de treure Avui, conservar l’esborrany en intentar sortir, arrossegar el giny des del catàleg i desfer l’edició.
 3. L’accés a les notes es rebutja abans de donar permís al rellotge. Després s’obté l’índex i una nota Ogg Opus. Es comparen tots els bytes amb l’original i la marca a 250 ms.
-4. El proveïdor de calendaris d’Android crea fonts locals temporals. Es comproven la selecció, els canvis, la cancel·lació, el lloc opcional i l’avís de quinze minuts. Si es transmet la descripció, una cita privada o una de fora del període, la prova falla.
+4. El proveïdor de calendaris d’Android crea fonts locals temporals. Es comproven la selecció, els canvis, la cancel·lació, el lloc opcional i l’avís de quinze minuts. Amb el firmware RC11 també es comproven l’ordre d’un lot de 96 cites, el senyal de dades parcials i la retirada de les cites. Si es transmet la descripció, una cita d’una font no seleccionada o una de fora del període, la prova falla.
 5. Les notificacions es publiquen amb l’eina del sistema de l’emulador. Es comprova que el paquet exclòs no es reenviï i que funcionin els modes genèric i detallat. Es retiren avisos i agenda amb el rellotge bloquejat. A la reconnexió es comprova el vincle i es rep només la nova selecció.
 6. Es fa un torn de veu sense haver-lo autoritzat. Pocket ha de mostrar l’avís corresponent al canell. El test no necessita el micròfon del Mac.
 
@@ -53,3 +53,16 @@ El programa crea un perfil temporal d’OpenClaw amb les eines desactivades. Gen
 El flux utilitza l’aplicació Android, WebView, els serveis de calendari i notificacions i la pila Bluetooth d’Android. La instrumentació estableix la selecció de permisos i opcions en un emulador de prova. L’únic canal auxiliar va de la instrumentació a un port efímer de la interfície local amb un identificador aleatori. Permet llegir el PIN de prova, tocar la pantalla virtual i verificar l’estat. Les dades de Pocket circulen per GATT.
 
 La ràdio i el controlador són virtuals. El costat del rellotge executa els gestors C++ al Mac amb substituts de NimBLE, FreeRTOS, la pantalla, els sensors, els clips i la memòria de dades. Els temps no són una mesura del rendiment de la Waveshare. Cal fer les [proves de recepció de la placa](release-checks.md) per verificar l’abast, els pics de RAM, les pèrdues, el consum i els permisos en dispositius físics.
+
+## Calendari de la RC11
+
+El client pregunta `H?`. Un rellotge compatible emet `C:96` abans de la resposta habitual d’aparença. Fins a rebre aquesta indicació, Pocket manté el format `C+` de deu cites. L’enviament de Mica Web al dispositiu requereix la capacitat ampliada.
+
+| Missatge | Significat |
+|---|---|
+| `C*id,n,avis,inici,fi,parcial` | Obre un lot de fins a 96 cites, identificador decimal no nul, avís 0/5/10/15/30 minuts, dates UTC en segons i indicador 0 o 1. El període de transport pot cobrir fins a 100 dies. |
+| `E+id,i,inici,fi,flags⟨TAB⟩títol⟨TAB⟩lloc` | Índex consecutiu des de zero. Les cites s’ordenen per inici i han de coincidir almenys en part amb el període. El bit 0 indica tot el dia. Els bits 1 a 3 indiquen el color. Els separadors són tabuladors de codi 9. |
+| `C=id` | Confirma el lot complet en menys de 60 segons. La Mica canvia de memòria intermèdia i calcula les targetes d’Avui. |
+| `C` | Retira també les cites preparades i els avisos derivats. S’admet amb el rellotge bloquejat. |
+
+El límit d’aplicació és de 172 bytes per missatge. El client escurça les cadenes sense partir caràcters UTF-8. L’inici és inclusiu i el final exclusiu. El transmissor limita l’enviament a les dades descrites a [Calendari](calendari.md). La prova d’Android i el navegador des d’un servidor HTTPS de laboratori utilitzen dades fictícies.

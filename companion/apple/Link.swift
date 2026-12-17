@@ -144,7 +144,8 @@ struct AlertChoices:Codable,Equatable {
         if connected,transaction.utf8.count==8,UInt32(transaction,radix:16) != nil {enqueue("@X"+transaction)}
     }
     func studioUpdated() { if connected {style()} }
-    private var outgoing:[Data]=[]
+    private var outgoing:[Data]=[],calendarFrames:[Data]=[]
+    private(set) var extendedCalendar=false
     private var inFlight=false
     private var sent:Data?
     private var waitedForAuth=false
@@ -205,7 +206,7 @@ struct AlertChoices:Codable,Equatable {
         weatherTask?.cancel();weatherTask=nil;weatherAllowed=false;weatherStatus=""
         manager?.stopScan()
         if !waiting,let device { device.delegate=nil;manager?.cancelPeripheralConnection(device) }
-        connected=false;connecting=waiting;scanning=false
+        connected=false;connecting=waiting;scanning=false;extendedCalendar=false
         finishStudio(false);studio?.connection(nil)
         wake.disconnect();schedule?.disconnect();sent=nil;cancelReading()
         styleDeadline?.cancel();styleStatus="";appearance=nil;submitted=nil;confirming=false
@@ -278,9 +279,9 @@ struct AlertChoices:Codable,Equatable {
         enqueue("Q"+raw)
     }
     private func next() {
-        guard !inFlight,!outgoing.isEmpty,let device,let channel else {return}
+        guard !inFlight,!outgoing.isEmpty || !calendarFrames.isEmpty,let device,let channel else {return}
         inFlight=true
-        let frame=outgoing.removeFirst();sent=frame
+        let frame=outgoing.isEmpty ? calendarFrames.removeFirst():outgoing.removeFirst();sent=frame
         device.writeValue(frame,for:channel,type:.withResponse)
     }
     func peripheral(_ p:CBPeripheral,didWriteValueFor characteristic:CBCharacteristic,error:Error?) {
@@ -415,7 +416,7 @@ struct AlertChoices:Codable,Equatable {
     func flushCalendar(clear:Bool) {
         calendarDeadline?.cancel()
         confirmCalendar=nil;finalCommand=nil
-        outgoing.removeAll(where:Self.calendarFrame)
+        calendarFrames.removeAll()
         if clear && connected {outgoing.insert(Data([67]),at:0);next()}
     }
     private func finishCalendar(_ success:Bool) {
@@ -426,14 +427,14 @@ struct AlertChoices:Codable,Equatable {
     func sendCalendar(_ batch:[String],confirm:@escaping (Bool)->Void) {
         flushCalendar(clear:false)
         let packets=batch.map{Data($0.utf8)}
-        guard connected,channel != nil,limit>=172,(2...12).contains(batch.count),
-              outgoing.count+batch.count<=48,packets.allSatisfy({Self.calendarFrame($0)&&$0.count<=limit})
+        guard connected,channel != nil,limit>=172,(2...(extendedCalendar ? 98:12)).contains(batch.count),
+              outgoing.count<48,packets.allSatisfy({Self.calendarFrame($0)&&$0.count<=limit})
               else {confirm(false);return}
         finalCommand=packets.last
         confirmCalendar=confirm
-        outgoing.append(contentsOf:packets)
+        calendarFrames=packets
         calendarDeadline=Task { [weak self] in
-            try? await Task.sleep(for:.seconds(20))
+            try? await Task.sleep(for:.seconds(batch.count>12 ? 55:20))
             if !Task.isCancelled {self?.finishCalendar(false)}
         }
         next()
@@ -484,10 +485,13 @@ struct AlertChoices:Codable,Equatable {
             case "@":if data.count<=143 {studio?.receive("@"+text)}
             case "U":wake.packet(text)
             case "K":if let answer=reading?.reading(text) {cancelReading(answer)}
-            case "C":if text=="?" {
-                if retryAlerts {syncAlerts()}
-                schedule?.unlocked()
-            }
+            case "C":
+                if text==":96" && !extendedCalendar {
+                    extendedCalendar=true;schedule?.unlocked()
+                }else if text=="?" {
+                    if retryAlerts {syncAlerts()}
+                    schedule?.unlocked()
+                }
             case "H":
                 guard let peer=Appearance.parse("H"+text) else {return}
                 styleDeadline?.cancel()

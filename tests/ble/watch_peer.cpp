@@ -142,16 +142,24 @@ static int commandLine(const std::string &message){
     Studio::close();
     assert(Studio::flush());
   }else if(message=="check-time")return !(Mica::clockSet && Phone::linked() && negotiated>=177);
-  else if(message=="check-drop")return Phone::linked()||Mica::size||Mica::last.utc||Phone::snapshot().access;
+  else if(message=="check-drop")return Phone::linked()||Mica::size||Mica::calendarStore.info(0).count||Mica::last.utc||Phone::snapshot().access;
   else if(message=="check-clean")return Mica::size||Mica::last.utc;
   else if(message=="check-quiet")return notices!=0;
   else if(message=="check-redacted")return !(notices==1 && same(Mica::last.title,"com.android.shell") && same(Mica::last.body,"Avís nou"));
   else if(message=="check-alert")return !(notices==2 && same(Mica::last.title,"MicaTest") && same(Mica::last.body,"Poma"));
-  else if(message=="check-revoked")return notices!=2||Mica::last.utc||Mica::size;
-  else if(message=="check-calendar")return !(Mica::size==1 && same(Mica::agenda.title,"Reunió de prova") && !Mica::agenda.body[0]);
+  else if(message=="check-revoked")return notices!=2||Mica::last.utc||Mica::size||Mica::calendarStore.info(0).count;
+  else if(message=="check-calendar"){
+    auto *diary=Mica::calendarStore.book;
+    return !(diary && diary->span.count==2 && !diary->span.partial && same(diary->events[1].title,"Cap de setmana") &&
+      !diary->events[1].place[0] && Mica::size==1 && same(Mica::agenda.title,"Reunió de prova") && !Mica::agenda.body[0]);
+  }else if(message=="check-extended"){
+    auto *diary=Mica::calendarStore.book;
+    return !(diary && diary->span.count==96 && diary->span.partial && same(diary->events[95].title,"Activitat 93") &&
+      same(diary->events[95].place,"Parc") && Mica::size==1);
+  }
   else if(message=="check-update")return !(Mica::size==1 && same(Mica::agenda.title,"Reunió moguda") && !Mica::agenda.body[0]);
   else if(message=="check-place")return !(Mica::size==1 && same(Mica::agenda.body,"Parc") && Mica::agenda.lead==15);
-  else if(message=="check-empty")return !(batches>=4 && !Mica::size);
+  else if(message=="check-empty")return !(batches>=4 && !Mica::size && Mica::calendarStore.info(0).count==1);
   else if(message=="check-reconnect")return !(batches>=6 && Mica::size==1 && same(Mica::agenda.title,"Segona cita") && !Mica::last.utc);
   else return 51;
   return 0;

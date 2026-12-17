@@ -152,7 +152,7 @@ function view(state){
   const voice=g.voiceState(),page=g.shopPage(),tile=g.webHomePage();
   const panel=g.panelPage(),swipes=g.swipes();
   const home=MicaStage.home(g,state);
-  const key=[home.key,g.dayPage(),g.dayCount(),g.noteState(),g.noteCount(),g.noteIndex(),panel,swipes,g.dial(),g.inventoryRevision(),state&0x6fff_ff03,voice,page,tile,!!g.shopFrame(),g.webHomeTask(),!!call,!!media,!!bridgeState.running,tab].join();
+  const key=[home.key,g.calendarView(),g.calendarDay(),g.calendarSize(),g.dayPage(),g.dayCount(),g.noteState(),g.noteCount(),g.noteIndex(),panel,swipes,g.dial(),g.inventoryRevision(),state&0x6fff_ff03,voice,page,tile,!!g.shopFrame(),g.webHomeTask(),!!call,!!media,!!bridgeState.running,tab].join();
   if(key===viewKey)return;viewKey=key;
   let title="Rellotge",tip="Llisca des de la vora esquerra per tornar enrere.";
   if(state&(1<<19)){title="Apagat";tip="Prem Reinicia per tornar a engegar la Mica."}
@@ -183,6 +183,9 @@ function view(state){
       voice&4?"Tria la sortida. Al navegador el micròfon sempre s’activa per torns.":
       voice&64?"Toca Llegeix per veure tota la resposta.":
       "Mantén premuda la mascota per parlar. Deixa-la anar per enviar la pregunta.";
+  }else if(g.calendarView()>=0){
+    title="Calendari · "+["Mes","Setmana","Dia","Llista","Cita"][g.calendarView()];
+    tip="Toca un dia o una cita. Llisca de costat per canviar de període i toca la data de dalt per tornar a avui.";
   }else if(g.dayPage()>=0){
     const day=g.dayPage();
     title=day===0?"Avui":day<=g.dayCount()?"Agenda":"Avís";
@@ -208,6 +211,8 @@ function view(state){
       (swipes===2?"Llisca avall per veure els avisos.":"Llisca avall per obrir les dreceres.");
   }else if(state&512){title="Aplicacions";tip="Desplaça el menú amunt o avall i toca una aplicació."}
   $("view").textContent=title;$("hint").textContent=tip;
+  canvas.dataset.calendar=String(g.calendarView());canvas.dataset.date=String(g.calendarDay());
+  canvas.dataset.calendarSize=String(g.calendarSize());
   canvas.dataset.today=String(g.dayPage());
   canvas.dataset.panel=String(panel);canvas.dataset.voice=String(voice);canvas.dataset.page=String(page);
   updateReply(voice);

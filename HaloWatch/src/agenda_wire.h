@@ -2,6 +2,7 @@
 #include "device.h"
 #include "agenda_alert.h"
 #include <Arduino.h>
+#include <new>
 
 namespace Mica {
 inline bool decimal(const char *s,size_t n,uint32_t &value) {
@@ -24,9 +25,13 @@ inline void cardText(char *out,size_t cap,const char *in) {
 // changed peer or truncated transfer can never publish part of an agenda.
 struct AgendaBatch {
   Mica::Card *rows=nullptr;
+  Diary::Book *pending=nullptr;
+  bool extended=false;
   uint32_t token=0,total=0,used=0,startedAt=0,lead=0;
   void discard() {
-    if(rows) for (uint32_t i=0;i<used;i++) rows[i]={};
+    if(rows)for(unsigned i=0;i<cardCapacity;++i)rows[i]={};
+    if(pending)pending->wipe();
+    extended=false;
     token=total=used=lead=0;
   }
   static bool field(char *&p,char separator,uint32_t &value) {
@@ -35,40 +40,68 @@ struct AgendaBatch {
     p=end+1;
     return true;
   }
-  bool begin(char *p) {
+  bool begin(char *p,bool range=false) {
     discard();
     uint32_t id,n;
     if(!field(p,',',id) || !id)return false;
-    if(strchr(p,',')) {
+    if(range){
+      uint32_t first,last,partial;
+      if(!field(p,',',n) || n>Diary::limit || !field(p,',',lead) || !AgendaAlert::validLead(lead) ||
+         !field(p,',',first) || !field(p,',',last) || !validTime(first) || !validTime(last) ||
+         last<=first || last-first>100u*86400u || !decimal(p,strlen(p),partial) || partial>1)return false;
+      if(!pending){
+        auto *memory=ps_malloc(sizeof(Diary::Book));
+        if(!memory)return false;
+        pending=new(memory) Diary::Book{};
+      }
+      pending->span={first,last,0,0,partial!=0};extended=true;
+    }else if(strchr(p,',')) {
       if(!field(p,',',n) || !decimal(p,strlen(p),lead) || !AgendaAlert::validLead(lead))return false;
     } else if(!decimal(p,strlen(p),n))return false;
-    if(n>Mica::cardCapacity)return false;
+    if(!range && n>Mica::cardCapacity)return false;
     if(!rows)rows=static_cast<Mica::Card *>(ps_malloc(sizeof(Mica::Card)*Mica::cardCapacity));
     if(!rows)return false;
     startedAt=millis();token=id;total=n;
     return true;
   }
-  bool valid(uint32_t id) const {return token && id==token && millis()-startedAt<30000;}
+  bool valid(uint32_t id) const {return token && id==token && millis()-startedAt<(extended?60000u:30000u);}
   bool append(char *p) {
     uint32_t id,index,from,to,whole;
     if(!field(p,',',id)||!valid(id)||!field(p,',',index)||index!=used||used>=total||
        !field(p,',',from)||!field(p,',',to)||!Mica::validTime(from)||!Mica::validTime(to)||to<=from||
-       !field(p,'\t',whole)||whole>1)return false;
+       !field(p,'\t',whole)||whole>(extended?15u:1u))return false;
     auto *where=strchr(p,'\t');
     if(!where || where==p || strchr(where+1,'\t'))return false;
     *where++=0;
+    if(extended){
+      if(to<=pending->span.from || from>=pending->span.to ||
+         (used && pending->events[used-1].start>from))return false;
+      auto &item=pending->events[used++];
+      item.start=from;item.end=to;item.flags=uint8_t(whole);
+      cardText(item.title,sizeof(item.title),p);
+      cardText(item.place,sizeof(item.place),where);
+      pending->span.count=used;
+      return true;
+    }
     auto &c=rows[used++];
     c={};c.utc=from;c.ends=to;c.allDay=whole;c.lead=whole?0:lead;
     cardText(c.title,sizeof(c.title),p);
     cardText(c.body,sizeof(c.body),where);
     return true;
   }
-  bool control(char *p) {
+  bool publish(time_t now){
+    if(!extended)return Mica::replaceAgenda(rows,used);
+    unsigned n=0;
+    pending->lead=uint8_t(lead);
+    AgendaAlert::project(*pending,rows,n,now);
+    return Mica::replaceAgenda(rows,n,&pending);
+  }
+  bool control(char *p,time_t now=time(nullptr)) {
     if(!*p){discard();Mica::clearCards(true);return true;}
-    if(*p=='+')return begin(p+1);
+    if(*p=='+' || *p=='*')return begin(p+1,*p=='*');
     uint32_t id;
     const bool ok=*p=='=' && decimal(p+1,strlen(p+1),id) && valid(id) &&
-                  used==total && Mica::replaceAgenda(rows,used);
+                  used==total && publish(now);
     discard();
     return ok;
   }

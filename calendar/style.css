@@ -1,0 +1,66 @@
+.mc{--mcMint:#8bebcc;--mcMute:#afc2c2;--mcPanel:#182426;--mcInk:#f4f9f8;--mcLine:#304043;--mcDark:#10191b;--mcWarn:#ffbc9b;display:block;margin:14px 0 20px;line-height:1.45;font-size:16px;letter-spacing:normal;color:var(--mcInk);container-type:inline-size}
+.mc *{box-sizing:border-box;min-width:0}
+.mc [hidden],.mc[hidden]{display:none!important}
+.mc p,.mc small,.mc summary,.mc label{display:block;color:var(--mcMute);font-size:14px;font-weight:450;margin:9px 0;line-height:1.48}
+.mc summary{display:list-item;cursor:pointer}
+.mc h3{margin:0;color:var(--mcInk);font-size:17px;font-weight:650;letter-spacing:-.25px}
+.mc button,.mc select,.mc input{font:inherit;font-weight:550;min-height:44px;background:#283739;color:var(--mcInk);border:1px solid transparent;border-radius:13px;width:auto;padding:9px 13px;letter-spacing:normal;line-height:1.25;margin:0}
+.mc button{cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .12s}
+.mc button:hover:not(:disabled){background:#364b4b}
+.mc button:disabled{opacity:.48;cursor:default}
+.mc button:focus-visible,.mc input:focus-visible,.mc select:focus-visible{outline:2px solid #ffe4a3;outline-offset:1px}
+.mc button.mcPrimary,.mc button.mcPrimary:hover:not(:disabled){background:var(--mcMint);color:#102723}
+.mc button.mcGhost{color:var(--mcMint);background:transparent;font-size:14px;padding:8px}
+.mc input:not([type=checkbox]),.mc select{display:block;background:var(--mcDark);padding:10px 12px;width:100%;margin-top:5px;font-weight:400;border-color:var(--mcLine);font-size:16px;appearance:auto}
+.mc .mcLine{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.mc .mcSwitch{display:grid;grid-template-columns:1fr 1.3fr 1fr 1fr;background:var(--mcDark);padding:4px;border:1px solid var(--mcLine);border-radius:16px;gap:2px}
+.mc .mcSwitch button{background:transparent;color:var(--mcMute);font-size:14px;padding:6px 1px;min-height:39px;border-radius:12px}
+.mc .mcSwitch button[aria-pressed=true],.mc .mcSwitch button[aria-pressed=true]:hover{background:#2b4d45;color:#aeffdf}
+.mc .mcNav{margin:14px 0 8px;gap:6px;flex-wrap:nowrap}
+.mc #mcTitle{font-size:19px;font-weight:650;line-height:1.2;flex:1;letter-spacing:-.4px}
+.mc .mcNav button{border-radius:100px;padding:0 6px;min-height:38px;min-width:38px}
+.mc .mcNav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mc #mcGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:6px 0 10px}
+.mc #mcGrid>span{display:block;text-align:center;padding:4px 0;color:var(--mcMute);font-size:12px}
+.mc #mcGrid>span:nth-child(n+6){color:#cdb2ff}
+.mc #mcGrid button{flex-direction:column;position:relative;padding:4px 0 2px;background:var(--mcPanel);font-size:15px;font-variant-numeric:tabular-nums;gap:3px;min-height:44px;border-radius:12px}
+.mc #mcGrid button.mcOther{background:transparent;color:var(--mcMute)}
+.mc #mcGrid button.mcNow{border-color:var(--mcMint);color:var(--mcMint)}
+.mc #mcGrid button:hover:not(:disabled){background:#253e3c}
+.mc #mcGrid button[aria-pressed=true],.mc #mcGrid button[aria-pressed=true]:hover{background:var(--mcMint);color:#0e2721;font-weight:720}
+.mc .mcDots{display:flex;gap:2px;min-height:5px}
+.mc .mcDot,.mc .mcDots i{width:9px;height:9px;border-radius:50%;background:var(--swatch);flex:none}
+.mc .mcDots i{height:5px;width:5px}
+.mc [aria-pressed=true] .mcDots i{background:#224d41}
+.mc #mcEvents{margin:9px 0}
+.mc .mcDate{font-size:14px;color:var(--mcMute);font-weight:550;padding:9px 0 6px}
+.mc .mcEvent{display:grid;grid-template-columns:72px 1fr;gap:10px;overflow-wrap:anywhere;align-items:stretch;background:var(--mcPanel);padding:11px 12px;margin:4px 0;border-radius:13px}
+.mc .mcHour{font-variant-numeric:tabular-nums;font-weight:650;color:var(--swatch);font-size:14px;border-right:3px solid var(--swatch)}
+.mc .mcEvent small,.mc .mcSource small{margin:2px 0 0;font-size:13px}
+.mc .mcEvent b,.mc .mcSource b{font-size:15px;line-height:1.28;display:block;font-weight:620;overflow-wrap:anywhere}
+.mc #mcSpan,.mc #mcHint,.mc #mcSyncText,.mc .mcEmpty{font-size:13px;color:var(--mcMute);margin:8px 0}
+.mc .mcHeading{justify-content:space-between;margin:19px 0 7px;border-top:1px solid var(--mcLine);padding-top:12px}
+.mc .mcSource{padding:9px 0;gap:9px;display:flex;align-items:center}
+.mc .mcSource>div{flex:1}
+.mc .mcSource button{font-size:13px;padding:7px 10px;min-height:37px;border-radius:10px}
+.mc .mcSource .mcOptions{font-weight:bold;font-size:18px}
+.mc .mcLine.mcTools{justify-content:flex-end;gap:5px}
+.mc .mcTools button{font-size:14px;min-height:40px;padding:6px 11px}
+.mc .mcTools button:last-child,.mc .mcError,.mc #mcStatus.mcError,.mc #mcSyncText.mcError{color:var(--mcWarn)}
+.mc #mcActions,.mc #mcSend>.mcLine{margin-top:10px}
+.mc #mcActions button,.mc #mcEdit button,.mc #mcSend button{flex:1 1 auto;font-size:15px}
+.mc #mcEdit{padding:14px;background:var(--mcPanel);border-radius:15px;margin-top:12px}
+.mc .mcFields label:first-child{flex:1}
+.mc #mcDiscover{width:100%;margin:12px 0}
+.mc #mcStatus{padding:10px 12px;border-radius:11px;background:var(--mcPanel);margin:13px 0;color:var(--mcMint);font-size:14px;overflow-wrap:anywhere}
+.mc .mcCheck{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:35px;font-size:15px;color:var(--mcInk)}
+.mc .mcCheck input{appearance:auto;accent-color:var(--mcMint);width:19px;height:19px;min-height:0;padding:0;flex:none}
+.mc .mcHelp{background:none;border:0;border-top:1px solid var(--mcLine);border-radius:0;padding:6px 0;margin-top:15px}
+.mc .mcHelp summary{font-weight:550;color:var(--mcMute);padding:0}
+.mc .mcHelp p{overflow-wrap:anywhere;font-size:13px}
+@container(max-width:350px){.mc #mcGrid{gap:3px}.mc #mcGrid button{min-height:40px}.mc .mcSwitch button{font-size:13px}.mc #mcTitle{font-size:17px}.mc .mcNav{gap:3px}.mc .mcSource{gap:6px}.mc .mcSource button{padding:6px 8px}.mc .mcHeading h3{font-size:16px}.mc .mcEvent{grid-template-columns:64px 1fr}}
+.mc #mcLinks{justify-content:space-between;margin:0 0 6px}
+.mc #mcLinks button{min-height:36px;padding:4px 2px}
+.mc #mcLinks button:after{content:" ↓";font-size:15px}
+.mc h3[tabindex]{scroll-margin-top:24px}
+.mc .mcEvent>div,.mc .mcSource>div{min-width:0}

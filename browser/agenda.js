@@ -2,7 +2,46 @@
 // details and alarm commands are never followed, evaluated or transferred.
 const agenda=(()=>{
   let items=[],zone=-1,lead=10,sequence=0,stamp=0,openBeforeLock=false,revision=0,retryAt=0;
-  let hiddenDraft=null;
+  let hiddenDraft=null,calendar=null,nextPush=0,expected=0;
+  function localRows(range){
+    return {rows:items.map(e=>({title:e.title,place:e.place,name:"Cites puntuals",color:0,allDay:e.allDay,
+      from:e.allDay?MicaCalendar.clock.instant(e.from,range.zone):e.from,
+      to:e.allDay?MicaCalendar.clock.instant(e.to,range.zone):e.to}))};
+  }
+  function publish(data,range){
+    if(!g||g.state()&(4096|(1<<19)))return;
+    const batch=MicaCalendar.clock.frames(data.rows,range,++sequence,lead,true,true,data.partial);
+    batch.forEach(send);
+    expected=batch.length-2;nextPush=Date.now()+600000;zone=settings().zone;
+  }
+  function options(){
+    return {mode:"web",zone:name,extra:localRows,publish,
+      request:(req,signal)=>api("/web/calendar",req,{signal}),
+      save:async()=>{},changed:()=>touchProfile(),
+      confirm:label=>confirm("Vols eliminar la subscripció a «"+label+"» d’aquesta Mica?"),
+      sync:async(clear,opts,data,range)=>{
+        const dev=radio;
+        if(!dev?.verified)throw Error("Connecta la Mica a Bluetooth i torna a Calendari.");
+        if(btBusy()||dev.writing||studio?.busy||usb||profileBusy||houseBusy||voiceBusy||call||notes.busy()||media)
+          throw Error("Acaba les altres operacions abans de sincronitzar.");
+        if(!clear&&!data.rows.length)throw Error("No hi ha cites en aquest període. Per buidar el rellotge prem «Retira les cites».");
+        if(!confirm((clear?"Vols retirar l’agenda de «":"Vols substituir l’agenda de «")+dev.appearance.name+"»?"+
+            (clear?"":" S’hi enviaran "+Math.min(data.rows.length,96)+" cites"+(opts.locations?" amb els llocs.":", sense els llocs."))))return "S’ha cancel·lat l’operació.";
+        dev.working=true;controlsBLE();
+        try{
+          if(!clear&&!dev.calendar)await queryAppearance(dev);
+          if(!clear&&!dev.calendar)throw Error("Actualitza la Mica a RC11 o superior per enviar el calendari complet.");
+          const batch=clear?["C"]:MicaCalendar.clock.frames(data.rows,range,++sequence,lead,opts.locations,false,data.partial);
+          if(!clear)await sendClock(dev);
+          for(const row of batch){
+            if(dev.stop||g.state()&4096)throw Error("Enviament interromput.");
+            await writeGATT(dev,enc.encode(row));
+          }
+          return clear?"S’han retirat les cites de la Mica.":"Calendari confirmat per Bluetooth · "+(batch.length-2)+" cites.";
+        }catch(e){throw Error(describeBLE(e))}
+        finally{dev.working=false;if(dev===radio)controlsBLE()}
+      }};
+  }
   const fields=["eventTitle","eventPlace","eventStart","eventDuration"];
   const hasDraft=()=>!!(hiddenDraft||$("eventTitle").value.trim()||$("eventPlace").value.trim());
   const dirty=()=>hasDraft()||items.some(e=>e.unsaved);
@@ -94,13 +133,10 @@ const agenda=(()=>{
     const z=settings().zone;
     const rows=list.map(e=>localEvent(e,zones[z])).filter(e=>e.end>g.now()).sort((a,b)=>a.start-b.start);
     if(rows.length>10)throw Error("Ja tens 10 cites. Treu-ne una abans de continuar.");
-    const id=++sequence;
-    // Same begin / row / commit protocol as Mica Pocket. A bad row never
-    // publishes a partial calendar or drops the previous snapshot.
-    send("C+"+id+","+rows.length+","+minutes);
-    rows.forEach((e,i)=>send("E+"+[id,i,e.start,e.end,+e.allDay].join(",")+"\t"+e.title+"\t"+e.place));
-    send("C="+id);
-    items=rows;lead=minutes;zone=z;revision++;retryAt=0;render();
+    const previous=items,oldLead=lead;
+    items=rows;lead=minutes;
+    try{calendar.paint()}catch(e){items=previous;lead=oldLead;calendar.paint(false);throw e}
+    zone=z;revision++;retryAt=0;render();
   }
   // Export only the chosen, reviewed event. Never replay imported alarms,
   // URLs, participants, organizer information or an untrusted UID.
@@ -144,6 +180,7 @@ const agenda=(()=>{
     $("eventTitle").focus();$("dayForm").scrollIntoView({block:"center"});
   }
   function render(){
+    calendar.paint(false);
     const list=$("dayList");
     list.replaceChildren();$("dayLead").value=String(lead);$("dayZone").textContent=name();
     $("dayClear").hidden=!items.length;
@@ -168,6 +205,8 @@ const agenda=(()=>{
     if(!$("eventStart").value)$("eventStart").value=inputTime(Math.ceil((g.now()+900)/300)*300);
   }
   function setup(){
+    calendar=MicaCalendar.mount(options());
+    $("mcLeadRow").before($("dayLead").closest("label"));
     $("dayForm").onsubmit=e=>{
       e.preventDefault();
       try{
@@ -211,6 +250,7 @@ const agenda=(()=>{
     };
   }
   function clear(){
+    calendar?.clear();nextPush=expected=0;
     items=[];lead=10;stamp=retryAt=0;zone=-1;revision++;openBeforeLock=false;hiddenDraft=null;
     $("dayForm").reset();$("dayList").replaceChildren();message();
   }
@@ -220,7 +260,7 @@ const agenda=(()=>{
     if(locked){
       if(!openBeforeLock){
         // A temporary watch lock hides the fields without discarding a draft.
-        openBeforeLock=true;revision++;
+        openBeforeLock=true;revision++;calendar.locked(true);
         if(hasDraft())hiddenDraft=fields.map(id=>$(id).value);
         $("dayForm").reset();$("dayList").replaceChildren();message();
         if(tab==="agenda")showTab("start");
@@ -228,7 +268,7 @@ const agenda=(()=>{
       return;
     }
     if(openBeforeLock){
-      openBeforeLock=false;
+      openBeforeLock=false;calendar.locked(false);
       if(hiddenDraft)fields.forEach((id,i)=>{$(id).value=hiddenDraft[i]});
       hiddenDraft=null;
       if(tab==="agenda")render();
@@ -236,14 +276,17 @@ const agenda=(()=>{
     if(g.dayRequest())showTab("agenda");
     const now=g.now();
     if(now===stamp)return;
-    stamp=now;
-    if(items.length&&performance.now()>=retryAt&&
-        (g.dayCount()!==items.length||zone!==settings().zone||items.some(e=>e.end<=now))){
+    stamp=now;calendar.tick();
+    if((items.length||calendar.hasData())&&performance.now()>=retryAt&&
+        (g.calendarSize()!==expected||zone!==settings().zone||Date.now()>=nextPush||items.some(e=>e.end<=now))){
+      if(zone!==settings().zone)calendar.reload();
       try{commit(items)}catch(e){
         retryAt=performance.now()+15000;
         if(tab==="agenda")message(e.message,true);
       }
     }
   }
-  return {setup,render,tick,clear,draft,dirty,hasData:()=>items.length>0||hasDraft()};
+  return {setup,render,tick,clear,draft,dirty:()=>dirty()||calendar?.hasFiles(),
+    hasData:()=>items.length>0||hasDraft()||calendar?.hasData(),
+    subscriptions:()=>calendar?.list()||[],restore:list=>calendar.restore(list)};
 })();

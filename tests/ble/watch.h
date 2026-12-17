@@ -30,9 +30,11 @@ bool setDaily(unsigned minutes,bool enabled) {
 Card agenda,last;
 Card synced[cardCapacity];
 unsigned size=0;
-bool replaceAgenda(const Card *list,unsigned count) {
+Diary::Store calendarStore;
+bool replaceAgenda(const Card *list,unsigned count,Diary::Book **batch) {
   assert(count<=cardCapacity);
   if(locked)return false;
+  calendarStore.publish(batch);
   std::copy(list,list+count,synced);
   size=count;
   agenda=count?list[0]:Card{};
@@ -51,7 +53,7 @@ void change(const Options &o){settings=o;}
 bool setHome(const HomeOrder &order,unsigned face){settings.home=order;settings.face=face;return true;}
 void clearCards(bool calendar){
   (calendar?agenda:last)={};
-  if(calendar){size=0;for(auto &row:synced)row={};}
+  if(calendar){calendarStore.publish(nullptr);size=0;for(auto &row:synced)row={};}
 }
 void pushCard(const Card &card,bool calendar){(calendar?agenda:last)=card;}
 void withdrawCall(uint32_t id){withdrawn=id;if(last.call==id)last={};}

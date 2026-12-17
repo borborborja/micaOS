@@ -46,7 +46,7 @@ Entre deixar anar i tornar a prémer disposes de 360 ms. Si mantens premut el se
 | 13 | No molestis | Activa o desactiva el silenci dels avisos. |
 | 14 | Estalvi de bateria | Alterna el mode d’estalvi. |
 | 15 | Cap acció | Consumeix el gest sense executar una ordre. |
-| 16 | App | Obre una miniapp, Casa, una app [MICA2](mica2.md) o la llanterna integrada (`llanterna`) pel seu identificador. |
+| 16 | App | Obre una miniapp, Casa, una app [MICA2](mica2.md) o una app integrada pel seu identificador. Hi ha la llanterna (`llanterna`) i, des de la RC11, el [Calendari](calendari.md) (`calendari`). |
 
 El [panell de dreceres](../build/Prova-micaOS.html#dreceres) també permet executar les tres accions amb un toc. Prem **Dreceres** o llisca cap a l’esquerra i toca la fila que vulguis. Si toques **Ordre de veu**, torna a prémer BOOT un cop per enviar.
 

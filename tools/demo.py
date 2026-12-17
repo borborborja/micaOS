@@ -4,10 +4,10 @@ import json
 
 if __package__:
     from .atelier import ROOT, read, workshop, portal
-    from .browser import shell, interface, segment
+    from .browser import shell, interface, segment, diary
 else:
     from atelier import ROOT, read, workshop, portal
-    from browser import shell, interface, segment
+    from browser import shell, interface, segment, diary
 
 BUILD = ROOT / "build"
 
@@ -19,7 +19,7 @@ def render():
         segment(read("main.js"),"  const text=new TextDecoder","  let tab="),
         "const builtinCasa="+json.dumps((ROOT/"apps/casa.micaapp").read_text())+";",
         interface("portable.js"),(src/"export.js").read_text(),"}"))
-    js = interface("stage.js")+"\n"+workshop(visual=True)+"\n"+exporter+"\n"+"\n".join((src / f).read_text() for f in ("runtime.js","workshop.js","panel.js","pocket.js","app.js"))
+    js = diary.script()+interface("stage.js")+"\n"+workshop(visual=True)+"\n"+exporter+"\n"+"\n".join((src / f).read_text() for f in ("runtime.js","workshop.js","panel.js","pocket.js","app.js"))
     js=js.replace("CHIME_DATA",base64.b64encode((src/"chime.ogg").read_bytes()).decode())
     assert "</script" not in js.lower()
     # Use the shipped portal document, intercept only its transport and disable

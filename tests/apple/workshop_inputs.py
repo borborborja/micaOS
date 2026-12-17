@@ -12,7 +12,8 @@ project = srcroot / "MicaPocket.xcodeproj/project.pbxproj"
 objects = json.loads(subprocess.check_output(["plutil", "-convert", "json", "-o", "-", project]))["objects"]
 phase, = (item for item in objects.values()
           if item["isa"] == "PBXShellScriptBuildPhase" and item.get("name") == "Build offline workshop")
-assert phase["outputPaths"] == ["$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Taller.html"]
+assets = ["Taller.html", "Calendari.html"]
+assert phase["outputPaths"] == ["$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/"+name for name in assets]
 
 with tempfile.TemporaryDirectory(prefix="Mica Pocket ") as workspace:
     sandbox = Path(workspace)
@@ -23,7 +24,8 @@ with tempfile.TemporaryDirectory(prefix="Mica Pocket ") as workspace:
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
         paths.append(target)
-    result = sandbox / "Mica Pocket.app/Taller.html"
-    subprocess.run([sys.executable, "-B", paths[0], result], cwd=sandbox, check=True)
-    assert result.read_bytes() == (root / "build/apple/Taller.html").read_bytes()
+    for index,name in enumerate(assets):
+        result = sandbox / "Mica Pocket.app" / name
+        subprocess.run([sys.executable, "-B", paths[index], result], cwd=sandbox, check=True)
+        assert result.read_bytes() == (root / "build/apple" / name).read_bytes()
     print(f"Pocket · Xcode's {len(paths)} declared inputs reproduce the complete offline editor")

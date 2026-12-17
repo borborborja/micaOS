@@ -14,10 +14,11 @@ r.new_file("iOS.plist")
 r.new_file("Mac.plist")
 phone.resources_build_phase.add_file_reference(r.new_file("Assets.xcassets"))
 studio=phone.new_shell_script_build_phase('Build offline workshop')
-studio.input_paths=['../../tools/atelier.py','../../mascotes/receptes.json',*Dir.glob('../../atelier/*').sort,*Dir.glob('../../apps/*.micaapp').sort,*Dir.glob('../../sdk/*.js').sort,*Dir.glob('../../designs/*/*.mica*').sort].map{|path| '$(SRCROOT)/'+path}
-studio.output_paths=['$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Taller.html']
+studio.input_paths=['../../tools/atelier.py','../../tools/diary.py',*Dir.glob('../../calendar/**/*').select{|p|File.file?(p)}.sort,'../../mascotes/receptes.json',*Dir.glob('../../atelier/*').sort,*Dir.glob('../../apps/*.micaapp').sort,*Dir.glob('../../sdk/*.js').sort,*Dir.glob('../../designs/*/*.mica*').sort].map{|path| '$(SRCROOT)/'+path}
+studio.output_paths=['$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Taller.html','$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Calendari.html']
 studio.shell_script='set -eu
 python3 -B "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+python3 -B "$SCRIPT_INPUT_FILE_1" "$SCRIPT_OUTPUT_FILE_1"
 '
 watch=project.main_group.new_group("Watch","Watch")
 watch.new_file("Watch.plist")

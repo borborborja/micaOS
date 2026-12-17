@@ -331,6 +331,9 @@ API(sceneReads) unsigned sceneReads(unsigned app){
 API(panelPage) int panelPage(){return Panels::page;}
 API(swipes) unsigned swipes(){return Mica::options().swipes;}
 API(alertCount) unsigned alertCount(){return Mica::cardCount(false);}
+API(calendarView) int calendarView(){return CalendarScreen::shown && !dp_locked?int(CalendarScreen::mode):-1;}
+API(calendarDay) int calendarDay(){return CalendarScreen::shown && !dp_locked?CalendarScreen::selected:0;}
+API(calendarSize) unsigned calendarSize(){return dp_locked?0:Mica::Diary::info().count;}
 API(dayPage) int dayPage(){return todayShown?todayPage:-1;}
 API(dayCount) unsigned dayCount(){return dp_locked?0:Mica::cardCount(true);}
 static Mica::Day browserDay;
@@ -493,6 +496,8 @@ API(action) void action(int page) {
     Demo::nextPage=page;
     return;
   }
+  if(page==48){shortcut(ENTRY_CALENDAR);return;}
+  if(page==10){shortcut(EB_ID);return;}
   if(page>=0 && page<FIRST_MINI+int(Mini::slots)){
     if (page==ENTRY_OPENCLAW)Phone::enable(true);
     shortcut(page);

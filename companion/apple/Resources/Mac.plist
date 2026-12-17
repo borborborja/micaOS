@@ -63,7 +63,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>0.9.0</string>
 	<key>CFBundleVersion</key>
-	<string>10</string>
+	<string>11</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
@@ -71,7 +71,7 @@
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Connecta amb la Mica per enviar veu, notes i els actes que triïs.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Envia els actes d’avui que queden pendents a la Mica quan demanes sincronitzar-la.</string>
+	<string>Consulta les cites dels calendaris que triïs durant 90 dies, des de fa 14 dies fins d’aquí a 75. Pots enviar fins a 96 cites a la Mica.</string>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
 	<string>Desa les cites que confirmis al teu calendari.</string>
 	<key>NSHighResolutionCapable</key>

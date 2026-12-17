@@ -32,7 +32,7 @@ public class Check extends Instrumentation {
       for(String bad:new String[]{"H1001:","H2413:A","H1500:A","H0024:Llum","H1011:🎤","H1012:a\n", "H1002:ççççççççççççç"})
         check(Appearance.parse(bad)==null,"Invalid style accepted");
       review();recording();commands();CalendarCheck.fixtures();packets();opus();brain();
-      if(fixture){new CalendarCheck(this).run();r.putString("calendar","MICA CALENDAR PASS");}
+      if(fixture){new CalendarCheck(this).run();new CalendarPageCheck(this).run();r.putString("calendar","MICA CALENDAR PASS");}
       new StudioCheck(this).run();r.putString("workshop","MICA WORKSHOP PASS");
       if(session){new CalendarCheck(this).service();r.putString("service","MICA WRIST PASS");}
       r.putString("result","MICA ANDROID PASS");finish(-1,r);

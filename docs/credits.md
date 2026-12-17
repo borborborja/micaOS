@@ -30,6 +30,7 @@ Fragments de vint segons de gravacions de [Musopen](https://musopen.org) disponi
 
 ## Programari i serveis
 
+- [ICAL.js 2.2.1](https://github.com/kewisch/ical.js/tree/v2.2.1), © Philipp Kewisch i col·laboradors. Mica Web i Pocket utilitzen la distribució original `dist/ical.es5.min.cjs` en un procés de lectura separat. [Llicència MPL 2.0](../licenses/ical-js-MPL-2.0.txt) i [paquet original amb el codi font](../licenses/ical.js-2.2.1.tgz) a `package/lib/ical`. També es pot [baixar el paquet publicat a npm](https://registry.npmjs.org/ical.js/-/ical.js-2.2.1.tgz).
 - [Arduino-ESP32 3.3.11](https://github.com/espressif/arduino-esp32/tree/3.3.11) i biblioteques del nucli, inclòs el codi [LGPL 2.1](../licenses/Arduino-ESP32-LGPL-2.1.md). [ESP-IDF](https://github.com/espressif/esp-idf), [Apache NimBLE](https://github.com/apache/mynewt-nimble), mbed TLS i altres components conserven les seves respectives llicències. El codi font i les [instruccions](desenvolupament.md) permeten reconstruir el firmware amb un nucli modificat i una clau pròpia, i instal·lar-lo per USB.
 - [Opus 1.6.1](https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz) de Xiph.Org i col·laboradors, [avís i llicència](../licenses/opus.txt). Còdec de les notes.
 - [esptool-js](https://github.com/espressif/esptool-js) i dependències de l’instal·lador i del simulador. El paquet inclou els avisos a `USB/THIRD-PARTY.txt`. El client Python instal·la [esptool](https://github.com/espressif/esptool) i [pySerial](../licenses/pyserial.txt) de manera independent.

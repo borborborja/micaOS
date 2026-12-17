@@ -12,6 +12,14 @@ char frame[180];
 int jump=-1;
 }
 namespace Mica {
+Diary::Store calendarStore;
+Diary::Info Diary::info(){return locked?Info{}:calendarStore.info(Demo::events);}
+Diary::Event Diary::read(unsigned i,uint32_t revision){
+  if(locked || revision!=calendarStore.revision)return {};
+  auto *b=calendarStore.book;
+  if(b && b->span.from)return i<b->span.count?b->events[i]:Event{};
+  return i<Demo::events?diaryCard(Demo::diary[i]):Event{};
+}
 Card inbox[cardCapacity];
 Card &alert=inbox[0];
 static unsigned alerts;
@@ -31,12 +39,14 @@ void withdrawCall(uint32_t nonce){
 void clearCards(bool agenda) {
   if(!agenda){while(alerts)inbox[--alerts]={};return;}
   Demo::events=0;
+  calendarStore.publish(nullptr);
   alerts=AgendaAlert::trim(inbox,alerts,nullptr,0,0);
   Demo::agenda.discard();
   for(auto &c:Demo::diary)c={};
 }
-bool replaceAgenda(const Card *list,unsigned n){
+bool replaceAgenda(const Card *list,unsigned n,Diary::Book **batch){
   if(locked || n>cardCapacity)return false;
+  calendarStore.publish(batch);
   AgendaAlert::replace(Demo::diary,Demo::events,list,n);
   alerts=AgendaAlert::trim(inbox,alerts,list,n,uint32_t(hostTime));
   return true;
@@ -71,7 +81,7 @@ API(sendFrame) bool sendFrame(){
   if(Phone::sample.mode!=Phone::Connected || strlen(frame)>172)return false;
   if(frame[0]=='U')return Mica::Wake::shared.input(frame+1,strlen(frame+1));
   if(dp_locked && strcmp(frame,"C"))return false;
-  if(frame[0]=='C')return agenda.control(frame+1);
+  if(frame[0]=='C')return agenda.control(frame+1,hostTime);
   if(frame[0]=='E' && frame[1]=='+'){
     if(agenda.append(frame+2))return true;
     agenda.discard();
@@ -142,7 +152,8 @@ static void pocketTick(){
   using namespace Demo;
   if(Phone::sample.mode==Phone::Advertising && Mica::due(millis(),expires))Phone::enable(false);
   if(webShown)pocket=false;
-  events=Mica::pruneAgenda(diary,events,hostTime);
+  Mica::AgendaAlert::advance(Mica::calendarStore,diary,events,hostTime);
+  if(agenda.token && !agenda.valid(agenda.token))agenda.discard();
   Mica::alerts=Mica::AgendaAlert::trim(Mica::inbox,Mica::alerts,diary,events,uint32_t(hostTime));
   auto message=Mica::alert;
   if(!dp_locked && !ui.dnd && Mica::radio==Mica::Radio::Phone && halo_nav_on_face() &&

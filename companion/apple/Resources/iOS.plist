@@ -61,7 +61,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>0.9.0</string>
 	<key>CFBundleVersion</key>
-	<string>10</string>
+	<string>11</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSAlarmKitUsageDescription</key>
@@ -71,7 +71,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Posa la Mica en realitat augmentada o fes una foto del teu animal per crear-li un pelatge de píxel. Les imatges es processen aquí.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Sincronitza amb la Mica les pròximes 24 hores dels calendaris que triïs.</string>
+	<string>Consulta les cites dels calendaris que triïs durant 90 dies, des de fa 14 dies fins d’aquí a 75. Pots enviar fins a 96 cites a la Mica.</string>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
 	<string>Desa les cites que confirmis al teu calendari.</string>
 	<key>NSHumanReadableCopyright</key>

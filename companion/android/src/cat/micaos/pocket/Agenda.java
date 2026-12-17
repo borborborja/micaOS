@@ -20,10 +20,11 @@ final class Agenda {
   static final long LOWER=1704067200L,UPPER=4102444800L;
   static final class Source {
     final long id;
-    final String key,label;
+    final String key,label,name;
     Source(long id,String title,String account,String type,String owner){
       this.id=id;
-      label=Alerts.clean(title,68)+(account==null?"":"\n"+Alerts.clean(account,74));
+      name=clip(title,68);
+      label=name+(account==null?"":"\n"+Alerts.clean(account,74));
       try {
         byte[] digest=MessageDigest.getInstance("SHA-256").digest(
           (id+"\n"+type+"\n"+account+"\n"+owner).getBytes(UTF_8));
@@ -51,28 +52,43 @@ final class Agenda {
   static final class Item {
     final long begin,end;
     final boolean whole;
-    final String name,place;
+    final int color;
+    final String name,place,source;
     Item(long start,long until,boolean whole,String what,String where){
-      this.begin=start;end=until;this.whole=whole;
+      this(start,until,whole,what,where,0,"");
+    }
+    Item(long start,long until,boolean whole,String what,String where,int tint,String source){
+      this.source=source;
+      this.begin=start;end=until;this.whole=whole;color=tint&7;
       String title=clip(what,58);
       name=title.isEmpty()?"Acte":title;
       place=clip(where,118);
     }
-    String packet(int token,int index){
-      String prefix="E+"+token+","+index+","+begin+","+end+","+(whole?1:0)+"\t"+name+"\t";
-      return prefix+clip(place,172-prefix.getBytes(UTF_8).length);
+    String packet(int token,int index){return packet(token,index,false);}
+    String packet(int token,int index,boolean full){
+      int flags=(whole?1:0)+(full?2*color:0);
+      String prefix="E+"+token+","+index+","+begin+","+end+","+flags+"\t"+name+"\t";
+      return prefix+clip(place,Math.min(full?71:118,172-prefix.getBytes(UTF_8).length));
     }
     @Override public boolean equals(Object obj){
       if(!(obj instanceof Item))return false;
       Item o=(Item)obj;
-      return begin==o.begin&&end==o.end&&whole==o.whole&&name.equals(o.name)&&place.equals(o.place);
+      return begin==o.begin&&end==o.end&&whole==o.whole&&color==o.color&&name.equals(o.name)&&place.equals(o.place);
     }
-    @Override public int hashCode(){return Objects.hash(begin,end,whole,name,place);}
+    @Override public int hashCode(){return Objects.hash(begin,end,whole,color,name,place);}
   }
   final ArrayList<Item> items=new ArrayList<>();
-  final long at;
+  final ArrayList<Item> days=new ArrayList<>();
+  private final Set<String> seen=new HashSet<>();
+  final long at,from,to;
+  boolean partial,stale;
   final ZoneId zone;
-  Agenda(long epoch,ZoneId zone){at=epoch;this.zone=zone;}
+  Agenda(long epoch,ZoneId zone){
+    at=epoch;this.zone=zone;
+    LocalDate today=Instant.ofEpochSecond(epoch).atZone(zone).toLocalDate();
+    from=Math.max(LOWER,today.minusDays(14).atStartOfDay(zone).toEpochSecond());
+    to=Math.min(UPPER-1,today.plusDays(76).atStartOfDay(zone).toEpochSecond());
+  }
 
   private long allDay(long epoch){
     return Instant.ofEpochSecond(epoch).atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(zone).toEpochSecond();
@@ -81,17 +97,47 @@ final class Agenda {
     if(cancelled || start<LOWER || end>=UPPER || end<start)return false;
     if(whole){start=allDay(start);end=allDay(end);}
     if(end==start)end+=60;
-    if(end<=at||start>=at+86400||start<LOWER||end>=UPPER)return false;
-    items.add(new Item(start,end,whole,what,where));
+    return add(start,end,whole,what,where,0)&&end>at&&start<at+86400;
+  }
+  boolean add(long start,long end,boolean whole,String what,String where,int color){
+    return add(start,end,whole,what,where,color,"");
+  }
+  private boolean add(long start,long end,boolean whole,String what,String where,int color,String source){
+    if(end<=start || end<=from || start>=to || start<LOWER || end>=UPPER)return false;
+    Item entry=new Item(start,end,whole,what,where,color,source);
+    if(!seen.add(start+"/"+end+"/"+whole+"/"+entry.name.toLowerCase(Locale.ROOT)))return false;
+    if(end>at && start<at+86400)items.add(entry);
+    days.add(entry);
     return true;
   }
-  void finish(){
+  void finish(){finish(96);}
+  private void finish(int limit){
     items.sort(Comparator.comparing((Item item)->item.whole).thenComparingLong(item->item.begin)
              .thenComparing(item->item.name).thenComparingLong(item->item.end).thenComparing(item->item.place));
     if(items.size()>10)items.subList(10,items.size()).clear();
+    Comparator<Item> byTime=Comparator.comparingLong((Item i)->i.begin).thenComparingLong(i->i.end).thenComparing(i->i.name);
+    if(days.size()>limit){
+      days.sort((a,b)->{
+        boolean old=a.end<=at;
+        if(old!=(b.end<=at))return old?1:-1;
+        return old?byTime.compare(b,a):byTime.compare(a,b);
+      });
+      partial=true;
+      days.subList(limit,days.size()).clear();
+    }
+    days.sort(byTime);
   }
   static final List<Integer> LEADS=Arrays.asList(0,5,10,15,30);
   List<String> commands(int token){return commands(token,0);}
+  List<String> commands(int token,int lead,boolean full){
+    if(!full)return commands(token,lead);
+    if(token<=0||days.size()>96||!LEADS.contains(lead)||from>=to)throw new IllegalArgumentException();
+    ArrayList<String> out=new ArrayList<>();
+    out.add("C*"+token+","+days.size()+","+lead+","+from+","+to+","+(partial?1:0));
+    for(int i=0;i<days.size();i++)out.add(days.get(i).packet(token,i,true));
+    out.add("C="+token);
+    return out;
+  }
   List<String> commands(int token,int lead){
     if(token<=0||items.size()>10)throw new IllegalArgumentException();
     ArrayList<String> out=new ArrayList<>();
@@ -129,25 +175,36 @@ final class Agenda {
     return String.join(", ",active);
   }
   static Agenda query(ContentResolver resolver,Set<String> chosen,boolean locations)throws IOException{
+    return query(resolver,chosen,locations,false);
+  }
+  static Agenda query(ContentResolver resolver,Set<String> chosen,boolean locations,boolean preview)throws IOException{
     Agenda day=new Agenda(System.currentTimeMillis()/1000,ZoneId.systemDefault());
-    ArrayList<String> ids=new ArrayList<>();
-    for(Source s:calendars(resolver))if(chosen.contains(s.key))ids.add(Long.toString(s.id));
+    if(chosen.isEmpty())return day;
+    ArrayList<String> ids=new ArrayList<>(),names=new ArrayList<>();
+    for(Source s:calendars(resolver))if(chosen.contains(s.key)){ids.add(Long.toString(s.id));names.add(s.name);}
     if(ids.isEmpty())return day; // Never interpret an empty selection as "all".
     Uri.Builder range=Instances.CONTENT_URI.buildUpon();
-    ContentUris.appendId(range,(day.at-86400)*1000);
-    ContentUris.appendId(range,(day.at+172800)*1000);
+    ContentUris.appendId(range,(day.from-86400)*1000);
+    ContentUris.appendId(range,(day.to+86400)*1000);
     String[] cols={Instances.BEGIN,Instances.END,Instances.ALL_DAY,Instances.STATUS,Instances.SELF_ATTENDEE_STATUS,
-                   Instances.TITLE,Instances.EVENT_LOCATION};
-    if(!locations)cols=Arrays.copyOf(cols,6);
+                   Instances.TITLE,Instances.CALENDAR_ID,Instances.EVENT_LOCATION};
+    if(!locations)cols=Arrays.copyOf(cols,7);
     String selected=Instances.VISIBLE+"=1 AND "+Instances.CALENDAR_ID+" IN ("+
        String.join(",",Collections.nCopies(ids.size(),"?"))+")";
     try(Cursor c=resolver.query(range.build(),cols,selected,ids.toArray(new String[0]),Instances.BEGIN+" ASC")){
       if(c==null)throw new IOException();
       while(c.moveToNext()){
         boolean skip=c.getInt(3)==Events.STATUS_CANCELED || c.getInt(4)==Attendees.ATTENDEE_STATUS_DECLINED;
-        day.include(c.getLong(0)/1000,c.getLong(1)/1000,c.getInt(2)==1,skip,c.getString(5),locations?c.getString(6):"");
+        if(skip)continue;
+        long start=c.getLong(0)/1000,end=c.getLong(1)/1000;
+        boolean whole=c.getInt(2)==1;
+        if(whole){start=day.allDay(start);end=day.allDay(end);}
+        if(start==end)end+=60;
+        int color=ids.indexOf(c.getString(6));
+        if(color>=0)day.add(start,end,whole,c.getString(5),locations?c.getString(7):"",color,preview?names.get(color):"");
+        if(day.days.size()>4000){day.partial=true;break;}
       }
     }
-    day.finish();return day;
+    day.finish(preview?512:96);return day;
   }
 }

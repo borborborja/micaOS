@@ -132,14 +132,17 @@ static void widgetLayout(Layer &l){
   if(number)l.label(n48,headline,CX,229,TEXT,1.21f,332);
   else l.label(t_title,headline,CX,229,TEXT,1,366);
   l.lines(sub,285,2,343,0xC5D0D0,t24);
-  l.button(CX,371,245,65,caption,color);
+  if(widget=='D'){
+    l.button(164,365,148,62,tr(item.title),0x212B30,color);
+    l.button(313,365,138,62,tr(CALENDAR_TITLE),color);
+  }else l.button(CX,371,245,65,caption,color);
 }
 static void widgetTap(){
   if(!halo_finger.tap || halo_finger.owner || !halo_nav_on_face() || Mica::locked || dp_locked)return;
   if(tapped(CX,47,190,65)){clockOnly();return;}
   if(!tapped(CX,239,392,328))return;
   switch(widget){
-    case 'D':launch_from_face(ENTRY_TODAY);break;
+    case 'D':launch_from_face(tapped(313,365,138,64)?ENTRY_CALENDAR:ENTRY_TODAY);break;
     case 'W':launch_from_face(ENTRY_WEATHER);break;
     case 'A':inbox();break;
     case 'L':launch_from_face(ENTRY_RECORDER);break;

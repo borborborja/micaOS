@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 if [[ ! -f build/apple/voice.dat || ! -f build/test.ogg ]]; then tools/check_native.sh --audio-only; fi
 swift=(xcrun swiftc -parse-as-library -swift-version 5 -target "$(uname -m)-apple-macos14.0")
 src=companion/apple
-common=("$src"/{Character,Sound,Wire,PocketRelay,Assistant,LocalAction,Link,Agenda,Wake,Library}.swift)
+common=("$src"/{Character,Sound,Wire,PocketRelay,Assistant,LocalAction,Link,Agenda,CalendarPage,Wake,Library}.swift)
 scene=("$src"/{Sculpture,Stage}.swift)
 watch=("$src"/{Character,Seed,WristLink}.swift "$src"/Watch/*.swift)
 plutil -lint "$src"/Resources/{Mac,iOS}.plist "$src"/Watch/{Watch.entitlements,Watch.plist} "$src"/MicaPocket.xcodeproj/project.pbxproj
@@ -29,8 +29,11 @@ fi
 build/apple/wake
 "${swift[@]}" -O "${common[@]}" tests/apple/Check.swift -o build/apple/check
 build/apple/check "$@"
+python3 tools/diary.py build/apple/Calendari.html
 python3 tools/atelier.py build/apple/Taller.html
 python3 tests/apple/workshop_inputs.py
+"${swift[@]}" "${common[@]}" tests/apple/CalendarCheck.swift -o build/apple/calendar-check
+build/apple/calendar-check
 "${swift[@]}" "${common[@]}" "$src"/{Seed,Workshop}.swift tests/apple/StudioCheck.swift -o build/apple/studio
 if [[ "${MICA_APPLE_PREVIEWS:-}" == 1 ]]; then
   mkdir -p build/previews

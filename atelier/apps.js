@@ -1,5 +1,5 @@
 const accents=["#8bebcc","#ffb36c","#adc8ff","#ff99ac","#cdb2ff"];
-const systemApps=["Assistent","Gravadora","Avui","Rellotges","Temps","Bluetooth","Panell web","Òrbita","Música","Ajustos"];
+const systemApps=["Assistent","Gravadora","Avui","Rellotges","Temps","Bluetooth","Panell web","Òrbita","Música","Ajustos","Calendari"];
 function parseApp(bytes) {
   if(MicaDesign.packed(bytes)){
     const info=MicaDesign.info(bytes);
@@ -126,11 +126,13 @@ function renderMenu(){
   const gestures=Number.isInteger(device?.keys?.swipes);
   $("keyLayout").hidden=!gestures;
   if(gestures)keyField("swipes").selectedIndex=device.keys.swipes;
-  if(device?.keys)MicaButtons.show(keyField,device.keys,device.items,[],gestures);
+  const calendar=gestures&&!/^0\.9\.0-rc(?:\d|10)$/.test(pairedVersion);
+  if(device?.keys)MicaButtons.show(keyField,device.keys,device.items,[],gestures,calendar);
   const target=$("switches");
   target.replaceChildren();
   const mask=device?.mask||0;
   systemApps.forEach((name,index)=>{
+    if(index===10&&!calendar)return;
     const line=el("label","switch");
     line.append(el("span","",name));
     if((1<<index)&415) {

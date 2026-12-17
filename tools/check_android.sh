@@ -9,6 +9,7 @@ bt="$sdk/build-tools/35.0.0"
 if [[ -z "${JAVA_HOME:-}" && -d /opt/homebrew/opt/openjdk@17 ]]; then export JAVA_HOME=/opt/homebrew/opt/openjdk@17; fi
 if [[ -n "${JAVA_HOME:-}" ]]; then export PATH="$JAVA_HOME/bin:$PATH"; fi
 platform="$sdk/platforms/android-35/android.jar"
+http="$sdk/platforms/android-35/optional/org.apache.http.legacy.jar"
 src="$PWD/companion/android/src/cat/micaos/pocket"
 adb=("$sdk/platform-tools/adb" -s "$serial")
 [[ "$("${adb[@]}" shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]] || { echo "Emulator required"; exit 1; }
@@ -34,8 +35,12 @@ if [[ -n "${MICA_TEST_POCKET:-}" ]]; then
 fi
 cd "$temp"
 mkdir classes test dex
-javac --release 8 -encoding UTF-8 -classpath "$platform" -d classes "$src"/*.java
-javac --release 8 -encoding UTF-8 -classpath "$platform:classes" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/StudioCheck.java" "$base/tests/android/NetsimCheck.java" "$base/tests/android/DemoClock.java"
+# Ephemeral loopback certificate, only in the disposable instrumentation APK.
+printf '[req]\ndistinguished_name=dn\nx509_extensions=ext\n[dn]\n[ext]\nsubjectAltName=IP:127.0.0.1\nbasicConstraints=critical,CA:TRUE\n' > cal.cnf
+openssl req -newkey rsa:2048 -nodes -x509 -days 1 -subj '/CN=Calendar Fixture' -config cal.cnf -keyout cal.pem -out assets/test.crt 2>/dev/null
+openssl pkcs8 -topk8 -nocrypt -in cal.pem -outform DER -out assets/test.der
+javac --release 8 -encoding UTF-8 -classpath "$platform:$http" -d classes "$src"/*.java
+javac --release 8 -encoding UTF-8 -classpath "$platform:classes" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/CalendarPageCheck.java" "$base/tests/android/StudioCheck.java" "$base/tests/android/NetsimCheck.java" "$base/tests/android/DemoClock.java"
 javac --release 8 -cp classes -d classes "$base/tests/android/WakeCheck.java"
 java -cp classes cat.micaos.pocket.WakeCheck
 jar cf test.jar -C test .

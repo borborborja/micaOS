@@ -4,8 +4,10 @@ import hashlib
 import json
 from pathlib import Path
 if __package__:
+    from . import diary
     from .atelier import ROOT, read, workshop
 else:
+    import diary
     from atelier import ROOT, read, workshop
 
 SRC=ROOT/"browser"
@@ -61,13 +63,13 @@ def shell(doc, *, offline=False):
     note_action = '<button id="noteAction" hidden class="primary"><svg><use href="#i-note"/></svg><span></span></button>'
     stage = stage.replace("<!--NOTE_ACTION-->", "" if offline else note_action)
     stage = stage.replace("<!--NOTE_STRIP-->", "" if offline else interface("notes.html"))
-    agenda = '<button id="manageAgenda" data-tab="agenda" class="flat"><svg><use href="#i-date"/></svg>Agenda</button>'
-    overview = overview.replace("<!--AGENDA-->", "" if offline else agenda)
+    agenda = '<button id="manageAgenda" data-tab="agenda" class="flat"><svg><use href="#i-date"/></svg>Calendari</button>'
+    overview = overview.replace("<!--AGENDA-->", agenda)
     overview = overview.replace("<!--RESTORE-->", "" if offline else restore)
-    styles = [interface("style.css"), interface("layers.css").split("#layerInspector{",1)[0]]
+    styles = [interface("style.css"), diary.read("style.css"), interface("layers.css").split("#layerInspector{",1)[0]]
     if offline:
         styles.append((ROOT/"simulator/style.css").read_text())
-    for name,value in (("ICONS",interface("icons.html")),("STAGE",stage),
+    for name,value in (("CALENDAR",diary.read("layout.html")),("ICONS",interface("icons.html")),("STAGE",stage),
                        ("NAV",interface("nav.html")),("OVERVIEW",overview)):
         token = "<!--" + name + "-->"
         assert doc.count(token) == 1
@@ -83,7 +85,7 @@ def render():
     client=client.replace("/*MIC_WORKLET*/",json.dumps((SRC/"microphone.js").read_text()))
     controls=segment((ROOT/"simulator/app.js").read_text(),"  let finger=null;","  function personalize(")
     client=client.replace("/*WATCH_INPUT*/",controls.replace('document.addEventListener("keydown"', 'canvas.addEventListener("keydown"'))
-    code="\n".join(('"use strict";',interface("stage.js"),workshop(visual=True),(ROOT/"simulator/runtime.js").read_text(),
+    code="\n".join(('"use strict";',interface("stage.js"),diary.script(),workshop(visual=True),(ROOT/"simulator/runtime.js").read_text(),
                      "(async()=>{",shared(),f'const BOARD_HASH="{image}";',client,
                      '})().catch(err=>{const box=document.getElementById("issue");box.hidden=false;'
                      'box.textContent=err.message || "No s’ha pogut obrir el rellotge.";});'))

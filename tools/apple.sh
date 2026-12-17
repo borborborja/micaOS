@@ -7,6 +7,7 @@ app="$out/Mica Pocket.app"
 icons="$out/AppIcon.iconset"
 mkdir -p "$icons" "$app/Contents/MacOS" "$app/Contents/Resources"
 src=companion/apple
+python3 tools/diary.py "$app/Contents/Resources/Calendari.html"
 python3 tools/atelier.py "$app/Contents/Resources/Taller.html"
 cp "$src/Resources/Mac.plist" "$app/Contents/Info.plist"
 for size in 16 32 128 256 512; do

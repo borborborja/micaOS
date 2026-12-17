@@ -39,6 +39,7 @@ Traits character;
 Wifi wifi;
 Forecast forecast;
 Card *feed[2];
+Diary::Store diary;
 unsigned counts[2];
 constexpr int capacity = cardCapacity;
 std::atomic<uint32_t> dirty, lastSync;
@@ -559,6 +560,7 @@ static void insertCard(const Card &value,bool agenda,uint32_t received) {
   c.received = received;
   if (!++serial) ++serial;
   c.serial=serial;
+  if(agenda)++diary.revision;
   c.action[sizeof(c.action)-1]=0;
   c.title[sizeof(c.title)-1] = c.body[sizeof(c.body)-1] = 0;
 }
@@ -568,11 +570,29 @@ void pushCard(const Card &value,bool agenda) {
   if(feed[agenda] && !locked && (agenda || !prefs.dnd)) insertCard(value,agenda,stamp);
   portEXIT_CRITICAL(&guard);
 }
-bool replaceAgenda(const Card *list,unsigned count) {
+Diary::Info Diary::info(){
+  portENTER_CRITICAL(&guard);
+  const auto status=locked?Info{}:diary.info(counts[1]);
+  portEXIT_CRITICAL(&guard);
+  return status;
+}
+Diary::Event Diary::read(unsigned i,uint32_t revision){
+  Event value;
+  portENTER_CRITICAL(&guard);
+  if(!locked && diary.revision==revision){
+    if(diary.book && diary.book->span.from){
+      if(i<diary.book->span.count)value=diary.book->events[i];
+    }else if(i<counts[1])value=diaryCard(feed[1][i]);
+  }
+  portEXIT_CRITICAL(&guard);
+  return value;
+}
+bool replaceAgenda(const Card *list,unsigned count,Diary::Book **batch) {
   if (!feed[1] || !list || count>cardCapacity) return false;
   portENTER_CRITICAL(&guard);
   const bool ok=!locked;
   if (ok) {
+    diary.publish(batch);
     AgendaAlert::replace(feed[1],counts[1],list,count);
     counts[0]=AgendaAlert::trim(feed[0],counts[0],feed[1],counts[1],0);
   }
@@ -610,6 +630,7 @@ bool dismissAlert(uint32_t serial) {
 void clearCards(bool agenda) {
   portENTER_CRITICAL(&guard);
   counts[agenda] = 0;
+  if(agenda)diary.publish(nullptr);
   if (agenda) counts[0]=AgendaAlert::trim(feed[0],counts[0],nullptr,0,0);
   if (feed[agenda]) memset(feed[agenda],0,capacity*sizeof(Card));
   portEXIT_CRITICAL(&guard);
@@ -686,12 +707,12 @@ void poll() {
   const auto now = millis();
   const auto age = now-poweredAt;
   static uint32_t checkedAgenda;
-  if (now-checkedAgenda>=1000u && cardCount(true)) {
+  if (now-checkedAgenda>=1000u) {
     checkedAgenda=now;
     const auto utc=time(nullptr);
     Card pending;
     portENTER_CRITICAL(&guard);
-    counts[1]=pruneAgenda(feed[1],counts[1],utc);
+    AgendaAlert::advance(diary,feed[1],counts[1],utc);
     counts[0]=AgendaAlert::trim(feed[0],counts[0],feed[1],counts[1],utc);
     if(!locked && !prefs.dnd && feed[0] && radio==Radio::Phone &&
         (!counts[0] || AgendaAlert::mayInterrupt(feed[0][0],now)) &&

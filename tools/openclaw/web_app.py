@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 
 import bridge
 import transcription
+from web_calendar import calendar_request
 from web_home import Controls, Home, HomeError
 
 VAULT_LIMIT=1600000
@@ -302,6 +303,7 @@ class Browser:
             raise
 
     def handle(self,app,request,path,raw,profile):
+        if path=="/web/calendar":return calendar_request(raw)
         if path=="/web/home":return self.controls.handle(raw)
         if path=="/web/vault":return self.vault.handle(raw)
         if path=="/web/detect":

@@ -14,7 +14,7 @@ Amb l’HTML autònom només necessites una **Waveshare ESP32-S3 Touch AMOLED 1.
 | `Pont/Inicia-el-pont.command` | Engega l’assistent en un Mac. A Linux fes servir `bash Pont/Inicia-el-pont.command`. |
 | `Pont/Inicia-el-pont.cmd` | Engega el pont a Windows amb Python. |
 | `Pocket/` | Aplicacions d’Android i macOS. Els projectes d’iOS i watchOS són a `companion/apple` del codi font. |
-| `micaOS-0.9.0-rc10.mica` | Actualitza per Wi-Fi un rellotge que ja tingui micaOS i la mateixa clau pública. |
+| `micaOS-0.9.0-rc11.mica` | Actualitza per Wi-Fi un rellotge que ja tingui micaOS i la mateixa clau pública. |
 | `USB/` | Eines de terminal, imatges per segments i manifest de verificació. |
 
 Els ponts d’IA i les aplicacions són opcionals. No cal configurar cap compte per tenir hora, personatge, gravadora, alarma, temporitzador o joc.
@@ -112,6 +112,12 @@ Al [taller](taller.md), prem **Mascotes → Col·lecció → Troc → Tria** per
 ![En Troc al rellotge i al taller](previews/troc-result.png)
 
 A **Apps** pots instal·lar fins a vuit miniaplicacions. Per esborrar-ne una, surt-ne al rellotge, prem **Desinstal·la** al taller i confirma-ho al canell. En retirar-la també perds les dades de l’app. El restabliment de dades per USB esborra les personalitzacions del taller que hi ha al rellotge.
+
+### Calendari
+
+Obre **Apps → Calendari** o toca **Calendari** al giny **Avui**. Tria **Mes**, **Setm.**, **Dia** o **Llista**. Toca una data per veure’n les cites i una cita per obrir el detall. Les fletxes permeten canviar de període i la data superior et torna a avui.
+
+A Pocket, entra a **Calendari i agenda → Tria calendaris**. Afegeix subscripcions iCal o CalDAV amb **Obre Calendari → Gestiona calendaris**. A Mica Web entra a **Inici → Calendari**. [Configuració, avisos i límits de Calendari](calendari.md).
 
 ### Home Assistant i càmeres
 

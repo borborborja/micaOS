@@ -57,7 +57,8 @@ $("arrangeHome").onclick=()=>{
   if(wristDraft && !radio?.verified)showTab("ble");
   else showTab("studio","arrange",!!radio?.verified);
 };
-if(location.hash==="#ordena")showTab("studio","arrange",false);
+if(location.hash==="#calendari"){showTab("agenda");go(48)}
+else if(location.hash==="#ordena")showTab("studio","arrange",false);
 else {showTab("start");window.scrollTo({top:0})}
 window.addEventListener("pagehide",()=>{suspend();disconnectBLE();if(usb)closeUSB()});
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});

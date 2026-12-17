@@ -52,6 +52,9 @@ function receivedBLE(dev,event){
   const data=event.target.value;
   if(!data||data.byteLength>174||data.byteLength<1)return;
   const tag=data.getUint8(0);
+  if(tag===67 && data.byteLength===4 && data.getUint8(1)===58 && data.getUint16(2)===0x3936){
+    dev.calendar=true;return;
+  }
   if(tag!==64&&tag!==72){
     if(dev.verified){
       const bytes=new Uint8Array(data.buffer,data.byteOffset,data.byteLength);

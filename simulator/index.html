@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; frame-src 'self'; connect-src 'none'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; frame-src 'self'; connect-src 'none'; media-src blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="data:,">
   <title>Mica Web · Sense connexió</title>
   <style>/*STYLE*/</style>
@@ -31,6 +31,12 @@
           <p>Aquesta sessió funciona sense connexió. Les trucades, els sensors, les càmeres i la veu són exemples. No s’activa el micròfon ni es desen dades en tancar la pestanya.</p>
           <p>Prem <b>Desa el perfil</b> per endur-te el disseny a Mica Web.app al Mac, on podràs connectar el teu OpenClaw, Home Assistant i el micròfon.</p>
         </details>
+      </section>
+      <section data-page="agenda" hidden>
+        <div class="row between"><button data-tab="start" class="flat"><svg><use href="#i-left"/></svg>Inici</button><span class="mono">Prova local</span></div>
+        <h2>Calendari</h2>
+        <button class="full" id="openCalendar" data-route="48">Obre el calendari al rellotge</button>
+        <!--CALENDAR-->
       </section>
       <section data-page="voice" hidden>
         <div class="kicker"><i></i> Veu de mostra</div>

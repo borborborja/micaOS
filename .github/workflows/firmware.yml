@@ -60,6 +60,7 @@ jobs:
           PYTHON="$PWD/build/openclaw-tests/bin/python" tools/check_native.sh
           build/flash/env/bin/python tests/flash.py
           tools/simulator.sh
+          node tests/calendar.cjs
           if command -v google-chrome >/dev/null; then
             export CHROME_BIN="$(command -v google-chrome)"
             echo "CHROME_BIN=$CHROME_BIN" >> "$GITHUB_ENV"

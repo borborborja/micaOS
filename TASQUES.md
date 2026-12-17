@@ -60,4 +60,14 @@ El firmware Xtensa a QEMU ha accedit per TLS a un Home Assistant Core 2026.12.2 
 - [x] Preparar una cita editable a partir del text i exportar-la en iCalendar.
 - [ ] Verificar amb el micròfon, la ràdio i els altaveus finals la captura, la pausa, la represa i la transmissió d’una nota llarga.
 
+## 7. Calendari
+
+- [x] Navegar pel mes, la setmana, el dia, la llista i el detall d’una cita.
+- [x] Llegir els calendaris seleccionats a Android i Apple i combinar-los amb fonts iCal i CalDAV.
+- [x] Descobrir col·leccions per HTTPS, tractar recurrències i cancel·lacions i protegir les dades d’accés al client.
+- [x] Provar fitxers locals al navegador i l’enviament de 96 cites amb Bluetooth emulat.
+- [ ] Validar amb la placa i els telèfons físics el temps de sincronització, els avisos després de repòs i l’impacte sobre l’autonomia.
+
+[Guia del Calendari](docs/calendari.md).
+
 Vegeu també les [proves de versió](docs/release-checks.md) i el [Taller de mascotes i miniapps](docs/taller.md).

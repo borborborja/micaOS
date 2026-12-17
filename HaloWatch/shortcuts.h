@@ -13,7 +13,7 @@ static constexpr LocalText labels[]={
   {"Hold 0.95 s","Mantén 0,95 s","Mantén 0,95 s","Tieni 0,95 s"}
 };
 static constexpr LocalText lightTitle={"Flashlight","Linterna","Llanterna","Torcia"};
-static constexpr char lampId[]="llanterna";
+static constexpr char lampId[]="llanterna",calendarId[]="calendari";
 static Layer buttons;
 static const char *label(unsigned index) {
   const auto code=ui.action(index);
@@ -26,6 +26,7 @@ static const char *label(unsigned index) {
     case App:
       for(const auto &a:menuArt->catalog.apps)if(a.bytes && !strcmp(a.id,ui.targets[index]))return a.title;
       if(!strcmp(ui.targets[index],lampId))return tr(lightTitle);
+      if(!strcmp(ui.targets[index],calendarId))return tr(CALENDAR_TITLE);
       return tr({"App missing","Falta la app","Falta l’app","App mancante"});
     case None:return tr({"No action","Sin acción","Cap acció","Nessuna azione"});
     default:return tr(ENTRIES[entries[code]].title);
@@ -36,18 +37,20 @@ static void step(unsigned index,int direction) {
   const auto &apps=menuArt->catalog.apps;
   // The resident light comes before user apps. Skip it when a user
   // has installed an editable version with the same id.
-  constexpr int first=App+1,total=first+Mini::slots;
-  bool installed=false;
-  if(current==App)current=!strcmp(ui.targets[index],lampId)?App:(direction<0 ? App : None);
+  constexpr int cal=App+1,first=App+2,total=first+Mini::slots;
+  bool installed=false,customCalendar=false;
+  if(current==App)current=!strcmp(ui.targets[index],lampId)?App:!strcmp(ui.targets[index],calendarId)?cal:(direction<0 ? App : None);
   for(unsigned i=0;i<Mini::slots;++i)if(apps[i].bytes){
     if(!strcmp(apps[i].id,lampId))installed=true;
+    if(!strcmp(apps[i].id,calendarId))customCalendar=true;
     if(!strcmp(apps[i].id,ui.targets[index]))current=first+i;
   }
   do { current=(current+total+direction)%total; }
-  while((current==App && installed) || (current>=first && !apps[current-first].bytes));
+  while((current==App && installed) || (current==cal && customCalendar) || (current>=first && !apps[current-first].bytes));
   ui.action(index)=current>=App ? uint8_t(App) : uint8_t(current);
   auto &id=ui.targets[index];
   if(current==App){memset(id,0,sizeof(id));strlcpy(id,lampId,sizeof(id));}
+  else if(current==cal){memset(id,0,sizeof(id));strlcpy(id,calendarId,sizeof(id));}
   else if(current>=first)memcpy(id,apps[current-first].id,sizeof(id));
   else memset(id,0,sizeof(id));
   Mica::change(ui);

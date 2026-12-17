@@ -22,7 +22,7 @@ final class Brain {
   volatile HttpsURLConnection active;
 
   Brain(SharedPreferences preferences){prefs=preferences;}
-  private SecretKey key(boolean create)throws Exception{
+  private static synchronized SecretKey key(boolean create)throws Exception{
     KeyStore store=KeyStore.getInstance("AndroidKeyStore");
     store.load(null);
     if(store.containsAlias(KEY))return (SecretKey)store.getKey(KEY,null);
@@ -54,7 +54,7 @@ final class Brain {
     if(index!=0&&!secret.isEmpty())protect(p,index+endpoint,secret);
     p.putInt("provider",index).putString("url",endpoint).putString("model",model.trim()).apply();
   }
-  private void protect(SharedPreferences.Editor p,String identity,String secret)throws Exception{
+  void protect(SharedPreferences.Editor p,String identity,String secret)throws Exception{
     Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
     c.init(Cipher.ENCRYPT_MODE,key(true));
     c.updateAAD(identity.getBytes(UTF_8));
@@ -86,12 +86,13 @@ final class Brain {
     PocketRelay relay=new PocketRelay(prefs.getString("relay",""),false);
     return relay.dictate(this,token(PocketRelay.INDEX,relay.identity),input,lang);
   }
-  private String token(int index,String url)throws Exception{
+  private String token(int index,String url)throws Exception{return unseal(index+url);}
+  String unseal(String identity)throws Exception{
     String enc=prefs.getString("key","");
     if(enc.isEmpty())return "";
     Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
     c.init(Cipher.DECRYPT_MODE,key(false),new GCMParameterSpec(128,Base64.decode(prefs.getString("iv",""),Base64.DEFAULT)));
-    c.updateAAD((index+url).getBytes(UTF_8));
+    c.updateAAD(identity.getBytes(UTF_8));
     return new String(c.doFinal(Base64.decode(enc,Base64.DEFAULT)),UTF_8);
   }
   void cancel(){HttpsURLConnection old=active;if(old!=null)new Thread(old::disconnect).start();}

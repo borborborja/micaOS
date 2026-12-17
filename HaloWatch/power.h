@@ -49,11 +49,12 @@ static void pw_wake(uint8_t w) {  // the screen where it was, at full brightness
 
 // Every frame, first (before the face: Always On wants its digits without rolling)
 static int shortcutTarget=-1;
-static constexpr int showApps=FIRST_MINI+Mini::slots;
+static constexpr int showApps=EB_ID+1;
 static constexpr int showLamp=showApps+1;
 static int app_target(const char *id){
   const int slot=Studio::findApp(id);
   if(slot>=0)return FIRST_MINI+slot;
+  if(!strcmp(id,ButtonSettings::calendarId))return ENTRY_CALENDAR;
   return !strcmp(id,ButtonSettings::lampId)?showLamp:-1;
 }
 static Mica::Buttons::Recognizer bootKey;

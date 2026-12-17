@@ -2,7 +2,7 @@
 
 Un rellotge de codi obert amb un assistent de veu, esferes i apps personalitzables i una gravadora per a la [Waveshare ESP32-S3 Touch AMOLED 1.75C](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C). Basat en [HaloWatch](https://github.com/PopaSpinka/HaloWatch). La pantalla, el personatge i les interaccions s’executen a la placa. Pots connectar la veu a OpenClaw, a un model local o al mòbil.
 
-**0.9.0-rc10 · Candidata per instal·lar i validar.** S’ha compilat per a l’ESP32-S3 i s’ha provat en emulació. Falta validar en una 1.75C real el panell, el tàctil, l’àudio, l’autonomia, les ràdios i l’actualització. Consulta les [proves i els criteris de producció](docs/release-checks.md).
+**0.9.0-rc11 · Candidata per instal·lar i validar.** S’ha compilat per a l’ESP32-S3 i s’ha provat en emulació. Falta validar en una 1.75C real el panell, el tàctil, l’àudio, l’autonomia, les ràdios i l’actualització. Consulta les [proves i els criteris de producció](docs/release-checks.md).
 
 | Mica | OpenClaw | Gravadora | Avui |
 |:---:|:---:|:---:|:---:|
@@ -22,7 +22,7 @@ Per començar sense instal·lar res obre [Mica Web sense connexió](build/Prova-
 
 ## De la reunió a la propera cita
 
-1. A Mica Web, obre **Inici → Agenda** i afegeix una cita o importa un `.ics`. Al canell, [Pocket](docs/pocket.md) sincronitza el calendari del telèfon. **Avui** prioritza la reunió en curs.
+1. A Mica Web, obre **Inici → Calendari**. Consulta el mes, la setmana, el dia o una llista. Afegeix un calendari iCal o CalDAV, obre un `.ics` o sincronitza els calendaris del mòbil amb [Pocket](docs/pocket.md). **Avui** prioritza la reunió en curs.
 2. Obre la cita i prem **Nota de reunió**. Quan vulguis començar, inicia la gravació. Pots posar-la en pausa, reprendre-la i afegir marques.
 3. Al Mac, prem **Text i resum** o obre una gravació del canell amb **Connecta → Bluetooth → Notes del rellotge**. Transcriu-la localment amb Whisper. Si vols, revisa i confirma el text que enviaràs al teu agent OpenClaw.
 4. Selecciona una frase, tria **Prepara una cita** i revisa’n el títol i l’hora. Descarrega-la en `.ics`. Les notes i l’agenda de la pestanya són temporals. Baixa-les abans de tancar.
@@ -51,11 +51,21 @@ Des de qualsevol esfera, **llisca cap avall** per obrir el [panell de dreceres](
 
 Per defecte, lliscar amunt obre **Apps**. A **Gestos de l’esfera** pots assignar els avisos al gest cap amunt o cap avall. La llanterna integrada deixa lliures les vuit places d’app. Pots [editar-ne el programa](designs/apps/llanterna.micaapp) i instal·lar la teva pròpia versió. [Guia de gestos i llanterna](docs/gestos.md).
 
+## Calendari
+
+[Prova’l al navegador](build/Prova-micaOS.html#calendari) · [Configura el mòbil, iCal i CalDAV](docs/calendari.md)
+
+Al rellotge obre **Apps → Calendari** o toca **Calendari** al giny **Avui**. El mòbil o Mica Web consulta les fonts i envia per Bluetooth fins a 96 cites de 90 dies. El rellotge pot canviar de vista sense consultar el servidor. Les contrasenyes es queden al client.
+
+| Mes | Setmana | Dia | Llista |
+|:---:|:---:|:---:|:---:|
+| ![Mes](docs/previews/calendar-month.png) | ![Setmana](docs/previews/calendar-week.png) | ![Dia](docs/previews/calendar-day.png) | ![Llista](docs/previews/calendar-list.png) |
+
 ## Dissenya la Mica i assigna les dreceres
 
 ![Captures de Meridià, Marea, Refugi i Radar generades amb el motor del rellotge](docs/previews/esferes-mica2.png)
 
-Si només vols crear esferes i apps, descomprimeix `Mica-SDK-0.9.0-rc10.zip` i obre `Comenca-aqui.html`. Toca una plantilla per editar-la al navegador sense connexió. El kit inclou el simulador, les set fonts, l’esquema, el compilador i els manuals. Desa els dissenys abans de tancar. Per enviar-los a la placa utilitza Mica Web o Mica Pocket.
+Si només vols crear esferes i apps, descomprimeix `Mica-SDK-0.9.0-rc11.zip` i obre `Comenca-aqui.html`. Toca una plantilla per editar-la al navegador sense connexió. El kit inclou el simulador, les set fonts, l’esquema, el compilador i els manuals. Desa els dissenys abans de tancar. Per enviar-los a la placa utilitza Mica Web o Mica Pocket.
 
 A **Mica Web → Taller → Crea** o a **Inici → Esferes i apps**, tria una de les set plantilles, edita les capes a la vista prèvia i guarda la font. El Taller compila el JSON a un programa de dibuix de fins a 12 KiB. Hi ha quatre places per a esferes d’usuari, a més de les quatre integrades, i vuit per a apps. [Guia MICA2](docs/mica2.md) · [Exemples](designs/) · [Esquema JSON](sdk/mica.schema.json) · [Protocol](docs/mic2.md).
 
@@ -75,11 +85,11 @@ A **Ajustos → Botó BOOT**, configura per separat els dos clics, els tres clic
 4. Prem **Instal·la per USB**, selecciona el mateix port i espera el resultat de la verificació. L’opció de música és voluntària i substitueix la biblioteca d’exemple. Si el port no apareix, mantén premut BOOT mentre connectes l’USB amb la placa apagada. Deixa’l anar quan aparegui el port.
 5. Quan arrenqui, obre **Configura** i prem **Comprova la placa**. Envia l’hora o completa nom, idioma, esfera i Wi-Fi de 2,4 GHz. També pots configurar l’hora a mà des de la pantalla de benvinguda. A la primera arrencada espera que la gravadora acabi de preparar l’espai. Amb **Prova guiada de la 1.75C** pots verificar l’empremta activa i desar un informe dels components.
 
-L’actualització habitual per Wi-Fi utilitza `micaOS-0.9.0-rc10.mica`. Per a la primera instal·lació utilitza l’HTML per USB. [Guia del rellotge, còpies i recuperació](docs/guia.md).
+L’actualització habitual per Wi-Fi utilitza `micaOS-0.9.0-rc11.mica`. Per a la primera instal·lació utilitza l’HTML per USB. [Guia del rellotge, còpies i recuperació](docs/guia.md).
 
 ## Amb el telèfon o sense?
 
-Pots fer servir la Mica de dues maneres. **Mica Pocket** manté l’enllaç Bluetooth amb el telèfon. En triar els calendaris i les aplicacions, pots veure fins a deu cites de les pròximes 24 hores, rebre avisos i parlar des del canell. El **Panell web** és una xarxa Wi-Fi temporal que crea el mateix rellotge. Serveix per configurar-lo, escoltar i baixar les notes o instal·lar una actualització. El primer QR et connecta a la xarxa i el segon obre `http://192.168.4.1/`. Introdueix el PIN que mostra el rellotge. La xarxa es tanca després de cinc minuts sense activitat.
+Pots fer servir la Mica de dues maneres. **Mica Pocket** manté l’enllaç Bluetooth amb el telèfon. En triar els calendaris i les aplicacions, pots veure fins a 96 cites de 90 dies a **Calendari**, consultar el resum de 24 hores a **Avui**, rebre avisos i parlar des del canell. El **Panell web** és una xarxa Wi-Fi temporal que crea el mateix rellotge. Serveix per configurar-lo, escoltar i baixar les notes o instal·lar una actualització. El primer QR et connecta a la xarxa i el segon obre `http://192.168.4.1/`. Introdueix el PIN que mostra el rellotge. La xarxa es tanca després de cinc minuts sense activitat.
 
 ![Els dos codis de la sessió de prova en la pantalla emulada](docs/previews/qr-pair.png)
 

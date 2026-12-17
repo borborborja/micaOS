@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 bt="$sdk/build-tools/${ANDROID_BUILD_TOOLS:-35.0.0}"
 platform="$sdk/platforms/android-35/android.jar"
+http="$sdk/platforms/android-35/optional/org.apache.http.legacy.jar"
 if [[ -z "${JAVA_HOME:-}" && -d /opt/homebrew/opt/openjdk@17 ]]; then export JAVA_HOME=/opt/homebrew/opt/openjdk@17; fi
 if [[ -n "${JAVA_HOME:-}" ]]; then export PATH="$JAVA_HOME/bin:$PATH"; fi
 src="$PWD/companion/android"
@@ -16,12 +17,13 @@ temp=$(mktemp -d "$out/tmp.XXXXXX")
 trap 'rm -rf "$temp"' EXIT
 cd "$temp"
 mkdir classes dex assets
+python3 "$src/../../tools/diary.py" "$temp/assets/Calendari.html"
 python3 "$src/../../tools/atelier.py" "$temp/assets/Taller.html"
 "$bt/aapt2" compile --dir "$src/res" -o res.zip
 "$bt/aapt2" link -I "$platform" --manifest "$src/AndroidManifest.xml" -A "$temp/assets" -o base.apk res.zip
-javac -encoding UTF-8 --release 8 -classpath "$platform" -d classes "$src"/src/cat/micaos/pocket/*.java
+javac -encoding UTF-8 --release 8 -classpath "$platform:$http" -d classes "$src"/src/cat/micaos/pocket/*.java
 jar cf app.jar -C classes .
-"$bt/d8" --min-api 33 --lib "$platform" --output dex app.jar
+"$bt/d8" --min-api 33 --lib "$platform" --lib "$http" --output dex app.jar
 (cd dex && zip -q ../base.apk classes*.dex)
 "$bt/zipalign" -P 16 -f 4 base.apk aligned.apk
 if [[ -n "${MICA_KEYSTORE:-}" ]]; then

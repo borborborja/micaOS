@@ -131,7 +131,23 @@ for(const engine of [webkit,firefox]){
     assert.match(prompt,/Recupera el disseny/);
     await page.locator('#screen[data-pages="01D23"]').waitFor();
     await visible("restore");
-    console.log(id,browser.version(),touch?"· drag + touch taps":"· mouse drag","· file, WASM, home pages, shortcuts, light, editor, MWEB1 save and restore offline OK");
+    await page.goto("about:blank");
+    await page.goto(url+"#calendari");
+    await page.locator('#screen[data-calendar="0"][data-calendar-size="15"]').waitFor({state:"attached"});
+    const date=new Date(Date.now()+3600000).toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
+    const raw=["BEGIN:VCALENDAR","VERSION:2.0","BEGIN:VEVENT","UID:engines","DTSTART:"+date,
+      "SUMMARY:Teatre","RRULE:FREQ=DAILY;COUNT=3","END:VEVENT","END:VCALENDAR"].join("\r\n");
+    await page.setInputFiles("#mcFile",{name:"Teatre.ics",mimeType:"text/calendar",buffer:Buffer.from(raw)});
+    await page.locator("#mcStatus").filter({hasText:"3 cites"}).waitFor();
+    await page.locator('#screen[data-calendar-size="18"]').waitFor({state:"attached"});
+    for(const mode of ["week","day","list","month"]){
+      const selector='[data-mc-view="'+mode+'"]';
+      await press(selector);assert.equal(await page.getAttribute(selector,"aria-pressed"),"true");
+      if(mode==="list")assert.equal(await page.locator("#mcEvents .mcEvent b").filter({hasText:"Teatre"}).count(),3);
+    }
+    await page.locator("#mcRoot").evaluate(e=>e.scrollIntoView());
+    await visible("calendar");
+    console.log(id,browser.version(),touch?"· drag + touch taps":"· mouse drag","· file, WASM, home pages, shortcuts, light, calendar Worker, four views, editor, MWEB1 save and restore offline OK");
   }catch(e){
     await page.screenshot({path:resolve(output,id+"-issue.png")}).catch(()=>{});
     console.error(id,errors,await page.textContent("#profileReport").catch(()=>""));

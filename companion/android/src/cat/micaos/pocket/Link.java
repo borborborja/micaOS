@@ -42,6 +42,9 @@ final class Link implements AgendaSync.Sink {
     if(connected && id.matches("[a-f0-9]{8}") && outgoing.size()<64)enqueue(("@X"+id).getBytes(UTF_8));
   }
   private String authenticated="";
+  private boolean fullCalendar;
+  private final java.util.ArrayDeque<byte[]> calendarFrames=new java.util.ArrayDeque<>();
+  @Override public boolean extended(){return fullCalendar;}
   private Runnable done,rejected;
   public String peer(){return connected?authenticated:"";}
   static boolean allowed(String peer,String approved){return !peer.isEmpty() && peer.equals(approved);}
@@ -52,7 +55,7 @@ final class Link implements AgendaSync.Sink {
   }
   private static boolean calendarFrame(byte[] d){return d.length>1&&(d[0]=='C'||(d[0]=='E'&&d[1]=='+'));}
   public void flushCalendar(boolean clear){
-    outgoing.removeIf(Link::calendarFrame);endCalendar=null;done=rejected=null;
+    calendarFrames.clear();endCalendar=null;done=rejected=null;
     main.removeCallbacks(calendarTimeout);
     if(clear && connected){outgoing.addFirst(new byte[]{'C'});drain();}
   }
@@ -62,7 +65,7 @@ final class Link implements AgendaSync.Sink {
   };
   public void calendar(List<String> batch,Runnable ok,Runnable error){
     flushCalendar(false);
-    if(!connected || outgoing.size()>64 || batch.size()>12){error.run();return;}
+    if(!connected || outgoing.size()>64 || batch.isEmpty() || batch.size()>(fullCalendar?98:12)){error.run();return;}
     ArrayList<byte[]> messages=new ArrayList<>();
     for(String line:batch){
       byte[] data=line.getBytes(UTF_8);
@@ -70,8 +73,8 @@ final class Link implements AgendaSync.Sink {
       messages.add(data);
     }
     done=ok;rejected=error;endCalendar=messages.get(messages.size()-1);
-    outgoing.addAll(messages);
-    main.postDelayed(calendarTimeout,20000);
+    calendarFrames.addAll(messages);
+    main.postDelayed(calendarTimeout,batch.size()>12?55000:20000);
     drain();
   }
   private int generation;
@@ -130,7 +133,7 @@ final class Link implements AgendaSync.Sink {
     main.removeCallbacksAndMessages(null);
     if(connected)ui.cancelSpeech();
     connected=writing=requesting=authenticating=false;
-    currentWrite=null;authenticated="";studioComplete(false);
+    currentWrite=null;authenticated="";fullCalendar=false;studioComplete(false);
     Alerts.end(this);
     outgoing.clear();
     nextAudio=0;
@@ -239,6 +242,7 @@ final class Link implements AgendaSync.Sink {
           ui.prefs.edit().putString("paired",authenticated).apply();
           g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
           note("Mica connectada · Hora sincronitzada");
+          send("H?");
           ui.connectedPhone();
         }else if(sent!=null && sent==endCalendar){
           Runnable success=done;flushCalendar(false);
@@ -302,8 +306,10 @@ final class Link implements AgendaSync.Sink {
     outgoing.add(data);drain();
   }
   private void drain(){
-    if((!connected&&!authenticating)||gatt==null||writing||outgoing.isEmpty())return;
-    byte[] data=outgoing.peek();
+    if((!connected&&!authenticating)||gatt==null||writing)return;
+    java.util.Deque<byte[]> queue=outgoing.isEmpty()?calendarFrames:outgoing;
+    if(queue.isEmpty())return;
+    byte[] data=queue.peek();
     boolean audio=data[0]=='P';
     long now=SystemClock.uptimeMillis();
     if(audio && now<nextAudio){main.removeCallbacks(next);main.postAtTime(next,nextAudio);return;}
@@ -313,7 +319,7 @@ final class Link implements AgendaSync.Sink {
         BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)==BluetoothStatusCodes.SUCCESS;
     }catch(SecurityException e){close("Revisa el permís de dispositius propers.");return;}
     if(queued){
-      currentWrite=outgoing.remove();writing=true;
+      currentWrite=queue.remove();writing=true;
       if(audio)nextAudio=now+20;
     }else main.postDelayed(next,30);
   }
@@ -330,7 +336,10 @@ final class Link implements AgendaSync.Sink {
       switch(raw[0]){
         case '@':if(ui.workshop!=null&&raw.length<=143)ui.workshop.line("@"+payload);break;
         case 'U':ui.wake.packet(payload);break;
-        case 'C':if(payload.equals("?"))ui.schedule.unlocked();break;
+        case 'C':
+          if(payload.equals(":96")&&!fullCalendar){fullCalendar=true;ui.schedule.unlocked();}
+          else if(payload.equals("?"))ui.schedule.unlocked();
+          break;
         case 'H':
           Appearance value=Appearance.parse("H"+payload);
           if(value!=null)ui.profile(value);

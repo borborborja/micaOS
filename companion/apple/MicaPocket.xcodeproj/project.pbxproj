@@ -34,6 +34,7 @@
 		B5EE021FB73326E39FDE12675039D18A /* Wake.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88E2ED0AA9DA108DA0A4F4367675395E /* Wake.swift */; };
 		BFD92D7F1B635B24F7A6870FB8BFF17F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5A60552BC2BC7C24D4F8E4050D2C1A98 /* Assets.xcassets */; };
 		C13B230004F9DD153BE0AC1EA1937897 /* Agenda.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80BF5B9A35C37C10026BEEA1CDE9FD96 /* Agenda.swift */; };
+		C5D931E4C4BB5877666D55AB /* CalendarPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 956A523B4279E5D62320656D /* CalendarPage.swift */; };
 		E17BB404BA81DADF97A666627EC106B2 /* Stage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E02A0C155786091FCF20AF1FE645B57 /* Stage.swift */; };
 		E61B5378E7EC19C1C8C03BAEF2B0E8BB /* WristLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04356B9E20B26F6A5165AE7CC2AFBADD /* WristLink.swift */; };
 		F3BCFDF7BE5ADC9866B4509EA75C3880 /* RestReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2F786727A8D5264F25C5D894D8455A3 /* RestReader.swift */; };
@@ -81,6 +82,7 @@
 		76FEEC8666DAF6B6C5A9D646EEEB1588 /* PocketView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PocketView.swift; sourceTree = "<group>"; };
 		7844A1CC4D2C944476F4D02FBE2DB24A /* MicaWrist.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MicaWrist.swift; sourceTree = "<group>"; };
 		80BF5B9A35C37C10026BEEA1CDE9FD96 /* Agenda.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Agenda.swift; sourceTree = "<group>"; };
+		956A523B4279E5D62320656D /* CalendarPage.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CalendarPage.swift; sourceTree = "<group>"; };
 		80C6B08B85706BB982B80511472CBF45 /* Sound.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Sound.swift; sourceTree = "<group>"; };
 		88E2ED0AA9DA108DA0A4F4367675395E /* Wake.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Wake.swift; sourceTree = "<group>"; };
 		9641106EFF28754FA84C15C95EAC6D5F /* Link.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Link.swift; sourceTree = "<group>"; };
@@ -124,6 +126,7 @@
 				9A80EBE6F2FC393B837ADC523A6A1BB1 /* Products */,
 				382CE04D2AA976D2C21301F40C9A393A /* Frameworks */,
 				80BF5B9A35C37C10026BEEA1CDE9FD96 /* Agenda.swift */,
+				956A523B4279E5D62320656D /* CalendarPage.swift */,
 				E9C782CB971B337E9B35753998F812EB /* App.swift */,
 				26A03C0247F74C58B38E31DF058DD214 /* Assistant.swift */,
 				1EE7B9B53A0100523E0B67DE7D8F8B1B /* Character.swift */,
@@ -306,6 +309,17 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/../../tools/atelier.py",
+				"$(SRCROOT)/../../tools/diary.py",
+				"$(SRCROOT)/../../calendar/app.js",
+				"$(SRCROOT)/../../calendar/core.js",
+				"$(SRCROOT)/../../calendar/layout.html",
+				"$(SRCROOT)/../../calendar/native.js",
+				"$(SRCROOT)/../../calendar/parse.js",
+				"$(SRCROOT)/../../calendar/pocket.html",
+				"$(SRCROOT)/../../calendar/sources.js",
+				"$(SRCROOT)/../../calendar/style.css",
+				"$(SRCROOT)/../../calendar/vendor/ical.es5.min.cjs",
+				"$(SRCROOT)/../../calendar/view.js",
 				"$(SRCROOT)/../../mascotes/receptes.json",
 				"$(SRCROOT)/../../atelier/apps.js",
 				"$(SRCROOT)/../../atelier/arrange.css",
@@ -347,10 +361,11 @@
 			);
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Taller.html",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Calendari.html",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\npython3 -B \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+			shellScript = "set -eu\npython3 -B \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"\npython3 -B \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_OUTPUT_FILE_1\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -360,6 +375,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C13B230004F9DD153BE0AC1EA1937897 /* Agenda.swift in Sources */,
+				C5D931E4C4BB5877666D55AB /* CalendarPage.swift in Sources */,
 				4E695E40F3A2576FCFBEAAFD60BB1B23 /* App.swift in Sources */,
 				9FE3023CDDE277174632C31E70ED4452 /* Assistant.swift in Sources */,
 				1B83E110B4EEC4A9E907C30D2F2D87AD /* Character.swift in Sources */,

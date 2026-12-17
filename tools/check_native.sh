@@ -50,6 +50,7 @@ node tools/lamp.cjs build/host-include
 node sdk/schema.cjs --check
 node sdk/mica.cjs build build/designs designs/faces/*.micaface designs/apps/*.micaapp
 node tests/design.cjs
+node --test tests/calendar_parser.cjs
 "${check[@]}" tests/design.cpp -o build/test-design
 build/test-design
 "${cxx[@]}" -fsanitize=undefined -fno-sanitize-recover=all -Wno-unknown-pragmas -Ibuild/host-include -Itests/host -Ilibraries/Halo/src -IHaloWatch \

@@ -46,10 +46,20 @@
     if(!g.demoSwipes(el("swipes").selectedIndex))el("swipes").selectedIndex=g.swipes();
     draw();
   };
+  let demoCalendar=null;
   function showState(state) {
+    if(demoCalendar){
+      const lock=!!(state&(4096|(1<<19)));
+      demoCalendar.locked(lock);
+      if(lock&&tab==="agenda")showTab("start");
+    }
     const panel=g.panelPage(),swipes=g.swipes(),scene=g.shopPage()===8?g.scenePage():-1;
     const note=g.noteState(),today=g.dayPage(),home=MicaStage.home(g,state);
     if(home.key!==previousHome){previousState=-1;previousHome=home.key}
+    if(+canvas.dataset.calendar!==g.calendarView() || +canvas.dataset.date!==g.calendarDay() || +canvas.dataset.calendarSize!==g.calendarSize()){
+      canvas.dataset.calendar=String(g.calendarView());canvas.dataset.date=String(g.calendarDay());
+      canvas.dataset.calendarSize=String(g.calendarSize());previousState=-1;
+    }
     if(today!==lastToday){lastToday=today;previousState=-1;canvas.dataset.today=String(today)}
     if(note!==lastNote){lastNote=note;previousState=-1;canvas.dataset.note=String(note)}
     if(panel!==lastPanel || swipes!==lastSwipes || lastScene!==scene){
@@ -130,6 +140,9 @@
         state&(1<<17)?"La Mica et respon. Toca Llegeix per passar les pàgines o torna a prémer el personatge per interrompre-la.":
         state&(1<<16)?"Deixa anar el botó o el personatge i espera la resposta de mostra.":
         "Prem la mascota o BOOT per parlar. Toca Bluetooth per triar text, veu o Wi-Fi. La conversa és de mostra.";
+    } else if(g.calendarView()>=0){
+      route=48;label="Calendari · "+["Mes","Setmana","Dia","Llista","Cita"][g.calendarView()];
+      tip="Toca un dia o una cita. Llisca de costat per canviar de període i toca la data de dalt per tornar a avui.";
     } else if(today>=0) {
       route=2;label=today===0?"Avui":today<=g.dayCount()?"Agenda":"Avís";
       tip=today===0?"Toca la cita per obrir-la o fes lliscar el dit per les targetes.":
@@ -274,6 +287,7 @@
   const wipeProfile=setupDemoProfile(g,el,bytes,(next,design)=>{
     refreshStudio.reset();
     Object.assign(g,next);
+    if(demoCalendar)demoCalendar.paint();
     lastToday=lastPanel=lastSwipes=lastScene=lastNote=buttonVersion=previousFace=previousState=revision=-1;
     name.value=design.name;name.setAttribute("aria-invalid","false");el("badname").hidden=true;
     el("keyNote").textContent="";
@@ -296,6 +310,35 @@
       const fn=afterPortal;afterPortal=null;queueMicrotask(fn);
     }
   }
+  function showCalendar(){
+    if(!demoCalendar){
+      const {clock}=MicaCalendar;
+      const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const base=clock.midnight(g.now());
+      const example=(title,offset,hour,place,allDay=false)=>{
+        const local=base+offset*86400+hour*3600;
+        return {from:clock.instant(local,zone),to:clock.instant(local+(allDay?86400:3600),zone),title,place,allDay};
+      };
+      let seq=5000;
+      demoCalendar=MicaCalendar.mount({mode:"demo",publish:(data,range)=>{
+        for(const line of clock.frames(data.rows,range,++seq,0,true,true,data.partial)){
+          const frame=new Uint8Array(g.memory.buffer,g.frameAddress(),180);
+          frame.fill(0);frame.set(encoder.encode(line));
+          const sent=g.sendFrame();frame.fill(0);
+          if(!sent){demoCalendar.status("Connecta el mòbil virtual per veure les cites a la Mica.",true);break}
+        }
+      }});
+      demoCalendar.restore([],[
+        {name:"Personal",rows:[
+          example("Matí de mercat",-3,10,"Plaça Major"),example("Dinar amb la Joana",0,14,"Girona"),
+          example("Cinema",1,19,"Sala 2"),example("Ruta en bici",4,9,"Estany de Banyoles"),
+          example("Aniversari de la Laia",8,0,"",true),example("Excursió",16,8,"Vall de Núria")]},
+        {name:"Estudi",rows:[example("Estudi de so",0,9,"Girona"),example("Taller de fotografia",2,18,"Ateneu"),
+          ...Array.from({length:7},(_,i)=>example("Reunió d’equip",i*7+1,11,"Estudi"))]}
+      ]);
+    }else demoCalendar.paint();
+    go(48);
+  }
   function showTab(next){
     if(!el("workshop").hidden){
       if(el("leaveStudio").disabled||next==="studio")return;
@@ -307,13 +350,17 @@
     }
     if(next==="studio"){el("tryApps").click();return}
     if(tab==="profile"&&next!=="profile")wipeProfile();
+    if(next==="agenda"&&g.state()&(4096|(1<<19)))return;
     tab=next;
+    if(next==="agenda")showCalendar();
     for(const s of sections)s.hidden=s.dataset.page!==next;
     refreshTab();
     if(matchMedia("(max-width:880px)").matches)el("toolbox").scrollIntoView({block:"start"});
     else if(scrollY>60)window.scrollTo({top:0});
   }
   for(const b of navigation)b.onclick=()=>showTab(b.dataset.tab);
+  el("manageAgenda").onclick=()=>showTab("agenda");
+  document.querySelector('[data-page="agenda"] [data-tab="start"]').onclick=()=>showTab("start");
   el("openVoice").onclick=()=>visit(0);
   el("openNotes").onclick=()=>visit(1);
   el("sampleCamera").onclick=()=>{
@@ -348,6 +395,7 @@
   if(location.hash==="#connecta")showTab("devices");
   if(location.hash==="#notes")go(1);
   if(location.hash==="#avui")go(2);
+  if(location.hash==="#calendari")showTab("agenda");
   if(location.hash==="#inici")go(47);
   if(location.hash==="#ordena")el("arrangeHome").click();
   if(location.hash==="#dreceres")go(43);

@@ -623,6 +623,7 @@ void poll() {
   else if (!recording && !exporting && recheckAgenda.exchange(false)) text("C?");
   if (!Mica::locked && !recording && !exporting && profileWanted.exchange(false)) {
     char packet[31];
+    text("C:96"); // extended calendar capability, ignored by older companions
     Mica::packAppearance(packet,Mica::options(),uint8_t(watch_language()));
     text(packet);
   }

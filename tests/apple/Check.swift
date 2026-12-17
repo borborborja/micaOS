@@ -54,7 +54,7 @@ private actor FixtureCalendar:AgendaProvider {
         watch.configure(["work"],place:true,automatic:true,minutes:15)
         try await awaitCount(3)
         precondition(link.updates[2][1].contains("Parc") && link.updates[2][0].hasSuffix(",1,15"))
-        precondition(watch.lead==15 && prefs.integer(forKey:"agendaLead")==15)
+        precondition(watch.lead==15 && prefs.integer(forKey:"agendaLead")==15 && link.clears==0)
         let oldConfirmation=link.confirm
         watch.disconnect();link.peer=UUID();watch.connect()
         oldConfirmation?(true)

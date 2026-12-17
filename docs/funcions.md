@@ -57,14 +57,15 @@ Funcions de referència a [The app](https://nuv1.com/app/) i [AI and privacy](ht
 | Informació del rellotge | Preguntes sobre l’hora, la data, la bateria o el temps. El rellotge només facilita la dada demanada dins del torn de veu. |
 | Accés des del mòbil | Invitació privada per accedir al pont amb certificat verificat. Dictat opcional de les preguntes del canell al pont i conversa amb l’agent. |
 | Notes i consultes | Gravació també al telèfon, importació Bluetooth o fitxer, transcripció local, marques, edició, etiquetes, cerca local per veu en notes autoritzades, resum per parts i consultes sobre fins a quatre notes amb referències. |
-| Agenda i avisos | Fins a deu cites de les pròximes 24 hores amb selecció de calendaris, lloc opcional, actualització automàtica, avís previ de 5, 10, 15 o 30 minuts i consulta de veu. Previsió, selecció d’aplicacions, control del text visible i rebuig de trucades quan el sistema ho permet. Android utilitza el servei d’avisos i iOS utilitza ANCS. |
+| [Calendari](calendari.md) | Vistes de mes, setmana, dia i llista. Calendaris del sistema a Pocket, subscripcions de lectura iCal i CalDAV, i fitxers .ics a Mica Web. Fins a 96 cites de 90 dies al canell. |
+| Avui i avisos | Fins a deu cites de les pròximes 24 hores amb selecció de calendaris, lloc opcional, actualització automàtica, avís previ de 5, 10, 15 o 30 minuts i consulta de veu. Previsió, selecció d’aplicacions, control del text visible i rebuig de trucades quan el sistema ho permet. Android utilitza el servei d’avisos i iOS utilitza ANCS. |
 | Còpies i configuració | Eines obertes de navegador i terminal. Còpia i restauració completa, comprovació d’escriptura i diagnòstic de placa. |
 
 ## Al navegador
 
 A [Mica Web](mica-web.md) el rellotge i l’editor comparteixen pantalla. La prova sense connexió exporta el disseny xifrat. L’app del Mac permet provar els serveis reals i passar el perfil a la placa per Bluetooth o USB.
 
-- Agenda temporal amb fins a deu cites i importació i exportació `.ics`.
+- [Calendari](calendari.md) amb subscripcions iCal i CalDAV, lectura local de fitxers `.ics` amb recurrències i fins a deu esborranys puntuals exportables.
 - Gravadora amb el micròfon del Mac, fins a dotze notes i trenta minuts en total. WAV i marques exportables.
 - Importació de notes del rellotge per Bluetooth o fitxer, dictat amb Whisper local, edició, fragments destacats i resum opcional amb l’agent d’OpenClaw.
 - Preguntes escrites a l’agent d’OpenClaw amb lectura per pàgines al rellotge virtual i sense activar l’àudio.

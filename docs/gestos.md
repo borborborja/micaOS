@@ -56,7 +56,7 @@ Hi caben fins a **18 pàgines** en l’ordre que triïs. De fàbrica veus **Mica
 
 | Giny | Què hi veus |
 |---|---|
-| Avui | La cita en curs o la propera, si en tens. |
+| Avui | La cita en curs o la propera, si en tens. Toca **Avui** per consultar el resum de 24 hores o [**Calendari**](calendari.md) per canviar de dia. |
 | Temps | La previsió disponible. |
 | Avisos | El nombre d’avisos i el títol del més recent. **No molestis** amaga la previsualització. |
 | Notes de veu | El recompte de notes i l’espai de gravació disponible. |
@@ -116,7 +116,7 @@ Amb el telèfon vinculat, activa només les fonts que vulguis compartir a [Mica 
 2. Toca una targeta per veure el text que ha enviat el mòbil. Si té més d’una pàgina, toca el text o llisca de costat.
 3. **Torna** recupera la llista. **Treu** elimina només la còpia seleccionada del rellotge. Una trucada activa amb permís de rebuig ofereix **Rebutja**. Aquesta acció sí que es demana al telèfon.
 
-A [Mica Web sense connexió](../build/Prova-micaOS.html#avisos), afegeix avisos amb **Mostres → Missatge**. A l’app del Mac pots provar els avisos de **Inici → Agenda**. El rellotge virtual no llegeix les notificacions del Mac ni del mòbil.
+A [Mica Web sense connexió](../build/Prova-micaOS.html#avisos), afegeix avisos amb **Mostres → Missatge**. A l’app del Mac pots provar els avisos de **Inici → Calendari**. El rellotge virtual no llegeix les notificacions del Mac ni del mòbil.
 
 ## Fes servir la llanterna
 

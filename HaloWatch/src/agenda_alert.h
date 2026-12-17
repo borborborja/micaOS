@@ -38,6 +38,49 @@ inline void replace(Card *events,unsigned &n,const Card *incoming,unsigned count
   for(unsigned i=count;i<n;++i)events[i]={};
   n=count;
 }
+// Roll the ten Avui cards when an event ends or another enters the next
+// 24 hours, even if the companion is asleep. Keep the calendar revision
+// stable, and use indices instead of another 3 KiB array on the stack.
+inline void project(Diary::Book &book,Card *cards,unsigned &count,time_t now){
+  if(!validTime(now) || (book.at<=now && now<book.nextChange))return;
+  book.at=uint32_t(now);book.nextChange=UINT32_MAX;
+  uint8_t selected[cardCapacity];
+  bool seen[cardCapacity]={};
+  unsigned n=0;
+  for(unsigned all=0;all<2;++all){
+    for(unsigned i=0;i<book.span.count && n<cardCapacity;++i){
+      const auto &e=book.events[i];
+      if(e.start>=now+86400){
+        const auto due=e.start-86400+1;
+        if(due<book.nextChange)book.nextChange=due;
+        break;
+      }
+      if(e.whole()!=bool(all) || e.end<=now)continue;
+      if(e.end<book.nextChange)book.nextChange=e.end;
+      for(unsigned j=0;j<count;++j)if(cards[j].announced && cards[j].utc==e.start &&
+          !e.whole() && !strcmp(cards[j].title,e.title)){seen[n]=true;break;}
+      selected[n++]=uint8_t(i);
+    }
+  }
+  for(unsigned i=0;i<n;++i){
+    const auto &e=book.events[selected[i]];
+    auto &c=cards[i];
+    c={};c.utc=e.start;c.ends=e.end;c.allDay=e.whole();c.lead=c.allDay?0:book.lead;
+    c.announced=seen[i];
+    memcpy(c.title,e.title,sizeof(e.title));
+    memcpy(c.body,e.place,sizeof(e.place));
+  }
+  for(unsigned i=n;i<count;++i)cards[i]={};
+  count=n;
+}
+inline void advance(Diary::Store &source,Card *cards,unsigned &count,time_t now){
+  if(source.book && source.book->span.from)project(*source.book,cards,count,now);
+  else{
+    const auto before=count;
+    count=pruneAgenda(cards,count,now);
+    if(before!=count)++source.revision;
+  }
+}
 inline bool next(Card &notice,Card *events,unsigned n,time_t now){
   if(!validTime(now))return false;
   unsigned first=n;

@@ -15,6 +15,7 @@ import re
 import shutil
 import stat
 import subprocess
+import tarfile
 import tempfile
 import unicodedata
 from urllib.parse import unquote, urlsplit
@@ -25,6 +26,7 @@ from markdown_it import MarkdownIt
 
 import browser
 import demo
+import diary
 import flash
 from atelier import APP_IDS, DESIGN_FILES, EXAMPLE_FILES, native_document, portal
 from package_installer import firmware_version, require_portable_binary
@@ -43,6 +45,7 @@ DOCS = {
     "mica-web": "Mica Web",
     "openclaw": "Veu i OpenClaw",
     "pocket": "Mica Pocket",
+    "calendari": "Calendari",
     "gestos": "Inici, dreceres i avisos",
     "boto": "Botó BOOT",
     "taller": "Apps i mascotes",
@@ -57,12 +60,12 @@ DOCS = {
     "bluetooth": "Bluetooth virtual",
     "credits": "Crèdits",
 }
-PANEL_FILES = ("Inicia-el-pont.command", "Inicia-el-pont.cmd", "start.py", "panel.py", "web_app.py", "web_home.py",
+PANEL_FILES = ("Inicia-el-pont.command", "Inicia-el-pont.cmd", "start.py", "panel.py", "web_app.py", "web_home.py", "web_calendar.py",
                "panel.html", "pocket_link.py", "realtime.py", "bridge.py", "assistant.py", "intents.py", "mica_book.py", "notes.py", "transcription.py", "dictation.py",
                "AppleModel.swift", "Unpack.swift", "requirements.lock", "requirements.txt")
 CLI_FILES = ("flash.py", "verify.py", "qualify.py", "sign_ota.py", "halo_recordings.py",
              "requirements-flash.txt")
-LICENSES = ("Apache-2.0.txt", "Arduino-ESP32-LGPL-2.1.md", "FontAwesome.txt", "GoogleSansFlex-OFL.txt",
+LICENSES = ("ical-js-MPL-2.0.txt", "ical.js-2.2.1.tgz", "Apache-2.0.txt", "Arduino-ESP32-LGPL-2.1.md", "FontAwesome.txt", "GoogleSansFlex-OFL.txt",
             "Whisper-MIT.txt", "opus.txt", "pyserial.txt")
 
 
@@ -204,6 +207,9 @@ def check_workshop(folder, apk, mac):
                     require_portable_binary(archive.read(entry), package)
             if archive.namelist().count(key) != 1 or archive.read(key) != expected:
                 raise ValueError(f"Stale Pocket workshop in {package}")
+            calendar = key.replace("Taller.html","Calendari.html")
+            if archive.namelist().count(calendar) != 1 or archive.read(calendar) != diary.document().encode("utf-8"):
+                raise ValueError(f"Stale Pocket calendar in {package}")
     check_simulator((folder / "Prova-micaOS.html").read_text(encoding="utf-8"))
     image = (folder / "USB/images/firmware.bin").read_bytes()
     target = portal().encode("utf-8")
@@ -281,7 +287,21 @@ def files_in(folder):
     return sorted(p for p in folder.rglob("*") if p.is_file())
 
 
+def check_calendar_source():
+    archive = ROOT / "licenses/ical.js-2.2.1.tgz"
+    expected = "36482280d62cc50f0adddb0587612cff32b96df18eb9e2071ec9929c2e7b3107"
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != expected:
+        raise ValueError("Unexpected ICAL.js archive")
+    with tarfile.open(archive, "r:gz") as package:
+        for name, target in (("dist/ical.es5.min.cjs", "calendar/vendor/ical.es5.min.cjs"),
+                             ("LICENSE", "licenses/ical-js-MPL-2.0.txt")):
+            with package.extractfile("package/" + name) as source:
+                if source.read() != (ROOT / target).read_bytes():
+                    raise ValueError(f"ICAL.js does not match the distributed sources · {name}")
+
+
 def creator_files(folder):
+    check_calendar_source()
     for name in DESIGN_FILES:
         path = Path("designs") / name
         copy_file(ROOT / path, folder / path)

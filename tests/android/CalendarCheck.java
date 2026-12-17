@@ -96,7 +96,7 @@ final class CalendarCheck implements AgendaSync.Sink {
       require(changed.contains("Reunió reprogramada")&&!changed.contains("NO_")&&!changed.equals(initial),"Changed appointment");
       test.runOnMainSync(()->sync.set(selected,true,true,15));
       String subscribed=batch();
-      require(subscribed.contains("Parc") && subscribed.contains(",1,15|E+") &&
+      require(revoked==0 && subscribed.contains("Parc") && subscribed.contains(",1,15|E+") &&
         prefs.getInt(AgendaSync.LEAD,0)==15,"Explicit location sharing and calendar cue");
       require(resolver.delete(event,null,null)==1,"Remove example event");
       require(batch().matches("C\\+[0-9]+,0\\|C=[0-9]+"),"Cancellation sync");

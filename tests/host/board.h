@@ -165,6 +165,8 @@ bool dismissAlert(uint32_t serial){unsigned n=alert.serial?1:0;return removeAler
 void clearCards(bool agenda){if (!agenda) alert={};}
 Card card(unsigned,bool agenda){if (!agenda) return alert;return {"Estudi de so","Revisar el pla de la setmana",uint32_t(hostTime+2760),false};}
 unsigned cardCount(bool agenda){return agenda || alert.serial?1:0;}
+Diary::Info Diary::info(){return {0,0,1,1,false};}
+Diary::Event Diary::read(unsigned i,uint32_t){return i?Event{}:diaryCard(card(0,true));}
 PortalInfo portal(){return {};}
 void portalOpen(){}
 void portalClose(){}

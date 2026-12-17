@@ -45,6 +45,20 @@ try{
     assert(validated&&gatt.history.includes("selected")&&gatt.history.includes("discovery"));
     assert.equal(config,0);assert.equal(links,0);
     await screen("ble-linked");
+    await tab("start");await page.click("#manageAgenda");
+    const start=new Date(Date.now()+1200000).toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
+    const events=["BEGIN:VCALENDAR","VERSION:2.0","BEGIN:VEVENT","UID:sample","DTSTART:"+start,
+      "DURATION:PT30M","RRULE:FREQ=WEEKLY;COUNT=3","SUMMARY:Classe de prova","LOCATION:DO_NOT_SEND",
+      "END:VEVENT","END:VCALENDAR"].join("\r\n");
+    await page.setInputFiles("#mcFile",{name:"classe.ics",mimeType:"text/calendar",buffer:Buffer.from(events)});
+    await page.locator("#mcStatus").filter({hasText:/3 cites/}).waitFor();
+    page.once("dialog",d=>d.accept());await page.click("#mcSync");
+    await page.locator("#mcSyncText").filter({hasText:/confirmat per Bluetooth/}).waitFor();
+    assert.equal(await exchange("calendar"),0);
+    page.once("dialog",d=>d.accept());await page.click("#mcClear");
+    await page.locator("#mcSyncText").filter({hasText:/retirat/}).waitFor();
+    assert.equal(await exchange("calendar-clear"),0);await tab("ble");
+    console.log("Web Bluetooth · calendar read back on Xtensa, 3 recurring events, private location omitted, explicit withdrawal OK");
     await page.click("#watchFiles summary");
     await page.click("#listFiles");await page.locator("#watchFileStatus").filter({hasText:/Comparteix les notes/}).waitFor();
     assert.equal(await page.locator("#clipPicker option").count(),0);
