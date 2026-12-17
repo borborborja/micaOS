@@ -59,7 +59,7 @@ def run():
                 assert 0x3c000000<address<0x3e000000
                 vm.request("pmemsave",val=address,size=2*466*466*2,filename=str(frames))
                 subprocess.run(["node",ROOT / "installer/qr-check.mjs",frames,QEMU],check=True)
-                for check in ("PIN lockout", "profile OK", "Opus transfer", "app v2, state and pet installed", "8 apps, 2 Android pets", "4 MICA2 faces and shortcuts", "signature rejected",
+                for check in ("PIN lockout", "profile OK", "Opus transfer", "app v2, state and pet installed", "8 apps, 2 Android pets", "4 MICA2 faces and shortcuts", "home pages verified over HTTP", "signature rejected",
                               f"review {fingerprint}", "cancellation kept app0"):
                     assert check in vm.trace(),check
                 with path.open("rb") as f:

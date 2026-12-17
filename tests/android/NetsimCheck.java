@@ -203,6 +203,28 @@ final class NetsimCheck {
     studio.until("$('capacity').textContent==='0 / 8' && !$('apps').inert");
     stage("Installed, used, kept after refusal, then removed Gots d’aigua");
     home(studio);
+    studio.js("$('arrangeTab').click()");
+    studio.until("!$('arrange').inert && $('arrangeList').children.length===4");
+    studio.js("($('arrangeAdd').click(),$('arrangeWidgets').click(),$('arrangeChoices').firstChild.click(),"+
+        "$('arrangeFaces').click(),$('arrangeChoices').firstChild.click(),$('arrangeAdd').click())");
+    studio.drag("#arrangeList li:last-child .deckGrip","#arrangeList li:first-child");
+    studio.until("$('arrangeList').firstChild.dataset.code==='8' && !root.querySelector('.deckGhost')");
+    studio.js("($('arrangeList').firstChild.querySelector('.deckPage').click(),$('arrangeSync').click())");
+    decide("8-67fb688b",false);
+    studio.until("$('status').textContent.includes('cancel·lat') && !$('arrangeSync').disabled && !$('arrange').inert");
+    studio.js("$('arrangeSync').click()");
+    decide("8-67fb688b",true);
+    studio.until("$('status').textContent.includes('Inici sincronitzat') && !$('arrange').inert && $('arrangeSync').disabled");
+    tap("check-layout");
+    studio.drag("#arrangeList li:last-child .deckGrip",null);
+    studio.until("$('arrangeList').children.length===5 && !$('arrangeSync').disabled");
+    studio.keepDraft();
+    studio.js("($('arrangeAdd').click(),$('arrangeWidgets').click())");
+    studio.drag(".deckChoice[data-code=D]","#arrangeList li:nth-child(2)");
+    studio.until("$('arrangeList').children[1].dataset.code==='D' && $('arrangeList').children.length===6 && !$('arrangeSync').disabled");
+    studio.js("($('arrangeAdd').click(),$('arrangeUndo').click())");
+    studio.until("$('arrangeList').children.length===6 && $('arrangeSync').disabled");
+    stage("Android touch drag into, within and out of home, refusal, retry, readback, keep draft and undo");
     studio.js("$('menuTab').click()");
     studio.until("!$('keyLayout').hidden && $('key-swipes').selectedIndex===0 && !$('menu').inert");
     studio.js("($('key-shortcut').value='app.llanterna',$('key-swipes').selectedIndex=1,$('keySave').click())");

@@ -1,7 +1,7 @@
 // The only panel "transport" in this file is the same offline WASM instance.
 // The guest and parent have no network access. No real files or secrets are needed.
 function panelDemo(g,el,go,canvas){
-  const studio=studioTransport(g);
+  const studio=studioTransport(g,true);
   const guest=el("ap"),iframe=el("preview"),b=el("proceed"),step=el("step");
   const standard=canvas.getAttribute("aria-label");
   const source=new TextDecoder().decode(Uint8Array.from(atob(el("demoPanel").textContent),c=>c.charCodeAt(0)));
@@ -109,7 +109,7 @@ function panelDemo(g,el,go,canvas){
   };
   el("quit").onclick=()=>go(20);
   function close(){
-    g.shopCancel();
+    g.shopCancel(true);
     loaded=loggedIn=pending=false;lastPin="";attempts=0;iframe.removeAttribute("srcdoc");
     el("mockBrowser").hidden=true;
     el("feedback").textContent="";

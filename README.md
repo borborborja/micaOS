@@ -2,7 +2,7 @@
 
 Un rellotge de codi obert amb un assistent de veu, esferes i apps personalitzables i una gravadora per a la [Waveshare ESP32-S3 Touch AMOLED 1.75C](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C). Basat en [HaloWatch](https://github.com/PopaSpinka/HaloWatch). La pantalla, el personatge i les interaccions s’executen a la placa. Pots connectar la veu a OpenClaw, a un model local o al mòbil.
 
-**0.9.0-rc9 · Candidata per instal·lar i validar.** S’ha compilat per a l’ESP32-S3 i s’ha provat en emulació. Falta validar en una 1.75C real el panell, el tàctil, l’àudio, l’autonomia, les ràdios i l’actualització. Consulta les [proves i els criteris de producció](docs/release-checks.md).
+**0.9.0-rc10 · Candidata per instal·lar i validar.** S’ha compilat per a l’ESP32-S3 i s’ha provat en emulació. Falta validar en una 1.75C real el panell, el tàctil, l’àudio, l’autonomia, les ràdios i l’actualització. Consulta les [proves i els criteris de producció](docs/release-checks.md).
 
 | Mica | OpenClaw | Gravadora | Avui |
 |:---:|:---:|:---:|:---:|
@@ -27,13 +27,21 @@ Per començar sense instal·lar res obre [Mica Web sense connexió](build/Prova-
 3. Al Mac, prem **Text i resum** o obre una gravació del canell amb **Connecta → Bluetooth → Notes del rellotge**. Transcriu-la localment amb Whisper. Si vols, revisa i confirma el text que enviaràs al teu agent OpenClaw.
 4. Selecciona una frase, tria **Prepara una cita** i revisa’n el títol i l’hora. Descarrega-la en `.ics`. Les notes i l’agenda de la pestanya són temporals. Baixa-les abans de tancar.
 
-## Ordena les esferes i els ginys des del canell
+## Ordena les esferes i els ginys
+
+A **Mica Web** o **Mica Pocket**, toca **Ordena l’inici**. Obre **Afegeix** i arrossega una esfera o un giny fins a la llista. Mou-lo pels sis punts o deixa’l a **Treu de l’inici**. Toca l’esfera que vols activar, prem **Sincronitza** i confirma els canvis al canell. El Taller llegeix l’ordre desat per comprovar-lo.
+
+[Prova l’arrossegament al navegador](build/Prova-micaOS.html#ordena) · [Guia del mòbil i el navegador](docs/gestos.md)
+
+![El giny Avui entre dues esferes a Mica Web](docs/previews/ordena-inici.png)
+
+### Des del canell
 
 Mantén el dit quiet **un segon** sobre l’esfera o el giny, toca els punts inferiors o obre **Ajustos → Edita l’inici**. Tria una pàgina lliscant de costat. Amb **Afegeix** pots intercalar esferes i ginys. Amb **Mou → Abans o Després → Fet** en canvies l’ordre. **Treu** amaga la pàgina i la conserva al catàleg. Prem **Desa** per acabar.
 
 ![Afegeix el giny Avui i mou-lo entre dues esferes directament al rellotge](docs/previews/inici.png)
 
-[Prova l’editor](build/Prova-micaOS.html#inici) · [Sis esferes integrades, quatre llocs per als teus dissenys i vuit ginys](docs/gestos.md)
+[Prova l’editor del rellotge](build/Prova-micaOS.html#inici) · [Sis esferes integrades, quatre llocs per als teus dissenys i vuit ginys](docs/gestos.md)
 
 ## Dreceres, avisos i llanterna
 
@@ -47,7 +55,7 @@ Per defecte, lliscar amunt obre **Apps**. A **Gestos de l’esfera** pots assign
 
 ![Captures de Meridià, Marea, Refugi i Radar generades amb el motor del rellotge](docs/previews/esferes-mica2.png)
 
-Si només vols crear esferes i apps, descomprimeix `Mica-SDK-0.9.0-rc9.zip` i obre `Comenca-aqui.html`. Toca una plantilla per editar-la al navegador sense connexió. El kit inclou el simulador, les set fonts, l’esquema, el compilador i els manuals. Desa els dissenys abans de tancar. Per enviar-los a la placa utilitza Mica Web o Mica Pocket.
+Si només vols crear esferes i apps, descomprimeix `Mica-SDK-0.9.0-rc10.zip` i obre `Comenca-aqui.html`. Toca una plantilla per editar-la al navegador sense connexió. El kit inclou el simulador, les set fonts, l’esquema, el compilador i els manuals. Desa els dissenys abans de tancar. Per enviar-los a la placa utilitza Mica Web o Mica Pocket.
 
 A **Mica Web → Taller → Crea** o a **Inici → Esferes i apps**, tria una de les set plantilles, edita les capes a la vista prèvia i guarda la font. El Taller compila el JSON a un programa de dibuix de fins a 12 KiB. Hi ha quatre places per a esferes d’usuari, a més de les quatre integrades, i vuit per a apps. [Guia MICA2](docs/mica2.md) · [Exemples](designs/) · [Esquema JSON](sdk/mica.schema.json) · [Protocol](docs/mic2.md).
 
@@ -67,7 +75,7 @@ A **Ajustos → Botó BOOT**, configura per separat els dos clics, els tres clic
 4. Prem **Instal·la per USB**, selecciona el mateix port i espera el resultat de la verificació. L’opció de música és voluntària i substitueix la biblioteca d’exemple. Si el port no apareix, mantén premut BOOT mentre connectes l’USB amb la placa apagada. Deixa’l anar quan aparegui el port.
 5. Quan arrenqui, obre **Configura** i prem **Comprova la placa**. Envia l’hora o completa nom, idioma, esfera i Wi-Fi de 2,4 GHz. També pots configurar l’hora a mà des de la pantalla de benvinguda. A la primera arrencada espera que la gravadora acabi de preparar l’espai. Amb **Prova guiada de la 1.75C** pots verificar l’empremta activa i desar un informe dels components.
 
-L’actualització habitual per Wi-Fi utilitza `micaOS-0.9.0-rc9.mica`. Per a la primera instal·lació utilitza l’HTML per USB. [Guia del rellotge, còpies i recuperació](docs/guia.md).
+L’actualització habitual per Wi-Fi utilitza `micaOS-0.9.0-rc10.mica`. Per a la primera instal·lació utilitza l’HTML per USB. [Guia del rellotge, còpies i recuperació](docs/guia.md).
 
 ## Amb el telèfon o sense?
 

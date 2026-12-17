@@ -4,6 +4,7 @@
 #include <mutex>
 
 namespace Studio {
+static bool writeLayout(const Mica::HomeOrder &order,unsigned face);
 uint32_t checksum(const void *p,size_t n) {
   auto *data=static_cast<const uint8_t *>(p);
   uint32_t crc=0xffffffff;
@@ -29,7 +30,8 @@ struct Transfer {
   char op=0;
   uint32_t token=0,time=0,crc=0;
   unsigned size=0,position=0,slot=0,hidden=0;
-  bool cancelled=false,gestures=false,layout=false;
+  bool cancelled=false;
+  char keyVersion=0;
   Buffer data;
   Mini::Info app;
   Pet::Info pet;
@@ -40,7 +42,7 @@ struct Transfer {
   unsigned sent=0,lines=0;
   void reset() {
     data.reset();
-    phase=Idle;cancelled=gestures=layout=false;
+    phase=Idle;cancelled=false;keyVersion=0;
     lines=sent=position=size=slot=hidden=0;crc=token=0;op=0;
     ticket={};app={};pet={};home=Casa::emptyView;saved={};
   }
@@ -287,6 +289,49 @@ const char *prepareHome(Transfer &t) {
   for(unsigned i=0;i<v.count;i++)if(v.tiles[i].control)offer.controls++;
   return nullptr;
 }
+// K4 describes only the carousel. Include the four content identities so an
+// old draft cannot silently pick a different face after reusing a slot.
+static uint32_t layoutSnapshot(char (&line)[80]){
+  const auto prefs=Mica::options();
+  const unsigned pin=!homeCount()?0:homeSlot(true)<0?1:2;
+  const auto visible=prefs.home.visible(faceMask(),pin==2);
+  const unsigned face=visible.find(char('0'+prefs.face))>=0?prefs.face:visible.firstClock();
+  int n=snprintf(line,sizeof(line),"K|4|%u|%s|%u",face,prefs.home.custom()?visible.pages:"",pin);
+  for(unsigned i=0;i<Scene::faces;++i){
+    const auto &info=desk->index.faces[i];
+    line[n++]=i?',':'|';
+    if(info.bytes)n+=snprintf(line+n,sizeof(line)-n,"%08lx",(unsigned long)info.crc);
+    else line[n++]='-';
+  }
+  line[n]=0;
+  return checksum(line,n);
+}
+static const char *layoutChange(Transfer &t,bool apply){
+  const auto p=reinterpret_cast<const char *>(t.data.get());
+  if(checksum(p,t.size)!=t.crc)return "!crc";
+  uint32_t before;
+  if(memcmp(p,"L1|",3) || !hex(p+3,8,before) || p[11]!='|' || !Mica::HomeOrder::clock(p[12]) ||
+     p[13]!='|' || memchr(p,0,t.size))return "!format";
+  Mica::HomeOrder order;
+  memcpy(order.pages,p+14,t.size-14);
+  if(!order.valid() || order.find(p[12])<0)return "!format";
+  char snapshot[80];
+  if(before!=layoutSnapshot(snapshot))return "!stale";
+  const auto mask=faceMask();
+  for(const char *c=order.pages;*c;++c){
+    if(Mica::HomeOrder::clock(*c) && !(mask&(1u<<(*c-'0'))))return "!stale";
+    if(*c=='H' && !homeCount())return "!stale";
+  }
+  const unsigned face=p[12]-'0';
+  if(apply){
+    if(recordings_state()!=RecordingState::Idle || desk->active>=0)return "!busy";
+    return writeLayout(order,face)?"+":"!storage";
+  }
+  auto &offer=t.ticket;
+  offer.kind=Kind::Layout;offer.color=2;offer.slot=uint8_t(face);
+  strcpy(offer.title,order.pages);
+  return nullptr;
+}
 // Only the loop task parses or writes files. The lock protects short transfers
 // of ownership and snapshots, never a flash read, file commit or radio write.
 const char *prepare(Transfer &t) {
@@ -295,16 +340,24 @@ const char *prepare(Transfer &t) {
   if(!idx.available)return "!storage";
   if(t.op=='D')return homeDetails(t);
   if(t.op=='K'){
+    if(t.keyVersion=='4'){
+      char snapshot[80];
+      const auto version=layoutSnapshot(snapshot);
+      t.sent=0;t.lines=2;
+      snprintf(t.replies[0],replySize,"@%08lx%s|%08lx",(unsigned long)t.token,snapshot,(unsigned long)version);
+      snprintf(t.replies[1],replySize,"@%08lx=",(unsigned long)t.token);
+      return nullptr;
+    }
     // A public preference snapshot, with stable IDs for installed apps.
     const auto o=Mica::options();
     t.sent=0;t.lines=2;
     char extra[24]{};
-    if(t.layout){
+    if(t.keyVersion=='3'){
       const auto order=o.home.custom()?o.home.visible(faceMask(),homeSlot(true)>=0):o.home;
       snprintf(extra,sizeof(extra),"|%u|%s",unsigned(o.swipes),order.pages);
-    }else if(t.gestures)snprintf(extra,sizeof(extra),"|%u",unsigned(o.swipes));
+    }else if(t.keyVersion=='2')snprintf(extra,sizeof(extra),"|%u",unsigned(o.swipes));
     snprintf(t.replies[0],replySize,"@%08lxK|%u|%u|%s|%u|%s|%u|%s|%u%s",(unsigned long)t.token,
-        t.layout?3u:t.gestures?2u:1u,unsigned(o.shortcut),o.targets[0],unsigned(o.triple),o.targets[1],
+        unsigned(t.keyVersion-'0'),unsigned(o.shortcut),o.targets[0],unsigned(o.triple),o.targets[1],
         unsigned(o.hold),o.targets[2],unsigned(o.face),extra);
     snprintf(t.replies[1],replySize,"@%08lx=",(unsigned long)t.token);
     return nullptr;
@@ -345,6 +398,7 @@ const char *prepare(Transfer &t) {
     }
     return nullptr;
   }
+  if(t.op=='L')return layoutChange(t,false);
   if(t.op=='B'){
     if(checksum(t.data.get(),t.size)!=t.crc)return "!crc";
     ticket.kind=Kind::Profile;ticket.color=2;
@@ -396,6 +450,7 @@ const char *prepare(Transfer &t) {
 }
 const char *commit(Transfer &t) {
   if(Mica::otaPending || Mica::closing || Mica::locked)return "!busy";
+  if(t.op=='L')return layoutChange(t,true);
   if(t.op=='B') {
     if(t.link!=Link::Phone || !profile.apply || !t.ticket.parts ||
        checksum(t.data.get(),t.size)!=t.crc)return "!format";
@@ -484,7 +539,11 @@ void catalog(Catalog &out) {
 bool flush(){return save(true);}
 bool busy(){
   Guard hold(mutex);
-  return desk && desk->tx.phase!=Idle && desk->tx.phase!=Done;
+  // A passive home refresh must not reset the idle clock, intercept a
+  // button gesture or interrupt the local editor. The wire is still owned
+  // until response() consumes its last line.
+  return desk && desk->tx.phase!=Idle && desk->tx.phase!=Done &&
+      !(desk->tx.op=='K' && desk->tx.keyVersion=='4');
 }
 
 // @, verb, eight hex nonce digits, then verb-specific fields. Only a
@@ -520,9 +579,8 @@ bool input(Link source,const void *frame,size_t bytes) {
   if(t.phase!=Idle)return false;
   if(op=='K'){
     // Keep @K<nonce> and its v1 response byte-for-byte compatible with RC7.
-    if(bytes!=10 && !(bytes==11 && (p[10]=='2' || p[10]=='3')))return false;
-    t.gestures=bytes==11;
-    t.layout=t.gestures && p[10]=='3';
+    if(bytes!=10 && !(bytes==11 && p[10]>='2' && p[10]<='4'))return false;
+    t.keyVersion=bytes==11?p[10]:'1';
   } else if(op=='?' || op=='D' || op=='I') {
     if(bytes!=10 || (op=='I' && (source!=Link::Phone || !profile.info)))return false;
   } else if(op=='-' || op=='S') {
@@ -539,6 +597,7 @@ bool input(Link source,const void *frame,size_t bytes) {
     if(bytes!=23 || !hex(p+11,4,size) || !size || !hex(p+15,8,t.crc))return false;
     if(p[10]=='A' || p[10]=='F') {if(size>Scene::maxBytes)return false;}
     else if(p[10]=='P'){if(!Files::validSize(petSlot,size))return false;}
+    else if(p[10]=='L'){if(size<15 || size>14+Mica::HomeOrder::limit)return false;}
     else if(p[10]=='B') {if(source!=Link::Phone || !profile.review || !profile.apply || size>4096)return false;}
     else if(p[10]!='H' || size>Casa::maxBytes)return false;
     t.data=Files::allocate(size);
@@ -605,7 +664,8 @@ void poll() {
     else if(issue)t.result(issue);
     else if(t.op=='?' || t.op=='D' || t.op=='I' || t.op=='K') {t.phase=Done;t.time=millis();}
     else if(t.op=='M') {t.phase=Writing;write=true;}
-    else if(t.op=='B'?desk->active>=0:int(t.slot)==desk->active)t.result("!active");
+    else if((t.op=='B'||t.op=='L')?desk->active>=0:int(t.slot)==desk->active)t.result("!active");
+    else if(t.op=='L' && t.link==Link::Demo){t.phase=Writing;write=true;}
     else {t.result("?",Review);t.ticket.stamp=t.time;}
   }
   if(write) {
@@ -641,9 +701,9 @@ unsigned homeCount() {
   Guard hold(mutex);
   return desk && desk->index.available && desk->homeAt>=0 && desk->homeSize ? desk->home.count : 0;
 }
-bool pinHome(bool pinned,bool editor) {
+static bool writePin(bool pinned,bool editor) {
   if(!desk || Mica::locked || Mica::closing || Mica::otaPending || desk->homeAt<0 ||
-     desk->active!=(editor?-1:desk->homeAt) || !desk->homeSize || busy())return false;
+     desk->active!=(editor?-1:desk->homeAt) || !desk->homeSize)return false;
   const auto pos=unsigned(desk->homeAt);
   auto &slot=desk->slot[pos];
   auto next=Files::allocate(desk->homeSize);
@@ -667,6 +727,22 @@ bool pinHome(bool pinned,bool editor) {
     }
   }
   return true;
+}
+bool pinHome(bool pinned){return !busy() && writePin(pinned,false);}
+// The native editor and the remote consent screen use the same persistence
+// path. Keep Casa credentials in place, only change its pin when needed.
+static bool writeLayout(const Mica::HomeOrder &order,unsigned face){
+  const bool wasPinned=homeSlot(true)>=0,pin=order.find('H')>=0;
+  if(pin!=wasPinned && !writePin(pin,true))return false;
+  if(!Mica::setHome(order,face)){
+    if(pin!=wasPinned)writePin(wasPinned,true);
+    return false;
+  }
+  ++generation;
+  return true;
+}
+bool saveLayout(const Mica::HomeOrder &order,unsigned face){
+  return !busy() && writeLayout(order,face);
 }
 bool faceInfo(unsigned dial,Mini::Info &info) {
   Guard hold(mutex);

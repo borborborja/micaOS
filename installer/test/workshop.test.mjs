@@ -200,8 +200,21 @@ test("the PIN-protected AP and the simulator use the same firmware inventory and
   await approve();await status(/viu al rellotge/);
   assert.match(await get("#petOnWatch").textContent(),/Salt/);
   assert.equal(await doc.locator("#device").textContent(),"Salt");
+  await click("#arrangeTab");
+  await get("#arrangeEditor").waitFor();
+  await click("#arrangeAdd");await click("#arrangeWidgets");await click('.deckChoice[data-code="R"]');
+  await click("#arrangeFaces");await click('.deckChoice[data-code="9"]');await click("#arrangeAdd");
+  await click('.deckRow[data-code="9"] .deckPage');
+  await click('.deckRow[data-code="3"] .deckHide');
+  await get('.deckRow[data-code="R"] .deckGrip').press("Home");
+  await click("#arrangeSync");await approve(false);await status(/cancel·lat/);
+  assert(!await get("#arrangeSync").isDisabled());
+  await click("#arrangeSync");await approve();await status(/Inici sincronitzat/);
+  await click("#sync");await get("#arrange:not([inert])").waitFor();
+  assert.equal(await get(".deckRow").evaluateAll(rows=>rows.map(r=>r.dataset.code).join("")),"R0129");
   await doc.locator("[data-tab=profile]").click();
   assert.equal(await doc.locator("[name=name]").inputValue(),"Canvi pendent");
+  assert.equal(await doc.locator("[name=face]").evaluate(e=>e.selectedIndex),9);
   await doc.locator("[data-tab=studio]").click();
   await get("#sync:enabled").waitFor();await click("#appsTab");
   await click("#catalog .row:first-child button");await approve();await status(/App instal·lada/);
@@ -211,6 +224,9 @@ test("the PIN-protected AP and the simulator use the same firmware inventory and
   assert.match(await page.locator("#tryStudio #installed").textContent(),/Gots d’aigua/);
   await page.locator("#tryStudio #petsTab").click();
   assert.match(await page.locator("#tryStudio #petOnWatch").textContent(),/Salt/);
+  await page.locator("#tryStudio #arrangeTab").click();
+  await page.locator('#tryStudio .deckRow[data-code="9"]').waitFor();
+  assert.equal(await page.locator("#tryStudio .deckRow").evaluateAll(rows=>rows.map(r=>r.dataset.code).join("")),"R0129");
 });
 
 for(const width of [320,390,840,970,1440])test("workshop fits "+width+"px and stays usable",async t=>{
@@ -511,8 +527,16 @@ test("Casa · setup from the authenticated AP on a narrow phone, revoke from the
   assert.ok(await get("#homeEditor").evaluate(view=>view.scrollWidth<=view.clientWidth+1));
   assert.equal(await get("#homeCount").textContent(),"6 / 6");
   await click("#homeSave");await approve();await status(/Casa desada/);
+  // A widget move on a narrow panel must leave all six entities intact.
+  await click("#arrangeTab");
+  const casa=get('.deckRow[data-code="H"] .deckGrip');
+  await casa.waitFor();await casa.evaluate(e=>e.scrollIntoView({block:"center"}));
+  await casa.dragTo(get('.deckRow[data-code="0"]'),{targetPosition:{x:85,y:8}});
+  await get('.deckRow:first-child[data-code="H"]').waitFor();
+  await click("#arrangeSync");await approve();await status(/Inici sincronitzat i verificat/);
   await doc.locator("[data-tab=profile]").click();
   assert.equal(await doc.locator("[name=name]").inputValue(),"Canvi pendent");
+  assert.equal(await doc.locator("[name=face]").evaluate(e=>e.selectedIndex),0);
   await page.locator("#quit").click();await page.locator("#tryApps").click();
   const manager=page.locator("#tryStudio");
   await manager.locator("#installed").getByRole("button",{name:/Configura/}).click();

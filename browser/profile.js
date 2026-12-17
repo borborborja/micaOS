@@ -114,6 +114,7 @@ function touchProfile(){
   }
 }
 function requireApplied(){
+  if(studio?.dirtyHome)throw Error("Obre Taller → Inici. Sincronitza els canvis o prem Desfés abans de continuar.");
   if(prefsDirty)throw Error("Obre Ajustos i aplica o descarta els canvis pendents.");
   if(houseDirty)throw Error("Obre Casa i desa o cancel·la els canvis pendents.");
 }
@@ -130,7 +131,7 @@ async function loadProfile(){
   if(copy&&data?.kind==="design")return importDesign(data);
   const next=await validated(data),house=parseHouse(record(next.guest,next.guest.webHome()));
   safeToReplace();
-  if(copy||activeChanges()||prefsDirty||houseDirty||notes.count()||agenda.hasData()){
+  if(copy||activeChanges()||prefsDirty||houseDirty||studio?.dirtyHome||wristDraft||notes.count()||agenda.hasData()){
     const summary=[copy?"Importa aquest perfil?":"Substitueix la sessió actual?",
       "Rellotge · "+data.preferences.name,
       "OpenClaw · "+(data.voice.url||"sense configurar"),"Casa · "+(house?.url||"sense configurar"),
@@ -209,6 +210,7 @@ function profileAction(id,fn){
 }
 async function resetWatch(){
   requireApplied();safeToReplace();
+  if(wristDraft&&!confirm("Reinicia la Mica? Es perdrà l’esborrany de l’inici del rellotge desconnectat."))return;
   if(notes.count()&&!confirm("Reinicia la Mica? Les notes es conservaran només en aquesta pestanya."))return;
   const fresh=await validated(profileData());
   safeToReplace();installGuest(fresh.guest,true);clearTurn();
@@ -221,6 +223,7 @@ function setupProfiles(){
     safeToReplace();
     if(conflict)throw Error("Exporta la còpia abans de tancar. El fitxer del Mac podria haver canviat.");
     const pending=[
+      studio?.dirtyHome||wristDraft?"Es perdrà l’esborrany de l’inici.":"",
       prefsDirty||houseDirty?"Es perdran els camps que encara no hagis aplicat.":"",
       notes.count()?"Les notes de veu que no hagis baixat es perdran.":"",
       agenda.dirty()?"Es perdran les cites sense exportar i els esborranys. Pots baixar les cites en format .ics a Agenda.":""

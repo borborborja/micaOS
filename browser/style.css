@@ -341,3 +341,7 @@ header [aria-current=page],#transports [aria-current=page]{background:var(--mint
 #captions #answer{user-select:text}
 #captions #question{margin-block:7px}
 #captions #replyPlan{margin-top:4px}
+#editHome{margin:8px auto 0;color:var(--dim);font-size:13px}
+.editingHome{scroll-margin-block-start:12px}
+#workshop:has(.editingHome) #studioTip,[data-page="studio"]:has(.editingHome) #studioTip:not(.physical){display:none}
+[data-page="studio"]:has(.editingHome) h2{display:none}

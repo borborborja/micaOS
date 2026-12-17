@@ -60,7 +60,7 @@ const MicaStage=(()=>{
       const widgets=order.replace(/[0-9]/g,"").length,clocks=order.length-widgets;
       byId("homeSummary").textContent=mode?"Editant al rellotge · prem Desa per aplicar":
         widgets?clocks+(clocks===1?" esfera":" esferes")+" · "+widgets+(widgets===1?" giny":" ginys")+" · Canvia l’ordre":
-        "Afegeix, treu i ordena esferes i ginys";
+        "Arrossega esferes i ginys per ordenar-los";
       byId("editHome").disabled=!!mode||!status;
     }
     const widget=(state&256)&&widgetTitles[code];

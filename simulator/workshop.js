@@ -1,6 +1,6 @@
 // Byte-identical frames go to the watch implementation compiled to WASM.
 // Storage uses a private, per-instance byte store. No Web Bluetooth or disk.
-function studioTransport(g){
+function studioTransport(g,panel=false){
   const dec=new TextDecoder(),encoder=new TextEncoder();
   const string=(address,n)=>{
     const bytes=new Uint8Array(g.memory.buffer,address,n);
@@ -10,12 +10,12 @@ function studioTransport(g){
   function send(data) {
     if(data.length>172)throw Error("Paquet massa gran");
     new Uint8Array(g.memory.buffer,g.shopBuffer(),172).set(data);
-    if(!g.shopSend(data.length))throw Error("Desbloqueja el rellotge o acaba el canvi pendent.");
+    if(!g.shopSend(data.length,panel))throw Error("Desbloqueja el rellotge o acaba el canvi pendent.");
   }
   function read() {
     const lines=[];
     for(let i=0;i<16;i++){
-      const address=g.shopRead();
+      const address=g.shopRead(panel);
       if(!address)break;
       lines.push(string(address,144));
     }
@@ -75,14 +75,16 @@ function workshopDemo(g,el,go,canvas){
       reveal(){host.scrollTop=0},
       changed(op){
         host.scrollTop=0;
-        if(["P","H","F","S"].includes(op))go(20);
+        if(["P","H","F","S","L"].includes(op))go(20);
         else if(op==="A"||op==="M")go(21);
       }
     });
     host.scrollTop=0;
     if(location.hash==="#camera" && !page?.busy)bringWatch();
-    else if(matchMedia("(max-width:880px)").matches)el("toolbox").scrollIntoView({block:"start"});
+    else if(matchMedia("(max-width:880px)").matches)
+      (tab==="arrange"?host:el("toolbox")).scrollIntoView({block:"start"});
   }
+  el("arrangeHome").onclick=()=>start("arrange");
   el("tryApps").onclick=()=>start("apps");
   el("sampleHouse").onclick=()=>{pendingHome=true;start("apps")};
   el("tryDesigns").onclick=()=>start("designs");
@@ -135,6 +137,7 @@ function workshopDemo(g,el,go,canvas){
       el("page").textContent=g.portalStage()?"Panell web":(g.state()&512)?"Aplicacions":"Mica";
     }
   }
+  refresh.homePending=()=>!!page?.dirtyHome;
   refresh.reset=()=>{
     if(launched||page?.busy)throw Error("Acaba el canvi del Taller abans de continuar.");
     page?.close();page=null;

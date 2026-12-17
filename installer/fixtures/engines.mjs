@@ -30,6 +30,27 @@ for(const engine of [webkit,firefox]){
   try{
     await page.goto(url);await page.locator("#screen[data-state]").waitFor();
     await visible("start");
+    await press("#arrangeHome");await page.locator("#arrangeEditor").waitFor();
+    await press("#arrangeAdd");await press('.deckChoice[data-code="D"]');await press("#arrangeAdd");
+    const deck=()=>page.locator(".deckRow").evaluateAll(rows=>rows.map(r=>r.dataset.code).join(""));
+    assert.equal(await deck(),"0123D");await page.locator("#arrangeList").evaluate(e=>e.scrollIntoView({block:"center"}));
+    const grip='.deckRow[data-code="D"] .deckGrip';
+    // Drag with the browser's own pointer stream in both engines, then
+    // use WebKit's touchscreen to exercise the one-finger tap controls.
+    await page.waitForTimeout(330);
+    await page.locator(grip).dragTo(page.locator('.deckRow[data-code="1"]'),{targetPosition:{x:64,y:8}});
+    assert.equal(await deck(),"0D123");
+    if(touch){
+      await press(grip);await press(".deckMove button:first-child");
+      assert.equal(await deck(),"D0123");
+      await press(grip);await press(".deckMove button:nth-child(3)");
+    }
+    assert.equal(await deck(),"0D123");await visible("arrange");
+    await press("#arrangeSync");await page.locator('#screen[data-pages="0D123"]').waitFor({state:"attached"});
+    await page.locator("#arrange:not([inert])").waitFor();
+    await press('.deckRow[data-code="D"] .deckHide');await press("#arrangeSync");
+    await page.locator('#screen[data-pages="0123"]').waitFor({state:"attached"});
+    await page.locator("#arrange:not([inert])").waitFor();await press("#leaveStudio");
     await press("#editHome");await page.locator('#screen[data-editor="1"]').waitFor();await page.waitForTimeout(740);
     const tap=async(x,y)=>{
       const b=await page.locator("#screen").boundingBox(),px=b.x+b.width*x/466,py=b.y+b.height*y/466;
@@ -67,7 +88,7 @@ for(const engine of [webkit,firefox]){
     assert.match(prompt,/Recupera el disseny/);
     await page.locator('#screen[data-pages="01D23"]').waitFor();
     await visible("restore");
-    console.log(id,browser.version(),touch?"· touch":"· mouse","· file, WASM, home pages, shortcuts, light, editor, MWEB1 save and restore offline OK");
+    console.log(id,browser.version(),touch?"· drag + touch taps":"· mouse drag","· file, WASM, home pages, shortcuts, light, editor, MWEB1 save and restore offline OK");
   }catch(e){
     await page.screenshot({path:resolve(output,id+"-issue.png")}).catch(()=>{});
     console.error(id,errors,await page.textContent("#profileReport").catch(()=>""));

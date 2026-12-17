@@ -1,0 +1,86 @@
+.seg button{padding-inline:3px}
+.seg button:first-child{flex:.84}
+.seg #petsTab{flex:1.55}
+#arrange{position:relative}
+#arrange .heading{gap:7px;margin:6px 0}
+#arrangeAdd{padding-inline:14px;font-size:14px;background:#22433b}
+#arrangeAdd[aria-expanded=true]{background:var(--sub);color:var(--ink)}
+#arrangeTip,#arrangeHint{margin:8px 3px 14px;line-height:1.45}
+#arrangeHint{color:var(--faint)}
+#arrangeLibrary{padding:10px 11px 12px;border-radius:20px;margin:10px 0 14px;background:#152022;border:1px solid #354747}
+.deckCategories{display:flex;gap:4px;margin:0 0 9px}
+.deckCategories button{flex:1;background:transparent;color:var(--dim);min-height:40px;padding:8px 4px}
+.deckCategories button[aria-pressed=true]{color:var(--teal);background:#263c38}
+#arrangeChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.deckChoice{display:flex;position:relative;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:7px 3px;border-radius:14px;color:var(--ink);font-size:13px;font-weight:520;line-height:1.15;background:#243032}
+.deckChoice svg{width:36px}
+.deckChoice span:not(.deckPlus){max-width:100%}
+.deckPlus{position:absolute;top:3px;right:8px;font-size:18px;font-weight:500;color:var(--teal)}
+#arrangeHelp{margin:10px 3px 0;font-size:13px}
+#arrangeList{padding:0;margin:0;display:grid;gap:8px;list-style:none}
+.deckRow{position:relative;display:grid;align-items:center;grid-template-columns:46px minmax(0,1fr) 48px;min-height:68px;border:1px solid var(--border);border-radius:20px;background:var(--surface);padding:4px}
+.deckRow:has([aria-pressed=true]){border-color:#41655b;background:#1a2e2a}
+.deckRow button{background:transparent}
+.deckPage{display:flex;align-items:center;gap:13px;color:var(--ink);text-align:left;padding:4px 3px;border-radius:13px;line-height:1.25}
+.deckTitle{display:grid;flex:1;gap:2px}
+.deckTitle b{font-size:16px;letter-spacing:-.24px;font-weight:615}
+.deckTitle small{color:var(--dim);font-size:13px;font-weight:460}
+.deckPage[aria-pressed=true] small{color:var(--teal)}
+.deckPage svg,.deckChoice svg,.deckGhost svg{display:block;flex-shrink:0;border-radius:50%;aspect-ratio:1;background:#0b1214;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.deckPage svg,.deckGhost svg{width:44px}
+.deckTick{flex:0 0 21px;height:21px;border-radius:50%;border:1.5px solid #738381;line-height:18px;color:#0a2b22;font-size:15px;text-align:center;margin-inline:3px}
+.deckPage[aria-pressed=true] .deckTick{background:var(--teal);border-color:var(--teal)}
+.deckRow .deckHide,.deckRow .deckGrip{display:grid;place-items:center;padding:0;align-self:stretch}
+.deckRow .deckHide{color:#fac2b9;font-size:24px;line-height:1;font-weight:440}
+.deckHide:disabled{opacity:.23}
+.deckGrip i{width:16px;height:24px;background:radial-gradient(circle,#9eb4af 1.7px,transparent 2.2px) center/8px 8px}
+.deckGrip,.deckChoice{touch-action:none;cursor:grab}
+.deckRow,.deckChoice,.deckGhost,#arrangeBin{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.deckGrip:active,.deckChoice:active{cursor:grabbing}
+.deckMove{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);margin:7px 0 2px;gap:3px}
+.deckRow .deckMove button{padding:6px 0;font-size:13px;background:var(--sub)}
+.deckSource{opacity:.29}
+.deckBefore:before,.deckAfter:after{content:"";position:absolute;left:8px;right:8px;border-radius:5px;height:4px;background:var(--teal);box-shadow:0 0 9px #8bebcc4a;z-index:5}
+.deckBefore:before{top:-7px}
+.deckAfter:after{bottom:-7px}
+.deckGhost,#arrangeBin{position:fixed;z-index:1500;pointer-events:none;box-shadow:0 10px 27px #0007;font:620 15px/1.26 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.deckGhost{left:0;top:0;display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;max-width:min(275px,85vw);padding:6px 20px 6px 9px;color:var(--ink);border:1px solid var(--teal);border-radius:29px;background:#203934}
+#arrangeBin{bottom:max(15px,env(safe-area-inset-bottom));transform:translateX(-50%);background:#412626;color:#ffc2b9;border:1px dashed #ffafa3;border-radius:23px;padding:20px;width:min(216px,70vw);text-align:center;z-index:1501}
+#arrangeBin.over{color:#361714;background:var(--bad);border-style:solid}
+#arrangeBar{display:flex;align-items:center;gap:9px;min-height:65px;position:sticky;bottom:0;background:var(--bg);padding:10px 0 max(10px,env(safe-area-inset-bottom));margin-top:5px;z-index:4;border-radius:16px 16px 0 0;box-shadow:0 -6px 12px #10161755}
+#arrangeBar button{font-size:15px;padding-inline:12px}
+#arrangeBar .link{padding-inline:4px}
+#arrangeCount{font-size:13px;font-weight:550;line-height:1.4;color:var(--dim);flex:1;margin-left:4px}
+#arrangeConflict{padding:14px;background:#482b29;border-radius:16px;color:#ffc8bf}
+#arrangeConflict p{color:inherit;font-size:14px}
+#arrangeConflict button{width:100%;background:#ffc8bf;color:#361714}
+#arrangeAnnounce{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.deckRow button{scroll-margin-block:65px 86px}
+@container (min-width:404px){
+  #arrangeChoices{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@container (max-width:364px){
+  .seg button:first-child{flex:.81}
+  .seg #petsTab{flex:1.63}
+  .seg button{padding-inline:2px}
+  .deckRow{grid-template-columns:42px minmax(0,1fr) 42px;padding:2px}
+  .deckPage{gap:8px}
+  .deckPage svg{width:38px}
+  .deckTitle b{font-size:15px}
+  .deckPlus{right:4px}
+  #arrangeTitle{font-size:19px}
+  #arrangeAdd{font-size:13px;padding:8px 10px}
+  #arrangeBar{gap:5px}
+  #arrangeBar button{font-size:14px}
+  #arrangeCount{font-size:12px}
+}
+#arrangeTitle{scroll-margin-block-start:18px}
+#arrange:has(.deckSource) #arrangeBar{visibility:hidden}
+#arrangeConflict>div{display:flex;flex-wrap:wrap;gap:8px}
+#arrangeConflict button{flex:1 1 152px;padding:8px}
+#arrangeConflict #arrangeKeep{color:#ffc8bf;background:transparent;border-color:#ffc8bf}
+.seg #arrangeTab{position:relative}
+#arrangeTab.unsaved:after{content:"";position:absolute;right:5px;top:6px;width:6px;height:6px;background:#ffcd84;border-radius:50%}
+#arrangeTab[aria-pressed=true].unsaved:after{background:#134a39}
+#arrange button{-webkit-tap-highlight-color:transparent}
+.studio:has(#statusBox:not([hidden])) #arrangeTitle{scroll-margin-block-start:78px}

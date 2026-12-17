@@ -14,6 +14,11 @@ Wifi network(){return homeNetwork;}
 Options prefs;
 Options options(){return prefs;}
 void change(const Options &v){prefs=v;}
+bool refuseHome=false;
+bool setHome(const HomeOrder &order,unsigned face){
+  if(refuseHome)return false;
+  prefs.home=order;prefs.face=face;return true;
+}
 }
 static RecordingState state=RecordingState::Idle;
 RecordingState recordings_state(){return state;}
@@ -65,6 +70,59 @@ static void approve(const string &expected="+",bool yes=true) {
 }
 static Catalog all(){Catalog c;catalog(c);return c;}
 static string drop(int slot,uint32_t crc){return "@-deadbeef"+std::to_string(slot)+hex(crc);}
+static string layout() {
+  assert(send("@Kdeadbeef4") && !busy() && !send("@?deadbeef"));
+  const string line=next();
+  const auto pos=line.rfind('|');
+  assert(line.rfind("K|4|",0)==0 && next()=="=" && pos!=string::npos);
+  assert(line.substr(pos+1)==hex(checksum(line.data(),pos)));
+  return line;
+}
+static string layoutData(const string &base,const string &body){
+  return "L1|"+base.substr(base.rfind('|')+1)+"|"+body;
+}
+static void arrange() {
+  const auto saved=Mica::prefs;
+  Mica::prefs={};
+  auto base=layout();
+  assert(base.rfind("K|4|0||0|-,-,-,-|",0)==0);
+  assert(!send(announce(string(14,'X'),'L')) && !send(announce(string(33,'X'),'L')));
+  for(const string &bad:std::vector<string>{"0|0D0","0|DW","1|00","8|0A","0|0a","9|9@","X|0",string("0|0\0D",5)}){
+    transfer(layoutData(base,bad),'L');assert(next()=="!format");
+  }
+  for(const auto body:{"4|4B","0|0D5","0|0H"}){
+    transfer(layoutData(base,body),'L');assert(next()=="!stale");
+  }
+  const auto payload=layoutData(base,"8|8D0BA9");
+  transfer(payload,'L',true);assert(next()=="!crc");
+  transfer(payload,'L');approve("!declined",false);
+  assert(layout()==base);
+  transfer(payload,'L');
+  auto offer=request();
+  assert(offer.kind==Kind::Layout && offer.slot==8 && string(offer.title)=="8D0BA9");
+  Mica::prefs.face=2;
+  assert(decide(offer.token,true) && next()=="!stale" && !Mica::prefs.home.custom());
+  transfer(payload,'L');assert(next()=="!stale");
+  Mica::prefs.face=0;
+  transfer(payload,'L');offer=request();
+  state=RecordingState::Recording;
+  assert(decide(offer.token,true) && next()=="!busy");state=RecordingState::Idle;
+  Mica::prefs.alarm=555;
+  transfer(payload,'L');approve();
+  assert(layout().rfind("K|4|8|8D0BA9|0|-,-,-,-|",0)==0 && Mica::prefs.alarm==555);
+  transfer(payload,'L');assert(next()=="!stale");
+  for(auto channel:{Link::Panel,Link::Usb,Link::Demo,Link::Phone}){
+    linkType=channel;
+    const auto body=Mica::prefs.face?"0|0AL":"9|9W";
+    transfer(layoutData(layout(),body),'L');
+    if(channel==Link::Demo)assert(next()=="+");
+    else approve();
+    assert(layout().rfind(string("K|4|")+body+"|",0)==0);
+  }
+  Mica::prefs=saved;
+  std::cout<<"Home arrangements: snapshot, consent, format, stale drafts, lock and cross-link readback OK\n";
+}
+static string design(const string &name);
 static void home() {
   const auto initial=Fixture::bytes();
   const string key="eyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890\n";
@@ -115,6 +173,37 @@ static void home() {
   Fixture::writeFailure(false);assert(pinHome(false) && homeSlot(true)<0);
   close();Fixture::reboot();assert(openHome(0,view) && !view.pinned && view.count==4);
   assert(pinHome(true));close();
+  const auto saved=Mica::prefs;
+  const auto pinned=layout();
+  assert(pinned.rfind("K|4|0||2|-,-,-,-|",0)==0);
+  // Longest valid 32-byte payload and K4 reply, with Casa and four dials.
+  for(const char *name:{"marea","meridia","radar","refugi"}){
+    transfer(design(string("face-")+name),'F');approve();
+  }
+  const auto maximum=layoutData(layout(),"7|H7654321098DWALRBV");
+  assert(maximum.size()==32);
+  transfer(maximum,'L');approve();Fixture::reboot();
+  const auto every=layout();
+  assert(every.rfind("K|4|7|H7654321098DWALRBV|2|",0)==0);
+  assert(every.find("home.test")==string::npos && every.find("eyJ")==string::npos);
+  for(unsigned i=0;i<4;i++){
+    assert(send("@-deadbeef"+hex(i+10,1)+hex(all().faces[i].crc)));
+    approve();
+  }
+  Mica::prefs=saved;Fixture::reboot();
+  assert(layout()==pinned);
+  const auto hide=layoutData(pinned,"1|10W");
+  Fixture::writeFailure(true);transfer(hide,'L');approve("!storage");Fixture::writeFailure(false);
+  assert(layout()==pinned);
+  Mica::refuseHome=true;transfer(hide,'L');approve("!storage");Mica::refuseHome=false;
+  Fixture::reboot();assert(layout()==pinned);
+  transfer(hide,'L');approve();
+  assert(homeSlot(true)==-1 && layout().rfind("K|4|1|10W|1|",0)==0);
+  transfer(layoutData(layout(),"0|0WHB"),'L');approve();
+  assert(homeSlot(true)==0 && layout().rfind("K|4|0|0WHB|2|",0)==0);
+  assert(openHome(0,view) && readHome(credentials) && string(credentials.token)+"\n"==key && credentials.ca==pem);
+  close();
+  Mica::prefs=saved;
   const auto keep=config+"="+hash+"\n";
   for(const auto &field:std::vector<string>{"home.test","8123",hash}) {
     auto changed=keep;changed[changed.find(field)]=field==hash?(hash[0]=='0'?'1':'0'):field=="8123"?'7':'x';
@@ -210,7 +299,7 @@ static void webBluetooth(){
   assert(useFace(Mica::prefs,8) && !useFace(Mica::prefs,4));
   assert(nextFace(8,1)==0 && nextFace(0,-1)==8 && nextFace(8,-1)==9);
   assert(send("@Kdeadbeef3") && next()=="K|3|0||11||13||8|2|8D0BA9" && next()=="=");
-  assert(!send("@Kdeadbeef4"));
+  assert(!send("@Kdeadbeef5"));
   Mica::prefs=saved;
   assert(!send(announce(string(4097,'x'),'B')));
   Mica::locked=true;assert(!send("@Ideadbeef") && !send(announce(value,'B')));Mica::locked=false;
@@ -247,6 +336,12 @@ static void designs() {
     transfer(face,'F');approve();
   }
   assert(Mica::prefs.face==7 && all().faces[0].bytes==map.size() && all().faces[1].seconds);
+  const auto saved=Mica::prefs;
+  const auto full=layout();
+  assert(full.find("|"+hex(all().faces[0].crc)+","+hex(all().faces[1].crc))!=string::npos);
+  transfer(layoutData(full,"5|0123456789DWALRBV"),'L');approve();
+  assert(layout().find("|5|0123456789DWALRBV|0|")!=string::npos);
+  Mica::prefs=saved;
   assert(nextFace(7,1)==0 && nextFace(0,-1)==7 && nextFace(4,1)==5);
   auto fifth=map;fifth.replace(fifth.find("marea"),5,"white");
   transfer(fifth,'F');assert(next()=="!faces");
@@ -308,7 +403,7 @@ static void designs() {
 }
 int main() {
   assert(begin());poll();
-  webTransfer();webBluetooth();
+  webTransfer();webBluetooth();arrange();
   home();
   designs();
   assert(checksum("123456789",9)==0xcbf43926);

@@ -121,7 +121,11 @@ private struct Home:View {
     @ObservedObject var store:Pocket
     @Binding var portrait:PetFile?
     let mode:Int
-    @State private var showWorkshop=false
+    private enum WorkshopTab:String,Identifiable {
+        case arrange,pets
+        var id:String { rawValue }
+    }
+    @State private var workshopTab:WorkshopTab?
     var body:some View {
         let w=store.watch
         VStack(spacing:11) {
@@ -158,11 +162,14 @@ private struct Home:View {
         }.frame(maxWidth:.infinity).padding(22)
             .background(LinearGradient(colors:[Paint.card,Paint.rail],startPoint:.topLeading,endPoint:.bottomTrailing),
                         in:RoundedRectangle(cornerRadius:34))
-        Button {showWorkshop=true} label:{
+        Button {workshopTab = .arrange} label:{
+            Label("Ordena l’inici",systemImage:"rectangle.stack")
+        }.buttonStyle(PocketButton(bright:w.connected))
+        Button {workshopTab = .pets} label:{
             Label("Apps i mascotes",systemImage:"square.grid.2x2")
-        }.buttonStyle(PocketButton(bright:w.connected)).sheet(isPresented:$showWorkshop,onDismiss:{
+        }.buttonStyle(PocketButton(bright:false)).sheet(item:$workshopTab,onDismiss:{
             Task {portrait=await PetShelf(store.root).selected()}
-        }) {Workshop(store:store)}
+        }) {tab in Workshop(store:store,tab:tab.rawValue)}
         Button {store.showStage=true} label:{
             Label("Parla amb la Mica en 3D",systemImage:"cube")
         }.buttonStyle(PocketButton(color:Paint.lavender,bright:false)).disabled(store.capture != nil)
@@ -868,6 +875,6 @@ private struct SettingsPane:View {
         #if os(iOS)
         PhoneAlerts(watch:store.watch)
         #endif
-        Text("Mica Pocket · 0.9.0-rc9").font(.caption).foregroundStyle(Paint.muted)
+        Text("Mica Pocket · 0.9.0-rc10").font(.caption).foregroundStyle(Paint.muted)
     }
 }

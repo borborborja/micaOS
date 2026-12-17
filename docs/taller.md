@@ -6,6 +6,8 @@ Pots canviar la mascota, afegir miniaplicacions i decidir què apareix al menú 
 
 ## On és el taller
 
+A **[Inici](../build/Prova-micaOS.html#ordena)** pots arrossegar les esferes i els ginys entre la biblioteca i la llista, canviar-ne l’ordre, treure’ls o activar una esfera. Prem **Sincronitza** per enviar la distribució sencera i confirma al canell. Per afegir una esfera pròpia, instal·la-la primer des de **Crea**. [Guia de l’inici](gestos.md).
+
 Amb **[Crea](../build/Prova-micaOS.html#crea)** pots partir de quatre esferes i tres apps gràfiques, editar el codi i conservar el fitxer font. A Mica Web i la demo també pots moure, duplicar i editar les capes sobre la vista prèvia. [Guia completa de MICA2](mica2.md). A **Menú** del Taller físic per Bluetooth pots modificar les [tres dreceres de BOOT](boto.md) i els [gestos de l’esfera](gestos.md).
 
 | Si tens… | Obre… | Què es conserva |

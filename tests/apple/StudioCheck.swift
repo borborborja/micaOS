@@ -9,7 +9,7 @@ import WebKit
     var payload=Data(),token="",digest="",size=0,kind="",waiting=false
     var pet="",hidden=0,changed=false,fault=false
     var chunks=0,accepted=0,appData=Data()
-    var home=false,profile=""
+    var home=false,profile="",legacy=true,arranged=false
     func studioWrite(_ bytes:Data,completion:@escaping (Bool)->Void) {
         precondition(bytes.count<=172 && bytes.count>=10 && bytes.first==64 && !waiting && peer != nil)
         waiting=true
@@ -24,10 +24,21 @@ import WebKit
             if !pet.isEmpty {line("P|51326|\(pet)|73|NiuTest")}
             line("=")
         case 73:
-            line("I|1|0.9.0-rc7|0|0|1|74|"+String(repeating:"d",count:64));line("=")
+            line("I|1|0.9.0-rc"+(legacy ? "7":"10")+"|0|0|1|74|"+String(repeating:"d",count:64));line("=")
         case 75:
-            precondition(bytes.count==10)
-            line("K|1|0||11||4||0");line("=")
+            if legacy {
+                precondition(bytes.count==10)
+                line("K|1|0||11||4||0")
+            } else if header.hasSuffix("4") {
+                let snapshot=arranged ? "K|4|8|80123D|0|-,-,-,-":"K|4|0||0|-,-,-,-"
+                var crc=CRC32()
+                crc.update(Data(snapshot.utf8))
+                line(snapshot+"|"+crc.hex)
+            } else {
+                precondition(header.hasSuffix("2"))
+                line("K|2|0||11||4||"+(arranged ? "8":"0")+"|0")
+            }
+            line("=")
         case 68:
             precondition(home)
             if profile.isEmpty {line("D|00000000|0|1|0|0|0|0|")}
@@ -55,6 +66,11 @@ import WebKit
             precondition(id==token && size==payload.count && digest==checksum.hex)
             line("?")
             if kind=="P" {precondition(size==51326);pet=digest;accepted+=1;line("+")}
+            else if kind=="L" {
+                precondition(!legacy && !arranged && digest=="67fb688b")
+                precondition(String(decoding:payload,as:UTF8.self)=="L1|d1e3b8eb|8|80123D")
+                arranged=true;line("+")
+            }
             else if kind=="A" && digest=="20cd0498" {home=true;line("+")}
             else if kind=="H" {precondition(home && digest=="f3a95aea");profile=digest;line("+")}
             else {precondition(kind=="A");appData=payload;line("!declined")}
@@ -176,6 +192,8 @@ import WebKit
         try await until("!$('adopt').disabled && !$('pets').inert")
         try await click("menuTab")
         try await until("!$('physicalKeys').hidden && $('key-hold').value==='4' && $('key-triple').value==='11' && $('keyLayout').hidden && !$('key-shortcut').querySelector('[value=\"app.llanterna\"]')")
+        try await click("arrangeTab")
+        try await until("!$('arrange').inert && $('arrangeEmpty').textContent.includes('RC10') && $('arrangeEditor').hidden")
         try await click("designsTab")
         try await until("$('designSamples').children.length>=7 && !$('designSave').disabled")
         try await click("designSave")
@@ -263,6 +281,36 @@ import WebKit
         try await until("$('shelf').textContent.includes('BoscTest')")
         _=try await js("$('shelf').querySelector('button').click()")
         try await until("!$('coatBadge').hidden && $('species').value==='gos' && $('petName').value==='BoscTest'")
-        print("WKWebView OK · Casa cameras, setup, HTTP risk, token isolation, local JPEG coat and reload, opt-in model, local creation, portrait and 16 directions, export, storage, reopen, 325 chunks, refusal, menu, restore, disconnect · CRC \(digest)")
+        peer.legacy=false;peer.peer=UUID();engine.connection(peer.peer)
+        try await until("!$('pets').inert && !$('adopt').disabled")
+        try await click("arrangeTab")
+        try await until("!$('arrange').inert && $('arrangeList').children.length===4")
+        _=try await js("""
+          ($('arrangeAdd').click(),$('arrangeWidgets').click(),$('arrangeChoices').firstChild.click(),
+           $('arrangeFaces').click(),$('arrangeChoices').firstChild.click(),$('arrangeAdd').click(),
+           $('arrangeList').lastChild.querySelector('.deckGrip').click(),$('arrangeList').querySelector('.deckMove button').click(),
+           $('arrangeList').firstChild.querySelector('.deckPage').click(),$('arrangeSync').click())
+          """)
+        try await until("$('status').textContent.includes('Inici sincronitzat') && !$('arrange').inert && $('arrangeSync').disabled")
+        precondition(peer.arranged)
+        try await click("sync")
+        try await until("!$('arrange').inert && [...$('arrangeList').children].map(r=>r.dataset.code).join('')==='80123D'")
+        _=try await js("$('arrangeList').lastChild.querySelector('.deckHide').click()")
+        try await until("$('arrangeList').children.length===5 && !$('arrangeSync').disabled")
+        let samePeer=peer.peer
+        try await Task.sleep(nanoseconds:140_000_000)
+        precondition(engine.homePending)
+        peer.peer=nil;engine.connection(nil)
+        try await until("$('arrangeEmpty').textContent.includes('Esborrany pendent')")
+        peer.peer=samePeer;engine.connection(samePeer)
+        try await until("!$('arrange').inert && !$('arrangeEditor').hidden && !$('arrangeSync').disabled && $('arrangeList').children.length===5")
+        try await click("arrangeUndo")
+        try await until("$('arrangeList').children.length===6 && $('arrangeSync').disabled")
+        try await Task.sleep(nanoseconds:140_000_000)
+        precondition(!engine.homePending)
+        _=try await js("$('arrangeList').lastChild.querySelector('.deckHide').click()")
+        peer.peer=UUID();engine.connection(peer.peer)
+        try await until("!$('arrange').inert && !$('arrangeEditor').hidden && $('arrangeSync').disabled && $('arrangeList').children.length===6")
+        print("WKWebView OK · same and different peers, home read, add, move, active clock, save, reload, remove and undo · Casa cameras, setup, HTTP risk, token isolation, local JPEG coat and reload, opt-in model, local creation, portrait and 16 directions, export, storage, reopen, 325 chunks, refusal, menu, restore, disconnect · CRC \(digest)")
     }
 }

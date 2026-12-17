@@ -104,6 +104,46 @@ try{
     assert.equal(await box.locator("#key-shortcut").inputValue(),"app.llanterna");
     assert.equal(await box.locator("#key-swipes").evaluate(e=>e.selectedIndex),1);
     assert.equal(config,3);
+    await tab("ble");await page.click("#bleArrange");
+    await box.locator("#arrangeEditor").waitFor();
+    assert.equal(await page.getAttribute("#toWrist","aria-pressed"),"true");
+    const deck=()=>box.locator(".deckRow").evaluateAll(rows=>rows.map(row=>row.dataset.code).join(""));
+    const saveHome=async expected=>{
+      assert.equal(await deck(),expected);
+      await box.locator("#arrangeSync").click();
+      await box.locator("#status").filter({hasText:"Inici sincronitzat i verificat"}).waitFor();
+      assert.equal(await deck(),expected);
+      assert.equal(await page.getAttribute("#screen","data-pages"),"0H125D3");
+    };
+    assert.equal(await deck(),"0H124D3");
+    assert.match(await box.locator('.deckRow[data-code="4"]').textContent(),/Meridià/);
+    await box.locator('.deckRow[data-code="D"] .deckHide').click();
+    await box.locator('.deckRow[data-code="H"] .deckHide').click();
+    await box.locator("#arrangeAdd").click();await box.locator("#arrangeWidgets").click();
+    await box.locator('.deckChoice[data-code="W"]').click();await box.locator("#arrangeAdd").click();
+    await box.locator('.deckRow[data-code="W"] .deckGrip').press("Home");
+    await saveHome("W01243");
+    await box.locator("#arrangeAdd").click();await box.locator('.deckChoice[data-code="H"]').click();
+    await box.locator("#arrangeAdd").click();
+    const first=box.locator('.deckRow[data-code="W"]'),grip=box.locator('.deckRow[data-code="4"] .deckGrip');
+    await grip.dragTo(first,{targetPosition:{x:60,y:9}});
+    assert.equal(await deck(),"4W0123H");
+    // Drop the link before applying. The watch must keep W01243 and the
+    // client may recover the draft only after identifying the same device.
+    await notifications;await exchange("disconnect");await gatt.drop();
+    await report(/esborrany de l’inici/);
+    await tab("start");assert.match(await page.textContent("#arrangeWrist"),/continuar l’esborrany/);
+    await page.click("#arrangeHome");await page.locator("#pendingWrist").waitFor();
+    page.once("dialog",prompt=>prompt.dismiss());
+    await page.click("#discardWrist");assert(await page.isVisible("#pendingWrist"));
+    validated=false;await gatt.services();
+    await page.click("#connectBLE");await report(/Connexió establerta/);
+    assert(validated && gatt.history.filter(event=>event==="selected").length===2);
+    await tab("start");await page.click("#arrangeHome");
+    await box.locator("#arrangeEditor").waitFor();
+    assert.equal(await page.getAttribute("#toWrist","aria-pressed"),"true");
+    assert(!await box.locator("#arrangeSync").isDisabled());
+    await saveHome("4W0123H");await screen("ble-home");
     await box.locator("#appsTab").click();
     const contents=box.locator("#installed"),capacity=box.locator("#capacity");
     assert.match(await contents.textContent(),/Gots d’aigua/);
@@ -130,7 +170,7 @@ try{
     await exchange("disconnect");await gatt.drop();
     await report(/perdut/);assert(await page.isVisible("#connectBLE"));
     console.log("Web Bluetooth · CDP chooser, encrypted-write guard, subscription,",writes,"acknowledged writes,",
-      fragments,"Studio fragments, no link before review, physical workshop, readback and disconnect OK");
+      fragments,"Studio fragments, no link before review, physical workshop, draft on reconnect, readback and disconnect OK");
   },{timeout:17000,before:async page=>{
     await labRoutes(page,digest,link,()=>links++);
     gatt=await central(page,async(op,bytes)=>{

@@ -183,10 +183,11 @@ static bool review() {
   }
   using Studio::Kind;
   const bool config=offer.kind==Kind::Home,profile=offer.kind==Kind::Profile;
+  const bool layout=offer.kind==Kind::Layout;
   const bool home=!strcmp(offer.id,Mini::homeId);
   const bool remove=offer.kind==Kind::Remove || offer.kind==Kind::Restore;
   const bool pet=offer.kind==Kind::Adopt || offer.kind==Kind::Restore;
-  const char *verb=(config || profile) ? tr({"Save","Guardar","Desa","Salva"}) :
+  const char *verb=(config || profile || layout) ? tr({"Save","Guardar","Desa","Salva"}) :
       offer.kind==Kind::Select ? tr({"Activate","Activar","Activa","Attiva"}) :
       offer.kind==Kind::Adopt ? tr({"Adopt","Adoptar","Adopta","Adotta"}) :
       offer.kind==Kind::Upgrade ? tr({"Update","Actualizar","Actualitza","Aggiorna"}) :
@@ -207,7 +208,20 @@ static bool review() {
   const uint32_t color=(remove || (config && !offer.tls))?0xFFABA0:Mica::accents[offer.color];
   const uint32_t remaining=45000u-min(45000u,unsigned(millis()-offer.stamp));
   l.arc(CX,CX,226,5,0,HALO_PI*2.f*(remaining/45000.f),color,.84f);
-  if(profile) {
+  if(layout) {
+    char code[12],summary[84];
+    Mica::HomeOrder order;
+    memcpy(order.pages,offer.title,sizeof(order.pages));
+    snprintf(code,sizeof(code),"%08lx",(unsigned long)offer.crc);
+    snprintf(summary,sizeof(summary),"%s %d · %s %d",tr(HomePages::faces),order.clocks(),
+      tr(HomePages::widgets),order.size()-order.clocks());
+    l.label(t24,tr(HomePages::title),CX,58,color,1,279);
+    l.label(t24,summary,CX,116,TEXT,1,363);
+    l.label(t20,tr({"Active face","Esfera activa","Esfera activa","Quadrante attivo"}),CX,162,DIM,1,366);
+    l.label(t24,HomePages::name(char('0'+offer.slot)),CX,196,TEXT,1,370);
+    l.label(t20,tr({"Check code","Revisa el código","Revisa el codi","Verifica il codice"}),CX,240,DIM,1,320);
+    l.label(t24,code,CX,271,color,1.1f,305);
+  } else if(profile) {
     char code[32],server[32];
     snprintf(code,sizeof(code),"%08lx",(unsigned long)offer.crc);
     l.label(t20,"Mica Web · Bluetooth",CX,53,color,1,285);

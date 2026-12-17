@@ -279,7 +279,7 @@
     el("keyNote").textContent="";
     showTab("start");draw(17);
     el("stage").scrollIntoView({block:"start"});
-  });
+  },refreshStudio.homePending);
   const navigation=[...document.querySelectorAll("nav button,#labToggle,header [data-tab]")];
   const sections=[...document.querySelectorAll(".actions>[data-page]")];
   let tab="start",shown="",afterPortal=null;
@@ -349,6 +349,7 @@
   if(location.hash==="#notes")go(1);
   if(location.hash==="#avui")go(2);
   if(location.hash==="#inici")go(47);
+  if(location.hash==="#ordena")el("arrangeHome").click();
   if(location.hash==="#dreceres")go(43);
   if(location.hash==="#avisos"){for(let n=0;n<3;n++)go(32);go(44)}
   if(location.hash==="#llanterna")go(45);

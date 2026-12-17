@@ -1,6 +1,6 @@
 # MIC2 · especificació del binari i del protocol
 
-Aquesta guia complementa [MICA2](mica2.md). Va adreçada a qui vol escriure un compilador, un visor o un client de sincronització. Descriu el format que implementen el Taller, la Mica del navegador i el firmware de la RC9. El [compilador de referència](../sdk/mica.js) produeix el mateix programa a partir de la mateixa font. El lector del firmware comprova el programa complet abans d’autoritzar la instal·lació.
+Aquesta guia complementa [MICA2](mica2.md). Va adreçada a qui vol escriure un compilador, un visor o un client de sincronització. Descriu el format que implementen el Taller, la Mica del navegador i el firmware de la RC10. El [compilador de referència](../sdk/mica.js) produeix el mateix programa a partir de la mateixa font. El lector del firmware comprova el programa complet abans d’autoritzar la instal·lació.
 
 ## Convencions
 
@@ -155,6 +155,7 @@ Les ordres circulen dins del transport de micaOS. Utilitza una sessió autoritza
 | `@KN` | Llegeix les dreceres i l’esfera seleccionada. Una línia K i el final `@N=`. |
 | `@KN2` | A partir de la RC8, llegeix també la distribució dels gestos. Manté la resposta original si omets el sufix. |
 | `@KN3` | A partir de la RC9, retorna els camps de K2 i l’ordre personalitzat de l’inici. |
+| `@KN4` | A partir de la RC10, obté l’ordre, l’esfera activa, la disponibilitat de Casa i les identitats dels quatre espais d’esfera. |
 | `@+NTLLLLCCCCCCCC` | Comença un fitxer. T és el tipus, LLLL la mida hexadecimal de quatre xifres i CCCCCCCC el CRC hexadecimal de vuit. |
 | `@:NOOOO` + bytes | Afegeix d’1 a 158 bytes en ordre. OOOO és el desplaçament hexadecimal de quatre xifres. El primer és `0000`. |
 | `@=N` | Tanca la càrrega quan s’hagin enviat exactament tots els bytes. |
@@ -180,6 +181,7 @@ Tipus de fitxer del Taller relacionats amb aquesta especificació.
 - `F` transporta un MIC2 d’esfera. Un cop confirmat i instal·lat, s’activa.
 - `A` transporta un MIC2 d’app o un paquet MICA1 compatible. La mena de la capçalera ha de concordar amb la petició.
 - `B` transporta fins a 4.096 bytes de JSON de preferències per l’enllaç autenticat de telèfon. L’aplicació de canvis requereix revisió al dispositiu. Els transports per USB i pel panell tenen els seus propis canals de configuració.
+- `L` aplica conjuntament l’ordre de l’inici i l’esfera activa per Bluetooth, USB o el panell. Requereix una lectura K4 prèvia i confirmació local.
 - `P` i `H` es reserven als formats de mascota i Casa. Un MIC2 enviat per aquests canals no obté privilegis.
 
 Al panell, `POST /studio` rep la capçalera de 23 bytes i el cos sencer en una única petició per a `+`. El servidor genera les trames de continuació i fi. Consulta `GET /studio` per a les respostes, separades per salts de línia. L’accés al panell continua subjecte al PIN, la sessió i l’origen permesos.
@@ -253,7 +255,7 @@ La resposta esperada amb la primera esfera personalitzada activa seria `@19a702b
 
 `face` és l’índex de l’esfera activa. Els valors de 0 a 3 són les esferes inicials. Del 4 al 7 corresponen a esferes del Taller. La RC9 afegeix les integrades opcionals 8 i 9. La relació amb l’inventari és `face = espai - 6`. Per transferir una configuració, instal·la primer els paquets que calguin, torna a consultar `@?N`, resol les identitats al dispositiu de destí i aplica l’esfera al final. No copiïs el número d’espai de la Mica virtual a cegues. En acabar verifica `@KN`.
 
-En una RC9 pots enviar `{"face":0,"pages":"0D1289"}` en una operació de preferències. Consulta `@KN3` quan acabis. Aquest exemple conserva les dreceres i els gestos de l’exemple K2.
+Des de la RC9 pots enviar `{"face":0,"pages":"0D1289"}` en una operació de preferències. Consulta `@KN3` quan acabis. Aquest exemple conserva les dreceres i els gestos de l’exemple K2.
 
 ```text
 @K19a702bc3
@@ -274,6 +276,36 @@ En una RC9 pots enviar `{"face":0,"pages":"0D1289"}` en una operació de prefer�
 Resol **totes** les esferes de la cadena per identificador i CRC al destí, també les inactives. Si en falta una, instal·la-la abans o atura el traspàs. L’estat del giny Casa depèn de la fixació de la seva configuració local. Consulta `@DN` després de configurar-la. Si està fixada i no hi figura, s’insereix `H` en segon lloc. Si no està fixada es descarta `H`. La resposta K3 retorna l’ordre efectiu. Els permisos de xarxa es gestionen per separat.
 
 En arrencar, el firmware llegeix `prefs4` de 152 bytes. Si falta o és invàlid, intenta migrar `prefs3` de 132 bytes, `prefs2` de 132 bytes i després `prefs` de 88 bytes. En migrar inicialitza l’ordre automàtic. La versió 3 conserva els gestos i la llanterna. La migració des de la versió 2 preserva les tres dreceres i els identificadors. La versió 1 conserva el doble clic de 0 a 3 i inicialitza el triple clic a menú i la pulsació llarga a No molestis. Les migracions des de les versions 1 i 2 inicialitzen els tres camps de gestos i llanterna amb `swipes=0`, to blanc i nivell 3. Es conserven els registres antics per si es torna al firmware anterior. Els perfils xifrats MWEB1 de deu espais poden incorporar-se a la disposició de catorze. La restauració comprova els registres en una instància temporal abans de substituir la sessió.
+
+### Canvi d’ordre amb revisió, RC10
+
+Primer llegeix l’inventari. Amb `@KN4` obtens una línia `@NK|4|face|pages|pin|ids|stamp` seguida del final `@N=`. És una consulta independent dels gestos i del botó.
+
+- `pin` val `0` si Casa no té entitats disponibles, `1` si el giny està disponible però ocult i `2` si està fixat. No s’envien les entitats, el servidor ni el testimoni de Casa.
+- `ids` conté quatre camps separats per comes, un per espai d’esfera del 10 al 13. Cada camp és el CRC32 del cos en vuit xifres hexadecimals minúscules o `-` si és buit. Compara’ls amb l’inventari.
+- `stamp` és el CRC32 dels bytes ASCII entre `K` i el final d’`ids`, tots dos inclosos. Detecta canvis simultanis. L’autenticació continua a càrrec de l’enllaç i l’autorització al canell.
+- Si `pages` és buit, construeix l’ordre inicial amb `0123` i les esferes instal·lades per ordre d’espai. Amb `pin=2` insereix `H` després de `0`. Una vegada personalitzat l’ordre, `pages` indica totes les pàgines visibles.
+
+Envia el tipus `L` amb un cos ASCII `L1|stamp|face|pages` de 15 a 32 bytes sense terminador. La llista ha de ser explícita, vàlida i incloure l’esfera activa. Incloure `H` fixa el giny. Ometre’l l’amaga i conserva la configuració de Casa. No es canvien els botons, les dades de xarxa ni la resta de preferències.
+
+Aquest intercanvi afegeix Brisa i Avui, posa Brisa al principi i l’activa. Cada consulta i cada escriptura tenen un identificador nou. Entre la confirmació i l’última consulta el Taller també actualitza l’inventari.
+
+```text
+→ @Kdeadbeef4
+← @deadbeefK|4|0||0|-,-,-,-|d1e3b8eb
+← @deadbeef=
+→ @+19a702bcL001467fb688b
+→ @:19a702bc0000L1|d1e3b8eb|8|80123D
+→ @=19a702bc
+← @19a702bc?
+  comprova 67fb688b i confirma al canell
+← @19a702bc+
+→ @K29a702bd4
+← @29a702bdK|4|8|80123D|0|-,-,-,-|26558e5c
+← @29a702bd=
+```
+
+El firmware comprova `stamp` abans de proposar el canvi i de nou en acceptar-lo. `!stale` indica una distribució modificada o una pàgina indisponible. Conserva l’esborrany, actualitza l’inventari i K4 i mostra les diferències. Si ha canviat el contingut d’un espai utilitzat, cal tornar a triar l’esfera. Després de `+` verifica la llista completa, l’esfera activa, els quatre CRC i l’estat de Casa. Si s’interromp la connexió, torna a llegir abans de repetir una escriptura.
 
 ## Emmagatzematge intern
 

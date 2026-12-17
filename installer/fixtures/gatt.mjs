@@ -5,7 +5,7 @@
 import {strict as assert} from "node:assert";
 const address="02:03:04:05:06:07";
 const uuid=i=>"818fc000-7191-4918-b703-491a2a69010"+i;
-export async function central(page,io){
+export async function central(page,io,{install=true}={}){
   const chooser=await page.context().newCDPSession(page);
   const cdp=await page.context().browser().newBrowserCDPSession();
   const bt=(cmd,args={})=>cdp.send("BluetoothEmulation."+cmd,args);
@@ -13,10 +13,16 @@ export async function central(page,io){
   await chooser.send("DeviceAccess.enable");
   await bt("enable",{state:"powered-on",leSupported:true});
   await bt("simulatePreconnectedPeripheral",{address,name:"micaOS",manufacturerData:[],knownServiceUuids:[uuid(0)]});
-  const {serviceId}=await bt("addService",{address,serviceUuid:uuid(0)});
-  const add=async(i,properties)=>(await bt("addCharacteristic",{serviceId,characteristicUuid:uuid(i),properties})).characteristicId;
-  const rx=await add(1,{write:true,writeWithoutResponse:true}),tx=await add(2,{notify:true});
-  await bt("addDescriptor",{characteristicId:tx,descriptorUuid:"00002902-0000-1000-8000-00805f9b34fb"});
+  // Chromium discards the emulated attribute table on a simulated link
+  // loss. A real peripheral exposes its service again on the next link.
+  let rx,tx;
+  const services=async()=>{
+    const {serviceId}=await bt("addService",{address,serviceUuid:uuid(0)});
+    const add=async(i,properties)=>(await bt("addCharacteristic",{serviceId,characteristicUuid:uuid(i),properties})).characteristicId;
+    rx=await add(1,{write:true,writeWithoutResponse:true});tx=await add(2,{notify:true});
+    await bt("addDescriptor",{characteristicId:tx,descriptorUuid:"00002902-0000-1000-8000-00805f9b34fb"});
+  };
+  if(install)await services();
   const history=[],selected=new Set();
   chooser.on("DeviceAccess.deviceRequestPrompted",async({id,devices})=>{
     if(selected.has(id))return;
@@ -56,5 +62,5 @@ export async function central(page,io){
     };
   });
   return {history,notify:bytes=>page.evaluate(b=>window.remoteNotification(b),bytes.toString("base64")),
-    drop:()=>bt("simulateGATTDisconnection",{address}),advertise};
+    drop:()=>bt("simulateGATTDisconnection",{address}),advertise,services};
 }

@@ -14,7 +14,7 @@ Amb l’HTML autònom només necessites una **Waveshare ESP32-S3 Touch AMOLED 1.
 | `Pont/Inicia-el-pont.command` | Engega l’assistent en un Mac. A Linux fes servir `bash Pont/Inicia-el-pont.command`. |
 | `Pont/Inicia-el-pont.cmd` | Engega el pont a Windows amb Python. |
 | `Pocket/` | Aplicacions d’Android i macOS. Els projectes d’iOS i watchOS són a `companion/apple` del codi font. |
-| `micaOS-0.9.0-rc9.mica` | Actualitza per Wi-Fi un rellotge que ja tingui micaOS i la mateixa clau pública. |
+| `micaOS-0.9.0-rc10.mica` | Actualitza per Wi-Fi un rellotge que ja tingui micaOS i la mateixa clau pública. |
 | `USB/` | Eines de terminal, imatges per segments i manifest de verificació. |
 
 Els ponts d’IA i les aplicacions són opcionals. No cal configurar cap compte per tenir hora, personatge, gravadora, alarma, temporitzador o joc.
@@ -46,7 +46,9 @@ Si tens Python i OpenSSL, obre un terminal a la carpeta descomprimida i executa 
 - **Bluetooth.** Obre **Bluetooth → Connecta**. Vincula [Mica Pocket](pocket.md) i copia el PIN al diàleg del sistema. El rellotge rep l’hora en connectar-se.
 - **Sense xarxa.** Toca **Data i hora** a la benvinguda o obre **Rellotges** i llisca fins a l’editor. Selecciona l’hora, els minuts, el dia, el mes, l’any o el fus. Prem `+` o `−` i després **Desa**. L’hora de Barcelona correspon a Madrid. Si la placa es queda sense alimentació, revisa l’hora en tornar a engegar.
 
-Per canviar les pàgines de l’inici, **mantén el dit quiet un segon sobre l’esfera** o obre **Ajustos → Edita l’inici**. Amb **Afegeix** tria una esfera o un giny. **Treu** l’amaga i **Mou** et deixa triar la posició. Prem **Fet** després de moure i **Desa** en acabar. [Guia amb captures](gestos.md).
+Per organitzar l’inici des del mòbil o el navegador, toca **Ordena l’inici** a Mica Pocket o Mica Web, o **Taller → Inici** al panell Wi-Fi. Arrossega una esfera o un giny des d’**Afegeix**, mou-lo pels sis punts o deixa’l anar a **Treu de l’inici**. Prem **Sincronitza** i confirma al rellotge. [Prova-ho abans d’instal·lar](../build/Prova-micaOS.html#ordena).
+
+Per canviar les pàgines directament al canell, **mantén el dit quiet un segon sobre l’esfera** o obre **Ajustos → Edita l’inici**. Amb **Afegeix** tria una esfera o un giny. **Treu** l’amaga i **Mou** et deixa triar la posició. Prem **Fet** després de moure i **Desa** en acabar. [Guia amb captures](gestos.md).
 
 A **Ajustos → Personalitza**, llisca per canviar d’opció. Toca els costats del control per ajustar esfera, color, volum, espera, sempre activa, apagada, silenci, estalvi, dreceres de BOOT, personatge i gestos de l’esfera. **Pantalla** permet ajustar la brillantor. A **Idioma** pots escollir català, anglès, castellà o italià.
 
@@ -63,7 +65,7 @@ El rellotge crea un **punt d’accés Wi-Fi propi**. Pots configurar-lo a casa, 
 ![Dues pantalles de prova amb el primer QR de connexió i el segon d’accés al panell](previews/qr-pair.png)
 
 4. A **Ajustos**, canvia el nom, el color, l’esfera, la brillantor o el volum. Si vols connectar la Mica al router, activa el canvi de xarxa, prem **Cerca xarxes** i tria la de 2,4 GHz o escriu-ne el nom. Introdueix la contrasenya i desa els ajustos. Si ja n’hi ha una de desada, pots mantenir-la sense haver de tornar a escriure’n la clau. En aquest formulari també pots importar `mica-private.json` del [pont de veu](openclaw.md).
-5. Obre **Taller** per crear una mascota, instal·lar una miniaplicació o canviar les dreceres del menú. [Guia del taller](taller.md). Revisa i confirma al rellotge les instal·lacions, actualitzacions i eliminacions.
+5. Obre **Taller** per ordenar l’inici, crear una mascota, instal·lar una miniaplicació o canviar les dreceres del menú. [Guia del taller](taller.md). Revisa i confirma al rellotge les instal·lacions, actualitzacions i eliminacions.
 6. A **Notes**, escolta una gravació, salta a una marca, descarrega’n una còpia o suprimeix-la. A **Sistema**, envia un paquet signat per actualitzar el firmware. L’aprovació de la instal·lació es fa a la pantalla de la Mica.
 7. Prem **Tanca la xarxa**. També es tanca en sortir de la pantalla del rellotge, quan es bloqueja o després de cinc minuts sense activitat. Si has desat la Wi-Fi, deixa que la Mica comprovi si s’hi pot connectar. Si falla, comprova el nom, la contrasenya i la banda del router. Torna a activar Bluetooth si vols rebre els avisos del telèfon.
 

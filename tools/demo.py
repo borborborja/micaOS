@@ -15,7 +15,7 @@ BUILD = ROOT / "build"
 def render():
     src = ROOT / "simulator"
     page = shell((src/"index.html").read_text(), offline=True)
-    exporter="\n".join(("function setupDemoProfile(g,el,program,onRestore){",
+    exporter="\n".join(("function setupDemoProfile(g,el,program,onRestore,homePending){",
         segment(read("main.js"),"  const text=new TextDecoder","  let tab="),
         "const builtinCasa="+json.dumps((ROOT/"apps/casa.micaapp").read_text())+";",
         interface("portable.js"),(src/"export.js").read_text(),"}"))

@@ -22,6 +22,22 @@ async function capture(p,name){
 await laboratory(async({page:p,tab})=>{
   await p.waitForTimeout(780);
   await capture(p,"mica-web");
+  await p.click("#arrangeHome");
+  await p.locator("#arrangeEditor").waitFor();
+  await p.click("#arrangeAdd");
+  await p.click('.deckChoice[data-code="D"]');await p.click('.deckChoice[data-code="W"]');
+  await p.click("#arrangeAdd");
+  await p.setViewportSize({...viewport,height:1250});
+  await p.evaluate(()=>window.scrollTo(0,0));
+  await p.waitForTimeout(380);
+  const from=await p.locator('.deckRow[data-code="D"] .deckGrip').boundingBox();
+  const to=await p.locator('.deckRow[data-code="1"]').boundingBox();
+  await p.mouse.move(from.x+from.width/2,from.y+from.height/2);await p.mouse.down();
+  await p.mouse.move(to.x+to.width*.58,to.y+8,{steps:10});
+  await p.locator('.deckRow[data-code="1"].deckBefore').waitFor();
+  await p.screenshot({path:join(output,"ordena-inici.png"),animations:"disabled"});
+  await p.mouse.up();
+  await p.click("#arrangeUndo");await tab("start");await p.setViewportSize(viewport);
   await p.click("#tryDesigns");
   await p.locator("#studio [data-design=marea]").click();
   await p.locator("#bezel #designPreview").waitFor();
@@ -62,6 +78,15 @@ async function phone(){
   await p.waitForSelector('#pocket[data-mode="3"]');
 }
 try{
+  await p.setViewportSize({width:390,height:844});
+  await open("ordena");await get("#arrangeEditor").waitFor();
+  await get("#arrangeAdd").click();await get('.deckChoice[data-code="D"]').click();
+  await get("#arrangeFaces").click();await get('.deckChoice[data-code="8"]').click();
+  await get("#arrangeAdd").click();await get('.deckRow[data-code="8"] .deckPage').click();
+  await get("#arrangeTab").evaluate(e=>e.scrollIntoView({block:"start"}));
+  await p.waitForTimeout(330);await p.mouse.move(2,2);
+  await p.screenshot({path:join(output,"ordena-mobil.png"),animations:"disabled"});
+  await p.setViewportSize(viewport);
   await open("mascotes");
   await get("#petsSaved").click();await get("#samples .row").nth(1).locator("button").click();
   await get("#quickSend").click();await approve();

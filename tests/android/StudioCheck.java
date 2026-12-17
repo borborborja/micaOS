@@ -1,6 +1,9 @@
 package cat.micaos.pocket;
 
 import android.app.Instrumentation;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.MotionEvent;
 import android.content.*;
 import java.util.*;
 import java.util.zip.CRC32;
@@ -43,6 +46,49 @@ final class StudioCheck {
   void until(String expression,int attempts)throws Exception{
     for(int i=0;i<attempts;i++){if("true".equals(js(expression)))return;Thread.sleep(45);}
     throw new AssertionError("Workshop condition failed "+expression+", "+js("$('status').textContent"));
+  }
+  // Deliver touch events to Android's real WebView, not synthetic DOM
+  // events. The test only addresses the current Activity's own window.
+  void drag(String selector,String target)throws Exception{
+    String startRect="root.querySelector("+JSONObject.quote(selector)+").getBoundingClientRect()";
+    String destination=target==null?startRect:"root.querySelector("+JSONObject.quote(target)+").getBoundingClientRect()";
+    js("(()=>{const a="+startRect+",b="+destination+";"+
+        "scrollBy(0,(a.y+a.height/2+b.y+b.height/2-innerHeight)/2);return true})()");
+    Thread.sleep(140);
+    JSONArray rect=new JSONArray(js("(()=>{const a="+startRect+",b="+destination+";"+
+        "return [a.x+a.width/2,a.y+a.height/2,b.x+65,b.y+12,innerWidth,innerHeight]})()"));
+    int width=rect.getInt(4),height=rect.getInt(5);
+    float x=(float)rect.getDouble(0),y=(float)rect.getDouble(1);
+    float tx=target==null?width/2f:(float)rect.getDouble(2),ty=target==null?height-40:(float)rect.getDouble(3);
+    require(width>0&&ty>0&&ty<height&&y>0&&y<height-55,"Home drag outside WebView "+rect);
+    final long start=SystemClock.uptimeMillis();
+    for(int i=0;i<=15;i++){
+      final float f=Math.min(i/14f,1);
+      final int kind=i==0?MotionEvent.ACTION_DOWN:i==15?MotionEvent.ACTION_UP:MotionEvent.ACTION_MOVE;
+      test.runOnMainSync(()->{
+        android.webkit.WebView web=activity.workshop.web;
+        float scale=(float)web.getWidth()/width;
+        MotionEvent event=MotionEvent.obtain(start,SystemClock.uptimeMillis(),kind,(x+f*(tx-x))*scale,(y+f*(ty-y))*scale,0);
+        event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        web.dispatchTouchEvent(event);event.recycle();
+      });
+      Thread.sleep(28);
+      if(i==11)until("!!root.querySelector('.deckGhost')");
+    }
+  }
+  void keepDraft()throws Exception{
+    Workshop workshop=activity.workshop;
+    Field pending=Workshop.class.getDeclaredField("homePending");pending.setAccessible(true);
+    Field discard=Workshop.class.getDeclaredField("discard");discard.setAccessible(true);
+    test.waitForIdleSync();
+    for(int i=0;i<60&&!pending.getBoolean(workshop);i++)Thread.sleep(40);
+    require(pending.getBoolean(workshop),"Native layer did not receive dirty home flag");
+    test.runOnMainSync(workshop::requestClose);
+    android.app.AlertDialog dialog=(android.app.AlertDialog)discard.get(workshop);
+    require(dialog!=null&&activity.workshop==workshop,"Discard confirmation missing");
+    test.runOnMainSync(()->dialog.getButton(DialogInterface.BUTTON_NEGATIVE).performClick());
+    test.waitForIdleSync();
+    require(activity.workshop==workshop,"Workshop closed after continuing");
   }
   void photo()throws Exception{
     String example;
@@ -113,7 +159,7 @@ final class StudioCheck {
     line(token,"=");
     if(pet==null){
       String info=tag(next('I'));
-      line(info,"I|1|0.9.0-rc9|0|0|1|83|"+"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");line(info,"=");
+      line(info,"I|1|0.9.0-rc10|0|0|1|83|"+"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");line(info,"=");
     }
     byte[] query=next('K');
     require(query.length==11 && query[10]=='2',"Missing gesture negotiation");

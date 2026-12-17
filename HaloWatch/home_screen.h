@@ -72,11 +72,8 @@ static void apply(){
   const char focus=draft.pages[cursor];
   const unsigned clock=Order::clock(focus)?unsigned(focus-'0'):
                        draft.find(char('0'+ui.face))>=0?ui.face:draft.firstClock();
-  const bool pin=draft.find('H')>=0;
   const auto error=tr({"Could not save","Error al guardar","No s’ha pogut desar","Errore salvataggio"});
-  if(pin!=originallyPinned && !Studio::pinHome(pin,true)){key_message(error);return;}
-  if(!Mica::setHome(draft,clock)){
-    if(pin!=originallyPinned)Studio::pinHome(originallyPinned,true);
+  if(!Studio::saveLayout(draft,clock)){
     version=Studio::revision();
     key_message(error);
     return;

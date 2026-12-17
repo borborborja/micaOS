@@ -133,6 +133,7 @@ static int commandLine(const std::string &message){
     assert(Studio::readHome(p) && !strcmp(p.token,"eyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890"));
     Studio::close();
   }else if(message=="check-removed")return Studio::homeSlot()!=-1;
+  else if(message=="check-layout")return Mica::settings.face!=8 || strcmp(Mica::settings.home.pages,"80123D");
   else if(message=="glass") {
     assert(Studio::open(0));
     Studio::Screen panel;

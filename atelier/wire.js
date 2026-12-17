@@ -46,7 +46,24 @@ function inventory(lines) {
   if(items.length!==count || +!!custom!==pet || faces.filter(f=>f.active).length>1)throw err();
   return {mask,free,heap,minimum,psram,items,faces,custom,demo:!!demo,ready:!!available,damage};
 }
+// K4 never transfers the private Casa profile. The content digest binds
+// each downloaded dial to its current slot, including unused ones.
+function readArrangement(lines){
+  const f=lines[0]?.split("|")||[],[kind,version,face,pages,pin,ids,stamp]=f;
+  const fail=()=>Error("La Mica no ha confirmat l’ordre de l’inici. Torna a actualitzar.");
+  if(lines.length!==1 || f.length!==7 || kind!=="K" || version!=="4" ||
+     !/^\d$/.test(face) || !MicaButtons.validPages(pages) || !/^[012]$/.test(pin) ||
+     !/^(?:-|[a-f0-9]{8})(?:,(?:-|[a-f0-9]{8})){3}$/.test(ids) ||
+     crc(enc.encode(f.slice(0,-1).join("|")))!==stamp)throw fail();
+  let factory="0"+(pin==="2"?"H":"")+"123";
+  ids.split(",").forEach((id,i)=>{if(id!=="-")factory+=String(4+i)});
+  const order=pages||factory;
+  if(!order.includes(face) || order.includes("H")!==(pin==="2") ||
+     [...order].some(c=>/[4567]/.test(c)&&!factory.includes(c)))throw fail();
+  return {face,pages,order,pin,ids,stamp};
+}
 function readKeys(lines,variant){
+  if(variant==="4")return readArrangement(lines);
   const f=lines[0]?.split("|")||[],layout=variant==="3",gestures=layout||variant==="2";
   if(lines.length!==1 || f.length!==(layout?11:gestures?10:9) || f[0]!=="K" || f[1]!== (layout?"3":gestures?"2":"1") ||
      ![2,4,6].every(i=>/^(?:[0-9]|1[0-6])$/.test(f[i])) || !/^[0-9]$/.test(f[8]) || (layout&&!MicaButtons.validPages(f[10])) ||
@@ -87,7 +104,7 @@ async function requestStudio(op,detail="",bytes=null) {
     if(bytes) {
       const digest=crc(bytes);
       const header=enc.encode("@+"+id+op+hex(bytes.length,4)+digest);
-      report("Enviant "+(op==="P"?"la mascota":op==="F"?"l’esfera":op==="H"?"Casa":op==="B"?"els ajustos":"l’app")+"…",false,0);
+      report("Enviant "+(op==="P"?"la mascota":op==="F"?"l’esfera":op==="H"?"Casa":op==="B"?"els ajustos":op==="L"?"l’inici":"l’app")+"…",false,0);
       if(service.wide)await sender(concat(header,bytes));
       else {
         await sender(header);
@@ -161,11 +178,13 @@ async function transact(op,detail="",bytes=null,home=null) {
   setBusy(true,op==="?");
   let final="",bad=false,changed=false;
   try {
+    if(arrangeCheck)await arrangeCheck;
     if(op!=="?"){
       await requestStudio(op,detail,bytes);
       changed=true;
       final=op==="H"?(home.pin?"Casa desada. Llisca cap a l’esquerra des de l’esfera.":"Casa desada. Obre-la des del menú del rellotge."):
         op==="A"?(parseApp(bytes).id==="casa"?"Casa instal·lada. Toca Configura per vincular Home Assistant.":"App instal·lada. La tens al menú del rellotge."):
+        op==="L"?"Inici sincronitzat i verificat.":
         op==="B"?"Dreceres de BOOT verificades al rellotge.":
         op==="F"?"Esfera instal·lada i activa. La pots canviar lliscant des de l’inici.":
         op==="S"?"Esfera activa al rellotge.":op==="-"&&parseInt(detail[0],16)>=10?"Esfera retirada.":
@@ -174,8 +193,9 @@ async function transact(op,detail="",bytes=null,home=null) {
     }
     device=await requestStudio("?");
     if(service.keys && device.ready)device.keys=await physicalPreferences();
+    if(tab==="arrange" && device.ready)await readDeck(device);
     if(changed) {
-      const matches=op==="B"?device?.keys&&Object.entries(JSON.parse(text.decode(bytes))).every(([k,v])=>v===device.keys[k]):
+      const matches=op==="L"?matchesDeck(device?.layout,home):op==="B"?device?.keys&&Object.entries(JSON.parse(text.decode(bytes))).every(([k,v])=>v===device.keys[k]):
         op==="H"?device?.ready && device.items.some(x=>x.id==="casa") &&
           matchesHome(await requestStudio("D"),home):reflectsChange(op,detail,bytes);
       if(!matches) {
@@ -183,17 +203,22 @@ async function transact(op,detail="",bytes=null,home=null) {
         final="El rellotge ha respost, però la llista no coincideix. Actualitza-la abans de repetir el canvi.";
         return;
       }
+      if(op==="L")acceptDeck(device.layout);
       if(op==="H")closeHome();
       if(op==="A")imported=null;
       if(op==="P" || (op==="-" && detail[0]==="8"))await service.changedPet?.(device.custom);
       await service.changed?.(op);
     }
   } catch(e) {
+    if(op==="L" && !changed && online && !removed && e.message===reasons.stale){
+      try{device=await requestStudio("?");if(device.ready)await readDeck(device)}
+      catch{device=null}
+    }
     if(op==="?" || changed || !online){device=null;if(op==="H" && !removed)closeHome()}
     final=changed?"La Mica ha respost. Actualitza per confirmar com ha quedat la llista.":e.message||"Revisa la connexió.";
     bad=true;
   } finally {
-    if(!removed){setBusy(false);repaint();report(final,bad)}
+    if(!removed){setBusy(false);repaint();report(final,bad);if(tab==="arrange")scheduleDeckCheck()}
   }
 }
 function discard(item){transact("-",hex(item.slot,1)+item.crc)}

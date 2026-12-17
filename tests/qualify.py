@@ -37,7 +37,7 @@ class Checks(unittest.TestCase):
         self.assertIsNone(qualify.parse(sample+b" heap=0"))
         self.assertIsNone(qualify.parse(sample[:120]))
         self.assertEqual(self.first,qualify.parse(sample+b" other=141"))
-        self.assertEqual(qualify.issues([self.first,self.last],version="0.9.0-rc9"),[])
+        self.assertEqual(qualify.issues([self.first,self.last],version="0.9.0-rc10"),[])
 
     def test_image(self):
         port=Port()

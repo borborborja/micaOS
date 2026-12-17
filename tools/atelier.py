@@ -24,7 +24,7 @@ def workshop(*, visual=False):
     examples = [(ROOT / "designs" / name).read_text(encoding="utf-8") for name in DESIGN_FILES]
     script = read("main.js").replace("/*design*/",read("design.js"))
     extra = ROOT / "browser"
-    styles = read("style.css")
+    styles = read("style.css") + "\n" + read("arrange.css")
     if visual:
         styles += "\n" + (extra / "layers.css").read_text(encoding="utf-8")
     script = script.replace("/*VISUAL*/", (extra / "layers.js").read_text(encoding="utf-8") if visual else "")
@@ -35,7 +35,7 @@ def workshop(*, visual=False):
         "EXAMPLES": json.loads((ROOT / "mascotes/receptes.json").read_text(encoding="utf-8")),
     }.items():
         script = script.replace("/*" + marker + "*/", json.dumps(value, ensure_ascii=False).replace("<", "\\u003c"))
-    for name in ("wire", "apps", "casa", "pixels", "import", "creator", "paint", "coat"):
+    for name in ("wire", "apps", "arrange", "casa", "pixels", "import", "creator", "paint", "coat"):
         script = script.replace(f"/*{name}*/", read(f"{name}.js"))
     shared = [(ROOT / "sdk" / item).read_text(encoding="utf-8") for item in ("buttons.js","mica.js")]
     script = "\n".join(shared + [script])

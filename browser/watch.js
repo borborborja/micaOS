@@ -7,7 +7,7 @@ const localTime=zone=>{
   const d=Object.fromEntries(zones[zone].formatToParts(new Date()).map(x=>[x.type,+x.value]));
   return Date.UTC(d.year,d.month-1,d.day,d.hour,d.minute,d.second)/1000;
 };
-let wifi={ssid:"",password:""},collection={items:{},selected:""},prefsDirty=false,chosenColor=0;
+let wifi={ssid:"",password:""},collection={items:{},selected:""},prefsDirty=false,chosenColor=0,loadedFace=0;
 function checkWifi(ssid,password,open=false){
   if(typeof ssid!=="string" || typeof password!=="string" || /[\x00-\x1f\x7f]/.test(ssid+password) ||
      enc.encode(ssid).length>32 || (!ssid&&password))throw Error("Escriu un nom de xarxa de fins a 32 bytes.");
@@ -40,13 +40,16 @@ function loadSettings(){
   $("ptt").checked=!!(o.speech&2);$("name").value=o.name;$("city").value=o.city;
   $("ssid").value=wifi.ssid;$("wifiKey").value=wifi.password;
   $("openNetwork").checked=!!wifi.ssid&&!wifi.password;
-  markColor(o.color);ranges();prefsDirty=false;
+  markColor(o.color);ranges();prefsDirty=false;loadedFace=o.face;
 }
 function applyPreferences(){
   const o=settings();
   for(const key of prefsKeys){
     const c=$(key);
     if(!c)continue;
+    // A home edit can change the active face while a different preference
+    // is still being edited. Don't put back the stale dropdown selection.
+    if(key==="face" && c.selectedIndex===loadedFace)continue;
     if(!c.checkValidity()){c.reportValidity();throw Error("Revisa els camps marcats.")}
     if(key==="alarm"){const [h,m]=c.value.split(":").map(Number);o.alarm=h*60+m}
     else if(c.type==="checkbox")o[key]=+c.checked;
@@ -98,7 +101,7 @@ async function petLibrary(op,id,item){
 function switchStudio(physical){
   if(studio?.busy||physicalStudio===physical)return;
   if(!confirm("Canvia el destí del Taller? Es tancarà l’editor. Conserva els dissenys abans de canviar."))return;
-  openStudio("apps",physical);
+  openStudio(studio?.tab==="arrange"?"arrange":"apps",physical);
 }
 function openStudio(sub,physical=false){
   if(physical&&!radio?.verified){showTab("ble");return}
@@ -108,15 +111,19 @@ function openStudio(sub,physical=false){
   $("toVirtual").setAttribute("aria-pressed",!physical);$("toWrist").setAttribute("aria-pressed",physical);
   $("studioTip").classList.toggle("physical",physical);
   $("studioTip").textContent=physical?physicalTip(radio):
-    "Confirma els canvis a l’esfera virtual. Desa el perfil per conservar les apps, els dissenys desats i la mascota adoptada.";
+    "Desa el perfil per conservar l’inici, les apps, els dissenys i la mascota.";
   if(studio){
     if(sub)studio.changeTab(sub);
     studio.visible(true);return;
   }
   if(physical){
     const dev=radio;
+    const homeDraft=wristDraft?.peer===dev.device.id?wristDraft?.draft:null;
+    wristDraft=null;
     studio=makeWorkshop($("studio"),{
+      homeDraft,
       tab:sub||"apps",preview:g,dock:MicaStage.attach,online:true,library:petLibrary,keys:true,firmware:dev.info.version,...bleService(dev),
+      layout(state){if(radio===dev){dev.appearance.face=Number(state.face);displayBLE(dev)}},
       busy(){queueMicrotask(micUI)},
       approval(){notify("Comprova el codi i confirma al rellotge físic.",false,10000)},
       changed(){notify("Canvi verificat al rellotge físic.")}
@@ -133,7 +140,7 @@ function openStudio(sub,physical=false){
     changedPet(){if(!prefsDirty)loadSettings()},
     changed(op){
       if(op==="-"&&g.webHome()<0&&previousHost){clearEditor();tickets.clear()}
-      if(["P","F","S","-"].includes(op))go(20);
+      if(["P","F","S","-","L"].includes(op))go(20);
       else if(op==="A"||op==="M")go(21);
       touchProfile();updateOverview();
     }
@@ -261,7 +268,8 @@ function go(where){
 function installGuest(guest,keepSession=false){
   if(keepSession)notes.carry(guest);
   else{notes.clear();agenda.clear()}
-  endCall();cancelMedia();resetKeyboard();studio?.close();studio=null;physicalStudio=false;
+  endCall();cancelMedia();resetKeyboard();studio?.close();studio=null;physicalStudio=false;wristDraft=null;
+  homeDestination();
   g=guest;source=studioTransport(g);readyWatch=true;
   viewKey="";display=clockAt=prev=0;
   $("build").textContent=$("version").textContent=source.string(g.buildNumber(),24);

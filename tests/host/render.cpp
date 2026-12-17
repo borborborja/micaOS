@@ -363,6 +363,20 @@ int main() {
     auto response=[&](const char *expect){
       char out[Studio::replySize];assert(Studio::response(link,out) && !strcmp(out,expect));
     };
+    // The local AP also needs the real on-wrist consent overlay. Decline
+    // this request and ensure the following install still works.
+    link=Studio::Link::Panel;
+    input("@K00cafe004");tick(4);
+    char snapshot[Studio::replySize],packet[64];
+    assert(Studio::response(link,snapshot) && strstr(snapshot,"@00cafe00K|4|"));
+    response("@00cafe00=");
+    std::string layout=std::string("L1|")+(strrchr(snapshot,'|')+1)+"|8|80123D";
+    snprintf(packet,sizeof(packet),"@+deadda00L%04x%08x",unsigned(layout.size()),unsigned(Studio::checksum(layout.data(),layout.size())));
+    input(packet);input("@:deadda000000"+layout);input("@=deadda00");tick(42);
+    response("@deadda00?");assert(Workshop::overlay);
+    captureScreen("layout-approve",draw);
+    gesture("tap","149 338");response("@deadda00!declined");assert(!Workshop::overlay);
+    link=Studio::Link::Demo;
     FILE *source=fopen("../../apps/aigua.micaapp","rb");
     assert(source);
     char bytes[2049]={},command[64];

@@ -50,13 +50,18 @@ try{
   await page.goto(start);
   await page.locator("nav a[href$='#boto']").click();
   await page.locator("#demoBoot[open] #demo-shortcut").waitFor();
+  await page.goto(start);
+  await page.locator('a[href$="#ordena"]').first().click();
+  await page.locator("#tryStudio #arrangeEditor .deckRow").first().waitFor();
+  await page.click('#arrangeAdd');await page.click('.deckChoice[data-code="D"]');await page.click('#arrangeSync');
+  await page.locator('#screen[data-pages="0123D"]').waitFor();
   for(const [hash,route] of [["inici",'data-editor="1"'],["dreceres",'data-panel="1"'],["avisos",'data-panel="3"'],["llanterna",'data-app="8"']]){
     await page.goto(start);
     await page.locator('a[href$="#'+hash+'"]').first().click();
     await page.locator('#screen['+route+']').waitFor();
   }
   assert.deepEqual(errors,[]);
-  console.log("SDK offline · 6 pages at 4 widths · 7 identical downloads · home, editor, BOOT, quick panel, alerts and flashlight");
+  console.log("SDK offline · 6 pages at 4 widths · 7 identical downloads · home sync, editor, BOOT, quick panel, alerts and flashlight");
 }finally{
   await browser.close();
 }

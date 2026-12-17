@@ -14,7 +14,7 @@
   }
   window.micaNative=packet=>{
     if(packet.type==="line"){workshop?.receive(packet.line);return}
-    if(packet.type==="link"){workshop?.connect(packet.connected);return}
+    if(packet.type==="link"){workshop?.connect(packet.connected,packet.sameWatch===true);return}
     const wait=calls.get(packet.key);
     if(!wait)return;
     calls.delete(packet.key);clearTimeout(wait.timer);
@@ -28,7 +28,9 @@
       imagine:prompt=>native("imagine",{prompt},125000),
       exportDesign:(name,content)=>native("design",{name,content},180000),
       exportPet:(name,content)=>native("export",{name,content},180000),
+      pendingHome:value=>native("pendingHome",{value}).catch(()=>{}),
       changedPet:()=>window.webkit?.messageHandlers?.studio ? native("changed") : undefined,
+      changed:op=>op==="L" && window.webkit?.messageHandlers?.studio ? native("changed") : undefined,
       approval:()=>window.scrollTo({top:0,behavior:"smooth"})
     });
   }

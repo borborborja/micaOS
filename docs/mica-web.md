@@ -30,9 +30,15 @@ El navegador executa les pantalles, els gestos i les miniapps de micaOS compilat
 
 ## Ordena les pàgines de l’inici
 
-A **Inici**, prem **Edita l’inici** o mantén premuda l’esfera virtual un segon. Pots [provar-ho sense connexió](../build/Prova-micaOS.html#inici). Amb el dit o el ratolí, fes servir **Afegeix**, **Treu** o **Mou** i acaba amb **Desa**. És el mateix [editor del rellotge](gestos.md).
+A **Inici → Ordena l’inici** o **Taller → Inici**, obre **Afegeix** i arrossega esferes i ginys a la llista. Mou-los pels sis punts o deixa’ls anar a **Treu de l’inici**. Toca l’esfera que vols activar i prem **Sincronitza**. [Prova l’arrossegament](../build/Prova-micaOS.html#ordena) o [practica els gestos del rellotge](../build/Prova-micaOS.html#inici).
 
-Inclou els ajustos quan transfereixis la distribució a una Mica amb la RC9. Si hi ha esferes del Taller a l’inici, inclou-les també o comprova que ja hi siguin instal·lades. La còpia adapta les posicions a les del rellotge de destí. Si deixes Casa fora de la transferència, es respecta la decisió de mostrar-la o amagar-la del rellotge.
+![El giny Avui abans d’Halo, durant un arrossegament](previews/ordena-inici.png)
+
+Amb el Bluetooth connectat, **Ordena l’inici** obre el rellotge físic. Comprova que **Rellotge físic** estigui seleccionat, compara el codi i confirma al canell. El Taller torna a llegir la distribució abans de donar el canvi per bo. Si hi ha canvis al rellotge i a l’editor, [tria quins vols conservar](gestos.md). El perfil virtual queda separat. Per editar-lo tria **Virtual** al Taller.
+
+Si es talla el Bluetooth mentre edites, mantén oberta la pestanya. **Ordena l’inici** et porta a la connexió perquè puguis recuperar l’esborrany. Torna a connectar la mateixa Mica i entra a **Ordena l’inici** per revisar el resultat. Pots cancel·lar una connexió amb una Mica diferent per conservar el que havies preparat. **Descarta l’esborrany** elimina els canvis pendents del navegador.
+
+Si encara prepares el rellotge virtual, sincronitza l’inici virtual i desa el perfil. Per copiar-lo al físic, inclou els ajustos al traspàs. Si hi ha esferes del Taller a l’inici, inclou-les també o comprova que ja hi siguin instal·lades. La còpia adapta les posicions a les del rellotge de destí. Si deixes Casa fora de la transferència, es respecta la decisió de mostrar-la o amagar-la del rellotge.
 
 ## Crea una esfera o una app
 
@@ -139,7 +145,7 @@ Obre **Bluetooth → Connecta** al rellotge desbloquejat. Desconnecta Pocket si 
 ![Sessió de prova amb el perfil recuperat, l’esfera virtual a l’esquerra i la connexió Bluetooth amb la placa de laboratori a la dreta](previews/mica-bluetooth.png)
 
 - **Copia el perfil al rellotge → Revisa els canvis → Envia al rellotge** permet triar el contingut i comprovar la compatibilitat de la versió. La consulta de l’empremta compara la imatge declarada per la placa amb la de l’instal·lador. Per a les claus, utilitza només un dispositiu de confiança.
-- **Taller → Rellotge físic** llegeix l’inventari i l’espai del canell. Pots instal·lar i retirar apps o esferes, activar una esfera, canviar les dreceres i el menú, adoptar una mascota i editar Casa. L’esfera de l’ordinador continua sent una previsualització independent. A **Hora i aparença** pots sincronitzar l’hora i copiar l’aspecte en qualsevol dels dos sentits.
+- **Taller → Rellotge físic** llegeix l’inventari i l’espai del canell. Pots ordenar les pàgines de l’inici, instal·lar i retirar apps o esferes, activar una esfera, canviar les dreceres i el menú, adoptar una mascota i editar Casa. L’esfera de l’ordinador continua sent una previsualització independent. A **Hora i aparença** pots sincronitzar l’hora i copiar l’aspecte en qualsevol dels dos sentits.
 - Per utilitzar el micròfon del rellotge, connecta el pont a **Veu**, torna a **Bluetooth** i marca **Parla des del canell**. Mantén premuda la mascota al rellotge fins a 15 segons. La pregunta completa viatja al pont quan la deixes anar. La resposta segueix el mode de veu o text del rellotge. Si surts d’aquesta pàgina o l’amagues, hauràs de reactivar l’opció.
 - Prem **Desconnecta** abans de tornar a vincular el telèfon. Després de deu minuts sense activitat, Mica Web deixa lliure l’enllaç. Per als calendaris, les notificacions i les alarmes compartides en segon pla, utilitza [Mica Pocket](pocket.md).
 

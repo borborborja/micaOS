@@ -460,7 +460,8 @@ public final class Main extends Activity {
     LinearLayout controls=row(device);
     button(controls,"Connecta",MINT,()->authorize(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},link::start));
     button(controls,"Desconnecta",INK,()->link.close("Desconnectada"));
-    button(device,"Apps i mascotes",MINT,this::openWorkshop);
+    button(device,"Ordena l’inici",MINT,()->openWorkshop("arrange"));
+    button(device,"Apps i mascotes",INK,this::openWorkshop);
     wakeButton=button(device,wakeTitle(),WakeAlarmService.ringing()!=null?MINT:INK,this::openWake);
     button(device,"Personalitza la Mica",INK,()->requestProfile("H?"));
     keep=button(device,"Mantén l’enllaç en segon pla",INK,this::background);
@@ -505,9 +506,10 @@ public final class Main extends Activity {
     String text=prefs.getString(key,"");
     if(!text.isEmpty())label(box,text,16,INK).setTextIsSelectable(true);
   }
-  void openWorkshop(){
+  void openWorkshop(){openWorkshop("pets");}
+  void openWorkshop(String tab){
     if(workshop!=null)return;
-    try{workshop=new Workshop(this);workshop.show();}
+    try{workshop=new Workshop(this,tab);workshop.show();}
     catch(Exception e){
       if(workshop!=null)workshop.close();
       status("No s’ha pogut obrir el taller. Comprova Android System WebView.");
@@ -1257,7 +1259,7 @@ public final class Main extends Activity {
       try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
       catch(ActivityNotFoundException e){status("Obre els permisos especials d’Android.");}
     });
-    label(body,"micaOS Pocket    0.9.0-rc9    ·    Android 13+",13,MUTED);
+    label(body,"micaOS Pocket    0.9.0-rc10    ·    Android 13+",13,MUTED);
   }
   private void chooseApps(){
     Intent app=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);

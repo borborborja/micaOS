@@ -41,6 +41,7 @@ function makeWorkshop(host,service) {
   const decode=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
   let tab="",active=true,removed=false,online=!!service.online,device=null,busy=false,current=null,hideTimer=0;
   let imported=null,programs=[],shelf=[],useAI=!!service.ai,refreshWhenIdle=false;
+  const workshopTabs=["pets","apps","designs","menu","arrange"];
   function report(message,bad=false,progress=null) {
     if(removed)return;
     clearTimeout(hideTimer);
@@ -55,8 +56,12 @@ function makeWorkshop(host,service) {
   let reading=false;
   function setBusy(value,readOnly=false) {
     busy=value;reading=value&&readOnly;
+    if(value && tab==="arrange"){
+      endDeckDrag();
+      if(!device?.layout && online)$("arrangeEmpty").textContent="Llegint l’inici…";
+    }
     $("sync").disabled=value||!online||!$("homeEditor").hidden;
-    for(const k of ["pets","apps","designs","menu"]) {
+    for(const k of workshopTabs) {
       $(k).inert=value;
       $(k+"Tab").disabled=value;
     }
@@ -71,18 +76,24 @@ function makeWorkshop(host,service) {
     }
   }
   function changeTab(which) {
-    if(removed || busy || !["pets","apps","designs","menu"].includes(which))return;
-    if(tab!==which){report("");closeHome()}
+    if(removed || busy || !workshopTabs.includes(which))return;
+    const refresh=tab && which==="arrange" && tab!==which && active && online;
+    if(tab!==which){report("");closeHome();stopDeck()}
     if(matching && which!=="pets")dismissCoat();
     tab=which;
-    for(const k of ["pets","apps","designs","menu"]) {
+    host.classList.toggle("editingHome",tab==="arrange");
+    for(const k of workshopTabs) {
       $(k).hidden=k!==tab;
       $(k+"Tab").setAttribute("aria-pressed",k===tab);
     }
     if(tab==="designs")openDesign();else {clearTimeout(designTick);syncDisplay()}
     animate();
+    showConnection();
+    if(refresh){transact("?")}
+    else if(tab==="arrange")renderDeck();
   }
   /*wire*/
+  /*arrange*/
   /*apps*/
   /*design*/
   /*casa*/
@@ -91,31 +102,38 @@ function makeWorkshop(host,service) {
   /*creator*/
   /*paint*/
   /*coat*/
-  function repaint() {
+  function showConnection() {
     $("dot").classList.toggle("on",!!device);
     $("sync").disabled=busy||!online||!$("homeEditor").hidden;
-    $("connection").textContent=device ?
+    $("connection").textContent=tab==="arrange" && device?.ready ?
+      (deckVirtual?"Rellotge virtual":service.wide?"Mica · Wi-Fi":"Mica · Bluetooth") : device ?
       (device.demo?(service.live?"Web · ":"Mostra · "):"")+(device.ready?format(device.free)+" per a apps i notes":"Espai no disponible") :
       online?"Mica · "+(busy?"Consultant…":"Sense dades"):"Connecta la Mica per enviar-hi canvis";
-    renderApps();renderMenu();renderPetStatus();renderDesigns();
   }
-  for(const name of ["pets","apps","designs","menu"])$(name+"Tab").onclick=()=>changeTab(name);
+  function repaint() {
+    showConnection();
+    renderApps();renderMenu();renderPetStatus();renderDesigns();renderDeck();
+  }
+  for(const name of workshopTabs)$(name+"Tab").onclick=()=>changeTab(name);
   $("cancel").onclick=()=>{if(current){current.cancel=true;report("Cancel·lant…")}};
   $("sync").onclick=()=>transact("?");
-  function connect(flag) {
+  function connect(flag,sameWatch=false) {
     if(removed)return;
-    closeHome();online=!!flag;pairedVersion=undefined;
+    closeHome();
+    if(sameWatch && deckDirty())stopDeck();
+    else resetDeck();
+    online=!!flag;pairedVersion=undefined;
     if(current)current.cancel=true;
     refreshWhenIdle=online && active && busy;
     device=null;repaint();
     if(online && active && !busy)transact("?");
-    else if(!online)report("Pots crear i previsualitzar una mascota sense connexió.");
+    else if(!online && tab!=="arrange")report("Pots crear i previsualitzar una mascota sense connexió.");
   }
   const samples=/*EXAMPLES*/;
   const builtinApps=/*CATALOG*/;
   programs=builtinApps.map(raw=>parseApp(enc.encode(raw)));
   if(service.casaFirst)programs.sort((a,b)=>Number(b.id==="casa")-Number(a.id==="casa"));
-  setupApps();setupDesigns();setupCasa();setupCreator();setupCoat();
+  setupDeck();setupApps();setupDesigns();setupCasa();setupCreator();setupCoat();
   if(designGuest)document.addEventListener("visibilitychange",previewTick);
   changeTab(service.tab||"apps");
   repaint();
@@ -135,19 +153,22 @@ function makeWorkshop(host,service) {
       report("Instal·la Casa i confirma-ho al rellotge. Després toca Configura.");
     },
     visible(flag) {
-      active=!!flag;if(!active)closeHome();
+      active=!!flag;if(!active){closeHome();stopDeck()}
       if(tab==="designs")previewTick();
       if(active && !removed){animate();if(online && !busy)transact("?")}
     },
     close() {
       if(removed)return;
-      closeHome();removed=true;active=false;displayDock?.close();
+      closeHome();resetDeck();document.removeEventListener("visibilitychange",deckVisibility);removed=true;active=false;displayDock?.close();
       layerEditor?.reset();
       if(designGuest)document.removeEventListener("visibilitychange",previewTick);
       if(current)current.cancel=true;
       clearTimeout(hideTimer);clearTimeout(designTick);clearTimeout(sourceTimer);stopAnimation();releasePhoto();
-      root.replaceChildren();
+      host.classList.remove("editingHome");root.replaceChildren();
     },
-    get busy(){return busy}
+    get busy(){return busy},
+    get dirtyHome(){return deckDirty()},
+    get homeDraft(){return deckDirty()?{...deck}:null},
+    get tab(){return tab}
   };
 }

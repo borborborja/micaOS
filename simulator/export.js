@@ -2,6 +2,7 @@
 // Export the installed bodies only. Never copy a sample Casa session or the
 // three MICA1 counters / MICA2 registers into a personal profile.
 function portableDesign(){
+  if(homePending())throw Error("A «Ordena l’inici», sincronitza els canvis o desfés-los abans de desar el perfil.");
   if(g.state()&(4096|(1<<19))||g.shopPage()===-2||!g.webFlush())throw Error("Desbloqueja la Mica i acaba els canvis pendents.");
   if(el("name").getAttribute("aria-invalid")==="true")throw Error("Corregeix el nom a Ajustos.");
   const source=settings(g);

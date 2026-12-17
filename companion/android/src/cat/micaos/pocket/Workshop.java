@@ -26,17 +26,21 @@ final class Workshop {
   private final PetShelf shelf;
   private final Brain designer;
   private WebMessagePort port;
-  private String transaction="",peer="";
+  private String transaction="",peer="",previousPeer="";
   private volatile boolean closed;
   private ValueCallback<Uri[]> picker;
   private int exportKey;
   private byte[] document;
-  private AlertDialog authorization;
-  private boolean imagining;
+  private AlertDialog authorization,discard;
+  private boolean imagining,homePending;
 
-  Workshop(Main ui){
+  private final String initialTab;
+  Workshop(Main ui,String tab){
+    initialTab=tab;
     this.ui=ui;shelf=new PetShelf(ui);designer=new Brain(ui.prefs);
-    dialog=new Dialog(ui,android.R.style.Theme_Material_NoActionBar);
+    dialog=new Dialog(ui,android.R.style.Theme_Material_NoActionBar){
+      @Override public void cancel(){requestClose();}
+    };
     web=new WebView(ui);
   }
   private int dp(int value){return Math.round(value*ui.getResources().getDisplayMetrics().density);}
@@ -53,12 +57,12 @@ final class Workshop {
     });
     top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(18),dp(4),dp(8),0);
     TextView title=new TextView(ui);
-    title.setText("Apps i mascotes");title.setTextColor(INK);title.setTextSize(21);
+    title.setText("Taller de la Mica");title.setTextColor(INK);title.setTextSize(21);
     title.setTypeface(Typeface.DEFAULT_BOLD);
     top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
     Button done=new Button(ui,null,android.R.attr.borderlessButtonStyle);
     done.setText("Fet");done.setAllCaps(false);done.setTextColor(MINT);done.setTextSize(16);
-    done.setOnClickListener(v->close());
+    done.setOnClickListener(v->requestClose());
     top.addView(done);
     root.addView(top,-1,-2);root.addView(web,new LinearLayout.LayoutParams(-1,0,1));
     dialog.setContentView(root);dialog.setOnDismissListener(d->close());
@@ -115,12 +119,23 @@ final class Workshop {
     window.setLayout(-1,-1);
     web.loadDataWithBaseURL(URL,html,"text/html","UTF-8",URL);
   }
+  void requestClose(){
+    if(closed)return;
+    if(!homePending){close();return;}
+    if(discard!=null && discard.isShowing())return;
+    discard=new AlertDialog.Builder(ui)
+      .setTitle("Tanca el Taller?")
+      .setMessage("Es perdran els canvis de l’inici que encara no hagis sincronitzat.")
+      .setNegativeButton("Continua editant",null)
+      .setPositiveButton("Descarta",(d,w)->close()).show();
+  }
   void close(){
     if(closed)return;
     closed=true;
     if(ui.workshop==this){ui.workshop=null;ui.refreshPet();}
     if(port!=null){port.close();port=null;}
     if(picker!=null){picker.onReceiveValue(null);picker=null;}
+    if(discard!=null)discard.dismiss();
     if(authorization!=null)authorization.dismiss();
     if(!transaction.isEmpty()&&ui.link.peer().equals(peer))ui.link.cancelStudio(transaction);
     document=null;designer.cancel();worker.shutdownNow();
@@ -139,7 +154,15 @@ final class Workshop {
   private void error(int key,String message){post("key",key,"error",message);}
   void connection(){
     peer=ui.link.peer();transaction="";
-    post("type","link","connected",ui.link.connected);
+    final boolean connected=ui.link.connected;
+    final boolean same=!connected || (!peer.isEmpty() && peer.equals(previousPeer));
+    if(connected)previousPeer=peer;
+    ui.runOnUiThread(()->{
+      if(closed || port==null)return;
+      try{port.postMessage(new WebMessage(new JSONObject().put("type","link").put("connected",connected)
+          .put("sameWatch",same).toString()));}
+      catch(IllegalStateException|JSONException ignored){}
+    });
   }
   void line(String line){
     if(!ui.link.peer().equals(peer)||!line.startsWith("@"+transaction)||transaction.isEmpty())return;
@@ -159,9 +182,14 @@ final class Workshop {
     try{
       switch(message.getString("action")){
         case "ready":
-          peer=ui.link.peer();
-          ok(id,new JSONObject().put("connected",ui.link.connected).put("tab","pets")
+          previousPeer=peer=ui.link.peer();
+          ok(id,new JSONObject().put("connected",ui.link.connected).put("tab",initialTab)
               .put("ai",provider()!=0).put("provider",Brain.providers[provider()]));
+          return;
+        case "pendingHome":
+          homePending=message.getBoolean("value");
+          if(!homePending && discard!=null)discard.dismiss();
+          ok(id,true);
           return;
         case "send":{
           byte[] bytes=Base64.decode(message.getString("frame"),Base64.NO_WRAP);

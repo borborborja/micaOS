@@ -81,6 +81,22 @@ for ((i=0;i<120;i++)); do
   if ! kill -0 "$emulator_pid" 2>/dev/null; then tail -20 "$ANDROID_AVD_HOME/log"; exit 1; fi
   if [[ "$(adb -s "$serial" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; then
     adb -s "$serial" emu avd name | tr -d '\r' | grep -Fxq "$MICA_NETSIM"
+    # A new Google APIs image can restart its persistent font provider while
+    # provisioning. WebView holds a provider reference, so Android kills the
+    # whole test process (DEPENDENCY_DIED) if we launch into that restart.
+    # Only wait on this disposable AVD. Never retry a failed instrument run.
+    first_pid=""
+    for ((attempt=0;attempt<90;attempt++)); do
+      pid="$(adb -s "$serial" shell pidof com.google.android.gms.persistent 2>/dev/null | tr -d '\r' || true)"
+      if [[ -n "$pid" ]]; then
+        if [[ -n "$first_pid" && "$pid" != "$first_pid" ]]; then
+          echo "AVD · font provider restarted before instrumentation"
+          break
+        fi
+        first_pid="$pid"
+      fi
+      sleep 1
+    done
     if [[ $# -eq 1 ]]; then
       MICA_NETSIM="" MICA_TEST_CALENDAR=1 MICA_TEST_WRIST=1 tools/check_android.sh "$serial"
     else

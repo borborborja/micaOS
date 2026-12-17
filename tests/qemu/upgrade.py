@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check an in-place RC8 to RC9 settings migration on a disposable QEMU flash."""
+"""Check an in-place RC8 or RC9 to RC10 settings migration on a disposable QEMU flash."""
 from pathlib import Path
 import argparse
 import tempfile
@@ -35,10 +35,14 @@ def run(previous):
         with Machine(path, previous) as vm:
             vm.wait(lambda: "cut power during recording" in vm.trace(), seconds=150)
             vm.request("stop")
-            old = preferences(vm, 132)
-            assert int.from_bytes(old[:4], "little") == 3 and old[4:9] == b"Bosc\0"
-            assert old[129:] == bytes([1, 1, 2]) and "screen PIN saved" in vm.trace()
-        print("RC8 wrote schema 3, custom name, swipes, lamp, alarms, PIN and notes", flush=True)
+            schema = int.from_bytes(preferences(vm, 4), "little")
+            assert schema in (3, 4)
+            old = preferences(vm, 152 if schema == 4 else 132)
+            assert old[4:9] == b"Bosc\0" and old[129:132] == bytes([1, 1, 2])
+            assert "screen PIN saved" in vm.trace()
+            if schema == 4:
+                assert old[132:139] == b"01D823\0" and "home hold, add, move and save OK" in vm.trace()
+        print(f"Previous firmware wrote schema {schema}, custom name, swipes, lamp, alarms, PIN and notes", flush=True)
 
         app(path, release)
         for _ in range(2):
@@ -48,22 +52,22 @@ def run(previous):
                 assert not vm.read("Mica::storageError") & 255
                 assert vm.read("Mica::locked") & 255
                 now = preferences(vm, 152)
-                assert int.from_bytes(now[:4], "little") == 4 and now[4:132] == old[4:]
-                assert now[132:151] == bytes(19)  # factory carousel, not a new order
+                assert int.from_bytes(now[:4], "little") == 4 and now[4:132] == old[4:132]
+                assert now[132:151] == (old[132:151] if schema == 4 else bytes(19))
                 assert "mount failed" not in vm.trace()
-        print("Unmodified RC9 booted twice, retained every RC8 preference and kept the PIN", flush=True)
+        print("Unmodified RC10 booted twice, retained all preferences, home order and PIN", flush=True)
 
         app(path, previous)
         with Machine(path, previous) as vm:
             vm.wait(lambda: "restored preferences and recovered note" in vm.trace(), seconds=100)
             assert "screen PIN verified" in vm.trace()
             assert "gestures and lamp preferences restored" in vm.trace()
-        print("RC8 re-read its own settings, screen PIN and notes after RC9", flush=True)
+        print("Previous firmware re-read its settings, home, screen PIN and notes after RC10", flush=True)
 
 
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without -O so assertions are enabled")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("previous", type=Path, help="RC8 build/qemu/test-firmware directory")
+    parser.add_argument("previous", type=Path, help="RC8 or RC9 build/qemu/test-firmware directory")
     run(parser.parse_args().previous.resolve())

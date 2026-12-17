@@ -25,9 +25,19 @@ El Taller de [Mica Web](mica-web.md) comparteix l’editor i els paquets amb Poc
 3. Amb la connexió establerta comprova l’hora. Canvia el color o el nom a Pocket i espera el retorn de la Mica. Si falla l’enllaç, desconnecta els altres telèfons que el puguin estar utilitzant. Si has restaurat o reiniciat les dades del rellotge, oblida l’antic enllaç als ajustos del sistema i torna’l a crear.
 4. Activa només les funcions que faràs servir. Mantén Pocket oberta durant les primeres proves. El sistema operatiu pot suspendre-la en segon pla. L’enllaç Bluetooth real encara s’ha de validar a la placa.
 
+## Ordena l’inici
+
+Amb la Mica connectada i desbloquejada, toca **Ordena l’inici** a la portada de Pocket. Prem **Afegeix**, tria **Esferes** o **Ginys** i arrossega un element al lloc que vulguis. Mou una pàgina pels sis punts o deixa-la anar a **Treu de l’inici**. Toca l’esfera que vols activar. Acaba amb **Sincronitza** i confirma-ho al canell. Necessites el firmware RC10 o posterior.
+
+![L’editor compartit en una pantalla de mòbil amb Brisa seleccionada i canvis pendents a la prova virtual](previews/ordena-mobil.png)
+
+Pocket comprova l’ordre que ha desat el rellotge. Si edites també des del canell, toca **Actualitza** per revisar els canvis. [Instruccions i alternatives a l’arrossegament](gestos.md).
+
 ## Apps i mascotes
 
-Obre **Mica → Apps i mascotes** a la portada. El [taller](taller.md) té quatre apartats.
+Obre **Mica → Apps i mascotes** a la portada. El [taller](taller.md) té cinc apartats.
+
+- **Inici** obre el mateix editor de pàgines que **Ordena l’inici**.
 
 - **Crea** permet importar, editar, exportar i enviar [esferes i apps MICA2](mica2.md). Per arrossegar les capes i provar un disseny sobre el motor virtual, utilitza Mica Web o la demo.
 - **Mascotes** permet crear-ne una amb una descripció o una foto, editar-la, dibuixar a mà, importar un full d’animacions i exportar els píxels. Pots desar fins a vuit dissenys a Pocket. **Mostra-la a la portada de Pocket** funciona sense rellotge. Per adoptar-la també a l’esfera, connecta el Bluetooth, prem **Envia al rellotge** i confirma-ho al canell.

@@ -266,6 +266,7 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
   switch (buf[0]) {
     case 'H': {
       if (!(n==2 && *data=='?')) {
+        if(Studio::busy())return BLE_ATT_ERR_INSUFFICIENT_RES;
         auto o=Mica::options();
         uint8_t language;
         if (!Mica::appearance(buf,n,o,language) || !o.valid() ||

@@ -214,7 +214,7 @@ esp_err_t workshop(httpd_req_t *r) {
   if(r->content_len<10 || r->content_len>23+Pet::maxBytes)
     return fail(r,"413 Payload Too Large","Mida incorrecta");
   char frame[14+Studio::chunkSize];
-  if(!receive(r,frame,10) || frame[0]!='@' || !strchr("?DMS+-X",frame[1]) || !frame[1])
+  if(!receive(r,frame,10) || frame[0]!='@' || !strchr("?DKMS+-X",frame[1]) || !frame[1])
     return fail(r,"400 Bad Request","Petició incorrecta");
   const auto remaining=r->content_len-10;
   if(frame[1]=='+') {
@@ -235,6 +235,7 @@ esp_err_t workshop(httpd_req_t *r) {
       return fail(r,"400 Bad Request","Transferència incompleta");
     }
   } else if(remaining>9 || !receive(r,frame+10,remaining) || !allowed() ||
+            (frame[1]=='K' && (remaining!=1 || frame[10]!='4')) ||
             !Studio::input(source,frame,r->content_len))
     return fail(r,"409 Conflict","El taller està ocupat");
   return httpd_resp_sendstr(r,"OK");

@@ -1,5 +1,6 @@
 <div class="studio">
   <div class="seg" role="group" aria-label="Taller de la Mica">
+    <button id="arrangeTab" type="button" aria-pressed="false">Inici</button>
     <button id="petsTab" type="button" aria-pressed="false">Mascotes</button>
     <button id="appsTab" type="button" aria-pressed="true">Apps</button>
     <button id="designsTab" type="button" aria-pressed="false">Crea</button>
@@ -7,6 +8,41 @@
   </div>
   <div class="connection"><i id="dot"></i><span id="connection"></span><button class="link" id="sync" type="button">Actualitza</button></div>
   <div id="statusBox" hidden><div class="flex"><span id="status" role="status" aria-live="polite"></span><button class="link" id="cancel" type="button" hidden>Cancel·la</button></div><progress id="progress" max="1" value="0" hidden></progress></div>
+  <section id="arrange" hidden aria-labelledby="arrangeTitle">
+    <div class="heading">
+      <h2 id="arrangeTitle">Pantalla d’inici</h2>
+      <button id="arrangeAdd" type="button" aria-controls="arrangeLibrary" aria-expanded="false" hidden>＋ Afegeix</button>
+    </div>
+    <p id="arrangeEmpty" role="status">Llegint l’inici…</p>
+    <div id="arrangeEditor" hidden>
+      <div id="arrangeConflict" role="alert" hidden>
+        <b>L’inici ha canviat al rellotge.</b>
+        <p id="arrangeLatest"></p>
+        <div>
+          <button id="arrangeReload" type="button">Fes servir el del rellotge</button>
+          <button id="arrangeKeep" type="button">Conserva l’esborrany</button>
+        </div>
+      </div>
+      <div id="arrangeLibrary" hidden>
+        <div class="deckCategories" role="group" aria-label="Pàgines disponibles">
+          <button type="button" id="arrangeFaces">Esferes</button>
+          <button type="button" id="arrangeWidgets">Ginys</button>
+        </div>
+        <div id="arrangeChoices"></div>
+        <p id="arrangeHelp"></p>
+      </div>
+      <p class="tip" id="arrangeTip">Arrossega els punts per ordenar o treure una pàgina. També pots tocar els punts per moure-la. Toca una esfera per activar-la.</p>
+      <ol id="arrangeList" aria-label="Ordre de les pàgines"></ol>
+      <div id="arrangeBar">
+        <span id="arrangeCount"></span>
+        <button id="arrangeUndo" type="button" class="link">Desfés</button>
+        <button id="arrangeSync" type="button" class="primary">Sincronitza</button>
+      </div>
+      <p id="arrangeHint" class="tip"></p>
+      <div id="arrangeAnnounce" role="status" aria-live="polite"></div>
+    </div>
+    <div id="arrangeBin" hidden>Treu de l’inici</div>
+  </section>
   <section id="apps">
     <div id="homeEditor" hidden>
       <div class="heading"><h2>Casa</h2><button class="link" id="homeExit" type="button">Torna a Apps</button></div>

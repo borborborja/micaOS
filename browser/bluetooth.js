@@ -2,7 +2,7 @@
 // acknowledged and bounded by the 172-byte Studio transport. A disconnected
 // write is never replayed on a new device or redirected to the WASM watch.
 const gattID=last=>"818fc000-7191-4918-b703-491a2a69010"+last;
-let radio=null,physicalStudio=false;
+let radio=null,physicalStudio=false,wristDraft=null;
 const btBusy=()=>!!radio&&(radio.working||!!radio.plan);
 const missingBLE="Utilitza Chrome al Mac amb el Bluetooth activat i el permís del sistema.";
 const physicalTip=dev=>"Destí físic · "+dev.appearance.name+". Confirma els canvis al canell. El perfil del Mac conserva els dissenys que desis.";
@@ -112,18 +112,25 @@ async function readDeviceInfo(dev){
   dev.info={version,wifi,ai,clock,battery:+power,slot:digest};
   return dev.info;
 }
+function homeDestination(){
+  const ready=!!radio?.verified,pending=!ready&&!!wristDraft;
+  show("pendingWrist",pending);$("discardWrist").disabled=!!radio;
+  $("arrangeWrist").textContent=pending?"Torna a connectar la Mica per continuar l’esborrany":"Arrossega les pàgines del rellotge connectat";
+  show("arrangeWrist",ready||pending);show("homeSummary",!ready&&!pending);
+}
 function controlsBLE(){
   const ready=!!radio?.verified,working=!!radio?.working,review=!!radio?.plan;
   show("bleIntro",!ready);show("bleDevice",ready);show("previewTag",ready);
   $("bleTab").classList.toggle("paired",ready);
   $("connectBLE").disabled=!!radio||!navigator.bluetooth?.requestDevice||!BOARD_HASH;
-  for(const id of ["refreshBLE","bleTime","bleRead","bleWear","bleStudio","bleKeys","listFiles","clipPicker","readFileBLE","reviewBLE","bt-selections"])
+  for(const id of ["refreshBLE","bleTime","bleRead","bleWear","bleArrange","bleStudio","bleKeys","listFiles","clipPicker","readFileBLE","reviewBLE","bt-selections"])
     $(id).disabled=working||review||!!call?.wrist;
   wristUI();
   show("bt-review",review);show("writeBLE",review&&!working);show("cancelBLE",review);
   show("reviewBLE",!review);
   $("cancelBLE").textContent=working?"Atura l’enviament":"Cancel·la";
   if(!working)show("bt-progress",false);
+  homeDestination();
   if(!ready){$("bleLink").textContent="Connecta";$("connectDevice").title="Bluetooth o USB"}
   micUI();
 }
@@ -139,7 +146,11 @@ function disconnectBLE(dev=radio,reason=""){
   const wasWrist=physicalStudio,wasSending=dev.plan&&dev.working||wasWrist&&studio?.busy;
   radio=null;watchFiles.stop(dev);$("watchFiles").open=false;disableWrist();dev.client?.cancel();clearTimeout(dev.idle);
   clearPlanBLE(dev);dev.stop=true;
-  if(wasWrist){studio?.close();studio=null;physicalStudio=false}
+  if(wasWrist){
+    const draft=studio?.homeDraft;
+    if(dev.verified && dev.device?.id && draft)wristDraft={peer:dev.device.id,draft};
+    studio?.close();studio=null;physicalStudio=false;
+  }
   dev.inbox.length=0;
   dev.device?.removeEventListener("gattserverdisconnected",dev.dropped);
   dev.reader?.removeEventListener("characteristicvaluechanged",dev.receive);
@@ -150,7 +161,7 @@ function disconnectBLE(dev=radio,reason=""){
   controlsBLE();
   if(wasWrist&&tab==="studio")showTab("ble");
   if(reason){
-    const message=reason+(wasSending?" S’ha tallat una operació. Torna a llegir l’inventari abans de repetir-la.":"");
+    const message=reason+(wristDraft?" Torna a connectar el mateix rellotge per revisar l’esborrany de l’inici.":"")+(wasSending?" S’ha tallat una operació. Torna a llegir l’inventari abans de repetir-la.":"");
     feedback("bleReport",message,!!wasSending);
     if(tab!=="ble")notify(message,!!wasSending);
   }
@@ -194,11 +205,18 @@ async function connectBLE(){
     dev.checking=true;
     feedback("bleReport","Comprovant la versió de micaOS…");
     await readDeviceInfo(dev);connectedBLE(dev);
+    if(wristDraft && wristDraft.peer!==dev.device.id){
+      if(!confirm("Has triat una altra Mica. Vols descartar l’esborrany de l’inici de la Mica anterior i continuar?")){
+        disconnectBLE(dev,"Has conservat l’esborrany.");return;
+      }
+      wristDraft=null;
+    }
     dev.checking=false;dev.verified=true;dev.working=false;
     displayBLE(dev);controlsBLE();transferOptions("bt-");
     feedback("bleReport","Connexió establerta. La versió i l’empremta del firmware coincideixen amb les de Mica Web.");
   }catch(e){
     disconnectBLE(dev);
+    if(dev.device&&e.name==="NotFoundError")throw Error("Falta el servei Bluetooth de micaOS. Obre Apps → Bluetooth → Connecta al rellotge i torna-ho a provar.");
     if(dev.checking&&e.name==="NetworkError")throw Error("Revisa la versió de micaOS i la connexió Bluetooth. Cal una mida de paquet MTU de 177 bytes o més.");
     throw e;
   }
@@ -256,7 +274,14 @@ function setupBluetooth(){
     feedback("bleReport",!BOARD_HASH?"Falta generar la imatge d’aquesta edició de micaOS.":missingBLE,true);
   $("connectBLE").onclick=()=>connectBLE().catch(e=>feedback("bleReport",describeBLE(e),true));
   $("disconnectBLE").onclick=()=>disconnectBLE(radio,"Bluetooth desconnectat.");
+  $("discardWrist").onclick=()=>{
+    if(!radio && wristDraft && confirm("Descarta els canvis de l’inici que encara no has sincronitzat?")){
+      wristDraft=null;homeDestination();
+      feedback("bleReport","Esborrany descartat. No s’ha enviat cap canvi.");
+    }
+  };
   $("bleKeys").onclick=()=>showTab("studio","menu",true);
+  $("bleArrange").onclick=()=>showTab("studio","arrange",true);
   $("bleStudio").onclick=()=>showTab("studio","apps",true);
   $("toVirtual").onclick=()=>switchStudio(false);
   $("toWrist").onclick=()=>radio?.verified?switchStudio(true):showTab("ble");

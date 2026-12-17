@@ -9,6 +9,8 @@ function showTab(next,sub,physical=physicalStudio){
     notify("Acaba o cancel·la el canvi en curs abans de sortir.",true);return;
   }
   if(next==="agenda"&&g.state()&(4096|(1<<19))){notify("Desbloqueja la Mica per obrir l’agenda.");return}
+  if(next==="studio" && physical!==physicalStudio && studio?.dirtyHome &&
+     !confirm("Descarta els canvis de l’inici i canvia de rellotge?"))return;
   if(tab==="ble"&&next!=="ble"){disableWrist();watchFiles.changedTab()}
   if(tab==="studio"&&next!=="studio")studio?.visible(false);
   if(tab==="paper"&&next!=="paper")paper.close();
@@ -32,7 +34,8 @@ function showTab(next,sub,physical=physicalStudio){
   if(tab==="transfer")transferOptions();
   if(tab==="ble"&&radio?.verified)transferOptions("bt-");
   if(tab==="voice"||tab==="transfer"||tab==="ble")refreshBridge();
-  if(matchMedia("(max-width:880px)").matches)$("toolbox").scrollIntoView({block:"start"});
+  if(matchMedia("(max-width:880px)").matches)
+    $(next==="studio" && sub==="arrange"?"studio":"toolbox").scrollIntoView({block:"start"});
   else if(scrollY>60)window.scrollTo({top:0});
 }
 function suspend(){
@@ -50,8 +53,12 @@ setupSettings();setupControls();setupVoice();notes.setup();paper.setup();audioIm
 installGuest(guest);showState(state);setupBluetooth();profileLabel();
 if(vaultInfo.error)feedback("profileReport",vaultInfo.error,true);
 for(const button of all("[data-tab]"))button.onclick=()=>showTab(button.dataset.tab,button.dataset.sub);
-showTab("start");
-window.scrollTo({top:0});
+$("arrangeHome").onclick=()=>{
+  if(wristDraft && !radio?.verified)showTab("ble");
+  else showTab("studio","arrange",!!radio?.verified);
+};
+if(location.hash==="#ordena")showTab("studio","arrange",false);
+else {showTab("start");window.scrollTo({top:0})}
 window.addEventListener("pagehide",()=>{suspend();disconnectBLE();if(usb)closeUSB()});
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 window.addEventListener("blur",()=>{if(notes.recording())notes.stop();if(call?.mic)endCall()});
@@ -61,7 +68,7 @@ document.addEventListener("visibilitychange",()=>{
   else{g.webSync(localTime(settings().zone));clockAt=performance.now();prev=0;refreshBridge()}
 });
 function preventLoss(event){
-  if(notes.dirty()||agenda.dirty()||usb||btBusy()||studio?.busy||saveWork||activeChanges()||prefsDirty||houseBusy||houseDirty){
+  if(notes.dirty()||agenda.dirty()||usb||btBusy()||studio?.busy||studio?.dirtyHome||wristDraft||saveWork||activeChanges()||prefsDirty||houseBusy||houseDirty){
     event.preventDefault();event.returnValue=true;
   }
 }

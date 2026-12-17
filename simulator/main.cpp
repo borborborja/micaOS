@@ -300,17 +300,17 @@ API(init) void init(uint32_t epoch,int camera) {
 static uint8_t shopPacket[172];
 static char shopLine[Studio::replySize];
 API(shopBuffer) uint8_t *shopBuffer(){return shopPacket;}
-API(shopSend) int shopSend(unsigned n) {
+API(shopSend) int shopSend(unsigned n,unsigned panel) {
   if(n>sizeof(shopPacket))return 0;
-  if(!Studio::input(Studio::Link::Demo,shopPacket,n))return 0;
+  if(!Studio::input(panel?Studio::Link::Panel:Studio::Link::Demo,shopPacket,n))return 0;
   pw_active_us=esp_timer_get_time();
   Studio::poll();return 1;
 }
-API(shopRead) char *shopRead() {
+API(shopRead) char *shopRead(unsigned panel) {
   Studio::poll();
-  return Studio::response(Studio::Link::Demo,shopLine)?shopLine:nullptr;
+  return Studio::response(panel?Studio::Link::Panel:Studio::Link::Demo,shopLine)?shopLine:nullptr;
 }
-API(shopCancel) void shopCancel(){Studio::cancel(Studio::Link::Demo);}
+API(shopCancel) void shopCancel(unsigned panel){Studio::cancel(panel?Studio::Link::Panel:Studio::Link::Demo);}
 API(shopPage) int shopPage(){return Workshop::overlay?-2:House::live?int(House::slot):Workshop::active?int(Workshop::slot):-1;}
 API(shopTitle) const char *shopTitle(){return House::live?"Casa":Workshop::current.title;}
 API(shopValue) const char *shopValue(){

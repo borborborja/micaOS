@@ -198,14 +198,17 @@ struct PocketPortrait:View {
     @Published var file:PetFile?
     @Published var exporting=false
     @Published var promptVisible=false
+    @Published var homePending=false
     @Published var failure=""
     private var exportKey:Int?
     private var idea:(Int,String)?
     private var generation:Task<Void,Never>?
     private weak var browser:WKWebView?
     private var transaction="",opened=false
-    private var watch:UUID?
-    init(channel:any StudioChannel,directory:URL,profile:Profile){
+    private var watch:UUID?,previousPeer:UUID?
+    private let initialTab:String
+    init(channel:any StudioChannel,directory:URL,profile:Profile,tab:String="pets"){
+        initialTab=tab
         self.channel=channel;self.profile=profile;shelf=PetShelf(directory)
     }
 
@@ -242,7 +245,7 @@ struct PocketPortrait:View {
             channel.studio=nil
             if !transaction.isEmpty,let watch,channel.peer==watch {channel.studioCancel(transaction)}
         }
-        transaction="";watch=nil
+        transaction="";watch=nil;previousPeer=nil;homePending=false
     }
     func webView(_ view:WKWebView,decidePolicyFor action:WKNavigationAction,
                  decisionHandler:@escaping @MainActor (WKNavigationActionPolicy)->Void) {
@@ -271,8 +274,10 @@ struct PocketPortrait:View {
     private func ok(_ key:Int,_ value:Any=true){post(["key":key,"value":value])}
     private func reject(_ key:Int,_ text:String){post(["key":key,"error":text])}
     func connection(_ peer:UUID?) {
+        let same=peer == nil || peer == previousPeer
+        if let peer {previousPeer=peer}
         watch=peer;transaction=""
-        post(["type":"link","connected":peer != nil])
+        post(["type":"link","connected":peer != nil,"sameWatch":same])
     }
     func receive(_ line:String) {
         guard let watch,watch==channel.peer,!transaction.isEmpty,line.hasPrefix("@"+transaction),line.utf8.count<=143 else {return}
@@ -324,8 +329,11 @@ struct PocketPortrait:View {
         do {
             switch action {
             case "ready":
-                watch=channel.peer
-                ok(key,["connected":watch != nil,"tab":"pets","ai":profile.provider != .none,"provider":profile.provider.rawValue])
+                watch=channel.peer;previousPeer=watch
+                ok(key,["connected":watch != nil,"tab":initialTab,"ai":profile.provider != .none,"provider":profile.provider.rawValue])
+            case "pendingHome":
+                homePending=item["value"] as? Bool == true
+                ok(key)
             case "send":try send(item["frame"] as? String ?? "",key:key)
             case "changed":
                 if channel.studio===self,watch != nil,channel.peer==watch {channel.studioUpdated()}
@@ -385,16 +393,19 @@ private struct StudioWeb:NSViewRepresentable {
 
 struct Workshop:View {
     @StateObject private var engine:StudioController
+    @State private var discardHome=false
     @Environment(\.dismiss) private var dismiss
-    init(store:Pocket){
-        _engine=StateObject(wrappedValue:StudioController(channel:store.watch,directory:store.root,profile:store.library.profile))
+    init(store:Pocket,tab:String){
+        _engine=StateObject(wrappedValue:StudioController(channel:store.watch,directory:store.root,profile:store.library.profile,tab:tab))
     }
     var body:some View {
         VStack(spacing:0){
             HStack{
-                Text("Apps i mascotes").font(.title2.bold())
+                Text("Taller de la Mica").font(.title2.bold())
                 Spacer()
-                Button("Fet"){dismiss()}.buttonStyle(.plain).foregroundStyle(Paint.mint).padding(10)
+                Button("Fet"){
+                    if engine.homePending {discardHome=true} else {dismiss()}
+                }.buttonStyle(.plain).foregroundStyle(Paint.mint).padding(10)
             }.padding(.horizontal,18).padding(.top,7)
             if engine.failure.isEmpty {StudioWeb(controller:engine)}
             else {Text(engine.failure).foregroundStyle(Paint.warm).padding();Spacer()}
@@ -404,6 +415,13 @@ struct Workshop:View {
         #if os(macOS)
         .frame(minWidth:380,idealWidth:520,maxWidth:720,minHeight:460,idealHeight:720,maxHeight:940)
         #endif
+        .interactiveDismissDisabled(engine.homePending)
+        .alert("Tanca el Taller?",isPresented:$discardHome){
+            Button("Continua editant",role:.cancel){}
+            Button("Descarta",role:.destructive){dismiss()}
+        } message:{
+            Text("Es perdran els canvis de l’inici que encara no hagis sincronitzat.")
+        }
         .alert("Crea una proposta amb IA?",isPresented:$engine.promptVisible){
             Button("Cancel·la",role:.cancel){engine.confirmDesign(false)}
             Button("Continua"){engine.confirmDesign(true)}

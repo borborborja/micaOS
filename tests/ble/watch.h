@@ -48,6 +48,7 @@ Options options(){return settings;}
 int batteryPercent(){return 71;}
 Forecast weather(){return recent;}
 void change(const Options &o){settings=o;}
+bool setHome(const HomeOrder &order,unsigned face){settings.home=order;settings.face=face;return true;}
 void clearCards(bool calendar){
   (calendar?agenda:last)={};
   if(calendar){size=0;for(auto &row:synced)row={};}

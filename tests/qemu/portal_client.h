@@ -212,6 +212,13 @@ static bool installStudio() {
   if(call("/settings",R"({"shortcut":16,"doubleApp":"aigua","triple":12,"hold":4})")!=200 ||
      call("/state")!=200 || !strstr(data,"Marea") || !strstr(data,"Refugi") ||
      !strstr(data,"\"doubleApp\":\"aigua\"") || !strstr(data,"\"triple\":12") || !strstr(data,"\"hold\":4"))return false;
+  if(call("/studio","@K00bb10ac4")!=200 || !studioResult("@00bb10acK|4|4|"))return false;
+  auto *stamp=strrchr(data,'|');
+  if(!stamp || strlen(stamp)<9)return false;
+  snprintf(packet,sizeof(packet),"L1|%.8s|4|40DW6B8",stamp+1);
+  if(!studioChange('L',reinterpret_cast<const uint8_t *>(packet),strlen(packet)) ||
+     call("/studio","@K00bb10ad4")!=200 || !studioResult("@00bb10adK|4|4|40DW6B8|0|"))return false;
+  esp_rom_printf("MICA WEB home pages verified over HTTP\n");
   esp_rom_printf("MICA WEB 4 MICA2 faces and shortcuts, free PSRAM=%u stack=%u\n",ESP.getFreePsram(),uxTaskGetStackHighWaterMark(nullptr));
   esp_rom_printf("MICA WEB app v2, state and pet installed on LittleFS before=%u after=%u internal=%u min=%u\n",
                  unsigned(left),unsigned(recordings_free_bytes()),heap_caps_get_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT),
@@ -231,7 +238,7 @@ static bool restoreStudio(){
   Studio::close();
   const auto left=recordings_free_bytes();
   const auto prefs=Mica::options();
-  if(prefs.face!=4 || prefs.shortcut!=16 || strcmp(prefs.targets[0],"aigua") || prefs.triple!=12 || prefs.hold!=4)return false;
+  if(strcmp(prefs.home.pages,"40DW6B8") || prefs.face!=4 || prefs.shortcut!=16 || strcmp(prefs.targets[0],"aigua") || prefs.triple!=12 || prefs.hold!=4)return false;
   for(const auto &item:idx.faces)if(!item.bytes || !item.graphic)return false;
   for(unsigned slot=0;slot<Studio::storageSlots;++slot) {
     if(slot==Studio::menuSlot)continue;

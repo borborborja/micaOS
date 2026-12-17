@@ -190,7 +190,7 @@
      <button id="toVirtual" aria-pressed="true"><svg><use href="#i-watch"/></svg>Virtual</button>
      <button id="toWrist" aria-pressed="false"><svg><use href="#i-ble"/></svg>Rellotge físic</button>
     </div>
-    <p class="small" id="studioTip">Confirma els canvis a l’esfera virtual. Desa el perfil per conservar les apps, els dissenys desats i la mascota adoptada.</p>
+    <p class="small" id="studioTip">Desa el perfil per conservar l’inici, les apps, els dissenys i la mascota.</p>
     <div id="studio"></div>
    </section>
 <section data-page="settings" hidden>
@@ -274,6 +274,7 @@
       <p>Desbloqueja el rellotge, obre Bluetooth i toca «Connecta». Desconnecta Pocket si ja està connectat.</p>
       <b>2 · Vincula-la des del navegador</b>
       <p>Tria «micaOS» al selector. Si el Mac demana el PIN, introdueix-hi les sis xifres que mostra el rellotge. Comprova que és la teva Mica.</p>
+      <p class="small" id="pendingWrist" hidden>Tens canvis de l’inici pendents. Torna a connectar la mateixa Mica i toca «Ordena l’inici». <button class="inline" id="discardWrist">Descarta l’esborrany</button></p>
       <button id="connectBLE" class="primary full"><svg><use href="#i-ble"/></svg>Connecta per Bluetooth</button>
      </div>
      <p class="small">Utilitza Chrome al Mac i dona-li permís de Bluetooth. Si és el primer cop que engegues la placa, <button class="inline" data-tab="transfer">instal·la-hi micaOS per USB</button>.</p>
@@ -282,7 +283,7 @@
      <div class="summary device">
       <div class="row between"><b id="bleName"></b><button id="disconnectBLE" class="small">Desconnecta</button></div>
       <p id="bleInfo"></p><p id="bleMeta" class="small"></p>
-      <div class="row"><button id="bleStudio" class="primary"><svg><use href="#i-pixel"/></svg>Obre el Taller físic</button><button id="bleKeys">Botó BOOT</button><button id="refreshBLE">Actualitza</button></div>
+      <div class="row"><button id="bleArrange" class="primary"><svg><use href="#i-tiles"/></svg>Ordena l’inici</button><button id="bleStudio">Taller</button><button id="bleKeys">Botó BOOT</button><button id="refreshBLE">Actualitza</button></div>
      </div>
      <p class="small">L’esfera del navegador continua sent virtual. Per confirmar els canvis al rellotge físic, toca la pantalla del canell.</p>
      <div id="bleAssist">

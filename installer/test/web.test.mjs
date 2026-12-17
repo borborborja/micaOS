@@ -163,6 +163,15 @@ test("The watch, workshop and local editors fit a phone and a laptop without hor
 // BluetoothEmulation is available on desktop Chrome for macOS. Other
 // builders can opt in when they have an equivalent test backend.
 if(process.platform==="darwin"||process.env.MICA_WEB_BLUETOOTH_TEST==="1"){
+  test("Bluetooth distinguishes a selected device without a service from a cancelled chooser",async()=>{
+    let gatt;
+    await laboratory(async({page,tab})=>{
+      await tab("ble");await page.click("#connectBLE");
+      await find(page,"bleReport",/Falta el servei Bluetooth/);
+      assert(gatt.history.includes("selected") && !gatt.history.includes("write"));
+      assert(await page.isVisible("#connectBLE"));assert(!await page.isVisible("#bleArrange"));
+    },{before:async page=>{gatt=await central(page,async()=>0,{install:false})}});
+  });
   for(const first of [true,false]){
     test("Bluetooth rejects a different running image "+(first?"on connect":"after connect"),async()=>{
       const digest=createHash("sha256").update(await readFile(new URL("../../build/firmware/HaloWatch.ino.bin",import.meta.url))).digest("hex");

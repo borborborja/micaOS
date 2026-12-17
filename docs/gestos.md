@@ -1,5 +1,35 @@
 # Inici, dreceres, avisos i llanterna
 
+## Ordena l’inici des del mòbil o el navegador
+
+[Prova-ho sense connexió](../build/Prova-micaOS.html#ordena) · Disponible des de la RC10
+
+- **Mica Pocket**. Connecta la Mica per Bluetooth i toca **Ordena l’inici** a la portada.
+- **Mica Web**. A **Inici**, prem **Ordena l’inici**. Si has connectat la Mica per Bluetooth, obriràs la llista del rellotge físic. També hi pots entrar des de **Connecta → Bluetooth**. Al Taller pots triar entre **Virtual** i **Rellotge físic**.
+- **Panell Wi-Fi de la Mica**. Obre **Apps → Panell web** al rellotge, segueix els dos QR, entra amb el PIN i toca **Taller → Inici**.
+
+La capçalera indica quin rellotge edites. El signe de verificació marca l’esfera activa. Per veure **Avui** després de **Mica**, obre **Afegeix → Ginys** i arrossega **Avui** fins que la ratlla aparegui entre **Mica** i **Halo**. Deixa’l anar.
+
+![Arrossegament del giny Avui a Mica Web. La ratlla indica on quedarà.](previews/ordena-inici.png)
+
+1. **Afegeix** mostra les esferes i els ginys disponibles. Arrossega’ls fins a la posició que vulguis o toca’ls per afegir-los al final.
+2. **Reordena** arrossegant els sis punts. Si la llista és llarga, acosta el dit a la vora superior o inferior per desplaçar-la. També pots tocar els punts per veure **Primera**, **Abans**, **Després** i **Última**. Amb el teclat, situa el focus als punts i fes servir les fletxes amunt i avall o les tecles Inici i Fi.
+3. **Treu** una pàgina arrossegant-la a **Treu de l’inici** o tocant **−**. Conserves l’app, l’esfera i les dades. Si treus l’esfera activa, s’activa la primera que quedi. L’última esfera sempre es conserva.
+4. **Toca una esfera** per triar quina veuràs en despertar la Mica. Pots intercalar ginys i esferes en qualsevol ordre.
+5. Prem **Sincronitza** una vegada quan hagis acabat. A la Mica física revisa la petició i confirma-la al canell. El Taller comprova l’ordre i l’esfera activa abans de mostrar **Inici sincronitzat i verificat**. **Desfés** recupera tota la distribució del rellotge mentre encara edites.
+
+La petició al canell indica el nombre d’esferes i de ginys i el nom de l’esfera activa. Compara les vuit xifres i lletres del codi amb les del Taller. Si coincideixen i has demanat el canvi, toca **Desa**. Si tries **Cancel·la**, podràs continuar editant al mòbil o al navegador.
+
+![Petició de desament de cinc esferes i un giny amb Brisa activa](previews/confirma-inici.png)
+
+La Mica virtual aplica el canvi directament. Pots [desar el perfil i copiar-lo més endavant](mica-web.md) a la placa. A la demo, exporta el perfil abans de tancar la pàgina si el vols conservar.
+
+### Si has editat l’inici al canell
+
+Quan obres **Inici**, el Taller llegeix el rellotge. Mentre l’utilitzes també comprova si hi ha canvis. Si necessites la llista de seguida, toca **Actualitza**. Si tens canvis pendents podràs triar **Fes servir el del rellotge** o **Conserva l’esborrany**. Aquesta segona opció només s’ofereix si les pàgines encara són compatibles. Revisa-les i torna a sincronitzar.
+
+Si perds el Bluetooth, mantén l’editor obert i torna a connectar la mateixa Mica. Es comprovarà què ha quedat desat abans que tornis a enviar res. L’esborrany es manté en memòria mentre el Taller és obert. Si canvies de dispositiu o tanques l’app, el pots perdre.
+
 ## Edita l’inici al rellotge
 
 Amb la Mica desbloquejada, **mantén el dit quiet un segon sobre l’esfera o un giny**. Veuràs com es completa un cercle. També pots tocar els punts inferiors d’una esfera integrada o d’un giny, o anar a **Ajustos → Edita l’inici**. Si tens una sola pàgina, els punts desapareixen. A les esferes del Taller, la pulsació llarga deixa lliures els tocs curts per al disseny de l’autor.

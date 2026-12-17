@@ -15,7 +15,7 @@ struct Catalog {
   uint16_t hidden=0,damaged=0;
   bool available=false;
 };
-enum class Kind : uint8_t { Install, Upgrade, Remove, Adopt, Restore, Home, Profile, Select };
+enum class Kind : uint8_t { Install, Upgrade, Remove, Adopt, Restore, Home, Profile, Select, Layout };
 enum ProfilePart : uint8_t { Preferences=1, Network=2, Assistant=4 };
 struct Ticket {
   Kind kind{};
@@ -61,7 +61,8 @@ int homeSlot(bool pinnedOnly=false);
 bool openHome(unsigned slot,Casa::View &out);
 bool readHome(Casa::Profile &out);
 unsigned homeCount();
-bool pinHome(bool pinned,bool editor=false);
+bool pinHome(bool pinned);
+bool saveLayout(const Mica::HomeOrder &order,unsigned face);
 bool show(Screen &out,int button=-1);
 // Active graphic apps are owned by the UI task until close(). Faces are
 // copied on a revision change, so deletion cannot invalidate a DMA snapshot.
