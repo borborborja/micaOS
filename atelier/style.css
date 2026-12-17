@@ -105,6 +105,8 @@ progress{width:100%;height:7px;display:block;accent-color:var(--teal);margin-top
 #paintLab{max-width:470px;margin:auto}
 #paintLab .heading{position:sticky;top:0;background:var(--bg);z-index:3;padding:6px 0;gap:6px;margin:0 0 7px}
 #paintLab .heading h2{flex:1}
+/* A sticky title would steal touches on the first rows of a small grid. */
+@media(max-width:480px),(max-height:520px){#paintLab .heading{position:relative}}
 .studio:has(#pets.painting:not([hidden]))>.seg,.studio:has(#pets.painting:not([hidden]))>.connection{display:none}
 #paintApply{font-size:15px;min-height:42px}
 .brushPanel{border-radius:20px;background:#1a2224;padding:12px}

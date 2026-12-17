@@ -51,8 +51,13 @@ await laboratory(async({page,tab,base,tap,ready})=>{
   await host.locator("#designInstall").click();
   await page.locator("#view").filter({hasText:"Revisa el canvi"}).waitFor();
   await page.waitForTimeout(740);await tap(315,338);
+  // In the workshop the Rellotge / Disseny control replaces the status
+  // line. Check the actual install and then verify the visible watch label.
+  await host.locator("#designInstall").filter({hasText:"Esfera activa"}).waitFor();
+  await page.locator("#screen").waitFor();
+  await tab("settings");
   await page.locator("#view").filter({hasText:"Marea"}).waitFor();
-  await tab("settings");await page.click("#buttonOptions summary");
+  await page.click("#buttonOptions summary");
   await page.selectOption("#hold","4");
   await page.locator("details:has(#swipes) summary").first().click();
   await page.selectOption("#swipes",{index:1});await page.click("#apply");

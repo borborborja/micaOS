@@ -1,16 +1,22 @@
 #pragma once
 #include "layer.h"
 #include "src/phone.h"
+#include "src/day.h"
 
 static Layer todayLayer, phoneLayer, prefsLayer;
 static int todayPage, optionPage;
-static uint32_t visibleCall;
+static uint32_t visibleCall,visibleSerial,touchedSerial,dayRead;
+static unsigned dayEvents;
+static Mica::Day dayItem;
 static bool todayShown;
-static void today_leave() {todayShown=false;}
+#ifdef MICA_WEB
+static bool dayRequest;
+#endif
+static void today_leave() {todayShown=false;dayItem={};}
 static void today_enter() {
   todayShown=true;
   todayPage=0;
-  visibleCall=0;
+  dayEvents=UINT32_MAX;visibleSerial=touchedSerial=visibleCall=0;
   if (noticeJump) {
     const auto top=Mica::card(0,false);
     if(top.serial==noticeJump) {
@@ -25,20 +31,43 @@ static void today_enter() {
   noticeJump=0;
 }
 static void today_update(float) {
-  const int count=1+Mica::cardCount(true)+Mica::cardCount(false);
+  const int events=int(Mica::cardCount(true)),notes=int(Mica::cardCount(false));
+  const int count=1+events+notes;
+  if(halo_finger.pressed)touchedSerial=visibleSerial;
   todayPage=swipe_page(&todayPage,min(todayPage,count-1),count);
-  if (!todayPage && count>1 && tapped(CX,295,312,130)) todayPage=1;
-  else if (todayPage>int(Mica::cardCount(true)) && tapped(CX,366,206,64)) {
-    const auto call=Mica::card(todayPage-1-Mica::cardCount(true),false).call;
-    if (call!=visibleCall) return;
-    if (call) { Phone::decline(call); visibleCall=0; todayPage=0; }
-    else { Mica::clearCards(false); todayPage=0; }
+  if (!todayPage) {
+    if(notes && tapped(CX,378,250,59)){todayPage=events+1;return;}
+    if(!tapped(CX,277,348,127))return;
+    if(dayItem.kind==Mica::Day::Event && dayItem.index<events) {
+      auto current=Mica::card(dayItem.index,true);
+      if(current.utc==dayItem.start && !strcmp(dayItem.title,current.title))todayPage=1+dayItem.index;
+      else dayEvents=UINT32_MAX;
+    } else if(dayItem.kind==Mica::Day::Reminder || dayItem.kind==Mica::Day::Alarm){
+      clockFromDay=halo_ms()+1900;dayReminder=dayItem.kind==Mica::Day::Reminder;
+      shortcut(ENTRY_ALARM);
+    } else if(notes)todayPage=events+1;
+#ifdef MICA_WEB
+    else dayRequest=true;
+#else
+    else shortcut(ENTRY_PHONE);
+#endif
+  } else if (tapped(CX,366,244,64)) {
+    if(todayPage<=events){
+      if(recordings_state()==RecordingState::Idle)rec_kind=1;
+      shortcut(ENTRY_RECORDER); // Preparation only. Never start the microphone from a calendar item.
+      return;
+    }
+    const auto item=Mica::card(todayPage-1-events,false);
+    if (!visibleSerial || item.serial!=visibleSerial || touchedSerial!=visibleSerial || item.call!=visibleCall)return;
+    if (item.call) Phone::decline(item.call);
+    else Mica::dismissAlert(item.serial);
+    visibleCall=visibleSerial=0;todayPage=0;
   }
 }
 static void today_layout(const HaloView &v) {
   Layer &l=todayLayer;
   if (!l.begin(v)) return;
-  visibleCall=0;
+  visibleSerial=visibleCall=0;
   const auto events=Mica::cardCount(true), notes=Mica::cardCount(false);
   const auto count=1+events+notes;
   char text[65];
@@ -54,23 +83,28 @@ static void today_layout(const HaloView &v) {
       snprintf(text,sizeof(text),"%d°",w.temperature[hour]);
       l.label(n48,text,282,162,tint());
     } else l.label(n48,faceTime,CX,161,tint(),1.48f);
-    l.pill(CX,283,348,119,0x1C2426,1,43);
-    snprintf(text,sizeof(text),tr({"Agenda · %u","Agenda · %u","Agenda · %u", "Agenda · %u"}),events);
-    l.label(t24,text,CX,259,TEXT);
-    if (events) {
-      auto event=Mica::card(0,true);
-      if(!event.allDay && Mica::validTime(event.utc)){
-        const time_t stamp=event.utc;
-        tm local{};
-        localtime_r(&stamp,&local);
-        char upcoming[80];
-        snprintf(upcoming,sizeof(upcoming),"%02d:%02d · %s",local.tm_hour,local.tm_min,event.title);
-        l.label(t20,upcoming,CX,302,tint(),1,296);
-      } else l.label(t20,event.title,CX,302,tint(),1,298);
+    const auto now=time(nullptr);
+    if(dayEvents!=events || halo_ms()-dayRead>=1000){
+      dayRead=halo_ms();dayEvents=events;dayItem.read(now);
     }
-    else l.label(t20,tr({"No events synced","Sin eventos sincronizados","Cap acte sincronitzat", "Nessun evento sincronizzato"}),CX,302,DIM,1,292);
-    snprintf(text,sizeof(text),tr({"Notifications · %u","Avisos · %u","Avisos · %u", "Notifiche · %u"}),notes);
-    l.label(t24,text,CX,381,TEXT);
+    l.pill(CX,277,352,122,0x1C2729,1,39);
+    if(dayItem.kind!=Mica::Day::Empty){
+      dayItem.when(now,text,sizeof(text));
+      l.label(t20,text,CX,254,tint(),1,304);
+      l.lines(dayItem.name(),294,1,297,TEXT);
+    }else{
+      l.label(t24,tr({"No events","Sin citas","Cap cita","Nessun evento"}),CX,254,TEXT);
+      l.label(t20,notes?tr({"View alerts","Ver avisos","Mostra els avisos","Vedi notifiche"}):
+#ifdef MICA_WEB
+              tr({"Add on the web","Añade una cita en la web","Afegeix una cita al web","Aggiungi sul web"}),
+#else
+              tr({"Sync with Pocket","Sincroniza con Pocket","Sincronitza amb Pocket","Sincronizza Pocket"}),
+#endif
+              CX,294,tint(),1,300);
+    }
+    snprintf(text,sizeof(text),tr({"Notifications · %u","Avisos · %u","Avisos · %u","Notifiche · %u"}),notes);
+    if(notes)l.pill(CX,378,223,56,CARD_HI);
+    l.label(t24,text,CX,378,notes?tint():DIM,1,210);
   } else {
     bool agenda=unsigned(todayPage)<=events;
     const auto c=Mica::card(todayPage-1-(agenda?0:events),agenda);
@@ -95,10 +129,14 @@ static void today_layout(const HaloView &v) {
       l.label(t20,text,CX,104,DIM,1,345);
     }
     l.label(t_title,c.title,CX,157,TEXT,1,376);
-    l.lines(c.body,209,agenda?5:4,346,0xD4DBDE);
-    visibleCall=c.call;
-    if (!agenda) l.button(CX,366,218,58,c.call ? (c.action[0] ? c.action : tr({"Decline","Rechazar","Rebutja", "Rifiuta"})) :
-                   tr({"Clear alerts","Borrar avisos","Esborra avisos", "Elimina avvisi"}),0x4C2528,0xFFBDB9);
+    l.lines(c.body,209,4,346,0xD4DBDE);
+    visibleCall=c.call;visibleSerial=c.serial;
+    if(agenda) {
+      const auto label=recorder_busy()?tr({"Notes","Notas","Notes","Note"}):
+          tr({"Meeting note","Nota de reunión","Nota de reunió","Nota riunione"});
+      l.button(CX,366,239,58,label,tint());
+    } else l.button(CX,366,218,58,c.call ? (c.action[0] ? c.action : tr({"Decline","Rechazar","Rebutja","Rifiuta"})) :
+                   tr({"Dismiss","Quitar","Treu","Rimuovi"}),0x4C2528,0xFFBDB9);
   }
   if (count<=9) l.dots(count,todayPage,421,tint());
   else {

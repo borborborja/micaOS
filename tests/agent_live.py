@@ -19,7 +19,7 @@ from openclaw_live import bridge, wait_server, free_port
 import voice_live
 
 
-async def run(root,args):
+async def run(root,args,exercise=None):
     port=free_port()
     directory=root/"bridge"
     bridge.initialize(directory,"10.0.2.2" if getattr(args,"pocket",None) in ("android","android-ble") else "127.0.0.1")
@@ -67,7 +67,9 @@ async def run(root,args):
                 await bridge.check(directory,options)
         assert (directory/"device-token").exists(), "Expected an independent device identity"
         with patch.dict(os.environ,{"OPENCLAW_GATEWAY_TOKEN":""}):
-            if getattr(args,"pocket",None):
+            if exercise:
+                await exercise(directory,options)
+            elif getattr(args,"pocket",None):
                 import pocket_live
                 await pocket_live.run(directory,profile,args.binary,args.pocket,args.emulator,options)
             else:
@@ -82,7 +84,7 @@ async def run(root,args):
                 await gateway.wait()
         log=(await output).decode(errors="replace").replace(token,"<redacted>")
         if failure:print("Lab Gateway log",log[-1800:])
-        else:print("OpenClaw chat.send + Ollama · local voice via a paired gateway OK")
+        elif not exercise:print("OpenClaw chat.send + Ollama · local voice via a paired gateway OK")
 
 
 if __name__=="__main__":

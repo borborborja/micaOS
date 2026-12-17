@@ -173,7 +173,7 @@ async def browser_turns(cli,url,token):
                 job.stdin.write(b"ok\n")
             else:print(line.decode(errors="replace").strip(),flush=True)
         assert not await job.wait(),"The browser did not complete the OpenClaw checks."
-        assert voice_gate is None and len(turns)-count==7 and all(any(chunk) for chunk in turns[count:])
+        assert voice_gate is None and len(turns)-count==8 and all(any(chunk) for chunk in turns[count:])
     finally:
         if job.returncode is None:
             job.terminate()

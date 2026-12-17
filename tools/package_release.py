@@ -23,8 +23,10 @@ import zlib
 
 from markdown_it import MarkdownIt
 
+import browser
+import demo
 import flash
-from atelier import APP_IDS, DESIGN_FILES, EXAMPLE_FILES, native_document, portal, workshop
+from atelier import APP_IDS, DESIGN_FILES, EXAMPLE_FILES, native_document, portal
 from package_installer import firmware_version, require_portable_binary
 from openclaw.dictation import MODELS
 import sign_ota
@@ -188,11 +190,8 @@ class Links(HTMLParser):
 
 
 def check_simulator(simulator):
-    expected = (workshop(visual=True), (ROOT / "simulator/app.js").read_text(),
-                (ROOT / "simulator/workshop.js").read_text(),
-                base64.b64encode((BUILD / "simulator/mica.wasm").read_bytes()).decode())
-    if not all(part in simulator for part in expected):
-        raise ValueError("Rebuild the offline simulator with the current workshop.")
+    if simulator != demo.render():
+        raise ValueError("Rebuild the offline Mica Web client with the current sources and WASM.")
 
 
 def check_workshop(folder, apk, mac):
@@ -324,8 +323,7 @@ def stage(folder, manifest, commit, whisper, source):
         copy_file(ROOT / "tools" / name, folder / "USB" / name)
     client=BUILD/"Mica-Web.html"
     markup=client.read_text(encoding="utf-8")
-    if (workshop(visual=True) not in markup or 'const BOARD_HASH="'+digest(SITE/"firmware.bin")+'";' not in markup or
-            base64.b64encode((BUILD/"simulator/web.wasm").read_bytes()).decode() not in markup):
+    if markup != browser.render() or 'const BOARD_HASH="'+digest(SITE/"firmware.bin")+'";' not in markup:
         raise ValueError("Rebuild Mica Web against the current firmware, workshop and WASM.")
     copy_file(client,folder/"Pont"/client.name)
     mac_web=NATIVE.parent/"Mica Web.app"

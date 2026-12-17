@@ -63,7 +63,13 @@ void recordings_begin(){}
 RecordingState recstate=RecordingState::Idle;
 RecordingState recordings_state(){return recstate;}
 RecordingError recordings_error(){return RecordingError::None;}
-uint32_t recordPosition=24000*91;
+uint32_t recordPosition=24000*91,pausedAt;
+bool recordPaused=false;
+bool recordings_paused(){return recstate==RecordingState::Recording && recordPaused;}
+bool recordings_pause(bool paused){
+  if(recstate!=RecordingState::Recording || paused==recordPaused)return false;
+  recordPaused=paused;pausedAt=hostms;return true;
+}
 #ifndef MICA_SIM
 uint32_t recordings_position(){return recordPosition;}
 uint32_t recordings_mark_frame(unsigned i){return (i?11:23)*24000+24000*60;}
@@ -72,13 +78,13 @@ uint32_t recordings_available(bool){return 7760;}
 uint32_t recordings_levels(){return uint32_t(0x02030000u * (hostms/43%19)) | (hostms%20000);}
 unsigned recordings_count(){return 1;}
 VoiceClip recordings_clip(unsigned){return {1,24000*68,1797675100,2};}
-bool recordings_start(uint8_t){recstate=RecordingState::Recording;return true;}
+bool recordings_start(uint8_t){recordPaused=false;recstate=RecordingState::Recording;return true;}
 bool recordings_play(uint32_t){return false;}
 bool recordings_delete(uint32_t){return false;}
 bool recordings_initialize(){return false;}
 void recordings_mark(){}
 unsigned recordings_marks(){return 2;}
-void recordings_stop(){recstate=RecordingState::Idle;}
+void recordings_stop(){recordPaused=false;recstate=RecordingState::Idle;}
 #endif
 // Deterministic memory-only keypad simulation. The production KDF is tested
 // independently by tests/access.cpp and the Xtensa scenario.

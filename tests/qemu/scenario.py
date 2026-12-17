@@ -17,6 +17,7 @@ def run():
                 vm.wait(lambda: "cut power during recording" in vm.trace(), seconds=130)
                 assert expected in vm.trace()
                 assert "MICA SIM Opus" in vm.trace()
+                assert "mic off, pause, resume and stop paused OK" in vm.trace()
                 assert "swipe, inbox, brightness, BOOT and lamp OK" in vm.trace()
                 assert "screen PIN saved" in vm.trace()
                 assert "seek forward and back in Opus OK" in vm.trace()

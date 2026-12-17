@@ -316,6 +316,13 @@ int main() {
   captureScreen("recording-idle",draw);
   gesture("tap","233 316");
   assert(pw_mode==PW_ACTIVE && recstate==RecordingState::Recording);
+  gesture("tap","108 316");tick(12);
+  assert(recordings_paused());
+  captureScreen("recording-paused",draw);
+  gesture("tap","108 316");tick(12);
+  assert(!recordings_paused() && recstate==RecordingState::Recording);
+  gesture("tap","108 316");tick(12);
+  assert(recordings_paused());
   hostSide=HALO_PWR_CLICK; tick(2);
   assert(recstate==RecordingState::Idle);
   gesture("swipe","up edge");

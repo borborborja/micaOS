@@ -1,0 +1,29 @@
+ <section id="stage" class="display" aria-label="Rellotge virtual">
+  <div class="stageLine"><span class="mono"><span id="previewTag" hidden>Virtual · </span><span id="view">Esfera</span></span><button id="restart" class="flat small" title="Reinicia el rellotge virtual i conserva la configuració"><svg><use href="#i-restart"/></svg>Reinicia</button></div>
+  <div id="screenSwitch" role="group" aria-label="Què vols veure?" hidden>
+    <button id="liveWatch" type="button" aria-pressed="false">Rellotge</button>
+    <button id="tryDrawing" type="button" aria-pressed="true">Disseny</button>
+  </div>
+  <div id="rig">
+    <div class="guides" aria-hidden="true"></div>
+    <div id="watch">
+      <button id="boot" class="hw" title="Botó BOOT">BOOT</button>
+      <button id="pwr" class="hw" title="Botó d’encesa">PWR</button>
+      <div id="bezel"><canvas tabindex="0" width="466" height="466" id="screen" role="application" aria-label="Pantalla tàctil de la Mica. Prem les fletxes per lliscar."></canvas></div>
+    </div>
+  </div>
+  <div id="drawingHint" hidden><strong id="drawingTitle"></strong><p>Prova els tocs abans d’instal·lar.</p>
+    <button class="flat" id="expandDrawing" aria-expanded="false">Amplia</button>
+  </div>
+  <p id="hint">Arrencant micaOS…</p>
+  <div class="controls">
+    <button data-go="20" title="Torna a l’esfera" aria-label="Esfera"><svg><use href="#i-watch"/></svg></button>
+    <button data-go="21" title="Menú d’aplicacions" aria-label="Apps"><svg><use href="#i-tiles"/></svg></button>
+    <button id="speak" class="primary"><svg><use href="#i-mic"/></svg><span id="speakLabel">Connecta la veu</span></button>
+    <!--NOTE_ACTION-->
+    <button data-go="37" title="Torna enrere" aria-label="Enrere"><svg><use href="#i-left"/></svg></button>
+  </div>
+  <!--NOTE_STRIP-->
+  <div id="inUse" role="status" hidden><span class="dot"></span><span id="using"></span><meter id="meter" min="0" max="1" value="0" aria-label="Nivell del micròfon"></meter><button id="end" class="small danger">Atura</button></div>
+  <div id="watchFeedback" role="status" hidden></div>
+ </section>

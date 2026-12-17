@@ -57,23 +57,27 @@ function updateReply(speech){
 function showState(state){
   const fresh=!voiceSeen;
   const changed=state.generation!==bridgeState.generation;
-  if(changed)disableWrist();
+  if(changed){disableWrist();resetKeyboard()}
   if(call&&changed)endCall();
   bridgeState=state;voiceSeen=true;
+  paper.availability();
   const live=state.running,s=state.saved;
   if(fresh||live&&changed)setVoice(s);
   if(tab==="transfer"&&changed&&!usb)transferOptions();
   if(tab==="ble"&&changed&&radio?.verified&&!btBusy())transferOptions("bt-");
   show("voiceSetup",!live);show("voiceLive",live);
+  show("keyboard",live&&s.engine==="agent");
   $("connected").textContent=live?"Pont connectat":"Sessió local";
   $("topStatus").querySelector(".dot").classList.add("on");
-  $("voiceInfo").textContent=live?"Prem el micròfon i dona permís al navegador per escoltar-te.":"Connecta la passarel·la que atendrà les teves preguntes.";
+  $("voiceInfo").textContent=!live?"Connecta la passarel·la que atendrà les teves preguntes.":
+    s.engine==="agent"?"Toca el micròfon per parlar o escriu una pregunta en silenci.":
+    "Prem el micròfon i dona permís al navegador per escoltar-te.";
   if(live){
     $("activeEngine").textContent=s.engine==="talk"?"OpenClaw Realtime":s.engine==="agent"?"Agent d’OpenClaw":"Pont · "+s.engine;
     $("destination").textContent=[s.engine==="talk"||s.engine==="agent"?s.url+" · "+s.session:s.model,
       s.host+":"+s.port].filter(Boolean).join(" · ");
   }
-  $("helloVoice").textContent=live?$("activeEngine").textContent+" · Connectat":"Connecta el micròfon del Mac";
+  document.querySelector('nav [data-tab="voice"]').title=live?$("activeEngine").textContent+" · Connectat":"OpenClaw i micròfon del Mac";
   show("installer",!!state.installer);
   if(!call)micUI();
   wristUI();
@@ -128,7 +132,8 @@ function setupVoice(){
   $("advanced").onclick=()=>window.open("/#"+session,"_blank","noopener,noreferrer");
   for(const [id,op] of [["connect","start"],["disconnect","stop"],["catalog","catalog"]])
     operation(id,"voiceReport",()=>configureVoice(op));
-  $("forgetTurn").onclick=clearTurn;
+  setupKeyboard();
+  $("forgetTurn").onclick=()=>clearTurn();
   $("speak").onclick=()=>{
     if(!bridgeState.running){showTab("voice");return}
     if(!call)startTurn(true);
@@ -138,7 +143,7 @@ function setupVoice(){
   $("end").onclick=()=>{if(media)cancelMedia();if(call)endCall()};
 }
 function clearTurn(keepPress=false){
-  $("question").textContent=$("answer").textContent="";show("captions",false);
+  $("question").textContent=$("answer").textContent="";show("captions",false);show("replyPlan",false);
   if(g&&!call&&keepPress!==true)g.webEnd(true);
 }
 function micUI(){
@@ -148,9 +153,10 @@ function micUI(){
   show("meter",!!call?.mic);
   $("speak").dataset.on=String(on);
   for(const id of ["toWrist","toVirtual"])$(id).disabled=!!studio?.busy;
-  $("speak").disabled=!!media||!!usb||btBusy()||houseBusy||!!studio?.busy||profileBusy;
+  $("speak").disabled=notes.busy()||!!media||!!usb||btBusy()||houseBusy||!!studio?.busy||profileBusy;
   $("speakLabel").textContent=on?(call.listening?"Envia":"Atura el torn"):bridgeState.running?"Parla amb la Mica":"Connecta la veu";
   $("forgetTurn").disabled=on;updateReply(g.voiceState());wristUI();
+  keyboardUI();
 }
 const recorderCode=/*MIC_WORKLET*/;
 function liveTurn(turn){
@@ -218,41 +224,56 @@ function endCall(clear=true){
   if(turn.wrist){closeWrist(turn);return}
   call=null;turn.controller.abort();turn.terminal=true;
   unplug(turn);quiet(turn);clearTimeout(turn.timeout);
-  if(turn.remote)finishRemote(turn.id);
+  if(turn.remote){
+    finishRemote(turn.id);
+    if(turn.typed)feedback("voiceReport","Torn interromput. Revisa la sessió abans de tornar-lo a enviar.");
+  }
   turn.pending.length=0;
   if(turn.ctx?.state!=="closed")turn.ctx?.close().catch(()=>{});
   g.webEnd(clear);micUI();
 }
-function failTurn(turn,error){
-  if(call!==turn)return;
-  if(turn.wrist){closeWrist(turn,error.message,true);return}
-  const message=error.name==="NotAllowedError"?"Permet el micròfon al navegador i als ajustos de privacitat del Mac.":
+function audioError(error){
+  return error.name==="NotAllowedError"?"Permet el micròfon al navegador i als ajustos de privacitat del Mac.":
     error.name==="NotFoundError"?"No s’ha trobat cap micròfon.":
     error.name==="NotReadableError"?"El micròfon està ocupat o el sistema n’ha denegat l’accés.":
     error.message||errors.G;
+}
+function failTurn(turn,error){
+  if(call!==turn)return;
+  if(turn.wrist){closeWrist(turn,error.message,true);return}
+  const message=audioError(error);
   endCall();
   const b=enc.encode(clip(message,150));scratch().set(b);g.webMessage(69,b.length);
   feedback("voiceReport",message,true);notify(message,true);
 }
-async function openAudio(turn){
+// Share only the microphone and the 24 kHz worklet. The caller supplies
+// the sink, so local notes cannot enter the assistant's packet queue.
+async function openInput(turn,valid,receive,failure){
   if(!navigator.mediaDevices?.getUserMedia||!window.AudioContext||!window.AudioWorkletNode)
     throw Error("Obre la Mica a Chrome o Edge per utilitzar el micròfon.");
   turn.ctx=new AudioContext({latencyHint:"interactive"});
   const ctx=turn.ctx;
-  await ctx.resume();liveTurn(turn);
+  await ctx.resume();if(!valid()||document.hidden)throw cancelled();
   const url=URL.createObjectURL(new Blob([recorderCode],{type:"text/javascript"}));
   try{await ctx.audioWorklet.addModule(url)}finally{URL.revokeObjectURL(url)}
-  liveTurn(turn);
+  if(!valid()||document.hidden)throw cancelled();
   const stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{
     channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true
   }});
-  if(call!==turn||document.hidden){stream.getTracks().forEach(t=>t.stop());throw cancelled()}
+  if(!valid()||document.hidden){stream.getTracks().forEach(t=>t.stop());throw cancelled()}
   turn.stream=stream;
-  for(const track of stream.getAudioTracks())track.onended=()=>{if(turn.mic)failTurn(turn,Error("S’ha desconnectat el micròfon."))};
+  for(const track of stream.getAudioTracks())track.onended=()=>{if(turn.mic)failure(Error("S’ha desconnectat el micròfon."))};
   turn.source=ctx.createMediaStreamSource(stream);
   turn.recorder=new AudioWorkletNode(ctx,"mica-input",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
-  turn.recorder.onprocessorerror=()=>failTurn(turn,Error("No s’ha pogut preparar l’àudio."));
-  turn.recorder.port.onmessage=({data})=>{
+  turn.recorder.onprocessorerror=()=>failure(Error("No s’ha pogut preparar l’àudio."));
+  turn.recorder.port.onmessage=({data})=>{if(valid())receive(data)};
+  // Only the port receives microphone samples. The speaker node is silent.
+  const sink=ctx.createGain();sink.gain.value=0;
+  turn.source.connect(turn.recorder).connect(sink).connect(ctx.destination);
+  turn.mic=true;
+}
+async function openAudio(turn){
+  await openInput(turn,()=>call===turn,data=>{
     if(turn!==call||turn.flushed)return;
     if(data==="done"){turn.flush?.();return}
     if(turn.replied||turn.terminal)return;
@@ -263,12 +284,11 @@ async function openAudio(turn){
     turn.samples+=data.block.byteLength/2;
     if(turn.samples<=25*24000)input(turn,"M",new Uint8Array(data.block));
     if(turn.samples>=25*24000)releaseMic(turn);
-  };
-  // No input is routed to the speakers. The processor writes only to its port.
-  const sink=ctx.createGain();sink.gain.value=0;
-  turn.source.connect(turn.recorder).connect(sink).connect(ctx.destination);
+  },err=>failTurn(turn,err));
+  liveTurn(turn);
+  const ctx=turn.ctx;
   turn.gain=ctx.createGain();turn.gain.gain.value=settings().volume/100;turn.gain.connect(ctx.destination);
-  turn.mic=true;turn.limit=setTimeout(()=>releaseMic(turn),25000);
+  turn.limit=setTimeout(()=>releaseMic(turn),25000);
   turn.status="Micròfon actiu";micUI();
 }
 function playSample(turn,data){
@@ -342,7 +362,7 @@ function voicePacket(turn,kind,bytes){
 }
 async function startTurn(external=false){
   if(call||document.hidden)return;
-  if(!bridgeState.running||media||usb||btBusy()||houseBusy||profileBusy||studio?.busy){
+  if(!bridgeState.running||notes.busy()||media||usb||btBusy()||houseBusy||profileBusy||studio?.busy){
     g.webEnd(true);
     notify(bridgeState.running?"Acaba la connexió o el canvi en curs.":"Obre Veu i connecta l’assistent.",true);return;
   }
@@ -374,6 +394,7 @@ async function startTurn(external=false){
 }
 function voiceTick(){
   const intent=g.webIntent();
+  lockKeyboard();
   if(call?.wrist){if(intent===2)g.webEnd(true);return}
   if(!call){if(intent===2)startTurn();return}
   if(call.waiting)return;

@@ -9,6 +9,8 @@ static int labCommand(const char *msg){
   }
   if(!strcmp(msg,"subscribe")){subscribed=true;return 0;}
   if(!strcmp(msg,"secure")){secure=true;return 0;}
+  if(!strcmp(msg,"consent")){allowNotes(true);return canExport()?0:1;}
+  if(!strcmp(msg,"revoke")){allowNotes(false);return canExport()?1:0;}
   if(!strcmp(msg,"disconnect")){
     Studio::cancel(Studio::Link::Phone);
     subscribed=secure=profileWanted=false;conn=BLE_HS_CONN_HANDLE_NONE;

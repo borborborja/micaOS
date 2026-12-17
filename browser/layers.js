@@ -3,10 +3,11 @@
 if(designGuest)layerEditor=(()=>{
   let active=false,page=0,index=0,drag=null,animation=0;
   const previous=[];
-  const canvas=$("designPreview"),fields=root.querySelector(".designFields");
+  const canvas=designCanvas,fields=root.querySelector(".designFields");
   const frame=el("div"),marker=el("i"),toolbar=el("div","layerToolbar");
   frame.id="layerFrame";marker.id="layerMarker";marker.hidden=true;
   marker.setAttribute("aria-hidden","true");canvas.before(frame);frame.append(canvas,marker);
+  displayDock=service.dock?.(frame);
   const edit=button("Edita les capes","ghost",()=>toggle(!active));
   const undo=button("Desfés","link",restore);
   edit.id="layerEdit";edit.setAttribute("aria-pressed","false");
@@ -103,6 +104,7 @@ if(designGuest)layerEditor=(()=>{
   }
   function toggle(value){
     cancelDrag();active=!!value&&!!design;
+    syncDisplay(true);
     page=active?Number($("designPage").value):0;
     index=0;sync();
     if(design){

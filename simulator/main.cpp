@@ -13,6 +13,17 @@ VoiceClip library[12]{};
 unsigned n=1,nextId=2,markerCount=0;
 uint32_t speechStart=0;
 uint8_t kind=0;
+uint32_t startedAt=0;
+#ifdef MICA_WEB
+uint32_t level=0, seek=UINT32_MAX;
+constexpr uint32_t maxFrames=30*60*24000;
+uint32_t freeFrames(){
+  uint32_t count=0;
+  for(unsigned i=0;i<n;++i)count+=library[i].frames;
+  if(recstate==RecordingState::Recording)count+=recordPosition;
+  return n>=12 || count>=maxFrames ? 0u : maxFrames-count;
+}
+#endif
 bool offer=false;
 uint32_t token=0x5da10000;
 int nextPage=-1;
@@ -24,26 +35,49 @@ uint32_t recordings_position(){return recordPosition;}
 uint32_t recordings_mark_frame(unsigned ago){
   return ago<min(16u,Demo::markerCount)?Demo::markerFrames[(Demo::markerCount-1-ago)%16]:UINT32_MAX;
 }
-void recordings_seek(uint32_t frame){recordPosition=frame;}
-uint32_t recordings_available(bool compact){return compact?7370:158;}
+void recordings_seek(uint32_t frame){
+  recordPosition=frame;
+#ifdef MICA_WEB
+  Demo::seek=frame;
+#endif
+}
+uint32_t recordings_available(bool compact){
+#ifdef MICA_WEB
+  return Demo::freeFrames()/24000;
+#else
+  return compact?7370:158;
+#endif
+}
 uint32_t recordings_levels(){
+  if(recordings_paused())return 0;
+#ifdef MICA_WEB
+  return Demo::level*65537u;
+#else
   unsigned a=10+hostms/43;
   return (uint32_t(198+14500*(sinf(a*2.7f)+1))<<16)|uint32_t(1200+15000*(cosf(a*.83f)+1));
+#endif
 }
 unsigned recordings_count(){return Demo::n;}
 VoiceClip recordings_clip(unsigned index){return index<Demo::n?Demo::library[index]:VoiceClip{};}
 bool recordings_start(uint8_t kind){
+  if (recstate!=RecordingState::Idle || Demo::n==12 || kind>=REC_TYPES || dp_locked) return false;
 #ifdef MICA_WEB
-  return false; // Browser permissions are scoped to a single assistant turn.
-#endif
-  if (recstate!=RecordingState::Idle || Demo::n==12) return false;
+  if(!recShown || Demo::freeFrames()<24000)return false;
+  recstate=RecordingState::Starting;
+  Demo::level=0;
+#else
   recstate=RecordingState::Recording;
+#endif
+  recordPaused=false;Demo::startedAt=uint32_t(hostTime);
   Demo::markerCount=recordPosition=0;
   Demo::kind=kind;
   return true;
 }
 bool recordings_play(uint32_t id){
   if (recstate!=RecordingState::Idle || recordings_clip(rec_selected).id!=id) return false;
+#ifdef MICA_WEB
+  Demo::seek=UINT32_MAX;Demo::level=0;
+#endif
   recstate=RecordingState::Playing;recordPosition=0;return true;
 }
 bool recordings_delete(uint32_t id){
@@ -55,7 +89,7 @@ bool recordings_delete(uint32_t id){
 }
 bool recordings_initialize(){return false;}
 void recordings_mark(){
-  if (Demo::kind<4 && recstate==RecordingState::Recording)
+  if (Demo::kind<4 && recstate==RecordingState::Recording && !recordings_paused() && Demo::markerCount<4096)
     Demo::markerFrames[Demo::markerCount++%16]=recordPosition;
 }
 unsigned recordings_marks(){return Demo::markerCount;}
@@ -63,11 +97,27 @@ void recordings_stop(){
   using namespace Demo;
   if (recstate==RecordingState::Recording && recordPosition>0 && n<12) {
     memmove(library+1,library,n*sizeof(VoiceClip));
-    library[0]={nextId++,recordPosition,uint32_t(hostTime-recordPosition/24000),kind};
+    library[0]={nextId++,recordPosition,startedAt,kind};
     n++;
   }
-  recstate=RecordingState::Idle;
+  recordPaused=false;recstate=RecordingState::Idle;
 }
+
+API(noteState) unsigned noteState(){
+  switch(recstate){
+    case RecordingState::Starting:return 1;
+    case RecordingState::Recording:return recordings_paused()?3:2;
+    case RecordingState::Playing:return 4;
+    default:return 0;
+  }
+}
+API(noteFrames) uint32_t noteFrames(){return recordPosition;}
+API(noteCount) unsigned noteCount(){return recordings_count();}
+API(noteMarks) unsigned noteMarks(){return recordings_marks();}
+API(noteMark) unsigned noteMark(unsigned ago){return recordings_mark_frame(ago);}
+API(noteId) unsigned noteId(unsigned index){return recordings_clip(index).id;}
+API(noteKind) unsigned noteKind(){return rec_kind;}
+API(noteIndex) unsigned noteIndex(){return rec_selected;}
 
 #include "pocket.h"
 namespace Phone {
@@ -173,7 +223,58 @@ void poll(){
 }
 
 #include "portal.h"
+
+namespace Live { static uint8_t bytes[65536]; }
+API(webBuffer) uint8_t *webBuffer(){return Live::bytes;}
+// A portable design carries bodies, never trusted slot IDs, record headers,
+// the previous app state or credentials. Create local records before mounting.
+API(webPackage) bool webPackage(unsigned slot,unsigned n) {
+  if(slot>=Studio::storageSlots || !n || n>sizeof(Live::bytes))return false;
+  const bool ok=Studio::Files::put(slot,Live::bytes,n);
+  Casa::wipe(Live::bytes,n);
+  return ok;
+}
+// Only called on a fresh instance. An invalid archive never replaces a live one.
+API(webMount) bool webMount(){
+  Studio::Fixture::reboot();
+  Studio::Catalog c;Studio::catalog(c);
+  return c.available && !c.damaged;
+}
+API(webFile) const uint8_t *webFile(unsigned i) {
+  return i<Studio::storageSlots ? Studio::Files::disk[i].data():nullptr;
+}
+API(webSize) unsigned webSize(unsigned i){
+  return i<Studio::storageSlots ? Studio::Files::disk[i].size():0;
+}
+API(webFlush) bool webFlush(){return Studio::flush();}
+
 #include "preview.h"
+
+#ifndef MICA_WEB
+// Only the disposable offline board can install this local camera fixture.
+// An existing Casa installation always wins, even when it is unconfigured.
+static constexpr char demoCameraData[]="MHA1\n1\n1\nmica.invalid\n443\n4\ncamera.entrada\nEntrada\n0\n"
+      "camera.pati\nPati\n2\nlight.menjador\nMenjador\n1\nsensor.cuina\nCuina\n0\n"
+      "eyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890\n";
+API(demoCamera) int demoCamera() {
+  if(dp_locked || Mica::closing || ringing || Workshop::overlay || Studio::busy() ||
+      Mica::approval.view().token || recstate!=RecordingState::Idle || Mica::radio==Mica::Radio::Portal)return -1;
+  const int current=Studio::homeSlot();
+  if(current>=0)return current;
+  if(Workshop::active || House::live || !Studio::flush())return -1;
+  Studio::Catalog catalog{};
+  Studio::catalog(catalog);
+  if(!catalog.available)return -1;
+  for(unsigned slot=0;slot<Mini::slots;++slot) {
+    if(catalog.apps[slot].bytes || (catalog.damaged&(1u<<slot)) || !Studio::Files::disk[slot].empty())continue;
+    if(!Studio::Files::put(slot,reinterpret_cast<const uint8_t *>(demoCameraData),sizeof(demoCameraData)-1))return -1;
+    Studio::Fixture::reboot();
+    return Studio::homeSlot();
+  }
+  return -2;
+}
+API(demoQuiet) bool demoQuiet(){return Mica::options().dnd;}
+#endif
 
 API(init) void init(uint32_t epoch,int camera) {
   hostTime=epoch;
@@ -181,19 +282,12 @@ API(init) void init(uint32_t epoch,int camera) {
   // The new web profile starts with the original, unconfigured Casa app.
   if(camera)Studio::Files::put(0,reinterpret_cast<const uint8_t *>(Mini::homeManifest),Mini::homeBytes);
 #else
-  if(camera) {
-    // Preconfigure just this disposable #camera instance. Reopening the
-    // regular simulator still starts with an empty app catalogue.
-    static constexpr char sample[]="MHA1\n1\n1\nmica.invalid\n443\n4\ncamera.entrada\nEntrada\n0\n"
-      "camera.pati\nPati\n2\nlight.menjador\nMenjador\n1\nsensor.cuina\nCuina\n0\n"
-      "eyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890\n";
-    Studio::Files::put(0,reinterpret_cast<const uint8_t *>(sample),sizeof(sample)-1);
-  }
+  if(camera)Studio::Files::put(0,reinterpret_cast<const uint8_t *>(demoCameraData),sizeof(demoCameraData)-1);
 #endif
   setup();
   Phone::enable(true);
 #ifdef MICA_WEB
-  Demo::n=0;
+  Demo::n=0;Demo::nextId=1;
   watch_set_language(WatchLanguage::Catalan);
 #else
   Demo::library[0]={1,24000*68,epoch-3600,2};
@@ -237,6 +331,26 @@ API(sceneReads) unsigned sceneReads(unsigned app){
 API(panelPage) int panelPage(){return Panels::page;}
 API(swipes) unsigned swipes(){return Mica::options().swipes;}
 API(alertCount) unsigned alertCount(){return Mica::cardCount(false);}
+API(dayPage) int dayPage(){return todayShown?todayPage:-1;}
+API(dayCount) unsigned dayCount(){return dp_locked?0:Mica::cardCount(true);}
+static Mica::Day browserDay;
+static char browserWhen[65];
+API(dayRead) unsigned readDay(){
+  browserDay={};browserWhen[0]=0;
+  if(!dp_locked && !Mica::closing){
+    browserDay.read(hostTime);
+    if(browserDay.kind!=Mica::Day::Empty)browserDay.when(hostTime,browserWhen,sizeof(browserWhen));
+  }
+  return browserDay.kind;
+}
+API(dayTitle) const char *dayTitle(){return dp_locked?"":browserDay.name();}
+API(dayWhen) const char *dayWhen(){return dp_locked?"":browserWhen;}
+#ifdef MICA_WEB
+API(dayRequest) bool requestAgenda(){
+  const auto pending=dayRequest && !dp_locked && todayShown;
+  dayRequest=false;return pending;
+}
+#endif
 API(scenePage) int scenePage(){return Workshop::program?Workshop::session.state.page:-1;}
 API(sceneVar) int sceneVar(unsigned i){return Workshop::program && i<Workshop::program->vars?Workshop::session.state.reg[i]:-1;}
 API(shopName) char *shopName(){return ui.name;}
@@ -377,11 +491,13 @@ static void updateTime(uint32_t dt){
   Studio::poll();panelTick();pocketTick();
   Demo::elapsed+=dt;
   if(Demo::elapsed>=1000){if(hostTime)++hostTime;Demo::elapsed-=1000;}
-  if(recstate==RecordingState::Recording || recstate==RecordingState::Playing){
+  #ifndef MICA_WEB
+  if(recordings_paused()){
+    if(hostms-pausedAt>=recordingPauseLimitMs)recordings_stop();
+  } else if(recstate==RecordingState::Recording || recstate==RecordingState::Playing){
     recordPosition+=dt*24;
     if(recstate==RecordingState::Playing && recordPosition>=recordings_clip(rec_selected).frames) recordings_stop();
   }
-  #ifndef MICA_WEB
   if (WatchClaw::active()){
     auto &s=WatchClaw::sample;
     const auto offset=(millis()-s.started)%8200;

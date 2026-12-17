@@ -15,12 +15,20 @@ static constexpr LocalText REC_KINDS[] = {
   {"Voice note", "Nota de voz", "Nota de veu", "Nota vocale"}, {"Meeting", "Reunión", "Reunió", "Riunione"},
   {"Idea", "Idea", "Idea", "Idea"}, {"Dream", "Sueño", "Somni", "Sogno"}, {"Stereo", "Estéreo", "Estèreo", "Stereo"}
 };
+// The Mac AudioWorklet delivers mono samples. The board also has a stereo mode.
+#ifdef MICA_WEB
+static constexpr unsigned REC_TYPES=4;
+#else
+static constexpr unsigned REC_TYPES=5;
+#endif
 static char rec_detail[100];
 static HaloItem rec_track, rec_progress;
 static Layer recDetails;
 static uint32_t rec_delete_id;
 static int rec_armed = -1;
 static bool rec_pressing,recShown;
+static RecordingState rec_armed_state;
+static constexpr uint32_t REC_PAUSED = 0xFFD58D;
 static Press rec_press[5];
 static HaloItem rec_title, rec_status, rec_time, rec_clip, rec_live_dot;
 struct WaveArt { HaloItem bars[2][REC_BARS]; };
@@ -60,9 +68,11 @@ static bool rec_capturing(RecordingState state) {
 
 static bool rec_enabled(int button, RecordingState state, unsigned count) {
   const bool idle = state == RecordingState::Idle;
+  if (state==RecordingState::Recording)
+    return button==0 || button==1 || (button==2 && rec_kind!=4 && !recordings_paused());
   switch (button) {
     case 0: return (idle && count) || state == RecordingState::Playing;
-    case 1: return idle || state == RecordingState::Starting || state == RecordingState::Recording ||
+    case 1: return idle || state == RecordingState::Starting ||
                    (state == RecordingState::Unavailable && recordings_error() != RecordingError::Memory);
     case 2: return idle && count;
     case 3: return state==RecordingState::Playing || (idle && rec_selected > 0);
@@ -97,7 +107,8 @@ static void rec_update(float dt) {
 
   if (now - rec_last_wave >= 43) {
     rec_last_wave = now;
-    const uint32_t peaks = state == RecordingState::Recording || state == RecordingState::Playing ? recordings_levels() : 0;
+    const uint32_t peaks = (state == RecordingState::Recording && !recordings_paused()) ||
+                           state == RecordingState::Playing ? recordings_levels() : 0;
     for (int channel = 0; channel < 2; ++channel) {
       auto &bars = rec_peaks[channel];
       for (int i = 1; i < REC_BARS; ++i) bars[i - 1] = bars[i];
@@ -110,10 +121,10 @@ static void rec_update(float dt) {
     if (finger.drag_start && finger.horiz && finger.x0 > 62 && !finger.owner)
       halo_finger_claim(&rec_kind);
     if (finger.released && finger.owner == &rec_kind && fabsf(finger.x - finger.x0) > 40)
-      rec_kind = (rec_kind + (finger.x > finger.x0 ? 4 : 1)) % 5;
-    if (finger.tap && !finger.owner && finger.y < 115) rec_kind = (rec_kind + 1) % 5;
+      rec_kind = (rec_kind + (finger.x > finger.x0 ? REC_TYPES-1 : 1)) % REC_TYPES;
+    if (finger.tap && !finger.owner && finger.y < 115) rec_kind = (rec_kind + 1) % REC_TYPES;
   }
-  if (state == RecordingState::Recording && finger.tap && !finger.owner && finger.y < 260)
+  if (state == RecordingState::Recording && !recordings_paused() && finger.tap && !finger.owner && finger.y < 260)
     recordings_mark();
   if (finger.owner) {
     rec_armed = -1;
@@ -125,16 +136,18 @@ static void rec_update(float dt) {
       const float dx = finger.x0 - REC_X[i], dy = finger.y0 - REC_Y[i];
       if (rec_enabled(i, state, count) && dx * dx + dy * dy <= REC_RADIUS[i] * REC_RADIUS[i]) {
         rec_armed = i;
+        rec_armed_state=state;
         rec_pressing = true;
         break;
       }
     }
   }
-  if (finger.dragging) rec_armed = -1;
-  if (finger.tap && rec_pressing) {
+  if (finger.dragging || (rec_armed>=0 && state!=rec_armed_state)) rec_armed = -1;
+  if (finger.tap && rec_pressing && rec_armed>=0 && rec_enabled(rec_armed,state,count)) {
     switch (rec_armed) {
       case 0:
-        if (state == RecordingState::Playing) recordings_stop();
+        if (state == RecordingState::Recording) recordings_pause(!recordings_paused());
+        else if (state == RecordingState::Playing) recordings_stop();
         else recordings_play(clip.id);
         break;
       case 1:
@@ -149,6 +162,7 @@ static void rec_update(float dt) {
         else if (recordings_start(rec_kind)) rec_selected = 0;
         break;
       case 2:
+        if (state==RecordingState::Recording) { recordings_mark(); rec_delete_id=0; break; }
         if (rec_delete_id == clip.id) {
           recordings_delete(clip.id);
           rec_delete_id = 0;
@@ -176,8 +190,14 @@ static void rec_update(float dt) {
 static const char *rec_state_text(RecordingState state) {
   switch (state) {
     case RecordingState::Loading: return tr({"Loading recordings", "Cargando grabaciones", "Carregant gravacions", "Carico le note"});
-    case RecordingState::Starting: return tr({"Starting microphones", "Activando los micros", "Activant els micròfons", "Avvio microfoni"});
+    case RecordingState::Starting:
+#ifdef MICA_WEB
+      return tr({"Confirm in the browser", "Confirma en el navegador", "Confirma al navegador", "Conferma nel browser"});
+#else
+      return tr({"Starting microphones", "Activando los micros", "Activant els micròfons", "Avvio microfoni"});
+#endif
     case RecordingState::Recording:
+      if (recordings_paused()) return tr({"Paused · mic off","Pausa · micro apagado","En pausa · micro apagat","Pausa · microfono spento"});
       if (rec_kind == 4) return tr({"Recording", "Grabando", "Gravant", "Registrazione"});
       snprintf(rec_detail, sizeof(rec_detail), tr({"Tap to mark · %u", "Toca para marcar · %u", "Toca per marcar · %u", "Tocca per segnare · %u"}), recordings_marks());
       return rec_detail;
@@ -231,7 +251,11 @@ static void rec_details(const HaloView &view,const VoiceClip &clip,RecordingStat
       const float angle=2*HALO_PI*(frame%minute)/minute;
       l.disc(CX+225*sinf(angle),CX-225*cosf(angle),6,REC_TEAL);
     }
-    if (rec_kind==3) {
+    const bool paused=recordings_paused();
+    if (paused) {
+      l.label(t20,tr({"Saves after 15 min paused","Se guarda tras 15 min en pausa",
+                      "Es desa als 15 min de pausa","Si salva dopo 15 min di pausa"}),CX,220,DIM,1,352);
+    } else if (rec_kind==3) {
       const uint32_t ink=0xE2CCFF;
       const float t=(halo_ms()%62832)*.001f;
       l.disc(CX,221,31,ink);
@@ -244,6 +268,17 @@ static void rec_details(const HaloView &view,const VoiceClip &clip,RecordingStat
         if (i%3==0) {l.pill(x,y,3,r*3.1f,color);l.pill(x,y,r*3.1f,3,color);}
         else l.disc(x,y,r,color);
       }
+    }
+    const float x=REC_X[0],y=REC_Y[0],mx=REC_X[2];
+    if (!paused) {
+      l.pill(x-6,y,7,26,REC_TEAL);
+      l.pill(x+6,y,7,26,REC_TEAL);
+    }
+    l.label(t20,paused?tr({"Resume","Reanuda","Reprèn","Riprendi"}):
+                       tr({"Pause","Pausa","Pausa","Pausa"}),x,y+52,REC_TEAL,1,90);
+    if (rec_kind!=4 && !paused) {
+      l.pill(mx,y,24,5,REC_BLUE);l.pill(mx,y,5,24,REC_BLUE);
+      l.label(t20,tr({"Mark","Marca","Marca","Segno"}),mx,y+52,REC_BLUE,1,90);
     }
   } else if (state==RecordingState::Playing) {
     l.pill(REC_X[3],REC_Y[3],68,46,CARD_HI);
@@ -262,7 +297,7 @@ static void rec_details(const HaloView &view,const VoiceClip &clip,RecordingStat
       l.label(t20,stamp,CX,206,REC_BLUE,1,365);
     }
     l.label(t20,tr({"Swipe to change type","Desliza para cambiar el tipo","Llisca per canviar el tipus","Scorri per cambiare tipo"}),CX,238,DIM,.96f,314);
-    l.dots(5,rec_kind,433,REC_TEAL);
+    l.dots(REC_TYPES,rec_kind,433,REC_TEAL);
   }
   l.finish();
 }
@@ -272,6 +307,8 @@ static void rec_layout(const HaloView &view) {
   const unsigned count = recordings_count();
   const VoiceClip clip = recordings_clip(rec_selected);
   const bool capturing = rec_capturing(state), recording = state == RecordingState::Recording;
+  const bool paused=recording && recordings_paused();
+  const uint32_t signal=paused ? REC_PAUSED : REC_RED;
   const uint32_t seconds = ((capturing || state == RecordingState::Playing) ? recordings_position() : clip.frames) /
                            WATCH_AUDIO_RATE;
   snprintf(rec_time_text, sizeof(rec_time_text), "%02lu:%02lu",
@@ -291,15 +328,15 @@ static void rec_layout(const HaloView &view) {
     arc->kind = HI_ARC;
     arc->x = arc->y = CX; arc->w = 6; arc->r = 225;
     arc->scale = 1; arc->alpha = recording || state == RecordingState::Playing;
-    arc->color = arc == &rec_track ? 0x242629 : recording ? REC_RED : REC_TEAL;
+    arc->color = arc == &rec_track ? 0x242629 : recording ? signal : REC_TEAL;
     arc->a0 = 0; arc->a1 = 2 * HALO_PI * (arc == &rec_track ? 1 : progress);
     arc->on_black = true;
     halo_view_commit(*arc, view);
   }
   rec_details(view,clip,state);
-  const uint32_t status_color = recording || rec_delete_id || error != RecordingError::None ? REC_RED : DIM;
+  const uint32_t status_color = recording || rec_delete_id || error != RecordingError::None ? signal : DIM;
   rec_label(rec_status, t20, rec_state_text(state), CX, 104, status_color, view);
-  rec_label(rec_time, n48, rec_time_text, CX, 153, recording ? REC_RED : TEXT, view);
+  rec_label(rec_time, n48, rec_time_text, CX, 153, recording ? signal : TEXT, view);
   if (recording) {
     snprintf(rec_clip_text,sizeof(rec_clip_text),tr({"%u min left","Quedan %u min","Queden %u min","Restano %u min"}),recordings_available(rec_kind!=4)/60);
     clip_text=rec_clip_text;
@@ -311,7 +348,7 @@ static void rec_layout(const HaloView &view) {
   rec_live_dot.y = 153;
   rec_live_dot.r = 5;
   rec_live_dot.color = REC_RED;
-  rec_live_dot.alpha = recording ? 0.65f + 0.35f * sinf(halo_ms() * 0.007f) : 0;
+  rec_live_dot.alpha = recording && !paused ? 0.65f + 0.35f * sinf(halo_ms() * 0.007f) : 0;
   rec_live_dot.scale = 1;
   rec_live_dot.on_black = true;
   halo_view_commit(rec_live_dot, view);
@@ -328,7 +365,7 @@ static void rec_layout(const HaloView &view) {
       item.r = 3.5f;
       item.scale = 1;
       item.color = channel == 0 ? REC_BLUE : REC_TEAL;
-      item.alpha = (recording && rec_kind!=3) || state==RecordingState::Playing ? 0.2f + level * 0.8f : 0;
+      item.alpha = (recording && !paused && rec_kind!=3) || state==RecordingState::Playing ? 0.2f + level * 0.8f : 0;
       item.on_black = true;
       halo_view_commit(item, view);
     }
@@ -345,13 +382,14 @@ static void rec_layout(const HaloView &view) {
     button.y = REC_Y[i];
     button.r = REC_RADIUS[i] - (main ? 0 : 7) - 4 * halo_clamp01(rec_press[i].s.x);
     button.scale = 1;
-    button.alpha = enabled ? 1 : 0.32f;
+    button.alpha = enabled ? 1 : recording ? 0 : 0.32f;
     button.color = main || confirm ? REC_RED : CARD_HI;
     button.on_black = true;
     text_mid(rec_icons[i], ic24, icons[i], halo_text_mid(ic24, icons[i]), REC_X[i], REC_Y[i],
              main ? 1.28f : 0.88f, main || confirm ? REC_RED_DARK : TEXT, enabled ? 1 : 0.38f, &button);
     halo_view_commit(button, view);
-    if (i>=3 && state==RecordingState::Playing) rec_icons[i].alpha=0;
+    if ((i>=3 && state==RecordingState::Playing) ||
+        (recording && !main && !(paused && i==0))) rec_icons[i].alpha=0;
     halo_view_commit(rec_icons[i], view);
   }
 }

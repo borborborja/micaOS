@@ -153,15 +153,23 @@ static void key_message(const char *text) {
   quietMessage=text;
   quietUntil=halo_ms()+2000;
 }
+static void voice_shortcut(bool hold) {
+  if(recorder_busy()){
+    key_message(tr({"Finish the note first","Termina la nota","Acaba la nota primer","Termina la nota"}));
+    return;
+  }
+  shortcut(ENTRY_OPENCLAW);
+  bootVoice=hold ? BootVoice::Hold : BootVoice::Tap;
+  voiceDeadline=shortcutDeadline;
+}
+static void talk_from_face(){voice_shortcut(false);}
 static void run_key(unsigned index,bool physical=true) {
   namespace B=Mica::Buttons;
   pw_active_us=esp_timer_get_time();
   const auto action=ui.action(index);
   switch(action) {
     case B::Voice:
-      shortcut(ENTRY_OPENCLAW);
-      bootVoice=physical && index==2 ? BootVoice::Hold : BootVoice::Tap;
-      voiceDeadline=shortcutDeadline;
+      voice_shortcut(physical && index==2);
       return;
     case B::Menu:shortcut(showApps);return;
     case B::Face:
@@ -357,12 +365,16 @@ static void power_tick(float dt) {
 static void recording_sleep_layout() {
   if (!recordingSleep.begin({})) return;
   const uint32_t seconds=recordings_position()/WATCH_AUDIO_RATE;
-  const float a=(seconds/30%8)*HALO_PI/4;
+  const bool paused=recordings_paused();
+  const float a=((paused?halo_ms()/30000:seconds/30)%8)*HALO_PI/4;
   const float x=CX+cosf(a)*31,y=CX+sinf(a)*31;
   char stamp[16];
   snprintf(stamp,sizeof(stamp),"%02lu:%02lu",(unsigned long)seconds/60,(unsigned long)seconds%60);
   const float pulse=sinf((seconds%4)*HALO_PI/2);
-  recordingSleep.disc(x,y-29,9+pulse*2,0xF04C53);
+  if (paused) {
+    recordingSleep.pill(x-5,y-29,6,20,REC_PAUSED);
+    recordingSleep.pill(x+5,y-29,6,20,REC_PAUSED);
+  } else recordingSleep.disc(x,y-29,9+pulse*2,0xF04C53);
   recordingSleep.label(t20,stamp,x,y+12,PW_DATE);
   recordingSleep.finish();
 }

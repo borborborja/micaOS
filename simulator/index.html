@@ -3,51 +3,99 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="dark">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; frame-src 'self'; connect-src 'none'; media-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <link rel="icon" href="data:,">
-  <title>micaOS · Simulador interactiu</title>
+  <title>Mica Web · Sense connexió</title>
   <style>/*STYLE*/</style>
 </head>
-<body>
+<body class="offline">
+  <!--ICONS-->
   <header>
-    <div class="brand">
-      <svg viewBox="0 0 46 42" width="46" height="42" fill="currentColor" aria-hidden="true">
-        <path d="M19 11V8h-7V4h9v4h3V4h6V2h5v5h-6v2h-4v2h11v3h5v5h3v11h-3v5h-5v3H10v-3H5v-5H2V19h3v-5h5v-3z"/>
-        <path d="M10 15h26v3h4v11h-4v4H10v-4H6V18h4z" fill="#f6f7f2"/>
-        <path d="M13 20h4v6h-4zm16 0h4v6h-4zm-9 5h2v2h-2zm2 2h3v2h-3zm3-2h2v2h-2z"/>
-      </svg>
-      <span>mica<span>OS</span></span>
-    </div>
-    <span class="sub">SIMULADOR &nbsp;·&nbsp; 1.75C</span>
-    <a class="install" href="./Installa-micaOS.html">Instal·la per USB <span aria-hidden="true">↗</span></a>
+    <div class="brand"><svg><use href="#mark"/></svg><strong>mica<span>OS</span></strong><i></i><b>Web</b></div>
+    <div id="topStatus"><span class="dot on"></span>Sense connexió</div>
+    <button id="connectDevice" data-tab="devices" class="deviceButton" title="Connexions i instal·lació"><svg><use href="#i-ble"/></svg><span>Connecta</span></button>
+    <button class="profileButton" data-tab="profile"><svg><use href="#i-lock"/></svg><span id="profileLink">Desa el perfil</span></button>
   </header>
-  <main>
-    <section class="display" aria-label="Pantalla del rellotge">
-      <div class="frame">
-        <div class="case">
-          <canvas id="screen" width="466" height="466" tabindex="0" role="application" aria-label="Rellotge interactiu. Toca i llisca sobre l’esfera o utilitza les fletxes del teclat.">Cal un navegador amb WebAssembly.</canvas>
+  <main id="desk">
+    <!--STAGE-->
+    <div id="toolbox">
+    <!--NAV-->
+    <div id="pages">
+    <div class="actions">
+      <section data-page="start">
+        <!--OVERVIEW-->
+        <details class="guide"><summary>Com funciona la Mica?</summary>
+          <p>Fes servir el dit, el ratolí o les fletxes. Llisca avall per a les dreceres i amunt per a les apps. A Ajustos pots canviar aquests gestos.</p>
+          <p>Aquesta sessió funciona sense connexió. Les trucades, els sensors, les càmeres i la veu són exemples. No s’activa el micròfon ni es desen dades en tancar la pestanya.</p>
+          <p>Prem <b>Desa el perfil</b> per endur-te el disseny a Mica Web.app al Mac, on podràs connectar el teu OpenClaw, Home Assistant i el micròfon.</p>
+        </details>
+      </section>
+      <section data-page="voice" hidden>
+        <div class="kicker"><i></i> Veu de mostra</div>
+        <h2>Parla amb la Mica<span>.</span></h2>
+        <p>Prova com s’escolta, respon i guarda una idea. La mostra no utilitza el micròfon.</p>
+        <div class="paths">
+          <button id="openVoice"><span class="art mint"><svg><use href="#i-mic"/></svg></span><span><b>Assistent</b><small>Prova les respostes de veu i de text</small></span><svg><use href="#i-next"/></svg></button>
+          <button id="openNotes"><span class="art lilac"><svg><use href="#i-note"/></svg></span><span><b>Nota de veu</b><small>Grava, posa marques i reprodueix una mostra</small></span><svg><use href="#i-next"/></svg></button>
+          <button id="reminder" data-route="41"><span class="art yellow"><svg><use href="#i-bell"/></svg></span><span><b id="reminderLabel">Recordatori</b><small>Confirma l’avís al rellotge</small></span><svg><use href="#i-next"/></svg></button>
         </div>
-      </div>
-      <div class="keys">
-        <button type="button" id="boot" title="Botó BOOT · dreceres configurables">BOOT</button>
-        <span class="sub" id="page" role="status">Engegant…</span>
-        <button type="button" id="pwr" title="Un toc per bloquejar. Dos per a les notes. Mantén premut per desbloquejar.">PWR</button>
-      </div>
-    </section>
-    <section class="actions">
-      <div class="eyebrow"><i></i> SIMULACIÓ LOCAL &nbsp;/&nbsp; SENSE CONNEXIÓ</div>
-      <h1>Toca la Mica<span>.</span></h1>
-      <p class="lead" id="hint">Llisca pels quatre rellotges, acarona la Mica o toca el micròfon per provar l’assistent.</p>
-      <div class="modes" aria-label="Dreceres de navegació">
-        <button type="button" data-route="20">Esfera</button>
-        <button type="button" data-route="0">Assistent</button>
-        <button type="button" data-route="1">Notes</button>
-        <button type="button" data-route="21">Apps</button>
-      </div>
-      <section class="settings" aria-labelledby="prefs">
-        <h2 id="prefs">Fes-la teva</h2>
+        <p class="small">Per parlar amb el teu OpenClaw, obre Mica Web.app al Mac i entra a Veu.</p>
+      </section>
+      <section data-page="home" hidden>
+        <div class="kicker"><i></i> Casa de mostra</div>
+        <h2>Casa i càmeres<span>.</span></h2>
+        <p>Explora el visor amb una càmera de prova o prepara una configuració fictícia de Casa al Taller.</p>
+        <div class="paths">
+          <button id="sampleCamera"><span class="art blue"><svg><use href="#i-camera"/></svg></span><span><b>Veure una càmera</b><small>Vídeo, ampliació i captures</small></span><svg><use href="#i-next"/></svg></button>
+          <button id="sampleHouse"><span class="art mint"><svg><use href="#i-home"/></svg></span><span><b>Configura Casa</b><small>Entitats i giny a l’esfera</small></span><svg><use href="#i-next"/></svg></button>
+        </div>
+        <p class="small" id="sampleCameraTip" role="status">Per connectar el teu Home Assistant, obre Mica Web.app al Mac i entra a Casa.</p>
+      </section>
+      <section data-page="profile" id="profilePanel" hidden>
+        <div class="kicker"><i></i> Perfil · Sense connexió</div>
+        <h2 id="profileTitle">Desa el disseny<span>.</span></h2>
+        <p id="saveInfo">Desa el nom, l’idioma, els gestos, el botó, la mascota, el menú, les esferes i les apps instal·lades en una còpia xifrada.</p>
+        <label>Contrasenya de la còpia<input id="phrase" type="password" minlength="10" maxlength="256" autocomplete="new-password" placeholder="Com a mínim 10 caràcters"></label>
+        <label id="repeatRow">Repeteix-la<input id="repeat" type="password" maxlength="256" autocomplete="new-password"></label>
+        <p id="keepPhrase" class="small">Guarda bé la contrasenya. Les connexions i les dades de mostra queden fora de la còpia.</p>
+        <p class="feedback" role="status" id="profileReport" hidden></p>
+        <button id="export" class="primary full"><svg><use href="#i-save"/></svg>Baixa el disseny .micaweb</button>
+        <button id="import" class="full">Importa una còpia</button>
+        <input type="file" id="archive" accept=".micaweb,text/plain,application/octet-stream" hidden>
+        <button id="restore" class="primary full" hidden>Revisa la còpia</button>
+        <button id="cancelLoad" class="flat full" hidden>Cancel·la</button>
+        <p>Al Mac, obre <b>Mica Web.app</b> i entra al perfil. Prem <b>Importa una còpia</b> i revisa els canvis. A <b>Connecta</b> els podràs passar al rellotge.</p>
+      </section>
+      <section data-page="devices" hidden>
+        <div class="kicker"><i></i> Connexions</div>
+        <h2>Connecta la Mica<span>.</span></h2>
+        <p>Prova la vinculació amb un telèfon o el punt d’accés del rellotge amb dades d’exemple.</p>
+        <div class="paths">
+          <button data-route="42"><span class="art mint"><svg><use href="#i-phone"/></svg></span><span><b>Mica Pocket</b><small>Agenda, alarmes i avisos de mostra</small></span><svg><use href="#i-next"/></svg></button>
+          <button data-route="6"><span class="art blue"><svg><use href="#i-ble"/></svg></span><span><b>Panell web</b><small>Prova el punt d’accés amb PIN</small></span><svg><use href="#i-next"/></svg></button>
+        </div>
+        <p>Per transferir un perfil o gestionar un rellotge físic, obre Mica Web.app al Mac i prem <b>Connecta</b>.</p>
+        <a class="install button primary" href="./Installa-micaOS.html">Instal·la per USB <span aria-hidden="true">↗</span></a>
+      </section>
+      <section data-page="lab" hidden>
+        <div class="kicker"><i></i> Sense connexió</div>
+        <h2>Mostres<span>.</span></h2>
+        <p>Prova una situació directament al rellotge.</p>
+        <div class="examples" aria-label="Situacions de prova">
+          <button type="button" data-route="32">Missatge</button>
+          <button type="button" data-route="45">Llanterna</button>
+          <button type="button" data-route="31">Moviment</button>
+          <button type="button" data-route="33">Repòs</button>
+          <button type="button" data-route="38">Canvi de minut</button>
+          <button type="button" data-route="7">Òrbita</button>
+        </div>
+        <p id="sampleEvent" role="status" hidden></p>
+      </section>
+      <section data-page="settings" class="settings" aria-labelledby="prefs" hidden>
+        <div class="kicker"><i></i> Ajustos</div>
+        <h2 id="prefs">Personalitza la Mica<span>.</span></h2>
         <div class="fieldrow">
           <label>Nom<input id="name" value="Mica" autocomplete="off" maxlength="24"></label>
           <label>Idioma<select id="lang"><option>English</option><option>Castellano</option><option selected>Català</option><option>Italiano</option></select></label>
@@ -63,12 +111,11 @@
        <option>↓ Avisos · ↑ Apps</option>
       </select></label>
         <div class="colors" aria-label="Color">
-          <button type="button" aria-label="Menta" style="--swatch:#8bebcc"></button>
-          <button type="button" aria-label="Préssec" style="--swatch:#ffb36c"></button>
-          <button type="button" aria-label="Cel" style="--swatch:#adc8ff"></button>
-          <button type="button" aria-label="Corall" style="--swatch:#ff99ac"></button>
-          <button type="button" aria-label="Lila" style="--swatch:#cdb2ff"></button>
-          <button type="button" id="reset">Reinicia ↺</button>
+          <button type="button" aria-label="Menta" style="--tone:#8bebcc"></button>
+          <button type="button" aria-label="Préssec" style="--tone:#ffb36c"></button>
+          <button type="button" aria-label="Cel" style="--tone:#adc8ff"></button>
+          <button type="button" aria-label="Corall" style="--tone:#ff99ac"></button>
+          <button type="button" aria-label="Lila" style="--tone:#cdb2ff"></button>
         </div>
         <details id="demoBoot">
           <summary>Botó BOOT <span>Dreceres</span></summary>
@@ -81,28 +128,10 @@
           <p id="keyVoice" hidden>Veu de mostra. Amb dos o tres clics, torna a prémer BOOT per enviar. Amb una pulsació llarga, deixa’l anar.</p>
           <button type="button" id="testBoot">Prova-ho a l’esfera ↑</button>
         </details>
+        <button data-route="9" class="flat">Ajustos al rellotge <svg><use href="#i-next"/></svg></button>
       </section>
-      <div class="examples" aria-label="Situacions de prova">
-        <button type="button" id="tryDesigns">Crea esferes i apps</button>
-        <button type="button" id="tryPets">Crea una mascota</button>
-        <button type="button" id="tryApps">Gestor d’apps</button>
-        <button type="button" data-route="42">Mica Pocket</button>
-        <button type="button" data-route="6">Panell web</button>
-        <button type="button" data-route="9">Ajustos</button>
-        <button type="button" data-route="2">Agenda</button>
-        <button type="button" data-route="43">Dreceres</button>
-        <button type="button" data-route="44">Avisos</button>
-        <button type="button" data-route="45">Llanterna</button>
-        <button type="button" data-route="31">Moviment</button>
-        <button type="button" data-route="32">Missatge</button>
-        <button type="button" data-route="33">Repòs</button>
-        <button type="button" id="reminder" data-route="41">Recordatori</button>
-        <button type="button" data-route="38">Canvi de minut</button>
-        <button type="button" data-route="7">Òrbita</button>
-      </div>
-    </section>
+    </div>
     <section id="workshop" aria-label="Taller de Mica Pocket" hidden>
-      <div class="eyebrow"><i></i> MICA POCKET &nbsp;/&nbsp; SIMULACIÓ LOCAL</div>
       <div class="return"><h1>Taller<span>.</span></h1><button id="leaveStudio">← Torna a l’esfera</button></div>
       <p class="lead" id="studioTip">Dissenya esferes, apps i mascotes. Confirma els canvis a la pantalla rodona.</p>
       <div id="tryStudio"></div>
@@ -170,11 +199,10 @@
         <span id="feedback" aria-live="polite"></span>
       </div>
     </section>
+    </div>
+    <div id="foot"><span>micaOS <span id="version"></span></span><button class="flat small" data-tab="lab" id="labToggle">Sense connexió · Mostres</button></div>
+    </div>
   </main>
-  <footer>
-    <p>Les pantalles i els gestos executen el codi de micaOS. La veu, les notes, els sensors, les connexions i els avisos són de mostra. El simulador no accedeix al micròfon ni desa els canvis. Per provar els teus serveis, desar un perfil o connectar un rellotge físic, obre Mica Web.app al Mac.</p>
-    <p class="sub">466 × 466 &nbsp;·&nbsp; WebAssembly</p>
-  </footer>
   <script type="application/octet-stream" id="demoPanel">PANEL</script>
   <script type="application/octet-stream" id="program">PROGRAM</script>
   <script>/*JS*/</script>

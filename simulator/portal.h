@@ -101,12 +101,7 @@ API(getSettings) int32_t *getSettings(){
   strlcpy(Demo::city,o.city,sizeof(Demo::city));
   return Demo::fields;
 }
-API(applySettings) bool applySettings(uint32_t local){
-#ifdef MICA_WEB
-  if(dp_locked || !Mica::validTime(local))return false;
-#else
-  if(Mica::radio!=Mica::Radio::Portal || !Mica::validTime(local))return false;
-#endif
+static bool applyGuestSettings(uint32_t local){
   const auto *v=Demo::fields;
   auto o=Mica::options();
   for(unsigned i=0;i<22;i++)if(i!=15 && i!=16 && (v[i]<0 || v[i]>(i==9?1439:255)))return false;
@@ -127,6 +122,21 @@ API(applySettings) bool applySettings(uint32_t local){
   halo_damage_all();
   return true;
 }
+API(applySettings) bool applySettings(uint32_t local){
+#ifdef MICA_WEB
+  if(dp_locked || !Mica::validTime(local))return false;
+#else
+  if(Mica::radio!=Mica::Radio::Portal || !Mica::validTime(local))return false;
+#endif
+  return applyGuestSettings(local);
+}
+#ifndef MICA_WEB
+// Only the offline loader calls this on a fresh in-memory board.
+// The hotspot retains its own session checks above.
+API(demoRestore) bool demoRestore(uint32_t local){
+  return !dp_locked && Mica::validTime(local) && Mica::radio!=Mica::Radio::Portal && applyGuestSettings(local);
+}
+#endif
 static void panelTick(){
   if (Mica::radio!=Mica::Radio::Portal)return;
   const bool review=Demo::hotspot.phase==Mica::PortalInfo::Review;

@@ -3,7 +3,12 @@
 const examples=/*DESIGNS*/;
 let design=null,designTick=0,designStart=0,sourceTimer=0,designPrevious="",designDirty=false,designLoaded=false;
 const designGuest=service.preview;
-let layerEditor=null;
+const designCanvas=$("designPreview");
+let layerEditor=null,displayDock=null;
+function syncDisplay(editing=false) {
+  displayDock?.update(active && !removed && tab==="designs" && !!design,
+                       busy && !reading,design?.title,editing);
+}
 /*VISUAL*/
 const designNow=()=>Math.floor(performance.now());
 function previewLoad(data){
@@ -30,10 +35,11 @@ function previewDraw(canvas,page=-1,thumb=false){
   if(editing)layerEditor.mark();
 }
 function previewTick(){
+  syncDisplay();
   clearTimeout(designTick);
   if(!active||removed||!designGuest||!design||tab!=="designs"||document.hidden)return;
   try{
-    previewDraw($("designPreview"));
+    previewDraw(designCanvas);
     const timed=design.source.screens?.[designGuest.previewPage()]?.after;
     if(!layerEditor?.active&&(design.seconds||timed)&&!(design.kind==="face"&&designGuest.previewPage()))
       designTick=setTimeout(previewTick,1000-(designNow()-designStart)%1000+5);
@@ -100,12 +106,12 @@ function renderDesigns(){
 }
 function issueDesign(e){
   clearTimeout(designTick);
-  design=null;
+  design=null;syncDisplay();
   layerEditor?.sync();
   $("designIssue").classList.add("problem");
   $("designIssue").textContent=e.message||"Revisa el codi MICA2.";
   $("designBytes").textContent="Revisa el codi";
-  $("designPreview").getContext("2d").clearRect(0,0,466,466);
+  designCanvas.getContext("2d").clearRect(0,0,466,466);
   $("designHit").textContent="";
   updateDesignActions();
 }
@@ -150,7 +156,7 @@ function compileDesign(sync=true){
     $("designIssue").textContent=info.layers+" capes · "+info.targets+" zones tàctils · "+
       (info.seconds?"Segons en pantalla activa. Augmenta el consum.":"Sense refresc per segons.")+
       (info.warnings.length?" "+info.warnings.join(". ")+".":"");
-    layerEditor?.sync();updateDesignActions();previewTick();
+    layerEditor?.sync();updateDesignActions();syncDisplay(true);previewTick();
   }catch(e){issueDesign(e)}
 }
 function importDesign(source){
@@ -205,11 +211,12 @@ function setupDesigns(){
   for(const key of ["designPower","designHour","designSaver","designWeather"])$(key).oninput=previewTick;
   $("designPage").onchange=()=>{
     if(!design||!designGuest)return;
+    syncDisplay(true);
     const page=Number($("designPage").value);
     if(layerEditor?.active)layerEditor.select(page);
-    previewDraw($("designPreview"),page);previewTick();
+    previewDraw(designCanvas,page);previewTick();
   };
-  $("designPreview").onclick=e=>{
+  designCanvas.onclick=e=>{
     if(!design||!designGuest)return;
     if(layerEditor?.active)return;
     const rect=e.currentTarget.getBoundingClientRect();
@@ -225,5 +232,5 @@ function setupDesigns(){
     $("designHit").textContent=action>0?"Drecera de prova · "+route[action]:action<0?"Sense acció · "+x+", "+y:"Toc aplicat · "+x+", "+y;
     previewTick();
   };
-  $("designPreview").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.currentTarget.click()}};
+  designCanvas.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();e.currentTarget.click()}};
 }

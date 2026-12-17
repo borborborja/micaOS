@@ -43,7 +43,13 @@ export async function laboratory(fn,{before,mac,flags=[],model,timeout=14000,vie
     await page.goto(url.href);
     await page.waitForFunction(()=>document.querySelector("#screen").dataset.state||!document.querySelector("#issue").hidden||false);
     assert.equal(await page.textContent("#issue"),"");
-    const tab=async id=>page.locator('nav [data-tab="'+id+'"],header [data-tab="'+id+'"]').first().click();
+    const tab=async id=>{
+      if(id==="transfer"){
+        await page.locator("#connectDevice").click();
+        return page.locator('#transports [data-tab="transfer"]').click();
+      }
+      return page.locator('nav [data-tab="'+id+'"],header [data-tab="'+id+'"]').first().click();
+    };
     const tap=async(x,y,ms=90)=>{
       const b=await page.locator("#screen").boundingBox();
       await page.mouse.move(b.x+x*b.width/466,b.y+y*b.height/466);

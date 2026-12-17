@@ -31,7 +31,15 @@ async function demo(t,width=1280,height=840,mobile=false) {
     await page.mouse.down();
     if(release)await page.mouse.up();
   };
-  const go=async(n)=>page.locator('[data-route="'+n+'"]').click();
+  const go=async n=>{
+    const button=page.locator('[data-route="'+n+'"]');
+    if(!await button.isVisible()){
+      const section=[7,31,32,33,38,45].includes(n)?"lab":[6,42].includes(n)?"devices":
+                    n===41?"voice":n===9?"settings":"start";
+      await page.locator('header [data-tab="'+section+'"],nav [data-tab="'+section+'"],#foot [data-tab="'+section+'"]').click();
+    }
+    await button.click();
+  };
   await wait(256);
   return {page,canvas,read,wait,go,rect,finger};
 }
@@ -44,6 +52,7 @@ test("offline watch code renders at native dimensions, supports keyboard and cus
     return f.reduce((n,x,i)=>n+(i%4!==3 && x>80),0);
   });
   assert.ok(await checksum()>5000);
+  await page.click("nav [data-tab=settings]");
   await page.locator("#name").fill("Som-hi!");
   await page.locator("#name").fill("Mica 🌴");
   assert.ok(await page.locator("#badname").isVisible());
@@ -61,6 +70,10 @@ test("offline watch code renders at native dimensions, supports keyboard and cus
   await page.keyboard.press("ArrowLeft");
   await wait(3,3);
   assert.equal(await page.locator("#dial").inputValue(),"Matriu");
+  page.once("dialog",d=>d.dismiss());
+  await page.locator("#reset").click();
+  assert.equal(await page.locator("#name").inputValue(),"Llívia");
+  page.once("dialog",d=>d.accept());
   await page.locator("#reset").click();
   await wait(0x1ff,388);
   assert.equal(await page.locator("#name").inputValue(),"Mica");
@@ -75,6 +88,7 @@ test("real touch recognizer handles swipes, presses, speech and cancel",async t=
   }
   await page.mouse.up();
   await wait(3,1);
+  await page.click("nav [data-tab=settings]");
   await page.selectOption("#dial",{index:0});
   await wait(3,0);
   await finger(233,224,true);
@@ -141,7 +155,7 @@ test("voice reminder demo requires explicit consent, honours snooze and stop",as
   await pause(470);
   await finger(233,323,true);
   await wait(offer|pending,pending);
-  assert.equal(await page.textContent("#reminder"),"Ves a l’avís");
+  assert.equal(await page.textContent("#reminderLabel"),"Ves a l’avís");
   await go(41);
   await wait(ring);
   await pause(460);

@@ -195,3 +195,170 @@ if(process.platform==="darwin"||process.env.MICA_WEB_BLUETOOTH_TEST==="1"){
     });
   }
 }
+test("One watch · encrypted trial design merges by ID, preserves the Mac profile and removes camera credentials",async()=>{
+  await laboratory(async({browser,page:p,tab,base,errors,tap,screen})=>{
+    const offline=await browser.newPage({offline:true,viewport:{width:360,height:800}});
+    offline.setDefaultTimeout(7500);
+    offline.on("pageerror",err=>errors.push(err.message));
+    offline.on("request",r=>{if(!/^(?:file|blob|data):/.test(r.url()))errors.push(r.url().slice(0,40))});
+    const nav=async k=>offline.click('nav [data-tab="'+k+'"]');
+    const only=async(p,id)=>{
+      await p.locator("#bezel #"+id).waitFor();
+      assert.equal(await p.locator("#bezel canvas:visible").count(),1);
+      assert.equal(await p.locator("section#stage").count(),1);
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    };
+    await offline.goto(new URL("../../build/Prova-micaOS.html",import.meta.url).href);
+    await offline.waitForSelector("#screen[data-state]");await only(offline,"screen");
+    await nav("home");await offline.click("#sampleCamera");
+    await offline.waitForSelector('#screen[data-app="0"][data-value="Entrada"]');
+    await offline.click("#sampleHouse");
+    await offline.locator("#tryStudio #homeEditor").waitFor();
+    await nav("settings");await offline.fill("#name","Petita");
+    await offline.selectOption("#swipes",{index:2});
+    await offline.click("#demoBoot summary");await offline.selectOption("#demo-triple","app.llanterna");
+    await nav("start");await offline.click("#tryDesigns");
+    const install=async(p,host,design,click)=>{
+      await p.locator(host+" [data-design="+design+"]").click();
+      await only(p,"designPreview");
+      await p.click("#liveWatch");await only(p,"screen");await p.click("#tryDrawing");await only(p,"designPreview");
+      await p.locator(host+" #designInstall").click();
+      await p.locator(host+" #status").filter({hasText:/Confirma el canvi/}).waitFor();
+      await only(p,"screen");await p.waitForTimeout(740);
+      await click();
+      await p.locator(host+" #designInstall").filter({hasText:"Esfera activa"}).waitFor();
+    };
+    await install(offline,"#tryStudio","marea",async()=>{
+      const b=await offline.locator("#screen").boundingBox();
+      await offline.mouse.click(b.x+b.width*315/466,b.y+b.height*338/466,{delay:75});
+    });
+    await offline.click("#profileLink");await only(offline,"screen");
+    const submit=async a=>{
+      await offline.fill("#phrase",a);await offline.fill("#repeat",a);await offline.click("#export");
+    };
+    await submit("curta");await find(offline,"profileReport",/10 caràcters/);
+    const file=offline.waitForEvent("download");await submit(phrase);
+    const bytes=await readFile(await (await file).path());
+    const trial=decode(bytes.toString("ascii"));
+    assert.deepEqual(Object.keys(trial).sort(),["design","files","kind","version"]);
+    assert.equal(trial.kind,"design");
+    assert.equal(trial.design.name,"Petita");assert.equal(trial.design.swipes,2);
+    assert.equal(trial.design.tripleApp,"llanterna");assert.equal(trial.design.face,4);
+    assert.equal(trial.design.lat,undefined);
+    assert.match(Buffer.from(trial.files[0],"base64").toString(),/^MICA1\|casa\|/);
+    assert(trial.files.every(f=>!Buffer.from(f,"base64").includes("mica.invalid")));
+    assert.equal(await offline.inputValue("#phrase"),"");
+    await nav("settings");await offline.fill("#name","Mantén");await offline.selectOption("#swipes",{index:0});
+    await offline.click("#profileLink");
+    const openFile=async buffer=>{
+      await offline.setInputFiles("#archive",{name:"Disseny.micaweb",mimeType:"application/octet-stream",buffer});
+      await offline.locator("#restore").waitFor();
+    };
+    await openFile(bytes);await offline.fill("#phrase","Contrasenya incorrecta");
+    await offline.click("#restore");await find(offline,"profileReport",/incorrecta/);
+    const review=async ok=>{
+      let dialog="";
+      offline.once("dialog",d=>{dialog=d.message();return ok?d.accept():d.dismiss()});
+      await offline.fill("#phrase",phrase);await offline.click("#restore");
+      await offline.locator("#restore:enabled").waitFor({state:"attached"});
+      assert.match(dialog,/Petita/,await offline.textContent("#profileReport"));
+      assert.match(dialog,/Marea/);assert.match(dialog,/Casa/);
+      assert.equal(await offline.inputValue("#phrase"),"");
+    };
+    await review(false);assert.equal(await offline.inputValue("#name"),"Mantén");
+    await review(true);await only(offline,"screen");
+    await nav("settings");
+    assert.equal(await offline.inputValue("#name"),"Petita");
+    assert.equal(await offline.inputValue("#demo-triple"),"app.llanterna");
+    assert.equal(await offline.locator("#swipes").evaluate(e=>e.selectedIndex),2);
+    assert.equal(await offline.locator("#dial").evaluate(e=>e.selectedOptions[0].textContent),"Marea");
+    await nav("start");await offline.click("#tryDesigns");await only(offline,"designPreview");
+    await offline.locator("#tryStudio #designInstall").filter({hasText:"Esfera activa"}).waitFor();
+    await offline.click("#profileLink");await only(offline,"screen");
+
+    await tab("start");await p.click("#tryDesigns");
+    await install(p,"#studio","meridia",()=>tap(315,338));
+    await tab("settings");await only(p,"screen");
+    await p.fill("#name","Original");await p.click("#wifiOptions summary");
+    await p.fill("#ssid","xarxa-prova");await p.fill("#wifiKey","lab-0123456");await p.click("#apply");
+    await find(p,"settingsInfo",/aplicats/);
+    await tab("voice");await p.fill("#conversation","agent:main:propia");
+    await tab("profile");await save(p);
+    const disk=join(base,"rellotge.micaweb");
+    const prior=await readFile(disk,"ascii");
+    await openFile(Buffer.from(prior));await offline.fill("#phrase",phrase);await offline.click("#restore");
+    await find(offline,"profileReport",/perfil complet/);
+    assert.equal(await offline.inputValue("#name"),"Petita");
+    assert.ok(!(await offline.textContent("body")).includes("lab-0123456"));
+    await offline.close();
+    await p.setInputFiles("#archive",{name:"Disseny.micaweb",mimeType:"application/octet-stream",buffer:bytes});
+    await find(p,"profileTitle",/Importa/);
+    const attempt=async accept=>{
+      let dialog="";
+      p.once("dialog",d=>{dialog=d.message();return accept?d.accept():d.dismiss()});
+      await p.fill("#phrase",phrase);await p.click("#persist");await p.waitForSelector("#persist:enabled",{state:"attached"});
+      assert.match(dialog,/disseny de la prova/,await p.textContent("#profileReport"));
+      assert.match(dialog,/Casa/);assert.match(dialog,/Marea/);
+    };
+    await attempt(false);assert.equal(await readFile(disk,"ascii"),prior);
+    await attempt(true);
+    await p.locator('section[data-page="start"]').waitFor();await find(p,"saveState",/Perfil xifrat/);
+    const updated=decode(await readFile(disk,"ascii"));
+    assert.equal(updated.preferences.name,"Petita");assert.equal(updated.preferences.face,5);
+    assert.equal(updated.preferences.tripleApp,"llanterna");assert.equal(updated.preferences.swipes,2);
+    assert.equal(updated.radio.password,"lab-0123456");assert.equal(updated.voice.session,"agent:main:propia");
+    assert.equal(updated.files[10],decode(prior).files[10]);assert(updated.files[11]);
+    assert.match(Buffer.from(updated.files[0],"base64").subarray(24).toString(),/^MICA1\|casa\|/);
+    await tab("settings");await screen("disseny-importat");
+    assert.equal(await p.inputValue("#name"),"Petita");assert.equal(await p.inputValue("#triple"),"app.llanterna");
+    await tab("profile");await p.click("#lock");await unlock(p);
+    assert.equal(await p.inputValue("#name"),"Petita");
+  });
+});
+test("Agenda · protect unsaved appointments and a draft on exit, watch lock, profile lock and cancellation",async()=>{
+  await laboratory(async({page:p,tab,base})=>{
+    const protectedExit=()=>p.evaluate(()=>!window.dispatchEvent(new Event("beforeunload",{cancelable:true})));
+    const power=async locked=>{
+      await p.locator("#pwr").hover();await p.mouse.down();await p.waitForTimeout(1000);await p.mouse.up();
+      await p.waitForFunction(value=>!!(document.querySelector("#screen").dataset.state&4096)===value,locked);
+      await p.waitForTimeout(360);
+    };
+    await tab("profile");await save(p);assert.equal(await protectedExit(),false);
+    await tab("start");await p.click("#manageAgenda");
+    await p.fill("#eventTitle","Sessió privada");await p.click("#dayAdd");
+    await p.locator("#dayList>div").waitFor();assert.equal(await protectedExit(),true);
+    await Promise.all([p.waitForEvent("download"),p.getByRole("button",{name:/^Baixa .ics/}).click()]);
+    assert.equal(await protectedExit(),false);
+    await p.fill("#eventTitle","Continuar escrivint");
+    await p.fill("#eventPlace","Sala sense xarxa");await p.selectOption("#eventDuration","90");
+    const start=await p.inputValue("#eventStart");
+    assert.equal(await protectedExit(),true);
+    await power(true);
+    assert.equal(await p.inputValue("#eventTitle"),"");
+    assert.equal(await p.textContent("#dayList"),"");
+    assert.equal(await protectedExit(),true);
+    await power(false);
+    await p.click("#manageAgenda");
+    assert.equal(await p.inputValue("#eventTitle"),"Continuar escrivint");
+    assert.equal(await p.inputValue("#eventPlace"),"Sala sense xarxa");
+    assert.equal(await p.inputValue("#eventDuration"),"90");assert.equal(await p.inputValue("#eventStart"),start);
+    await tab("profile");
+    const alerts=[];
+    p.on("dialog",d=>{
+      alerts.push([d.type(),d.message()]);
+      return alerts.length===1?d.dismiss():d.accept();
+    });
+    await p.click("#lock");await p.waitForSelector("#lock:enabled");
+    assert.match(alerts[0][1],/cites.*esborranys/);
+    await tab("start");await p.click("#manageAgenda");
+    assert.equal(await p.inputValue("#eventTitle"),"Continuar escrivint");
+    assert.match(await p.textContent("#dayList"),/Sessió privada/);
+    await tab("profile");await p.click("#lock");await p.locator("#welcomeBack").waitFor();
+    assert.deepEqual(alerts.map(a=>a[0]),["confirm","confirm"]);
+    assert.equal(await protectedExit(),false);
+    await unlock(p);await p.click("#manageAgenda");
+    assert.equal(await p.inputValue("#eventTitle"),"");assert.equal(await p.textContent("#dayList"),"");
+    const data=decode(await readFile(join(base,"rellotge.micaweb"),"ascii"));
+    assert.doesNotMatch(JSON.stringify(data),/Continuar escrivint|Sala sense xarxa|Sessió privada/);
+  });
+});

@@ -40,6 +40,7 @@ function workshopDemo(g,el,go,canvas){
   const tip=el("studioTip"),normalTip=tip.textContent;
   const cameraTip="Càmera de mostra. Toca «Mira» al rellotge i després «Usa el Wi-Fi». Toca la imatge per ampliar-la. Atura el vídeo i llisca a l’esquerra per provar les captures del pati.";
   let page=null,launched=false,before=false,leavingApp=false;
+  let pendingHome=false;
   let initial=location.hash.match(/^#crea\/([a-z][a-z0-9_]{0,11})$/)?.[1];
   const bringWatch=()=>{
     if(matchMedia("(max-width:880px)").matches)canvas.scrollIntoView({block:"center",behavior:"smooth"});
@@ -48,6 +49,9 @@ function workshopDemo(g,el,go,canvas){
     el("leaveStudio").disabled=el("showFace").disabled=el("showApps").disabled=value;
     // The local inventory is read first. Deep links can only select a
     // bundled example once, never fetch a file or install it.
+    if(!value && pendingHome){
+      pendingHome=false;queueMicrotask(()=>page?.home());
+    }
     if(!value && initial){
       const choice=[...host.shadowRoot.querySelectorAll("[data-design]")].find(b=>b.dataset.design===initial);
       initial=null;
@@ -60,7 +64,7 @@ function workshopDemo(g,el,go,canvas){
     launched=true;controls.hidden=true;box.hidden=false;
     if(page){page.changeTab(tab);page.visible(true)}
     else page=makeWorkshop(host,{
-      tab,preview:g,online:true,casaFirst:["#casa","#camera"].includes(location.hash),cameraFirst:location.hash==="#camera",send:source.send,read:source.read,wait:50,busy:toggle,
+      tab,preview:g,dock:MicaStage.attach,online:true,casaFirst:["#casa","#camera"].includes(location.hash),cameraFirst:location.hash==="#camera",send:source.send,read:source.read,wait:50,busy:toggle,
       approval(){host.scrollTop=0;bringWatch()},
       open(slot){go(11+slot);bringWatch()},
       changedPet(){
@@ -77,9 +81,10 @@ function workshopDemo(g,el,go,canvas){
     });
     host.scrollTop=0;
     if(location.hash==="#camera" && !page?.busy)bringWatch();
-    else if(matchMedia("(max-width:880px)").matches)box.scrollIntoView({block:"start"});
+    else if(matchMedia("(max-width:880px)").matches)el("toolbox").scrollIntoView({block:"start"});
   }
   el("tryApps").onclick=()=>start("apps");
+  el("sampleHouse").onclick=()=>{pendingHome=true;start("apps")};
   el("tryDesigns").onclick=()=>start("designs");
   el("tryPets").onclick=el("phoneStudio").onclick=()=>start("pets");
   function showDestination(route) {
@@ -89,7 +94,7 @@ function workshopDemo(g,el,go,canvas){
       host.inert=leavingApp=true;
       host.setAttribute("aria-busy","true");
     }
-    go(route);bringWatch();
+    MicaStage.live();go(route);bringWatch();
   }
   function finishExit(){
     host.inert=leavingApp=false;
@@ -106,7 +111,7 @@ function workshopDemo(g,el,go,canvas){
     if(before){before=false;canvas.removeAttribute("data-app");canvas.removeAttribute("data-value")}
   }
   el("leaveStudio").onclick=()=>{leave();go(20);bringWatch()};
-  return ()=>{
+  function refresh(){
     if(launched){
       if(g.portalStage() || (g.pocketState()&1)){leave();return}
       controls.hidden=true;
@@ -129,5 +134,12 @@ function workshopDemo(g,el,go,canvas){
       canvas.removeAttribute("data-app");canvas.removeAttribute("data-value");
       el("page").textContent=g.portalStage()?"Panell web":(g.state()&512)?"Aplicacions":"Mica";
     }
+  }
+  refresh.reset=()=>{
+    if(launched||page?.busy)throw Error("Acaba el canvi del Taller abans de continuar.");
+    page?.close();page=null;
+    before=pendingHome=false;finishExit();
+    canvas.removeAttribute("data-app");canvas.removeAttribute("data-value");
   };
+  return refresh;
 }

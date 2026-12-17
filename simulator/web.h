@@ -4,14 +4,55 @@
 // The host copies finite records at this boundary. No access to host devices,
 // filesystem, sockets, secrets or JS callbacks is imported by the WASM guest.
 namespace Live {
-static uint8_t bytes[65536];
 static char feedback[161],choice[11];
 static uint32_t questionAt;
 static bool mayReport;
 }
 namespace Mica { int batteryPercent(){return -1;} }
 
-API(webBuffer) uint8_t *webBuffer(){return Live::bytes;}
+// Audio stays in the browser. The guest owns the watch buttons, clip list,
+// cursor and marks, and advances only by the frames actually captured.
+API(webNoteRoom) uint32_t webNoteRoom(){return Demo::freeFrames();}
+// A deliberate soft restart or design import keeps notes in the same tab.
+// Rebuild the guest index from the host's captured, finite set of WAV files.
+// No file data or metadata is serialized into MWEB1.
+API(webNoteDate) uint32_t webNoteDate(unsigned i){return recordings_clip(i).utc;}
+API(webRestoreNote) bool webRestoreNote(unsigned id,unsigned frames,uint32_t utc,unsigned kind){
+  using namespace Demo;
+  if(!id || id==UINT32_MAX || !frames || kind>=REC_TYPES || n>=12 || recstate!=RecordingState::Idle ||
+     frames>freeFrames() || (n && id>=library[n-1].id))return false;
+  library[n++]={id,frames,utc,uint8_t(kind)};
+  nextId=max(nextId,id+1);return true;
+}
+API(webNotePauseLimit) uint32_t webNotePauseLimit(){return recordingPauseLimitMs;}
+API(webNoteStart) bool webNoteStart(){
+  if(!recShown || dp_locked || ringing || Mica::closing || !recordings_start(rec_kind))return false;
+  rec_selected=0;return true;
+}
+API(webNoteReady) bool webNoteReady(){
+  if(recstate!=RecordingState::Starting || !recShown || dp_locked || ringing || Mica::closing)return false;
+  Demo::startedAt=uint32_t(hostTime);recstate=RecordingState::Recording;return true;
+}
+API(webNoteStop) void webNoteStop(){recordings_stop();}
+API(webNotePause) bool webNotePause(bool pause){
+  if(dp_locked || !recShown || ringing || Mica::closing)return false;
+  Demo::level=0;
+  return recordings_pause(pause);
+}
+API(webNoteMark) void webNoteMark(){if(!dp_locked && recShown)recordings_mark();}
+API(webNoteAudio) bool webNoteAudio(unsigned frames,unsigned peak){
+  if(recstate!=RecordingState::Recording || dp_locked || recordPaused || !frames ||
+     frames>1920 || frames>Demo::freeFrames())return false;
+  Demo::level=min(peak,32767u);
+  recordPosition+=frames;return true;
+}
+API(webNoteSeek) uint32_t webNoteSeek(){auto pos=Demo::seek;Demo::seek=UINT32_MAX;return pos;}
+API(webNoteProgress) void webNoteProgress(uint32_t pos,unsigned peak){
+  if(recstate!=RecordingState::Playing || Demo::seek!=UINT32_MAX)return;
+  recordPosition=min(recordings_clip(rec_selected).frames,pos);
+  Demo::level=min(peak,32767u);
+}
+
 API(webSync) void webSync(uint32_t epoch) {
   if(Mica::validTime(epoch)){hostTime=epoch;Demo::elapsed=0;fc_check=true;}
 }
@@ -19,13 +60,6 @@ API(webAwake) void webAwake(){
   pw_active_us=esp_timer_get_time();
   if(pw_mode!=PW_ACTIVE && !dp_locked)pw_cmd_wake=true;
 }
-API(webFile) const uint8_t *webFile(unsigned i) {
-  return i<Studio::storageSlots ? Studio::Files::disk[i].data():nullptr;
-}
-API(webSize) unsigned webSize(unsigned i){
-  return i<Studio::storageSlots ? Studio::Files::disk[i].size():0;
-}
-API(webFlush) bool webFlush(){return Studio::flush();}
 API(webRevision) uint32_t webRevision(){return Studio::revision();}
 API(webLoad) bool webLoad(unsigned i,unsigned n) {
   if(i>=Studio::storageSlots || n>sizeof(Live::bytes) || n<=Studio::Files::header)return false;
@@ -34,12 +68,6 @@ API(webLoad) bool webLoad(unsigned i,unsigned n) {
   Studio::Files::disk[i].assign(Live::bytes,Live::bytes+n);
   Casa::wipe(Live::bytes,n);
   return true;
-}
-// Only called on a fresh instance. An invalid archive never replaces a live one.
-API(webMount) bool webMount(){
-  Studio::Fixture::reboot();
-  Studio::Catalog c;Studio::catalog(c);
-  return c.available && !c.damaged;
 }
 API(webHome) int webHome(){return Studio::homeSlot();}
 API(webHomePage) int webHomePage(){return House::live?House::live->page:-1;}
@@ -129,6 +157,22 @@ API(webTalk) bool webTalk(bool on){
   if(on && (Mica::approval.view().token || assistantSettings || answerView.active()))return false;
   if(WatchClaw::active())WatchClaw::push(on);
   Phone::talk(on);webAwake();return true;
+}
+// A keyboard turn enters the same response reader without a microphone event.
+API(webQuestion) bool webQuestion(){
+  if(webIntent()!=1 || Mica::approval.view().token || assistantSettings || answerView.active())return false;
+  auto &p=Phone::sample;
+  Mica::answer.clear();
+  p.listeningAt=p.level=0;
+  p.speaking=false;
+  p.streaming=p.answering=true;
+  Live::mayReport=false;
+  webAwake();
+  return true;
+}
+API(webReadReply) void webReadReply(){
+  if(webIntent()==1 && !Mica::approval.view().token && !assistantSettings && Mica::answer.ready())
+    answerView.open();
 }
 API(webLevel) void webLevel(unsigned level){Phone::sample.level=min(level,32767u);}
 API(webEnd) void webEnd(bool clear){

@@ -2,50 +2,14 @@
 // stays in this tab. The local service is a compare-and-swap ciphertext store.
 let profileKey=null,profileSalt="",revision="",importing="",saveTimer,saveWork=null,profileBusy=false;
 let changeId=0,savedId=0,conflict=false,vaultDamaged=false;
-const descriptor=enc.encode("Mica Web 1");
 const vault=(op,data={})=>api("/web/vault",{op,...data});
-const b64url=bytes=>base64(bytes).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
-const fromURL=s=>{
-  const b=decode(s.replace(/-/g,"+").replace(/_/g,"/"));
-  if(b64url(b)!==s)throw Error("La codificació del perfil és incorrecta.");
-  return b;
-};
-async function derive(phrase,salt){
-  if([...phrase].length<10||phrase.length>256)throw Error("Tria una contrasenya de com a mínim 10 caràcters.");
-  const secret=enc.encode(phrase);
-  try{
-    const material=await crypto.subtle.importKey("raw",secret,"PBKDF2",false,["deriveKey"]);
-    return await crypto.subtle.deriveKey({name:"PBKDF2",salt:fromURL(salt),hash:"SHA-256",iterations:600000},
-      material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
-  }finally{secret.fill(0)}
-}
 function profileData(){
   const voice=voiceOptions();
   if(voice.url)validateGateway(voice.url);
   return {version:1,preferences:settings(),radio:{...wifi},voice,
     files:snapshotRecord(g),pets:collection};
 }
-async function seal(key,salt){
-  const iv=crypto.getRandomValues(new Uint8Array(12)),body=enc.encode(JSON.stringify(profileData()));
-  try{
-    if(body.length>1179600)throw Error("El perfil és massa gran. Exporta alguna mascota per fer lloc.");
-    const sealed=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:descriptor,tagLength:128},key,body);
-    return ["MWEB1",salt,b64url(iv),b64url(new Uint8Array(sealed))].join(".");
-  }finally{body.fill(0)}
-}
-async function decrypt(content,pass){
-  if(typeof content!=="string"||content.length>1600000||
-    !/^MWEB1\.[a-zA-Z0-9_-]{22}\.[a-zA-Z0-9_-]{16}\.[a-zA-Z0-9_-]{24,1572864}$/.test(content))
-    throw Error("Tria una còpia .micaweb vàlida.");
-  const [,salt,nonce,body]=content.split(".");
-  const key=await derive(pass,salt);
-  let plain;
-  try{
-    plain=new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:fromURL(nonce),additionalData:descriptor,tagLength:128},key,fromURL(body)));
-    return {key,salt,data:JSON.parse(text.decode(plain))};
-  }catch{throw Error("Contrasenya incorrecta o còpia alterada. El perfil actual es conserva.")}
-  finally{plain?.fill(0)}
-}
+const seal=(key,salt)=>sealArchive(key,salt,profileData());
 function checkedPets(pets){
   const invalid=()=>new Error("La col·lecció de mascotes no és vàlida.");
   if(!pets||typeof pets.items!=="object"||!pets.items||Object.keys(pets.items).length>8)throw invalid();
@@ -58,7 +22,7 @@ function checkedPets(pets){
   }
   return {items,selected:typeof pets.selected==="string"&&Object.hasOwn(items,pets.selected)?pets.selected:""};
 }
-async function validated(data){
+async function validated(data,overlays=new Map()){
   const bad=()=>new Error("El perfil conté dades incompatibles. Es conserva la sessió actual.");
   if(data?.version!==1||!Array.isArray(data.files)||![10,14].includes(data.files.length)||!data.radio||!data.voice)throw bad();
   const {ssid,password}=data.radio;
@@ -74,6 +38,10 @@ async function validated(data){
     const file=decode(raw);
     scratch(guest).set(file);
     if(!guest.webLoad(slot,file.length))throw bad();
+  }
+  for(const [slot,bytes] of overlays){
+    scratch(guest).set(bytes);
+    if(!guest.webPackage(slot,bytes.length))throw bad();
   }
   if(!guest.webMount())throw bad();
   putSettings(guest,{swipes:0,...MicaButtons.defaults,...data.preferences});
@@ -143,6 +111,7 @@ function requireApplied(){
 }
 function safeToReplace(){
   if(radio)throw Error("Desconnecta primer el rellotge físic a Bluetooth.");
+  if(notes.busy())throw Error("Atura primer la nota de veu.");
   if(usb||houseBusy||lookup||voiceBusy||call||media||studio?.busy)throw Error("Acaba les connexions i els canvis en curs abans de substituir el perfil.");
 }
 async function loadProfile(){
@@ -150,13 +119,16 @@ async function loadProfile(){
   const copy=!!importing;
   const envelope=copy?{content:importing,revision}:await vault("read");
   const {key,salt,data}=await decrypt(envelope.content,$("phrase").value);
+  if(copy&&data?.kind==="design")return importDesign(data);
   const next=await validated(data),house=parseHouse(record(next.guest,next.guest.webHome()));
   safeToReplace();
-  if(copy||activeChanges()||prefsDirty||houseDirty){
+  if(copy||activeChanges()||prefsDirty||houseDirty||notes.count()||agenda.hasData()){
     const summary=[copy?"Importa aquest perfil?":"Substitueix la sessió actual?",
       "Rellotge · "+data.preferences.name,
       "OpenClaw · "+(data.voice.url||"sense configurar"),"Casa · "+(house?.url||"sense configurar"),
       house&&!house.tls?"ATENCIÓ · Aquest perfil utilitza HTTP sense xifrar.":"",
+      notes.count()?"Les notes de veu de la pestanya es perdran.":"",
+      agenda.hasData()?"Es perdran les cites i els esborranys de l’agenda de la pestanya.":"",
       "Els canvis de la sessió actual es perdran.",vaultDamaged?"Es conservarà el fitxer malmès i es desarà la còpia importada.":copy&&revision?"També se substituirà el perfil desat en aquest Mac.":""].filter(Boolean).join("\n");
     if(!confirm(summary)){feedback("profileReport","S’ha conservat la sessió actual.");return}
   }
@@ -228,8 +200,9 @@ function profileAction(id,fn){
 }
 async function resetWatch(){
   requireApplied();safeToReplace();
+  if(notes.count()&&!confirm("Reinicia la Mica? Les notes es conservaran només en aquesta pestanya."))return;
   const fresh=await validated(profileData());
-  installGuest(fresh.guest);clearTurn();
+  safeToReplace();installGuest(fresh.guest,true);clearTurn();
   if(tab==="studio")openStudio("apps");
   notify("Rellotge reiniciat. S’han conservat les apps i els ajustos aplicats.");
 }
@@ -238,8 +211,17 @@ function setupProfiles(){
   profileAction("lock",async()=>{
     safeToReplace();
     if(conflict)throw Error("Exporta la còpia abans de tancar. El fitxer del Mac podria haver canviat.");
-    if((prefsDirty||houseDirty)&&!confirm("Es perdran els camps que encara no hagis aplicat. Bloqueja el perfil?"))return;
-    await saveNow();profileKey=null;location.reload();
+    const pending=[
+      prefsDirty||houseDirty?"Es perdran els camps que encara no hagis aplicat.":"",
+      notes.count()?"Les notes de veu que no hagis baixat es perdran.":"",
+      agenda.dirty()?"Es perdran les cites sense exportar i els esborranys. Pots baixar les cites en format .ics a Agenda.":""
+    ].filter(Boolean);
+    if(pending.length&&!confirm(["Vols bloquejar el perfil?",...pending].join("\n\n")))return;
+    await saveNow();safeToReplace();
+    // The user has reviewed the temporary data above. A second, generic
+    // browser prompt could otherwise cancel the reload after dropping the key.
+    window.removeEventListener("beforeunload",preventLoss);
+    notes.clear();agenda.clear();profileKey=null;location.reload();
   });
   profileAction("removeProfile",async()=>{
     safeToReplace();

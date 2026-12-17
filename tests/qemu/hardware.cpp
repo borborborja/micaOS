@@ -3,6 +3,7 @@
 // Replace only peripherals unavailable in Espressif QEMU.
 #include "halo_internal.h"
 #include <esp_rom_sys.h>
+#include <atomic>
 #include <esp_timer.h>
 #include <esp_heap_caps.h>
 #include <freertos/task.h>
@@ -11,7 +12,7 @@ namespace {
 uint16_t *buffers[2];
 int sending = 0;
 int volume = 0;
-bool mic = false;
+std::atomic<bool> mic{false};
 static constexpr uint32_t period = 16667;
 }
 bool hd_begin(uint32_t, int count, uint8_t) {
@@ -106,6 +107,7 @@ bool halo_audio_begin(HaloAudioFill callback,int hz,bool duplex) {
   audioCallback=callback;
   return xTaskCreatePinnedToCore(samplesSink,"audio-output",4096,nullptr,5,nullptr,0)==pdPASS;
 }
+bool simulatedMicEnabled(){return mic.load();}
 bool halo_audio_input(bool value){mic=value;return true;}
 int halo_audio_read(int16_t *stereo,size_t n,uint32_t) {
   if (!mic || !n) return 0;

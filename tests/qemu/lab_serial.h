@@ -2,6 +2,7 @@
 // Only in the QEMU test copy. Replace the physical USB endpoint with the
 // guest's UART1 FIFO, keeping hc_loop, the command parser and Studio intact.
 #include <Arduino.h>
+#include <mutex>
 #include <soc/soc.h>
 #include <soc/uart_reg.h>
 namespace LabSerial {
@@ -14,12 +15,14 @@ inline void text(const char *s){
     REG_WRITE(UART_FIFO_REG(1),uint8_t(*s));
   }
 }
-inline void println(const char *s){text(s);text("\r\n");}
+// Export packets come from a worker, acknowledgements from the loop task.
+inline std::mutex uartLock;
+inline void println(const char *s){std::lock_guard<std::mutex> hold(uartLock);text(s);text("\r\n");}
 inline void printf(const char *fmt,...){
   char out[540];
   va_list args;
   va_start(args,fmt);vsnprintf(out,sizeof(out),fmt,args);va_end(args);
-  text(out);
+  std::lock_guard<std::mutex> hold(uartLock);text(out);
 }
 }
 namespace LabSerial {

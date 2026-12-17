@@ -5,7 +5,7 @@ const wristPCM=()=>new Uint8Array(g.memory.buffer,g.webPCM(),960);
 const wristBlock=()=>new Uint8Array(g.memory.buffer,g.webADPCM(),165);
 function wristUI(){
   const allowed=bridgeState.running&&radio?.verified;
-  $("wristEnabled").disabled=!allowed||btBusy()||!!call&&!call.wrist;
+  $("wristEnabled").disabled=!allowed||notes.busy()||btBusy()||!!call&&!call.wrist;
   $("wristHint").textContent=!allowed?"Activa el pont a Veu per fer servir el micròfon del rellotge.":
     $("wristEnabled").checked?"Mantén premuda la mascota al canell. En deixar-la anar, la pregunta anirà al pont. Deixa aquesta pestanya visible.":
     "Envia les preguntes del rellotge al pont actiu. Només mentre aquesta pàgina sigui visible. La resposta es llegeix o se sent al canell.";
@@ -17,7 +17,7 @@ function disableWrist(){
 }
 function wristReady(dev){
   return dev===radio&&dev.verified&&dev.device.gatt.connected&&bridgeState.running&&
-    tab==="ble"&&!document.hidden&&$("wristEnabled").checked&&!btBusy()&&!profileBusy&&!voiceBusy&&
+    tab==="ble"&&!document.hidden&&$("wristEnabled").checked&&!notes.busy()&&!btBusy()&&!profileBusy&&!voiceBusy&&
     !usb&&!media&&!houseBusy&&!studio?.busy;
 }
 async function endPeripheral(dev,error){

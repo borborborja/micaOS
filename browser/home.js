@@ -144,7 +144,7 @@ async function discover(){
   finally{if(ctl===lookup)lookup=null}
 }
 async function configureHouse(){
-  if(call||usb||studio?.busy||houseBusy)throw Error("Acaba primer el torn o la transferència en curs.");
+  if(call||notes.busy()||usb||studio?.busy||houseBusy)throw Error("Acaba primer el torn o la transferència en curs.");
   const {bytes,expected}=housePackage();
   cancelMedia();go(20);g.webAwake();houseBusy=true;micUI();
   $("houseSetup").disabled=true;show("abortHouse",true);
@@ -270,7 +270,7 @@ function homeTick(){
   const id=g.webHomeId(),task=g.webHomeTask();
   if(media&&media.seq!==id)cancelMedia(false);
   if(!id||!task||media||document.hidden)return;
-  if(call||usb||btBusy()||houseBusy){g.webDone(id,16);return}
+  if(call||notes.busy()||usb||btBusy()||houseBusy){g.webDone(id,16);return}
   media={seq:id,task,guest:g,controller:new AbortController(),camera:task>=100};
   micUI();homeSession(media);
 }

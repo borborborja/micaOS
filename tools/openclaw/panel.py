@@ -606,7 +606,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(html)
         self.respond({},404)
     def do_POST(self):
-        upload=self.path=="/transcribe"
+        upload=self.path in ("/transcribe","/web/transcribe")
         kind="application/octet-stream" if upload else "application/json"
         if (any(len(self.headers.get_all(k,[]))!=1 for k in ("Host","Origin","Content-Type","X-Mica-Session")) or
                 self.headers.get("Host")!=self.server.authority or
@@ -625,11 +625,16 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond({},403)
         try:
             n=int(self.headers.get("Content-Length","0"))
+            if self.path=="/web/transcribe":
+                if n>87_000_000:
+                    return self.respond({"error":"La nota supera els 30 minuts d’àudio mono."},413)
+                return self.respond(app.browser.transcribe(app,self.rfile,n,
+                    self.headers.get("X-Mica-Job",""),self.headers.get("X-Mica-Language","")))
             if upload:
                 if n>transcription.LIMIT:
                     return self.respond({"error":"El límit d’importació és de 400 MiB."},413)
                 return self.respond(app.upload(self.rfile,n,self.headers.get("X-Mica-Job",""),self.headers.get("X-Mica-Language",""),self.headers.get("X-Mica-Profile","")))
-            if not 0<n<={"/save-note":2450000,"/edit":300000,"/web/input":18000,"/web/vault":web_app.VAULT_LIMIT}.get(self.path,10000):
+            if not 0<n<={"/save-note":2450000,"/edit":300000,"/web/input":18000,"/web/summary":220000,"/web/question":13000,"/web/vault":web_app.VAULT_LIMIT}.get(self.path,10000):
                 return self.respond({},413)
             data=json.loads(self.rfile.read(n))
             if not isinstance(data,dict):

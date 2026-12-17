@@ -26,3 +26,21 @@
 #layerInspector .layerAdd select{max-width:100%}
 @container (min-width:442px){.drawing.card:has(#layerInspector:not([hidden])){align-items:start}.drawing.card:has(#layerInspector:not([hidden])) #designDisplay{position:sticky;top:10px}}
 @container (max-width:441px){.drawing.card:has(#layerInspector:not([hidden])) #layerFrame{max-width:235px}}
+/* Compact source controls when the circular display is hosted by Mica Web. */
+#designs:not(:has(#layerFrame)) #designSamples button{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 3px;min-height:44px;font-size:13px}
+#designs:not(:has(#layerFrame)) #designSamples canvas{width:27px;margin:0}
+#designs:not(:has(#layerFrame)) #designSamples small{display:none}
+#designs:not(:has(#layerFrame)) .drawing.card{display:block;padding:13px}
+#designs:not(:has(#layerFrame)) #designDisplay{position:static;display:grid;align-items:center;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px 12px;border-bottom:1px solid var(--line);margin-bottom:13px;padding-bottom:8px}
+#designs:not(:has(#layerFrame)) #designHit{grid-column:1/-1;grid-row:2;margin:0}
+#designs:not(:has(#layerFrame)) #designInputs[open]{grid-column:1/-1}
+#designs:not(:has(#layerFrame)) .designFields{gap:9px;grid-template-columns:1fr 1.2fr}
+#designs:not(:has(#layerFrame)) .designFields :is(.flex,#designPalette){grid-column:1/-1}
+#designs:not(:has(#layerFrame)) .designFields input{min-height:38px;padding:8px;font-size:14px}
+#designs:not(:has(#layerFrame)) .designFields input[type=color]{height:38px;padding:2px}
+@container(max-width:432px){
+ #designs:not(:has(#layerFrame)) #designSamples button{flex-direction:column;font-size:12px}
+ #designs:not(:has(#layerFrame)) .designFields{grid-template-columns:1fr}
+ #designs:not(:has(#layerFrame)) #designDisplay{display:block}
+ #designs:not(:has(#layerFrame)) #designHit{margin:5px 0}
+}

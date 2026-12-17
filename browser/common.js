@@ -89,30 +89,10 @@ async function packets(path,data,opts,handle){
   }finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
 }
 function finishRemote(id){return api("/web/end",{id},{keepalive:true}).catch(()=>{})}
-const scratch=(guest=g)=>new Uint8Array(guest.memory.buffer,guest.webBuffer(),65536);
-function cText(guest,ptr,cap){
-  if(!ptr)return "";
-  const data=new Uint8Array(guest.memory.buffer,ptr,cap),zero=data.indexOf(0);
-  return text.decode(zero<0?data:data.subarray(0,zero));
-}
-function putText(guest,ptr,cap,value){
-  const bytes=enc.encode(value);
-  if(bytes.length>=cap||bytes.includes(0))throw Error("Aquest camp és massa llarg.");
-  const data=new Uint8Array(guest.memory.buffer,ptr,cap);
-  data.fill(0);data.set(bytes);
-}
 function clip(value,max){
   const out=new Uint8Array(max),{written}=enc.encodeInto(value,out);
   return text.decode(out.subarray(0,written));
 }
-function record(guest,slot,body=true){
-  if(slot<0||slot>=14)return null;
-  const n=guest.webSize(slot);
-  const skip=body&&n>24?(new Uint8Array(guest.memory.buffer,guest.webFile(slot),3)[2]===50?36:24):0;
-  if(n<=skip)return null;
-  return new Uint8Array(guest.memory.buffer,guest.webFile(slot)+skip,n-skip);
-}
-const isHome=bytes=>bytes?.length>=5&&bytes[0]===77&&bytes[1]===72&&bytes[2]===65&&bytes[3]===49&&bytes[4]===10;
 function snapshotRecord(guest){
   if(!guest.webFlush())throw Error("Acaba el canvi pendent al rellotge abans de desar.");
   const files=Array.from({length:14},(_,i)=>{const a=record(guest,i,false);return a?base64(a):""});

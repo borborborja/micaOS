@@ -419,7 +419,7 @@ static void update(float dt) {
   recording_indicator.y = 35;
   recording_indicator.r = 6;
   recording_indicator.scale = 1;
-  recording_indicator.color = REC_RED;
+  recording_indicator.color = recordings_paused()?REC_PAUSED:REC_RED;
   recording_indicator.alpha = recordings_state() == RecordingState::Recording ? 1 : 0;
   halo_item_commit(recording_indicator);
   if (pw_mode == PW_RECORD) return recording_sleep_layout();

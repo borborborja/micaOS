@@ -52,13 +52,15 @@ function makeWorkshop(host,service) {
     $("cancel").hidden=!current || current.cancel || current.op==="?";
     if(!busy && message)hideTimer=setTimeout(()=>{if(!removed&&!busy)$("statusBox").hidden=true},bad?11000:6500);
   }
-  function setBusy(value) {
-    busy=value;
+  let reading=false;
+  function setBusy(value,readOnly=false) {
+    busy=value;reading=value&&readOnly;
     $("sync").disabled=value||!online||!$("homeEditor").hidden;
     for(const k of ["pets","apps","designs","menu"]) {
       $(k).inert=value;
       $(k+"Tab").disabled=value;
     }
+    syncDisplay();
     service.busy?.(value);
     if(!value){
       $("cancel").hidden=true;
@@ -77,7 +79,7 @@ function makeWorkshop(host,service) {
       $(k).hidden=k!==tab;
       $(k+"Tab").setAttribute("aria-pressed",k===tab);
     }
-    if(tab==="designs")openDesign();else clearTimeout(designTick);
+    if(tab==="designs")openDesign();else {clearTimeout(designTick);syncDisplay()}
     animate();
   }
   /*wire*/
@@ -124,6 +126,14 @@ function makeWorkshop(host,service) {
         current.inbox.push(line);
     },
     connect,changeTab,
+    home(){
+      if(removed || busy || !active || !device?.ready)return;
+      changeTab("apps");
+      if(device.items.some(x=>x.id==="casa"))return (service.configureHome||configureHome)();
+      programs.sort((a,b)=>Number(b.id==="casa")-Number(a.id==="casa"));
+      renderApps();
+      report("Instal·la Casa i confirma-ho al rellotge. Després toca Configura.");
+    },
     visible(flag) {
       active=!!flag;if(!active)closeHome();
       if(tab==="designs")previewTick();
@@ -131,7 +141,7 @@ function makeWorkshop(host,service) {
     },
     close() {
       if(removed)return;
-      closeHome();removed=true;active=false;
+      closeHome();removed=true;active=false;displayDock?.close();
       layerEditor?.reset();
       if(designGuest)document.removeEventListener("visibilitychange",previewTick);
       if(current)current.cancel=true;

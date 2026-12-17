@@ -23,6 +23,11 @@ unsigned recordings_count();
 VoiceClip recordings_clip(unsigned index);
 VoiceClip recordings_find(uint32_t id);
 bool recordings_start(uint8_t kind = 0);
+// A paused note retains its open file and exclusive audio reservation.
+// True only once the microphone is off and the last accepted block is stored.
+constexpr uint32_t recordingPauseLimitMs = 15u * 60u * 1000u;
+bool recordings_pause(bool paused);
+bool recordings_paused();
 void recordings_mark();
 unsigned recordings_marks();
 uint32_t recordings_mark_frame(unsigned ago);

@@ -227,6 +227,32 @@ async function offline(t,hash,width){
   return page;
 }
 
+test("The compact design preview leaves all five tabs visible and switching back reveals the watch",async t=>{
+  const page=await offline(t,"crea",366);
+  const settle=()=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+  const visibleNav=async()=>{
+    await page.locator("#designPreview").waitFor();
+    await settle();
+    const [bar,stage]=await Promise.all([page.locator("nav").boundingBox(),page.locator("section#stage").boundingBox()]);
+    assert.ok(bar.y>=stage.y+stage.height-1,"sticky preview covers navigation");
+    assert.ok(bar.y+bar.height<=page.viewportSize().height);
+    assert.equal(await page.locator("nav button").count(),5);
+  };
+  await visibleNav();
+  for(const [width,height] of [[320,640],[390,844],[768,1024]]){
+    await page.setViewportSize({width,height});
+    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+    await page.click("#liveWatch");await settle();
+    const screen=await page.locator("#screen").boundingBox();
+    assert.ok(screen.y>=0&&screen.y+screen.height<=height);
+    await page.click("#tryDrawing");await visibleNav();
+    await page.click("#expandDrawing");await visibleNav();
+    await page.click("#expandDrawing");await visibleNav();
+    await page.locator("nav [data-tab='start']").click();
+    await page.click("#tryDesigns");await visibleNav();
+  }
+});
+
 test("Crea offline at phone width · preview, undo, download, import, reject, install, activate, remove",async t=>{
   const page=await offline(t,"crea",366);
   const host=page.locator("#tryStudio"),get=s=>host.locator(s);
@@ -235,7 +261,7 @@ test("Crea offline at phone width · preview, undo, download, import, reject, in
   assert.equal(await get("#designSamples button").count(),7);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await choose("pot");
-  await canvasTap(page,get("#designPreview"),233,399);
+  await canvasTap(page,page.locator("#bezel #designPreview"),233,399);
   assert.equal(await get("#designPage").inputValue(),"1");
   assert.equal(await page.locator("#screen").getAttribute("data-app"),null);
   await choose("marea");
@@ -337,7 +363,7 @@ test("Visual layers · drag and cancel, keyboard, formula protection, ordering, 
   await get("#layerEdit").click();
   await pick(5);
   assert.match(await get("#layerHelp").innerText(),/fórmula/);
-  const canvas=get("#designPreview");
+  const canvas=page.locator("#bezel #designPreview");
   await canvas.press("ArrowRight");
   assert.deepEqual(await read(),original);
   await get("#layerType").selectOption("circle");
@@ -394,7 +420,8 @@ test("Offline BOOT controls · narrow layout, install an app and try two gesture
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.selectOption("#demo-triple","12");await page.selectOption("#demo-hold","4");
   await page.locator("#keyVoice").waitFor();
-  await page.click("#tryDesigns");
+  await page.click("nav [data-tab=studio]");
+  await page.locator("#tryStudio #designsTab:enabled").click();
   const host=page.locator("#tryStudio");
   await host.locator("[data-design=pot]").click();
   await host.locator("#designInstall").click();await confirmWatch(page,host);
@@ -560,6 +587,7 @@ test("Panells · offline phone layout, swipe preferences and direct access to th
   await tap(233,365);await page.locator("#hint").filter({hasText:"Encén"}).waitFor();
   await tap(233,375);await page.waitForTimeout(1200);
   await page.click('[data-route="20"]');await page.waitForTimeout(900);
+  await page.click("nav [data-tab=settings]");
   await page.selectOption("#swipes",{index:2});
   await canvas.press("ArrowDown");await wait(3);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

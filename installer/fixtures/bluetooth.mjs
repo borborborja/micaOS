@@ -1,5 +1,6 @@
 import {createServer} from "node:net";
 import {once} from "node:events";
+import {readFile} from "node:fs/promises";
 import {createInterface} from "node:readline";
 import {strict as assert} from "node:assert";
 import {laboratory} from "./live.mjs";
@@ -44,6 +45,25 @@ try{
     assert(validated&&gatt.history.includes("selected")&&gatt.history.includes("discovery"));
     assert.equal(config,0);assert.equal(links,0);
     await screen("ble-linked");
+    await page.click("#watchFiles summary");
+    await page.click("#listFiles");await page.locator("#watchFileStatus").filter({hasText:/Comparteix les notes/}).waitFor();
+    assert.equal(await page.locator("#clipPicker option").count(),0);
+    assert.equal(await exchange("consent"),0);
+    await page.click("#listFiles");await page.locator("#clipPicker").waitFor();
+    assert.match(await page.textContent("#clipPicker"),/Reunió/);
+    await page.click("#readFileBLE");await page.locator("#fileReview").waitFor();
+    const save=async id=>{
+      const [file]=await Promise.all([page.waitForEvent("download"),page.click("#"+id)]);
+      return readFile(await file.path());
+    };
+    const ogg=await save("fileOriginal");
+    assert.equal(ogg.toString("ascii",0,4),"OggS");assert(ogg.length>2000&&ogg.includes("OpusHead"));
+    assert.match((await save("fileMarks")).toString(),/^marca,mil·lisegons\n1,\d+\n$/);
+    await page.waitForFunction(()=>document.querySelector("#filePlayer").duration>.9);
+    await screen("ble-opus");
+    assert.equal(await exchange("revoke"),0);
+    await tab("ble");assert.equal(await page.locator("#clipPicker option").count(),0);
+    console.log("Web Bluetooth · recording on emulated hardware, explicit watch access, Ogg Opus and cue export OK");
     await page.click("#quickBLE summary");await page.click("#bleTime");await report(/sincronitzat/);
     await page.click("#bleWear");await report(/mateixa esfera/);
     await page.click("#quickBLE summary");await page.click("#cloneBLE summary");
@@ -102,7 +122,7 @@ try{
     await capacity.filter({hasText:"4 / 8"}).waitFor();
     await contents.locator(".danger").last().click();
     await capacity.filter({hasText:"3 / 8"}).waitFor();
-    await page.click("nav [data-tab=ble]");
+    await page.click("#connectDevice");
     await page.click("#quickBLE summary");
     page.once("dialog",d=>d.accept());await page.click("#bleRead");await report(/Aparença copiada/);
     assert.equal(await page.locator("#face").evaluate(e=>e.selectedIndex),5);
@@ -124,7 +144,7 @@ try{
       if(bytes[0]===64&&bytes[1]===43&&bytes[10]===66)config++;
       if(bytes[0]===64&&bytes[1]===58)fragments++;
       const code=await send(bytes);
-      if(code)console.error("GATT command rejected",bytes[0],bytes[1],code);
+      if(code&&bytes[0]!==76)console.error("GATT command rejected",bytes[0],bytes[1],code);
       return code;
     });
   }});

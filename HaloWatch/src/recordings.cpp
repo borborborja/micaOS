@@ -34,6 +34,8 @@ std::atomic<RecordingState> state{RecordingState::Loading};
 std::atomic<RecordingError> error{RecordingError::None};
 std::atomic<uint32_t> position_frames, sample_peaks, availableBytes, writableBytes;
 std::atomic<bool> stop_requested, marker;
+enum class Pause { Live, Pausing, Paused, Resuming };
+std::atomic<Pause> pauseState{Pause::Live};
 std::atomic<unsigned> marks;
 std::atomic<uint32_t> recentMarkers[16],seekTo{UINT32_MAX};
 void rememberMarker(uint32_t frame) {
@@ -152,12 +154,37 @@ void pump(void *data) {
   unsigned warm = 5, missed = 0;
   size_t used = 0;
   while (!stop_requested) {
+    if (pauseState == Pause::Pausing) {
+      // Only this task reads DMA. Discard a partial block, power the codec
+      // down, then let the writer drain all complete blocks before signalling.
+      watch_mic_stop();
+      used = 0;
+      sample_peaks = 0;
+      while (!stop_requested && queue.read != queue.write) vTaskDelay(1);
+      if (stop_requested) break;
+      marker = false;
+      const uint32_t pausedAt = millis();
+      pauseState = Pause::Paused;
+      while (!stop_requested && pauseState == Pause::Paused) {
+        if (millis() - pausedAt >= recordingPauseLimitMs) { stop_requested = true; break; }
+        vTaskDelay(pdMS_TO_TICKS(20));
+      }
+      if (stop_requested) break;
+      // Power, lock or stop events never count as a resume gesture.
+      if (Mica::locked || Mica::closing) { stop_requested = true; break; }
+      if (!watch_note_mic_start()) { error = RecordingError::Microphone; break; }
+      warm = 5;
+      missed = 0;
+      pauseState = Pause::Live;
+      continue;
+    }
     if (queue.write - queue.read == Capture::slots) {
       error = RecordingError::Interrupted;
       break;
     }
     auto *stereo = queue.slot(queue.write);
     const int count = watch_mic_read(stereo + 2 * used, block - used, 60);
+    if (stop_requested || pauseState == Pause::Pausing) continue;
     if (count <= 0) {
       if (warm && count == HALO_AUDIO_OVERRUN) { used = 0; continue; }
       if (!count && ++missed < 4) continue;
@@ -206,7 +233,7 @@ void capture() {
     time_t utc = time(nullptr);
     header.set(target_kind, utc > 1704067200 ? utc : 0, esp_random());
     if (compact && write(output, header.bytes, sizeof(header)) != sizeof(header)) error = RecordingError::Filesystem;
-    else if (!(mic = watch_mic_start())) error = RecordingError::Microphone;
+    else if (!(mic = watch_note_mic_start())) error = RecordingError::Microphone;
     else if (xTaskCreatePinnedToCore(pump, "mic", 3584, &queue, 6, nullptr, 0) != pdPASS)
       error = RecordingError::Busy;
     else {
@@ -214,7 +241,10 @@ void capture() {
       uint32_t stored = compact ? sizeof(header) : 0, ticks = 0;
       int16_t mono[block];
       while (!queue.finished || queue.read != queue.write) {
-        if (queue.read == queue.write) { vTaskDelay(1); continue; }
+        if (queue.read == queue.write) {
+          vTaskDelay(pauseState == Pause::Paused ? pdMS_TO_TICKS(20) : 1);
+          continue;
+        }
         if (stored + bytes > limit) { error = RecordingError::Full; break; }
         const int16_t *stereo = queue.slot(queue.read);
         NF::Packet packet;
@@ -375,6 +405,7 @@ bool request(RecordingState job, uint32_t id = 0, uint8_t kind = 0) {
   target_id = id;
   target_kind = kind;
   marker = stop_requested = false;
+  pauseState = Pause::Live;
   marks = position_frames = 0;
   seekTo=UINT32_MAX;
   xTaskNotifyGive(worker);
@@ -546,7 +577,18 @@ bool recordings_export(uint32_t id, ClipFormat format, ClipWriter send, void *ct
 }
 
 bool recordings_start(uint8_t kind) { return kind <= 4 && request(RecordingState::Starting, 0, kind); }
-void recordings_mark() { if (state == RecordingState::Recording && target_kind < 4) marker = true; }
+bool recordings_pause(bool paused) {
+  if (state != RecordingState::Recording || stop_requested || (!paused && (Mica::locked || Mica::closing))) return false;
+  auto expected = paused ? Pause::Live : Pause::Paused;
+  return pauseState.compare_exchange_strong(expected, paused ? Pause::Pausing : Pause::Resuming);
+}
+bool recordings_paused() {
+  return state == RecordingState::Recording && pauseState == Pause::Paused;
+}
+void recordings_mark() {
+  if (state == RecordingState::Recording && target_kind < 4 && pauseState == Pause::Live && !stop_requested)
+    marker = true;
+}
 unsigned recordings_marks() { return marks; }
 uint32_t recordings_mark_frame(unsigned ago) {
   const unsigned n=marks.load();

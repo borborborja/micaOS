@@ -53,7 +53,10 @@ function receivedBLE(dev,event){
   if(!data||data.byteLength>174||data.byteLength<1)return;
   const tag=data.getUint8(0);
   if(tag!==64&&tag!==72){
-    if(dev.verified)wristPacket(dev,tag,new Uint8Array(data.buffer,data.byteOffset,data.byteLength));
+    if(dev.verified){
+      const bytes=new Uint8Array(data.buffer,data.byteOffset,data.byteLength);
+      if(!watchFiles.receive(dev,tag,bytes))wristPacket(dev,tag,bytes);
+    }
     return;
   }
   if(data.byteLength>143||data.byteLength<2)return;
@@ -89,7 +92,7 @@ async function sendClock(dev){
 function displayBLE(dev){
   $("bleName").textContent=dev.appearance.name;
   if(physicalStudio)$("studioTip").textContent=physicalTip(dev);
-  $("bleLink").textContent=dev.appearance.name+" · Bluetooth";
+  $("bleLink").textContent="Enllaçat";$("connectDevice").title=dev.appearance.name+" · Bluetooth";
   const state=dev.info;
   const face=["Mica","Halo","Agulles","Matriu"][dev.appearance.face]||"personalitzada "+(dev.appearance.face-3);
   $("bleInfo").textContent="Esfera "+face+(state.battery>=0?" · "+state.battery+" % de bateria":"")+" · micaOS "+state.version;
@@ -114,14 +117,14 @@ function controlsBLE(){
   show("bleIntro",!ready);show("bleDevice",ready);show("previewTag",ready);
   $("bleTab").classList.toggle("paired",ready);
   $("connectBLE").disabled=!!radio||!navigator.bluetooth?.requestDevice||!BOARD_HASH;
-  for(const id of ["refreshBLE","bleTime","bleRead","bleWear","bleStudio","bleKeys","reviewBLE","bt-selections"])
+  for(const id of ["refreshBLE","bleTime","bleRead","bleWear","bleStudio","bleKeys","listFiles","clipPicker","readFileBLE","reviewBLE","bt-selections"])
     $(id).disabled=working||review||!!call?.wrist;
   wristUI();
   show("bt-review",review);show("writeBLE",review&&!working);show("cancelBLE",review);
   show("reviewBLE",!review);
   $("cancelBLE").textContent=working?"Atura l’enviament":"Cancel·la";
   if(!working)show("bt-progress",false);
-  if(!ready)$("bleLink").textContent="Connecta el rellotge";
+  if(!ready){$("bleLink").textContent="Connecta";$("connectDevice").title="Bluetooth o USB"}
   micUI();
 }
 function clearPlanBLE(dev){
@@ -134,7 +137,7 @@ function clearPlanBLE(dev){
 function disconnectBLE(dev=radio,reason=""){
   if(!dev||radio!==dev)return;
   const wasWrist=physicalStudio,wasSending=dev.plan&&dev.working||wasWrist&&studio?.busy;
-  radio=null;disableWrist();dev.client?.cancel();clearTimeout(dev.idle);
+  radio=null;watchFiles.stop(dev);$("watchFiles").open=false;disableWrist();dev.client?.cancel();clearTimeout(dev.idle);
   clearPlanBLE(dev);dev.stop=true;
   if(wasWrist){studio?.close();studio=null;physicalStudio=false}
   dev.inbox.length=0;
@@ -160,7 +163,7 @@ function bleService(dev){
   };
 }
 async function connectBLE(){
-  if(radio||usb||houseBusy||profileBusy||call||media||studio?.busy||voiceBusy)throw Error("Acaba les connexions o canvis en curs.");
+  if(radio||usb||houseBusy||profileBusy||call||notes.busy()||media||studio?.busy||voiceBusy)throw Error("Acaba les connexions o canvis en curs.");
   if(!navigator.bluetooth?.requestDevice||!BOARD_HASH)throw Error(missingBLE);
   const dev=radio={ble:true,working:true,verified:false,completed:[],inbox:[],seen:0};
   controlsBLE();
@@ -219,7 +222,7 @@ async function reviewBLE(dev){
 }
 async function runBLE(id,action){
   const dev=radio;
-  if(!dev?.verified||dev.working||studio?.busy||usb||profileBusy||houseBusy||voiceBusy||call||media||
+  if(!dev?.verified||dev.working||studio?.busy||usb||profileBusy||houseBusy||voiceBusy||call||notes.busy()||media||
     (!!dev.plan!==(id==="writeBLE")))return;
   dev.working=true;
   controlsBLE();feedback("bleReport","Consultant el rellotge físic…");
@@ -242,7 +245,7 @@ async function runBLE(id,action){
   }
 }
 function setupBluetooth(){
-  controlsBLE();
+  watchFiles.setup();controlsBLE();
   $("wristEnabled").onchange=()=>{
     if(!$("wristEnabled").checked)disableWrist();
     else if(radio?.verified&&bridgeState.running&&tab==="ble"&&!document.hidden)nextIdle(radio);

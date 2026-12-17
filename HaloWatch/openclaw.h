@@ -95,7 +95,7 @@ static const char *claw_hint(WatchClaw::State state) {
 static bool assistantShown;
 static uint32_t assistantPressedAt;
 static void assistant_hold(bool down) {
-  if (down && (voiceWifi.active() || assistantSettings || answerView.active() || Mica::approval.view().token)) return;
+  if (down && (recorder_busy() || voiceWifi.active() || assistantSettings || answerView.active() || Mica::approval.view().token)) return;
   if (down && ptMode && WatchClaw::active()) {
     const auto state=WatchClaw::snapshot().state;
     if (state==WatchClaw::Thinking || state==WatchClaw::Speaking) WatchClaw::interrupt();
@@ -263,7 +263,10 @@ static void claw_update(float dt) {
     }
     return;
   }
-  if (f.pressed && !f.owner && fabsf(f.x-CX)<137 && f.y>=81 && f.y<=219) {
+  if(pressing && bootLatched && (tapped(CX,386,222,70) || tapped(CX,155,270,156))){
+    assistant_hold(false);return;
+  }
+  if (f.pressed && !f.owner && !bootLatched && fabsf(f.x-CX)<137 && f.y>=81 && f.y<=219) {
     if (phone || (ptMode && ready)) {
       assistant_hold(true);
     } else if (ready && !phone) {
@@ -358,13 +361,15 @@ static void claw_layout(const HaloView &v) {
   else if (online && !hold) hint=tr({"Tap Mica to mute or interrupt","Toca para silenciar o interrumpir","Toca per silenciar o interrompre", "Tocca per silenziare o interrompere"});
   else if (!busy && s.state==Idle) hint=tr({"Tap Wi-Fi for voice or text","Toca Wi-Fi para voz o texto","Toca Wi-Fi per triar veu o text","Tocca Wi-Fi per voce o testo"});
   if (pressBoot && pressing) hint=bootLatched ?
-      tr({"Click BOOT to send","Clic en BOOT para enviar","Clica BOOT per enviar","Premi BOOT per inviare"}) :
+      tr({"Tap Mica or press BOOT","Toca Mica o pulsa BOOT","Toca la Mica o prem BOOT","Tocca Mica o premi BOOT"}) :
       tr({"Release BOOT to send","Suelta BOOT para enviar","Deixa anar BOOT per enviar","Rilascia BOOT per inviare"});
   l.lines(hint,307,2,330,TEXT,t20);
   const char *action=mobile || s.state==Setup ? tr({"Back","Atrás","Torna", "Indietro"}):
         busy ? tr({"End call","Colgar","Penja", "Riaggancia"}) : error ? tr({"Try again","Reintentar","Torna-hi", "Riprova"}):
         tr({"Start call","Iniciar llamada","Truca", "Chiama"});
-  if (!pressing && Mica::answer.ready()) {
+  if(pressing && bootLatched){
+    l.button(CX,389,216,58,tr({"Send","Envía","Envia","Invia"}),accent);
+  } else if (!pressing && Mica::answer.ready()) {
     l.button(166,382,129,55,tr({"Read","Leer","Llegeix","Leggi"}),CARD_HI,TEXT);
     l.button(302,382,130,55,action,busy ? 0x4C2528:accent,busy ? 0xFFBDB9:0x10201C);
   } else l.button(CX,389,216,58,action,busy ? 0x4C2528:accent,busy ? 0xFFBDB9:0x10201C);

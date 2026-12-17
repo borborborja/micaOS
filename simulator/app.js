@@ -3,7 +3,9 @@
   const el=id=>document.getElementById(id);
   const bytes=Uint8Array.from(atob(el("program").textContent),c=>c.charCodeAt(0));
   el("program").remove();
-  const g=await createSimulator(bytes,Math.floor(Date.now()/1000)-new Date().getTimezoneOffset()*60,location.hash==="#camera");
+  // Controls and transports keep one handle while a validated design
+  // replaces the previous WASM guest atomically.
+  const g={...await createSimulator(bytes,Math.floor(Date.now()/1000)-new Date().getTimezoneOffset()*60,location.hash==="#camera")};
   const canvas=el("screen"), ctx=canvas.getContext("2d",{alpha:false});
   const routeButtons=[...document.querySelectorAll("[data-route]")];
   const colors=[...document.querySelectorAll(".colors button:not(#reset)")];
@@ -38,13 +40,16 @@
       "Torna a l’esfera, desbloqueja-la i acaba els canvis pendents abans de tornar-ho a provar.";
     draw();
   }));
-  let lastPanel=-1,lastSwipes=-1,lastScene=-1;
+  let lastPanel=-1,lastSwipes=-1,lastScene=-1,lastNote=-1,lastToday=-1;
   el("swipes").onchange=()=>{
     if(!g.demoSwipes(el("swipes").selectedIndex))el("swipes").selectedIndex=g.swipes();
     draw();
   };
   function showState(state) {
     const panel=g.panelPage(),swipes=g.swipes(),scene=g.shopPage()===8?g.scenePage():-1;
+    const note=g.noteState(),today=g.dayPage();
+    if(today!==lastToday){lastToday=today;previousState=-1;canvas.dataset.today=String(today)}
+    if(note!==lastNote){lastNote=note;previousState=-1;canvas.dataset.note=String(note)}
     if(panel!==lastPanel || swipes!==lastSwipes || lastScene!==scene){
       previousState=-1;lastPanel=panel;lastSwipes=swipes;lastScene=scene;
       canvas.dataset.panel=String(panel);
@@ -68,7 +73,7 @@
     previousState=state;
     canvas.dataset.state=String(state>>>0);
     const scheduled=!!(state&(1<<31));
-    el("reminder").textContent=scheduled?"Ves a l’avís":"Recordatori";
+    el("reminderLabel").textContent=scheduled?"Ves a l’avís":"Recordatori";
     el("reminder").disabled=!!(state&((1<<29)|(1<<30)));
     const sleep=(state>>13)&7;
     color=(state>>3)&7;
@@ -84,7 +89,7 @@
       label="Bloquejat";
       tip="Mantén premut PWR durant un segon per desbloquejar el rellotge.";
     } else if(sleep>=2) {
-      label=sleep===2?"Repòs":sleep===4?"Gravant":"Pantalla apagada";
+      label=sleep===2?"Repòs":sleep===4?(note===3?"En pausa":"Gravant"):"Pantalla apagada";
       tip="Toca l’esfera o prem BOOT per despertar el rellotge.";
     } else if(state&(1<<30)) {
       label="Avís";
@@ -120,10 +125,16 @@
         state&(1<<17)?"La Mica et respon. Toca Llegeix per passar les pàgines o torna a prémer el personatge per interrompre-la.":
         state&(1<<16)?"Deixa anar el botó o el personatge i espera la resposta de mostra.":
         "Prem la mascota o BOOT per parlar. Toca Bluetooth per triar text, veu o Wi-Fi. La conversa és de mostra.";
+    } else if(today>=0) {
+      route=2;label=today===0?"Avui":today<=g.dayCount()?"Agenda":"Avís";
+      tip=today===0?"Toca la cita per obrir-la o fes lliscar el dit per les targetes.":
+        today<=g.dayCount()?"Nota de reunió obre la gravadora sense iniciar cap gravació.":"Treu només elimina aquest avís del rellotge.";
     } else if(state&2048) {
       route=1;
-      label=state&(1<<18)?"Gravant":"Notes";
-      tip=state&(1<<18)?"Toca la part superior per afegir una marca. Prem PWR per aturar la gravació de mostra.":
+      label=["Notes","Preparant","Gravant","En pausa","Reproduint"][note];
+      tip=note===3?"Toca Reprèn per continuar o el botó central per desar la nota. La pausa no compta com a gravació.":
+        note===4?"Salta quinze segons endavant o enrere. L’àudio és de mostra.":
+        state&(1<<18)?"Toca Pausa o afegeix una marca. El botó central i PWR desen la nota de mostra.":
         "Toca el botó vermell o prem PWR per iniciar una gravació de mostra. Llisca per canviar el tipus de nota.";
     } else if(state&256) {
       route=20;
@@ -149,11 +160,13 @@
       frame=new ImageData(new Uint8ClampedArray(buffer,ptr,466*466*4),466,466);
     }
     ctx.putImageData(frame,0,0);
+    MicaStage.reserve(!!(g.state()&((1<<12)|(1<<18)|(1<<29)|(1<<30)))||g.shopPage()===-2);
     const voice=String(g.voiceState());
     if(canvas.dataset.voice!==voice){canvas.dataset.voice=voice;previousState=-1;}
     if(g.portalStage())previousState=-1;
     else showState(g.state());
     refreshPocket();refreshPanel();refreshStudio();
+    MicaStage.overview(g,g.state());refreshTab();
   }
   function loop(now) {
     if (now-previousTime>=13) {
@@ -163,7 +176,16 @@
     requestAnimationFrame(loop);
   }
   function go(route){g.action(route);draw();}
-  routeButtons.forEach(b=>b.addEventListener("click",()=>go(+b.dataset.route)));
+  function visit(route){
+    go(route);
+    const status=el("sampleEvent");
+    status.hidden=route!==32;
+    if(route===32)status.textContent=g.state()&4096?"Desbloqueja la Mica per rebre el missatge.":
+      g.demoQuiet()?"No molestis és actiu. Desactiva’l a Dreceres per rebre el missatge.":"Missatge rebut. Toca la notificació o obre Avisos.";
+    if(![42,6].includes(route) && matchMedia("(max-width:880px)").matches)
+      el("stage").scrollIntoView({block:"start"});
+  }
+  routeButtons.forEach(b=>b.addEventListener("click",()=>visit(+b.dataset.route)));
   let finger=null;
   function point(e,down) {
     const b=canvas.getBoundingClientRect();
@@ -220,7 +242,7 @@
   }
   hardwareKey(0,el("boot"));hardwareKey(1,el("pwr"));
   document.addEventListener("keydown",e=>{
-    if(e.composedPath().some(x=>x.matches?.("input,select,textarea")) || e.ctrlKey || e.metaKey || e.altKey || e.repeat)return;
+    if(canvas.hidden||e.composedPath().some(x=>x.matches?.("input,select,textarea")) || e.ctrlKey || e.metaKey || e.altKey || e.repeat)return;
     const cmd={ArrowLeft:34,ArrowRight:35,ArrowUp:36,ArrowDown:g.state()&256?46:37,Escape:37}[e.key];
     if(cmd){e.preventDefault();go(cmd);}
   });
@@ -240,7 +262,67 @@
   name.addEventListener("input",()=>personalize());
   for(const control of [pixel,dial,lang])control.addEventListener("change",()=>personalize(control===dial));
   colors.forEach((b,i)=>b.addEventListener("click",()=>{color=i;personalize()}));
-  el("reset").addEventListener("click",()=>location.reload());
+  el("reset").addEventListener("click",()=>{
+    if(confirm("Vols reiniciar la prova? Es perdran els canvis sense desar. Pots guardar el disseny amb «Desa el perfil»."))location.reload();
+  });
+  // Keep the five navigation targets and the single watch in sync.
+  const wipeProfile=setupDemoProfile(g,el,bytes,(next,design)=>{
+    refreshStudio.reset();
+    Object.assign(g,next);
+    lastToday=lastPanel=lastSwipes=lastScene=lastNote=buttonVersion=previousFace=previousState=revision=-1;
+    name.value=design.name;name.setAttribute("aria-invalid","false");el("badname").hidden=true;
+    el("keyNote").textContent="";
+    showTab("start");draw(17);
+    el("stage").scrollIntoView({block:"start"});
+  });
+  const navigation=[...document.querySelectorAll("nav button,#labToggle,header [data-tab]")];
+  const sections=[...document.querySelectorAll(".actions>[data-page]")];
+  let tab="start",shown="",afterPortal=null;
+  function refreshTab(){
+    const next=!el("workshop").hidden?"studio":!el("ap").hidden||!el("pocket").hidden?"devices":tab;
+    if(next!==shown){
+      shown=next;
+      for(const b of navigation){
+        if(b.dataset.tab===shown)b.setAttribute("aria-current","page");
+        else b.removeAttribute("aria-current");
+      }
+    }
+    if(afterPortal&&!g.portalStage()){
+      const fn=afterPortal;afterPortal=null;queueMicrotask(fn);
+    }
+  }
+  function showTab(next){
+    if(!el("workshop").hidden){
+      if(el("leaveStudio").disabled||next==="studio")return;
+      el("leaveStudio").click();
+    }
+    if(!el("pocket").hidden)el("backHome").click();
+    if(g.portalStage()){
+      afterPortal=()=>showTab(next);el("quit").click();return;
+    }
+    if(next==="studio"){el("tryApps").click();return}
+    if(tab==="profile"&&next!=="profile")wipeProfile();
+    tab=next;
+    for(const s of sections)s.hidden=s.dataset.page!==next;
+    refreshTab();
+    if(matchMedia("(max-width:880px)").matches)el("toolbox").scrollIntoView({block:"start"});
+    else if(scrollY>60)window.scrollTo({top:0});
+  }
+  for(const b of navigation)b.onclick=()=>showTab(b.dataset.tab);
+  el("openVoice").onclick=()=>visit(0);
+  el("openNotes").onclick=()=>visit(1);
+  el("sampleCamera").onclick=()=>{
+    const slot=g.demoCamera();
+    const tip=el("sampleCameraTip");
+    if(slot<0){
+      tip.textContent=slot===-2?"Tens les vuit places ocupades. Allibera’n una al Taller per afegir Casa.":
+        "Torna a l’esfera, desbloqueja la Mica i acaba els canvis pendents abans d’obrir Casa.";
+      return;
+    }
+    tip.textContent="A Casa, tria una càmera, toca Mira i després Usa el Wi-Fi. Si encara no en tens cap, afegeix-la a Configura Casa.";
+    visit(11+slot);
+  };
+  el("version").textContent=str(g.buildNumber(),24);
   draw(17);
   if(location.hash==="#panell")go(6);
   if(["#pocket","#alarmes"].includes(location.hash))go(42);
@@ -253,7 +335,14 @@
     go(20);el("boot").focus({preventScroll:true});
     document.querySelector(".display").scrollIntoView({block:"center"});
   };
-  if(location.hash==="#boto")el("demoBoot").open=true;
+  if(location.hash==="#boto"){showTab("settings");el("demoBoot").open=true;}
+  if(location.hash==="#ajustos")showTab("settings");
+  if(location.hash==="#veu")showTab("voice");
+  if(location.hash==="#mostres")showTab("lab");
+  if(location.hash==="#perfil")showTab("profile");
+  if(location.hash==="#connecta")showTab("devices");
+  if(location.hash==="#notes")go(1);
+  if(location.hash==="#avui")go(2);
   if(location.hash==="#dreceres")go(43);
   if(location.hash==="#avisos"){for(let n=0;n<3;n++)go(32);go(44)}
   if(location.hash==="#llanterna")go(45);

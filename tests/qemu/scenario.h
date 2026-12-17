@@ -12,6 +12,7 @@
 #define CHECK_CASE(expr) do { if (!(expr)) { \
   esp_rom_printf("MICA FAIL %d state=%d error=%d frames=%u\n", __LINE__, int(recordings_state()), \
     int(recordings_error()), Mica::frames.load()); step=99; return; }} while (0)
+bool simulatedMicEnabled();
 struct ExportCheck {
   int n=0;
   bool signal=false;
@@ -189,6 +190,7 @@ static void scenario() {
   static int step=0;
   static uint32_t count=0;
   static bool mark=false;
+  static uint32_t pausedFrame=0,pauseStart=0;
   const auto idle=recordings_state()==RecordingState::Idle;
   const auto recording=recordings_state()==RecordingState::Recording;
   const auto now=millis();
@@ -252,11 +254,43 @@ static void scenario() {
     case 2:
       if (!recording) break;
       if (!mark && recordings_position()>=4800) { recordings_mark(); mark=true; }
-      if (recordings_position()>=36000) { recordings_stop(); ++step; }
+      if (recordings_position()>=14400 && recordings_marks()==1) {
+        CHECK_CASE(simulatedMicEnabled() && recordings_pause(true) && !recordings_pause(true));
+        step=31;
+      }
+      break;
+    case 31:
+      if (!recordings_paused()) break;
+      CHECK_CASE(!simulatedMicEnabled() && !recordings_levels() && !watch_mic_start());
+      pausedFrame=recordings_position();
+      pauseStart=now;
+      recordings_mark();
+      step=32;
+      break;
+    case 32:
+      CHECK_CASE(recordings_paused() && !simulatedMicEnabled() && recordings_position()==pausedFrame);
+      if (now-pauseStart<650)break;
+      CHECK_CASE(recordings_marks()==1 && recordings_pause(false) && !recordings_pause(false));
+      step=33;
+      break;
+    case 33:
+      if (recordings_position()<36000 || recordings_position()<pausedFrame+9600) break;
+      CHECK_CASE(simulatedMicEnabled() && recordings_marks()==1 && recordings_pause(true));
+      step=34;
+      break;
+    case 34:
+      if (!recordings_paused()) break;
+      CHECK_CASE(!simulatedMicEnabled() && !recordings_levels());
+      pausedFrame=recordings_position();
+      recordings_stop();
+      CHECK_CASE(!recordings_pause(false));
+      step=3;
       break;
     case 3:
       if (!idle) break;
-      CHECK_CASE(recordings_count()==1 && recordings_marks()==1);
+      CHECK_CASE(recordings_count()==1 && recordings_marks()==1 && !recordings_paused() && !simulatedMicEnabled());
+      CHECK_CASE(recordings_clip(0).frames==pausedFrame);
+      esp_rom_printf("MICA SIM mic off, pause, resume and stop paused OK\n");
       {
         const auto clip=recordings_clip(0);
         CHECK_CASE(clip.kind==1 && clip.frames>=36000 && clip.utc>=1800090000);
@@ -296,7 +330,7 @@ static void scenario() {
     case 30:
       if (recording && recordings_position()>=60000) {
         esp_rom_printf("MICA SIM cut power during recording\n");
-        ++step;
+        step=99;
       }
       break;
     case 5:

@@ -10,92 +10,92 @@
 <style>/*STYLE*/</style>
 </head>
 <body>
-<svg width="0" height="0" class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
-<symbol id="mark" viewBox="0 0 32 32"><g fill="currentColor" stroke="none">
-<path d="M17 2h7v3h-3v3h-6V5h2zM7 9h18v3h4v3h2v10h-3v3h-4v2H8v-2H4v-3H1V15h2v-3h4z"/>
-<path fill="#10231e" d="M9 16h3v6H9zm11 0h3v6h-3zm-7 7h6v2h-6z"/></g></symbol>
-<symbol id="i-light" viewBox="0 0 24 24"><path d="M5 8h14l-4 6v7H9v-7zM9 14h6M12 2v3M5 3l2 2m12-2-2 2"/></symbol>
-<symbol id="i-tiles" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
-<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></symbol>
-<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10H3zM9 20v-7h6v7"/></symbol>
-<symbol id="i-pixel" viewBox="0 0 24 24"><path d="M3 7h4V3h4v4h6V3h4v15h-4v3H7v-3H3zM8 11v3m8-3v3m-6 2h4"/></symbol>
-<symbol id="i-adjust" viewBox="0 0 24 24"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></symbol>
-<symbol id="i-watch" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M8 6l1-4h6l1 4M8 18l1 4h6l1-4M12 8v4l3 2"/></symbol>
-<symbol id="i-ble" viewBox="0 0 24 24"><path d="M6 6l12 11-6 5V2l6 5L6 18"/></symbol>
-<symbol id="i-usb" viewBox="0 0 24 24"><path d="M7 8v6a5 5 0 0 0 10 0V8zM9 8V3h6v5M12 19v3"/></symbol>
-<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
-<symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
-<symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
-<symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-9v4"/></symbol>
-<symbol id="i-camera" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="m16 10 6-3v10l-6-3z"/></symbol>
-<symbol id="i-restart" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></symbol>
-<symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
-</defs></svg>
+<!--ICONS-->
 <header>
  <div class="brand"><svg><use href="#mark"/></svg><strong>mica<span>OS</span></strong><i></i><b>Web</b></div>
  <div id="topStatus"><span class="dot"></span><span id="connected">Obrint…</span></div>
+ <button id="connectDevice" data-tab="ble" class="deviceButton"><svg><use href="#i-ble"/></svg><span id="bleLink">Connecta</span></button>
  <button class="profileButton" data-tab="profile"><svg><use href="#i-lock"/></svg><span id="profileLink">Desa el perfil</span></button>
 </header>
 <div id="issue" class="problem" role="alert" hidden></div>
 <main id="desk">
- <section id="stage" aria-label="Rellotge virtual">
-  <div class="stageLine"><span class="mono"><span id="previewTag" hidden>Virtual · </span><span id="view">Esfera</span></span><button id="restart" class="flat small" title="Reinicia el rellotge virtual i conserva la configuració"><svg><use href="#i-restart"/></svg>Reinicia</button></div>
-  <div id="rig">
-    <div class="guides" aria-hidden="true"></div>
-    <div id="watch">
-      <button id="boot" class="hw" title="Botó BOOT">BOOT</button>
-      <button id="pwr" class="hw" title="Botó d’encesa">PWR</button>
-      <div id="bezel"><canvas tabindex="0" width="466" height="466" id="screen" aria-label="Pantalla tàctil de la Mica. Prem les fletxes per lliscar."></canvas></div>
-    </div>
-  </div>
-  <p id="hint">Arrencant micaOS…</p>
-  <div class="controls">
-    <button data-go="20" title="Torna a l’esfera" aria-label="Esfera"><svg><use href="#i-watch"/></svg></button>
-    <button data-go="21" title="Menú d’aplicacions" aria-label="Apps"><svg><use href="#i-tiles"/></svg></button>
-    <button id="speak" class="primary"><svg><use href="#i-mic"/></svg><span id="speakLabel">Connecta la veu</span></button>
-    <button data-go="37" title="Torna enrere" aria-label="Enrere"><svg><use href="#i-left"/></svg></button>
-  </div>
-  <div id="inUse" role="status" hidden><span class="dot"></span><span id="using"></span><meter id="meter" min="0" max="1" value="0" aria-label="Nivell del micròfon"></meter><button id="end" class="small danger">Atura</button></div>
-  <div id="watchFeedback" role="status" hidden></div>
- </section>
- <div id="work">
-  <nav aria-label="Configuració">
-    <button data-tab="start"><svg><use href="#i-tiles"/></svg>Inici</button>
-    <button data-tab="voice"><svg><use href="#i-wave"/></svg>Veu</button>
-    <button data-tab="home"><svg><use href="#i-home"/></svg>Casa</button>
-    <button data-tab="studio"><svg><use href="#i-pixel"/></svg>Taller</button>
-    <button data-tab="settings"><svg><use href="#i-adjust"/></svg>Ajustos</button>
+<!--STAGE-->
+ <div id="toolbox">
+<!--NAV-->
+  <div id="pages">
+   <div id="transports" class="choice" role="group" aria-label="Connexió amb el dispositiu" hidden>
     <button data-tab="ble" id="bleTab" aria-label="Bluetooth"><svg><use href="#i-ble"/></svg><span>Bluetooth</span></button>
     <button data-tab="transfer"><svg><use href="#i-usb"/></svg>USB</button>
-  </nav>
-  <div id="pages">
+   </div>
    <section data-page="start">
-    <div class="kicker"><i></i> Rellotge virtual</div>
-    <h1>La teva Mica<span>.</span></h1>
-    <p class="lead">Toca l’esfera, prova els teus serveis i prepara el rellotge abans que t’arribi.</p>
-    <button id="welcomeBack" class="primary full" data-tab="profile" hidden><svg><use href="#i-lock"/></svg>Obre el perfil desat</button>
-    <div class="paths">
-     <button data-tab="voice"><span class="art mint"><svg><use href="#i-wave"/></svg></span><span><b>Parla amb OpenClaw</b><small id="helloVoice">Connecta el micròfon del Mac</small></span><svg><use href="#i-next"/></svg></button>
-     <button data-tab="home"><span class="art blue"><svg><use href="#i-home"/></svg></span><span><b>Home Assistant i càmeres</b><small id="helloHome">Tria què vols veure i controlar</small></span><svg><use href="#i-next"/></svg></button>
-     <button data-go="43"><span class="art yellow"><svg><use href="#i-light"/></svg></span><span><b>Dreceres i avisos</b><small>Prova la llanterna i els controls ràpids</small></span><svg><use href="#i-next"/></svg></button>
-     <button data-tab="studio" data-sub="designs"><span class="art mint"><svg><use href="#i-watch"/></svg></span><span><b>Crea esferes i apps</b><small>Prova set plantilles i edita les capes</small></span><svg><use href="#i-next"/></svg></button>
-     <button data-tab="studio" data-sub="pets"><span class="art lilac"><svg><use href="#i-pixel"/></svg></span><span><b>Mascotes i catàleg d’apps</b><small id="helloPet">Crea la teva mascota píxel</small></span><svg><use href="#i-next"/></svg></button>
-     <button data-tab="settings"><span class="art yellow"><svg><use href="#i-adjust"/></svg></span><span><b>Personalitza el rellotge</b><small>Botó BOOT, alarma, idioma i Wi-Fi</small></span><svg><use href="#i-next"/></svg></button>
-    </div>
-    <div class="devices">
-     <button class="usbLink" data-tab="ble"><svg><use href="#i-ble"/></svg><span id="bleLink">Connecta el rellotge</span></button>
-     <button class="usbLink" data-tab="transfer"><svg><use href="#i-usb"/></svg>Instal·la per USB</button>
-    </div>
-    <details class="guide"><summary>Què puc provar des del Mac?</summary>
+    <!--OVERVIEW-->
+    <details class="guide"><summary>Com funciona la Mica?</summary>
      <p>Aquí s’executen les pantalles, els gestos i les apps de micaOS compilats a WebAssembly. El micròfon i l’àudio són els del Mac. Les connexions que obris amb OpenClaw i Casa passen pel pont local.</p>
-     <p>La bateria, els sensors, les ràdios i els botons físics són simulats. La gravadora, el punt d’accés i la vinculació amb el telèfon requereixen la placa. Deixa aquesta pestanya oberta i visible per provar els avisos.</p>
-     <p>Arrossega el dit o el ratolí pels costats de l’esfera. Des de baix s’obre el menú. Amb la pantalla seleccionada també pots fer servir les fletxes. Mantén premut PWR per desbloquejar.</p>
+     <p>La bateria, els sensors, les ràdios i els botons físics són simulats. El punt d’accés i la vinculació amb el telèfon requereixen la placa. Les notes són locals i es perden en tancar la pestanya. Baixa-les en WAV per conservar-les. Deixa aquesta pestanya oberta i visible per provar els avisos.</p>
+     <p>Arrossega el dit o el ratolí pels costats de l’esfera. Llisca avall per a les dreceres i amunt per a les apps o els avisos. Amb la pantalla seleccionada també pots fer servir les fletxes. Mantén premut PWR per desbloquejar.</p>
     </details>
+   </section>
+   <section data-page="paper" hidden>
+    <div class="row between"><button data-tab="start" class="flat"><svg><use href="#i-left"/></svg>Inici</button><span class="mono" id="paperTag"></span></div>
+    <h2 id="paperTitle">Nota de veu</h2>
+    <div id="fileReview" hidden>
+      <p class="small" id="fileLabel"></p>
+      <audio id="filePlayer" controls preload="metadata" aria-label="Escolta la nota importada"></audio>
+      <div class="row"><button id="fileOriginal" class="flat">Baixa l’àudio</button><button id="fileMarks" class="flat">Marques</button><button id="fileDiscard" class="flat">Tanca la còpia</button></div>
+    </div>
+    <p id="paperPrivacy">El dictat utilitza Whisper al Mac. L’àudio es processa en una carpeta temporal i s’esborra en acabar. Baixa el text per conservar-lo.</p>
+    <div class="pair">
+      <label>Idioma<select id="paperLanguage"><option value="ca">Català</option><option value="es">Castellà</option><option value="it">Italiano</option><option value="en">English</option></select></label>
+      <button id="paperDictate" class="primary">Transcriu al Mac</button>
+    </div>
+    <div id="paperInstall" hidden>
+      <p class="small" id="paperModel"></p>
+      <button class="full" id="paperDownload">Baixa el model de dictat</button>
+    </div>
+    <div class="row between"><p id="paperMessage" role="status" hidden></p><button class="flat" id="paperStop" hidden>Cancel·la</button></div>
+    <label>Text de la nota<textarea id="paperText" rows="7" maxlength="400000" autocomplete="off" placeholder="Transcriu la gravació o escriu el text aquí. Revisa noms, xifres i dates."></textarea></label>
+    <div class="row between"><button class="flat" id="paperExport">Baixa el text</button><button class="flat" id="paperPlan" title="Prepara una cita amb la selecció o amb l’inici del text">Prepara una cita</button><button class="flat" id="paperErase">Esborra el text</button></div>
+    <section id="paperPoints" hidden>
+      <h3>Fragments destacats</h3>
+      <p class="small">Selecció automàtica de frases del text feta al navegador. Comprova’n el context.</p>
+      <ul id="paperQuotes"></ul>
+    </section>
+    <details class="guide" id="paperAI">
+      <summary>Resum amb OpenClaw</summary>
+      <p id="paperDestination"></p>
+      <p class="small">Revisa el text i elimina les dades sensibles. Si en selecciones un fragment, només s’enviarà la selecció. L’agent pot conservar el text i té les eines de la seva sessió.</p>
+      <button id="paperAsk" class="primary full">Revisa l’enviament</button>
+      <div id="paperResult" hidden><h3>Resum de l’agent</h3><div id="paperAnswer"></div><div class="row"><button class="flat" id="paperSaveAnswer">Baixa el resum</button><button class="flat" id="answerPlan" title="Prepara una cita amb el fragment seleccionat del resum">Prepara una cita</button></div></div>
+    </details>
+   </section>
+   <section data-page="agenda" hidden>
+    <div class="row between"><button data-tab="start" class="flat"><svg><use href="#i-left"/></svg>Inici</button><span class="mono" id="dayZone"></span></div>
+    <h2>Agenda</h2>
+    <p>Prova les properes cites a la Mica. Només es desen en aquesta pestanya i fins que les cites s’acabin.</p>
+    <div id="dayList"></div>
+    <div id="dayNotice" role="status" hidden></div>
+    <form id="dayForm" autocomplete="off">
+      <label>Títol<input required id="eventTitle" maxlength="59" placeholder="Reunió d’equip"></label>
+      <label>Lloc <small>Opcional</small><input id="eventPlace" maxlength="65" placeholder="Estudi"></label>
+      <div class="dayTime"><label>Inici<input type="datetime-local" required id="eventStart"></label>
+       <label>Durada<select id="eventDuration"><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60" selected>1 h</option><option value="90">1 h 30 min</option><option value="120">2 h</option></select></label></div>
+      <button class="primary full" id="dayAdd">Afegeix la cita</button>
+    </form>
+    <label>Avís abans de cada cita amb hora<select id="dayLead"><option value="0">Sense avís</option><option value="5">5 minuts</option><option value="10" selected>10 minuts</option><option value="15">15 minuts</option><option value="30">30 minuts</option></select></label>
+    <div class="row between"><button type="button" class="flat" id="dayImport"><svg><use href="#i-date"/></svg>Importa .ics</button><button type="button" class="flat" id="dayClear">Buida</button></div>
+    <input type="file" id="dayFile" accept=".ics,text/calendar" hidden>
+    <p class="small">Fins a 10 cites. S’admeten actes puntuals amb hora final o de tot el dia. Les sèries recurrents i els fitxers adjunts s’ometen. Les alarmes del fitxer no s’activen.</p>
+    <button class="full" id="dayOpen" data-go="2">Veure Avui al rellotge</button>
    </section>
    <section data-page="voice" hidden>
     <div class="kicker"><i></i> Assistent</div>
     <h2>Veu i OpenClaw</h2>
     <p id="voiceInfo" class="lead">Tria la passarel·la que atendrà les teves preguntes.</p>
+    <div class="row"><button class="flat" data-go="1" id="voiceNotes"><svg><use href="#i-note"/></svg>Grava una nota</button>
+     <button class="flat" id="fileOpen" title="Obre un fitxer Ogg Opus del rellotge o un WAV PCM">Obre un àudio</button>
+     <button class="flat" id="fileAgain" hidden>Última importació</button></div>
+    <input type="file" id="noteSource" accept=".ogg,.wav,audio/ogg,audio/wav" hidden>
+    <p id="fileStatus" class="feedback" role="status" hidden></p>
     <fieldset id="voiceSetup">
      <label>Motor<select id="engine"><option value="talk">OpenClaw Realtime</option><option value="agent">Agent d’OpenClaw amb dictat local</option></select></label>
      <button id="detect" class="full"><svg><use href="#i-lock"/></svg>Utilitza l’OpenClaw d’aquest Mac</button>
@@ -128,16 +128,23 @@
     <div id="voiceLive" hidden>
      <div class="summary"><span class="dot on"></span><b id="activeEngine"></b><p id="destination"></p></div>
      <div class="row"><button class="primary" data-go="0">Obre l’assistent</button><button id="disconnect">Atura el pont</button></div>
+     <details id="keyboard" hidden>
+      <summary>Escriu a la Mica</summary>
+      <label>Pregunta<textarea id="query" rows="2" maxlength="2000" autocomplete="off" spellcheck="false" placeholder="Què em recomanes per començar?"></textarea></label>
+      <p class="small">Només text. L’agent de la sessió indicada pot conservar la pregunta i fer servir les seves eines.</p>
+      <button class="primary full" id="ask" disabled>Envia la pregunta</button>
+     </details>
     </div>
     <p id="voiceReport" role="status" class="feedback" hidden></p>
-    <div id="answerMode">
-     <h3>Resposta de la Mica</h3>
-     <div class="choice"><button data-reply="0">Veu i text</button><button data-reply="1">Només text</button></div>
-     <p class="small">Prem el micròfon per començar i torna’l a prémer per acabar. A l’assistent del rellotge també pots mantenir premuda la mascota.</p>
-    </div>
     <div id="captions" hidden>
       <div class="row between"><h3>Aquest torn</h3><button id="forgetTurn" class="flat">Esborra</button></div>
       <p id="question"></p><p id="answer" aria-live="polite"></p>
+      <button id="replyPlan" hidden class="flat" title="Selecciona una frase de la resposta per preparar la cita">Prepara una cita</button>
+    </div>
+    <div id="answerMode">
+     <h3>Resposta a una pregunta de veu</h3>
+     <div class="choice"><button data-reply="0">Veu i text</button><button data-reply="1">Només text</button></div>
+     <p class="small">Prem el micròfon per començar i torna’l a prémer per acabar. A l’assistent del rellotge també pots mantenir premuda la mascota.</p>
     </div>
     <button id="advanced" class="flat full">Obre el panell avançat del pont ↗</button>
    </section>
@@ -253,7 +260,8 @@
     <details>
      <summary>Què es desa?</summary>
      <p>El navegador xifra els ajustos aplicats, la xarxa Wi-Fi, Casa amb el seu testimoni, les preferències de veu, les apps i les mascotes abans de desar-los al Mac. Si l’obres en un altre ordinador, hauràs de vincular de nou el pont d’OpenClaw.</p>
-     <p>Queden fora de la còpia els enregistraments, la conversa, les imatges de càmera, la clau d’OpenClaw i els canvis que encara estiguis editant. El pont conserva la seva vinculació i les opcions de connexió per separat.</p>
+     <p>Si importes un disseny de la prova sense connexió, podràs revisar les apps i esferes abans d’afegir-les. Es conserven la xarxa i les connexions del perfil obert.</p>
+     <p>Queden fora de la còpia els enregistraments, l’agenda de la pestanya, la conversa, les imatges de càmera, la clau d’OpenClaw i els canvis que encara estiguis editant. El pont conserva la seva vinculació i les opcions de connexió per separat.</p>
      <button id="removeProfile" class="danger" hidden>Esborra el perfil desat en aquest Mac</button>
     </details>
    </section>
@@ -281,6 +289,18 @@
       <label class="check"><input id="wristEnabled" type="checkbox" autocomplete="off"><span><b>Parla des del canell</b><small id="wristHint">Activa el pont a Veu per fer servir el micròfon del rellotge.</small></span></label>
       <p class="feedback" id="wristStatus" role="status" hidden></p>
      </div>
+     <details id="watchFiles">
+      <summary>Notes del rellotge</summary>
+      <p class="small">Al canell obre Bluetooth i toca <b>Comparteix les notes</b>. El permís dura deu minuts. Llegeix la llista i tria què vols copiar a la pestanya.</p>
+      <button id="listFiles" class="full">Llegeix la llista</button>
+      <div id="filePick" hidden>
+       <label>Gravació<select id="clipPicker"></select></label>
+       <button id="readFileBLE" class="primary full">Obre la nota al Mac</button>
+      </div>
+      <button id="stopFile" class="flat full" hidden>Atura i desconnecta</button>
+      <p class="feedback" role="status" id="watchFileStatus" hidden></p>
+      <p class="small">Pots escoltar-la, desar-la o transcriure-la al Mac. L’original queda al rellotge.</p>
+     </details>
      <details id="quickBLE">
       <summary>Hora i aparença</summary>
       <p class="small">L’aparença inclou el nom, el personatge, el color, l’esfera i l’idioma. La imatge de la mascota s’envia des del Taller.</p>

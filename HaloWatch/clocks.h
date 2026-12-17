@@ -5,6 +5,8 @@
 #include "src/wake.h"
 
 static int clockPage;
+static uint32_t clockFromDay;
+static bool dayReminder;
 static Layer clocks, bellLayer;
 static std::atomic<bool> ringing, audible;
 static std::atomic<uint8_t> alarmVoice;
@@ -105,6 +107,11 @@ static void load_wall() {
 static void clocks_enter() {
   tunePage=singleAlarm=false;clockMessage=nullptr;
   clockPage=!halo_clock_valid()?3:chronoWatch.timer || chronoWatch.left ? 1 : 0;
+  if(clockFromDay && !Mica::due(halo_ms(),clockFromDay) && halo_clock_valid()){
+    clockPage=dayReminder?4:0;
+    if(dayReminder)ReminderView::reset();
+  }
+  clockFromDay=0;
   load_wall();
 }
 static void edit_wall() {

@@ -1,5 +1,8 @@
 """No account, network, OS microphone or user config is involved in these checks."""
 import base64
+import contextlib
+import io
+from types import SimpleNamespace
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
@@ -113,6 +116,101 @@ class Workspace(unittest.TestCase):
                 self.assertTrue(new.is_set())
         with self.assertRaises(ValueError):
             with ui.use("a"*32,Camera()):pass
+
+    def test_local_draft_private_cancel_and_late_upload(self):
+        ui=Browser(self.root)
+        app=SimpleNamespace(lock=threading.Lock(),model="available",whisper=self.root/"mock")
+        ident="1"*32
+        with patch("transcription.Import.receive") as receive:
+            self.assertEqual(ui.transcribe(app,io.BytesIO(),44,ident,"ca"),{"id":ident})
+            with self.assertRaises(ValueError):ui.transcribe(app,io.BytesIO(),44,"2"*32,"ca")
+            with self.assertRaises(ValueError):ui.handle(app,None,"/web/transcript",{"id":"2"*32},"")
+            ui.draft.update("done",text="Esborrany local")
+            self.assertEqual(ui.handle(app,None,"/web/transcript",{"id":ident},"")["text"],"Esborrany local")
+            ui.handle(app,None,"/web/forget-note",{"id":ident},"")
+            self.assertIsNone(ui.draft)
+            with self.assertRaises(ValueError):ui.handle(app,None,"/web/transcript",{"id":ident},"")
+            ui.handle(app,None,"/web/forget-note",{"id":"3"*32},"")
+            with self.assertRaises(ValueError):ui.transcribe(app,io.BytesIO(),44,"3"*32,"ca")
+            with self.assertRaises(ValueError):ui.transcribe(app,io.BytesIO(),90000000,"4"*32,"ca")
+            self.assertEqual(receive.call_count,1)
+        self.assertFalse((self.root/"notebook").exists())
+
+    def test_summary_needs_approval_current_profile_and_an_agent_connection(self):
+        ui=Browser(self.root)
+        def check(profile):
+            if profile!="p":raise ValueError("profile")
+        app=SimpleNamespace(lock=threading.Lock(),running=True,pocket=self.root,check_generation=check,
+              saved=dict(engine="talk",url="wss://example.invalid",session="agent:main:lab"))
+        raw=dict(id="6"*32,confirm=True,lang="ca",text="Fragments revisats")
+        def summarize(body,profile="p"):return ui.handle(app,None,"/web/summary",body,profile)
+        with self.assertRaises(ValueError):summarize(dict(raw,id="5"*32))
+        app.saved["engine"]="agent"
+        for bad in (dict(raw,lang="xx"),dict(raw,confirm=1),dict(raw,text=""),dict(raw,text="x"*48001)):
+            with self.assertRaises(ValueError):summarize(bad)
+        with self.assertRaises(ValueError):summarize(dict(raw,id="4"*32),"old")
+        (self.root/"device-token").write_text("local-test")
+        @contextlib.asynccontextmanager
+        async def open_gateway(url):
+            self.assertEqual(url,app.saved["url"])
+            yield object()
+        class Gateway:
+            def __init__(self,*args,**kw):self.agent=kw["agent"]
+            async def open(self):pass
+            async def stop(self):pass
+        async def receive(gateway,session,question,directions,writer):
+            self.assertTrue(gateway.agent)
+            self.assertEqual(session,"agent:main:lab")
+            self.assertEqual(json.loads(question),{"transcript":raw["text"]})
+            self.assertIn("Catalan",directions)
+            self.assertIsNone(writer)
+            return "Resposta de prova"
+        with patch("bridge.open_gateway",open_gateway),patch("bridge.Gateway",Gateway),patch("bridge.ask_agent",receive):
+            self.assertEqual(summarize(raw),{"summary":"Resposta de prova"})
+            with self.assertRaises(ValueError):summarize(raw)
+        self.assertEqual(ui.sessions,{})
+
+    def test_keyboard_turn_is_explicit_private_and_not_a_transcript(self):
+        ui=Browser(self.root)
+        def check(profile):
+            if profile!="p":raise ValueError("profile")
+        app=SimpleNamespace(lock=threading.Lock(),running=True,pocket=self.root,check_generation=check,
+              saved=dict(engine="talk",url="wss://example.invalid",session="agent:main:lab"))
+        raw=dict(id="6"*32,confirm=True,lang="ca",text="Què farem demà?")
+        def submit(data,profile="p"):return ui.handle(app,None,"/web/question",data,profile)
+        with self.assertRaises(ValueError):submit(dict(raw,id="1"*32))
+        app.saved["engine"]="agent"
+        for bad in (dict(raw,lang="xx"),dict(raw,confirm=1),dict(raw,text=" "),dict(raw,text="x"*2001),
+                    dict(raw,text="a\x00b"),dict(raw,text={"notes":"private"})):
+            with self.assertRaises(ValueError):submit(bad)
+        with self.assertRaises(ValueError):submit(dict(raw,id="2"*32),"old")
+        with self.assertRaises(ValueError):submit(dict(raw,id="3"*32))
+        (self.root/"device-token").write_text("local-test")
+        @contextlib.asynccontextmanager
+        async def open_gateway(url):
+            self.assertEqual(url,app.saved["url"])
+            yield object()
+        class Gateway:
+            def __init__(self,*args,**kw):self.agent=kw["agent"]
+            async def open(self):pass
+            async def stop(self):pass
+        seen=[]
+        async def receive(gateway,session,question,directions,writer):
+            self.assertTrue(gateway.agent)
+            self.assertEqual(session,"agent:main:lab")
+            self.assertEqual(question,raw["text"])
+            self.assertIn("Catalan",directions)
+            self.assertNotIn("transcript",directions)
+            self.assertIsNone(writer)
+            seen.append(question)
+            return "**Text** de prova"
+        with patch("bridge.open_gateway",open_gateway),patch("bridge.Gateway",Gateway),patch("bridge.ask_agent",receive):
+            with ui.use("4"*32,Call("p",{"token":"test"},"ca",False)):
+                with self.assertRaises(ValueError):submit(dict(raw,id="5"*32))
+            self.assertEqual(submit(raw),{"answer":"Text de prova"})
+            with self.assertRaises(ValueError):submit(raw)
+        self.assertEqual(seen,[raw["text"]])
+        self.assertEqual(ui.sessions,{})
 
     def test_voice_packet_sequence(self):
         link={"token":"ephemeral"}

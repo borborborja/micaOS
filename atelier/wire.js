@@ -157,7 +157,7 @@ function reflectsChange(op,detail,bytes) {
 async function transact(op,detail="",bytes=null,home=null) {
   if(busy || removed)return;
   if(!online){report("Connecta la Mica abans d’enviar-hi canvis.",true);return}
-  setBusy(true);
+  setBusy(true,op==="?");
   let final="",bad=false,changed=false;
   try {
     if(op!=="?"){

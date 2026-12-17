@@ -1,4 +1,5 @@
 #include "watch_audio.h"
+#include "recordings.h"
 
 #include <freertos/semphr.h>
 
@@ -92,10 +93,14 @@ void watch_audio_release(HaloAudioFill fill) {
   xSemaphoreGive(speaker_lock);
 }
 
-bool watch_mic_start() {
+static bool acquire_microphone(bool recorder) {
   if (!watch_audio_begin()) return false;
   xSemaphoreTake(audio_lock, portMAX_DELAY);
-  if (microphone_running) {
+  // Text-only assistant replies do not claim the speaker. They must still
+  // respect a paused recording, whose microphone has been powered down.
+  const auto job=recordings_state();
+  const bool reserved=job==RecordingState::Starting || job==RecordingState::Recording || job==RecordingState::Saving;
+  if (microphone_running || reserved!=recorder) {
     xSemaphoreGive(audio_lock);
     return false;
   }
@@ -112,6 +117,9 @@ bool watch_mic_start() {
   xSemaphoreGive(audio_lock);
   return microphone_running;
 }
+
+bool watch_mic_start(){return acquire_microphone(false);}
+bool watch_note_mic_start(){return acquire_microphone(true);}
 
 void watch_mic_stop() {
   if (!audio_lock) return;

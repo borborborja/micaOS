@@ -15,6 +15,17 @@ static bool selected(){
 }
 static bool scenario(){
   if(!selected())return false;
+  // Seed the GATT integration with a real Opus file and one marker
+  // from QEMU's microphone. A cold reboot must reuse the existing note.
+  if(gatt && Mica::frames>=5 && !recordings_count()){
+    static bool started,marked;
+    if(!started&&recordings_state()==RecordingState::Idle)started=recordings_start(1);
+    if(started&&recordings_state()==RecordingState::Recording){
+      if(!marked&&recordings_position()>=4800){recordings_mark();marked=true;}
+      if(marked&&recordings_position()>=24000&&recordings_marks()==1)recordings_stop();
+    }
+    return true;
+  }
   if(recordings_state()!=RecordingState::Idle || Mica::frames<5)return true;
   Studio::Catalog idx;
   Studio::catalog(idx);

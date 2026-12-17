@@ -2,6 +2,7 @@
 #include "spirit.h"
 #include "dust.h"
 #include "src/phone.h"
+static void talk_from_face();
 #define FACE_DATE_Y 96
 #define FACE_TIME_Y 221
 static constexpr LocalText WEEKDAY[] = {
@@ -141,6 +142,7 @@ static void face_update(float dt) {
   if (ui.face>=4 && Design::visible){Design::tap(int(f.x),int(f.y));return;}
   if (f.y>327 && f.y<425 && fabsf(f.x-CX)<147) {
     if (ui.face==1 && weather_hour(Mica::weather())>=0) launch_from_face(ENTRY_WEATHER);
+    else if(tapped(155,375,76,68))talk_from_face();
     else launch_from_face(ENTRY_OPENCLAW);
   } else if (f.y<142) launch_from_face(halo_clock_valid()?ENTRY_TODAY:ENTRY_WEB);
   else if (ui.face!=0) launch_from_face(ENTRY_OPENCLAW);
@@ -245,9 +247,11 @@ static void face_layout(const HaloView &v) {
   } else if(!custom) {
     const char *cta=tr({"Talk","Hablar","Parla", "Parla"});
     l.pill(CX,375,236,64,color);
-    l.label(ic24,"\uf130",164,375,0x0C221F);
+    l.disc(153,375,26,0x162E2B);
+    l.label(ic24,"\uf130",153,375,color);
+    l.pill(192,375,2,31,0x193E35,.33f);
     const char *caption = ui.face==0 ? ui.name : cta;
-    l.label(t24,caption,254,375,0x0C221F,1.07f,136);
+    l.label(t24,caption,263,375,0x0C221F,1.07f,123);
   }
   if (Mica::cardCount(false) && !ui.dnd) l.disc(352,101,6,0xFFB36C);
   if(Studio::homeSlot(true)>=0) {
