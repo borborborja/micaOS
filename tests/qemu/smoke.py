@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -19,6 +20,10 @@ QEMU = BUILD / "qemu"
 APP = "HaloWatch.ino"
 AREA = 0x1010000
 END = 0x1FF0000
+
+
+class QemuHostCrash(RuntimeError):
+    """The host emulator process crashed before producing a guest result."""
 
 
 def symbols(folder):
@@ -93,8 +98,13 @@ class Machine:
         while time.monotonic() < end:
             time.sleep(0.25)
             output = self.trace()
-            assert self.task.poll() is None, f"QEMU exit {self.task.returncode}: {self.err.read_text()}\n{output[-850:]}"
             assert not re.search("Guru Meditation|panic'ed|abort\\(\\)|MICA FAIL|Backtrace:", output), output[-1200:]
+            status = self.task.poll()
+            if status is not None:
+                message = f"QEMU exit {status}: {self.err.read_text()}\n{output[-850:]}"
+                if status == -signal.SIGSEGV:
+                    raise QemuHostCrash(message)
+                raise AssertionError(message)
             if condition():
                 return
         raise AssertionError(f"Boot timeout\n{self.trace()[-1600:]}\n{self.err.read_text()[-400:]}")

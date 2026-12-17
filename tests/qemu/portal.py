@@ -8,7 +8,7 @@ import hashlib
 import struct
 import zlib
 import sys
-from smoke import APP, BUILD, Machine, QEMU, ROOT, image, symbols
+from smoke import APP, BUILD, Machine, QEMU, QemuHostCrash, ROOT, image, symbols
 
 sys.path.insert(0,str(ROOT / "tools"))
 import package_installer
@@ -92,4 +92,11 @@ if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--from-firmware",type=Path,default=QEMU/"test-firmware",
                      help="Instrumented app0 folder from an earlier compatible version")
-    run(cli.parse_args().from_firmware)
+    firmware = cli.parse_args().from_firmware
+    try:
+        run(firmware)
+    except QemuHostCrash as failure:
+        # A host crash can leave flash writes incomplete. Repeat the whole
+        # scenario with a fresh image. Guest errors and timeouts still fail.
+        print(f"{failure}\nQEMU crashed on the host. Retrying once with a fresh flash image.", flush=True)
+        run(firmware)
