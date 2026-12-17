@@ -28,9 +28,9 @@ def render():
     for key in ('type="file"','name="password"'):
         panel=panel.replace(key, key+' disabled')
     panel=panel.replace('name="ssid"','name="ssid" placeholder="Xarxa fictícia"')
-    panel=panel.replace('type="password"','type="text" placeholder="Desactivada a la mostra"')
+    panel=panel.replace(' type="password" autocomplete="new-password"',' type="text" placeholder="Desactivada a la mostra" autocomplete="off"')
     panel=panel.replace("Mantén aquesta xarxa connectada encara que no tingui internet.","El PIN només serveix per a la simulació.")
-    panel=panel.replace('Xarxa de casa</h2>','Xarxa de casa</h2><p>Prova-ho amb un nom inventat. No introdueixis dades privades.</p>')
+    panel=panel.replace('Wi-Fi i internet</h2>','Wi-Fi i internet</h2><p>Prova-ho amb un nom inventat. No introdueixis dades privades.</p>')
     panel=panel.replace("Assistent de veu</h2>","Assistent de veu</h2><p>La importació de claus està desactivada a la mostra.</p>")
     panel=panel.replace("Notes de veu</h2>","Notes de veu</h2><p>La descàrrega és un arpegi de 0,6 s amb dues marques de mostra.</p>")
     panel=panel.replace("Transfereix</button>","Simula l’actualització</button>")

@@ -2,6 +2,7 @@
 // time and I2S. The separate ANCS test exercises the GATT client.
 #pragma once
 #include "../../HaloWatch/src/phone.cpp"
+#include "../host/fixture_wifi.h"
 #include <fstream>
 #include <iterator>
 using Bytes=std::vector<uint8_t>;

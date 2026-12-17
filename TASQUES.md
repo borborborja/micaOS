@@ -71,3 +71,13 @@ El firmware Xtensa a QEMU ha accedit per TLS a un Home Assistant Core 2026.12.2 
 [Guia del Calendari](docs/calendari.md).
 
 Vegeu també les [proves de versió](docs/release-checks.md) i el [Taller de mascotes i miniapps](docs/taller.md).
+
+## 8. Gestió i internet
+
+- [x] Instal·lar i controlar el rellotge des del mateix HTML per USB o Bluetooth i recuperar un perfil xifrat.
+- [x] Unificar l’editor de xarxes al panell, al navegador i a Pocket. Afegir, ordenar, actualitzar claus, fer una pausa i oblidar fins a cinc xarxes.
+- [x] Cercar, afegir, triar la preferida i comprovar la Wi-Fi des del canell.
+- [x] Migrar la xarxa anterior i limitar Casa per HTTP a la xarxa autoritzada. Separar el punt d’accés de configuració del punt d’accés del mòbil que dona internet.
+- [ ] Validar amb la placa els temps de reconnexió, WPA2, WPA3 en els routers compatibles, els punts d’accés de telèfons, el consum i la tornada a Bluetooth. Validar l’app signada en un iPhone.
+
+[Guia de connexions](docs/connexions.md) · [Validació](docs/release-checks.md)

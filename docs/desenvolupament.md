@@ -38,7 +38,7 @@ El repositori ja inclou els glifs i les màscares generades. No és necessari re
 - Tant el firmware com el simulador necessiten Node per executar `tools/lamp.cjs`. Aquest pas compila `designs/apps/llanterna.micaapp` amb el mateix SDK que el Taller i genera `mica_lamp.h` al directori de compilació. Comprova l’identificador, els registres i la pàgina de pausa.
 - `tools/firmware.sh` compila només el firmware. Requereix la versió concreta del nucli, comprova el SHA-256 d’Opus 1.6.1 i en construeix una biblioteca de punt fix per a Xtensa. L’ús del còdec es serialitza perquè comparteix espai de treball a la PSRAM.
 - `ARDUINO_CLI` i `HALOWATCH_ARDUINO_CONFIG` permeten indicar un executable i un fitxer de configuració específics. Sense aquestes variables, si existeix el conjunt local `build/tools/arduino-cli` i `build/arduino/arduino-cli.yaml`, té preferència.
-- `tools/build_installer.sh` també genera la música, instal·la els paquets de `installer/package-lock.json` amb `npm ci`, comprova el mapa, signa l’OTA i crea `build/Installa-micaOS.html`, `build/installer/` i `build/micaOS-0.9.0-rc11.mica`.
+- `tools/build_installer.sh` també genera la música, instal·la els paquets de `installer/package-lock.json` amb `npm ci`, comprova el mapa, signa l’OTA i crea `build/Installa-micaOS.html`, `build/installer/` i `build/micaOS-0.9.0-rc12.mica`.
 - `tools/simulator.sh` obté una versió verificada de [WASI SDK 35](https://github.com/WebAssembly/wasi-sdk/releases/tag/wasi-sdk-35) i crea `build/Prova-micaOS.html` i `build/Mica-Web.html`. La demostració es pot compilar sense les eines d’Arduino. Genera el firmware abans per incorporar-ne l’empremta a Mica Web i habilitar el traspàs.
 
 ### Comprova la còpia del firmware
@@ -46,7 +46,7 @@ El repositori ja inclou els glifs i les màscares generades. No és necessari re
 Per contrastar el binari publicat amb el codi font, extreu els dos ZIP de la mateixa versió a la mateixa carpeta. Des de l’arrel del codi extret, amb el nucli i la cadena d’eines indicats, executa aquestes ordres. Si tens el paquet lleuger, afegeix `-light` al nom de la carpeta de la primera línia.
 
 ```sh
-paquet="$(cd ../micaOS-0.9.0-rc11 && pwd)"
+paquet="$(cd ../micaOS-0.9.0-rc12 && pwd)"
 export MICA_OTA_PUBLIC_KEY="$paquet/USB/images/ota-public.pem"
 SOURCE_DATE_EPOCH=1797379200 tools/firmware.sh
 cmp build/firmware/HaloWatch.ino.bin "$paquet/USB/images/firmware.bin"
@@ -92,7 +92,7 @@ python tools/flash.py info --port "$PORT"
 python tools/flash.py install --port "$PORT"
 python tools/flash.py verify --port "$PORT"
 python tools/flash.py status --port "$PORT"
-python tools/qualify.py --port "$PORT" --seconds 60 --manual --version 0.9.0-rc11 --out board.json
+python tools/qualify.py --port "$PORT" --seconds 60 --manual --version 0.9.0-rc12 --out board.json
 deactivate
 ```
 
@@ -104,7 +104,7 @@ La primera compilació local genera `private-mica/ota-signing.pem` amb permisos 
 
 ```sh
 python3 tools/sign_ota.py --public build/installer/ota-public.pem \
-  --minimum 0.9.0-rc11 build/micaOS-0.9.0-rc11.mica
+  --minimum 0.9.0-rc12 build/micaOS-0.9.0-rc12.mica
 ```
 
 La capçalera OTA de 132 bytes conté la marca del dispositiu, la longitud, SHA-256 de la imatge, la marca `SIG2`, la revisió i una signatura DER sobre els primers 56 bytes. El firmware en valida l’estructura i la signatura, escriu a la ranura inactiva, verifica el contingut i espera confirmació al rellotge. La [validació d’arrencada](release-checks.md) decideix si es confirma la nova ranura.
@@ -127,6 +127,16 @@ MICA_QEMU_EXISTING_BUILD=1 tools/check_qemu.sh
 `check_native.sh` construeix les biblioteques de prova amb hash verificat, prepara àudio i paquets de referència, executa proves de la interfície, protocols i OTA i crea captures a `build/previews/`. Per modificar les ordres locals edita `tools/openclaw/intents.py` i actualitza els clients amb `python3 tools/export_intents.py`. La prova comprova que Swift i Java coincideixin amb aquesta font comuna.
 
 Per a QEMU consulta [l’entorn d’emulació](../tests/qemu/README.md). La prova del panell en navegador amb model de veu s’activa amb `MICA_PANEL_TEST_MODEL` apuntant al fitxer de pesos multilingüe verificat. Pots afegir `MICA_PANEL_BINARY` per provar la distribució empaquetada i `MICA_PANEL_TEST_NOTE` amb un Ogg de prova de micaOS per validar el dictat de notes. Per defecte la llista de models d’Ollama es prova amb un servidor local temporal. `MICA_TEST_OLLAMA` permet utilitzar un servidor real amb `qwen3:4b-instruct` instal·lat.
+
+## Xarxes i gestió des de l’instal·lador
+
+`tools/build_installer.sh` també genera el simulador després del firmware, de manera que Mica Web pugui comparar l’empremta del dispositiu abans d’enviar-hi dades. `tools/package_installer.py` incorpora el gestor amb el mateix WASM a `Installa-micaOS.html#gestiona` i a `build/installer/Mica-Web.html` per al desplegament web. Les dues vies funcionen sense un servidor de perfils. A la versió incrustada es llegeix la plantilla quan l’usuari entra al gestor. Les opcions que necessiten el pont local queden fora d’aquest mode.
+
+- `HaloWatch/src/wifi_list.h` comparteix la validació, la taula de cinc xarxes de 500 bytes i el format W1. El primer canvi confirmat substitueix el registre antic de 98 bytes dins de la mateixa clau NVS. Si es torna a firmware anterior, una llista ja editada requereix tornar a configurar la Wi-Fi en aquella versió.
+- `HaloWatch/src/wifi_join.h` ordena els candidats i limita els reintents. El controlador real s’injecta a `device.cpp`. `tests/wifi_join.cpp` cobreix terminis, ordre, manca de cobertura, xarxes ocultes, cancel·lació i restricció del servidor HTTP local.
+- `atelier/wifi.js` és compartit pel navegador, Pocket i el panell. La consulta N retorna els noms, la protecció, l’ordre i la revisió. W accepta una llista limitada. Per conservar una clau ja desada cal referenciar el mateix nom i la mateixa revisió. Els perfils importats fusionen les credencials noves amb les existents. Una llista massa llarga es rebutja en bloc. Les respostes no contenen contrasenyes.
+- Després de `tools/simulator.sh`, executa `node tests/wifi.cjs --render` per recórrer la interfície i generar captures sintètiques de totes dues variants WASM. `tools/check_native.sh` també comprova les transferències, el bloqueig i el rebuig de revisions obsoletes.
+- [Proves USB i Bluetooth amb Xtensa](../tests/qemu/README.md) · [Guia d’ús](connexions.md)
 
 ## Mica Web
 
@@ -165,7 +175,7 @@ node --test --test-concurrency=2 installer/test/*.test.mjs
 "$MICA_WEB_PYTHON" tests/summary_live.py --whisper "$MICA_PANEL_TEST_MODEL" --audio "$MICA_NOTE_WAV"
 ```
 
-Per comprovar l’actualització, executa `node installer/fixtures/upgrade.mjs "ruta RC10/Mica Web.app/Contents/Helpers/Mica-Pont-arm64" "ruta RC11/Mica Web.app/Contents/Helpers/Mica-Pont-arm64"`. La prova genera un perfil temporal amb una RC de la 6 a la 10, en comprova la lectura amb la RC11 i verifica que els canvis persisteixen en reobrir-lo.
+Per comprovar l’actualització, executa `node installer/fixtures/upgrade.mjs "ruta RC11/Mica Web.app/Contents/Helpers/Mica-Pont-arm64" "ruta RC12/Mica Web.app/Contents/Helpers/Mica-Pont-arm64"`. La prova genera un perfil temporal amb una RC de la 6 a la 11, en comprova la lectura amb la RC12 i verifica que els canvis persisteixen en reobrir-lo.
 
 Per reproduir les proves de l’editor d’inici executa `node --test installer/test/arrange.test.mjs` després de compilar el simulador i el panell. Inclou el ratolí, l’entrada tàctil, el teclat, la cancel·lació, els canvis simultanis al canell, la desconnexió i una escriptura amb resposta positiva però lectura inconsistent. `node installer/fixtures/engines.mjs` amplia la prova a Firefox i WebKit. [Proves sobre l’ESP32-S3 emulat](../tests/qemu/README.md).
 
@@ -266,7 +276,7 @@ El kit és una carpeta autònoma. Funciona sense xarxa i sense el pont del Mac. 
 tools/simulator.sh
 build/flash/env/bin/python tools/package_release.py --sdk --preview --output build/prova
 CHROME_BIN='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
-  node installer/fixtures/sdk.mjs build/prova/Mica-SDK-0.9.0-rc11-preview
+  node installer/fixtures/sdk.mjs build/prova/Mica-SDK-0.9.0-rc12-preview
 ```
 
 Obre `Comenca-aqui.html`. Els enllaços `#crea/marea`, `#crea/meridia`, `#crea/radar`, `#crea/refugi`, `#crea/ritme` i `#crea/pot` seleccionen una plantilla local dins `Prova-micaOS.html`. El test desactiva la xarxa, revisa les cinc pàgines en quatre amplades i comprova byte a byte cada disseny exportat.

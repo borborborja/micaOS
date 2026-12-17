@@ -26,6 +26,7 @@ def shared():
     apps=read("apps.js")
     wire=read("wire.js")
     return "\n".join((
+        segment((ROOT/"installer/app.js").read_text(),"async function readKey(","function diagnostics(").replace("encoder.encode","enc.encode"),
         segment(main,"  const text=new TextDecoder","  let tab="),
         segment(casa,"const canChange","function credentials"),
         segment(read("import.js"),"function mpxInfo(","function named("),
@@ -81,7 +82,7 @@ def render():
     ino=BUILD/"firmware/HaloWatch.ino.bin"
     image=hashlib.sha256(ino.read_bytes()).hexdigest() if ino.is_file() else ""
     client="\n".join((SRC/(f+".js")).read_text() for f in (
-        "common","portable","watch","voice","question","notes","paper","audio-import","agenda","home","profile","design-import","transfer","bluetooth","watch-files","wrist","start"))
+        "common","direct","portable","watch","voice","question","notes","paper","audio-import","agenda","home","profile","design-import","transfer","bluetooth","watch-files","wrist","start"))
     client=client.replace("/*MIC_WORKLET*/",json.dumps((SRC/"microphone.js").read_text()))
     controls=segment((ROOT/"simulator/app.js").read_text(),"  let finger=null;","  function personalize(")
     client=client.replace("/*WATCH_INPUT*/",controls.replace('document.addEventListener("keydown"', 'canvas.addEventListener("keydown"'))

@@ -25,6 +25,7 @@ if(dir){
         const missing=Array.from(document.images).filter(i=>!i.complete||!i.naturalWidth).map(i=>i.alt);
         if(document.documentElement.scrollWidth>innerWidth)missing.push("page "+document.documentElement.scrollWidth);
         if(document.querySelectorAll("h1").length!==1)missing.push("missing title");
+        if(!document.querySelector('header nav a[href$="Installa-micaOS.html#gestiona"]'))missing.push("missing device link");
         for(const table of document.querySelectorAll(".tab"))if(table.scrollWidth>table.clientWidth+1)missing.push("table "+table.scrollWidth+" "+table.clientWidth);
         if(document.body.textContent.includes("{{"))missing.push("unexpanded template");
         return missing;
@@ -32,19 +33,24 @@ if(dir){
       assert.deepEqual(issues,[],location+" "+issues.join(", "));
     }
     await page.goto(url);
-    await page.click('a.cta[href="docs/mica-web.html"]');
+    await page.click('#liveGuide[href="docs/mica-web.html"]');
     assert.equal(await page.textContent("h1"),"Mica Web");
     assert.ok((await page.textContent("body")).includes("Connecta per Bluetooth"));
     await page.goto(url);
     await page.click("#preview");
     await page.waitForSelector("#screen[data-state]",{timeout:8000});
-    for(const [id,view] of [["tryCalendar",'#screen[data-calendar="0"][data-calendar-size="15"]'],["tryArrange","#tryStudio #arrangeEditor .deckRow:first-child"],["tryHome",'#screen[data-editor="1"]'],["tryDesigns","#tryStudio [data-design=meridia]"],["tryBoot","#demoBoot[open] #demo-triple"],["tryAP","#ap:not([hidden])"],["tryPhone","#pocket:not([hidden])"],
+    for(const [id,view] of [["tryWifi",'#screen[data-wifi="1"]'],["tryCalendar",'#screen[data-calendar="0"][data-calendar-size="15"]'],["tryArrange","#tryStudio #arrangeEditor .deckRow:first-child"],["tryHome",'#screen[data-editor="1"]'],["tryDesigns","#tryStudio [data-design=meridia]"],["tryBoot","#demoBoot[open] #demo-triple"],["tryAP","#ap:not([hidden])"],["tryPhone","#pocket:not([hidden])"],
                          ["tryCamera",'#screen[data-value="Entrada"]'],["tryAlarms","#pocket:not([hidden])"],
                          ["tryPets","#tryStudio #portrait"],["tryApps","#tryStudio #catalog .row:first-child"]]){
       await page.goto(url);
       await page.click("#"+id);
       await page.locator(view).waitFor({state:"visible",timeout:8000});
     }
+    await page.goto(url);
+    await page.click("#manageMica");
+    await page.locator("body.direct #transports").waitFor({timeout:8000});
+    await page.click('#transports [data-tab="transfer"]');
+    await page.locator("body.direct #usbNetworks").waitFor();
     await page.goto(url);
     await page.click("#start");
     assert.ok(new URL(page.url()).pathname.endsWith("Installa-micaOS.html"));

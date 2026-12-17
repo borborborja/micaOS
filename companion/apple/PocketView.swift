@@ -122,7 +122,7 @@ private struct Home:View {
     @Binding var portrait:PetFile?
     let mode:Int
     private enum WorkshopTab:String,Identifiable {
-        case arrange,pets
+        case arrange,pets,wifi
         var id:String { rawValue }
     }
     @State private var workshopTab:WorkshopTab?
@@ -165,6 +165,9 @@ private struct Home:View {
         Button {workshopTab = .arrange} label:{
             Label("Ordena l’inici",systemImage:"rectangle.stack")
         }.buttonStyle(PocketButton(bright:w.connected))
+        Button {workshopTab = .wifi} label:{
+            Label("Xarxes Wi-Fi",systemImage:"wifi")
+        }.buttonStyle(PocketButton(bright:false))
         Button {workshopTab = .pets} label:{
             Label("Apps i mascotes",systemImage:"square.grid.2x2")
         }.buttonStyle(PocketButton(bright:false)).sheet(item:$workshopTab,onDismiss:{
@@ -883,6 +886,6 @@ private struct SettingsPane:View {
         #if os(iOS)
         PhoneAlerts(watch:store.watch)
         #endif
-        Text("Mica Pocket · 0.9.0-rc11").font(.caption).foregroundStyle(Paint.muted)
+        Text("Mica Pocket · 0.9.0-rc12").font(.caption).foregroundStyle(Paint.muted)
     }
 }

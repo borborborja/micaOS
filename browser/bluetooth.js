@@ -126,7 +126,7 @@ function controlsBLE(){
   show("bleIntro",!ready);show("bleDevice",ready);show("previewTag",ready);
   $("bleTab").classList.toggle("paired",ready);
   $("connectBLE").disabled=!!radio||!navigator.bluetooth?.requestDevice||!BOARD_HASH;
-  for(const id of ["refreshBLE","bleTime","bleRead","bleWear","bleArrange","bleStudio","bleKeys","listFiles","clipPicker","readFileBLE","reviewBLE","bt-selections"])
+  for(const id of ["refreshBLE","bleTime","bleRead","bleWear","bleArrange","bleWifi","bleStudio","bleKeys","listFiles","clipPicker","readFileBLE","reviewBLE","bt-selections"])
     $(id).disabled=working||review||!!call?.wrist;
   wristUI();
   show("bt-review",review);show("writeBLE",review&&!working);show("cancelBLE",review);
@@ -284,6 +284,7 @@ function setupBluetooth(){
     }
   };
   $("bleKeys").onclick=()=>showTab("studio","menu",true);
+  $("bleWifi").onclick=()=>showTab("studio","wifi",true);
   $("bleArrange").onclick=()=>showTab("studio","arrange",true);
   $("bleStudio").onclick=()=>showTab("studio","apps",true);
   $("toVirtual").onclick=()=>switchStudio(false);

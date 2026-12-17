@@ -10,11 +10,11 @@ Amb l’HTML autònom només necessites una **Waveshare ESP32-S3 Touch AMOLED 1.
 | `Mica Web.app` | [Prova el rellotge amb els teus serveis](mica-web.md), desa el perfil xifrat i copia la configuració per Bluetooth o USB. Per a Mac amb Apple Silicon i macOS 14 o posterior. |
 | `Obre-Mica-Web.command` | Alternativa des del terminal al Mac o amb Bash a Linux. A Windows utilitza `Obre-Mica-Web.cmd`. |
 | `Prova-micaOS.html` | Mica Web sense connexió, amb dades de mostra i el mateix Taller. Amb **Desa el perfil** pots endur-te el disseny al Mac en un fitxer `.micaweb` xifrat. |
-| `Installa-micaOS.html` | Fes una còpia, instal·la per USB, configura el rellotge i llegeix el diagnòstic. |
+| `Installa-micaOS.html` | Fes una còpia i instal·la per USB. Després, prem **Gestiona la Mica** per controlar-la per USB o Bluetooth. |
 | `Pont/Inicia-el-pont.command` | Engega l’assistent en un Mac. A Linux fes servir `bash Pont/Inicia-el-pont.command`. |
 | `Pont/Inicia-el-pont.cmd` | Engega el pont a Windows amb Python. |
 | `Pocket/` | Aplicacions d’Android i macOS. Els projectes d’iOS i watchOS són a `companion/apple` del codi font. |
-| `micaOS-0.9.0-rc11.mica` | Actualitza per Wi-Fi un rellotge que ja tingui micaOS i la mateixa clau pública. |
+| `micaOS-0.9.0-rc12.mica` | Actualitza per Wi-Fi un rellotge que ja tingui micaOS i la mateixa clau pública. |
 | `USB/` | Eines de terminal, imatges per segments i manifest de verificació. |
 
 Els ponts d’IA i les aplicacions són opcionals. No cal configurar cap compte per tenir hora, personatge, gravadora, alarma, temporitzador o joc.
@@ -34,6 +34,10 @@ Si tens Python i OpenSSL, obre un terminal a la carpeta descomprimida i executa 
 7. Si vols guardar una prova de recepció, desplega **Prova guiada de la 1.75C**. Mantén la pantalla activa, toca l’esfera i mou la placa. Després de la lectura podràs fer les cinc comprovacions manuals i desar l’informe JSON. El [protocol de validació](release-checks.md) en detalla l’abast.
 
 ## 3. Posa l’hora i personalitza’l
+
+**Ja has instal·lat micaOS?** Obre [Gestiona la Mica](../build/Installa-micaOS.html#gestiona). Tria USB o Bluetooth. Si prefereixes fer-ho sense ordinador, obre el panell des del rellotge o enllaça Pocket. [Quina connexió em convé?](connexions.md)
+
+**Per tenir internet**, obre **Ajustos → Wi-Fi → Cerca xarxes** al canell. Desa les xarxes de casa, de la feina o el punt d’accés del mòbil. Pots consultar la preferida i fer una prova. La Mica admet fins a cinc xarxes de 2,4 GHz i combina la connexió directa sota demanda amb l’enllaç de Pocket. [Prova amb xarxes de mostra](../build/Prova-micaOS.html#wifi).
 
 **Si ja tens un perfil de [Mica Web](mica-web.md)**, completa l’inici de la placa i tanca l’instal·lador. A Mica Web desbloqueja el perfil, prem **Connecta** i tria **Bluetooth** o **USB**. Revisa els canvis, comprova que és el teu rellotge i envia-hi els camps que triïs. Per editar les apps directament al canell, utilitza **Bluetooth → Connecta per Bluetooth** i després **Taller → Rellotge físic**.
 
@@ -64,7 +68,7 @@ El rellotge crea un **punt d’accés Wi-Fi propi**. Pots configurar-lo a casa, 
 
 ![Dues pantalles de prova amb el primer QR de connexió i el segon d’accés al panell](previews/qr-pair.png)
 
-4. A **Ajustos**, canvia el nom, el color, l’esfera, la brillantor o el volum. Si vols connectar la Mica al router, activa el canvi de xarxa, prem **Cerca xarxes** i tria la de 2,4 GHz o escriu-ne el nom. Introdueix la contrasenya i desa els ajustos. Si ja n’hi ha una de desada, pots mantenir-la sense haver de tornar a escriure’n la clau. En aquest formulari també pots importar `mica-private.json` del [pont de veu](openclaw.md).
+4. A **Ajustos** canvia el nom, el color, l’esfera, la brillantor o el volum. A **Wi-Fi i internet** marca **Afegeix una xarxa o canvia’n la clau**. Prem **Cerca xarxes** i tria la de 2,4 GHz o escriu-ne el nom. Introdueix la contrasenya, prem **Afegeix a la llista**, ordena les xarxes i desa els ajustos. Les claus de les xarxes existents es conserven al rellotge. També pots importar `mica-private.json` del [pont de veu](openclaw.md).
 5. Obre **Taller** per ordenar l’inici, crear una mascota, instal·lar una miniaplicació o canviar les dreceres del menú. [Guia del taller](taller.md). Revisa i confirma al rellotge les instal·lacions, actualitzacions i eliminacions.
 6. A **Notes**, escolta una gravació, salta a una marca, descarrega’n una còpia o suprimeix-la. A **Sistema**, envia un paquet signat per actualitzar el firmware. L’aprovació de la instal·lació es fa a la pantalla de la Mica.
 7. Prem **Tanca la xarxa**. També es tanca en sortir de la pantalla del rellotge, quan es bloqueja o després de cinc minuts sense activitat. Si has desat la Wi-Fi, deixa que la Mica comprovi si s’hi pot connectar. Si falla, comprova el nom, la contrasenya i la banda del router. Torna a activar Bluetooth si vols rebre els avisos del telèfon.

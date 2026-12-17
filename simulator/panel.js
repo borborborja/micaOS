@@ -7,8 +7,8 @@ function panelDemo(g,el,go,canvas){
   const source=new TextDecoder().decode(Uint8Array.from(atob(el("demoPanel").textContent),c=>c.charCodeAt(0)));
   el("demoPanel").remove();
   const dec=new TextDecoder(),enc=new TextEncoder();
-  const keys="pixel color face lang zone idle dark shortcut volume alarm daily aod economy dnd weather lat lon brightness speech triple hold swipes".split(" ");
-  let stage=0,loaded=false,lastPin="",attempts=0,loggedIn=false,ssid="",pending=false;
+  const keys="pixel color face lang zone idle dark shortcut volume alarm daily aod economy dnd weather lat lon brightness speech triple hold swipes lightTone lightLevel alarmSound".split(" ");
+  let stage=0,loaded=false,lastPin="",attempts=0,loggedIn=false,pending=false;
   function string(ptr,length){
     const value=new Uint8Array(g.memory.buffer,ptr,length);
     const n=value.indexOf(0);
@@ -34,7 +34,9 @@ function panelDemo(g,el,go,canvas){
     }
     el("name").value=string(g.nickname(),25);
     el("name").setAttribute("aria-invalid","false");el("badname").hidden=true;
-    return Object.assign(data,{name:el("name").value,city:string(g.cityName(),33),ssid,
+    return Object.assign(data,{name:el("name").value,city:string(g.cityName(),33),sample:true,ssid:string(g.wifiSSID(0),33),
+      wireless:{revision:g.wifiVersion(),enabled:!!g.wifiEnabled(),last:0,status:0,
+        rows:Array.from({length:g.wifiCount()},(_,i)=>({ssid:string(g.wifiSSID(i),33),secured:!!g.wifiSecure(i)}))},
       version:string(g.buildNumber(),24),paired:false,clips,free:7370,session:"offline-sample",battery:76});
   }
   function apply(data){
@@ -55,7 +57,13 @@ function panelDemo(g,el,go,canvas){
     const now=Date.UTC(parts.year,parts.month-1,parts.day,parts.hour,parts.minute,parts.second)/1000;
     if(!g.applySettings(now))throw Error("Revisa el nom i els valors.");
     el("swipes").selectedIndex=g.swipes();
-    if("ssid" in data){ssid=data.ssid;put(g.savedNetwork(),33,ssid)}
+    if(data.networks){
+      if(!/^(?:[0-9a-f]{2}){9,499}$/.test(data.networks))throw Error("La llista de xarxes no és vàlida.");
+      const raw=Uint8Array.from(data.networks.match(/../g),n=>parseInt(n,16));
+      new Uint8Array(g.memory.buffer,g.netBuffer(),raw.length).set(raw);
+      raw.fill(0);
+      if(!g.netApply(raw.length))throw Error("Torna a llegir les xarxes de la Mica.");
+    }
     el("name").value=data.name;el("badname").hidden=true;el("name").setAttribute("aria-invalid","false");
     el("feedback").textContent="Canvis aplicats a la mostra";
   }

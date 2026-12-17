@@ -83,7 +83,9 @@ static void web_update(float) {
 }
 static const char *web_result() {
   using namespace Mica;
-  if (!network().ssid[0]) return tr({"No saved network","Sin red guardada","Sense xarxa desada","Nessuna rete salvata"});
+  const auto view=Wireless::read();
+  if (!view.enabled) return tr({"Wi-Fi paused","Wi-Fi en pausa","Wi-Fi en pausa","Wi-Fi in pausa"});
+  if (!view.count) return tr({"No saved network","Sin red guardada","Sense xarxa desada","Nessuna rete salvata"});
   switch (Mica::sync.load()) {
     case Sync::WifiFailed:
       return tr({"Check Wi-Fi and password","Revisa red y contraseña","Revisa la xarxa i la clau","Controlla rete e password"});
@@ -92,7 +94,7 @@ static const char *web_result() {
     case Sync::WeatherFailed:
       return tr({"Wi-Fi OK · No weather","Wi-Fi OK · Sin previsión","Wi-Fi OK · Sense previsió","Wi-Fi OK · Meteo assente"});
     case Sync::Ready:
-      return tr({"Wi-Fi connected","Wi-Fi conectada","Wi-Fi connectada","Wi-Fi connessa"});
+      return tr({"Wi-Fi verified","Wi-Fi comprobada","Wi-Fi comprovada","Wi-Fi verificata"});
     default:
       return tr({"Checking Wi-Fi…","Probando Wi-Fi…","Provant la Wi-Fi…","Verifica Wi-Fi…"});
   }

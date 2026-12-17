@@ -1,4 +1,4 @@
-import {provision,labRoutes} from "./transfer.mjs";
+import {provision,labRoutes,wireless} from "./transfer.mjs";
 import {createServer} from "node:net";
 import {once} from "node:events";
 import {strict as assert} from "node:assert";
@@ -12,10 +12,11 @@ cable.listen(process.argv[2]);await once(cable,"listening");console.log("READY")
 const [peer]=await connection,stdin=[];
 for await(const chunk of process.stdin)stdin.push(chunk);
 const {digest,link}=JSON.parse(Buffer.concat(stdin));
+const standalone=process.env.MICA_STATIC_LAB==="1"?digest:null;
 let commandCount=0,config=0,approvals=0,mode="bad-hash",links=0;
 try{
   await laboratory(async({page,tap,screen,tab})=>{
-    await provision({page,tap,tab});
+    await provision({page,tap,tab,staged:standalone?link:null});
     await tab("transfer");await page.uncheck("#copy-face10");await page.check("#copy-wifi");await page.check("#copy-house");await page.check("#copy-bridge");
     const review=async()=>{
       await page.click("#inspect");
@@ -34,11 +35,17 @@ try{
     await page.locator("#inspect").waitFor({timeout:118000});
     const result=await page.textContent("#usbReport");
     assert.match(result,/Configuració rebuda/);
-    assert.equal(config,2);assert.equal(approvals,6);assert.equal(links,1);
+    assert.equal(config,2);assert.equal(approvals,6);assert.equal(links,standalone?0:1);
     console.log("Serial console ·",commandCount,"writes, modified digest refused, preview cancelled, six approved updates including a MICA2 app, remapped face and BOOT readback OK");
     await screen("usb-done");
-  },{timeout:17000,before:async page=>{
-    await labRoutes(page,digest,link,()=>links++);
+    await page.click("#usbNetworks summary");
+    await wireless({page,box:page.locator("#usbWifiBody"),screen,kind:"usb"});
+    await page.click("#leaveWifiUSB");
+    await page.locator("#leaveWifiUSB").waitFor({state:"hidden"});
+    assert.equal(approvals,10);
+    assert.equal(await page.locator("#usbWifiBody .wnName").count(),0);
+  },{standalone,timeout:17000,before:async page=>{
+    if(!standalone)await labRoutes(page,digest,link,()=>links++);
     await page.exposeFunction("writeMicaConsole",async raw=>{
       assert(raw.endsWith("\n")&&raw.length<=512&&raw.trim().split("\n").every(s=>s.length<=63&&s.startsWith("mica ")));
       commandCount++;

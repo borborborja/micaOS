@@ -120,6 +120,14 @@ def firmware_version():
     return re.search(r'char version\[\] = "([^"]+)"', config)[1]
 
 
+def controller(document):
+    """Reuse the actual Mica Web controller in the standalone file."""
+    style = re.search(r"<style>.*?</style>", document, re.DOTALL)[0]
+    body = document.split("<body>", 1)[1].rsplit("</body>", 1)[0]
+    return ('<template id="micaManager">' + style +
+            '<span id="embeddedControl" hidden></span>' + body + '</template>')
+
+
 def embed(manifest):
     """Emit a single network-independent installer that runs from file://."""
     def encode(name):
@@ -135,7 +143,15 @@ def embed(manifest):
     js = (SITE / "app.js").read_text(encoding="utf-8")
     if "</script" in js.lower():
         raise ValueError("Unsafe JavaScript for inline use")
-    html = html.replace('<script type="module" src="./app.js"></script>', "<script>" + js + "</script>")
+    # A hosted install needs no second copy in its landing page. The offline
+    # HTML contains both views but runs exactly one of their scripts at a time.
+    import browser
+    managed = browser.render()
+    (SITE / "Mica-Web.html").write_text(managed.replace("<head>", '<head><meta name="mica-site" content="1">', 1), encoding="utf-8")
+    bootstrap = (ROOT / "installer/embedded.js").read_text(encoding="utf-8")
+    assert bootstrap.count("/*FLASH*/") == 1
+    html = html.replace('<script type="module" src="./app.js"></script>',
+                        controller(managed) + "<script>" + bootstrap.replace("/*FLASH*/", js) + "</script>")
     if 'src="./' in html or 'href="./' in html or "id=\"payload\">{}" in html:
         raise ValueError("Installer is missing embedded assets")
     notices = "\n".join((SITE / name).read_text(encoding="utf-8") for name in ("LICENSE", "THIRD-PARTY.txt"))

@@ -209,21 +209,11 @@ static State remoteError(uint8_t code) {
 }
 
 static State runSession(Call &call, WiFiClientSecure &peer, bool &speakerClaimed, bool &micStarted) {
-  auto wifi = Mica::network();
-  if (!wifi.ssid[0]) return WiFiError;
+  if (!Mica::network().ssid[0]) return WiFiError;
   show(JoiningWiFi);
-  WiFi.persistent(false);
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(false);
-  for (int attempt=0;attempt<2 && !stopped && !Mica::locked;++attempt) {
-    WiFi.begin(wifi.ssid,wifi.password[0] ? wifi.password : nullptr);
-    const uint32_t wifiStart=millis();
-    while (WiFi.status()!=WL_CONNECTED && !stopped && !Mica::locked && millis()-wifiStart<9500) delay(50);
-    if (WiFi.status()==WL_CONNECTED) break;
-    if (!attempt) { WiFi.disconnect(false,false); delay(400); }
-  }
+  const bool connected=Mica::Wireless::join([]{return stopped.load() || Mica::locked.load();},18500);
   if (stopped || Mica::locked) return Idle;
-  if (WiFi.status() != WL_CONNECTED) return WiFiError;
+  if (!connected || WiFi.status() != WL_CONNECTED) return WiFiError;
   WiFi.setSleep(false);
   show(Securing);
   if (!Mica::validTime(time(nullptr)) && !Mica::ensureClock(5500)) return ClockError;
@@ -400,7 +390,7 @@ static void run(void *parameter) {
   if (stopped.load() && peer->connected()) sendPacket(*peer, call, 'C');
   peer->stop();
   peer.reset();
-  WiFi.disconnect(true, false);
+  Mica::Wireless::leave();
   delete &call;
   clearStatus(stopped.load() ? Idle : end);
   Mica::release();
@@ -497,11 +487,13 @@ void begin() {
   Preferences prefs;
   if (prefs.begin("openclaw", true) && prefs.getBytesLength("link") == sizeof(config)
       && prefs.getBytes("link", &config, sizeof(config)) == sizeof(config) && valid(config)) {
-    if (config.ssid[0] && !Mica::network().ssid[0]) {
+    if (config.ssid[0]) {
       Mica::Wifi legacy;
       strlcpy(legacy.ssid,config.ssid,sizeof(legacy.ssid));
       strlcpy(legacy.password,config.password,sizeof(legacy.password));
-      if (Mica::setNetwork(legacy)) {
+      const auto view=Mica::Wireless::read();
+      // A paused or deliberately cleared list wins over stale bridge data.
+      if (view.count || view.revision>1 || !view.enabled || Mica::setNetwork(legacy)) {
         memset(config.ssid,0,sizeof(config.ssid));
         memset(config.password,0,sizeof(config.password));
         prefs.end();

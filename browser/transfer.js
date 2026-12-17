@@ -28,14 +28,16 @@ function transferOptions(prefix=""){
   if(usb)return;
   const usbOption=(...args)=>transferOption(prefix,...args);
   $(prefix+"selections").replaceChildren();
-  const home=currentHome(),s=bridgeState.saved;
-  const lan=bridgeState.running&&privateIP(s?.host);
+  const home=currentHome(),s=direct?stagedLink:bridgeState.saved;
+  const lan=(direct?!!s:bridgeState.running)&&privateIP(s?.host);
   const local=settings(),faces=localFaces(),current=faces.find(f=>f.slot===local.face+6);
   const box=usbOption("settings","Esfera, inici, botó BOOT, alarma i ajustos",local.name+" · "+(current?.title||MicaButtons.clockNames[local.face])+
     (local.weather?" · Inclou les coordenades del temps":""),true);
-  usbOption("wifi","Xarxa Wi-Fi"+(wifi.ssid?" · "+wifi.ssid:""),wifi.ssid?"Inclou la contrasenya si en té. Substitueix la xarxa desada.":"Prepara-la a Ajustos.",false,!!wifi.ssid);
+  const networks=MicaWireless.profile(wifi);
+  usbOption("wifi",networks.length>1?"Xarxes Wi-Fi · "+networks.length:"Xarxa Wi-Fi"+(wifi.ssid?" · "+wifi.ssid:""),
+    networks.length?"Inclou les claus i posa aquestes xarxes al davant. Es conserven les altres.":"Prepara-les a Ajustos.",false,!!wifi.ssid);
   usbOption("bridge","Enllaç amb el pont",lan?s.host+":"+s.port+" · Certificat i clau exclusiva per al rellotge.":
-    "Inicia el pont a Veu amb la IP privada del Mac.",false,lan);
+    direct?"Tria mica-private.json a Veu.":"Inicia el pont a Veu amb la IP privada del Mac.",false,lan);
   for(let i=0;i<8;i++){
     const raw=record(g,i);
     if(!raw)continue;
@@ -65,7 +67,8 @@ function transferOptions(prefix=""){
 function freezeProfile(prefix=""){
   const selected=id=>!!$(prefix+"copy-"+id)?.checked;
   const opts={settings:selected("settings")?settings():null,wifi:selected("wifi")?{...wifi}:null,
-    link:selected("bridge")?{generation:bridgeState.generation,host:bridgeState.saved?.host,port:+bridgeState.saved?.port}:null,
+    link:selected("bridge")?direct?{generation:stagedRevision,host:stagedLink?.host,port:stagedLink?.port}:
+      {generation:bridgeState.generation,host:bridgeState.saved?.host,port:+bridgeState.saved?.port}:null,
     apps:[],faces:[],active:null,home:selected("house")?record(g,g.webHome())?.slice():null,pet:selected("pet")?record(g,8)?.slice():null,
     mask:selected("menu")?(record(g,9)?new DataView(record(g,9).slice().buffer).getUint16(0,true):0):null};
   if(opts.link&&(!opts.link.generation||!privateIP(opts.link.host)))throw Error("Inicia el pont amb la IP privada de la xarxa.");
@@ -150,7 +153,7 @@ function usbStudio(dev){
     approval(){show("progress",false)},wait:48
   };
   return studioClient(service,(msg,bad,value)=>{
-    feedback("usbReport",msg,bad);show("progress",value!=null);if(value!=null)$("progress").value=value;
+    feedback(dev.networks?"usbWifiFeedback":"usbReport",msg,bad);show("progress",value!=null&&!dev.networks);if(value!=null)$("progress").value=value;
   });
 }
 async function physical(dev){
@@ -173,7 +176,12 @@ function transferPlan(dev,board){
         summary.push("Faltarà instal·lar "+id+" per fer servir la seva drecera de BOOT.");
     }
   }
-  if(p.wifi)summary.push("Desa la xarxa "+p.wifi.ssid+(p.wifi.password?" amb la contrasenya.":" sense contrasenya."));
+  if(p.wifi){
+    const networks=MicaWireless.profile(p.wifi);
+    if(networks.length>1 && dev.ble && /^0\.9\.0-rc(?:[0-9]|1[01])$/.test(status.version))throw Error("Actualitza la Mica a la RC12 per enviar més d’una xarxa.");
+    for(const entry of networks)summary.push("Desa la xarxa "+entry.ssid+(entry.secured?" amb la contrasenya.":" sense contrasenya."));
+    summary.push("Preferida · "+p.wifi.ssid+". Activa la Wi-Fi automàtica. Si ja n’hi ha cinc, oblida’n una abans d’afegir-ne una altra.");
+  }
   if(p.link)summary.push("Vincula el pont "+p.link.host+":"+p.link.port+".");
   let free=catalog.free,slots=8-catalog.items.length;
   const add=(op,title,bytes,expected)=>{
@@ -267,9 +275,11 @@ async function configureBoard(dev,settings){
 async function applyBoard(dev){
   const checked=transferPlan(dev,await physical(dev));
   if(checked.identity!==dev.plan.identity)throw Error("La placa ha canviat des de la revisió. Revisa-la de nou.");
-  const p=dev.profile,initial={...p.wifi};
+  const p=dev.profile;
+  const initial=p.wifi?.known?.length?{networks:MicaWireless.toHex({enabled:true,rows:MicaWireless.profile(p.wifi)},true)}:{...p.wifi};
   if(p.link){
-    const link=await api("/link",{},{generation:p.link.generation});
+    if(direct&&(!stagedLink||stagedRevision!==p.link.generation))throw Error("Torna a revisar el fitxer del pont.");
+    const link=direct?stagedLink:await api("/link",{},{generation:p.link.generation});
     if(link.host!==p.link.host||link.port!==p.link.port||!link.token||!link.ca)
       throw Error("El pont ha canviat. Torna a revisar la placa.");
     initial.bridge=link;
@@ -331,6 +341,7 @@ async function applyBoard(dev){
 async function closeUSB(){
   const dev=usb;if(!dev||dev.closed)return;
   dev.closed=true;clearTimeout(dev.expires);dev.client?.cancel();
+  if(dev.networks){wifiUSB.reset();show("leaveWifiUSB",false)}
   if(dev.writer&&dev.abortable&&dev.stop){
     try{await Promise.race([dev.writer.write(enc.encode("mica w!\n")),delay(350)])}catch{}
   }
@@ -339,7 +350,7 @@ async function closeUSB(){
   try{dev.writer?.releaseLock()}catch{}
   try{await dev.port?.close()}catch{}
   dev.profile.home?.fill(0);dev.profile=null;
-  usb=null;$("selections").disabled=$("inspect").disabled=false;
+  usb=null;$("usbNetworks").inert=false;$("selections").disabled=false;$("inspect").disabled=!navigator.serial||!BOARD_HASH;
   show("progress",false);show("review",false);show("cancelUSB",false);show("transfer",false);show("inspect",true);
   $("cancelUSB").textContent="Desconnecta";$("review").replaceChildren();
   micUI();
@@ -347,8 +358,65 @@ async function closeUSB(){
 function transferFailure(dev,e){
   const message=e.name==="NotFoundError"?"No s’ha triat cap placa.":e.name==="AbortError"?"Enviament aturat.":
     e.name==="NetworkError"?"No es pot obrir el port. Tanca l’instal·lador i comprova el cable.":e.message;
-  feedback("usbReport",message+(dev.completed.length?" Canvis confirmats · "+dev.completed.join(", ")+". Revisa la placa abans de continuar.":""),true);
+  feedback(dev.networks?"usbWifiFeedback":"usbReport",message+(dev.completed.length?" Canvis confirmats · "+dev.completed.join(", ")+". Revisa la placa abans de continuar.":""),true);
 }
+async function usbSession(dev){
+  dev.port=await navigator.serial.requestPort({filters:usbFilters});
+  await dev.port.open({baudRate:115200,bufferSize:16384});
+  await dev.port.setSignals({dataTerminalReady:true,requestToSend:false});
+  dev.reader=dev.port.readable.getReader();dev.writer=dev.port.writable.getWriter();
+  dev.client=usbStudio(dev);
+  await delay(260);
+  if(dev.stop||dev.closed)throw cancelled();
+}
+const wifiUSB=MicaWireless.remote($("usbWifiBody"),{
+  async request(op,bytes){
+    let dev=usb;
+    if(dev && (!dev.networks||dev.working||dev.closed))throw Error("Acaba la connexió USB en curs.");
+    if(!dev){
+      if(op!=="N")throw Error("Torna a llegir les xarxes de la Mica.");
+      safeToReplace();
+      if(!BOARD_HASH||!navigator.serial)throw Error("Utilitza la versió completa de Mica Web a Chrome o Edge.");
+      dev=usb={networks:true,profile:{},decoder:new TextDecoder(),buffer:"",completed:[],working:true};
+      micUI();$("selections").disabled=$("inspect").disabled=true;
+    }
+    clearTimeout(dev.expires);dev.working=true;
+    feedback("usbWifiFeedback","Comprovant la placa…");
+    try{
+      if(!dev.port)await usbSession(dev);
+      await boardStatus(dev);
+      dev.abortable=true;show("leaveWifiUSB",true);
+      const result=await dev.client.request(op,"",bytes);
+      feedback("usbWifiFeedback","");
+      return result;
+    }catch(e){
+      if(dev===usb&&!dev.closed){
+        transferFailure(dev,e);
+        await closeUSB();
+      }
+      throw e;
+    }finally{
+      dev.working=false;
+      if(dev===usb&&!dev.closed)dev.expires=setTimeout(()=>{
+        if(usb!==dev||dev.working)return;
+        closeUSB();feedback("usbWifiFeedback","S’ha tancat l’USB per inactivitat.");
+      },300000);
+    }
+  }
+});
+$("leaveWifiUSB").onclick=()=>{
+  if(usb?.networks){
+    if(!usb.working&&wifiUSB.dirty&&!confirm("Tanca l’USB i descarta els canvis de Wi-Fi que encara no has desat?")){
+      $("usbNetworks").open=true;return;
+    }
+    usb.stop=true;usb.client?.cancel();
+    if(!usb.working)closeUSB();
+    feedback("usbWifiFeedback","S’ha demanat desconnectar.");
+  }
+};
+$("usbNetworks").ontoggle=()=>{
+  if(!$("usbNetworks").open && usb?.networks)$("leaveWifiUSB").click();
+};
 async function inspect(){
   if(radio)throw Error("Desconnecta primer el rellotge a Bluetooth.");
   safeToReplace();
@@ -358,12 +426,9 @@ async function inspect(){
   micUI();$("selections").disabled=true;
   feedback("usbReport","Selecciona la placa amb micaOS en marxa.");
   try{
-    dev.port=await navigator.serial.requestPort({filters:usbFilters});
-    await dev.port.open({baudRate:115200,bufferSize:16384});
-    await dev.port.setSignals({dataTerminalReady:true,requestToSend:false});
-    dev.reader=dev.port.readable.getReader();dev.writer=dev.port.writable.getWriter();
-    dev.client=usbStudio(dev);
-    await delay(260);feedback("usbReport","Verificant micaOS i les apps de la placa…");
+    $("usbNetworks").inert=true;
+    await usbSession(dev);
+    feedback("usbReport","Verificant micaOS i les apps de la placa…");
     const board=await physical(dev);
     dev.abortable=true;dev.plan=transferPlan(dev,board);
     dev.working=false;show("inspect",false);show("cancelUSB",true);feedback("usbReport","Revisa els canvis. Encara no s’ha escrit cap dada.");

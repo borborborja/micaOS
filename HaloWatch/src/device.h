@@ -1,17 +1,15 @@
 #pragma once
 #include "model.h"
 #include "calendar_data.h"
+#include "wifi_list.h"
 #include <atomic>
 
 struct cJSON;
 namespace Mica {
-enum class Radio : uint8_t { Off, Sync, Portal, Voice, Phone, Nearby, Home };
+enum class Radio : uint8_t { Off, Sync, Portal, Voice, Phone, Nearby, Home, Scan, Test };
 enum class Sync : uint8_t { Waiting, Joining, Clock, Forecast, Ready, WifiFailed, NoTime, WeatherFailed };
 inline std::atomic<int> brightness{7};
 constexpr int brightnessSteps=8;
-struct Wifi {
-  char ssid[33] = {}, password[65] = {};
-};
 struct Forecast {
   uint32_t updated = 0, times[4] = {};
   int temperature[4] = {};

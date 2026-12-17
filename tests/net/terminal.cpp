@@ -11,6 +11,9 @@ int batteryPercent(){return 61;}
 Forecast weather(){return {};}
 Options options(){return {};}
 Wifi network(){return {"loopback",""};}
+Wireless::View Wireless::read(){return {};}
+bool Wireless::join(bool (*stop)(),unsigned,const char *){return !stop();}
+void Wireless::leave(){}
 bool setNetwork(const Wifi &){return false;}
 bool acquire(Radio){return true;}
 void release(){}

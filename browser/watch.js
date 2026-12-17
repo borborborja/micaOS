@@ -8,14 +8,29 @@ const localTime=zone=>{
   return Date.UTC(d.year,d.month-1,d.day,d.hour,d.minute,d.second)/1000;
 };
 let wifi={ssid:"",password:""},collection={items:{},selected:""},prefsDirty=false,chosenColor=0,loadedFace=0;
-function checkWifi(ssid,password,open=false){
-  if(typeof ssid!=="string" || typeof password!=="string" || /[\x00-\x1f\x7f]/.test(ssid+password) ||
-     enc.encode(ssid).length>32 || (!ssid&&password))throw Error("Escriu un nom de xarxa de fins a 32 bytes.");
-  const n=enc.encode(password).length;
-  if(ssid && (!password?!open:n<8||n>64||(n===64&&!/^[a-f0-9]{64}$/i.test(password))))
-    throw Error("Revisa la contrasenya de la xarxa. Si no en té, indica que és oberta.");
-  return {ssid,password};
+function wifiFields(row){
+  $("ssid").value=row?.ssid||"";$("wifiKey").value=row?.password||"";
+  $("openNetwork").checked=!!row&&!row.secured;
+  $("wifiEditTitle").textContent=row?"Edita la xarxa":"Nova xarxa";
+  $("keepWifi").textContent=row?"Actualitza la llista":"Afegeix a la llista";
 }
+function collectNetwork(){
+  if(!$("ssid").value&&!$("wifiKey").value)return;
+  const row=MicaWireless.make($("ssid").value,$("wifiKey").value,$("openNetwork").checked);
+  const old=wifiList.state.rows.find(x=>x.ssid===row.ssid);
+  if(!old||old.password!==row.password)wifiList.upsert(row);
+}
+const wifiList=MicaWireless.list($("wifiList"),{
+  profile:true,
+  before(){try{collectNetwork();return true}catch(e){feedback("wifiNote",e.message,true);return false}},
+  add(){wifiFields();$("ssid").focus()},
+  edit(row){wifiFields(row);$("wifiKey").focus()},
+  removed(row){if(row.ssid===$("ssid").value)wifiFields()},
+  changed(){
+    prefsDirty=true;
+    feedback("wifiNote","Aplica els ajustos per conservar la llista al perfil.");
+  }
+});
 const pad=v=>String(v).padStart(2,"0");
 const markColor=i=>{
   chosenColor=i;
@@ -24,6 +39,7 @@ const markColor=i=>{
 function ranges(){
   $("bright").value=$("brightness").value+" / 8";
   $("volumeText").value=$("volume").value+" %";
+  $("lampValue").value=$("lightLevel").value+" / 3";
 }
 function loadSettings(){
   const o=settings();
@@ -38,8 +54,9 @@ function loadSettings(){
   const catalog=MicaButtons.catalog(g,(p,n)=>cText(g,p,n));
   MicaButtons.show($,o,catalog.apps,catalog.faces);
   $("ptt").checked=!!(o.speech&2);$("name").value=o.name;$("city").value=o.city;
-  $("ssid").value=wifi.ssid;$("wifiKey").value=wifi.password;
-  $("openNetwork").checked=!!wifi.ssid&&!wifi.password;
+  const rows=MicaWireless.profile(wifi);
+  wifiList.restore({enabled:true,last:0,status:0,rows});
+  wifiFields(rows[0]);feedback("wifiNote");
   markColor(o.color);ranges();prefsDirty=false;loadedFace=o.face;
 }
 function applyPreferences(){
@@ -62,7 +79,8 @@ function applyPreferences(){
   MicaButtons.read($,o);
   o.name=trimName($("name").value);o.city=trimName($("city").value);
   o.color=chosenColor;o.speech=(o.speech&1)|($("ptt").checked?2:0);
-  const network=checkWifi($("ssid").value,$("wifiKey").value,$("openNetwork").checked);
+  collectNetwork();
+  const network=MicaWireless.credentials(wifiList.state.rows);
   putSettings(g,o);wifi=network;prefsDirty=false;loadSettings();go(20);touchProfile();
   feedback("settingsInfo","Ajustos aplicats. "+(profileKey?"El perfil es desarà al Mac.":"Desa el perfil per conservar-los."));
 }
@@ -75,6 +93,11 @@ function setupSettings(){
   $("wifiKey").oninput=()=>{$("openNetwork").checked=false};
   $("ssid").oninput=()=>{$("wifiKey").value="";$("openNetwork").checked=false};
   $("openNetwork").onchange=()=>{if($("openNetwork").checked)$("wifiKey").value=""};
+  operation("keepWifi","wifiNote",()=>{
+    if(!$("ssid").value)throw Error("Falta el nom de la xarxa.");
+    collectNetwork();wifiFields();$("ssid").focus();
+    feedback("wifiNote","Xarxa preparada. Prem «Aplica al rellotge virtual» per conservar la llista al perfil.");
+  });
   operation("apply","settingsInfo",applyPreferences);
   $("discard").onclick=()=>{loadSettings();feedback("settingsInfo","S’han recuperat els ajustos del rellotge virtual.")};
   for(const b of all("[data-reply]"))b.onclick=()=>{
@@ -123,6 +146,7 @@ function openStudio(sub,physical=false){
     studio=makeWorkshop($("studio"),{
       homeDraft,
       tab:sub||"apps",preview:g,dock:MicaStage.attach,online:true,library:petLibrary,keys:true,firmware:dev.info.version,...bleService(dev),
+      networkChanged(state){if(radio===dev){dev.info.wifi=String(+(state.enabled&&state.rows.length>0));displayBLE(dev)}},
       layout(state){if(radio===dev){dev.appearance.face=Number(state.face);displayBLE(dev)}},
       busy(){queueMicrotask(micUI)},
       approval(){notify("Comprova el codi i confirma al rellotge físic.",false,10000)},
@@ -152,7 +176,7 @@ function view(state){
   const voice=g.voiceState(),page=g.shopPage(),tile=g.webHomePage();
   const panel=g.panelPage(),swipes=g.swipes();
   const home=MicaStage.home(g,state);
-  const key=[home.key,g.calendarView(),g.calendarDay(),g.calendarSize(),g.dayPage(),g.dayCount(),g.noteState(),g.noteCount(),g.noteIndex(),panel,swipes,g.dial(),g.inventoryRevision(),state&0x6fff_ff03,voice,page,tile,!!g.shopFrame(),g.webHomeTask(),!!call,!!media,!!bridgeState.running,tab].join();
+  const key=[home.key,g.wifiPage(),g.wifiVersion(),g.calendarView(),g.calendarDay(),g.calendarSize(),g.dayPage(),g.dayCount(),g.noteState(),g.noteCount(),g.noteIndex(),panel,swipes,g.dial(),g.inventoryRevision(),state&0x6fff_ff03,voice,page,tile,!!g.shopFrame(),g.webHomeTask(),!!call,!!media,!!bridgeState.running,tab].join();
   if(key===viewKey)return;viewKey=key;
   let title="Rellotge",tip="Llisca des de la vora esquerra per tornar enrere.";
   if(state&(1<<19)){title="Apagat";tip="Prem Reinicia per tornar a engegar la Mica."}
@@ -183,6 +207,8 @@ function view(state){
       voice&4?"Tria la sortida. Al navegador el micròfon sempre s’activa per torns.":
       voice&64?"Toca Llegeix per veure tota la resposta.":
       "Mantén premuda la mascota per parlar. Deixa-la anar per enviar la pregunta.";
+  }else if(g.wifiPage()){
+    title="Wi-Fi · Simulació";tip="Xarxes de mostra. Les connexions reals del simulador passen pel Mac.";
   }else if(g.calendarView()>=0){
     title="Calendari · "+["Mes","Setmana","Dia","Llista","Cita"][g.calendarView()];
     tip="Toca un dia o una cita. Llisca de costat per canviar de període i toca la data de dalt per tornar a avui.";
@@ -213,6 +239,7 @@ function view(state){
   $("view").textContent=title;$("hint").textContent=tip;
   canvas.dataset.calendar=String(g.calendarView());canvas.dataset.date=String(g.calendarDay());
   canvas.dataset.calendarSize=String(g.calendarSize());
+  canvas.dataset.wifi=String(g.wifiPage());canvas.dataset.wifiVersion=String(g.wifiVersion());canvas.dataset.wifiCount=String(g.wifiCount());
   canvas.dataset.today=String(g.dayPage());
   canvas.dataset.panel=String(panel);canvas.dataset.voice=String(voice);canvas.dataset.page=String(page);
   updateReply(voice);

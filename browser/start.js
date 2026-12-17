@@ -9,6 +9,8 @@ function showTab(next,sub,physical=physicalStudio){
     notify("Acaba o cancel·la el canvi en curs abans de sortir.",true);return;
   }
   if(next==="agenda"&&g.state()&(4096|(1<<19))){notify("Desbloqueja la Mica per obrir l’agenda.");return}
+  if(studio?.dirtyWifi && (next!=="studio"||physical!==physicalStudio) &&
+     !confirm("Descarta els canvis de Wi-Fi que encara no has desat a la Mica?"))return;
   if(next==="studio" && physical!==physicalStudio && studio?.dirtyHome &&
      !confirm("Descarta els canvis de l’inici i canvia de rellotge?"))return;
   if(tab==="ble"&&next!=="ble"){disableWrist();watchFiles.changedTab()}
@@ -19,7 +21,7 @@ function showTab(next,sub,physical=physicalStudio){
   if(next==="home"&&g.shopPage()>=0&&g.webHomePage()<0)go(20);
   tab=next;
   for(const item of all("#pages>[data-page]"))item.hidden=item.dataset.page!==next;
-  const connecting=next==="ble"||next==="transfer";
+  const connecting=["ble","transfer","access","pocket"].includes(next);
   $("transports").hidden=!connecting;
   for(const b of all("nav button,.profileButton,#transports button,#connectDevice")){
     if(b.dataset.tab===next||b.dataset.tab==="start"&&["agenda","paper"].includes(next)||b.id==="connectDevice"&&connecting)b.setAttribute("aria-current","page");
@@ -46,19 +48,30 @@ function suspend(){
   if(profileKey&&activeChanges()&&!profileBusy&&!conflict)saveNow().catch(e=>notify(e.message,true));
 }
 const [guest,state,vaultInfo]=await Promise.all([
-  createSimulator(program,localTime(0),true),api("/state"),vault("status").catch(e=>({error:e.message}))
+  createSimulator(program,localTime(0),true),
+  direct?{running:false,saved:{},installer:true}:api("/state"),
+  direct?{}:vault("status").catch(e=>({error:e.message}))
 ]);
 revision=vaultInfo.revision||"";vaultDamaged=vaultInfo.damaged===true;
 setupSettings();setupControls();setupVoice();notes.setup();paper.setup();audioImport.setup();agenda.setup();setupHome();setupProfiles();setupTransfer();
 installGuest(guest);showState(state);setupBluetooth();profileLabel();
 if(vaultInfo.error)feedback("profileReport",vaultInfo.error,true);
+if(direct)prepareDirect();
 for(const button of all("[data-tab]"))button.onclick=()=>showTab(button.dataset.tab,button.dataset.sub);
+$("prepareNetworks").onclick=()=>{
+  showTab("settings");
+  if(tab!=="settings")return;
+  $("wifiOptions").open=true;
+  $("wifiOptions").scrollIntoView({block:"start"});
+};
 $("arrangeHome").onclick=()=>{
   if(wristDraft && !radio?.verified)showTab("ble");
   else showTab("studio","arrange",!!radio?.verified);
 };
 if(location.hash==="#calendari"){showTab("agenda");go(48)}
+else if(location.hash==="#wifi"){showTab("settings");$("wifiOptions").open=true;go(49)}
 else if(location.hash==="#ordena")showTab("studio","arrange",false);
+else if(direct){showTab(location.hash==="#usb"||!navigator.bluetooth&&navigator.serial?"transfer":"ble");window.scrollTo({top:0})}
 else {showTab("start");window.scrollTo({top:0})}
 window.addEventListener("pagehide",()=>{suspend();disconnectBLE();if(usb)closeUSB()});
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
@@ -69,7 +82,7 @@ document.addEventListener("visibilitychange",()=>{
   else{g.webSync(localTime(settings().zone));clockAt=performance.now();prev=0;refreshBridge()}
 });
 function preventLoss(event){
-  if(notes.dirty()||agenda.dirty()||usb||btBusy()||studio?.busy||studio?.dirtyHome||wristDraft||saveWork||activeChanges()||prefsDirty||houseBusy||houseDirty){
+  if(notes.dirty()||agenda.dirty()||usb||btBusy()||studio?.busy||studio?.dirtyHome||studio?.dirtyWifi||wristDraft||saveWork||activeChanges()||prefsDirty||houseBusy||houseDirty){
     event.preventDefault();event.returnValue=true;
   }
 }

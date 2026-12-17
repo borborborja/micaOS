@@ -54,6 +54,10 @@ El flux utilitza l’aplicació Android, WebView, els serveis de calendari i not
 
 La ràdio i el controlador són virtuals. El costat del rellotge executa els gestors C++ al Mac amb substituts de NimBLE, FreeRTOS, la pantalla, els sensors, els clips i la memòria de dades. Els temps no són una mesura del rendiment de la Waveshare. Cal fer les [proves de recepció de la placa](release-checks.md) per verificar l’abast, els pics de RAM, les pèrdues, el consum i els permisos en dispositius físics.
 
+## Wi-Fi de la RC12
+
+A Pocket, [Xarxes Wi-Fi](connexions.md) obre el mateix editor que a Mica Web. El telèfon Android emulat es connecta al dispositiu GATT de laboratori, autoritza la lectura i comprova que rebutjar l’escriptura conserva la llista. Quan es repeteix l’ordre i es confirma, comprova que s’hagi desat. La prova compara l’ordre i les claus de mostra al receptor. L’enllaç BLE no transporta paquets IP. Les proves de prioritat i reintents de Wi-Fi tenen un controlador de xarxa simulat i necessiten validació amb els punts d’accés físics.
+
 ## Calendari de la RC11
 
 El client pregunta `H?`. Un rellotge compatible emet `C:96` abans de la resposta habitual d’aparença. Fins a rebre aquesta indicació, Pocket manté el format `C+` de deu cites. L’enviament de Mica Web al dispositiu requereix la capacitat ampliada.

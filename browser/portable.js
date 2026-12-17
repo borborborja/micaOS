@@ -1,5 +1,5 @@
 // This part of MWEB1 is shared by the standalone file and the Mac client.
-const prefsKeys=["pixel","color","face","lang","zone","idle","dark","shortcut","volume","alarm","daily","aod","economy","dnd","weather","lat","lon","brightness","speech","triple","hold","swipes"];
+const prefsKeys=["pixel","color","face","lang","zone","idle","dark","shortcut","volume","alarm","daily","aod","economy","dnd","weather","lat","lon","brightness","speech","triple","hold","swipes","lightTone","lightLevel","alarmSound"];
 function cText(guest,ptr,cap){
   if(!ptr)return "";
   const data=new Uint8Array(guest.memory.buffer,ptr,cap),zero=data.indexOf(0);
@@ -58,6 +58,7 @@ function putText(guest,ptr,cap,value){
 }
 function putSettings(guest,o,epoch=localTime(o.zone)){
   const ptr=guest.getSettings();
+  if(o)o={lightTone:0,lightLevel:3,alarmSound:0,...o};
   if(!o || typeof o.name!=="string" || !o.name.trim() || typeof o.city!=="string" ||
      /[\x00-\x1f\x7f]/.test(o.name+o.city)||!prefsKeys.every(k=>Number.isSafeInteger(o[k])) ||
      prefsKeys.some(k=>k!=="lat"&&k!=="lon"&&k!=="alarm"&&(o[k]<0||o[k]>255)) ||

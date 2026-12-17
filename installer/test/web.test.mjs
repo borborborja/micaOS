@@ -383,3 +383,76 @@ test("Agenda · protect unsaved appointments and a draft on exit, watch lock, pr
     assert.doesNotMatch(JSON.stringify(data),/Continuar escrivint|Sala sense xarxa|Sessió privada/);
   });
 });
+test("Connecta separates physical links, Pocket and setup Wi-Fi at phone and desktop sizes",async()=>{
+  await laboratory(async({page:p,tab,screen})=>{
+    for(const width of [320,390,880,960,1390]){
+      await p.setViewportSize({width,height:900});
+      await tab("ble");
+      assert.equal(await p.locator("#transports button:visible").count(),4);
+      for(const area of ["ble","transfer","pocket","access"]){
+        await p.click("#transports [data-tab="+area+"]");
+        assert(await p.isVisible("[data-page="+area+"]"));
+        assert.equal(await p.locator("#transports [aria-current]").getAttribute("data-tab"),area);
+        assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        assert(await p.locator("#transports button").evaluateAll(items=>items.every(b=>b.scrollWidth<=b.clientWidth+1)));
+      }
+    }
+    await screen("connecta");
+    await p.click("#prepareNetworks");
+    assert(await p.isVisible("#ssid"));
+    assert(await p.isHidden("#transports"));
+    assert.equal(await p.inputValue("#wifiKey"),"");
+  });
+});
+test("Wi-Fi profile: five distinct networks, edits, encryption, forgetting, reorder, undo, no markup or stale keys",async()=>{
+  await laboratory(async({page:p,tab,base,ready,screen})=>{
+    const names=()=>p.locator("#wifiList .wnName b").allTextContents();
+    const add=async(ssid,key="")=>{
+      await p.fill("#ssid",ssid);
+      if(key)await p.fill("#wifiKey",key);
+      else await p.check("#openNetwork");
+      await p.click("#keepWifi");
+    };
+    const click=name=>p.locator("#wifiList").getByRole("button",{name,exact:true}).click();
+    await tab("settings");await p.click("#wifiOptions summary");
+    await add("Taller","massa");
+    await find(p,"wifiNote",/entre 8 i 63/);
+    await add("ç".repeat(17),"12345678");
+    await find(p,"wifiNote",/32 bytes/);
+    assert.deepEqual(await names(),[]);
+    await add("Taller","Clau de mostra");
+    await add("Mòbil","87654321");
+    await add("Casa","12345678");
+    await add("Lliure <b>Wi-Fi</b>");
+    await add("Oculta","f".repeat(64));
+    await add("Sisena","12345678");
+    await find(p,"wifiNote",/cinc xarxes/);
+    await add("Taller","Clau renovada");
+    await click("Puja Mòbil");
+    await click("Baixa Casa");
+    assert.deepEqual(await names(),["Mòbil","Taller","Lliure <b>Wi-Fi</b>","Casa","Oculta"]);
+    await click("Edita Taller");assert.equal(await p.inputValue("#wifiKey"),"Clau renovada");
+    await click("Oblida Taller");await click("Cancel·la");assert.equal((await names()).length,5);
+    await p.click("#apply");await find(p,"settingsInfo",/aplicats/);
+    await screen("known-networks");
+    await tab("profile");await save(p);
+    const disk=await readFile(join(base,"rellotge.micaweb"),"ascii");
+    assert(!disk.includes("Taller")&&!disk.includes("Clau renovada"));
+    const profile=decode(disk);
+    assert.equal(profile.radio.ssid,"Mòbil");
+    assert.equal(profile.radio.known.length,4);
+    assert.equal(profile.radio.known[0].password,"Clau renovada");
+    assert.equal(profile.radio.known[1].password,"");
+    await p.click("#lock");await p.locator("#welcomeBack").waitFor();await ready();
+    assert.equal(await p.inputValue("#wifiKey"),"");assert.deepEqual(await names(),[]);
+    await unlock(p);await tab("settings");
+    if(!await p.isVisible("#ssid"))await p.click("#wifiOptions summary");
+    assert.equal(await p.inputValue("#wifiKey"),"87654321");
+    await click("Oblida Mòbil");await click("Oblida");
+    assert.equal(await p.inputValue("#wifiKey"),"");
+    await p.click("#discard");assert.equal((await names()).length,5);
+    for(const ssid of await names()){await click("Oblida "+ssid);await click("Oblida")}
+    await p.click("#apply");await find(p,"settingsInfo",/aplicats/);
+    assert.deepEqual(await names(),[]);assert.equal(await p.inputValue("#wifiKey"),"");
+  });
+});

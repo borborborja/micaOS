@@ -26,6 +26,8 @@
    <div id="transports" class="choice" role="group" aria-label="Connexió amb el dispositiu" hidden>
     <button data-tab="ble" id="bleTab" aria-label="Bluetooth"><svg><use href="#i-ble"/></svg><span>Bluetooth</span></button>
     <button data-tab="transfer"><svg><use href="#i-usb"/></svg>USB</button>
+    <button data-tab="access"><svg><use href="#i-wifi"/></svg>Panell Wi-Fi</button>
+    <button data-tab="pocket"><svg><use href="#i-phone"/></svg>Pocket</button>
    </div>
    <section data-page="start">
     <!--OVERVIEW-->
@@ -93,6 +95,13 @@
    <section data-page="voice" hidden>
     <div class="kicker"><i></i> Assistent</div>
     <h2>Veu i OpenClaw</h2>
+    <div id="offlineBridge" class="summary" hidden>
+      <b>Enllaça un pont que ja tens</b>
+      <p>Tria el fitxer privat del rellotge i marca «Enllaç amb el pont» en enviar el perfil per USB o Bluetooth.</p>
+      <label>Fitxer mica-private.json<input id="watchBridge" type="file" accept=".json,application/json"></label>
+      <p class="feedback" id="watchBridgeStatus" role="status" hidden></p>
+      <button type="button" class="flat" id="forgetWatchBridge" hidden>Retira el fitxer de la sessió</button>
+    </div>
     <p id="voiceInfo" class="lead">Tria la passarel·la que atendrà les teves preguntes.</p>
     <div class="row"><button class="flat" data-go="1" id="voiceNotes"><svg><use href="#i-note"/></svg>Grava una nota</button>
      <button class="flat" id="fileOpen" title="Obre un fitxer Ogg Opus del rellotge o un WAV PCM">Obre un àudio</button>
@@ -147,7 +156,7 @@
     <div id="answerMode">
      <h3>Resposta a una pregunta de veu</h3>
      <div class="choice"><button data-reply="0">Veu i text</button><button data-reply="1">Només text</button></div>
-     <p class="small">Prem el micròfon per començar i torna’l a prémer per acabar. A l’assistent del rellotge també pots mantenir premuda la mascota.</p>
+     <p class="small" id="voiceGuide">Prem el micròfon per començar i torna’l a prémer per acabar. A l’assistent del rellotge també pots mantenir premuda la mascota.</p>
     </div>
     <button id="advanced" class="flat full">Obre el panell avançat del pont ↗</button>
    </section>
@@ -155,7 +164,7 @@
     <div class="kicker blue"><i></i> Casa</div><h2>Home Assistant</h2>
     <div id="houseSummary" hidden>
       <div class="summary"><b id="houseHost"></b><p id="houseNames"></p><button id="openHouse" class="primary full">Obre Casa al rellotge</button></div>
-      <p>Toca «Mira» o «Actualitza» a l’esfera i confirma «Usa el Wi-Fi». El Mac utilitzarà la xarxa actual. Llisca a l’esquerra per canviar d’entitat.</p>
+      <p id="homeGuide">Toca «Mira» o «Actualitza» a l’esfera i confirma «Usa el Wi-Fi». El Mac utilitzarà la xarxa actual. Llisca a l’esquerra per canviar d’entitat.</p>
       <button id="editHouse">Edita la connexió i les entitats</button>
     </div>
     <fieldset id="houseSetup">
@@ -170,6 +179,7 @@
       <p>Per HTTP cal la IP privada, per exemple http://192.168.1.40:8123. Si tens HTTPS amb un certificat privat, enganxa la CA en format PEM.</p>
       <label>Autoritat de certificació privada<textarea id="haCA" autocomplete="off" spellcheck="false" rows="4" maxlength="2450"></textarea></label>
      </details>
+     <p id="localEntities" hidden>Utilitza «+ ID manual» per configurar les entitats. Les consultes i la càmera s’activen al canell. Per provar-les a l’ordinador obre Mica Web amb el pont local.</p>
      <button class="primary full" id="discover">Cerca les entitats</button>
      <p class="feedback" role="status" id="discoverInfo" hidden></p>
      <div id="finder" hidden>
@@ -224,6 +234,9 @@
        <label>Volum <output id="volumeText"></output><input type="range" min="0" max="100" id="volume"></label></div>
       <div class="pair"><label>Atenua al cap de<select id="idle"><option>10 s</option><option>15 s</option><option>30 s</option><option>1 min</option><option>2 min</option></select></label>
        <label>Apaga després de<select id="dark"><option>Mai</option><option>1 min</option><option>5 min</option><option>15 min</option><option>1 h</option></select></label></div>
+      <label>So de l’alarma<select id="alarmSound"><option>Campana</option><option>Albada</option><option>Pols</option><option>Només pantalla</option></select></label>
+      <label>Color de la llanterna<select id="lightTone"><option>Blanca</option><option>Càlida</option><option>Vermella</option></select></label>
+      <label>Intensitat de la llanterna <output id="lampValue"></output><input type="range" min="1" max="3" id="lightLevel"></label>
       <label class="check"><input id="aod" type="checkbox">Pantalla sempre activa</label>
       <label class="check"><input id="economy" type="checkbox">Estalvi de bateria</label>
       <label class="check"><input id="dnd" type="checkbox">No molestis</label>
@@ -232,10 +245,17 @@
      </details>
      <details id="wifiOptions">
       <summary>Wi-Fi del rellotge</summary>
-      <p>Prepara una xarxa de 2,4 GHz per a la placa. Les proves utilitzen la connexió actual del Mac.</p>
+      <button type="button" class="full" data-go="49">Prova la Wi-Fi al rellotge virtual</button>
+      <p id="wifiGuide">Prepara fins a cinc xarxes de 2,4 GHz al perfil. El simulador utilitza internet del Mac. Les xarxes del rellotge virtual són de mostra.</p>
+      <div id="wifiList"></div>
+      <b id="wifiEditTitle">Nova xarxa</b>
       <label>Nom de la xarxa<input id="ssid" autocomplete="off" spellcheck="false" maxlength="32"></label>
       <label>Contrasenya<input id="wifiKey" type="password" maxlength="64" autocomplete="new-password"></label>
       <label class="check"><input id="openNetwork" type="checkbox">És una xarxa oberta</label>
+      <div class="row"><button id="keepWifi" type="button" class="full">Afegeix a la llista</button></div>
+      <p id="wifiNote" class="feedback" role="status" hidden></p>
+      <p class="small">Per utilitzar internet del mòbil sense Pocket, activa-hi el punt d’accés Wi-Fi de 2,4 GHz. Afegeix-lo com una xarxa més.</p>
+      <p class="small">Aplica els ajustos al perfil i tria les xarxes quan l’enviïs a la placa. Per modificar les que ja hi ha al rellotge, obre <button class="inline" data-tab="ble">Connecta</button>.</p>
      </details>
      <details>
       <summary>Previsió del temps a la placa</summary>
@@ -262,16 +282,46 @@
     <input type="file" id="archive" accept=".micaweb,text/plain,application/octet-stream" hidden>
     <details>
      <summary>Què es desa?</summary>
-     <p>El navegador xifra els ajustos aplicats, la xarxa Wi-Fi, Casa amb el seu testimoni, les preferències de veu, les apps i les mascotes abans de desar-los al Mac. Si l’obres en un altre ordinador, hauràs de vincular de nou el pont d’OpenClaw.</p>
+     <p id="profileEncryption">El navegador xifra els ajustos aplicats, les xarxes Wi-Fi, Casa amb el seu testimoni, les preferències de veu, les apps i les mascotes abans de desar-los al Mac. Si l’obres en un altre ordinador, hauràs de vincular de nou el pont d’OpenClaw.</p>
      <p>Si importes un disseny de la prova sense connexió, podràs revisar les apps i esferes abans d’afegir-les. Es conserven la xarxa i les connexions del perfil obert.</p>
      <p>La còpia xifrada inclou les subscripcions iCal i CalDAV i les seves credencials. Queden fora els enregistraments, les cites i els fitxers .ics de la pestanya, la conversa, les imatges de càmera, la clau d’OpenClaw i els canvis que encara estiguis editant. El pont conserva la seva vinculació i les opcions de connexió per separat.</p>
      <button id="removeProfile" class="danger" hidden>Esborra el perfil desat en aquest Mac</button>
     </details>
    </section>
+   <section data-page="access" hidden>
+    <div class="kicker blue"><i></i> Sense cable ni app</div><h2>Panell de la Mica</h2>
+    <p class="lead">El rellotge crea una xarxa temporal. Hi pots ajustar la Mica amb el navegador del mòbil o l’ordinador, fins i tot sense internet.</p>
+    <div class="summary">
+     <b>1 · Connecta’t a la Mica</b>
+     <p>Al canell obre <b>Apps → Panell web</b>. Escaneja el primer QR amb el mòbil o tria la xarxa indicada i escriu-ne la clau. Accepta mantenir la connexió encara que no tingui internet.</p>
+     <b>2 · Obre el panell en aquest navegador</b>
+     <p>Toca el QR del rellotge. Escaneja el segon QR o escriu <b>http://192.168.4.1/</b> a la barra d’adreces. Introdueix les sis xifres que et mostra la Mica.</p>
+     <b>3 · Dona-li accés a internet</b>
+     <p>Ves a <b>Ajustos → Wi-Fi i internet</b>. Cerca xarxes, afegeix-ne fins a cinc i ordena-les. Prem <b>Desa els ajustos</b> i <b>Tanca la xarxa</b>.</p>
+    </div>
+    <details><summary>Com puc compartir les dades del mòbil?</summary>
+     <p>Activa el punt d’accés del telèfon en 2,4 GHz i desa’l com una Wi-Fi més. Si l’estàs utilitzant per configurar la Mica, escriu el nom i la clau a mà i activa’l quan surtis del panell.</p>
+     <p>El rellotge també té <b>Ajustos → Wi-Fi</b>. La connexió directa gasta més bateria i pot consumir dades mòbils. El Bluetooth serveix per passar dades concretes amb Pocket.</p>
+    </details>
+    <button id="prepareNetworks" class="full">Prepara les xarxes al perfil</button>
+   </section>
+   <section data-page="pocket" hidden>
+    <div class="kicker blue"><i></i> Per al dia a dia</div><h2>Mica Pocket</h2>
+    <p class="lead">Porta el calendari del mòbil, els avisos i les alarmes compartides al canell. Pots parlar amb OpenClaw a través del telèfon.</p>
+    <div class="summary">
+     <b>1 · Instal·la Pocket al telèfon</b>
+     <p>A Android, obre <b>Pocket/Mica-candidate.apk</b> del paquet complet. A l’iPhone, aquesta versió requereix compilar i signar el projecte MicaPocket amb Xcode.</p>
+     <b>2 · Vincula el rellotge</b>
+     <p>Desconnecta la Mica del navegador i tanca el panell Wi-Fi. Al canell, toca <b>Bluetooth → Connecta</b>. Obre Pocket, tria la Mica i confirma el codi.</p>
+     <b>3 · Tria què comparteixes</b>
+     <p>Concedeix només els permisos que et calguin. A Android activa l’accés a les notificacions. A l’iPhone permet compartir-les als ajustos de Bluetooth. Tria les apps i els calendaris a Pocket.</p>
+    </div>
+    <p>Amb <b>Xarxes Wi-Fi</b> hi pots desar les xarxes per quan surtis sense el mòbil. El telèfon també pot compartir internet amb el seu punt d’accés de 2,4 GHz.</p>
+   </section>
    <section data-page="ble" hidden>
     <div class="kicker blue"><i></i> Bluetooth</div><h2>Rellotge físic</h2>
     <div id="bleIntro">
-     <p class="lead">Connecta una Mica amb micaOS per gestionar les apps, l’aspecte i els ajustos des del Mac.</p>
+     <p class="lead">Connecta una Mica amb micaOS per gestionar les apps, l’aspecte i els ajustos des del navegador.</p>
      <div class="summary">
       <b>1 · Prepara la Mica</b>
       <p>Desbloqueja el rellotge, obre Bluetooth i toca «Connecta». Desconnecta Pocket si ja està connectat.</p>
@@ -280,7 +330,7 @@
       <p class="small" id="pendingWrist" hidden>Tens canvis de l’inici pendents. Torna a connectar la mateixa Mica i toca «Ordena l’inici». <button class="inline" id="discardWrist">Descarta l’esborrany</button></p>
       <button id="connectBLE" class="primary full"><svg><use href="#i-ble"/></svg>Connecta per Bluetooth</button>
      </div>
-     <p class="small">Utilitza Chrome al Mac i dona-li permís de Bluetooth. Si és el primer cop que engegues la placa, <button class="inline" data-tab="transfer">instal·la-hi micaOS per USB</button>.</p>
+     <p class="small">Utilitza Chrome i dona-li permís de Bluetooth. Si és el primer cop que engegues la placa, <button class="inline" data-tab="transfer">instal·la-hi micaOS per USB</button>.</p>
     </div>
     <div id="bleDevice" hidden>
      <div class="summary device">
@@ -288,6 +338,7 @@
       <p id="bleInfo"></p><p id="bleMeta" class="small"></p>
       <div class="row"><button id="bleArrange" class="primary"><svg><use href="#i-tiles"/></svg>Ordena l’inici</button><button id="bleStudio">Taller</button><button id="bleKeys">Botó BOOT</button><button id="refreshBLE">Actualitza</button></div>
      </div>
+     <button id="bleWifi" class="full">Gestiona les xarxes Wi-Fi</button>
      <p class="small">L’esfera del navegador continua sent virtual. Per confirmar els canvis al rellotge físic, toca la pantalla del canell.</p>
      <div id="bleAssist">
       <label class="check"><input id="wristEnabled" type="checkbox" autocomplete="off"><span><b>Parla des del canell</b><small id="wristHint">Activa el pont a Veu per fer servir el micròfon del rellotge.</small></span></label>
@@ -324,11 +375,18 @@
     <p class="small">El navegador utilitza una connexió alhora. Desconnecta’l per tornar al mòbil. Utilitza Pocket per als calendaris, les notificacions i les alarmes compartides en segon pla.</p>
    </section>
    <section data-page="transfer" hidden>
-    <div class="kicker blue"><i></i> USB</div><h2>Del Mac al canell</h2>
-    <p class="lead">Quan tinguis la Waveshare ESP32-S3 Touch AMOLED 1.75C, instal·la-hi micaOS i passa-hi el teu perfil.</p>
+    <div class="kicker blue"><i></i> USB</div><h2>De la web al canell</h2>
+    <p class="lead">Amb micaOS instal·lat pots enviar el perfil per USB o gestionar només les xarxes. No cal tornar a instal·lar el sistema.</p>
     <div class="summary"><b>1 · Instal·la micaOS <span id="build"></span></b>
      <p>Fes una còpia de la placa abans de la primera instal·lació. Quan hagis acabat, tanca l’instal·lador i torna aquí.</p>
      <a id="installer" class="button" rel="noopener" target="_blank" href="/usb">Obre l’instal·lador ↗</a></div>
+    <details id="usbNetworks">
+     <summary>Gestiona les xarxes Wi-Fi per USB</summary>
+     <p>Amb micaOS en marxa, desbloqueja la Mica i desactiva el Bluetooth i el panell. Per editar només les xarxes, utilitza aquesta opció.</p>
+     <div id="usbWifiBody"></div>
+     <p id="usbWifiFeedback" class="feedback" role="status" hidden></p>
+     <button id="leaveWifiUSB" class="full" hidden>Desconnecta l’USB</button>
+    </details>
     <h3>2 · Tria què vols passar</h3>
     <fieldset id="selections"></fieldset>
     <p class="small">Les apps i la mascota requereixen confirmació al rellotge. Es conservaran les altres apps de la placa. Les converses, els comptadors de les miniapps, les fotos i la clau d’OpenClaw es queden fora.</p>

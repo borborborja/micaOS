@@ -398,7 +398,56 @@ static void panel() {
   assert(!fits(R"({"name":"A\u0000B"})") && !fits(R"({"x":{"y":{"z":1}}})"));
   assert(!fits(R"({"n": [1]})") && !fits("}") && !fits("{") && !fits("\"") && !configShape("{}\0",3));
 }
+static void wireless(){
+  using namespace Mica;
+  using namespace Mica::Wireless;
+  Table saved,next;
+  assert(saved.good() && saved.prefer({"Casa","segur123"}) && saved.prefer({"Taller","segur456"}));
+  assert(saved.prefer({"Mòbil","password"}) && saved.prefer({"Casa","nova clau"}));
+  assert(saved.good() && saved.count==3 && !strcmp(saved.rows[0].ssid,"Casa"));
+  assert(!saved.prefer({"","no empty"}) && !saved.prefer({"x","short"}));
+  assert(saved.prefer({"Lliure",""}) && saved.prefer({"Escola","password"}));
+  assert(!saved.prefer({"Sisena","password"}) && saved.good() && saved.count==limit);
+  assert(saved.prefer({"Mòbil","new secret"}) && saved.count==limit);
+  assert(!strcmp(saved.rows[0].ssid,"Mòbil") && !strcmp(saved.rows[0].password,"new secret"));
+  assert(saved.prefer({}) && saved.count==4 && !saved.rows[4].ssid[0] && !saved.rows[4].password[0]);
+  const auto visible=saved.view();
+  assert(visible.names[0].secured && !visible.names[1].secured);
+  int order[]={2,1,-1,0};
+  uint8_t bytes[maximum]{};
+  Wifi newWifi{"Telèfon","clau nova"};
+  const auto len=encode(bytes,visible,order,4,false,&newWifi);
+  assert(len && !decode(bytes,len,saved,next) && next.good() && !next.enabled);
+  assert(!strcmp(next.rows[0].password,"nova clau") && !strcmp(next.rows[2].ssid,"Telèfon") && next.count==4);
+  for(unsigned i=0;i<len;++i)assert(decode(bytes,i,saved,next));
+  assert(decode(bytes,len+1,saved,next));
+  saved.advance();assert(!strcmp(decode(bytes,len,saved,next),"!stale"));
+  auto make=[&](unsigned n){return encode(bytes,saved.view(),order,n,true,&newWifi);};
+  order[0]=order[1]=0;
+  auto n=make(2);assert(n && decode(bytes,n,saved,next));
+  order[0]=-1;
+  n=make(1);bytes[2]=1;memset(bytes+5,0,4);
+  assert(!decode(bytes,n,saved,next) && next.count==5 && next.good());
+  assert(!strcmp(next.rows[0].ssid,"Telèfon") && !strcmp(next.rows[1].ssid,"Escola"));
+  Table full=next;
+  bytes[11]='A';assert(!strcmp(decode(bytes,n,full,next),"!netfull"));
+  bytes[11]=0;assert(decode(bytes,n,saved,next));
+  n=make(0);assert(!decode(bytes,n,saved,next) && next.count==0 && next.good());
+  Candidates scan;
+  scan.observe(full,"Casa",true);scan.observe(full,"Escola",false);scan.observe(full,"Telèfon",true);
+  unsigned tried=0;
+  assert(scan.take(full,tried)==0 && scan.take(full,tried)==3);
+  assert(scan.take(full,tried)==2 && scan.take(full,tried)==4 && scan.take(full,tried)==-1);
+  full.enabled=0;tried=0;assert(scan.take(full,tried)==-1);
+  full.enabled=1;full.count=6;assert(!full.good());
+  std::mt19937 rng{711};
+  for(unsigned i=0;i<20000;i++){
+    n=make(1);bytes[rng()%n]=uint8_t(rng());
+    if(!decode(bytes,n,saved,next))assert(next.good());
+  }
+  puts("Five Wi-Fi networks, priority and fallback, no credential echo, stale edits, migration and damaged frames OK");
+}
 int main() {
-  panel();clocks();spirit();game();alerts();transactions();
+  wireless();panel();clocks();spirit();game();alerts();transactions();
   puts("Time, alarm, countdown, stopwatch, settings, mood, sync retry, X25519, consent, loss and rematch OK");
 }

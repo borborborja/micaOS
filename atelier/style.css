@@ -261,3 +261,8 @@ progress{width:100%;height:7px;display:block;accent-color:var(--teal);margin-top
 #physicalKeys{margin:0 0 22px}
 #physicalKeys label{margin:11px 0}
 #physicalKeys .tip{margin-bottom:3px}
+.connection #wifiTab{white-space:nowrap;flex:none}
+.connection #wifiTab[aria-pressed=true]{color:var(--text)}
+.connection #wifiTab:not([hidden])~#sync{font-size:13px}
+.connection:has(#wifiTab:not([hidden])){flex-wrap:wrap;row-gap:0}
+.connection:has(#wifiTab:not([hidden])) #connection{flex:1;min-width:80px}

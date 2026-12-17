@@ -37,15 +37,17 @@ El navegador es connecta al servidor local amb un perfil temporal. El transport 
 
 Es comproven la revisió prèvia, els permisos, la transferència i un altre inici de l’ESP amb la mateixa flaix. El perfil de la prova inclou una app MICA1, una de gràfica MICA2, dues esferes, una mascota, Casa i les dreceres. L’esfera de destí ocupa una plaça diferent a l’ESP. En transferir el perfil, l’ordre `0H125D3` es transforma en `0H124D3`. Per USB es comprova el mateix ordre després del reinici. Per Bluetooth, el Taller modifica també el triple clic, llegeix les pàgines amb K4, amaga Casa i Avui, afegeix Temps i sincronitza `W01243`. Tot seguit recupera Casa, arrossega Meridià al principi i talla el Bluetooth abans de sincronitzar. La prova torna a anunciar el servei GATT del mateix perifèric al navegador de laboratori i obre l’esborrany des de la portada. L’usuari ha de prémer **Sincronitza** per enviar `4W0123H`. Es comproven la lectura final, l’aïllament del perfil virtual i la persistència després del reinici. També es crea una nota amb el micròfon de prova, es comprova el permís del canell i es llegeixen l’àudio i les marques des de Chrome. El receptor valida la seqüència i el CRC i comprova l’exportació Opus. La prova no mesura la ràdio, el cable, l’aparellament de macOS ni els gestos d’una persona davant la placa.
 
-## Migració des de la RC9 o la RC8
+Per repetir els dos traspassos sense el servei de Mica Web, genera l’instal·lador i executa les mateixes ordres amb `MICA_STATIC_LAB=1`. S’obre una còpia de l’HTML autònom amb l’empremta de laboratori. En les quatre variants es comprova el permís per llegir les xarxes, l’edició, l’ordre, la pausa, la represa i la persistència de les claus després d’una nova arrencada. El panell, al seu torn, comprova que no es retornin contrasenyes i que no s’acceptin revisions obsoletes.
 
-Per reproduir la prova, compila el codi font de la RC9 o la RC8 amb `tools/firmware.sh --test-qemu` en una carpeta separada amb la mateixa clau pública de la versió distribuïda. Des de la RC10 compilada, executa el següent.
+## Migració des de la RC8 fins a la RC11
+
+Compila la RC d’origen amb `tools/firmware.sh --test-qemu` en una carpeta separada amb la mateixa clau pública. Per reproduir el cas amb Wi-Fi, en aquesta còpia de prova afegeix `CHECK_CASE(Mica::setNetwork({"Lab11","sample-fixture"}));` just abans del missatge `cut power during recording` a `tests/qemu/scenario.h`. Utilitza només credencials fictícies. Des de la RC12 compilada, executa l’ordre següent.
 
 ```sh
-python3 tests/qemu/upgrade.py ../micaOS-0.9.0-rc9-source/build/qemu/test-firmware
+python3 tests/qemu/upgrade.py ../micaOS-0.9.0-rc11-source/build/qemu/test-firmware
 ```
 
-El programa crea una flaix temporal i arrenca la versió d’origen amb els perifèrics de prova. Amb la RC9 també desa un ordre personalitzat de pàgines. Canvia només `app0` per la RC10 sense modificar, fa dues arrencades i llegeix les preferències amb el monitor de QEMU. Finalment, recupera el programa anterior a la mateixa partició. Aquesta prova comprova la compatibilitat de les dades. El protocol OTA i la recuperació automàtica es proven per separat amb `portal.py` i `rollback.py`.
+El programa crea una flaix temporal i arrenca la versió d’origen amb els perifèrics de prova. A partir de la RC9 també desa un ordre personalitzat de pàgines. Canvia només `app0` per la RC12 sense modificar, fa dues arrencades i llegeix les preferències amb el monitor de QEMU. Si hi ha una Wi-Fi prèvia, comprova els 98 bytes del registre antic dins de la llista nova sense mostrar-ne el contingut. Finalment, recupera el programa anterior a la mateixa partició abans de fer canvis a la llista. El protocol OTA i la recuperació automàtica es proven per separat amb `portal.py` i `rollback.py`.
 
 ## Prova opcional amb Home Assistant
 

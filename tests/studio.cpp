@@ -6,6 +6,7 @@
 #include "recordings.h"
 #include "studio.h"
 #include "studio_usb.h"
+#include "host/fixture_wifi.h"
 
 namespace Mica {
 std::atomic<bool> locked,closing,otaPending;
@@ -401,8 +402,45 @@ static void designs() {
   assert(!Mica::prefs.face && !all().damaged && Fixture::bytes()==initial && nextFace(3,1)==0);
   std::cout<<"MICA2: four faces, activation, atomic upgrades, app state, timed transitions and removal OK\n";
 }
+static void networks(){
+  namespace Wifi=Mica::Wireless;
+  auto &table=Wifi::laboratory;
+  assert(table.prefer({"Casa","never share"}));
+  assert(send("@Ndeadbeef"));approve("!declined",false);
+  assert(send("@Ndeadbeef"));
+  auto req=request();
+  assert(req.kind==Kind::NetworkNames && req.crc==0xdeadbeef && decide(req.token,true));
+  assert(next()=="N|1|00000001|1|0|0|1" && next()=="W|1|43617361" && next()=="=");
+  const int order[]={-1,0};
+  uint8_t bytes[Wifi::maximum];
+  Mica::Wifi cell{"Mòbil","my new pass"};
+  auto len=Wifi::encode(bytes,table.view(),order,2,true,&cell);
+  const string body((char*)bytes,len);
+  transfer(body,'W',true);assert(next()=="!crc");
+  transfer(body,'W');
+  req=request();assert(req.kind==Kind::NetworkEdit && req.entities==2 && !req.controls && !strcmp(req.host,"Mòbil"));
+  assert(decide(req.token,false) && next()=="!declined" && table.count==1);
+  linkType=Link::Usb;transfer(body,'W');
+  req=request();assert(decide(req.token,true));
+  assert(next()=="N|1|00000002|1|0|0|2" && next()=="W|1|4dc3b262696c" && next()=="W|1|43617361" && next()=="=");
+  assert(!strcmp(table.rows[1].password,"never share"));
+  transfer(body,'W');assert(next()=="!stale");
+  assert(send("@Ndeadbeef"));
+  req=request();assert(decide(req.token,true));
+  Mica::locked=true;assert(next().empty());Mica::locked=false;
+  linkType=Link::Panel;
+  assert(send("@Ndeadbeef"));
+  assert(next()=="N|1|00000002|1|0|0|2" && next()=="W|1|4dc3b262696c" && next()=="W|1|43617361" && next()=="=");
+  len=Wifi::encode(bytes,table.view(),order+1,1,false);
+  transfer(string((char*)bytes,len),'W');
+  assert(next()=="N|1|00000003|0|0|0|1" && next()=="W|1|4dc3b262696c" && next()=="=");
+  assert(!table.enabled && table.count==1 && !table.rows[1].password[0]);
+  linkType=Link::Phone;
+  puts("Wi-Fi read consent, USB edit, no keys in replies, cancel, stale, lock, AP pause and forget OK");
+}
 int main() {
   assert(begin());poll();
+  networks();
   webTransfer();webBluetooth();arrange();
   home();
   designs();

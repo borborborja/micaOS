@@ -2,13 +2,26 @@
 
 Un rellotge de codi obert amb un assistent de veu, esferes i apps personalitzables i una gravadora per a la [Waveshare ESP32-S3 Touch AMOLED 1.75C](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C). Basat en [HaloWatch](https://github.com/PopaSpinka/HaloWatch). La pantalla, el personatge i les interaccions s’executen a la placa. Pots connectar la veu a OpenClaw, a un model local o al mòbil.
 
-**0.9.0-rc11 · Candidata per instal·lar i validar.** S’ha compilat per a l’ESP32-S3 i s’ha provat en emulació. Falta validar en una 1.75C real el panell, el tàctil, l’àudio, l’autonomia, les ràdios i l’actualització. Consulta les [proves i els criteris de producció](docs/release-checks.md).
+**0.9.0-rc12 · Candidata per instal·lar i validar.** S’ha compilat per a l’ESP32-S3 i s’ha provat en emulació. Falta validar en una 1.75C real el panell, el tàctil, l’àudio, l’autonomia, les ràdios i l’actualització. Consulta les [proves i els criteris de producció](docs/release-checks.md).
 
 | Mica | OpenClaw | Gravadora | Avui |
 |:---:|:---:|:---:|:---:|
 | ![Esfera de píxels](docs/previews/mica.png) | ![Veu](docs/previews/voice.png) | ![Nota amb marques](docs/previews/recording.png) | ![Agenda](docs/previews/today.png) |
 
 Les captures les genera el mateix codi gràfic del firmware amb dades de prova.
+
+## Com vols connectar-la?
+
+**La primera vegada**, [instal·la micaOS per USB](build/Installa-micaOS.html) amb Chrome o Edge per a ordinador. **Si ja el tens**, [obre directament el gestor](build/Installa-micaOS.html#gestiona). Les dues opcions són al mateix fitxer.
+
+| Accés | Quan et convé |
+|---|---|
+| Mica Web per USB o Bluetooth | Configura la Mica, envia-hi apps i esferes o administra les xarxes des del navegador. |
+| Panell web del rellotge | Obre **Apps → Panell web**, escaneja els dos QR i entra amb el PIN. El punt d’accés és local i funciona sense compte. |
+| Mica Pocket al telèfon | Rep calendaris, alarmes, previsió, veu i avisos per Bluetooth segons els permisos disponibles. |
+| El mateix rellotge | Obre **Ajustos → Wi-Fi**, cerca xarxes i desa’n fins a cinc. Pots fer servir el punt d’accés del mòbil sense Pocket. |
+
+[Guia de connexions i internet](docs/connexions.md) · [Prova el Wi-Fi de mostra](build/Prova-micaOS.html#wifi)
 
 ## Prova la Mica abans que arribi la placa
 
@@ -65,7 +78,7 @@ Al rellotge obre **Apps → Calendari** o toca **Calendari** al giny **Avui**. E
 
 ![Captures de Meridià, Marea, Refugi i Radar generades amb el motor del rellotge](docs/previews/esferes-mica2.png)
 
-Si només vols crear esferes i apps, descomprimeix `Mica-SDK-0.9.0-rc11.zip` i obre `Comenca-aqui.html`. Toca una plantilla per editar-la al navegador sense connexió. El kit inclou el simulador, les set fonts, l’esquema, el compilador i els manuals. Desa els dissenys abans de tancar. Per enviar-los a la placa utilitza Mica Web o Mica Pocket.
+Si només vols crear esferes i apps, descomprimeix `Mica-SDK-0.9.0-rc12.zip` i obre `Comenca-aqui.html`. Toca una plantilla per editar-la al navegador sense connexió. El kit inclou el simulador, les set fonts, l’esquema, el compilador i els manuals. Desa els dissenys abans de tancar. Per enviar-los a la placa utilitza Mica Web o Mica Pocket.
 
 A **Mica Web → Taller → Crea** o a **Inici → Esferes i apps**, tria una de les set plantilles, edita les capes a la vista prèvia i guarda la font. El Taller compila el JSON a un programa de dibuix de fins a 12 KiB. Hi ha quatre places per a esferes d’usuari, a més de les quatre integrades, i vuit per a apps. [Guia MICA2](docs/mica2.md) · [Exemples](designs/) · [Esquema JSON](sdk/mica.schema.json) · [Protocol](docs/mic2.md).
 
@@ -85,15 +98,17 @@ A **Ajustos → Botó BOOT**, configura per separat els dos clics, els tres clic
 4. Prem **Instal·la per USB**, selecciona el mateix port i espera el resultat de la verificació. L’opció de música és voluntària i substitueix la biblioteca d’exemple. Si el port no apareix, mantén premut BOOT mentre connectes l’USB amb la placa apagada. Deixa’l anar quan aparegui el port.
 5. Quan arrenqui, obre **Configura** i prem **Comprova la placa**. Envia l’hora o completa nom, idioma, esfera i Wi-Fi de 2,4 GHz. També pots configurar l’hora a mà des de la pantalla de benvinguda. A la primera arrencada espera que la gravadora acabi de preparar l’espai. Amb **Prova guiada de la 1.75C** pots verificar l’empremta activa i desar un informe dels components.
 
-L’actualització habitual per Wi-Fi utilitza `micaOS-0.9.0-rc11.mica`. Per a la primera instal·lació utilitza l’HTML per USB. [Guia del rellotge, còpies i recuperació](docs/guia.md).
+L’actualització habitual per Wi-Fi utilitza `micaOS-0.9.0-rc12.mica`. Per a la primera instal·lació utilitza l’HTML per USB. [Guia del rellotge, còpies i recuperació](docs/guia.md).
 
 ## Amb el telèfon o sense?
 
-Pots fer servir la Mica de dues maneres. **Mica Pocket** manté l’enllaç Bluetooth amb el telèfon. En triar els calendaris i les aplicacions, pots veure fins a 96 cites de 90 dies a **Calendari**, consultar el resum de 24 hores a **Avui**, rebre avisos i parlar des del canell. El **Panell web** és una xarxa Wi-Fi temporal que crea el mateix rellotge. Serveix per configurar-lo, escoltar i baixar les notes o instal·lar una actualització. El primer QR et connecta a la xarxa i el segon obre `http://192.168.4.1/`. Introdueix el PIN que mostra el rellotge. La xarxa es tanca després de cinc minuts sense activitat.
+**Amb el telèfon**, [Mica Pocket](docs/pocket.md) manté l’enllaç Bluetooth. En triar els calendaris i les aplicacions, pots veure fins a 96 cites de 90 dies a **Calendari**, consultar el resum de 24 hores a **Avui**, rebre avisos i parlar des del canell.
+
+**Per configurar el rellotge amb el mòbil sense instal·lar cap app**, escaneja el primer QR per entrar a la xarxa temporal de la Mica i el segon per obrir `http://192.168.4.1/`. Utilitza el PIN de la pantalla. La xarxa es tanca després de cinc minuts sense activitat.
 
 ![Els dos codis de la sessió de prova en la pantalla emulada](docs/previews/qr-pair.png)
 
-El dispositiu fa servir una connexió cada vegada. En sortir del panell pots reactivar el Bluetooth. Amb la Wi-Fi de casa pots parlar amb l’assistent per mitjà del pont de l’ordinador sense necessitar el mòbil. Al simulador, els botons **Mica Pocket** i **Panell web** permeten provar els dos recorreguts amb dades de mostra.
+**Sense el telèfon**, la Mica utilitza la Wi-Fi de 2,4 GHz quan la necessita. Prova les xarxes visibles en l’ordre que hagis desat i apaga la ràdio quan acaba. Pots consultar Casa o parlar amb l’assistent si el teu servidor i el pont són accessibles. El Bluetooth de la placa permet intercanviar dades amb Pocket. Per compartir internet del telèfon cal activar-ne el punt d’accés Wi-Fi.
 
 A **Alarmes compartides** pots crear i ajornar alarmes des del telèfon o el rellotge. Quan hi ha enllaç, **Atura** les silencia als dos dispositius. [Com funciona i què permet cada sistema](docs/pocket.md).
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check an in-place RC8, RC9 or RC10 to RC11 settings migration on a disposable QEMU flash."""
+"""Check an in-place RC8, RC9, RC10 or RC11 to RC12 settings migration on a disposable QEMU flash."""
 from pathlib import Path
 import argparse
 import tempfile
@@ -7,14 +7,15 @@ import tempfile
 from smoke import APP, BUILD, Machine, image
 
 
-def preferences(vm, length):
-    start = vm.sym["Mica::(anonymous namespace)::prefs"]
-    assert start and start % 4 == 0
+def preferences(vm, length, symbol="prefs"):
+    start = vm.sym["Mica::(anonymous namespace)::" + symbol]
+    assert start
     data = bytearray()
-    for pos in range(start, start + length, 4):
+    offset = start % 4
+    for pos in range(start - offset, start + length, 4):
         word = vm.request("human-monitor-command", **{"command-line": f"xp /1wx 0x{pos:x}"})
         data.extend(int(word.split(":")[-1].strip(), 16).to_bytes(4, "little"))
-    return data
+    return data[offset:offset+length]
 
 
 def app(path, folder):
@@ -38,6 +39,9 @@ def run(previous):
             schema = int.from_bytes(preferences(vm, 4), "little")
             assert schema in (3, 4)
             old = preferences(vm, 152 if schema == 4 else 132)
+            # If the previous scenario provisioned a wireless network, the
+            # new table must include its exact 33+65 byte layout. Never log it.
+            wifi = preferences(vm, 98, "wifi") if vm.sym.get("Mica::(anonymous namespace)::wifi") else b""
             assert old[4:9] == b"Bosc\0" and old[129:132] == bytes([1, 1, 2])
             assert "screen PIN saved" in vm.trace()
             if schema == 4:
@@ -54,20 +58,27 @@ def run(previous):
                 now = preferences(vm, 152)
                 assert int.from_bytes(now[:4], "little") == 4 and now[4:132] == old[4:132]
                 assert now[132:151] == (old[132:151] if schema == 4 else bytes(19))
+                if wifi and wifi[0]:
+                    known = preferences(vm, 108, "known")
+                    assert known[8:10] == bytes([1, 1]) and known[10:108] == wifi
                 assert "mount failed" not in vm.trace()
-        print("Unmodified RC11 booted twice, retained all preferences, home order and PIN", flush=True)
+        if wifi and wifi[0]:
+            print("Single wireless record migrated, SSID and credential retained privately across both boots", flush=True)
+        print("Unmodified RC12 booted twice, retained all preferences, home order and PIN", flush=True)
 
         app(path, previous)
         with Machine(path, previous) as vm:
             vm.wait(lambda: "restored preferences and recovered note" in vm.trace(), seconds=100)
             assert "screen PIN verified" in vm.trace()
+            if wifi and wifi[0]:
+                assert preferences(vm, 98, "wifi") == wifi
             assert "gestures and lamp preferences restored" in vm.trace()
-        print("Previous firmware re-read its settings, home, screen PIN and notes after RC11", flush=True)
+        print("Previous firmware re-read its settings, home, screen PIN and notes after RC12", flush=True)
 
 
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without -O so assertions are enabled")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("previous", type=Path, help="RC8, RC9 or RC10 build/qemu/test-firmware directory")
+    parser.add_argument("previous", type=Path, help="RC8, RC9, RC10 or RC11 build/qemu/test-firmware directory")
     run(parser.parse_args().previous.resolve())

@@ -2,12 +2,12 @@ import {chromium} from "playwright-core";
 import {strict as assert} from "node:assert";
 import {spawn} from "node:child_process";
 import {createInterface} from "node:readline";
-import {mkdir,mkdtemp,rm,writeFile} from "node:fs/promises";
+import {mkdir,mkdtemp,rm,writeFile,readFile} from "node:fs/promises";
 import {join,resolve} from "node:path";
 import {tmpdir} from "node:os";
-import {fileURLToPath} from "node:url";
+import {fileURLToPath,pathToFileURL} from "node:url";
 export const root=fileURLToPath(new URL("../../",import.meta.url));
-export async function laboratory(fn,{before,mac,flags=[],model,timeout=14000,viewport={width:1400,height:940}}={}){
+export async function laboratory(fn,{before,mac,standalone,flags=[],model,timeout=14000,viewport={width:1400,height:940}}={}){
   const home=await mkdtemp(join(tmpdir(),"mica-web-"));
   const native=process.env.MICA_PANEL_BINARY;
   const args=native?[]:["-B",join(root,"tools/openclaw/panel.py")];
@@ -18,27 +18,42 @@ export async function laboratory(fn,{before,mac,flags=[],model,timeout=14000,vie
     await writeFile(join(home,".openclaw","openclaw.json"),JSON.stringify({gateway:{mode:"remote",remote:mac}}),{mode:0o600});
   }
   if(model)await model(base);
-  const proc=spawn(native||process.env.MICA_WEB_PYTHON||join(root,"build/openclaw-tests/bin/python"),
+  const errors=[],leaks=[];
+  let proc,exit,address;
+  if(standalone){
+    // Exercise the file:// controller without starting the loopback helper.
+    // The test firmware in QEMU uses its own (instrumented) image digest.
+    const html=await readFile(join(root,"build/Installa-micaOS.html"),"utf8");
+    assert(/^[a-f0-9]{64}$/.test(standalone)&&/const BOARD_HASH="[a-f0-9]{64}"/.test(html));
+    const file=join(home,"Installa-micaOS.html");
+    await writeFile(file,html.replace(/const BOARD_HASH="[a-f0-9]{64}"/,'const BOARD_HASH="'+standalone+'"'));
+    address=pathToFileURL(file);
+    address.hash="gestiona";
+  }else{
+    proc=spawn(native||process.env.MICA_WEB_PYTHON||join(root,"build/openclaw-tests/bin/python"),
     [...args,"--no-browser","--web","--home",base,"--installer",join(root,"build/Installa-micaOS.html")],
     {stdio:["ignore","pipe","pipe"],cwd:root,env:{...process.env,HOME:home,OPENCLAW_HOME:home}});
-  const exit=new Promise(ok=>proc.once("exit",ok));
+  exit=new Promise(ok=>proc.once("exit",ok));
   const read=createInterface({input:proc.stdout});
-  const address=new Promise(resolve=>{
+  address=new Promise(resolve=>{
     read.on("line",s=>{if(s.startsWith("http://127.0.0.1:"))resolve(new URL(s))});
     proc.once("exit",()=>resolve(null));
   });
-  const errors=[],leaks=[];
   proc.stderr.on("data",msg=>{if(msg.includes("Traceback"))errors.push("Python exception")});
+  }
   let browser,page;
   try{
     browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:[
       "--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream",...flags]});
-    const url=await address;assert(url&&url.pathname==="/mica");
+    const url=await address;assert(url&&(standalone?url.protocol==="file:":url.pathname==="/mica"));
     page=await browser.newPage({viewport});
     page.setDefaultTimeout(timeout);
     page.on("pageerror",e=>errors.push(e.message.slice(0,170)));
     page.on("console",m=>{if(m.type()==="error"&&/Content Security Policy|viola.*directive/.test(m.text()))errors.push("CSP violation")});
-    page.on("request",r=>{if(!r.url().startsWith(url.origin+"/")&&!r.url().startsWith("blob:"+url.origin+"/"))leaks.push(new URL(r.url()).protocol)});
+    page.on("request",r=>{
+      const allowed=standalone?r.url().split("#")[0]===url.href.split("#")[0]:r.url().startsWith(url.origin+"/");
+      if(!allowed&&!r.url().startsWith("blob:"+url.origin+"/"))leaks.push(new URL(r.url()).protocol);
+    });
     if(before)await before(page,url);
     await page.goto(url.href);
     await page.waitForFunction(()=>document.querySelector("#screen").dataset.state||!document.querySelector("#issue").hidden||false);
@@ -65,7 +80,7 @@ export async function laboratory(fn,{before,mac,flags=[],model,timeout=14000,vie
     throw e;
   }finally{
     await browser?.close();
-    proc.kill("SIGTERM");await exit;
+    if(proc){proc.kill("SIGTERM");await exit}
     await rm(home,{recursive:true,force:true});
   }
 }

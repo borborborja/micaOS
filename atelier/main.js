@@ -41,7 +41,7 @@ function makeWorkshop(host,service) {
   const decode=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
   let tab="",active=true,removed=false,online=!!service.online,device=null,busy=false,current=null,hideTimer=0;
   let imported=null,programs=[],shelf=[],useAI=!!service.ai,refreshWhenIdle=false;
-  const workshopTabs=["pets","apps","designs","menu","arrange"];
+  const workshopTabs=["pets","apps","designs","menu","arrange","wifi"];
   function report(message,bad=false,progress=null) {
     if(removed)return;
     clearTimeout(hideTimer);
@@ -77,8 +77,11 @@ function makeWorkshop(host,service) {
   }
   function changeTab(which) {
     if(removed || busy || !workshopTabs.includes(which))return;
+    if(tab==="wifi"&&which!==tab&&wifiPanel.dirty){
+      wifiPanel.notice("Desa els canvis a la Mica o prem «Desfés» abans de sortir.",true);return;
+    }
     const refresh=tab && which==="arrange" && tab!==which && active && online;
-    if(tab!==which){report("");closeHome();stopDeck()}
+    if(tab!==which){if(tab==="wifi")wifiPanel.reset();report("");closeHome();stopDeck()}
     if(matching && which!=="pets")dismissCoat();
     tab=which;
     host.classList.toggle("editingHome",tab==="arrange");
@@ -92,6 +95,22 @@ function makeWorkshop(host,service) {
     if(refresh){transact("?")}
     else if(tab==="arrange")renderDeck();
   }
+  const wifiPanel=MicaWireless.remote($("wifiRemote"),{
+    async request(op,bytes){
+      if(!online)throw Error("Connecta la Mica a Bluetooth i torna a obrir les xarxes.");
+      if(busy||!active||removed)throw Error("Acaba primer la transferència i torna-hi.");
+      if(!device?.demo && pairedVersion && /^0\.9\.0-rc(?:[0-9]|1[01])$/.test(pairedVersion))
+        throw Error("Actualitza micaOS a la RC12 per gestionar les xarxes.");
+      setBusy(true);
+      try{
+        if(arrangeCheck)await arrangeCheck;
+        const result=await requestStudio(op,"",bytes);
+        if(op==="W")service.networkChanged?.(result);
+        return result;
+      }finally{setBusy(false);report("")}
+    }
+  });
+  $("wifiTab").hidden=!service.keys;
   /*wire*/
   /*arrange*/
   /*apps*/
@@ -122,7 +141,7 @@ function makeWorkshop(host,service) {
     closeHome();
     if(sameWatch && deckDirty())stopDeck();
     else resetDeck();
-    online=!!flag;pairedVersion=undefined;
+    online=!!flag;pairedVersion=undefined;wifiPanel.reset();
     if(current)current.cancel=true;
     refreshWhenIdle=online && active && busy;
     device=null;repaint();
@@ -153,13 +172,13 @@ function makeWorkshop(host,service) {
       report("Instal·la Casa i confirma-ho al rellotge. Després toca Configura.");
     },
     visible(flag) {
-      active=!!flag;if(!active){closeHome();stopDeck()}
+      active=!!flag;if(!active){closeHome();stopDeck();wifiPanel.reset()}
       if(tab==="designs")previewTick();
       if(active && !removed){animate();if(online && !busy)transact("?")}
     },
     close() {
       if(removed)return;
-      closeHome();resetDeck();document.removeEventListener("visibilitychange",deckVisibility);removed=true;active=false;displayDock?.close();
+      closeHome();resetDeck();wifiPanel.reset();document.removeEventListener("visibilitychange",deckVisibility);removed=true;active=false;displayDock?.close();
       layerEditor?.reset();
       if(designGuest)document.removeEventListener("visibilitychange",previewTick);
       if(current)current.cancel=true;
@@ -167,6 +186,7 @@ function makeWorkshop(host,service) {
       host.classList.remove("editingHome");root.replaceChildren();
     },
     get busy(){return busy},
+    get dirtyWifi(){return wifiPanel.dirty},
     get dirtyHome(){return deckDirty()},
     get homeDraft(){return deckDirty()?{...deck}:null},
     get tab(){return tab}

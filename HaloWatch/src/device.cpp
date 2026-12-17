@@ -1,5 +1,7 @@
 #include "device.h"
 #include "text_wire.h"
+#include "panel_radio.h"
+#include "wifi_join.h"
 #include "studio_usb.h"
 #include "agenda_alert.h"
 #include "reminders.h"
@@ -36,13 +38,14 @@ namespace {
 portMUX_TYPE guard = portMUX_INITIALIZER_UNLOCKED;
 Options prefs;
 Traits character;
-Wifi wifi;
+Wireless::Table known;
+Wireless::View wireless;
 Forecast forecast;
 Card *feed[2];
 Diary::Store diary;
 unsigned counts[2];
 constexpr int capacity = cardCapacity;
-std::atomic<uint32_t> dirty, lastSync;
+std::atomic<uint32_t> dirty, lastSync, lastNetworkEdit;
 std::atomic<bool> cancelSync;
 std::atomic<uint8_t> failures;
 void finishSync(bool success) {
@@ -134,15 +137,8 @@ bool fetchWeather(const Options &o) {
   return ok;
 }
 void syncTask(void *) {
-  const Wifi credentials = network();
   sync = Sync::Joining;
-  WiFi.persistent(false);
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(false);
-  WiFi.begin(credentials.ssid, credentials.password[0] ? credentials.password : nullptr);
-  uint32_t start = millis();
-  while (!cancelSync && WiFi.status() != WL_CONNECTED && millis() - start < 12000) delay(50);
-  if (WiFi.status() != WL_CONNECTED) sync = Sync::WifiFailed;
+  if (!Wireless::join([]{return cancelSync.load();},16500)) sync = Sync::WifiFailed;
   else if (!cancelSync) {
     sync = Sync::Clock;
     if (!ensureClock(6500)) sync = Sync::NoTime;
@@ -153,7 +149,7 @@ void syncTask(void *) {
     }
   }
   stopSntp();
-  WiFi.disconnect(true,false);
+  Wireless::leave();
   finishSync(sync==Sync::Ready && !cancelSync);
   vTaskDelete(nullptr);
 }
@@ -320,7 +316,13 @@ bool runningDigest(char (&hex)[65]) {
 
 Options options() { return get(prefs); }
 Traits traits() { return get(character); }
-Wifi network() { return get(wifi); }
+Wifi network() {
+  portENTER_CRITICAL(&guard);
+  Wifi row=known.count && known.enabled?known.rows[0]:Wifi{};
+  portEXIT_CRITICAL(&guard);
+  return row;
+}
+Wireless::View Wireless::read() {return get(wireless);}
 Forecast weather() { return get(forecast); }
 int batteryPercent() {
   const auto b=halo_battery();
@@ -357,14 +359,151 @@ void publishTraits(const Traits &value) {
   put(character,value);
   dirty = millis() | 1;
 }
-bool setNetwork(const Wifi &value) {
-  if (value.ssid[32] || value.password[64] || (!value.ssid[0] && value.password[0])) return false;
-  if (store.putBytes("wifi",&value,sizeof(value))!=sizeof(value)) return false;
-  put(wifi,value);
-  failures = 0;
-  sync = Sync::Waiting;
-  needsSync = value.ssid[0] != 0;
+namespace Wireless {
+namespace {
+struct Draft {
+  Table table;
+  ~Draft(){wipe(&table,sizeof(table));}
+};
+bool persist(Table &next) {
+  if(closing || !next.good())return false;
+  if(next.same(known))return true;
+  next.advance();
+  if(store.putBytes("wifi",&next,sizeof(next))!=sizeof(next))return false;
+  const auto current=next.view();
+  if(radio==Radio::Sync || radio==Radio::Test)cancelSync=true;
+  portENTER_CRITICAL(&guard);
+  known=next;
+  wireless=current;
+  portEXIT_CRITICAL(&guard);
+  failures=0;
+  sync=Sync::Waiting;
+  lastNetworkEdit=millis();
+  needsSync=next.count && next.enabled;
   return true;
+}
+void mark(uint32_t version,Link state,uint8_t index=0){
+  portENTER_CRITICAL(&guard);
+  if(wireless.revision==version){
+    wireless.state=state;
+    if(index)wireless.last=index;
+  }
+  portEXIT_CRITICAL(&guard);
+}
+}
+const char *update(const uint8_t *raw,size_t size,View &result,bool apply){
+  if(locked || closing || otaPending)return "!busy";
+  std::lock_guard<std::mutex> hold(preferenceWrite);
+  Draft next;
+  if(auto error=decode(raw,size,known,next.table))return error;
+  if(apply && (locked || !persist(next.table)))return "!storage";
+  result=next.table.view();
+  return nullptr;
+}
+bool legacy(const Wifi &row,bool apply){
+  std::lock_guard<std::mutex> hold(preferenceWrite);
+  Draft next{known};
+  return next.table.prefer(row) && (!apply || persist(next.table));
+}
+
+namespace {
+struct Station {
+  uint32_t now() const{return millis();}
+  void wait(unsigned ms){delay(ms);}
+  bool enable(){
+    WiFi.persistent(false);
+    WiFi.setAutoReconnect(false);
+    WiFi.setMinSecurity(WIFI_AUTH_WPA2_PSK);
+    return WiFi.mode(WIFI_STA);
+  }
+  void discover(const Table &list,Candidates &found){
+    PanelRadio::List scan;
+    if(PanelRadio::listen(scan))
+      for(unsigned i=0;i<scan.count;i++)found.observe(list,scan.rows[i].ssid,scan.rows[i].password);
+  }
+  void connect(const Wifi &row){WiFi.begin(row.ssid,row.password[0]?row.password:nullptr);}
+  Phase phase(const Wifi &row) const{
+    const auto status=WiFi.status();
+    if(status==WL_CONNECTED)
+      return !strcmp(WiFi.SSID().c_str(),row.ssid)?Phase::Ready:Phase::WrongNetwork;
+    return status==WL_CONNECT_FAILED || status==WL_NO_SSID_AVAIL?Phase::Rejected:Phase::Connecting;
+  }
+  void disconnect(){WiFi.disconnect(false,false);}
+};
+}
+// The caller owns the radio and always calls leave(), also after errors.
+bool join(bool (*stop)(),unsigned timeout,const char *only){
+  Draft snapshot{get(known)};
+  const auto &list=snapshot.table;
+  if(!list.enabled || !list.count || (only && strcmp(list.rows[0].ssid,only)))return false;
+  const auto version=list.revision;
+  const auto cancelled=[&](){return stop() || closing || version!=read().revision;};
+  mark(version,Link::Trying);
+  Station driver;
+  const unsigned position=associate(list,driver,cancelled,timeout,only);
+  if(!position || cancelled()){
+    mark(version,cancelled()?Link::Idle:Link::Failed);
+    return false;
+  }
+  mark(version,Link::Connected,uint8_t(position));
+  return true;
+}
+void leave(){
+  // Also stop the driver if the STA had already lost association.
+  WiFi.mode(WIFI_OFF);
+  portENTER_CRITICAL(&guard);
+  if(wireless.state==Link::Connected)wireless.state=Link::Tried;
+  portEXIT_CRITICAL(&guard);
+}
+}
+bool setNetwork(const Wifi &value) {return Wireless::legacy(value,true);}
+
+namespace PanelRadio {
+namespace {
+List results;
+int resultCount=0;
+void scanTask(void *){
+  WiFi.persistent(false);
+  WiFi.setAutoReconnect(false);
+  List list;
+  const bool ok=WiFi.mode(WIFI_STA) && listen(list);
+  WiFi.mode(WIFI_OFF);
+  portENTER_CRITICAL(&guard);
+  if(resultCount==-1 && !locked && !closing){
+    results=list;
+    resultCount=ok?int(list.count):-2;
+  }
+  portEXIT_CRITICAL(&guard);
+  release();
+  vTaskDelete(nullptr);
+}
+}
+bool startScan(){
+  if(locked || otaPending || !acquire(Radio::Scan))return false;
+  put(resultCount,-1);
+  if(xTaskCreatePinnedToCore(scanTask,"mica_scan",6144,nullptr,2,nullptr,0)==pdPASS)return true;
+  put(resultCount,-2);
+  release();
+  return false;
+}
+int scanCount(){return get(resultCount);}
+List::Row row(unsigned i){return i<List::limit && !locked?get(results.rows[i]):List::Row{};}
+void clearScan(){
+  portENTER_CRITICAL(&guard);
+  resultCount=0;
+  results=List{};
+  portEXIT_CRITICAL(&guard);
+}
+bool probe(){
+  if(locked || otaPending || !network().ssid[0] || !acquire(Radio::Test))return false;
+  cancelSync=false;
+  needsSync=false;
+  sync=Sync::Joining;
+  if(xTaskCreatePinnedToCore(syncTask,"mica_test",10240,nullptr,2,nullptr,0)==pdPASS)return true;
+  sync=Sync::WifiFailed;
+  finishSync(false);
+  return false;
+}
 }
 bool acquire(Radio purpose) {
   if (closing) return false;
@@ -435,7 +574,8 @@ bool readConfig(const char *body,size_t length) {
 }
 
 // Only the authenticated GATT characteristic can enter this Studio path.
-// Never return the SSID, locations, bridge keys, or Home Assistant secrets.
+// Device info contains only a Wi-Fi flag. Names are a separate operation
+// behind wrist consent. Neither response exposes keys or locations.
 static bool phoneReady() {
   return radio==Radio::Phone && !locked && !closing && !otaPending && displayOK && !storageError;
 }
@@ -446,6 +586,21 @@ static bool phoneStatus(char *line,size_t cap) {
                        WatchClaw::paired(),validTime(time(nullptr)),batteryPercent(),digest);
   return n>0 && size_t(n)<cap;
 }
+// A profile is additive. Destructive edits require the Wi-Fi manager's
+// separate compare-and-swap command and explicit confirmation.
+static bool profileNetworks(cJSON *json,bool apply,Wireless::View &result){
+  const auto *item=cJSON_GetObjectItemCaseSensitive(json,"networks");
+  if(!cJSON_IsString(item) || cJSON_HasObjectItem(json,"ssid") || cJSON_HasObjectItem(json,"password"))return false;
+  const char *s=item->valuestring;
+  const size_t n=strlen(s);
+  if(n<2*Wireless::header || n>2*Wireless::maximum || n%2 || strspn(s,"0123456789abcdef")!=n)return false;
+  uint8_t bytes[Wireless::maximum];
+  auto digit=[](char c){return c<='9'?c-'0':c-'a'+10;};
+  for(unsigned i=0;i<n/2;i++)bytes[i]=uint8_t(digit(s[2*i])*16+digit(s[2*i+1]));
+  const bool ok=bytes[2]==(radio==Radio::Portal?0:1) && !Wireless::update(bytes,n/2,result,apply);
+  Wireless::wipe(bytes,sizeof(bytes));
+  return ok;
+}
 static bool reviewPhoneProfile(const char *body,size_t length,Studio::Ticket &ticket) {
   if(!phoneReady())return false;
   auto *json=parseConfig(body,length);
@@ -455,7 +610,12 @@ static bool reviewPhoneProfile(const char *body,size_t length,Studio::Ticket &ti
     for(auto *item=json->child;item;item=item->next){
       const char *key=item->string;
       if(!key || cJSON_GetObjectItemCaseSensitive(json,key)!=item)return false;
-      if(!strcmp(key,"ssid") || !strcmp(key,"password")){
+      if(!strcmp(key,"networks")){
+        Wireless::View next;
+        if(!profileNetworks(json,false,next))return false;
+        ticket.parts|=Studio::Network;
+        ticket.entities=next.count;
+      }else if(!strcmp(key,"ssid") || !strcmp(key,"password")){
         ticket.parts|=Studio::Network;
       }else if(!strcmp(key,"bridge")){
         if(!cJSON_IsObject(item) || !strField(item,"host",ticket.host,sizeof(ticket.host)) ||
@@ -468,14 +628,14 @@ static bool reviewPhoneProfile(const char *body,size_t length,Studio::Ticket &ti
       }else{
         static const char *fields[]={"name","city","lang","zone","lat","lon","weather","face","pages",
           "color","pixel","brightness","idle","dark","shortcut","volume","dnd","aod","speech",
-          "daily","alarm","economy","swipes","triple","hold","doubleApp","tripleApp","holdApp"};
+          "daily","alarm","alarmSound","lightTone","lightLevel","economy","swipes","triple","hold","doubleApp","tripleApp","holdApp"};
         bool known=false;
         for(auto *field:fields)if(!strcmp(field,key)){known=true;break;}
         if(!known || !(cJSON_IsNumber(item) || cJSON_IsString(item)))return false;
         ticket.parts|=Studio::Preferences;
       }
     }
-    if(ticket.parts&Studio::Network) {
+    if((ticket.parts&Studio::Network) && !ticket.entities) {
       auto *ssid=cJSON_GetObjectItemCaseSensitive(json,"ssid"),*pw=cJSON_GetObjectItemCaseSensitive(json,"password");
       if(!cJSON_IsString(ssid) || !ssid->valuestring[0] || !cJSON_IsString(pw))return false;
     }
@@ -492,6 +652,7 @@ bool applyConfig(cJSON *json) {
   Wifi credentials = network();
   long lang = long(watch_language());
   int level = brightness;
+  int sound = Wake::shared.sound();
   auto number = [&](const char *key, long minv, long maxv, auto &dst) {
     long v = dst;
     if (!intField(json,key,minv,maxv,v)) return false;
@@ -510,7 +671,8 @@ bool applyConfig(cJSON *json) {
       || !number("volume",0,100,next.volume) || !number("dnd",0,1,next.dnd) || !number("aod",0,1,next.aod)
       || !number("speech",0,3,next.speech) || !number("swipes",0,SwipeCount-1,next.swipes)
       || !number("daily",0,1,next.daily) || !number("alarm",0,1439,next.alarm)
-      || !number("economy",0,1,next.economy)) return false;
+      || !number("lightTone",0,2,next.lightTone) || !number("lightLevel",1,3,next.lightLevel)
+      || !number("alarmSound",0,3,sound) || !number("economy",0,1,next.economy)) return false;
   static const char *const keys[]={"doubleApp","tripleApp","holdApp"};
   for(unsigned i=0;i<3;i++) {
     if (next.action(i)!=Buttons::App) memset(next.targets[i],0,sizeof(next.targets[i]));
@@ -536,9 +698,14 @@ bool applyConfig(cJSON *json) {
   const bool changed = strcmp(previous.ssid,credentials.ssid) || strcmp(previous.password,credentials.password);
   if (changed && (!cJSON_HasObjectItem(json,"ssid") || !cJSON_HasObjectItem(json,"password") ||
                   (!credentials.ssid[0] && credentials.password[0]))) return false;
+  Wireless::View saved;
+  const bool multiple=cJSON_HasObjectItem(json,"networks");
+  if((multiple && !profileNetworks(json,false,saved)) || (changed && !Wireless::legacy(credentials,false)))return false;
   if (link && !WatchClaw::configure(link)) return false;
+  if (multiple && !profileNetworks(json,true,saved))return false;
   if (changed && !setNetwork(credentials)) return false;
   if (when && !setClock(time_t(when->valuedouble))) return false;
+  if(cJSON_HasObjectItem(json,"alarmSound") && sound!=Wake::shared.sound() && !Wake::shared.tune(uint8_t(sound)))return false;
   const Options old = options();
   if (old.latE4 != next.latE4 || old.lonE4 != next.lonE4 || old.useWeather != next.useWeather)
     publishWeather({});
@@ -546,7 +713,7 @@ bool applyConfig(cJSON *json) {
   applyZone(next.zone);
   brightness=level;
   watch_set_language(WatchLanguage(lang));
-  if (changed || next.useWeather || !validTime(time(nullptr))) needsSync = credentials.ssid[0] != 0;
+  if (multiple || changed || next.useWeather || !validTime(time(nullptr))) needsSync = network().ssid[0] != 0;
   return savePrefs();
 }
 
@@ -671,8 +838,17 @@ void begin() {
   if(!readPrefs("prefs4",sizeof(prefs),4) && !readPrefs("prefs3",prefsV3,3) &&
       !readPrefs("prefs2",prefsV3,2) &&
       !readPrefs("prefs",legacyPrefs,1))prefs={};
-  if (store.getBytesLength("wifi")==sizeof(wifi)) store.getBytes("wifi",&wifi,sizeof(wifi));
-  wifi.ssid[32] = wifi.password[64] = 0;
+  // Use one atomic NVS blob. Replacing the legacy key avoids restoring a
+  // forgotten network if an older image is ever booted again.
+  const auto bytes=store.getBytesLength("wifi");
+  if(bytes==sizeof(Wifi)){
+    Wifi old;
+    if(store.getBytes("wifi",&old,sizeof(old))==sizeof(old) && Wireless::valid(old))known.prefer(old);
+    Wireless::wipe(&old,sizeof(old));
+  } else if(bytes==sizeof(known)){
+    if(store.getBytes("wifi",&known,sizeof(known))!=sizeof(known) || !known.good())known={};
+  }
+  wireless=known.view();
   if (store.getBytesLength("traits")==sizeof(character)) store.getBytes("traits",&character,sizeof(character));
   if (!character.seed) { character.seed = esp_random() | 1; dirty = millis() | 1; }
   Wake::Memory wake;
@@ -688,7 +864,7 @@ void begin() {
   for (auto &list : feed) list = static_cast<Card *>(ps_calloc(capacity,sizeof(Card)));
   applyZone(prefs.zone);
   halo_command("mica",usb);
-  needsSync = wifi.ssid[0] != 0;
+  needsSync = wireless.enabled && wireless.count;
   esp_ota_img_states_t state;
   otaPending = esp_ota_get_state_partition(esp_ota_get_running_partition(),&state)==ESP_OK &&
                state==ESP_OTA_IMG_PENDING_VERIFY;
@@ -734,8 +910,8 @@ void poll() {
   if (uploadTime && (locked || due(now,uploadTime+30000)))clearUpload();
   webPacket.expire(locked || closing || (radio!=Radio::Off && radio!=Radio::Sync));
   portalPoll();
-  if (closing || wifiPending) { cancelSync=true; return; }
-  if (!displayOK || otaPending || age < 2000 || radio!=Radio::Off || !network().ssid[0] ||
+  if (closing || wifiPending) { if(closing || radio!=Radio::Test)cancelSync=true; return; }
+  if (!displayOK || otaPending || age < 2000 || now-lastNetworkEdit.load()<450 || radio!=Radio::Off || !network().ssid[0] ||
       recordings_state()==RecordingState::Recording) return;
   const auto opts = options();
   const uint32_t interval = syncDelay(opts.useWeather,opts.economy,failures.load());

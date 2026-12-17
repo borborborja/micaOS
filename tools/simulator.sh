@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pin the test simulator's compiler. The board and installer never need this SDK.
+# Compile the virtual watch used by the demo and the standalone web manager.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 case "$(uname -s)/$(uname -m)" in

@@ -59,8 +59,8 @@ jobs:
         run: |
           PYTHON="$PWD/build/openclaw-tests/bin/python" tools/check_native.sh
           build/flash/env/bin/python tests/flash.py
-          tools/simulator.sh
           node tests/calendar.cjs
+          node tests/wifi.cjs
           if command -v google-chrome >/dev/null; then
             export CHROME_BIN="$(command -v google-chrome)"
             echo "CHROME_BIN=$CHROME_BIN" >> "$GITHUB_ENV"
@@ -70,8 +70,12 @@ jobs:
           npm test --prefix installer -- --test-concurrency=2
       - name: Boot the installed images, interrupt recording and verify OTA rollback
         run: MICA_QEMU_EXISTING_BUILD=1 tools/check_qemu.sh
-      - name: Transfer the browser watch profile over a virtual serial port and verify a cold boot
-        run: build/openclaw-tests/bin/python -B tests/qemu/browser_usb.py
+      - name: Verify the local service and standalone installer over serial and GATT after a cold boot
+        run: |
+          build/openclaw-tests/bin/python -B tests/qemu/browser_usb.py
+          build/openclaw-tests/bin/python -B tests/qemu/browser_usb.py --bluetooth
+          MICA_STATIC_LAB=1 build/openclaw-tests/bin/python -B tests/qemu/browser_usb.py
+          MICA_STATIC_LAB=1 build/openclaw-tests/bin/python -B tests/qemu/browser_usb.py --bluetooth
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: micaOS-ESP32-S3-1.75C

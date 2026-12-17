@@ -145,6 +145,30 @@ final class NetsimCheck {
     Thread.sleep(600);
     tap(accept?"yes":"no");
   }
+  private void wifi(StudioCheck studio)throws Exception{
+    studio.js("$('wifiTab').click()");
+    studio.until("!$('wifi').inert && !$('wifi').hidden");
+    studio.js("$('wifiRemote').querySelector('.wnAction').click()");
+    studio.until("$('status').textContent.includes('noms de xarxa')");
+    String ticket=probe("review");
+    require(ticket.matches("9-[a-f0-9]{8}"),"No wireless list consent");
+    decide(ticket,true);
+    studio.until("$('wifiRemote').querySelector('.wnAdd') && !$('wifi').inert");
+    studio.js("($('wifiRemote').querySelector('.wnAdd').click(),"+
+        "$('wifiRemote').querySelector('[placeholder]').value='Mobile',"+
+        "$('wifiRemote').querySelector('[type=password]').value='fixture!',"+
+        "$('wifiRemote').querySelectorAll('.wnAction')[1].click())");
+    decide("10-65ecaa97",false);
+    studio.until("$('wifiRemote').textContent.includes('cancel·lat') && !$('wifi').inert");
+    studio.js("$('wifiRemote').querySelectorAll('.wnAction')[1].click()");
+    decide("10-65ecaa97",true);
+    studio.until("$('wifiRemote').textContent.includes('desats i verificats') && !$('wifi').inert");
+    studio.until("$('wifiRemote').querySelector('.wnName b').textContent==='Mobile' && !$('wifiRemote').querySelector('[type=password]').value");
+    tap("check-wifi");
+    studio.js("$('menuTab').click()");
+    studio.until("!$('wifiRemote').querySelector('.wnName')");
+    stage("Verified Wi-Fi read consent, W1, rejection, retry, private key at the peer and editor cleanup");
+  }
   private void home(StudioCheck studio)throws Exception{
     studio.js("[...$('catalog').children].find(x=>x.textContent.includes('Home Assistant')).querySelector('button').click()");
     decide("0-20cd0498",true);
@@ -232,6 +256,7 @@ final class NetsimCheck {
     studio.until("$('status').textContent.includes('BOOT verificades') && !$('menu').inert && "+
         "$('key-swipes').selectedIndex===1 && $('key-shortcut').value==='app.llanterna'");
     stage("Verified physical gestures and flashlight shortcut with wrist consent");
+    wifi(studio);
     studio.js("$('petsTab').click()");
     studio.photo();
     test.runOnMainSync(()->screen.workshop.close());

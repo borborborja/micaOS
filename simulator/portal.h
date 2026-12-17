@@ -6,7 +6,7 @@ Mica::PortalInfo hotspot;
 uint32_t traffic,sequence;
 int review=0;
 char city[33]{};
-int32_t fields[22]{};
+int32_t fields[25]{};
 char targets[3][13]{};
 Mica::HomeOrder home;
 Studio::Catalog available;
@@ -79,7 +79,15 @@ API(removeClip) bool removeClip(int id){
   }
   return false;
 }
-API(savedNetwork) char *savedNetwork(){return Mica::sampleWifi.ssid;}
+namespace Demo { uint8_t wireless[Mica::Wireless::maximum]; }
+API(netBuffer) uint8_t *netBuffer(){return Demo::wireless;}
+API(netApply) bool netApply(unsigned length){
+  Mica::Wireless::View state;
+  const bool ok=Mica::radio==Mica::Radio::Portal && !Mica::locked &&
+    !Mica::Wireless::update(Demo::wireless,length,state,true);
+  Mica::Wireless::wipe(Demo::wireless,sizeof(Demo::wireless));
+  return ok;
+}
 API(cityName) char *cityName(){return Demo::city;}
 API(keyApp) char *keyApp(unsigned i){return i<3 ? Demo::targets[i] : nullptr;}
 API(slotId) const char *slotId(unsigned i){
@@ -95,7 +103,7 @@ API(homeOrder) char *homeOrder(){return Demo::home.pages;}
 API(getSettings) int32_t *getSettings(){
   const auto o=Mica::options();
   const int32_t fields[]={o.pixel,o.color,o.face,int(watch_language()),o.zone,o.idle,o.dark,o.shortcut,
-                         o.volume,o.alarm,o.daily,o.aod,o.economy,o.dnd,o.useWeather,o.latE4,o.lonE4,Mica::brightness.load(),o.speech,o.triple,o.hold,o.swipes};
+                         o.volume,o.alarm,o.daily,o.aod,o.economy,o.dnd,o.useWeather,o.latE4,o.lonE4,Mica::brightness.load(),o.speech,o.triple,o.hold,o.swipes,o.lightTone,o.lightLevel,Mica::Wake::shared.sound()};
   static_assert(sizeof(fields)==sizeof(Demo::fields));
   memcpy(Demo::fields,fields,sizeof(fields));
   memcpy(Demo::targets,o.targets,sizeof(o.targets));
@@ -107,8 +115,8 @@ API(getSettings) int32_t *getSettings(){
 static bool applyGuestSettings(uint32_t local){
   const auto *v=Demo::fields;
   auto o=Mica::options();
-  for(unsigned i=0;i<22;i++)if(i!=15 && i!=16 && (v[i]<0 || v[i]>(i==9?1439:255)))return false;
-  o.triple=v[19];o.hold=v[20];o.swipes=v[21];
+  for(unsigned i=0;i<25;i++)if(i!=15 && i!=16 && (v[i]<0 || v[i]>(i==9?1439:255)))return false;
+  o.triple=v[19];o.hold=v[20];o.swipes=v[21];o.lightTone=v[22];o.lightLevel=v[23];
   memcpy(o.targets,Demo::targets,sizeof(o.targets));
   o.pixel=v[0];o.color=v[1];o.face=v[2];o.zone=v[4];o.idle=v[5];o.dark=v[6];o.shortcut=v[7];
   o.volume=v[8];o.alarm=v[9];o.daily=v[10];o.aod=v[11];o.economy=v[12];o.dnd=v[13];
@@ -123,6 +131,7 @@ static bool applyGuestSettings(uint32_t local){
   }
   if(!Studio::useFace(o,o.face))return false;
   if(!o.valid() || v[3]<0 || v[3]>3 || v[17]<0 || v[17]>8)return false;
+  if(v[24]>3 || (v[24]!=Mica::Wake::shared.sound() && !Mica::Wake::shared.tune(v[24])))return false;
   Mica::brightness=v[17];
   Demo::hotspot.saved=true;Mica::sync=Mica::Sync::Ready;
   Mica::change(o);

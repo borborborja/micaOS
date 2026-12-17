@@ -19,6 +19,7 @@ def check(folder, expected=None):
             "Pont/Inicia-el-pont.command","Pont/mica-whisper","Pocket/Mica-Pocket-macOS.zip"}
     wanted.update({"Obre-Mica-Web.command","Obre-Mica-Web.cmd","docs/mica-web.html",
                    "Pont/Mica-Web.html","Pont/web_app.py","Pont/web_home.py","Mica Web.app/Contents/MacOS/MicaWeb"})
+    wanted.update({"docs/connexions.html","docs/previews/wifi-status.png","docs/previews/web-wireless-ble.png"})
     wanted.update({"docs/calendari.html", "Pont/web_calendar.py", "docs/previews/calendar-browser.png",
                    "licenses/ical-js-MPL-2.0.txt", "licenses/ical.js-2.2.1.tgz"})
     wanted.update({"docs/taller.html","docs/casa.html","docs/previews/camera-demo.png","mascotes/receptes.json","mascotes/Xispa.micapet","mascotes/Troc.micapet","mascotes/Nuc.micapet"})
@@ -42,7 +43,10 @@ def check(folder, expected=None):
     subprocess.run(["node","sdk/schema.cjs","--check"],cwd=folder,check=True)
     subprocess.run(["node","sdk/mica.cjs","check",*sorted(designs)],cwd=folder,check=True)
     assert 'href="Prova-micaOS.html#crea"' in (folder/"Comenca-aqui.html").read_text()
-    assert 'href="Prova-micaOS.html#calendari"' in (folder/"Comenca-aqui.html").read_text()
+    for link in ("Prova-micaOS.html#calendari", "Prova-micaOS.html#wifi", "Installa-micaOS.html#gestiona", "docs/connexions.html"):
+        assert f'href="{link}"' in (folder/"Comenca-aqui.html").read_text()
+    assert 'href="../Installa-micaOS.html#gestiona"' in (folder/"docs/connexions.html").read_text()
+    assert 'id="micaManager"' in (folder/"Installa-micaOS.html").read_text()
     # The table parser must not eat the right-hand side of a logical OR.
     guide=(folder/"docs/mica2.html").read_text(encoding="utf-8")
     assert "<code>hour24 &gt;= 20 || hour24 &lt; 7</code>" in guide

@@ -15,7 +15,7 @@ struct Catalog {
   uint16_t hidden=0,damaged=0;
   bool available=false;
 };
-enum class Kind : uint8_t { Install, Upgrade, Remove, Adopt, Restore, Home, Profile, Select, Layout };
+enum class Kind : uint8_t { Install, Upgrade, Remove, Adopt, Restore, Home, Profile, Select, Layout, NetworkNames, NetworkEdit };
 enum ProfilePart : uint8_t { Preferences=1, Network=2, Assistant=4 };
 struct Ticket {
   Kind kind{};

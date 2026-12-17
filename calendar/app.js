@@ -1,6 +1,6 @@
 function mount(host){
   const view=calendarView(),reader=workerParser();
-  const native=host.mode==="pocket",offline=host.mode==="demo";
+  const native=host.mode==="pocket",fileOnly=host.mode==="file",offline=host.mode==="demo"||fileOnly;
   const now=()=>Math.floor(Date.now()/1000);
   const windowAt=()=>clock.windowAt(now(),host.zone?.()||Intl.DateTimeFormat().resolvedOptions().timeZone);
   const cache=new Map();
@@ -300,9 +300,10 @@ function mount(host){
   get("ToWatch").onclick=()=>jump("WatchHeading");
   get("Add").hidden=offline;
   get("Import").hidden=native;
-  get("Send").hidden=offline;
+  get("Send").hidden=offline&&!fileOnly;
   get("AutoRow").hidden=get("LeadRow").hidden=!native;
-  get("Hint").textContent=offline?
+  get("Hint").textContent=fileOnly?
+    "Obre un fitxer .ics per enviar les cites per Bluetooth. Per actualitzar iCal i CalDAV, obre Mica Web amb el pont local o utilitza Pocket.":offline?
     "Prova local. Obre Mica Web o Pocket per subscriure’t a iCal o CalDAV. Els fitxers no surten d’aquesta sessió.":
     native?"Pocket desa les subscripcions protegides al dispositiu. Tria els calendaris locals a la pantalla anterior. Els canvis de sincronització s’apliquen quan prems «Envia a la Mica».":
       "Les subscripcions s’actualitzen cada 10 min amb Mica Web oberta. Desa el perfil xifrat al Mac per conservar-les. Els fitxers .ics només duren aquesta sessió.";
@@ -322,7 +323,7 @@ function mount(host){
   };
   get("Sync").onclick=()=>run(n=>sync(false,n));
   get("Clear").onclick=()=>run(n=>sync(true,n));
-  if(!native&&!offline)report("Connecta la Mica a Bluetooth per enviar-hi les cites. Es reemplaçarà l’agenda actual.",false,"SyncText");
+  if(!native&&(!offline||fileOnly))report("Connecta la Mica a Bluetooth per enviar-hi les cites. Es reemplaçarà l’agenda actual.",false,"SyncText");
   return {restore,paint,locked,clear,tick,snapshot,
     list:()=>subscriptions.map(s=>({...s})),hasFiles:()=>files.some(f=>f.kind==="file"),
     hasData:()=>entries().length>0,reading:()=>combined(windowAt()),

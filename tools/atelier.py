@@ -38,7 +38,8 @@ def workshop(*, visual=False):
     for name in ("wire", "apps", "arrange", "casa", "pixels", "import", "creator", "paint", "coat"):
         script = script.replace(f"/*{name}*/", read(f"{name}.js"))
     shared = [(ROOT / "sdk" / item).read_text(encoding="utf-8") for item in ("buttons.js","mica.js")]
-    script = "\n".join(shared + [script])
+    networks = read("wifi.js").replace("/*WIFI_STYLE*/", json.dumps(read("wifi.css"), ensure_ascii=False))
+    script = "\n".join(shared + [networks,script])
     assert "</script" not in script.lower()
     return script
 

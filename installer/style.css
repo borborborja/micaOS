@@ -158,3 +158,7 @@ footer{padding:23px 0 35px;border-top:1px solid var(--line);gap:12px;flex-wrap:w
 #testIssues li{margin:6px 0}
 #testStatus:empty{margin:0}
 #testResult button{width:100%}
+.manage{width:100%;margin:12px 0;padding:16px 18px;font-size:16px;font-weight:520;line-height:1.45;text-align:left;background:#e4efe7;border:1px solid #cfe2d7;border-radius:18px}
+.manage b,.manage span{color:#16594f}.manage span{float:right}
+.manage small{display:block;color:#365b51;margin-top:3px;font-size:14px;line-height:1.45;font-weight:450}
+.manage:focus-visible{outline:3px solid #196456;outline-offset:3px}

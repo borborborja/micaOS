@@ -1,0 +1,75 @@
+# Com connecto la Mica?
+
+[Gestiona la Mica per USB o Bluetooth](../build/Installa-micaOS.html#gestiona) · [Prova el Wi-Fi amb dades de mostra](../build/Prova-micaOS.html#wifi)
+
+La primera vegada, [instal·la micaOS per USB](guia.md). A partir d’aquí, tria com vols controlar el rellotge. Per donar-li internet, afegeix una Wi-Fi de 2,4 GHz. Pots fer les dues coses directament al canell.
+
+| Si vols… | Obre… | Què hi pots fer |
+|---|---|---|
+| Gestionar-lo des de l’ordinador | **Installa-micaOS.html → Gestiona la Mica → Connecta** | Tria USB o Bluetooth. Envia un perfil, ajustos, apps, esferes, ginys i xarxes. Per editar el Taller directament al dispositiu, tria Bluetooth. |
+| Configurar-lo amb qualsevol mòbil | **Apps → Panell web** a la Mica | Connecta’t a la xarxa temporal amb el QR i el PIN. El navegador parla amb el rellotge. Pots cercar Wi-Fi, configurar-lo, gestionar fitxers i actualitzar-lo. |
+| Rebre cites i avisos durant el dia | **Mica Pocket** al telèfon | Amb Bluetooth i els permisos que concedeixis, sincronitza calendaris, avisos, alarmes compartides, hora i previsió. També hi ha veu i Taller. |
+| Fer servir Wi-Fi sense el telèfon | **Ajustos → Wi-Fi** a la Mica | Cerca, desa i comprova les xarxes. La Mica les utilitza quan les necessita. |
+| Provar els teus serveis al Mac | **Mica Web.app** | Prova el micròfon, OpenClaw, les càmeres i els calendaris remots. Desa el perfil i passa’l a la placa quan vulguis. |
+
+![Les quatre opcions de Connecta a Mica Web i la guia del panell](previews/web-connecta.png)
+
+## Quina xarxa dona internet?
+
+**Si el punt d’accés el crea la Mica**, el telèfon s’hi connecta per obrir el panell local. És normal que avisi que aquesta xarxa no té internet. Acaba de configurar el rellotge i prem **Tanca la xarxa**.
+
+**Si el punt d’accés el crea el mòbil**, la Mica s’hi connecta com ho faria al router de casa. Funciona sense Pocket i pot consumir dades i bateria. Si fas servir el mateix telèfon per al panell i per compartir internet, primer escriu el nom i la clau del punt d’accés a mà al panell. Desa, tanca la xarxa de la Mica i activa el punt d’accés del telèfon.
+
+1. A [Android](https://support.google.com/android/answer/9059108), activa el punt d’accés Wi-Fi i tria **2,4 GHz** si pots escollir la banda. A l’[iPhone](https://support.apple.com/en-us/119837), permet que altres dispositius s’hi connectin. Si la Mica no el veu, activa **Maximitza la compatibilitat** quan estigui disponible i queda’t a la pantalla de compartir internet durant l’enllaç.
+2. Desa la xarxa a la Mica. A casa pots deixar el router com a preferit i situar el mòbil en segon lloc.
+3. Per comprovar-ho, tanca el panell, surt de l’abast del router o posa el mòbil primer i toca **Prova ara** al canell. Comprova també el servei que vulguis fer servir. Connectar-se a la Wi-Fi no garanteix que el router tingui sortida a internet.
+
+**Es pot compartir internet per Bluetooth?** L’[ESP32-S3 admet Bluetooth Low Energy](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/bt-architecture/overview.html) i [Wi-Fi de 2,4 GHz](https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32s3/product-overview.html). El perfil clàssic PAN que utilitza la [compartició Bluetooth d’Android](https://android.googlesource.com/platform/packages/modules/Connectivity/+/refs/heads/main/Tethering/src/com/android/networkstack/tethering/Tethering.java) queda fora de les capacitats del xip. Pocket i Mica Web poden fer peticions concretes i passar el resultat per Bluetooth. Connectar el cable USB o emparellar el rellotge per si sol tampoc li dona internet.
+
+## Desa fins a cinc xarxes al canell
+
+| Ajustos → Wi-Fi | Cerca xarxes | Xarxes conegudes |
+|:---:|:---:|:---:|
+| ![Estat de la connexió, mode automàtic i accés al panell](previews/wifi-status.png) | ![Xarxes de prova amb senyal i protecció](previews/wifi-scan.png) | ![Dues xarxes ordenades amb la preferida al davant](previews/wifi-list.png) |
+
+1. Toca **Cerca xarxes**. Si tens el Bluetooth actiu, confirma que vols interrompre’l durant l’operació. Tria una xarxa o **Una altra xarxa** per escriure’n el nom exacte.
+2. Escriu la contrasenya. El botó de baix a l’esquerra alterna minúscules, majúscules, números i símbols. Si el nom o la clau tenen caràcters que no hi surten, utilitza el panell, la web o Pocket. Les xarxes obertes demanen confirmació.
+3. Quan deses una xarxa nova des del canell, passa al primer lloc. A **Xarxes conegudes**, toca’n una per accedir a **Fes-la preferida**, **Clau nova** i **Oblida**. Per canviar l’ordre complet, utilitza les fletxes del panell, la web o Pocket.
+4. Si vols estalviar bateria o evitar dades mòbils, desactiva **Automàtica**. Les xarxes es conserven. Torna-la a activar quan vulguis recuperar les connexions directes.
+
+Amb diverses xarxes, la Mica intenta primer les visibles compatibles en l’ordre desat. Si no n’hi ha cap que funcioni i queda temps, intenta les altres, incloses les ocultes. No s’associa a una xarxa oberta desconeguda. La ràdio s’apaga en acabar. Per protegir la bateria, el rellotge no cerca xarxes ni canvia de punt d’accés contínuament.
+
+## Configura-ho amb una pantalla gran
+
+### Des de la web
+
+Obre **Installa-micaOS.html** amb Chrome o Edge per a ordinador i prem **Ja tens micaOS? Gestiona la Mica**. Pots tornar-hi sempre. El botó obre Mica Web sense reescriure el firmware.
+
+- **USB**. Connecta un cable de dades, deixa la Mica engegada i desbloquejada i allibera el port sèrie. Desactiva Bluetooth i tanca el panell. Obre **Connecta → USB → Gestiona les xarxes Wi-Fi per USB**.
+- **Bluetooth**. Desconnecta Pocket si l’estàs utilitzant. Obre **Bluetooth → Connecta** al canell, autoritza la connexió al navegador i prem **Gestiona les xarxes Wi-Fi**. Si el navegador no pot establir l’enllaç, utilitza USB o el panell.
+- **Pocket**. Enllaça la Mica i toca **Xarxes Wi-Fi**. S’obre el mateix editor al Taller.
+
+Prem **Llegeix les xarxes** i autoritza la consulta a la Mica. Pots ordenar, afegir, canviar claus, oblidar o posar en pausa la connexió automàtica. Prem **Desa a la Mica** i confirma al rellotge. Les contrasenyes desades no surten del dispositiu. Si algú ha canviat la llista mentrestant, torna a llegir-la. En desconnectar, l’editor es buida.
+
+![Editor Wi-Fi al Taller amb tres xarxes de laboratori i les fletxes de prioritat](previews/web-wireless-ble.png)
+
+### Des del punt d’accés de la Mica
+
+1. Obre **Apps → Panell web**. Escaneja el primer QR amb el mòbil i mantén la connexió. Toca el QR del rellotge i escaneja el segon, o obre `http://192.168.4.1/`. Introdueix el PIN temporal de sis xifres.
+2. A **Ajustos → Wi-Fi i internet** marca **Afegeix una xarxa o canvia’n la clau**. Fes servir **Cerca xarxes** o escriu-ne el nom. Prem **Afegeix a la llista** i ajusta l’ordre.
+3. Prem **Desa els ajustos** i **Tanca la xarxa**. Només s’hi pot connectar un client. La sessió es tanca després de cinc minuts sense activitat.
+
+El panell inclou idioma, nom, aspecte, gestos, botó, pantalla, volum, estalvi, llanterna, fus, alarma i so, Wi-Fi, temps i veu. Al **Taller** hi ha l’inici, les apps, les esferes, les mascotes, el menú i Casa. A **Sistema** trobaràs el diagnòstic, informació d’accés i l’actualització. Les notes tenen la seva pestanya. Per privacitat, el PIN de bloqueig es defineix al canell i els permisos d’avisos, calendaris i alarmes del mòbil es concedeixen al telèfon.
+
+### De la prova al rellotge
+
+A **Ajustos → Wi-Fi del rellotge** pots preparar una llista dins del perfil de Mica Web. Aplica els canvis. A **Connecta**, marca expressament les xarxes si les vols copiar. Les xarxes del perfil passen al davant, les altres es conserven i la connexió automàtica s’activa. Si superes les cinc xarxes en total, primer n’has de retirar alguna. Per oblidar una xarxa física utilitza l’editor del dispositiu. Treure-la només del perfil no l’esborra de la Mica.
+
+El gestor de l’instal·lador treballa localment. Per conservar el perfil, descarrega’n una còpia xifrada `.micaweb` abans de tancar. La prova sense connexió simula les xarxes i el telèfon. Utilitza-hi claus fictícies. Per comprovar la veu i les càmeres amb els teus serveis o refrescar subscripcions remotes, obre [Mica Web amb el pont local](mica-web.md) o consulta les opcions de [Pocket](pocket.md).
+
+## Quan alguna cosa falla
+
+- **No trobo la xarxa**. Comprova la banda de 2,4 GHz. Utilitza una xarxa personal amb clau de 8 a 63 bytes o una clau de 64 dígits hexadecimals. El nom pot ocupar fins a 32 bytes. Els portals d’hotel que demanen obrir una pàgina i les xarxes d’empresa amb autenticació individual no estan integrats.
+- **El rellotge indica Bluetooth**. L’enllaç amb Pocket té prioritat. Les accions que necessiten Wi-Fi poden demanar permís per interrompre’l. Mentre el Bluetooth estigui aturat, els avisos i els canvis del telèfon hauran d’esperar.
+- **Internet funciona però Casa o la veu fallen**. Una adreça privada de casa pot ser inaccessible des del punt d’accés del mòbil. El pont d’OpenClaw ha d’estar en marxa i ser accessible. Casa per HTTP queda limitada a la xarxa autoritzada com a primera i a la subxarxa local. Fes servir HTTPS sempre que puguis. [Guia de Casa](casa.md) · [Guia de veu](openclaw.md).
+- **Vinc d’una versió anterior**. La Mica recupera l’única xarxa que ja hi havia. Després de modificar la llista, el format nou necessita la RC12 o posterior. Conserva una còpia privada de la flaix abans d’actualitzar. [Privacitat i còpies](privacitat.md).

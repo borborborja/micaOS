@@ -7,6 +7,7 @@ micaOS pot funcionar sense compte i sense serveis al núvol. Per començar amb e
 | Operació | Destí | Com es controla |
 |---|---|---|
 | Hora manual, caràcter i reaccions | Configuració local i estat del rellotge | No requereixen compte ni Wi-Fi. |
+| [Xarxes conegudes](connexions.md) | La Mica desa fins a cinc noms i claus a la flaix. La llista només retorna noms i estat al client autoritzat. | Revisa la Mica abans d’acceptar una consulta o un canvi. Oblida les xarxes que ja no facis servir i protegeix les còpies de 32 MiB. |
 | Hora per Wi-Fi | Servidors de temps configurats al firmware | També pots ajustar-la per USB o Bluetooth. |
 | Previsió | Les coordenades de la població triada s’envien a Open-Meteo des de la placa o Pocket. | Activa la previsió només si et convé. [Termes i atribució](credits.md). |
 | Àudio i marques | Flaix del rellotge o fitxers locals de Pocket | Una còpia descarregada és independent. L’eliminació d’una còpia no elimina les altres. |
@@ -52,7 +53,9 @@ La drecera **Ordre de veu** del [botó BOOT](boto.md) és una tria explícita. S
 
 ## El perfil de Mica Web
 
-El navegador carrega [Mica Web](mica-web.md) des d’un servei que només escolta a `127.0.0.1`. La clau de la sessió s’elimina de la barra d’adreces i queda a `sessionStorage` de la pestanya. Tanca també les còpies de la pestanya i atura l’app a la barra de menús si comparteixes el Mac. L’opció de xarxa del pont de veu obre per separat un servei TLS per al rellotge.
+Des de **Gestiona la Mica** a l’instal·lador, el gestor funciona dins la pàgina i no desa el perfil automàticament. Les xarxes que hi escriguis i els seus secrets s’inclouen en l’exportació xifrada. Si hi obres un perfil amb subscripcions, la còpia xifrada també en conserva les credencials. El fitxer privat del pont que obris per enviar-lo al canell en queda fora. La llista consultada al dispositiu i el perfil que prepares al navegador són independents. Una consulta no recupera les claus. L’edició de la llista per USB o Bluetooth requereix confirmació al canell per llegir i per escriure. Els ajustos ràpids per USB requereixen tenir accés al cable i a la Mica desbloquejada.
+
+Amb l’app del Mac o els llançadors, el navegador carrega [Mica Web](mica-web.md) des d’un servei que només escolta a `127.0.0.1`. La clau de la sessió s’elimina de la barra d’adreces i queda a `sessionStorage` de la pestanya. Tanca també les còpies de la pestanya i atura l’app a la barra de menús si comparteixes el Mac. L’opció de xarxa del pont de veu obre per separat un servei TLS per al rellotge.
 
 - Les adreces, les ordres i els testimonis de Casa passen pel servei local per arribar al servidor triat. La imatge de la càmera es demana en obrir-la. A la xarxa privada, HTTP sense TLS deixa el testimoni i la imatge exposats. El perfil pot incloure la contrasenya del Wi-Fi i l’accés a Casa.
 - Una còpia completa xifrada de Mica Web inclou els URL i les credencials de subscripció. El servei local els ha de llegir en memòria per fer les peticions HTTPS. La còpia de disseny i la sincronització del rellotge exclouen aquests camps. A Android es protegeixen amb Android Keystore. A Apple la clau de xifrat es desa al clauer del dispositiu. Per retirar l’accés d’una còpia anterior, revoca l’enllaç o la contrasenya al servidor.

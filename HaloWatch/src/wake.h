@@ -130,7 +130,7 @@ struct Handset {
   bool showing() const {return !dismissed && state>=ReadOnly;}
 };
 class Sync {
-  std::mutex guard;
+  mutable std::mutex guard;
   Memory prefs;
   Request incoming,external;
   Handset phone;
@@ -315,9 +315,9 @@ public:
     std::lock_guard<std::mutex> hold(guard);
     again=true;
   }
-  // The remaining entry points belong to the watch UI.
-  uint8_t sound() const {return prefs.sound;}
-  bool shared() const {return prefs.client!=0;}
+  // A signed-in settings client may change the tone concurrently.
+  uint8_t sound() const {std::lock_guard<std::mutex> hold(guard);return prefs.sound;}
+  bool shared() const {std::lock_guard<std::mutex> hold(guard);return prefs.client!=0;}
   bool tune(uint8_t value) {
     std::lock_guard<std::mutex> hold(guard);
     auto next=prefs;next.sound=value;
@@ -362,8 +362,9 @@ public:
     phone.dismissed=true;return true;
   }
   bool firing() const {return live>=0;}
-  uint32_t snoozed() const {return prefs.later;}
+  uint32_t snoozed() const {std::lock_guard<std::mutex> hold(guard);return prefs.later;}
   uint32_t wakeIn(time_t now,uint32_t normal) const {
+    std::lock_guard<std::mutex> hold(guard);
     if(!prefs.later || !validTime(now))return normal;
     const int64_t delta=(int64_t(prefs.later)-now)*1000;
     if(delta<=0)return 1;

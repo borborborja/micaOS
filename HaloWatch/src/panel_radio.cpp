@@ -31,6 +31,12 @@ bool search(List &result) {
   // The driver requires a station interface for scanning. No STA connection
   // is made. Listen for beacons only and discard the driver's list immediately.
   if (!WiFi.mode(WIFI_AP_STA)) return false;
+  const bool ok=listen(result);
+  if (!WiFi.mode(WIFI_AP)) { portalClose(); return false; }
+  return ok;
+}
+
+bool listen(List &result) {
   wifi_scan_config_t request{};
   request.scan_type=WIFI_SCAN_TYPE_PASSIVE;
   request.scan_time.passive=120;
@@ -49,7 +55,6 @@ bool search(List &result) {
     }
   } else esp_wifi_clear_ap_list();
   free(records);
-  if (!WiFi.mode(WIFI_AP)) { portalClose(); return false; }
   return ok;
 }
 

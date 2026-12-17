@@ -9,7 +9,7 @@ import WebKit
     var payload=Data(),token="",digest="",size=0,kind="",waiting=false
     var pet="",hidden=0,changed=false,fault=false
     var chunks=0,accepted=0,appData=Data()
-    var home=false,profile="",legacy=true,arranged=false
+    var home=false,profile="",legacy=true,arranged=false,wireless=false
     func studioWrite(_ bytes:Data,completion:@escaping (Bool)->Void) {
         precondition(bytes.count<=172 && bytes.count>=10 && bytes.first==64 && !waiting && peer != nil)
         waiting=true
@@ -24,7 +24,14 @@ import WebKit
             if !pet.isEmpty {line("P|51326|\(pet)|73|NiuTest")}
             line("=")
         case 73:
-            line("I|1|0.9.0-rc"+(legacy ? "7":"10")+"|0|0|1|74|"+String(repeating:"d",count:64));line("=")
+            line("I|1|0.9.0-rc"+(legacy ? "7":"12")+"|0|0|1|74|"+String(repeating:"d",count:64));line("=")
+        case 78:
+            precondition(!legacy && bytes.count==10)
+            line("?")
+            line(wireless ? "N|1|00000008|1|0|0|2":"N|1|00000007|1|0|0|1")
+            line("W|1|4c6162")
+            if wireless {line("W|1|4d6f62696c65")}
+            line("=")
         case 75:
             if legacy {
                 precondition(bytes.count==10)
@@ -66,6 +73,18 @@ import WebKit
             precondition(id==token && size==payload.count && digest==checksum.hex)
             line("?")
             if kind=="P" {precondition(size==51326);pet=digest;accepted+=1;line("+")}
+            else if kind=="W" {
+                var expected=Data([87,1,0,1,2,7,0,0,0,3,255])
+                expected.append(Data("Lab".utf8))
+                expected.append(contentsOf:[6,8])
+                expected.append(Data("Mobilefixture!".utf8))
+                precondition(payload==expected)
+                wireless=true
+                line("N|1|00000008|1|0|0|2")
+                line("W|1|4c6162")
+                line("W|1|4d6f62696c65")
+                line("=")
+            }
             else if kind=="L" {
                 precondition(!legacy && !arranged && digest=="67fb688b")
                 precondition(String(decoding:payload,as:UTF8.self)=="L1|d1e3b8eb|8|80123D")
@@ -293,6 +312,22 @@ import WebKit
           """)
         try await until("$('status').textContent.includes('Inici sincronitzat') && !$('arrange').inert && $('arrangeSync').disabled")
         precondition(peer.arranged)
+        try await click("wifiTab")
+        try await until("!$('wifi').inert && !$('wifi').hidden")
+        _=try await js("$('wifiRemote').querySelector('.wnAction').click()")
+        try await until("$('wifiRemote').querySelector('.wnName b')?.textContent==='Lab' && !$('wifi').inert")
+        _=try await js("""
+          ($('wifiRemote').querySelector('.wnAdd').click(),
+           $('wifiRemote').querySelector('[placeholder]').value='Mobile',
+           $('wifiRemote').querySelector('[type=password]').value='fixture!',
+           $('wifiRemote').querySelectorAll('.wnAction')[1].click())
+          """)
+        try await until("$('wifiRemote').textContent.includes('desats i verificats') && !$('wifi').inert")
+        precondition(peer.wireless)
+        try await until("$('wifiRemote').querySelectorAll('.wnName').length===2 && !$('wifiRemote').querySelector('[type=password]').value")
+        try await click("arrangeTab")
+        try await until("!$('wifiRemote').querySelector('.wnName')")
+        print("WKWebView Wi-Fi · list consent, W1, retain existing password by reference, verified update and cleared editor OK")
         try await click("sync")
         try await until("!$('arrange').inert && [...$('arrangeList').children].map(r=>r.dataset.code).join('')==='80123D'")
         _=try await js("$('arrangeList').lastChild.querySelector('.deckHide').click()")

@@ -35,8 +35,8 @@ def run(folder,bluetooth=False):
                 out,_=job.communicate(data,timeout=195)
                 print(out.decode(errors="replace").strip())
                 assert job.returncode==0
-                assert vm.trace().count("MICA USB confirmed")==(13 if bluetooth else 6)
-                assert link["token"] not in vm.trace() and "ExampleOnly" not in vm.trace()
+                assert vm.trace().count("MICA USB confirmed")==(17 if bluetooth else 10)
+                assert all(x not in vm.trace() for x in (link["token"],"ExampleOnly","Taller-sample","phone-sample","Forgotten"))
                 print("\n".join(line for line in vm.trace().splitlines() if "MICA USB" in line))
             except BaseException:
                 print(vm.trace()[-1200:].replace(link["token"],"REDACTED"))

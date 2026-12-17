@@ -19,5 +19,6 @@ bool search(List &result) {
   return result.add(reinterpret_cast<const uint8_t *>("Casa de prova"),-45,true) &&
          result.add(reinterpret_cast<const uint8_t *>("Escola · convidats"),-66,false);
 }
+bool listen(List &result){return search(result);}
 void end() {}
 }

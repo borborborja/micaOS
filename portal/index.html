@@ -29,6 +29,16 @@ audio,progress{width:100%;accent-color:#92f1cb}audio{display:block;margin:10px 0
 #nearby{margin-top:14px}.tools{margin:2px 0 10px}.note button:first-of-type{background:#96e8cc;color:#10271e}
 input:not([type=checkbox]),select{font-size:16px}nav button{flex:1;padding-inline:9px}#studio{margin-top:24px}
 @media(max-width:385px){body{padding:18px 12px 96px}article{padding:16px}nav{gap:6px}nav button{padding:12px 5px;font-size:13px}#device{font-size:25px}#profile .row>*{min-width:140px}}
+.jump{display:flex;flex-wrap:wrap;gap:7px}.jump .alt{padding:10px 12px}.jump button:first-child{color:#92f1cb}
+article{scroll-margin:12px}#network small{display:block;color:#b4c3bf;margin-bottom:14px}
+.saveWifi{width:100%;margin-top:16px}#networkTip{color:#92f1cb;overflow-wrap:anywhere}#knownNetworks .wnCheck{margin:0}
+summary{cursor:pointer;color:#a6e2d0}
+.tools.subsections{gap:7px;flex-wrap:wrap}
+#health{margin:0}#health div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:13px 0;border-bottom:1px solid #ffffff19}
+#health dt{color:#c3cecb}#health dd{margin:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
+#health div:last-of-type{border-bottom:0}#health dd.issue{color:#ffb6ac}
+#networkTip:not(:empty){border-left:3px solid #92f1cb;padding-left:9px}
+@media(min-width:420px){.subsections .alt{flex:1;white-space:nowrap}}
 </style></head>
 <body>
 <header><strong>micaOS</strong><small id="build">Panell local</small></header>
@@ -40,11 +50,21 @@ input:not([type=checkbox]),select{font-size:16px}nav button{flex:1;padding-inlin
 <nav><button data-tab="profile" class="active">Ajustos</button><button data-tab="studio">Taller</button><button data-tab="notes">Notes</button><button data-tab="system">Sistema</button></nav>
 <section id="studio" hidden></section>
 <form id="profile" autocomplete="off">
-<article><h2>Personalització</h2>
+<div class="jump"><button type="button" class="alt" data-jump="wifiCard">Wi-Fi i internet</button>
+<button type="button" class="alt" data-jump="displayCard">Pantalla</button>
+<button type="button" class="alt" data-jump="clockCard">Alarma</button>
+<button type="button" class="alt" data-jump="weatherCard">Temps</button>
+<button type="button" class="alt" data-jump="voiceCard">Veu</button></div>
+<p class="small">Ara controles la Mica per una xarxa local temporal. La connexió a internet del rellotge s’activarà quan surtis del panell, si cal.</p>
+<article id="displayCard"><h2>Personalització</h2>
 <div class="row"><label>Nom<input name="name" required maxlength="24"></label>
 <label>Idioma<select name="lang"><option>English</option><option>Castellano</option><option>Català</option><option>Italiano</option></select></label></div>
 <div class="row"><label>Esfera<select name="face"><option>Mica</option><option>Halo</option><option>Agulles</option><option>Matriu</option></select></label>
 <label>Color<select name="color"><option>Menta</option><option>Préssec</option><option>Cel</option><option>Corall</option><option>Lavanda</option></select></label></div>
+<div class="tools subsections"><button class="alt" type="button" data-workshop="arrange">Ordena l’inici</button>
+<button class="alt" type="button" data-workshop="apps">Apps i Casa</button>
+<button class="alt" type="button" data-workshop="menu">Menú</button>
+<button class="alt" type="button" data-workshop="pets">Mascotes</button></div>
 <label>Personatge<select name="pixel"><option>Halo</option><option>Píxel</option></select></label>
 <label>Gestos de l’esfera<select name="swipes">
        <option>↓ Dreceres · ↑ Apps</option>
@@ -60,26 +80,40 @@ input:not([type=checkbox]),select{font-size:16px}nav button{flex:1;padding-inlin
 <label>Volum · <span id="sound"></span><input type="range" min="0" max="100" name="volume"></label></div>
 <label><input name="dnd" type="checkbox">No molestis</label><label><input name="economy" type="checkbox">Estalvi de bateria</label>
 <label><input name="aod" type="checkbox">Pantalla sempre activa</label>
+<div class="row"><label>Llanterna<select name="lightTone"><option>Blanca</option><option>Càlida</option><option>Vermella</option></select></label>
+<label>Intensitat · <span id="lamp"></span><input type="range" min="1" max="3" name="lightLevel" value="3"></label></div>
 <div class="row"><label>Atenua al cap de<select name="idle"><option>10 s</option><option>15 s</option><option>30 s</option><option>1 min</option><option>2 min</option></select></label>
 <label>Apaga després de<select name="dark"><option>Mai</option><option>1 min</option><option>5 min</option><option>15 min</option><option>1 h</option></select></label></div>
 </article>
-<article><h2>Hora i alarma</h2>
+<article id="clockCard"><h2>Hora i alarma</h2>
 <label>Zona horària<select name="zone"><option>Barcelona · Madrid · Roma</option><option>UTC</option><option>Londres</option><option>Nova York</option><option>Los Angeles</option><option>Tòquio</option><option>Sydney</option><option>Chicago</option></select></label>
 <div class="row"><label><input type="checkbox" name="daily">Alarma diària</label><label>Hora<input name="alarm" type="time" required></label></div>
+<label>So de l’alarma<select name="alarmSound"><option>Campana</option><option>Albada</option><option>Pols</option><option>Només pantalla</option></select></label>
 <small>En desar, el dispositiu agafa l’hora d’aquest navegador.</small></article>
-<article><h2>Xarxa de casa</h2><p id="wifi"></p><label><input id="change" type="checkbox">Canvia la xarxa Wi-Fi de 2,4 GHz</label>
+<article id="wifiCard">
+<h2>Wi-Fi i internet</h2>
+<p id="wifi"></p>
+<div id="knownNetworks"></div>
+<label><input id="change" type="checkbox">Afegeix una xarxa o canvia’n la clau</label>
 <div hidden id="network"><div class="tools"><button id="scan" type="button" class="alt">Cerca xarxes</button><small id="result" role="status"></small></div>
 <label id="nearby" hidden>Xarxes que veu la Mica<select id="networks"><option value="">Escriu-ne el nom</option></select></label>
 <label>Nom de la xarxa<input name="ssid" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
 <label>Contrasenya<input name="password" maxlength="64" type="password" autocomplete="new-password"></label>
-<small>Deixa tots dos camps buits per oblidar la xarxa.</small></div>
-<p>Quan surtis del panell, micaOS es connectarà per sincronitzar l’hora i, si ho actives, el temps.</p>
+<small>La Mica admet Wi-Fi de 2,4 GHz. Per a una xarxa oculta, escriu-ne el nom exacte.</small>
+<div class="tools"><button id="enrol" type="button" class="alt">Afegeix a la llista</button></div></div>
+<p class="small" id="networkTip" role="status"></p>
+<p>Desa els ajustos i tanca el panell. La Mica provarà les xarxes disponibles en ordre i apagarà la ràdio en acabar.</p>
+<details><summary>Com puc compartir internet del mòbil?</summary>
+<p>Activa el punt d’accés Wi-Fi del mòbil en 2,4 GHz. Desa aquí el nom i la clau. Si el mòbil està connectat al panell, pots escriure les dades a mà i activar el seu punt d’accés quan acabis.</p>
+<p>El Bluetooth permet intercanviar dades amb Pocket. Per accedir directament a internet, la Mica necessita Wi-Fi. Utilitzar el punt d’accés pot consumir dades i més bateria.</p></details>
+<button type="submit" class="saveWifi">Desa els ajustos</button></article>
+<article id="weatherCard"><h2>Previsió del temps</h2>
 <label><input name="weather" type="checkbox">Envia les coordenades a Open-Meteo</label>
 <label>Nom del lloc<input name="city" maxlength="24"></label>
 <div class="row"><label>Latitud<input name="lat" type="number" step="0.0001" min="-90" max="90"></label>
 <label>Longitud<input name="lon" type="number" step="0.0001" min="-180" max="180"></label></div>
 </article>
-<article><h2>Assistent de veu</h2><p id="linked"></p>
+<article id="voiceCard"><h2>Assistent de veu</h2><p id="linked"></p>
 <label>Resposta i mode Wi-Fi<select name="speech"><option>Veu · conversa contínua</option><option>Text · conversa contínua</option><option>Veu · prem per parlar</option><option>Text · prem per parlar</option></select></label>
 <p>Amb Bluetooth, mantén premuda la mascota per parlar. Sense el mòbil pots fer servir el pont per Wi-Fi. Consumeix més bateria mentre parles. La ràdio s’apagarà en penjar.</p>
 <label>Importa el fitxer del pont de micaOS<input id="bridge" type="file" accept=".json,application/json"></label>
@@ -91,7 +125,14 @@ input:not([type=checkbox]),select{font-size:16px}nav button{flex:1;padding-inlin
 <div id="player" hidden><div class="tools"><b id="track"></b><button id="stop" class="alt">Tanca l’àudio</button></div>
 <audio id="audio" controls preload="metadata"></audio><div id="marks"></div></div>
 <div id="list"></div></article><p>Ogg és el format més ràpid per a notes llargues. Les marques indiquen mil·lisegons des de l’inici. Per transcriure en local, importa el fitxer a Mica Pocket o al pont.</p></section>
-<section id="system" hidden><article><h2>Actualització per Wi-Fi</h2>
+<section id="system" hidden><article><h2>Estat de la Mica</h2>
+<dl id="health"></dl></article>
+<article><h2>Accés i privacitat</h2>
+<p>Per activar o canviar el codi de bloqueig, obre <b>Ajustos → PIN de pantalla</b> al canell. El PIN de sis xifres per entrar aquí caduca amb la sessió.</p>
+<details><summary>Com torno a utilitzar el telèfon?</summary>
+<p>Prem <b>Tanca la xarxa</b>. Obre <b>Bluetooth → Connecta</b> al rellotge i tria la Mica a Pocket. Des del telèfon podràs escollir els calendaris i les notificacions que comparteixes.</p>
+<p>Per compartir internet en absència de Pocket, desa el punt d’accés del telèfon a <b>Ajustos → Wi-Fi i internet</b>.</p></details>
+</article><article><h2>Actualització per Wi-Fi</h2>
 <p>Connecta el cable d’alimentació i tria el fitxer .mica. El rellotge en verificarà la signatura i la versió. Compara l’inici de l’empremta SHA-256 a la pantalla abans de confirmar.</p>
 <label>Firmware<input id="package" type="file" accept=".mica"></label>
 <button id="update">Transfereix</button><output id="digest"></output>
@@ -112,8 +153,8 @@ function stop(){
   current=0;preview='';$('player').hidden=true;$('track').textContent='';$('marks').replaceChildren()
 }
 let studio;
-function enterWorkshop(){
-  if(studio){studio.visible(true);return}
+function enterWorkshop(which){
+  if(studio){if(which)studio.changeTab(which);studio.visible(true);return}
   if(typeof makeWorkshop!=="function")return;
   const session=info?.session;
   const exchange=async(body,path="/studio")=>{
@@ -130,7 +171,7 @@ function enterWorkshop(){
     }finally{clearTimeout(timeout)}
   };
   studio=makeWorkshop($("studio"),{
-    online:true,tab:"pets",wide:true,send:exchange,read:async()=>(await exchange()).split("\n"),wait:300,
+    online:true,tab:which||"pets",wide:true,send:exchange,read:async()=>(await exchange()).split("\n"),wait:300,
     busy(flag){$("finish").disabled=flag;for(const b of document.querySelectorAll("nav button"))b.disabled=flag},
     approval:()=>$("studio").scrollIntoView({block:"start"}),
     async changed(){
@@ -151,16 +192,75 @@ function enterWorkshop(){
     }
   });
 }
-function panelTab(name){
+function panelTab(name,which){
   if(info && (active || studio?.busy))return;
   for(const b of document.querySelectorAll('nav button')){
     const chosen=b.dataset.tab===name;
     b.classList.toggle('active',chosen);b.setAttribute('aria-pressed',chosen);$(b.dataset.tab).hidden=!chosen;
   }
   if(name!=='notes')audio.pause();
-  if(name==='studio')enterWorkshop();else studio?.visible(false);
+  if(name==='studio')enterWorkshop(which);else studio?.visible(false);
+  if(name==='system'&&info)systemHealth();
   show('')
 }
+function systemHealth(){
+  const health=$('health');
+  health.replaceChildren();
+  const add=(name,value,bad=false)=>{
+    const row=document.createElement("div"),title=document.createElement("dt"),text=document.createElement("dd");
+    title.textContent=name;text.textContent=value;text.classList.toggle("issue",bad);
+    row.append(title,text);health.append(row);
+  };
+  add('Versió',info.version+(info.sample?' · mostra':''));
+  if(info.battery>=0)add('Bateria',info.battery+' %',info.battery<15);
+  if(typeof info.clockOK==='boolean')add('Hora',info.clockOK?'Configurada':'Pendent',!info.clockOK);
+  if(typeof info.screenPin==='boolean')add('PIN de pantalla',info.screenPin?'Activat':'Desactivat');
+  if(info.wireless)add('Wi-Fi',info.wireless.rows.length+' de 5 · '+(info.wireless.enabled?'automàtica':'en pausa'));
+  add('Pont de veu',info.paired?'Vinculat':'Sense vincular');
+  if(typeof info.storageOK==='boolean')add('Emmagatzematge',info.storageOK?'Disponible':'Cal revisar-lo',!info.storageOK);
+  const size=n=>(n/1048576).toLocaleString('ca',{maximumFractionDigits:1})+' MiB';
+  if(info.flashBytes)add('Flaix',size(info.flashBytes));
+  if(info.psramBytes)add('PSRAM lliure',size(info.freePsram)+' de '+size(info.psramBytes));
+  add('Gravació disponible',duration(info.free));
+}
+for(const button of document.querySelectorAll('[data-workshop]'))button.onclick=()=>{
+  panelTab("studio",button.dataset.workshop);
+  if(!$('studio').hidden)$('studio').scrollIntoView({block:'start'});
+};
+const known=MicaWireless.list($('knownNetworks'),{
+  edit(row){
+    $('change').checked=true;$('network').hidden=false;resetScanner();
+    field('ssid').value=row.ssid;field('password').value='';
+    if(!field('password').disabled)field('password').focus();
+    $('networkTip').textContent='Escriu la nova clau. Si no la canvies, la Mica conservarà la que ja té.';
+  },
+  changed(){
+    $('networkTip').textContent='Canvis pendents. Prem «Desa els ajustos».';
+  },
+  removed(row){
+    if(field('ssid').value===row.ssid){resetScanner();field('ssid').value=field('password').value=''}
+  }
+});
+function collectNetwork(){
+  const ssid=field('ssid').value,selected=$('networks').selectedOptions[0];
+  const secured=selected?.dataset.locked==='1';
+  const password=field('password').disabled?(secured?'prova-mica':''):field('password').value;
+  if(!ssid&&!password)return true;
+  const before=known.state.rows.find(row=>row.ssid===ssid);
+  if(before&&!password&&before.secured&&!secured)return true;
+  if(!password && secured)throw Error('Escriu la contrasenya de la xarxa.');
+  if(!password&&!field('password').disabled&&!confirm('Vols connectar la Mica a una xarxa oberta sense contrasenya?'))return false;
+  known.upsert(MicaWireless.make(ssid,password,!password));
+  field('ssid').value='';field('password').value='';resetScanner();
+  return true;
+}
+$('enrol').onclick=()=>{
+  try{
+    if(!field('ssid').value)throw Error('Escriu el nom de la xarxa.');
+    if(collectNetwork())field('ssid').focus();
+  }catch(e){show(e.message,true)}
+};
+for(const b of document.querySelectorAll('[data-jump]'))b.onclick=()=>$(b.dataset.jump).scrollIntoView({block:'start'});
 function resetScanner(){
   $('nearby').hidden=true;$('result').textContent='';
   $('networks').replaceChildren(new Option('Escriu-ne el nom',''))
@@ -170,8 +270,8 @@ function clearPanel(message){
   ++generation;clearTimeout(stalled);active?.abort();active=null;checking=false;pin='';info=null;deadline=0;
   stop();for(const url of urls)URL.revokeObjectURL(url);urls.clear();
   $('panel').hidden=true;$('login').hidden=false;form.reset();$('login').reset();$('package').value='';
-  $('list').replaceChildren();resetScanner();
-  for(const id of ['device','digest','battery','expiry','space','wifi','linked','bytes','sound','light'])$(id).textContent='';
+  $('health').replaceChildren();$('list').replaceChildren();resetScanner();known.restore(null);$('networkTip').textContent='';field('ssid').value=field('password').value='';
+  for(const id of ['device','digest','battery','expiry','space','wifi','linked','bytes','sound','light','lamp'])$(id).textContent='';
   $('build').textContent='Panell local';$('progress').hidden=true;panelTab('profile');
   $('finish').disabled=false;show(message||'');window.scrollTo(0,0)
 }
@@ -317,15 +417,19 @@ function notes(){
 }
 function levels(){
   $('light').textContent=(Number(field('brightness').value)+1)+'/9';
-  $('sound').textContent=field('volume').value+' %'
+  $('sound').textContent=field('volume').value+' %';
+  $('lamp').textContent=field('lightLevel').value+'/3'
 }
-for(const k of ['brightness','volume'])field(k).oninput=levels;
+for(const k of ['brightness','volume','lightLevel'])field(k).oninput=levels;
 function load(){
   $('device').textContent=info.name;$('build').textContent='v'+info.version;
   $('battery').textContent=info.battery>=0?'Bateria '+info.battery+' %':'';
-  $('wifi').textContent=info.ssid?'Xarxa desada · '+info.ssid:'Sense xarxa desada';
+  known.restore(info.wireless?MicaWireless.check(info.wireless):null);
+  $('networkTip').textContent='';$('enrol').hidden=!info.wireless;
+  $('wifi').textContent=info.wireless?'Fins a cinc xarxes de 2,4 GHz. Les claus desades es queden a la Mica.':
+    info.ssid?'Xarxa desada · '+info.ssid:'Sense xarxa desada';
   $('linked').textContent=info.paired?'Pont configurat':'Sense pont configurat';
-  $('change').checked=!info.ssid;$('network').hidden=!!info.ssid;
+  $('change').checked=!info.ssid||!!info.sample;$('network').hidden=!$('change').checked;
   for(const f of form.elements){
     const k=f.name;if(!k||k==='password'||!(k in info))continue;
     if(f.type==='checkbox')f.checked=!!info[k];
@@ -333,12 +437,13 @@ function load(){
     else if(k==='alarm')f.value=String(Math.floor(info[k]/60)).padStart(2,'0')+':'+String(info[k]%60).padStart(2,'0');
     else f.value=(k==='lat'||k==='lon')?info[k]/10000:info[k]
   }
+  if(info.wireless)field('ssid').value=field('password').value='';
   MicaButtons.show(field,info,info.apps,info.faces);
   $('expiry').textContent='Caduca en 5:00';resetScanner();levels();
   notes();$('login').hidden=true;$('panel').hidden=false
 }
 $('change').onchange=()=>{
-  $('network').hidden=!$('change').checked;resetScanner();field('password').value='';field('ssid').value=info.ssid
+  $('network').hidden=!$('change').checked;resetScanner();field('password').value='';field('ssid').value=info.wireless?'':info.ssid
 };
 $('scan').onclick=e=>run(e.target,async()=>{
   resetScanner();$('result').textContent='Cercant xarxes de 2,4 GHz…';
@@ -383,7 +488,11 @@ form.onsubmit=e=>{e.preventDefault();run($('save'),async()=>{
     throw Error('Fes servir un nom curt amb lletres, números o signes del teclat.');
   if(enc.encode(data.city).length>32)throw Error('Escurça el nom del lloc.');
   if(data.weather && (!field('lat').value || !field('lon').value))throw Error('Falten les coordenades per consultar la previsió.');
-  if('ssid' in data){
+  if(info.wireless){
+    if($('change').checked&&!collectNetwork())return;
+    if(known.dirty)data.networks=MicaWireless.toHex(known.state);
+    delete data.ssid;delete data.password;
+  }else if('ssid' in data){
     if(enc.encode(data.ssid).length>32 || (!data.ssid && data.password))throw Error('Revisa el nom de la xarxa Wi-Fi.');
     if(data.ssid && !field('password').disabled){
       const size=enc.encode(data.password).length;

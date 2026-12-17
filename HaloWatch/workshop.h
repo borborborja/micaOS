@@ -184,10 +184,12 @@ static bool review() {
   using Studio::Kind;
   const bool config=offer.kind==Kind::Home,profile=offer.kind==Kind::Profile;
   const bool layout=offer.kind==Kind::Layout;
+  const bool names=offer.kind==Kind::NetworkNames,wireless=offer.kind==Kind::NetworkEdit;
   const bool home=!strcmp(offer.id,Mini::homeId);
   const bool remove=offer.kind==Kind::Remove || offer.kind==Kind::Restore;
   const bool pet=offer.kind==Kind::Adopt || offer.kind==Kind::Restore;
-  const char *verb=(config || profile || layout) ? tr({"Save","Guardar","Desa","Salva"}) :
+  const char *verb=names ? tr({"Allow","Permitir","Permet","Consenti"}):
+      (config || profile || layout || wireless) ? tr({"Save","Guardar","Desa","Salva"}) :
       offer.kind==Kind::Select ? tr({"Activate","Activar","Activa","Attiva"}) :
       offer.kind==Kind::Adopt ? tr({"Adopt","Adoptar","Adopta","Adotta"}) :
       offer.kind==Kind::Upgrade ? tr({"Update","Actualizar","Actualitza","Aggiorna"}) :
@@ -208,7 +210,24 @@ static bool review() {
   const uint32_t color=(remove || (config && !offer.tls))?0xFFABA0:Mica::accents[offer.color];
   const uint32_t remaining=45000u-min(45000u,unsigned(millis()-offer.stamp));
   l.arc(CX,CX,226,5,0,HALO_PI*2.f*(remaining/45000.f),color,.84f);
-  if(layout) {
+  if(names || wireless) {
+    char text[96];
+    l.label(t24,"Wi-Fi",CX,59,color);
+    if(names) {
+      l.label(t24,tr({"Share network names?","¿Compartes los nombres?","Comparteixes els noms?","Condividi i nomi?"}),CX,117,TEXT,1,365);
+      l.lines(tr({"Passwords stay here.","Las claves quedan aquí.","Les claus es queden aquí.","Le password restano qui."}),169,2,340,DIM);
+    }else{
+      snprintf(text,sizeof(text),"%s %u · %s %u",tr({"Known","Conocidas","Conegudes","Note"}),unsigned(offer.entities),
+        tr({"Remove","Quitar","Treu","Rimuovi"}),unsigned(offer.controls));
+      l.label(t24,text,CX,108,TEXT,1,350);
+      if(offer.entities)l.label(t24,offer.host,CX,151,color,1,365);
+      l.label(t20,offer.parts?tr({"Automatic","Automática","Automàtica","Automatica"}):
+        tr({"Wi-Fi paused","Wi-Fi en pausa","Wi-Fi en pausa","Wi-Fi in pausa"}),CX,190,DIM);
+    }
+    snprintf(text,sizeof(text),"%08lx",(unsigned long)offer.crc);
+    l.label(t20,tr({"Check code","Revisa el código","Revisa el codi","Verifica il codice"}),CX,228,DIM,1,320);
+    l.label(t24,text,CX,267,color,1.1f,305);
+  } else if(layout) {
     char code[12],summary[84];
     Mica::HomeOrder order;
     memcpy(order.pages,offer.title,sizeof(order.pages));

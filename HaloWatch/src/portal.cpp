@@ -1,4 +1,6 @@
 #include "device.h"
+#include "wake.h"
+#include "screen_code.h"
 #include "ota.h"
 #include "recordings.h"
 #include "studio.h"
@@ -90,9 +92,28 @@ esp_err_t details(httpd_req_t *r) {
   cJSON_AddStringToObject(json,"session",sessionTag);
   cJSON_AddNumberToObject(json,"brightness",brightness.load());
   cJSON_AddNumberToObject(json,"battery",batteryPercent());
+  cJSON_AddBoolToObject(json,"screenPin",Screen::gate.enabled());
+  cJSON_AddBoolToObject(json,"storageOK",!storageError.load());
+  cJSON_AddBoolToObject(json,"clockOK",validTime(time(nullptr)));
+  cJSON_AddNumberToObject(json,"flashBytes",ESP.getFlashChipSize());
+  cJSON_AddNumberToObject(json,"psramBytes",ESP.getPsramSize());
+  cJSON_AddNumberToObject(json,"freePsram",ESP.getFreePsram());
   cJSON_AddStringToObject(json,"name",o.name);
   cJSON_AddStringToObject(json,"city",o.city);
-  cJSON_AddStringToObject(json,"ssid",network().ssid);
+  const auto saved=Wireless::read();
+  cJSON_AddStringToObject(json,"ssid",saved.count?saved.names[0].ssid:"");
+  auto *wireless=cJSON_AddObjectToObject(json,"wireless");
+  cJSON_AddNumberToObject(wireless,"revision",saved.revision);
+  cJSON_AddBoolToObject(wireless,"enabled",saved.enabled);
+  cJSON_AddNumberToObject(wireless,"last",saved.last);
+  cJSON_AddNumberToObject(wireless,"status",unsigned(saved.state));
+  auto *knownNetworks=cJSON_AddArrayToObject(wireless,"rows");
+  for(unsigned i=0;i<saved.count;i++){
+    auto *entry=cJSON_CreateObject();
+    cJSON_AddStringToObject(entry,"ssid",saved.names[i].ssid);
+    cJSON_AddBoolToObject(entry,"secured",saved.names[i].secured);
+    cJSON_AddItemToArray(knownNetworks,entry);
+  }
   cJSON_AddNumberToObject(json,"lang",int(watch_language()));
   cJSON_AddNumberToObject(json,"face",o.face);
   cJSON_AddNumberToObject(json,"color",o.color);
@@ -121,6 +142,9 @@ esp_err_t details(httpd_req_t *r) {
   cJSON_AddNumberToObject(json,"volume",o.volume);
   cJSON_AddNumberToObject(json,"speech",o.speech);
   cJSON_AddNumberToObject(json,"alarm",o.alarm);
+  cJSON_AddNumberToObject(json,"alarmSound",Wake::shared.sound());
+  cJSON_AddNumberToObject(json,"lightTone",o.lightTone);
+  cJSON_AddNumberToObject(json,"lightLevel",o.lightLevel);
   cJSON_AddNumberToObject(json,"daily",o.daily);
   cJSON_AddNumberToObject(json,"aod",o.aod);
   cJSON_AddNumberToObject(json,"economy",o.economy);
@@ -214,7 +238,7 @@ esp_err_t workshop(httpd_req_t *r) {
   if(r->content_len<10 || r->content_len>23+Pet::maxBytes)
     return fail(r,"413 Payload Too Large","Mida incorrecta");
   char frame[14+Studio::chunkSize];
-  if(!receive(r,frame,10) || frame[0]!='@' || !strchr("?DKMS+-X",frame[1]) || !frame[1])
+  if(!receive(r,frame,10) || frame[0]!='@' || !strchr("?DKMSN+-X",frame[1]) || !frame[1])
     return fail(r,"400 Bad Request","Petició incorrecta");
   const auto remaining=r->content_len-10;
   if(frame[1]=='+') {
@@ -291,8 +315,9 @@ esp_err_t request(httpd_req_t *r) {
     if (!r->content_len || r->content_len>4096) return fail(r,"413 Payload Too Large","Mida incorrecta");
     auto *body = static_cast<char *>(ps_calloc(1,r->content_len+1));
     const bool ok = body && receive(r,body,r->content_len) && allowed() && readConfig(body,r->content_len);
+    if(body)Casa::wipe(body,r->content_len);
     free(body);
-    if(!ok)return fail(r,"400 Bad Request","Revisa la configuració i l’espai disponible");
+    if(!ok)return fail(r,"400 Bad Request","Revisa la configuració, la llista de xarxes i l’espai disponible.");
     auto p=portal();
     p.saved=true;
     publish(p);

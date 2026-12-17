@@ -38,12 +38,15 @@ static bool scenario(){
       Casa::Profile p;Casa::View view;
       const auto o=Mica::options();
       const auto w=Mica::network();
+      const auto networks=Mica::Wireless::read();
       const bool valid=idx.hidden==2 && !idx.damaged && !strcmp(idx.apps[0].id,"casa") &&
         !strcmp(idx.apps[1].id,"aigua") && !strcmp(idx.pet.name,"Lluna") &&
         Studio::homeSlot(true)==0 && Studio::openHome(0,view) && Studio::readHome(p) && p.view.count==1 &&
         !strcmp(p.view.host,"example.invalid") && !strcmp(p.view.tiles[0].entity,"camera.entrada") &&
         !strcmp(p.token,"micaOStest.localOnly.AAAAAAAAAAAAAAAAAAAAA") &&
         !strcmp(w.ssid,"LabWifi") && !strcmp(w.password,"ExampleOnly") &&
+        networks.enabled && networks.count==3 && !strcmp(networks.names[1].ssid,"Mòbil") &&
+        !strcmp(networks.names[2].ssid,"Taller") && networks.names[1].secured && networks.names[2].secured &&
         !strcmp(idx.apps[2].id,"pot") && idx.apps[2].graphic &&
         !strcmp(idx.faces[0].id,"meridia") && idx.faces[0].seconds && !idx.faces[1].bytes &&
         o.shortcut==Mica::Buttons::App && !strcmp(o.targets[0],gatt?"llanterna":"pot") && o.hold==Mica::Buttons::Voice &&

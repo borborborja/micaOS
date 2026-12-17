@@ -34,7 +34,7 @@ async function demo(t,width=1280,height=840,mobile=false) {
   const go=async n=>{
     const button=page.locator('[data-route="'+n+'"]');
     if(!await button.isVisible()){
-      const section=[7,31,32,33,38,45].includes(n)?"lab":[6,42].includes(n)?"devices":
+      const section=[7,31,32,33,38,45].includes(n)?"lab":[6,42,49].includes(n)?"devices":
                     n===41?"voice":n===9?"settings":"start";
       await page.locator('header [data-tab="'+section+'"],nav [data-tab="'+section+'"],#foot [data-tab="'+section+'"]').click();
     }
@@ -384,4 +384,54 @@ test("voice settings, silent reply, Wi-Fi warning, cancel and Bluetooth return",
   await finger(233,305,true);await voice(8);
   await finger(233,312,true);await voice(8|16|128,16);
   await finger(233,386,true);await voice(16|128,128);
+});
+test("AP roundtrip: reorder, pause, edit light and alarm, forget and verify with the same WASM settings",async t=>{
+  const {page,canvas,go}=await demo(t,390,868,true);
+  await go(6);
+  for(const s of [1,2])await page.locator('#ap[data-step="'+s+'"] #proceed').click();
+  await page.locator('#ap[data-step="3"]').waitFor();
+  const f=page.frameLocator("#preview");
+  await f.locator("#pin").fill((await canvas.getAttribute("aria-label")).match(/\d{6}/)[0]);
+  await f.locator("#login button").click();
+  await f.locator("[data-jump=wifiCard]").click();
+  const box=f.locator("#knownNetworks");
+  const names=()=>box.locator(".wnName b").allTextContents();
+  const button=n=>box.getByRole("button",{name:n,exact:true}).click();
+  const first=(await names())[0];
+  assert(first);
+  await f.locator("#scan").click();
+  await f.locator("#networks").selectOption({index:1});
+  await f.locator("#enrol").click();
+  await f.locator("[name=ssid]").fill("Mòbil");
+  await f.locator("#enrol").click();
+  await button("Puja Casa de mostra");
+  await box.locator("input").uncheck();
+  await f.locator("[name=alarmSound]").selectOption({index:2});
+  await f.locator("[name=lightTone]").selectOption({index:1});
+  await f.locator("[name=lightLevel]").fill("2");
+  await f.locator(".saveWifi").click();await f.getByText(/Ajustos desats/).waitFor();
+  assert.deepEqual(await names(),["Casa de mostra",first,"Mòbil"]);
+  assert.match(await box.locator(".wnName").first().innerText(),/Protegida/);
+  assert(!await box.locator("input").isChecked());
+  assert.equal(await f.locator("[name=alarmSound]").evaluate(el=>el.selectedIndex),2);
+  assert.equal(await f.locator("[name=lightTone]").evaluate(el=>el.selectedIndex),1);
+  assert.equal(await f.locator("[name=lightLevel]").inputValue(),"2");
+  assert(await f.locator("body").evaluate(b=>b.scrollWidth<=b.ownerDocument.documentElement.clientWidth));
+  await button("Oblida "+first);await button("Oblida");
+  await box.locator("input").check();
+  await f.locator("#save").click();await f.getByText(/Ajustos desats/).waitFor();
+  assert.deepEqual(await names(),["Casa de mostra","Mòbil"]);
+  await f.locator("nav [data-tab=system]").click();
+  const status=await f.locator("#health").innerText();
+  assert.match(status,/2 de 5 · automàtica/);
+  assert.match(status,/Gravació disponible/);
+  assert(!/undefined|NaN|Casa de mostra|Mòbil/.test(status));
+  await f.locator("nav [data-tab=profile]").click();
+  for(const tab of ["arrange","apps","menu","pets"]){
+    await f.locator('[data-workshop="'+tab+'"]').click();
+    await f.locator("#studio #"+tab+'Tab[aria-pressed="true"]').waitFor({state:"visible",timeout:8000});
+    await f.locator("nav [data-tab=profile]").click();
+  }
+  await page.click("#quit");await go(49);
+  await page.waitForFunction(()=>document.querySelector("#screen").dataset.wifiCount==="2");
 });

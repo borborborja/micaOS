@@ -330,6 +330,7 @@ static void menu_build() {
 #include "power.h"
 #include "system_screen.h"
 #include "home_screen.h"
+#include "wifi_screen.h"
 #include "settings.h"
 #include "workshop.h"
 #include "casa_screen.h"
@@ -399,6 +400,7 @@ static void update(float dt) {
   const bool was_locked=Mica::locked.exchange(dp_locked);
   if(dp_locked || pw_mode!=PW_ACTIVE || ringing || notice.serial)HomePages::clockOnly();
   if (!was_locked && dp_locked) {
+    if(WifiScreen::page!=WifiScreen::Closed)WifiScreen::leave();
     Privacy::reset();
     Casa::cancel();
     claw_stop();
@@ -540,6 +542,7 @@ void loop() {
   if (!art) { Mica::poll(); delay(10); return; }
   halo_loop();
   Mica::poll();
+  WifiScreen::poll();
   Studio::poll();
   Mica::Screen::gate.process();
   Phone::poll();

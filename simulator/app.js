@@ -55,6 +55,10 @@
     }
     const panel=g.panelPage(),swipes=g.swipes(),scene=g.shopPage()===8?g.scenePage():-1;
     const note=g.noteState(),today=g.dayPage(),home=MicaStage.home(g,state);
+    if(+canvas.dataset.wifi!==g.wifiPage() || +canvas.dataset.wifiVersion!==g.wifiVersion()){
+      canvas.dataset.wifi=String(g.wifiPage());canvas.dataset.wifiVersion=String(g.wifiVersion());
+      canvas.dataset.wifiCount=String(g.wifiCount());previousState=-1;
+    }
     if(home.key!==previousHome){previousState=-1;previousHome=home.key}
     if(+canvas.dataset.calendar!==g.calendarView() || +canvas.dataset.date!==g.calendarDay() || +canvas.dataset.calendarSize!==g.calendarSize()){
       canvas.dataset.calendar=String(g.calendarView());canvas.dataset.date=String(g.calendarDay());
@@ -140,6 +144,9 @@
         state&(1<<17)?"La Mica et respon. Toca Llegeix per passar les pàgines o torna a prémer el personatge per interrompre-la.":
         state&(1<<16)?"Deixa anar el botó o el personatge i espera la resposta de mostra.":
         "Prem la mascota o BOOT per parlar. Toca Bluetooth per triar text, veu o Wi-Fi. La conversa és de mostra.";
+    } else if(g.wifiPage()){
+      route=49;label="Wi-Fi · Simulació";
+      tip="Són xarxes de mostra. Prova el teclat amb una clau inventada de vuit caràcters o més.";
     } else if(g.calendarView()>=0){
       route=48;label="Calendari · "+["Mes","Setmana","Dia","Llista","Cita"][g.calendarView()];
       tip="Toca un dia o una cita. Llisca de costat per canviar de període i toca la data de dalt per tornar a avui.";
@@ -396,6 +403,8 @@
   if(location.hash==="#notes")go(1);
   if(location.hash==="#avui")go(2);
   if(location.hash==="#calendari")showTab("agenda");
+  el("wifiShortcut").onclick=()=>go(49);
+  if(location.hash==="#wifi"){showTab("settings");go(49)}
   if(location.hash==="#inici")go(47);
   if(location.hash==="#ordena")el("arrangeHome").click();
   if(location.hash==="#dreceres")go(43);

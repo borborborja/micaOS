@@ -53,21 +53,23 @@ def run():
         with Machine(path,sim) as vm:
             try:
                 vm.wait(lambda: "MICA WEB first session checked" in vm.trace(),seconds=420)
-                vm.request("stop")
+                # The guest leaves the cancelled slot intact for two seconds.
+                # Read it immediately. The QR buffers are immutable by now.
+                # Avoid stopping and resuming both Xtensa CPUs while the Mac
+                # is checking the QR images and loading the new ELF symbols.
+                with path.open("rb") as f:
+                    f.seek(0x490000)
+                    assert f.read(len(release))==release
+                print(f"OTA slot byte comparison OK: {len(release)} bytes",flush=True)
                 frames=Path(work)/"screens.raw"
                 address=vm.read("testQRFrames")
                 assert 0x3c000000<address<0x3e000000
                 vm.request("pmemsave",val=address,size=2*466*466*2,filename=str(frames))
                 subprocess.run(["node",ROOT / "installer/qr-check.mjs",frames,QEMU],check=True)
-                for check in ("PIN lockout", "profile OK", "Opus transfer", "app v2, state and pet installed", "8 apps, 2 Android pets", "4 MICA2 faces and shortcuts", "home pages verified over HTTP", "signature rejected",
+                for check in ("PIN lockout", "known networks, revision, privacy, alarm sound and torch OK", "profile OK", "Opus transfer", "app v2, state and pet installed", "8 apps, 2 Android pets", "4 MICA2 faces and shortcuts", "home pages verified over HTTP", "signature rejected",
                               f"review {fingerprint}", "cancellation kept app0"):
                     assert check in vm.trace(),check
-                with path.open("rb") as f:
-                    f.seek(0x490000)
-                    assert f.read(len(release))==release
-                print(f"OTA slot byte comparison OK: {len(release)} bytes",flush=True)
                 release_symbols=symbols(BUILD / "firmware")
-                vm.request("cont")
                 vm.wait(lambda: f"approving {fingerprint} from app0" in vm.trace(),seconds=160)
                 vm.wait(lambda: vm.trace().count("SPI_FLASH_BOOT")>=2,seconds=50)
                 vm.sym=release_symbols

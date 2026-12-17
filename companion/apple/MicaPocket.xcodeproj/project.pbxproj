@@ -336,6 +336,8 @@
 				"$(SRCROOT)/../../atelier/paint.js",
 				"$(SRCROOT)/../../atelier/pixels.js",
 				"$(SRCROOT)/../../atelier/style.css",
+				"$(SRCROOT)/../../atelier/wifi.css",
+				"$(SRCROOT)/../../atelier/wifi.js",
 				"$(SRCROOT)/../../atelier/wire.js",
 				"$(SRCROOT)/../../apps/aigua.micaapp",
 				"$(SRCROOT)/../../apps/casa.micaapp",

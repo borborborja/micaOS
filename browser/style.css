@@ -214,8 +214,10 @@ progress{width:100%;margin-top:12px}
 /* One bezel for direct interaction, editing and approvals. */
 .deviceButton{border-radius:24px;color:var(--mint);padding:10px 15px;background:#1f3131}
 header [aria-current=page],#transports [aria-current=page]{background:var(--mint);color:#142b25}
-#transports{margin-bottom:20px;gap:6px}
-#transports button{flex:1}
+#transports{margin-bottom:20px;gap:5px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#transports button{padding-inline:6px;gap:7px;line-height:1.24}
+#transports button svg{flex-shrink:0}
+@media(max-width:390px){#transports button{font-size:13px;gap:5px}#transports button svg{width:16px}}
 #screenSwitch{display:flex;padding:4px;gap:3px;border-radius:26px;background:#1c2829}
 #screenSwitch button{background:transparent;padding:8px 17px;border-radius:20px;color:var(--mute)}
 #screenSwitch [aria-pressed=true]{color:var(--mint);background:#304541}

@@ -1,7 +1,7 @@
 import {strict as assert} from "node:assert";
 
 // One synthetic profile for both Web Serial and Web Bluetooth.
-export async function provision({page,tap,tab}){
+export async function provision({page,tap,tab,staged}){
   const approve=async()=>{
     await page.locator('#screen[data-page="-2"]').waitFor();await page.waitForTimeout(740);
     await tap(315,338);await page.locator('#screen[data-page="-2"]').waitFor({state:"hidden"});
@@ -35,6 +35,8 @@ export async function provision({page,tap,tab}){
   await page.selectOption("#shortcut","app.pot");await page.selectOption("#triple","11");await page.selectOption("#hold","4");
   await page.check("#daily");await page.fill("#alarm","07:07");
   await page.click("#wifiOptions summary");await page.fill("#ssid","LabWifi");await page.fill("#wifiKey","ExampleOnly");
+  await page.click("#keepWifi");await page.fill("#ssid","Taller");await page.fill("#wifiKey","Taller-sample");await page.click("#keepWifi");
+  await page.fill("#ssid","Do not keep");await page.fill("#wifiKey","Forgotten");
   await page.click("#apply");await page.locator("#settingsInfo").filter({hasText:/aplicats/}).waitFor();
   // Hide Marea, move Meridià and add a passive widget using the watch.
   // Meridià lives in local slot 11, and must land at slot 10 on the board.
@@ -48,7 +50,21 @@ export async function provision({page,tap,tab}){
   // Provision from an encrypted profile after the original page has gone
   // away, as when a user receives the physical watch several days later.
   await tab("profile");const phrase="Mica lab fixture 07";
-  await page.fill("#phrase",phrase);await page.fill("#repeat",phrase);await page.click("#persist");
+  await page.fill("#phrase",phrase);await page.fill("#repeat",phrase);
+  if(staged){
+    const download=page.waitForEvent("download");
+    await page.click("#export");const file=await (await download).path();
+    await page.reload();await page.locator("body.direct").waitFor();
+    assert.equal(await page.inputValue("#wifiKey"),"");
+    await tab("profile");await page.setInputFiles("#archive",file);
+    await page.locator("#persist").filter({hasText:/Revisa la còpia/}).waitFor();
+    await page.fill("#phrase",phrase);page.once("dialog",d=>d.accept());await page.click("#persist");
+    await page.locator('[data-page="start"]').waitFor();
+    await tab("voice");
+    await page.setInputFiles("#watchBridge",{name:"mica-private.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(staged))});
+    await page.locator("#watchBridgeStatus").filter({hasText:/preparat/}).waitFor();
+  }else{
+  await page.click("#persist");
   await page.locator("#profileReport").filter({hasText:/desat al Mac/}).waitFor();
   await page.click("#lock");await page.locator("#welcomeBack").waitFor();
   assert.notEqual(await page.inputValue("#name"),"Mica lluna");
@@ -56,6 +72,7 @@ export async function provision({page,tap,tab}){
   await page.click("#welcomeBack");await page.fill("#phrase",phrase);await page.click("#persist");
   try{await page.locator("#profileLink").filter({hasText:/El meu perfil/}).waitFor()}
   catch(e){console.error("Reload",await page.textContent("#profileReport"));throw e}
+  }
   assert.equal(await page.inputValue("#name"),"Mica lluna");
   assert.equal(await page.inputValue("#ssid"),"LabWifi");
   assert.equal(await page.locator("#swipes").evaluate(e=>e.selectedIndex),2);
@@ -83,4 +100,39 @@ export async function labRoutes(page,digest,link,claim){
     assert.equal(route.request().headers()["x-mica-profile"],"lab-device");
     claim();await route.fulfill({json:link});
   });
+}
+// The same controls must work over the real W1 transport without the keys
+// being returned by the device at any point in the exchange.
+export async function wireless({page,box,screen,kind}){
+  const button=n=>box.getByRole("button",{name:n,exact:true}).click();
+  const names=()=>box.locator(".wnName b").allTextContents();
+  const verify=async()=>{
+    await box.locator(".wnNotice").filter({hasText:/desats i verificats/}).waitFor({timeout:26000});
+    assert.equal(await box.locator('input[type="password"]').inputValue(),"");
+    assert(!/ExampleOnly|Forgotten|Taller-sample|phone-sample/.test(await box.innerText()));
+  };
+  await button("Llegeix les xarxes");
+  await box.locator(".wnName").first().waitFor({timeout:26000});
+  assert.deepEqual(await names(),["LabWifi","Taller","Do not keep"]);
+  await button("Edita LabWifi");assert.equal(await box.locator('input[type="password"]').inputValue(),"");
+  await button("Cancel·la");
+  await button("Oblida Do not keep");await button("Oblida");
+  await button("+ Afegeix una xarxa");
+  await box.locator("[placeholder]").fill("Mòbil");
+  await box.locator('input[type="password"]').fill("phone-sample");
+  await button("A la llista");
+  await button("Puja Mòbil");await button("Puja Mòbil");
+  await box.locator(".wn .wnCheck input").first().uncheck();
+  await button("Desa a la Mica");await verify();
+  assert.deepEqual(await names(),["Mòbil","LabWifi","Taller"]);
+  assert(!await box.locator(".wn .wnCheck input").first().isChecked());
+  await button("Puja LabWifi");
+  await box.locator(".wn .wnCheck input").first().check();
+  await button("Desa a la Mica");await verify();
+  await button("Torna a llegir");
+  await box.locator(".wnNotice").filter({hasText:/^$/}).waitFor({state:"attached"});
+  assert.deepEqual(await names(),["LabWifi","Mòbil","Taller"]);
+  assert(await box.locator(".wn .wnCheck input").first().isChecked());
+  await screen("wireless-"+kind);
+  console.log(kind,"· three Wi-Fi SSIDs, private keys, signed-in list editing, pause and readback OK");
 }

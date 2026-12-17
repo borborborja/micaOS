@@ -5,13 +5,14 @@ import {createInterface} from "node:readline";
 import {strict as assert} from "node:assert";
 import {laboratory} from "./live.mjs";
 import {central} from "./gatt.mjs";
-import {provision,labRoutes} from "./transfer.mjs";
+import {provision,labRoutes,wireless} from "./transfer.mjs";
 
 const bus=createServer(),connection=once(bus,"connection");
 bus.listen(process.argv[2]);await once(bus,"listening");console.log("READY");
 const [peer]=await connection,stdin=[];
 for await(const chunk of process.stdin)stdin.push(chunk);
 const {digest,link}=JSON.parse(Buffer.concat(stdin));
+const standalone=process.env.MICA_STATIC_LAB==="1"?digest:null;
 let gatt,pending,links=0,writes=0,config=0,fragments=0,validated=false,notifications=Promise.resolve();
 const channel=createInterface({input:peer});
 channel.on("line",line=>{
@@ -33,7 +34,7 @@ async function exchange(value){
 const send=bytes=>exchange("W"+bytes.toString("hex"));
 try{
   await laboratory(async({page,tap,screen,tab})=>{
-    await provision({page,tap,tab});
+    await provision({page,tap,tab,staged:standalone?link:null});
     await tab("ble");
     const report=async re=>{
       try{await page.locator("#bleReport").filter({hasText:re}).waitFor({timeout:26000})}
@@ -95,10 +96,14 @@ try{
     await page.click("#writeBLE");
     await page.locator("#reviewBLE").waitFor({timeout:135000});
     assert.match(await page.textContent("#bleReport"),/Configuració rebuda/);
-    assert.equal(links,1);assert.equal(config,2);assert(fragments>=325);
+    assert.equal(links,standalone?0:1);assert.equal(config,2);assert(fragments>=325);
     await page.click("#cloneBLE summary");await page.click("#quickBLE summary");
     page.once("dialog",d=>d.accept());await page.click("#bleWear");await report(/Aparença verificada/);
     assert.equal(await page.textContent("#bleName"),"Mica lluna");
+    await page.click("#bleWifi");
+    await page.locator("#studio #connection").filter({hasText:/per a apps/}).waitFor();
+    await wireless({page,box:page.locator("#studio #wifiRemote"),screen,kind:"ble"});
+    await tab("ble");
     await page.click("#quickBLE summary");await page.click("#bleKeys");
     const box=page.locator("#studio");
     const connected=box.locator("#connection");
@@ -185,8 +190,8 @@ try{
     await report(/perdut/);assert(await page.isVisible("#connectBLE"));
     console.log("Web Bluetooth · CDP chooser, encrypted-write guard, subscription,",writes,"acknowledged writes,",
       fragments,"Studio fragments, no link before review, physical workshop, draft on reconnect, readback and disconnect OK");
-  },{timeout:17000,before:async page=>{
-    await labRoutes(page,digest,link,()=>links++);
+  },{standalone,timeout:17000,before:async page=>{
+    if(!standalone)await labRoutes(page,digest,link,()=>links++);
     gatt=await central(page,async(op,bytes)=>{
       if(op==="connect"||op==="subscribe")return exchange(op);
       if(!validated){

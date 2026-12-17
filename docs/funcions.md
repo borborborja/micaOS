@@ -12,6 +12,7 @@ Funcions de referència a [On its own](https://nuv1.com/on-its-own/), [Character
 
 | Funció | Implementació a micaOS |
 |---|---|
+| [Connexions](connexions.md) | Gestió per USB o Bluetooth des de l’instal·lador, panell propi amb PIN i Pocket. Fins a cinc Wi-Fi de 2,4 GHz, ordre de preferència, cerca, prova, pausa i eliminació. El punt d’accés del mòbil permet compartir internet sense Pocket. |
 | Primer ús | Web Serial per USB, configuració amb QR i PIN sense compte, hora manual o sincronitzada per xarxa, USB o Bluetooth. |
 | Personatge | Llavor original amb brot, expressions de píxel o formes arrodonides. Mira, parpelleja, reacciona al moviment, al tacte, a les carícies, al nivell de bateria, al moment del dia i a la conversa. |
 | Mascota pròpia | Una animació de píxels creada al [taller](taller.md), amb reaccions al tacte i a la conversa i fins a setze direccions de mirada. Funciona sense xarxa després d’adoptar-la. |

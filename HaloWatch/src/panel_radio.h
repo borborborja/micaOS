@@ -21,7 +21,14 @@ struct List {
     return true;
   }
 };
+// On-watch discovery always runs with the phone and access point off.
+bool startScan();
+int scanCount(); // -1 running, -2 failed
+List::Row row(unsigned index);
+void clearScan();
+bool probe();
 bool begin(PortalInfo &session);
 bool search(List &result);
+bool listen(List &result);
 void end();
 }

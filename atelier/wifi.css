@@ -1,0 +1,32 @@
+.wn{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0;margin:13px 0;color:inherit;font:inherit;--wn-mint:#8bebcc;--wn-text:#bacacb;--wn-bg:#222f31}
+.wn [hidden],.wn:empty,.wn .wnNotice:empty{display:none!important}
+.wn .wnTop,.wn .wnRow,.wn .wnButtons,.wn .wnRemove{display:flex;align-items:center;gap:6px;min-width:0}
+.wn .wnTop{justify-content:space-between;font-size:15px;margin-top:3px}
+.wn .wnTop span{color:var(--wn-text);font-size:13px;font-variant-numeric:tabular-nums}
+.wn .wnRow{border-bottom:1px solid #ffffff14;padding:3px 0 7px;gap:3px;flex-wrap:nowrap}
+.wn .wnRow button,.wn .wnRow button:hover,.wn .wnButtons button,.wn .wnRemove button,.wn .wnAdd,.wn .wnAction{flex:none;min-width:0;min-height:44px;font:inherit;font-size:14px;cursor:pointer;margin:0;border:none;line-height:1.35;font-weight:600;background:var(--wn-bg);color:var(--wn-mint);border-radius:16px;padding:10px 12px}
+.wn .wnRow .wnName,.wn .wnRow .wnName:hover{flex:1;display:grid;gap:4px;justify-content:stretch;grid-template-columns:minmax(0,1fr);padding:4px;background:none;color:inherit;word-break:normal;overflow-wrap:anywhere;white-space:pre-wrap;text-align:left}
+.wn .wnName b,.wn .wnName small{display:block;color:inherit;line-height:1.36;min-width:0;font-size:15px;direction:ltr;unicode-bidi:isolate}
+.wn .wnName small{font-size:12px;color:var(--wn-text);font-weight:500;white-space:normal}
+.wn .wnRow .wnIcon,.wn .wnRow .wnIcon:hover{width:41px;height:44px;font-size:21px;padding:0}
+.wn .wnRed,.wn .wnRow .wnRed,.wn .wnRemove .wnRed{color:#ffb5ab}
+.wn .wnCheck input[type=checkbox]{appearance:none;box-sizing:border-box;cursor:pointer;position:relative;margin:0;padding:0;width:46px;min-height:0;height:28px;flex:none;border:0;border-radius:20px;background:#50605e}
+.wn .wnCheck input[type=checkbox]::before{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:50%;background:#eef9f7}
+.wn .wnCheck input[type=checkbox]:checked{background:var(--wn-mint)}
+.wn .wnCheck input[type=checkbox]:checked::before{left:22px;background:#0b3229}
+@media(forced-colors:active){.wn .wnCheck input[type=checkbox]{appearance:auto}.wn .wnCheck input[type=checkbox]::before{display:none}}
+.wn .wnCheck{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;font-size:15px;cursor:pointer}
+.wn .wnHint,.wn .wnNotice,.wn .wnRemove p{font-size:14px;line-height:1.5;margin:0;overflow-wrap:anywhere}
+.wn .wnHint{color:var(--wn-text)}
+.wn .wnRemove{flex-wrap:wrap;justify-content:flex-end}
+.wn .wnRemove p{width:100%}
+.wn .wnButtons{justify-content:flex-end;flex-wrap:wrap;margin:12px 0 0}
+.wn .wnAction,.wn .wnButtons .wnAction{background:var(--wn-mint);color:#08241d}
+.wn .wnButtons .wnAction{flex:1}
+.wn .wnFields{border:1px solid #8bebcc42;padding:14px;border-radius:20px;display:grid;gap:12px;min-width:0;margin:12px 0}
+.wn .wnFields label:not(.wnCheck){display:grid;gap:6px;margin:0;font-size:14px;min-width:0;font-weight:600}
+.wn .wnFields input:not([type=checkbox]){min-width:0;width:100%;box-sizing:border-box;font:inherit;font-size:16px;color:#f8ffff;background:#0c1415;border:1px solid #94b5af33;border-radius:12px;padding:12px}
+.wn button:disabled,.wn .wnRow button:disabled{opacity:.34;cursor:default}
+.wn button:focus-visible,.wn input:focus-visible{outline:2px solid var(--wn-mint);outline-offset:2px}
+.wn .wnRow button:hover:not(:disabled),.wn button:hover:not(:disabled){filter:brightness(1.25)}
+@media(max-width:370px){.wn .wnRow .wnIcon,.wn .wnRow .wnIcon:hover{width:36px}.wn .wnButtons button{padding:10px}.wn .wnFields{padding:11px}}

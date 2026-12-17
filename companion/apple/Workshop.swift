@@ -288,7 +288,7 @@ struct PocketPortrait:View {
         let invalid=PocketError("Revisa l’enllaç amb la Mica.")
         guard channel.studio===self,let watch,watch==channel.peer,frame.utf8.count<=232,
               let data=Data(base64Encoded:frame),(10...172).contains(data.count),data[0]==64,
-              "?DIKS+:=-MX".utf8.contains(data[1]) else {throw invalid}
+              "?DIKSN+:=-MX".utf8.contains(data[1]) else {throw invalid}
         let id=String(decoding:data[2..<10],as:UTF8.self)
         guard id.utf8.count==8,let token=UInt32(id,radix:16),token != 0,
               id==String(format:"%08x",token) else {throw invalid}

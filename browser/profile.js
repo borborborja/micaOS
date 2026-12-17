@@ -33,8 +33,7 @@ function checkedPets(pets){
 async function validated(data,overlays=new Map()){
   const bad=()=>new Error("El perfil conté dades incompatibles. Es conserva la sessió actual.");
   if(data?.version!==1||!Array.isArray(data.files)||![10,14].includes(data.files.length)||!data.radio||!data.voice)throw bad();
-  const {ssid,password}=data.radio;
-  const network=checkWifi(ssid,password,!password),shelf=checkedPets(data.pets);
+  const network=MicaWireless.credentials(MicaWireless.profile(data.radio)),shelf=checkedPets(data.pets);
   const v=data.voice;
   if(!["talk","agent"].includes(v.engine)||!Object.keys(voiceOptions()).every(k=>typeof v[k]==="string"&&v[k].length<=1024&&
     !/[\x00-\x1f\x7f]/.test(v[k])))throw bad();
@@ -71,20 +70,21 @@ function profileView(){
   const s=settings(),home=currentHome();
   $("profileTitle").textContent=importing?"Importa una còpia":locked?"Obre la teva Mica":active?"El teu perfil":"Desa la teva Mica";
   $("saveInfo").textContent=importing?"Introdueix la contrasenya de la còpia. Podràs revisar el canvi abans d’aplicar-lo.":
+    direct?"Els canvis duren fins que tanques la pestanya. Desa un fitxer .micaweb xifrat o importa una còpia de Mica Web.":
     locked?"Hi ha un perfil xifrat en aquest Mac. Obre’l per recuperar els ajustos i les apps.":
     active?"El desament automàtic està activat en aquesta pestanya. Bloqueja el perfil abans de deixar el Mac.":
     "Xifra el que has preparat i recupera-ho quan vulguis. Els canvis aplicats es desaran automàticament en aquest Mac.";
   $("profileItems").replaceChildren(node("b","Sessió actual · "+s.name),
     node("p",[s.daily?"Alarma "+pad(Math.floor(s.alarm/60))+":"+pad(s.alarm%60):"",
       agenda.subscriptions().length?agenda.subscriptions().length+" subscripcions amb les dades d’accés":"",
-      wifi.ssid?"Wi-Fi configurat":"",home?home.tiles.length+" entitats":"",record(g,8)?"Mascota personalitzada":"",
+      wifi.ssid?"Wi-Fi · "+MicaWireless.profile(wifi).length:"",home?home.tiles.length+" entitats":"",record(g,8)?"Mascota personalitzada":"",
       Array.from({length:8},(_,i)=>record(g,i)).filter(Boolean).length+" apps"].filter(Boolean).join(" · ")));
   show("phraseRow",!active);show("repeatRow",!active&&!load);show("keepPhrase",!active&&!load);
   show("cancelLoad",!!importing);show("lock",active);
   show("export",!importing);show("import",!importing);show("removeProfile",active&&!!revision);
   $("persist").textContent=importing?"Revisa la còpia":locked?"Desbloqueja":active?"Desa ara":"Desa i xifra";
   const recover=vaultDamaged&&!importing;
-  show("persist",!recover);
+  show("persist",!recover&&(!direct||!!importing));
   if(recover){
     $("profileTitle").textContent="Recupera la teva Mica";
     $("saveInfo").textContent="El fitxer del Mac està malmès. Importa una còpia .micaweb amb la contrasenya original. El fitxer malmès es conservarà a part.";
@@ -136,7 +136,7 @@ async function loadProfile(){
     const summary=[copy?"Importa aquest perfil?":"Substitueix la sessió actual?",
       "Rellotge · "+data.preferences.name,
       "OpenClaw · "+(data.voice.url||"sense configurar"),"Casa · "+(house?.url||"sense configurar"),
-      copy&&next.calendars.length?"En acceptar, Mica Web podrà consultar amb les credencials desades aquests calendaris · "+next.calendars.map(c=>new URL(c.url).host).join(", "):"",
+      direct&&next.calendars.length?"Les subscripcions del fitxer es conservaran, sense consultar-les en aquest mode.":copy&&next.calendars.length?"En acceptar, Mica Web podrà consultar amb les credencials desades aquests calendaris · "+next.calendars.map(c=>new URL(c.url).host).join(", "):"",
       house&&!house.tls?"ATENCIÓ · Aquest perfil utilitza HTTP sense xifrar.":"",
       notes.count()?"Les notes de veu de la pestanya es perdran.":"",
       agenda.hasData()?"Es perdran les cites i els esborranys de l’agenda de la pestanya.":"",
@@ -146,14 +146,16 @@ async function loadProfile(){
   if(bridgeState.running&&[...(next.voice.engine==="talk"?talkFields:[]),"url","session","engine","port","host"].some(k=>(bridgeState.saved[k]||"")!==(next.voice[k]||""))){
     throw Error("El pont utilitza una altra configuració. Atura’l a Veu abans de carregar aquest perfil.");
   }
-  if(copy){
+  if(direct){
+    dropStagedLink();
+  }else if(copy){
     revision=(await vault(vaultDamaged?"restore":"save",{revision,content:importing,confirm:vaultDamaged})).revision;
     vaultDamaged=false;
   }
   else revision=envelope.revision;
   clearEditor();tickets.clear();clearTurn();wifi=next.network;collection=next.shelf;
   installGuest(next.guest);setVoice(next.voice);
-  profileKey=key;profileSalt=salt;importing="";changeId=savedId=0;conflict=false;
+  profileKey=direct?null:key;profileSalt=direct?"":salt;importing="";changeId=savedId=0;conflict=false;
   agenda.restore(next.calendars);profileView();updateOverview();showTab("start");
   notify("Perfil obert. Les càmeres i el micròfon continuen apagats.");
 }
@@ -180,6 +182,7 @@ async function protect(){
 }
 async function exportProfile(){
   requireApplied();
+  const when=changeId;
   let content;
   if(revision&&!profileKey){
     if(activeChanges())throw Error("Desbloqueja el perfil primer. La còpia desada no inclou els canvis d’aquesta sessió.");
@@ -193,6 +196,7 @@ async function exportProfile(){
   link.href=URL.createObjectURL(new Blob([content],{type:"application/octet-stream"}));
   link.download="Mica-"+new Date().toISOString().slice(0,10)+".micaweb";link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),4000);
+  if(direct)savedId=when;
   feedback("profileReport","Còpia xifrada preparada. Desa-la en un lloc segur.");
 }
 function wipePass(){$("phrase").value=$("repeat").value=""}

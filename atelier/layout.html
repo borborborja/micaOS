@@ -6,8 +6,12 @@
     <button id="designsTab" type="button" aria-pressed="false">Crea</button>
     <button id="menuTab" type="button" aria-pressed="false">Menú</button>
   </div>
-  <div class="connection"><i id="dot"></i><span id="connection"></span><button class="link" id="sync" type="button">Actualitza</button></div>
+  <div class="connection"><i id="dot"></i><span id="connection"></span><button id="wifiTab" class="link" type="button" aria-pressed="false" hidden>Wi-Fi</button><button class="link" id="sync" type="button">Actualitza</button></div>
   <div id="statusBox" hidden><div class="flex"><span id="status" role="status" aria-live="polite"></span><button class="link" id="cancel" type="button" hidden>Cancel·la</button></div><progress id="progress" max="1" value="0" hidden></progress></div>
+  <section id="wifi" aria-label="Wi-Fi del rellotge" hidden>
+    <div class="heading"><h2>Wi-Fi del rellotge</h2></div>
+    <div id="wifiRemote"></div>
+  </section>
   <section id="arrange" hidden aria-labelledby="arrangeTitle">
     <div class="heading">
       <h2 id="arrangeTitle">Pantalla d’inici</h2>

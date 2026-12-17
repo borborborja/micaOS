@@ -25,6 +25,12 @@ El Taller de [Mica Web](mica-web.md) comparteix l’editor i els paquets amb Poc
 3. Amb la connexió establerta comprova l’hora. Canvia el color o el nom a Pocket i espera el retorn de la Mica. Si falla l’enllaç, desconnecta els altres telèfons que el puguin estar utilitzant. Si has restaurat o reiniciat les dades del rellotge, oblida l’antic enllaç als ajustos del sistema i torna’l a crear.
 4. Activa només les funcions que faràs servir. Mantén Pocket oberta durant les primeres proves. El sistema operatiu pot suspendre-la en segon pla. L’enllaç Bluetooth real encara s’ha de validar a la placa.
 
+## Xarxes Wi-Fi
+
+Amb Pocket enllaçat, toca **Xarxes Wi-Fi → Llegeix les xarxes**. Confirma la consulta a la Mica i veuràs els noms i l’estat de fins a cinc xarxes de 2,4 GHz. Utilitza les fletxes per establir la prioritat. Pots afegir-ne una, posar en pausa la connexió automàtica, canviar una clau o oblidar una xarxa. Acaba amb **Desa a la Mica** i accepta el canvi al canell. Les claus existents es queden al rellotge. Aquesta funció necessita micaOS RC12 o posterior.
+
+Pocket comparteix dades específiques per Bluetooth. Per donar internet a la Mica, activa el punt d’accés Wi-Fi del mòbil o utilitza una xarxa coneguda. El punt d’accés funciona també amb Pocket tancat. [Connexions i Wi-Fi](connexions.md)
+
 ## Ordena l’inici
 
 Amb la Mica connectada i desbloquejada, toca **Ordena l’inici** a la portada de Pocket. Prem **Afegeix**, tria **Esferes** o **Ginys** i arrossega un element al lloc que vulguis. Mou una pàgina pels sis punts o deixa-la anar a **Treu de l’inici**. Toca l’esfera que vols activar. Acaba amb **Sincronitza** i confirma-ho al canell. Necessites el firmware RC10 o posterior.

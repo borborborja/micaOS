@@ -33,17 +33,29 @@ function operation(button,report,act){
 }
 const program=decode($("program").textContent);
 $("program").remove();
-if(location.protocol!=="http:"||location.hostname!=="127.0.0.1"||!isSecureContext)
-  throw Error("Obre Mica Web amb l’app del Mac o amb «Obre-Mica-Web.command». El fitxer HTML sol no pot connectar els serveis.");
-const session=location.hash.slice(1)||sessionStorage.getItem("mica-panel")||"";
-history.replaceState(null,"","/mica");
-if(!/^[a-zA-Z0-9_-]{43}$/.test(session))throw Error("Falta la sessió local. Obre Mica Web amb el llançador del Mac.");
-sessionStorage.setItem("mica-panel",session);
+// The physical controls and encrypted files also work with no local
+// service. Only the authenticated /mica document may use the loopback API.
+const direct=!(location.protocol==="http:" && location.hostname==="127.0.0.1" && location.pathname==="/mica");
+if(!isSecureContext || window!==window.top)
+  throw Error("Obre Mica Web en una pestanya de Chrome o Edge, amb el fitxer descarregat o per HTTPS.");
+let session="";
+if(!direct){
+  session=location.hash.slice(1)||sessionStorage.getItem("mica-panel")||"";
+  history.replaceState(null,"","/mica");
+  if(!/^[a-zA-Z0-9_-]{43}$/.test(session))throw Error("Falta la sessió local. Obre Mica Web amb el llançador del Mac.");
+  sessionStorage.setItem("mica-panel",session);
+}else{
+  const csp=document.createElement("meta");
+  csp.httpEquiv="Content-Security-Policy";
+  csp.content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; connect-src 'none'; media-src data: blob:; img-src data: blob:; worker-src blob:; base-uri 'none'; form-action 'none'";
+  document.head.append(csp);
+}
 let bridgeState={},g,source,tab="",studio=null,houseBusy=false,usb=null,media=null,call=null;
 const randomID=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(x=>hex(x,2)).join("");
 const cancelled=()=>new DOMException("Operació cancel·lada.","AbortError");
 function problem(message,issue){return Object.assign(new Error(message),{issue})}
 async function request(path,data,{generation=bridgeState.generation||"",signal,keepalive=false}={}){
+  if(direct)throw Error("Per consultar aquest servei, obre Mica Web amb el pont local o utilitza Pocket.");
   let r;
   try{
     r=await fetch(path,{method:"POST",headers:{"X-Mica-Session":session,"X-Mica-Profile":generation,

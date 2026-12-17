@@ -39,6 +39,8 @@ mbed=(-Ibuild/mbedtls-3.6.6/include -Lbuild/mbed-host/library)
 ble=(-Itests/ble -Itests/host)
 "${check[@]}" "${mbed[@]}" tests/model.cpp -lmbedcrypto -o build/model
 build/model
+"${check[@]}" tests/wifi_join.cpp -o build/wifi-join
+build/wifi-join
 "${check[@]}" tests/wake.cpp -o build/wake
 build/wake
 "${check[@]}" tests/mini.cpp -o build/mini

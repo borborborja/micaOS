@@ -344,6 +344,21 @@ static bool scenario(){
       WEB_CHECK(Mica::options().color==1 && Mica::brightness==3 && !strcmp(Mica::network().password,"testing only"));
       WEB_CHECK(call("/settings",R"({"ssid":"","password":""})")==200);
       for (const auto c:Mica::network().password)WEB_CHECK(c==0);
+      // Seed two credentials through the actual AP settings handler.
+      WEB_CHECK(call("/settings",R"({"networks":"5701000102030000000508486f7573656c61622d6b65797306094d6f62696c656c61622d70686f6e65","lightTone":1,"lightLevel":2,"alarmSound":2})")==200);
+      WEB_CHECK(call("/state")==200 && strstr(data,"House") && strstr(data,"Mobile") && strstr(data,"\"revision\":4") &&
+                strstr(data,"\"lightTone\":1") && strstr(data,"\"lightLevel\":2") && strstr(data,"\"alarmSound\":2") &&
+                !strstr(data,"lab-keys") && !strstr(data,"lab-phone") && !strstr(data,"6c61622d70686f6e65"));
+      WEB_CHECK(!strcmp(Mica::network().password,"lab-keys"));
+      WEB_CHECK(call("/settings",R"({"networks":"5701000102030000000508486f7573656c61622d6b65797306094d6f62696c656c61622d70686f6e65","brightness":2})")==400 && Mica::brightness==3);
+      WEB_CHECK(call("/settings",R"({"networks":"57010000020400000006ff4d6f62696c6505ff486f757365","password":"one-more"})")==400);
+      WEB_CHECK(call("/settings",R"({"networks":"57010000020400000006ff4d6f62696c6505ff486f757365"})")==200);
+      WEB_CHECK(Mica::Wireless::read().count==2 && !Mica::Wireless::read().enabled && !Mica::network().ssid[0]);
+      WEB_CHECK(call("/state")==200 && strstr(data,"Mobile") && strstr(data,"House") &&
+                strstr(data,"Mobile")<strstr(data,"House") && !strstr(data,"lab-phone") && !strstr(data,"lab-keys"));
+      WEB_CHECK(call("/settings",R"({"networks":"570100000005000000"})")==200);
+      WEB_CHECK(!Mica::Wireless::read().count && !Mica::Wireless::read().enabled && Mica::Wireless::read().revision==6);
+      esp_rom_printf("MICA WEB known networks, revision, privacy, alarm sound and torch OK\n");
       esp_rom_printf("MICA WEB profile OK, radio, clock, memory and origin checks\n");
       ++stage;break;
     case 8:
@@ -406,6 +421,9 @@ static bool scenario(){
       WEB_CHECK(!Mica::otaPending && !strcmp(esp_ota_get_running_partition()->label,"app0"));
       WEB_CHECK(recordings_count()==2 && recordings_find(1).id==1 && !recordings_find(3).id);
       WEB_CHECK(Mica::brightness==3 && !strcmp(Mica::options().name,"Xispa") && !Mica::network().ssid[0]);
+      WEB_CHECK(!Mica::Wireless::read().enabled && !Mica::Wireless::read().count &&
+                Mica::Wireless::read().revision==6 && Mica::options().lightTone==1 &&
+                Mica::options().lightLevel==2 && Mica::Wake::shared.sound()==2);
       WEB_CHECK(restoreStudio());
       esp_rom_printf("MICA WEB automatic rollback to app0 kept two notes and settings\n");
       stage=99;

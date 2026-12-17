@@ -7,14 +7,10 @@ Issue join(const Profile &profile,bool (*stopping)()) {
   // HTTP is explicit opt-in, bound to the provisioned network name and a
   // literal RFC 1918 address. Never resolve a name for cleartext traffic.
   if(!profile.view.tls && profile.wifi!=(Studio::checksum(wifi.ssid,strlen(wifi.ssid))|1u))return Issue::Network;
-  WiFi.persistent(false);
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(false);
-  WiFi.begin(wifi.ssid,wifi.password[0]?wifi.password:nullptr);
-  const auto start=millis();
-  while(!stopping() && WiFi.status()!=WL_CONNECTED && millis()-start<11000)delay(40);
+  const bool connected=Mica::Wireless::join(stopping,15500,profile.view.tls?nullptr:wifi.ssid);
   if(stopping())return Issue::Cancelled;
-  if(WiFi.status()!=WL_CONNECTED)return Issue::Wifi;
+  if(!connected || WiFi.status()!=WL_CONNECTED)return Issue::Wifi;
+  if(!profile.view.tls && strcmp(WiFi.SSID().c_str(),wifi.ssid))return Issue::Network;
   if(!profile.view.tls) {
     auto number=[](IPAddress ip){return uint32_t(ip[0])<<24 | uint32_t(ip[1])<<16 | uint32_t(ip[2])<<8 | ip[3];};
     const auto mask=number(WiFi.subnetMask()),local=number(WiFi.localIP());
@@ -25,5 +21,5 @@ Issue join(const Profile &profile,bool (*stopping)()) {
   if(profile.view.tls && !Mica::validTime(time(nullptr)) && !Mica::ensureClock(6000))return Issue::Clock;
   return Issue::Ok;
 }
-void leave(){WiFi.disconnect(true,false);}
+void leave(){Mica::Wireless::leave();}
 } // namespace Casa::Radio

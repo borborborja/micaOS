@@ -42,6 +42,7 @@ struct Transfer {
   unsigned sent=0,lines=0;
   void reset() {
     data.reset();
+    if(op=='N' || op=='W')Casa::wipe(replies,sizeof(replies));
     phase=Idle;cancelled=false;keyVersion=0;
     lines=sent=position=size=slot=hidden=0;crc=token=0;op=0;
     ticket={};app={};pet={};home=Casa::emptyView;saved={};
@@ -332,11 +333,54 @@ static const char *layoutChange(Transfer &t,bool apply){
   strcpy(offer.title,order.pages);
   return nullptr;
 }
+// Deliberate operation, never part of a passive inventory/status request.
+// No credential or digest of a saved credential crosses this boundary.
+void networkReply(Transfer &t,const Mica::Wireless::View &v){
+  t.sent=0;t.lines=v.count+2;
+  snprintf(t.replies[0],replySize,"@%08lxN|1|%08lx|%u|%u|%u|%u",(unsigned long)t.token,
+    (unsigned long)v.revision,unsigned(v.enabled),unsigned(v.last),unsigned(v.state),unsigned(v.count));
+  for(unsigned i=0;i<v.count;++i){
+    const auto &name=v.names[i];
+    auto *line=t.replies[i+1];
+    const int prefix=snprintf(line,replySize,"@%08lxW|%u|",(unsigned long)t.token,unsigned(name.secured));
+    const auto *p=(const unsigned char *)name.ssid;
+    const char *digits="0123456789abcdef";
+    auto *out=line+prefix;
+    while(*p){*out++=digits[*p>>4];*out++=digits[*p&15];++p;}
+    *out=0;
+  }
+  snprintf(t.replies[v.count+1],replySize,"@%08lx=",(unsigned long)t.token);
+}
+const char *networks(Transfer &t,bool commit){
+  if(Mica::otaPending || Mica::closing || Mica::locked)return "!busy";
+  auto &offer=t.ticket;
+  offer.token=t.token;
+  offer.color=0;
+  if(t.op=='N'){
+    offer.kind=Kind::NetworkNames;offer.crc=t.token;
+    if(commit)networkReply(t,Mica::Wireless::read());
+    return nullptr;
+  }
+  if(t.size<Mica::Wireless::header || t.data.get()[2]!=0)return "!format";
+  if(checksum(t.data.get(),t.size)!=t.crc)return "!crc";
+  Mica::Wireless::View next;
+  if(auto error=Mica::Wireless::update(t.data.get(),t.size,next,commit))return error;
+  if(commit)networkReply(t,next);
+  else{
+    offer.kind=Kind::NetworkEdit;offer.crc=t.crc;offer.bytes=t.size;
+    offer.entities=next.count;offer.parts=next.enabled?1:0;
+    if(next.count)strcpy(offer.host,next.names[0].ssid);
+    const auto old=Mica::Wireless::read();
+    for(unsigned i=0;i<old.count;i++)if(next.find(old.names[i].ssid)<0)offer.controls++;
+  }
+  return nullptr;
+}
 // Only the loop task parses or writes files. The lock protects short transfers
 // of ownership and snapshots, never a flash read, file commit or radio write.
 const char *prepare(Transfer &t) {
   const auto &idx=desk->index;
   if(t.op=='?'){inventory(t);return nullptr;}
+  if(t.op=='N' || t.op=='W')return networks(t,false);
   if(!idx.available)return "!storage";
   if(t.op=='D')return homeDetails(t);
   if(t.op=='K'){
@@ -450,6 +494,7 @@ const char *prepare(Transfer &t) {
 }
 const char *commit(Transfer &t) {
   if(Mica::otaPending || Mica::closing || Mica::locked)return "!busy";
+  if(t.op=='N' || t.op=='W')return networks(t,true);
   if(t.op=='L')return layoutChange(t,true);
   if(t.op=='B') {
     if(t.link!=Link::Phone || !profile.apply || !t.ticket.parts ||
@@ -581,7 +626,7 @@ bool input(Link source,const void *frame,size_t bytes) {
     // Keep @K<nonce> and its v1 response byte-for-byte compatible with RC7.
     if(bytes!=10 && !(bytes==11 && p[10]>='2' && p[10]<='4'))return false;
     t.keyVersion=bytes==11?p[10]:'1';
-  } else if(op=='?' || op=='D' || op=='I') {
+  } else if(op=='?' || op=='D' || op=='I' || op=='N') {
     if(bytes!=10 || (op=='I' && (source!=Link::Phone || !profile.info)))return false;
   } else if(op=='-' || op=='S') {
     if(bytes!=19)return false;
@@ -598,6 +643,7 @@ bool input(Link source,const void *frame,size_t bytes) {
     if(p[10]=='A' || p[10]=='F') {if(size>Scene::maxBytes)return false;}
     else if(p[10]=='P'){if(!Files::validSize(petSlot,size))return false;}
     else if(p[10]=='L'){if(size<15 || size>14+Mica::HomeOrder::limit)return false;}
+    else if(p[10]=='W') {if(size<Mica::Wireless::header || size>Mica::Wireless::maximum)return false;}
     else if(p[10]=='B') {if(source!=Link::Phone || !profile.review || !profile.apply || size>4096)return false;}
     else if(p[10]!='H' || size>Casa::maxBytes)return false;
     t.data=Files::allocate(size);
@@ -610,7 +656,7 @@ bool input(Link source,const void *frame,size_t bytes) {
   return true;
 }
 bool response(Link source,char (&out)[replySize]) {
-  if(!desk)return false;
+  if(!desk || Mica::locked || Mica::closing)return false;
   Guard hold(mutex);
   auto &t=desk->tx;
   if((t.phase!=Done && t.phase!=Review) || t.cancelled || t.link!=source || t.sent>=t.lines)return false;
@@ -664,14 +710,16 @@ void poll() {
     else if(issue)t.result(issue);
     else if(t.op=='?' || t.op=='D' || t.op=='I' || t.op=='K') {t.phase=Done;t.time=millis();}
     else if(t.op=='M') {t.phase=Writing;write=true;}
-    else if((t.op=='B'||t.op=='L')?desk->active>=0:int(t.slot)==desk->active)t.result("!active");
+    else if((t.op=='B'||t.op=='L'||t.op=='N'||t.op=='W')?desk->active>=0:int(t.slot)==desk->active)t.result("!active");
+    else if((t.op=='N' || t.op=='W') && (t.link==Link::Demo || t.link==Link::Panel)){t.phase=Writing;write=true;}
     else if(t.op=='L' && t.link==Link::Demo){t.phase=Writing;write=true;}
     else {t.result("?",Review);t.ticket.stamp=t.time;}
   }
   if(write) {
     auto result=commit(t);
     Guard hold(mutex);
-    if(t.cancelled)t.reset();
+    if(t.cancelled || Mica::locked || Mica::closing)t.reset();
+    else if(!result && (t.op=='N' || t.op=='W')){t.phase=Done;t.time=millis();}
     else t.result(result);
   }
   save(false);

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src data: blob:; worker-src blob:; connect-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
   <title>micaOS · Instal·lador USB</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./style.css">
@@ -41,6 +41,7 @@
         </div>
         <div class="progress"><progress id="progress" max="100" aria-label="Progrés" hidden></progress></div>
         <p id="status" role="status">Comprovant la compatibilitat…</p>
+        <button type="button" class="manage" id="manage"><b>Ja tens micaOS?</b> Gestiona la Mica <span aria-hidden="true">→</span><small>Bluetooth · USB · Panell Wi-Fi · Pocket</small></button>
         <a class="next" id="next" href="#config" hidden>Continua amb la configuració →</a>
         <details id="extras">
           <summary>Opcions i dades que es conserven</summary>
@@ -88,6 +89,8 @@
       <div class="left">
         <div class="eyebrow">02 &nbsp; / &nbsp; Després d’instal·lar</div>
         <h2 id="config-title">Fes-la teva<span>.</span></h2>
+        <button type="button" class="manage" id="manageNow"><b>Obre Mica Web</b> <span aria-hidden="true">→</span><small>Gestiona Wi-Fi, esferes, apps i mascotes per USB o Bluetooth.</small></button>
+        <h3>Ajustos ràpids per USB</h3>
         <p class="lead">Espera que aparegui l’esfera. Deixa la placa desbloquejada, tanca el Bluetooth i el panell web i torna a seleccionar el port USB.</p>
         <p>Pots enviar només l’hora de l’ordinador o personalitzar també la resta. El navegador no desa les claus ni les envia a Internet.</p>
         <button type="button" id="check" disabled>Comprova la placa</button>

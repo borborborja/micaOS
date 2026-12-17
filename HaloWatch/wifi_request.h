@@ -52,7 +52,7 @@ struct WifiRequest {
         waiting ? tr({"One moment","Un momento","Un moment","Un attimo"}):wifi.ssid,CX,112,tint(),1,330);
     if(!ready) {
       l.lines(!paired ? tr({"Link Mica Pont via USB or the web panel.","Enlaza Mica Pont por USB o desde el panel web.","Enllaça Mica Pont per USB o al panell web.","Collega Mica Pont via USB o dal pannello web."}):
-         tr({"Save a 2.4 GHz network via USB or the web panel.","Guarda una red de 2,4 GHz por USB o en el panel web.","Desa una xarxa de 2,4 GHz per USB o al panell web.","Salva una rete a 2,4 GHz via USB o nel pannello web."}),209,4,363,TEXT,t24);
+         tr({"Add a 2.4 GHz network or resume Wi-Fi in Settings.","Añade una red o reactiva la Wi-Fi en Ajustes.","Afegeix una xarxa o reactiva la Wi-Fi a Ajustos.","Aggiungi una rete o riattiva il Wi-Fi in Impostazioni."}),209,4,363,TEXT,t24);
     } else {
       l.lines(step==Busy ? tr({"Finish the current transfer and try again.","Finaliza la transferencia y vuelve a intentarlo.","Acaba la transferència i torna-ho a provar.","Termina il trasferimento e riprova."}):
           waiting ? tr({"Freeing the radio","Liberando la conexión","Alliberant la connexió","Libero la connessione"}):

@@ -1,7 +1,7 @@
 // Optional, session-only events. Calendar links, URLs, attachments, attendee
 // details and alarm commands are never followed, evaluated or transferred.
 const agenda=(()=>{
-  let items=[],zone=-1,lead=10,sequence=0,stamp=0,openBeforeLock=false,revision=0,retryAt=0;
+  let retained=[],items=[],zone=-1,lead=10,sequence=0,stamp=0,openBeforeLock=false,revision=0,retryAt=0;
   let hiddenDraft=null,calendar=null,nextPush=0,expected=0;
   function localRows(range){
     return {rows:items.map(e=>({title:e.title,place:e.place,name:"Cites puntuals",color:0,allDay:e.allDay,
@@ -15,7 +15,7 @@ const agenda=(()=>{
     expected=batch.length-2;nextPush=Date.now()+600000;zone=settings().zone;
   }
   function options(){
-    return {mode:"web",zone:name,extra:localRows,publish,
+    return {mode:direct?"file":"web",zone:name,extra:localRows,publish,
       request:(req,signal)=>api("/web/calendar",req,{signal}),
       save:async()=>{},changed:()=>touchProfile(),
       confirm:label=>confirm("Vols eliminar la subscripció a «"+label+"» d’aquesta Mica?"),
@@ -288,5 +288,5 @@ const agenda=(()=>{
   }
   return {setup,render,tick,clear,draft,dirty:()=>dirty()||calendar?.hasFiles(),
     hasData:()=>items.length>0||hasDraft()||calendar?.hasData(),
-    subscriptions:()=>calendar?.list()||[],restore:list=>calendar.restore(list)};
+    subscriptions:()=>direct?retained:calendar?.list()||[],restore:list=>{retained=direct?list:[];calendar.restore(direct?[]:list)}};
 })();

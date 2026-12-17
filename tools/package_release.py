@@ -29,7 +29,7 @@ import demo
 import diary
 import flash
 from atelier import APP_IDS, DESIGN_FILES, EXAMPLE_FILES, native_document, portal
-from package_installer import firmware_version, require_portable_binary
+from package_installer import controller, firmware_version, require_portable_binary
 from openclaw.dictation import MODELS
 import sign_ota
 from verify import digest, member, verify
@@ -42,6 +42,7 @@ PONT = ROOT / "tools" / "openclaw"
 NATIVE = BUILD / "panel" / "native"
 DOCS = {
     "guia": "Primer ús",
+    "connexions": "Connexions i Wi-Fi",
     "mica-web": "Mica Web",
     "openclaw": "Veu i OpenClaw",
     "pocket": "Mica Pocket",
@@ -142,6 +143,7 @@ def manuals(folder, info, commit, apk, with_model, archive, *, sdk=False):
         article = article.replace('href="../tests/qemu/README.md"', 'href="qemu.html"')
         article = article.replace('href="../../docs/', 'href="')
         article = article.replace('href="../build/Prova-micaOS.html', 'href="../Prova-micaOS.html')
+        article = article.replace('href="../build/Installa-micaOS.html', 'href="../Installa-micaOS.html')
         article = re.sub(r'href="([a-z0-9-]+)\.md(#[a-z0-9-]+)?"', r'href="\1.html\2"', article)
         article = article.replace("<table>", '<div class="tab"><table>').replace("</table>", "</table></div>")
         images.update(re.findall(r'src="(previews/[\w-]+\.png)"', article))
@@ -243,6 +245,10 @@ def check_images():
     if hashlib.sha256(sign_ota.key_der(sign_ota.private_path())).hexdigest() != manifest["update"]["key"]:
         raise ValueError("The signing key does not match the firmware.")
     installer = (BUILD / "Installa-micaOS.html").read_text()
+    managed = browser.render()
+    if controller(managed) not in installer or (SITE/"Mica-Web.html").read_text() != managed.replace(
+            "<head>", '<head><meta name="mica-site" content="1">', 1):
+        raise ValueError("Rebuild the installer with the current direct USB/Bluetooth controller.")
     payload = json.loads(re.search(r'id="payload">(\{.+?\})</script>', installer)[1])
     if manifest != payload["manifest"] or set(payload["files"]) != {p["path"] for p in manifest["parts"]}:
         raise ValueError("Standalone installer manifest mismatch.")
@@ -317,9 +323,11 @@ def stage_sdk(folder, info):
         copy_file(ROOT / "licenses" / filename, folder / "licenses" / filename)
     simulator = (BUILD / "Prova-micaOS.html").read_text(encoding="utf-8")
     link = 'href="./Installa-micaOS.html">Instal·la per USB'
+    manage = '<a class="connectWatch" href="./Installa-micaOS.html#gestiona"><b>Gestiona la Mica</b></a>'
     check_simulator(simulator)
-    if simulator.count(link) != 1:
-        raise ValueError("Missing simulator link to the installer.")
+    if simulator.count(link) != 1 or simulator.count(manage) != 1:
+        raise ValueError("Missing simulator link to the installer or its controller.")
+    simulator = simulator.replace(manage, 'El paquet complet inclou <b>Gestiona la Mica</b>')
     simulator = simulator.replace(link, 'href="./Comenca-aqui.html">Taller MICA2')
     (folder / "Prova-micaOS.html").write_text(simulator, encoding="utf-8")
     manuals(folder, info, None, None, False, None, sdk=True)

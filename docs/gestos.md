@@ -5,7 +5,7 @@
 [Prova-ho sense connexió](../build/Prova-micaOS.html#ordena) · Disponible des de la RC10
 
 - **Mica Pocket**. Connecta la Mica per Bluetooth i toca **Ordena l’inici** a la portada.
-- **Mica Web**. A **Inici**, prem **Ordena l’inici**. Si has connectat la Mica per Bluetooth, obriràs la llista del rellotge físic. També hi pots entrar des de **Connecta → Bluetooth**. Al Taller pots triar entre **Virtual** i **Rellotge físic**.
+- **Mica Web**. Obre [Gestiona la Mica](connexions.md) des de l’instal·lador o obre l’app del Mac. A **Inici**, prem **Ordena l’inici**. Si has connectat la Mica per Bluetooth, obriràs la llista del rellotge físic. També hi pots entrar des de **Connecta → Bluetooth**. Al Taller pots triar entre **Virtual** i **Rellotge físic**.
 - **Panell Wi-Fi de la Mica**. Obre **Apps → Panell web** al rellotge, segueix els dos QR, entra amb el PIN i toca **Taller → Inici**.
 
 La capçalera indica quin rellotge edites. El signe de verificació marca l’esfera activa. Per veure **Avui** després de **Mica**, obre **Afegeix → Ginys** i arrossega **Avui** fins que la ratlla aparegui entre **Mica** i **Halo**. Deixa’l anar.

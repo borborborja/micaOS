@@ -7,6 +7,7 @@ static time_t simulated_time(time_t *) { return hostTime; }
 inline void delay(unsigned ms) { hostms+=ms; }
 #include "HaloWatch.ino"
 #undef time
+#include "fixture_wifi.h"
 
 __thread HaloBand hb;
 uint32_t hf_finger_t;
@@ -148,13 +149,39 @@ Wifi network();
 #ifdef MICA_WEB
 Wifi sampleWifi{"Mica Web",""};
 Forecast weather(){return {};}
-void begin(){}
+void begin(){Wireless::laboratory.prefer(sampleWifi);}
 #else
 Wifi sampleWifi{"Casa",""};
 Forecast weather(){auto t=uint32_t(hostTime);auto h=t-t%3600;return {t,{h,h+3600,h+7200,h+10800},{12,13,14,12},{0,1,2,3}};}
-void begin(){settings.useWeather=true;strcpy(settings.city,"Girona");}
+void begin(){settings.useWeather=true;strcpy(settings.city,"Girona");Wireless::laboratory.prefer(sampleWifi);}
 #endif
-Wifi network(){return sampleWifi;}
+Wifi network(){
+  const auto &wifi=Wireless::laboratory;
+  return wifi.enabled && wifi.count?wifi.rows[0]:Wifi{};
+}
+namespace PanelRadio {
+List fixture;
+bool startScan(){
+  if(locked || radio!=Radio::Off)return false;
+  fixture={};
+  fixture.add((const uint8_t*)"Casa de mostra",-47,true);
+  fixture.add((const uint8_t*)"Mòbil de prova",-62,true);
+  fixture.add((const uint8_t*)"Biblioteca",-68,false);
+  fixture.add((const uint8_t*)"Taller de mostra",-81,true);
+  return true;
+}
+void clearScan(){fixture={};}
+int scanCount(){return int(fixture.count);}
+List::Row row(unsigned i){return i<fixture.count?fixture.rows[i]:List::Row{};}
+bool probe(){
+  auto v=Wireless::read();
+  if(!v.count || !v.enabled || locked || radio!=Radio::Off)return false;
+  v.state=Wireless::Link::Tried;v.last=1;
+  Wireless::fixtureStatus=v;
+  sync=Sync::Ready;
+  return true;
+}
+}
 void booted(bool){}
 void motionProbe(bool){}
 bool setLocalClock(const LocalClock &clock){hostTime=clock.epoch();return hostTime!=0;}

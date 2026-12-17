@@ -296,3 +296,57 @@ for (const kind of ["proven","mismatch","reboot","frozen","broken","stop"]) {
     });
   });
 }
+for (const standalone of [true,false]) test("Direct control from "+(standalone?"self-contained installer":"hosted installer")+" without a bridge or storage",async()=>{
+  const page=await browser.newPage({viewport:{width:1370,height:940}});
+  page.setDefaultTimeout(7500);
+  const errors=[],calls=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  page.on("console",m=>{if(/Content Security Policy|viola.*directive/.test(m.text()))errors.push(m.text().slice(0,200))});
+  page.on("request",r=>{if(!["document","image","script","stylesheet"].includes(r.resourceType())&&!r.url().endsWith("/manifest.json")&&!r.url().startsWith("blob:"))calls.push(r.url())});
+  try{
+    await page.goto(standalone?file.href:origin);
+    await page.locator("#manage").click();
+    await page.locator("body.direct #transports").waitFor();
+    assert.equal(await page.textContent("#issue"),"");
+    assert.equal(await page.locator("#screen").count(),1);
+    assert.equal(await page.locator("#install").count(),0);
+    await page.click('#transports [data-tab="transfer"]');
+    assert(await page.isEnabled("#inspect"));
+    await page.click("#usbNetworks summary");
+    assert(await page.isVisible("#usbWifiBody .wnAction"));
+    await page.click('#transports [data-tab="access"]');
+    await page.click("#prepareNetworks");
+    await page.fill("#ssid","Prova web");
+    await page.fill("#wifiKey","actual-key-test");
+    await page.click("#apply");
+    await page.locator("#settingsInfo").filter({hasText:/aplicats/}).waitFor();
+    await page.click('header [data-tab="profile"]');
+    assert(await page.isHidden("#persist"));
+    for(const id of ["phrase","repeat"])await page.fill("#"+id,"Només per a la prova");
+    const result=page.waitForEvent("download");
+    await page.click("#export");
+    const contents=await readFile(await (await result).path(),"utf8");
+    assert(contents.startsWith("MWEB1.")&&!contents.includes("actual-key-test"));
+    await page.reload();await page.locator("body.direct").waitFor();
+    assert.equal(await page.inputValue("#wifiKey"),"");
+    await page.click('header [data-tab="profile"]');
+    await page.setInputFiles("#archive",{name:"Prova.micaweb",mimeType:"application/octet-stream",buffer:Buffer.from(contents)});
+    await page.locator("#persist").filter({hasText:/Revisa la còpia/}).waitFor();
+    await page.fill("#phrase","Només per a la prova");
+    page.once("dialog",d=>d.accept());
+    await page.click("#persist");await page.locator('[data-page="start"]').waitFor();
+    assert.equal(await page.inputValue("#ssid"),"Prova web");
+    assert.equal(await page.inputValue("#wifiKey"),"actual-key-test");
+    await page.click('nav [data-tab="voice"]');
+    assert(await page.isVisible("#watchBridge")&&!await page.isVisible("#voiceSetup"));
+    assert.equal(await page.evaluate(()=>localStorage.length+sessionStorage.length),0);
+    await page.click("#connectDevice");await page.click('#transports [data-tab="transfer"]');
+    for(const width of [320,390,900,1440]){
+      await page.setViewportSize({width,height:856});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    await page.click("#installer");await page.locator("#install").waitFor();
+    assert.deepEqual(errors,[]);assert.deepEqual(calls,[]);
+  }catch(e){console.error(errors,await page.title(),await page.locator("#issue, #profileReport, #watchFeedback").allTextContents());throw e}
+  finally{await page.close()}
+});

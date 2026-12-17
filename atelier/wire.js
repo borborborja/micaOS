@@ -1,6 +1,7 @@
 // A transaction is bound to the current connection and a fresh nonce.
 // All commands use the same responses on BLE and the local Wi-Fi panel.
 const reasons={
+  netfull:"Ja tens cinc xarxes. Oblida’n una abans d’afegir-ne una altra.",
   profile:"S’ha interromput el desament del perfil. Revisa els ajustos i les connexions abans de repetir-lo.",
   wifi:"Configura primer el Wi-Fi de casa des de Mica Web o al panell del rellotge.",
   origin:"La xarxa o el servidor han canviat. Torna a introduir la clau i el certificat si cal.",
@@ -104,7 +105,7 @@ async function requestStudio(op,detail="",bytes=null) {
     if(bytes) {
       const digest=crc(bytes);
       const header=enc.encode("@+"+id+op+hex(bytes.length,4)+digest);
-      report("Enviant "+(op==="P"?"la mascota":op==="F"?"l’esfera":op==="H"?"Casa":op==="B"?"els ajustos":op==="L"?"l’inici":"l’app")+"…",false,0);
+      report("Enviant "+(op==="P"?"la mascota":op==="F"?"l’esfera":op==="H"?"Casa":op==="W"?"les xarxes":op==="B"?"els ajustos":op==="L"?"l’inici":"l’app")+"…",false,0);
       if(service.wide)await sender(concat(header,bytes));
       else {
         await sender(header);
@@ -133,6 +134,17 @@ async function requestStudio(op,detail="",bytes=null) {
       while(ticket.inbox.length) {
         const row=ticket.inbox.shift().slice(9);
         if(row[0]==="!")throw Error(reasons[row.slice(1)]||"El rellotge ha rebutjat el canvi.");
+        if(op==="N"||op==="W"){
+          if(row==="?"&&!review){
+            review=true;expiry=Date.now()+52000;
+            const code=op==="N"?id:crc(bytes);
+            report((op==="N"?"Permet veure els noms de xarxa":"Confirma els canvis")+" al rellotge. Comprova el codi "+code+".");
+            service.approval?.();continue;
+          }
+          if(row==="=")return MicaWireless.read(lines);
+          if(lines.length>=6)throw Error("Llista de xarxes incorrecta.");
+          lines.push(row);continue;
+        }
         if(op==="?" || op==="D" || op==="I" || op==="K") {
           if(row==="=")return op==="K"?readKeys(lines,detail):op==="I"?lines:op==="D"?readHome(lines):inventory(lines);
           if(lines.length>=(op==="?"?14:10))throw Error("Resposta inesperada.");

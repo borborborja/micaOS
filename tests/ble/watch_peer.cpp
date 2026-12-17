@@ -133,6 +133,11 @@ static int commandLine(const std::string &message){
     assert(Studio::readHome(p) && !strcmp(p.token,"eyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890"));
     Studio::close();
   }else if(message=="check-removed")return Studio::homeSlot()!=-1;
+  else if(message=="check-wifi"){
+    const auto &list=Mica::Wireless::laboratory;
+    return list.count!=1 || !list.enabled || strcmp(list.rows[0].ssid,"Mobile") ||
+      strcmp(list.rows[0].password,"fixture!") || list.revision!=2;
+  }
   else if(message=="check-layout")return Mica::settings.face!=8 || strcmp(Mica::settings.home.pages,"80123D");
   else if(message=="glass") {
     assert(Studio::open(0));

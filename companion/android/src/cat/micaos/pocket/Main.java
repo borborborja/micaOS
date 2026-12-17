@@ -465,6 +465,7 @@ public final class Main extends Activity {
     button(controls,"Connecta",MINT,()->authorize(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},link::start));
     button(controls,"Desconnecta",INK,()->link.close("Desconnectada"));
     button(device,"Ordena l’inici",MINT,()->openWorkshop("arrange"));
+    button(device,"Xarxes Wi-Fi",INK,()->openWorkshop("wifi"));
     button(device,"Apps i mascotes",INK,this::openWorkshop);
     wakeButton=button(device,wakeTitle(),WakeAlarmService.ringing()!=null?MINT:INK,this::openWake);
     button(device,"Personalitza la Mica",INK,()->requestProfile("H?"));
@@ -1270,7 +1271,7 @@ public final class Main extends Activity {
       try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
       catch(ActivityNotFoundException e){status("Obre els permisos especials d’Android.");}
     });
-    label(body,"micaOS Pocket    0.9.0-rc11    ·    Android 13+",13,MUTED);
+    label(body,"micaOS Pocket    0.9.0-rc12    ·    Android 13+",13,MUTED);
   }
   private void chooseApps(){
     Intent app=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);

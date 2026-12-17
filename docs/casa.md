@@ -10,7 +10,7 @@ Amb **Casa** pots obrir el vídeo de l’entrada, veure la temperatura o apagar 
 
 ## Instal·la Casa i afegeix el giny
 
-1. **Desa el Wi-Fi de 2,4 GHz** i l’hora del rellotge des de l’instal·lador USB o el [panell web](guia.md). Comprova que el servidor sigui accessible des d’aquesta xarxa.
+1. **Desa el Wi-Fi de 2,4 GHz** i l’hora del rellotge des d’[Ajustos → Wi-Fi, Mica Web, Pocket o el panell web](connexions.md). Comprova que el servidor sigui accessible des d’aquesta xarxa. Per HTTP, posa la xarxa autoritzada en primera posició abans de configurar Casa. El rellotge evita cercar el servidor HTTP a les altres xarxes.
 2. A **Mica Pocket → Apps i mascotes → Apps**, localitza **Casa** i prem **Instal·la**. Confirma la instal·lació a la Mica. També hi pots arribar des de **Panell web → Taller → Apps**. Si ja tens vuit apps, treu-ne una abans.
 3. Al perfil d’un usuari de Home Assistant amb els permisos mínims, obre **Seguretat** i crea un [testimoni d’accés de llarga durada](https://contributors.home-assistant.io/core/internals/auth-api/) exclusiu per al rellotge. Per començar provant sensors i imatges pots fer servir un usuari de només lectura.
 4. Prem **Configura** al costat de Casa. Introdueix l’adreça base, per exemple `https://casa.exemple.cat:8123`, i el testimoni complet. No hi afegeixis `/api`, cap ruta ni la paraula `Bearer`. Si fas servir una autoritat de certificació privada, hi pots enganxar **un certificat públic de la CA** en PEM de fins a 2.450 bytes. No hi escriguis mai la clau privada.

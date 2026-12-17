@@ -4,6 +4,12 @@
 
 ![Mica Web al Mac, amb l’esfera interactiva i els accessos a Veu, Casa, Taller i Ajustos](previews/mica-web.png)
 
+## Quin accés trio?
+
+- **Ja tinc el rellotge i vull configurar-lo**. [Obre el gestor de l’instal·lador](../build/Installa-micaOS.html#gestiona) amb Chrome o Edge. La web es pot utilitzar amb el fitxer descarregat. Permet enviar configuració, apps i perfils per USB o Bluetooth. A **Connecta** també tens els passos per al panell i per a Pocket. Desa una còpia xifrada si vols recuperar els canvis un altre dia.
+- **Vull provar la veu, els calendaris remots o les càmeres**. Obre Mica Web amb el servei local que s’explica a continuació. Disposaràs del mateix gestor i de les connexions als teus serveis.
+- **Només vull provar la interfície**. [Prova la Mica amb exemples](../build/Prova-micaOS.html). La llista de Wi-Fi del simulador és fictícia. Pots exportar-ne el disseny i portar-lo al gestor.
+
 ## Abans de començar
 
 - En un Mac amb Apple Silicon i macOS 14 o posterior, descomprimeix el paquet i obre `Mica Web.app`. La compilació local té signatura ad hoc i està pendent de notarització. Fes servir només una còpia de procedència verificada.
@@ -20,7 +26,7 @@
 - **Taller** és on crees apps, esferes i mascotes. Indica si estàs treballant amb el rellotge virtual o el físic.
 - **Ajustos** inclou el Wi-Fi de la placa, l’idioma, el so, els gestos i el botó BOOT.
 
-A la capçalera tens **Connecta** per triar Bluetooth o USB i el botó del perfil per desar la feina. Sense connexió, **Connecta** et permet provar el telèfon i el panell Wi-Fi. Al peu, **Mostres** simula situacions com l’arribada d’un missatge.
+A la capçalera tens **Connecta** per triar Bluetooth, USB, Panell Wi-Fi o Pocket i el botó del perfil per desar la feina. A `Prova-micaOS.html`, **Connecta** et permet simular el mòbil, les xarxes i el panell de la Mica.
 
 Arrossega el dit o el ratolí de costat per canviar d’esfera. També pots utilitzar les fletxes amb la pantalla seleccionada. A sota hi ha els botons per anar a l’esfera o les apps, parlar i tornar enrere. Per desbloquejar, mantén premut **PWR**. A l’app del Mac, **Reinicia** torna a engegar el rellotge virtual i conserva la configuració aplicada, les notes i l’agenda de la pestanya. A la prova sense connexió, reiniciar descarta els canvis.
 
@@ -135,7 +141,7 @@ Prem **Desa el perfil** i introdueix dues vegades una contrasenya de com a míni
 ## Quan arribi la Waveshare
 
 1. Comprova que és la **ESP32-S3 Touch AMOLED 1.75C**. Des de **Connecta → USB → Obre l’instal·lador**, [fes una còpia dels 32 MiB i instal·la micaOS](guia.md). Completa el primer inici, tanca l’instal·lador i torna a Mica Web. Obre el perfil desat.
-2. A **Ajustos → Wi-Fi del rellotge**, prepara una xarxa de 2,4 GHz i aplica-la. Si vols IA per Wi-Fi, comprova també el pont. Tria una de les dues connexions següents.
+2. A **Ajustos → Wi-Fi del rellotge**, prepara fins a cinc xarxes de 2,4 GHz i aplica els canvis. En enviar-les, les poses al davant de la llista. Per llegir la llista del rellotge, reordenar-la, posar-la en pausa o oblidar xarxes, utilitza **Gestiona les xarxes Wi-Fi** a la pantalla de la connexió. [Instruccions i límits](connexions.md). Si vols IA per Wi-Fi, comprova també el pont. Tria una de les dues connexions següents.
 3. Revisa el resum. El Wi-Fi, l’enllaç amb el pont i el testimoni de Casa s’han de marcar expressament. El rellotge rep una clau de transport i el certificat del pont. La clau de la passarel·la OpenClaw es queda al Mac. Comprova els codis a la pantalla física. Si se’n talla l’enviament, revisa els canvis ja aplicats abans de repetir-lo.
 4. Tria les esferes i les apps que vols copiar. Si transfereixes els ajustos, inclou l’esfera activa i les apps assignades al BOOT que no tingui encara la placa. Cada esfera instal·lada queda activada. Amb els ajustos seleccionats, el traspàs recupera l’esfera triada al perfil fins i tot si ocupa una plaça diferent al dispositiu. Es comproven l’identificador i el CRC o la versió més nova conservada al rellotge.
 5. Prova els tres gestos, l’hora, l’alarma, el so, una pregunta curta i la vista d’una càmera al rellotge. La transferència conserva les altres apps de la placa. Una actualització pot reiniciar les dades de la miniapp. Les converses, els comptadors virtuals, les fotos i les gravacions queden fora del traspàs.

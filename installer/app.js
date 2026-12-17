@@ -22,6 +22,16 @@ function navigate() {
   }
   window.scrollTo(0, 0);
 }
+for (const b of document.querySelectorAll(".manage")) {
+  b.onclick=()=>{
+    if(busy)return;
+    const editing=$("ssid").value||$("password").value||$("bridge").files?.length||localLink;
+    if(editing&&!confirm("Obre Mica Web? Es descartaran les dades que encara no hagis enviat des d’aquest formulari."))return;
+    if(!embedded){location.href="Mica-Web.html";return}
+    history.replaceState(null,"","#gestiona");
+    location.reload();
+  };
+}
 addEventListener("hashchange", navigate);
 navigate();
 addEventListener("beforeunload", event => {
@@ -60,6 +70,7 @@ function report(message, state = "", target = "status") {
 }
 function setBusy(on) {
   busy = on;
+  for (const b of document.querySelectorAll(".manage")) b.disabled=on;
   for (const k of ["install", "backup", "save", "check", "qualify", "duration", "time", "music", "pair", "image", "showReset", "resetWord", "removeData"]) $(k).disabled = on;
   $("overwrite").disabled = on || !recovery;
   $("restore").disabled = on || !recovery || !$("overwrite").checked;

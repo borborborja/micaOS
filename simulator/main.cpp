@@ -328,6 +328,12 @@ API(sceneReads) unsigned sceneReads(unsigned app){
   if(app)return Workshop::surface?Workshop::surface->evaluations:0;
   return Design::dial?Design::dial->surface.evaluations:0;
 }
+API(wifiPage) int wifiPage(){return int(WifiScreen::page);}
+API(wifiCount) int wifiCount(){return Mica::Wireless::read().count;}
+API(wifiEnabled) int wifiEnabled(){return Mica::Wireless::read().enabled;}
+API(wifiVersion) unsigned wifiVersion(){return Mica::Wireless::read().revision;}
+API(wifiSSID) const char *wifiSSID(unsigned i){return i<Mica::Wireless::laboratory.count?Mica::Wireless::laboratory.rows[i].ssid:"";}
+API(wifiSecure) int wifiSecure(unsigned i){return i<Mica::Wireless::laboratory.count && Mica::Wireless::laboratory.rows[i].password[0];}
 API(panelPage) int panelPage(){return Panels::page;}
 API(swipes) unsigned swipes(){return Mica::options().swipes;}
 API(alertCount) unsigned alertCount(){return Mica::cardCount(false);}
@@ -447,7 +453,7 @@ API(action) void action(int page) {
   if(page==36){commands["swipe"]("up edge");return;}
   if(page==37){halo_nav_back();return;}
   if(page==46){commands["swipe"]("down edge");return;}
-  if((page>=43 && page<=45) || page==47){
+  if((page>=43 && page<=45) || page==47 || page==49){
     if(dp_locked || ringing || Workshop::overlay || Mica::approval.view().token || Mica::closing)return;
     cancel_keys();
     if(page==45){
@@ -542,6 +548,7 @@ static void step(unsigned dt){
     const bool face=Demo::nextPage!=21;
     if(face?halo_nav_on_face():halo_nav_at_home()){
       if(Demo::nextPage==47)HomePages::open();
+      else if(Demo::nextPage==49)halo_nav_face_open(WifiScreen::screen,HALO_FX_FADE,CX,CX,244,76);
       else if(Demo::nextPage==43 || Demo::nextPage==44){
         const bool inbox=Demo::nextPage==44;
         Panels::open(inbox?Panels::Inbox:Panels::Quick,!inbox || ui.swipes!=Mica::QuickAlerts,false);
