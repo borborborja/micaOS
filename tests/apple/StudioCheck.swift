@@ -166,9 +166,16 @@ import WebKit
               """
             return try await web.evaluateJavaScript(code) as? Bool ?? false
         }
-        func until(_ expr:String)async throws{
-            for _ in 0..<260 {
+        func until(_ expr:String, progress:(() -> Int)?=nil)async throws{
+            // The off-screen WebView can throttle acknowledged transfers on
+            // hosted Macs. Keep the same stall deadline while data advances.
+            var last=progress?() ?? 0, idle=0
+            for _ in 0..<1200 {
                 if try await js(expr) {return}
+                let current=progress?() ?? 0
+                idle = current>last ? 0 : idle+1
+                if idle>=260 {break}
+                last=current
                 try await Task.sleep(nanoseconds:40_000_000)
             }
             let status=try? await web.evaluateJavaScript("document.querySelector('main')?.shadowRoot?.getElementById('status')?.textContent")
@@ -248,7 +255,8 @@ import WebKit
         engine.exporting=false;engine.finishExport(true)
         try await click("petsTab")
         try await click("adopt")
-        try await until("$('status').textContent.includes('viu al rellotge') && $('petOnWatch').textContent.includes('NiuTest')")
+        try await until("$('status').textContent.includes('viu al rellotge') && $('petOnWatch').textContent.includes('NiuTest')",
+                        progress:{peer.chunks})
         precondition(peer.payload==bytes && peer.pet==digest && peer.changed && peer.accepted==1 && peer.chunks==325)
         try await click("appsTab")
         _=try await js("$('catalog').querySelector('button').click()")

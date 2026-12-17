@@ -55,7 +55,7 @@ shasum -a 256 build/firmware/HaloWatch.ino.bin
 
 Si `cmp` acaba amb codi zero, el binari és idèntic. Comprova també la [signatura del paquet](guia.md) amb l’empremta obtinguda per una via de confiança. Compilar amb la clau pública funciona sense la clau privada. Quan acabis, executa `unset MICA_OTA_PUBLIC_KEY` abans de preparar versions amb una altra identitat.
 
-El procés fixa la data de compilació amb `SOURCE_DATE_EPOCH` i substitueix els camins del projecte, les capçaleres del compilador, Arduino, ESP-IDF i Opus per noms comuns. D’aquesta manera les dues còpies provades coincideixen fins i tot en el resum de l’ELF que l’ESP32 incorpora a la imatge. L’empaquetador comprova els binaris per evitar exposar rutes personals. La comprovació de reproducibilitat se centra en el firmware. Les signatures ECDSA, l’APK i les aplicacions de l’ordinador es verifiquen per separat.
+El procés fixa la data de compilació amb `SOURCE_DATE_EPOCH` i substitueix els camins del projecte, les capçaleres del compilador, Arduino, ESP-IDF i Opus per noms comuns. En dues compilacions locals amb la mateixa cadena d’eines s’ha obtingut el mateix resum de l’ELF que l’ESP32 incorpora a la imatge. Linux i macOS poden donar binaris diferents. Per verificar la distribució, fes servir l’artefacte signat de la mateixa execució de GitHub Actions. L’empaquetador comprova els binaris per evitar exposar rutes personals. La comprovació de reproducibilitat se centra en el firmware. Les signatures ECDSA, l’APK i les aplicacions de l’ordinador es verifiquen per separat.
 
 ### Distribució de la memòria flaix
 
@@ -123,6 +123,8 @@ python3 tools/update_site.py stage --pinned build/pages
 ```
 
 Per a un canal propi, estableix també `MICA_UPDATE_URL` abans de compilar, empaquetar i verificar. El ZIP de codi necessita la mateixa URL i clau pública per reproduir exactament el firmware. Si canvies el contingut del paquet, incrementa la revisió. El signador pot produir signatures diferents per a una mateixa imatge. Conserva el fitxer signat original per a tots els canals.
+
+En una execució signada, `micaOS-verification` conserva l’ELF, la imatge combinada, els paràmetres de gravació i els mòduls WebAssembly per repetir les proves amb la compilació exacta. Aquests fitxers són per a desenvolupament i queden fora de Pages. La imatge combinada ocupa tota la memòria flaix i es reserva per a l’emulador.
 
 El navegador i el rellotge comparteixen `latest.mica`. La capçalera verificada permet mostrar la versió i l’empremta abans de baixar el cos. La web aporta els segments d’arrencada de l’USB. El rellotge, en canvi, utilitza `esp_ota_begin`, `esp_ota_write` i `esp_ota_end` amb blocs de 2 KiB. Només s’autoritza `esp_ota_set_boot_partition` després de la confirmació final. [Prova HTTPS sobre Xtensa](../tests/qemu/README.md).
 

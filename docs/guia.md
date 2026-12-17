@@ -169,9 +169,9 @@ Si la gravadora mostra **Espai no disponible**, fes una còpia de la placa. El s
 
 ## 7. Actualitza i recupera
 
-**Directament al rellotge, des de la RC14.** Desa una xarxa de 2,4 GHz amb internet. Connecta l’USB o tingues almenys un 35 % de bateria. Obre **Ajustos → Sistema → Actualitzacions → Cerca** i prem **Usa el Wi-Fi**. Quan hi hagi una versió nova, revisa-la, prem **Baixa** i confirma **Reinicia**. [Guia d’actualització i comprovacions](actualitzacions.md).
+**Directament al rellotge, des de la RC15.** Desa una xarxa de 2,4 GHz amb internet. Connecta l’USB o tingues almenys un 35 % de bateria. Obre **Ajustos → Sistema → Actualitzacions → Cerca** i prem **Usa el Wi-Fi**. Quan hi hagi una versió nova, revisa-la, prem **Baixa** i confirma **Reinicia**. [Guia d’actualització i comprovacions](actualitzacions.md).
 
-**Amb el fitxer, també des de la RC13.** Desa el fitxer des d’[Actualitza](https://borborborja.github.io/micaOS/#actualitza) abans de connectar-te al rellotge. Mantén la placa alimentada. A **Panell web**, connecta el mòbil a la xarxa temporal i introdueix el PIN. A **Sistema**, selecciona el fitxer `.mica`. Compara l’inici de l’empremta de l’aplicació amb el que apareix al rellotge i al manifest. Confirma a la pantalla. La nova versió arrenca a l’altra ranura. Si no supera la validació, el carregador pot tornar a l’anterior. Si no hi ha cap imatge vàlida, utilitza USB.
+**Amb el fitxer, també des de la RC13 i la RC14 de proves.** Desa el fitxer des d’[Actualitza](https://borborborja.github.io/micaOS/#actualitza) abans de connectar-te al rellotge. Mantén la placa alimentada. A **Panell web**, connecta el mòbil a la xarxa temporal i introdueix el PIN. A **Sistema**, selecciona el fitxer `.mica`. Compara l’inici de l’empremta de l’aplicació amb el que apareix al rellotge i al manifest. Confirma a la pantalla. La nova versió arrenca a l’altra ranura. Si no supera la validació, el carregador pot tornar a l’anterior. Si no hi ha cap imatge vàlida, utilitza USB.
 
 **Si no apareix el port**, prova un cable de dades i un port directe de l’ordinador. Amb la placa apagada, mantén premut BOOT en connectar l’USB i deixa’l anar en veure el port. Si després de la verificació quedes en mode de descàrrega, reinicia-la sense prémer BOOT. [Preguntes de Waveshare](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C/FAQ).
 

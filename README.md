@@ -18,7 +18,7 @@ El [firmware](HaloWatch/) per a l’ESP32-S3, l’[instal·lador](installer/), [
 
 ## Un sol fitxer per instal·lar i actualitzar
 
-Descarrega el sistema signat a [Actualitza](https://borborborja.github.io/micaOS/#actualitza). El mateix `.mica` serveix per a l’instal·lador USB i per al panell Wi-Fi de la RC13. La RC15 consulta el canal de micaOS des d’**Ajustos → Sistema → Actualitzacions**. Si tens una versió anterior i la cerca no troba el canal, passa el fitxer pel panell Wi-Fi. Tu decideixes si vols instal·lar-la.
+Descarrega el sistema signat a [Actualitza](https://borborborja.github.io/micaOS/#actualitza). El mateix `.mica` serveix per a l’instal·lador USB i per al panell Wi-Fi. La RC15 és la primera versió del canal públic. Obre **Ajustos → Sistema → Actualitzacions** al rellotge per cercar noves versions. Tu decideixes si vols instal·lar-la.
 
 [Guia d’actualització, recuperació i publicació amb GitHub Actions](docs/actualitzacions.md)
 

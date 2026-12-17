@@ -147,7 +147,7 @@ test("offline installer drives ROM, stub, compressed SLIP blocks and MD5 via rea
     assert.deepEqual(result.addresses,manifest.parts.map(p=>p.offset));
     assert.ok(result.ram>0 && result.closed && result.signals>0 && result.blocks>8);
   }catch(e){
-    console.log("Serial events",await page.evaluate(()=>window.events),"logs",logs.slice(-8));throw e;
+    console.log("Serial events",await page.evaluate(()=>window.events),"status",await page.textContent("#status"),"logs",logs.slice(-8));throw e;
   }finally{await browser.close();}
 });
 
@@ -201,7 +201,7 @@ test("real serial codec reads the complete flash, consumes trailing hashes and r
     assert.match(await page.locator("#status").textContent(),/restaurada i verificada/);
     assert.ok(await page.locator("#restore").isDisabled());
   }catch(e){
-    console.log("Serial events",await page.evaluate(()=>window.events),"logs",logs.slice(-8));throw e;
+    console.log("Serial events",await page.evaluate(()=>window.events),"status",await page.textContent("#status"),"logs",logs.slice(-8));throw e;
   }finally{await browser.close();await rm(temp,{recursive:true,force:true});}
 });
 

@@ -9,7 +9,7 @@
 | La RC15 o una versió posterior | Obre **Ajustos → Sistema → Actualitzacions**. Només cal internet per Wi-Fi. |
 | Un fitxer desat i cap connexió a internet | Des del mòbil, obre el panell del rellotge. Des de l’ordinador també pots obrir **Actualitza → Ja tinc un .mica** a l’instal·lador local. |
 
-La RC15 és una **candidata de prova**. La RC14 conserva l’adreça del projecte antic. Si no troba cap versió, utilitza el panell Wi-Fi per fer el primer salt. La RC15 i les següents ja consulten el nou canal. Abans d’actualitzar, exporta les [notes importants](copies-audio.md) i conserva una [còpia de recuperació](guia.md).
+La RC15 és la **primera candidata del canal públic de micaOS**. Les RC13 i RC14 eren versions internes. Si en tens una, utilitza el panell Wi-Fi per fer el primer salt. Abans d’actualitzar, exporta les [notes importants](copies-audio.md) i conserva una [còpia de recuperació](guia.md).
 
 ## Des del rellotge
 
@@ -34,7 +34,7 @@ Les captures les dibuixa el firmware. La RC15, les mides i les empremtes de l’
 
 ![Pestanya Actualitza amb la RC14 servida des d’un web local](previews/web-actualitza.png)
 
-**Amb el panell Wi-Fi, també des de la RC13**
+**Amb el panell Wi-Fi, també des de les proves internes**
 
 1. Amb internet, obre **Actualitza → Baixa el .mica** i desa el fitxer. Si tens l’HTML autònom, el pots extreure sense internet. Anota les primeres 16 xifres hexadecimals de l’empremta SHA-256 de l’aplicació.
 2. Al rellotge, obre **Apps → Panell web**. Uneix-te a la xarxa temporal amb el primer QR, obre l’adreça del segon i introdueix el PIN. El telèfon pot avisar que aquesta xarxa no té internet.

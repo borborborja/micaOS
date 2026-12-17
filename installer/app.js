@@ -1,5 +1,6 @@
 import { ESPLoader, Transport } from "esptool-js";
 import { createMD5 } from "hash-wasm";
+import { flashFrame } from "./flash-frame.mjs";
 import { clearTest, collect, finishTest } from "./qualification.js";
 import MicaButtons from "../sdk/buttons.js";
 
@@ -149,16 +150,21 @@ async function backup(loader, md5) {
   const reference = await loader.flashMd5sum(0, maxFlash);
   const bytes = new Uint8Array(maxFlash);
   const chunk = 256 * 1024;
-  for (let offset = 0; offset < maxFlash; offset += chunk) {
-    const part = await loader.readFlash(offset, chunk);
-    if (part.length !== chunk) throw problem("Lectura incompleta. No s’ha modificat la placa.");
-    bytes.set(part, offset);
-    progress.value = 100 * (offset + chunk) / maxFlash;
-    // esptool-js 0.7.1 readFlash() returns before consuming this last frame.
-    // Check it before asking for the next chunk.
-    const trailer=await loader.transport.read(4500);
-    if (trailer?.length!==16 || md5.init().update(part).digest()!==loader.toHex(trailer))
-      throw problem("Còpia incorrecta. S’ha interromput la lectura d’un bloc.");
+  loader.transport.readingBackup = true;
+  try {
+    for (let offset = 0; offset < maxFlash; offset += chunk) {
+      const part = await loader.readFlash(offset, chunk);
+      if (part.length !== chunk) throw problem("Lectura incompleta. No s’ha modificat la placa.");
+      bytes.set(part, offset);
+      progress.value = 100 * (offset + chunk) / maxFlash;
+      // esptool-js 0.7.1 readFlash() returns before consuming this last frame.
+      // Check it before asking for the next chunk.
+      const trailer=await loader.transport.read(4500);
+      if (trailer?.length!==16 || md5.init().update(part).digest()!==loader.toHex(trailer))
+        throw problem("Còpia incorrecta. S’ha interromput la lectura d’un bloc.");
+    }
+  } finally {
+    loader.transport.readingBackup = false;
   }
   if (md5.init().update(bytes).digest() !== reference) throw problem("Còpia incorrecta. No s’ha modificat la placa.");
   const hash = await digest(bytes);
@@ -171,6 +177,9 @@ async function backup(loader, md5) {
 }
 // Always release the Web Serial stream lock if a cable is unplugged mid-write.
 class UsbTransport extends Transport {
+  read(timeout) {
+    return this.readingBackup ? flashFrame(this, timeout) : super.read(timeout);
+  }
   async write(data) {
     if (!this.device.writable) throw problem("El port USB està tancat.");
     const writer = this.device.writable.getWriter();
