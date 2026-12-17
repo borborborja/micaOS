@@ -333,9 +333,11 @@ def stage_sdk(folder, info):
     simulator = (BUILD / "Prova-micaOS.html").read_text(encoding="utf-8")
     link = 'href="./Installa-micaOS.html">Instal·la per USB'
     manage = '<a class="connectWatch" href="./Installa-micaOS.html#gestiona"><b>Gestiona la Mica</b></a>'
+    update = '<p><a class="connectWatch" href="./Installa-micaOS.html#actualitza" target="_blank" rel="noopener">Actualitza per Wi-Fi o baixa el .mica ↗</a></p>'
     check_simulator(simulator)
-    if simulator.count(link) != 1 or simulator.count(manage) != 1:
-        raise ValueError("Missing simulator link to the installer or its controller.")
+    if any(simulator.count(item) != 1 for item in (link,manage,update)):
+        raise ValueError("Missing simulator link to the installer, its controller or OTA.")
+    simulator = simulator.replace(update, "")
     simulator = simulator.replace(manage, 'El paquet complet inclou <b>Gestiona la Mica</b>')
     simulator = simulator.replace(link, 'href="./Comenca-aqui.html">Taller MICA2')
     (folder / "Prova-micaOS.html").write_text(simulator, encoding="utf-8")

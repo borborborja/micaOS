@@ -33,6 +33,7 @@ try{
   for(const id of ["marea","meridia","refugi","radar","pot","ritme","llanterna"]){
     await page.goto(start);
     await page.locator('[data-example="'+id+'"]').click();
+    assert.equal(await page.locator('a[href*="Installa-micaOS.html"]').count(),0);
     const editor=page.locator("#tryStudio");
     await editor.locator("#sync:enabled").waitFor();
     await editor.locator("#designSave:enabled").waitFor();
