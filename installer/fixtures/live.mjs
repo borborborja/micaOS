@@ -44,7 +44,10 @@ export async function laboratory(fn,{before,mac,standalone,flags=[],model,timeou
   let browser,page;
   try{
     browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:[
-      "--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream",...flags]});
+      "--use-fake-device-for-media-stream","--use-fake-ui-for-media-stream",
+      // Chromium exposes Web Bluetooth as experimental on Linux.
+      // Keep the flag on the test browser. CDP supplies the isolated adapter.
+      "--enable-blink-features=WebBluetooth",...flags]});
     const url=await address;assert(url&&(standalone?url.protocol==="file:":url.pathname==="/mica"));
     page=await browser.newPage({viewport});
     page.setDefaultTimeout(timeout);
