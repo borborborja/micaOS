@@ -12,7 +12,8 @@ Amb **[Crea](../build/Prova-micaOS.html#crea)** pots partir de quatre esferes i 
 |---|---|---|
 | Mica Pocket | **Mica → Apps i mascotes**. Pots crear-ne una abans de connectar el Bluetooth. | Fins a vuit mascotes en aquesta instal·lació de Pocket i una selecció per a la portada. |
 | Un navegador i el rellotge | **Apps → Panell web** al rellotge. Escaneja els dos QR, entra amb el PIN i prem **Taller**. [Passos de connexió](guia.md). | Els canvis acceptats al rellotge. La col·lecció del navegador és temporal. Exporta els dissenys abans de tancar. |
-| El paquet de prova | Obre `Prova-micaOS.html` i prem **Crea una mascota** o **Gestor d’apps**. | Dades de mostra en memòria fins que tornis a carregar la pàgina. Pots exportar les teves creacions. |
+| [Mica Web](mica-web.md) al Mac | **Taller → Virtual** o **Connecta → Bluetooth** i **Taller → Rellotge físic**. | El perfil xifrat conserva les apps instal·lades i les mascotes de la Mica virtual. El rellotge físic conserva els canvis que hi confirmis. |
+| Mica Web sense connexió | Obre `Prova-micaOS.html` i prem **Inici → Mascota** o **Catàleg**. | Amb **Desa el perfil** pots portar el disseny al Mac. Exporta també les fonts editables abans de reiniciar o recarregar la pàgina. |
 
 Fes servir una sola connexió alhora. Per enviar un canvi, deixa la Mica desbloquejada, atura la gravadora i acaba qualsevol conversa. Si ets al panell Wi-Fi, recorda que la xarxa es tanca després de cinc minuts sense peticions. Desa una còpia del disseny si vols continuar editant-lo després.
 

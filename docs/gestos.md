@@ -17,7 +17,7 @@ Desperta la Mica i desbloqueja-la. Des de qualsevol esfera, **llisca cap avall**
 Amb la segona distribució, toca **Apps** al panell de dreceres per obrir el menú. Amb la tercera, toca **Dreceres** a la capçalera dels avisos. Els gestos laterals continuen canviant d’esfera o obrint el giny de [Casa](casa.md).
 
 - **Al rellotge**, obre **Ajustos → Personalitza**. Des de la primera pàgina, arrossega des del centre cap a la dreta per anar a **Gestos de l’esfera**. Tria la combinació amb els botons **−** i **+**. Es desa automàticament.
-- **A la demo**, obre **Fes-la teva → Gestos de l’esfera**. També pots prémer les fletxes del teclat amb el rellotge seleccionat. Els canvis duren una sessió.
+- **A Mica Web sense connexió**, obre **Ajustos → Gestos de l’esfera**. També pots prémer les fletxes del teclat amb el rellotge seleccionat. **Desa el perfil** et permet importar la tria al Mac.
 - **A Mica Web**, obre **Ajustos → Pantalla i so → Gestos de l’esfera** i aplica els ajustos. Desa el perfil per recuperar-los un altre dia. En copiar el perfil al rellotge per Bluetooth o USB, inclou els ajustos.
 - **A Mica Pocket o al Taller de Mica Web connectat per Bluetooth**, entra a **Menú → Gestos de l’esfera**. Prem **Desa les dreceres**. Comprova el codi i accepta el canvi al rellotge. El selector requereix el firmware RC8.
 - **Al punt d’accés**, entra a **Ajustos** amb el PIN del panell, tria **Gestos de l’esfera** i desa els ajustos. **Per USB**, al formulari de configuració, desplega **Gestos de l’esfera i botó BOOT**. L’opció inicial conserva els gestos que ja tenies.
@@ -45,7 +45,7 @@ Amb el telèfon vinculat, activa només les fonts que vulguis compartir a [Mica 
 2. Toca una targeta per veure el text que ha enviat el mòbil. Si té més d’una pàgina, toca el text o llisca de costat.
 3. **Torna** recupera la llista. **Treu** elimina només la còpia seleccionada del rellotge. Una trucada activa amb permís de rebuig ofereix **Rebutja**. Aquesta acció sí que es demana al telèfon.
 
-En una [demo sense connexió](../build/Prova-micaOS.html#avisos) pots afegir més avisos amb **Missatge**. A Mica Web, el rellotge virtual no llegeix les notificacions del Mac ni del mòbil.
+A [Mica Web sense connexió](../build/Prova-micaOS.html#avisos), afegeix avisos amb **Mostres → Missatge**. A l’app del Mac pots provar els avisos de **Inici → Agenda**. El rellotge virtual no llegeix les notificacions del Mac ni del mòbil.
 
 ## Fes servir la llanterna
 

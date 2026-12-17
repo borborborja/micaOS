@@ -1,4 +1,4 @@
-# micaOS · Tasques del 16 de desembre de 2026
+# micaOS · Seguiment del 17 de desembre de 2026
 
 Seguiment de la versió candidata per a la Waveshare ESP32-S3 Touch AMOLED 1.75C. Les proves de programari i les de placa física es registren per separat.
 
@@ -41,5 +41,23 @@ El firmware Xtensa a QEMU ha accedit per TLS a un Home Assistant Core 2026.12.2 
 - [ ] Mesurar a la placa la qualitat, la fluïdesa i el consum en una xarxa real.
 
 [Guia de Casa i càmeres](docs/casa.md). A QEMU s’han comprovat els canvis de color dels fotogrames MJPEG, les captures automàtiques i explícites, el rebuig d’una clau revocada i la recuperació de la PSRAM. El simulador i les proves d’interfície cobreixen l’ampliació, el compte enrere, l’aturada i el bloqueig.
+
+## 5. Rellotge i personalització
+
+- [x] Obrir dreceres i avisos des de l’esfera amb tres combinacions de gestos, inclosa la del Pixel Watch.
+- [x] Oferir una llanterna AMOLED amb nou combinacions de color i nivell, repòs automàtic i una plantilla editable.
+- [x] Configurar el doble clic, el triple clic i la pulsació llarga de BOOT al rellotge, al web i al Taller.
+- [x] Compartir la pantalla de Mica Web amb la previsualització de l’editor i portar el disseny de la prova al perfil del Mac.
+- [ ] Mesurar resposta tàctil, llegibilitat i autonomia a la placa final.
+
+## 6. Agenda i notes de reunió
+
+- [x] Obrir una pregunta amb un toc al micròfon quan la veu estigui connectada.
+- [x] Prioritzar la reunió en curs o la propera cita, amb accés directe a preparar una nota.
+- [x] Pausar i reprendre la gravació, aturar el micròfon i conservar les marques.
+- [x] Passar notes al Mac per Bluetooth, transcriure localment, editar i revisar el fragment que s’envia a OpenClaw.
+- [x] Preguntar per escrit a l’agent d’OpenClaw i llegir la resposta al rellotge virtual sense activar el micròfon ni l’altaveu.
+- [x] Preparar una cita editable a partir del text i exportar-la en iCalendar.
+- [ ] Verificar amb el micròfon, la ràdio i els altaveus finals la captura, la pausa, la represa i la transmissió d’una nota llarga.
 
 Vegeu també les [proves de versió](docs/release-checks.md) i el [Taller de mascotes i miniapps](docs/taller.md).

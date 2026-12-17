@@ -66,20 +66,20 @@ Android exposa [la propera alarma del sistema](https://developer.android.com/ref
 
 ### Prova sense maquinari
 
-Obre `Prova-micaOS.html`, prem **Mica Pocket** i introdueix les sis xifres de l’esfera. Tria **Alarmes → Prova-les**, vincula les alarmes, prem **Un cop** i després **Avança a l’alarma**. Prova **+ 5 min** al rellotge i **Atura** al telèfon. La prova és visual i no canvia les teves alarmes reals.
+Obre `Prova-micaOS.html`, prem **Connecta → Mica Pocket** i introdueix les sis xifres de l’esfera. Tria **Alarmes → Prova-les**, vincula les alarmes, prem **Un cop** i després **Avança a l’alarma**. Prova **+ 5 min** al rellotge i **Atura** al telèfon. La prova és visual i no canvia les teves alarmes reals.
 
 ## Agenda del telèfon i avisos al canell
 
 1. A **Agenda de les pròximes 24 h**, prem **Tria calendaris**. Autoritza l’accés i marca només els calendaris que vols veure. S’envien **fins a deu cites** amb l’hora d’inici, el final i el títol. Pots afegir-hi el lloc. Els assistents i les notes de l’esdeveniment queden fora de l’enviament.
 2. Tria **Sincronitza automàticament amb aquesta Mica** per actualitzar l’agenda en connectar, quan es modifiqui una cita i quan desbloquegis la Mica. Pocket també la revisa cada deu minuts mentre el sistema li permet executar-se. Per enviar-la puntualment pots prémer **Sincronitza ara**.
 3. Amb **Avís al canell**, tria 5, 10, 15 o 30 minuts abans, o deixa **Cap avís**. L’avís visual requereix que el rellotge continuï connectat i desbloquejat. Respecta **No molestis** i no apareix per als actes de tot el dia. Si canvia l’hora, es torna a calcular. Toca l’avís a l’esfera per veure la cita.
-4. Desa la selecció. Comprova l’agenda a **Avui** al rellotge. **Retira l’agenda de la Mica** atura l’enviament automàtic i buida l’agenda del rellotge. En tallar l’enllaç, el rellotge elimina les dades de calendari de la memòria. Els calendaris originals queden intactes.
+4. Desa la selecció. Comprova l’agenda a **Avui** al rellotge. La targeta prioritza la cita en curs o la propera amb hora. Toca-la i prem **Nota de reunió** per obrir la gravadora amb el tipus de nota preparat. El micròfon s’activa quan inicies la nota. **Retira l’agenda de la Mica** atura l’enviament automàtic i buida l’agenda del rellotge. En tallar l’enllaç, el rellotge elimina les dades de calendari de la memòria. Els calendaris originals queden intactes.
 
 ![Calendaris de prova i hora de la trobada al canell](previews/companion-sync.png)
 
-**Prova sense placa.** Obre `Prova-micaOS.html` i prem **Mica Pocket**. Escriu les sis xifres de l’esfera. Selecciona **Feina**, **Sincronització automàtica** i **Avisa’m 10 min abans**. Mou la reunió i comprova que canvia l’hora. Prem **Avança a l’avís** i toca’l al rellotge. Els calendaris i les notificacions d’aquesta prova són ficticis.
+**Prova sense placa.** Obre `Prova-micaOS.html` i prem **Connecta → Mica Pocket**. Escriu les sis xifres de l’esfera. Selecciona **Feina**, **Sincronització automàtica** i **Avisa’m 10 min abans**. Mou la reunió i comprova que canvia l’hora. Prem **Avança a l’avís** i toca’l al rellotge. Els calendaris i les notificacions d’aquesta prova són ficticis.
 
-![Avís abans de començar la reunió i vista dels detalls](previews/demo-cue.png)
+![Telèfon de mostra amb l’agenda sincronitzada i l’avís de reunió configurat](previews/demo-cue.png)
 
 ### Prepara una cita amb la veu
 

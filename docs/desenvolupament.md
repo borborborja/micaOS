@@ -13,7 +13,7 @@ Pots instal·lar el rellotge sense compilar res amb el paquet descrit a la [guia
 | `sdk/` i `designs/` | Compilador compartit de [MICA2](mica2.md), CLI, esquema JSON, set fonts editables, [format MIC2 i protocol](mic2.md). |
 | `apps/` i `mascotes/` | Paquets MICA1, animacions MPX1 i receptes dels tres exemples. [Formats i exemple](taller.md). |
 | `installer/` | Instal·lador Web Serial, proves de navegador, carregador i arxius de la versió web. |
-| `browser/` | Mica Web amb micròfon, Casa, Taller, perfil xifrat i transferència al rellotge per Web Bluetooth o Web Serial. |
+| `browser/` | Mica Web amb una sola pantalla compartida, micròfon, agenda, notes, Casa, Taller, perfil xifrat i transferència al rellotge per Web Bluetooth o Web Serial. |
 | `simulator/` | Adaptació de la placa de prova a WebAssembly. Utilitza la interfície i els gestos reals. |
 | `tools/openclaw/` | Pont TLS, configurador local, connexió amb la passarel·la, motors de conversa i ordres. |
 | `companion/android/` i `companion/apple/` | Clients natius de telèfon i ordinador. `companion/apple/Watch/` conté el codi exclusiu de watchOS. |
@@ -136,15 +136,33 @@ Després de compilar l’instal·lador i el simulador, executa l’ordre següen
 build/openclaw-tests/bin/python -B tools/openclaw/panel.py --web --installer build/Installa-micaOS.html
 ```
 
-Per iterar sobre l’HTML o els mòduls de `browser/` executa `python3 -m tools.browser` i recarrega la pàgina. Després de canviar el codi C++ cal tornar a generar el WASM. El pont i el client només se serveixen des de l’ordinador de l’usuari. Les proves següents utilitzen directoris temporals i fonts sintètiques.
+Per iterar sobre l’HTML o els mòduls de `browser/` executa `python3 -m tools.browser` i `python3 -m tools.demo` i recarrega la pàgina. Tots dos utilitzen `tools.browser.shell` per muntar la navegació i el rellotge. `browser/stage.js` alterna l’única pantalla visible entre el firmware actiu i el disseny de prova. L’empaquetador reconstrueix els dos HTML en memòria i en comprova els bytes abans de distribuir-los. Després de canviar el codi C++ cal tornar a generar el WASM. El pont i el client només se serveixen des de l’ordinador de l’usuari. Les proves següents utilitzen directoris temporals i fonts sintètiques.
 
 ```sh
 export MICA_WEB_PYTHON="$PWD/build/openclaw-tests/bin/python"
-node --test installer/test/{web,design}.test.mjs
+node --test --test-concurrency=2 installer/test/{web,design,day,notes,watch-files,question}.test.mjs
+node installer/fixtures/guide.mjs
 "$MICA_WEB_PYTHON" tests/openclaw_live.py --web
 tools/check_home.sh --web
 "$MICA_WEB_PYTHON" tests/qemu/browser_usb.py
 "$MICA_WEB_PYTHON" tests/qemu/browser_usb.py --bluetooth
+```
+
+Per provar el fitxer autònom amb dos motors més, pots instal·lar els navegadors de Playwright i passar la ruta del fitxer extret del ZIP. Per defecte s’utilitza `build/Prova-micaOS.html`.
+
+```sh
+installer/node_modules/.bin/playwright-core install webkit firefox
+node installer/fixtures/engines.mjs
+```
+
+Les captures de la guia queden a `build/previews/guide`. Per reproduir les proves amb àudio, utilitza fitxers sintètics locals. Les mostres de la prova contenen la paraula «biblioteca», són en català i duren uns set segons. El model ha de coincidir amb el del pont. Per provar la distribució, exporta també `MICA_PANEL_BINARY` amb la ruta de l’executable. L’exercici de resum i pregunta escrita engega una passarel·la temporal i un servidor de prova que registra les peticions a memòria. Es comproven exactament dos torns i la separació del text privat.
+
+```sh
+export MICA_PANEL_TEST_MODEL="$PWD/build/voice-test/ggml-large-v3-turbo-q5_0.bin"
+export MICA_PANEL_TEST_NOTE="$PWD/build/voice-test/memo.ogg"
+export MICA_NOTE_WAV="$PWD/build/voice-test/memo.wav"
+node --test --test-concurrency=2 installer/test/*.test.mjs
+"$MICA_WEB_PYTHON" tests/summary_live.py --whisper "$MICA_PANEL_TEST_MODEL" --audio "$MICA_NOTE_WAV"
 ```
 
 Si disposes dels dos paquets per al Mac, executa `node installer/fixtures/upgrade.mjs "ruta RC7/Mica Web.app/Contents/Helpers/Mica-Pont-arm64" "ruta RC8/Mica Web.app/Contents/Helpers/Mica-Pont-arm64"`. La prova genera un perfil temporal amb la RC7 o la RC6, en comprova la lectura intacta amb la RC8, canvia l’esfera, els gestos i la drecera llarga i torna a obrir el perfil. No utilitza el perfil habitual del Mac.

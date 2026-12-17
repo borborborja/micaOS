@@ -2,6 +2,8 @@
 
 El punt de partida són les funcions que descriu [Nuv1](https://nuv1.com/). micaOS n’ofereix una implementació independent i oberta al voltant d’un personatge de píxels i de la veu. La placa i les aplicacions comparteixen protocols propis. No es pot vincular una placa amb micaOS a l’app oficial de Nuv1 ni instal·lar actualitzacions d’un producte a l’altre.
 
+Del [Muse Charm](https://www.meta.com/muse-charm/) i les seves [notes de reunió](https://www.meta.com/help/muse-charm/1170061678695896/) hem pres com a referència l’accés a la veu, la consulta del dia i la possibilitat d’interrompre i reprendre una gravació. A micaOS pots triar l’agent i revisar el text abans d’enviar-lo.
+
 La taula indica el que s’ha implementat. Per saber què s’ha arribat a validar, consulta [les proves de la candidata](release-checks.md).
 
 ## Rellotge sense telèfon
@@ -17,7 +19,7 @@ Funcions de referència a [On its own](https://nuv1.com/on-its-own/), [Character
 | [Casa](casa.md) | Aplicació instal·lable, giny accessible des de totes les esferes i connexió directa per Wi-Fi a Home Assistant. Fins a sis entitats, consulta de sensors i encesa o apagada amb confirmació. |
 | Càmeres | Visor MJPEG de Home Assistant i captures JPEG cada tres segons, sense àudio. Ampliació tàctil i límit de 45 segons. |
 | Comportament | Una xarxa petita amb pesos definits al codi escull un estat. Els hàbits persistents varien amb les interaccions i el ritme del dia. Pot llegir, fer bombolles, esmorzar, taral·lejar o mirar les estrelles. No s’escolta el micròfon en repòs. |
-| Avui | Salutació en despertar al matí, data, previsió i agenda quan hi ha dades disponibles. |
+| Avui | Salutació en despertar, data, previsió i targeta de la reunió en curs o de la propera cita amb accés a la gravadora. Si no hi ha actes, recordatori o alarma diària. |
 | Quatre esferes integrades | Mica, Halo, analògica i matriu de partícules amb animació al canvi de minut. Repòs amb menys llum, actualització per minuts i desplaçament del contingut. |
 | [Esferes i apps MICA2](mica2.md) | Quatre esferes personalitzades addicionals. Apps amb pantalles, variables guardades i accions tàctils. Set plantilles, editor visual web, compilador local i format obert. |
 | [Dreceres i avisos](gestos.md) | Tres distribucions de gestos verticals. Accés a Apps, ajustos, silenci, estalvi, brillantor i accions de BOOT. Llista de deu avisos, lectura, descart individual i rebuig de trucades autoritzades. |
@@ -25,7 +27,8 @@ Funcions de referència a [On its own](https://nuv1.com/on-its-own/), [Character
 | [Botó BOOT](boto.md) | Assignació independent de dos clics, tres clics i pulsació llarga. Obre una app pel seu identificador, canvia d’esfera o inicia un torn de veu, entre altres opcions. |
 | Personalització | Nom, cinc colors, estil de personatge, català, castellà, anglès i italià, brillantor, volum, espera, sempre activa, apagada, estalvi i silenci. |
 | Rellotges | Alarma diària i alarmes d’un sol ús amb tres melodies i mode visual, compte enrere, cronòmetre amb parcials, ajust de data, hora i zona, sis avisos locals persistents amb opció d’ajornar-los. |
-| Notes | Veu, reunió, idea, somni i estèreo. Marques, forma d’ona, indicador de temps i espai, reproducció, salts de quinze segons en Opus, esborrament i intent de recuperació si es talla l’alimentació. |
+| Veu en un toc | Amb la veu connectada, el micròfon de l’esfera Mica inicia la captura. Tocar el nom obre l’assistent. |
+| Notes | Veu, reunió, idea, somni i estèreo. Pausa amb micròfon apagat, represa i desament al cap de quinze minuts en pausa. Marques, forma d’ona, indicador de temps i espai, reproducció, salts de quinze segons en Opus, esborrament i intent de recuperació si es talla l’alimentació. |
 | Capacitat | Fins a 99 notes. Aproximadament dues hores en total amb la partició buida i el format de veu comprimit. L’estèreo PCM ocupa molt més. |
 | Panell temporal | Punt d’accés Wi-Fi amb dues pantalles QR, PIN, cerca de xarxes, ajustos, escolta, descàrrega Ogg Opus o WAV, marques, eliminació i actualització OTA signada amb confirmació i doble ranura. |
 | Dues plaques | Òrbita per ESP-NOW, comparació d’un codi amb l’altra persona, salutació, record de l’última amistat i partida compartida. Mode d’entrenament amb una sola placa. |
@@ -55,6 +58,16 @@ Funcions de referència a [The app](https://nuv1.com/app/) i [AI and privacy](ht
 | Notes i consultes | Gravació també al telèfon, importació Bluetooth o fitxer, transcripció local, marques, edició, etiquetes, cerca local per veu en notes autoritzades, resum per parts i consultes sobre fins a quatre notes amb referències. |
 | Agenda i avisos | Fins a deu cites de les pròximes 24 hores amb selecció de calendaris, lloc opcional, actualització automàtica, avís previ de 5, 10, 15 o 30 minuts i consulta de veu. Previsió, selecció d’aplicacions, control del text visible i rebuig de trucades quan el sistema ho permet. Android utilitza el servei d’avisos i iOS utilitza ANCS. |
 | Còpies i configuració | Eines obertes de navegador i terminal. Còpia i restauració completa, comprovació d’escriptura i diagnòstic de placa. |
+
+## Al navegador
+
+A [Mica Web](mica-web.md) el rellotge i l’editor comparteixen pantalla. La prova sense connexió exporta el disseny xifrat. L’app del Mac permet provar els serveis reals i passar el perfil a la placa per Bluetooth o USB.
+
+- Agenda temporal amb fins a deu cites i importació i exportació `.ics`.
+- Gravadora amb el micròfon del Mac, fins a dotze notes i trenta minuts en total. WAV i marques exportables.
+- Importació de notes del rellotge per Bluetooth o fitxer, dictat amb Whisper local, edició, fragments destacats i resum opcional amb l’agent d’OpenClaw.
+- Preguntes escrites a l’agent d’OpenClaw amb lectura per pàgines al rellotge virtual i sense activar l’àudio.
+- Esborrany d’una cita a partir de text seleccionat. Cal revisar i confirmar abans d’afegir-la.
 
 ## Diferències que convé conèixer
 

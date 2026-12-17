@@ -9,7 +9,7 @@ Amb l’HTML autònom només necessites una **Waveshare ESP32-S3 Touch AMOLED 1.
 | `Comenca-aqui.html` | Obre l’índex local del paquet amb els manuals i els enllaços a les aplicacions. Al Mac també hi pots arribar des d’`Obre-micaOS.command`. |
 | `Mica Web.app` | [Prova el rellotge amb els teus serveis](mica-web.md), desa el perfil xifrat i copia la configuració per Bluetooth o USB. Per a Mac amb Apple Silicon i macOS 14 o posterior. |
 | `Obre-Mica-Web.command` | Alternativa des del terminal al Mac o amb Bash a Linux. A Windows utilitza `Obre-Mica-Web.cmd`. |
-| `Prova-micaOS.html` | Prova les pantalles, els botons i els gestos. Tot passa dins el navegador. Els sensors, les connexions, les dades i la veu són de mostra. |
+| `Prova-micaOS.html` | Mica Web sense connexió, amb dades de mostra i el mateix Taller. Amb **Desa el perfil** pots endur-te el disseny al Mac en un fitxer `.micaweb` xifrat. |
 | `Installa-micaOS.html` | Fes una còpia, instal·la per USB, configura el rellotge i llegeix el diagnòstic. |
 | `Pont/Inicia-el-pont.command` | Engega l’assistent en un Mac. A Linux fes servir `bash Pont/Inicia-el-pont.command`. |
 | `Pont/Inicia-el-pont.cmd` | Engega el pont a Windows amb Python. |
@@ -35,7 +35,7 @@ Si tens Python i OpenSSL, obre un terminal a la carpeta descomprimida i executa 
 
 ## 3. Posa l’hora i personalitza’l
 
-**Si ja tens un perfil de [Mica Web](mica-web.md)**, completa l’inici de la placa i tanca l’instal·lador. A Mica Web desbloqueja el perfil i obre **Bluetooth** o **USB**. Revisa els canvis, comprova que és el teu rellotge i envia-hi els camps que triïs. Per editar les apps directament al canell, utilitza **Bluetooth → Connecta per Bluetooth** i després **Taller → Rellotge físic**.
+**Si ja tens un perfil de [Mica Web](mica-web.md)**, completa l’inici de la placa i tanca l’instal·lador. A Mica Web desbloqueja el perfil, prem **Connecta** i tria **Bluetooth** o **USB**. Revisa els canvis, comprova que és el teu rellotge i envia-hi els camps que triïs. Per editar les apps directament al canell, utilitza **Bluetooth → Connecta per Bluetooth** i després **Taller → Rellotge físic**.
 
 | Benvinguda | Hora manual | Esfera | Pantalla bloquejada |
 |:---:|:---:|:---:|:---:|
@@ -67,7 +67,7 @@ El rellotge crea un **punt d’accés Wi-Fi propi**. Pots configurar-lo a casa, 
 
 ![Simulació dels ajustos de la Mica amb el navegador del telèfon](previews/demo-portal.png)
 
-**Prova sense placa.** A `Prova-micaOS.html` prem **Panell web**, obre el segon QR i copia les sis xifres al telèfon de mostra. Els canvis s’apliquen al rellotge simulat. Els QR del simulador són de demostració. No hi introdueixis claus reals. Per veure com es connecta després de desar els ajustos, prem **Tanca la xarxa**.
+**Prova sense placa.** A `Prova-micaOS.html` prem **Connecta → Panell web**, obre el segon QR i copia les sis xifres al telèfon de mostra. Els canvis s’apliquen al rellotge simulat. Els QR del simulador són de demostració. No hi introdueixis claus reals. Per veure com es connecta després de desar els ajustos, prem **Tanca la xarxa**.
 
 ![Resultat simulat després de desar la xarxa](previews/demo-wifi-done.png)
 
@@ -81,7 +81,8 @@ El tauler **Mica Pont** que s’obre a l’ordinador configura la veu, el model,
 | Tocar o acaronar la Mica | Reacció del personatge. El comportament també té en compte l’hora, el moviment i la bateria. |
 | Tocar la data a Mica | Obre **Avui**. Si falta l’hora pots entrar a la configuració. |
 | Tocar una esfera d’autor | Cada disseny defineix les zones tàctils. Al Taller obre la plantilla i prova els tocs abans d’instal·lar-la. |
-| Tocar el botó amb el micròfon i el nom de la Mica | Obre l’assistent. [Modes de veu i OpenClaw](openclaw.md). |
+| Tocar el micròfon de l’esfera Mica | Amb la veu connectada, inicia una pregunta. Espera l’indicador d’escolta, parla i torna a tocar per enviar. [Modes de veu i OpenClaw](openclaw.md). |
+| Tocar el nom a l’esfera Mica | Obre l’assistent i permet consultar la conversa abans de parlar. |
 | Lliscar avall des de l’esfera | Obre les [dreceres](gestos.md). Toca la campana per llegir els avisos o la llanterna per fer llum. |
 | Lliscar amunt des de l’esfera | De fàbrica, obre **Apps**. A **Ajustos → Personalitza → Gestos de l’esfera** pots triar que els avisos s’obrin lliscant amunt o avall. |
 | Arrossegar des de la vora esquerra cap a la dreta | Torna enrere. |
@@ -114,14 +115,22 @@ Obre **Apps** al Taller de Pocket o del panell, instal·la **Casa** i toca **Con
 
 ## 5. Notes de veu
 
+Des de **Avui** pots consultar la cita en curs o la propera. Toca la targeta, obre **Nota de reunió** i prepara una nota amb el tipus **Reunió**. Només s’inicia en donar-li l’ordre. Demana permís a les persones que hi participin.
+
+| Gravació | Pausa |
+|---|---|
+| ![Nota amb marques i botons de pausa i aturada](previews/recording.png) | ![Nota en pausa amb el micròfon apagat](previews/recording-paused.png) |
+
 Obre **Gravadora**. Amb un PIN configurat la pantalla es bloqueja en repòs. Prem PWR per aturar la gravació sense desbloquejar. Abans d’iniciar la nota, llisca de costat o toca el títol per triar un tipus. El mode de veu guarda Opus mono a 24 kHz. En una partició buida hi caben aproximadament dues hores en total, repartides en fins a 99 notes. El temps disponible a la pantalla és una estimació. L’opció **Estèreo** conserva els dos canals PCM de 16 bits i consumeix l’espai molt més de pressa.
 
-1. Prem el botó vermell o PWR. Durant la gravació, toca **la meitat superior** per fer una marca en una nota Opus.
-2. Prem PWR o el botó d’aturar. Espera que s’acabi de desar. Si es talla l’alimentació, el sistema intenta recuperar els blocs complets que ja s’hagin escrit. Els últims segons es poden perdre.
+1. Prem el botó vermell o PWR. Durant una nota Opus, toca **Marca** a la dreta o la meitat superior per fer una marca. A l’esquerra, **Pausa** apaga el micròfon i atura el comptador. **Reprèn** continua la mateixa nota. Al cap de quinze minuts en pausa, la Mica la desa automàticament.
+2. Prem PWR o el botó central per acabar, també si estàs en pausa. Espera que s’acabi de desar. Si es talla l’alimentació, el sistema intenta recuperar els blocs complets que ja s’hagin escrit. Els últims segons es poden perdre.
 3. Selecciona una nota amb les fletxes i toca reproduir. Amb una nota Opus en marxa pots avançar o retrocedir 15 segons. Per eliminar la nota cal tocar dues vegades el control d’esborrar.
-4. Per baixar-la, obre **Panell web**. A **Notes → Escolta**, prem una marca per reprendre l’àudio en aquell punt. Descarrega Ogg Opus o WAV i el fitxer de marques. El WAV d’una nota llarga pot ocupar centenars de MiB. Si el navegador no llegeix Opus i la nota supera deu minuts, obre l’Ogg a Pocket. Per Bluetooth, prem **Comparteix les notes** al rellotge i tria les que vulguis importar des de Pocket. El permís caduca al cap de deu minuts i es revoca quan es bloqueja el rellotge.
+4. Per baixar-la, obre **Panell web**. A **Notes → Escolta**, prem una marca per reprendre l’àudio en aquell punt. Descarrega Ogg Opus o WAV i el fitxer de marques. El WAV d’una nota llarga pot ocupar centenars de MiB. Si el navegador no llegeix Opus i la nota supera deu minuts, obre l’Ogg a Pocket. Per Bluetooth, prem **Comparteix les notes** al rellotge i tria les que vulguis importar des de Pocket o de [Mica Web → Connecta → Bluetooth → Notes del rellotge](mica-web.md). El permís caduca al cap de deu minuts i es revoca quan es bloqueja el rellotge.
 
 ![Reproductor de notes del punt d’accés, amb àudio de mostra](previews/demo-listen.png)
+
+A [Mica Web](mica-web.md) pots transcriure localment, corregir el text i triar si vols enviar un fragment a OpenClaw perquè el resumeixi. L’opció **Prepara una cita** obre un esborrany editable. Pots baixar-ne el fitxer `.ics`.
 
 Si la gravadora mostra **Espai no disponible**, fes una còpia de la placa. El sistema només inicialitza automàticament una partició verge. La inicialització manual, amb doble confirmació, esborra els enregistraments d’aquella partició.
 

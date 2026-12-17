@@ -12,11 +12,20 @@ Les captures les genera el mateix codi gràfic del firmware amb dades de prova.
 
 ## Prova la Mica abans que arribi la placa
 
-Descomprimeix **Mica Web.app** i obre-la en un Mac amb Apple Silicon i macOS 14 o posterior. A **Veu**, connecta el teu OpenClaw i prova el micròfon del Mac. A **Casa**, podràs triar entitats i veure una càmera de Home Assistant. A **Taller**, instal·la les miniapps, canvia el menú o crea una mascota. Desa un perfil xifrat per recuperar-ho un altre dia.
+Al Mac amb Apple Silicon i macOS 14 o posterior, **obre Mica Web.app**. A **Inici**, tens la propera cita, les notes, les dreceres i els avisos. A **Veu**, connecta el teu OpenClaw i prova el micròfon del Mac. **Casa** obre les entitats i càmeres de Home Assistant. Al **Taller** pots instal·lar apps, crear una esfera i adoptar una mascota. Alterna entre **Rellotge** i **Disseny** a la mateixa pantalla. A **Ajustos** personalitza els gestos i el botó.
 
-Quan tinguis el rellotge, instal·la el firmware per USB. Des de la mateixa pestanya de Chrome, connecta la placa per Bluetooth o USB i tria què vols copiar-hi. El Taller permet canviar entre la Mica virtual i el dispositiu físic connectat per Bluetooth. [Guia de Mica Web i alternatives per a altres ordinadors](docs/mica-web.md).
+Amb **Desa el perfil** recuperes la personalització un altre dia. Quan arribi la placa, instal·la-hi el firmware per USB. Prem **Connecta**, tria Bluetooth o USB i revisa què vols copiar-hi. El Taller permet canviar entre la Mica virtual i el dispositiu físic connectat per Bluetooth. [Guia de Mica Web i alternatives per a altres ordinadors](docs/mica-web.md).
+
+Per començar sense instal·lar res obre [Mica Web sense connexió](build/Prova-micaOS.html). La veu, els sensors, les càmeres i el telèfon utilitzen exemples. Amb **Desa el perfil** pots descarregar el disseny xifrat. Prem **Importa una còpia** per reprendre la prova o per passar el disseny a Mica Web al Mac i conservar les connexions que ja tens.
 
 [![Mica Web amb l’esfera de píxels i el tauler de configuració](docs/previews/mica-web.png)](docs/mica-web.md)
+
+## De la reunió a la propera cita
+
+1. A Mica Web, obre **Inici → Agenda** i afegeix una cita o importa un `.ics`. Al canell, [Pocket](docs/pocket.md) sincronitza el calendari del telèfon. **Avui** prioritza la reunió en curs.
+2. Obre la cita i prem **Nota de reunió**. Quan vulguis començar, inicia la gravació. Pots posar-la en pausa, reprendre-la i afegir marques.
+3. Al Mac, prem **Text i resum** o obre una gravació del canell amb **Connecta → Bluetooth → Notes del rellotge**. Transcriu-la localment amb Whisper. Si vols, revisa i confirma el text que enviaràs al teu agent OpenClaw.
+4. Selecciona una frase, tria **Prepara una cita** i revisa’n el títol i l’hora. Descarrega-la en `.ics`. Les notes i l’agenda de la pestanya són temporals. Baixa-les abans de tancar.
 
 ## Dreceres, avisos i llanterna
 
@@ -32,7 +41,7 @@ Per defecte, lliscar amunt obre **Apps**. A **Gestos de l’esfera** pots assign
 
 Si només vols crear esferes i apps, descomprimeix `Mica-SDK-0.9.0-rc8.zip` i obre `Comenca-aqui.html`. Toca una plantilla per editar-la al navegador sense connexió. El kit inclou el simulador, les set fonts, l’esquema, el compilador i els manuals. Desa els dissenys abans de tancar. Per enviar-los a la placa utilitza Mica Web o Mica Pocket.
 
-A **Mica Web → Taller → Crea** o al botó **Crea esferes i apps** de la demo, tria una de les set plantilles, edita les capes a la vista prèvia i guarda la font. El Taller compila el JSON a un programa de dibuix de fins a 12 KiB. Hi ha quatre places per a esferes d’usuari, a més de les quatre integrades, i vuit per a apps. [Guia MICA2](docs/mica2.md) · [Exemples](designs/) · [Esquema JSON](sdk/mica.schema.json) · [Protocol](docs/mic2.md).
+A **Mica Web → Taller → Crea** o a **Inici → Esferes i apps**, tria una de les set plantilles, edita les capes a la vista prèvia i guarda la font. El Taller compila el JSON a un programa de dibuix de fins a 12 KiB. Hi ha quatre places per a esferes d’usuari, a més de les quatre integrades, i vuit per a apps. [Guia MICA2](docs/mica2.md) · [Exemples](designs/) · [Esquema JSON](sdk/mica.schema.json) · [Protocol](docs/mic2.md).
 
 ```sh
 node sdk/mica.cjs new face badia
@@ -68,7 +77,7 @@ Obre **Mica Pocket → Apps i mascotes** o **Panell web → Taller**. Descriu un
 
 ![En Troc a la Mica i al taller](docs/previews/troc-result.png)
 
-Al simulador, prem **Crea una mascota** i obre **Col·lecció** per provar en Troc, la Xispa i en Nuc. Amb **Gestor d’apps** pots instal·lar i retirar fins a vuit miniaplicacions sense tornar a gravar el firmware. Amagar dreceres del sistema només modifica el menú.
+A Mica Web, prem **Inici → Mascota** i obre **Col·lecció** per provar en Troc, la Xispa i en Nuc. Amb **Taller → Apps** pots instal·lar i retirar fins a vuit miniaplicacions sense tornar a gravar el firmware. Amagar dreceres del sistema només modifica el menú.
 
 **[Guia del taller, formats i creació de miniaplicacions](docs/taller.md)** · [Catàleg](apps/) · [Mascotes d’exemple](mascotes/)
 
@@ -97,8 +106,8 @@ El pont també admet OpenAI, Anthropic, OpenRouter i servidors compatibles. Els 
 ## Un primer minut amb la Mica
 
 - Llisca a la dreta per canviar d’esfera. Cap a l’esquerra obriràs Casa si tens el giny activat. Toca o acarona la Mica. Toca la data per veure el dia i llisca cap amunt per obrir **Apps**.
-- A **Assistent**, tria **Prem per parlar** o **Conversa en directe**. Amb el pont d’ordres de veu, prova «Posa un temporitzador de cinc minuts». Confirma al rellotge.
-- Prem PWR dos cops per entrar a la gravadora. Prem de nou per iniciar una nota. Toca la pantalla per marcar el moment i prem PWR per aturar. Les marques es poden exportar amb l’àudio.
+- Toca el micròfon de l’esfera Mica per parlar amb la veu connectada o toca el nom per obrir l’assistent. A **Assistent**, tria **Prem per parlar** o **Conversa en directe**. Amb el pont d’ordres de veu, prova «Posa un temporitzador de cinc minuts». Confirma al rellotge.
+- Prem PWR dos cops per entrar a la gravadora. Prem de nou per iniciar una nota. **Pausa** apaga el micròfon i **Reprèn** continua la nota. **Marca** assenyala un moment de la gravació Opus. Prem PWR per acabar.
 - Un toc a PWR bloqueja la pantalla. Mantén premut PWR per obrir-la. A **Ajustos → PIN de pantalla** pots protegir-la amb sis xifres. El PIN no xifra la flaix.
 - A **Panell web**, escaneja el primer QR per entrar a la xarxa temporal. Toca l’esfera per veure l’adreça i el PIN. Descarrega les notes o instal·la un paquet signat.
 

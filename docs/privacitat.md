@@ -33,11 +33,21 @@ micaOS pot funcionar sense compte i sense serveis al núvol. Per començar amb e
 
 No comparteixis claus ni informació que no vulguis que pugui retenir el proveïdor. Els arxius de conversa d’OpenClaw, els registres del servidor, les còpies de seguretat i els fitxers exportats tenen un cicle de vida propi. Comprova els permisos de les persones que enregistris i avisa-les abans de gravar.
 
-La col·lecció del panell web i la del simulador són temporals. El navegador o el sistema poden conservar els fitxers descarregats. Les miniaplicacions MICA1 només poden accedir als seus comptadors i pantalles. Es validen al taller i de nou al firmware. Casa té un paquet reservat que obre un component del sistema. Les funcions de xarxa de Casa només les pot utilitzar aquest component. El CRC de vuit dígits serveix per comparar les dades. Tria fitxers d’origen conegut.
+La col·lecció del panell web i la de la prova sense connexió són temporals. El navegador o el sistema poden conservar els fitxers descarregats. Les miniaplicacions MICA1 només poden accedir als seus comptadors i pantalles. Es validen al taller i de nou al firmware. Casa té un paquet reservat que obre un component del sistema. Les funcions de xarxa de Casa només les pot utilitzar aquest component. El CRC de vuit dígits serveix per comparar les dades. Tria fitxers d’origen conegut.
 
 Les esferes i les apps [MICA2](mica2.md) contenen dades i expressions que el firmware valida abans de mostrar-les. Poden llegir els indicadors locals documentats, com l’hora, el nivell de bateria i el temps meteorològic, i les apps poden desar els seus vuit valors. No poden obrir connexions, llegir les credencials, accedir al contingut de l’agenda o dels avisos, encendre una càmera ni engegar el micròfon. Una zona tàctil de l’esfera pot obrir l’assistent. La vista prèvia de l’editor només simula aquestes accions.
 
 La drecera **Ordre de veu** del [botó BOOT](boto.md) és una tria explícita. Si hi ha una connexió de veu disponible, el gest pot iniciar directament la captura. Amb el doble i el triple clic comprova l’indicador d’escolta i prem BOOT un cop per enviar. Amb la pulsació llarga, deixa anar el botó. Si només vols obrir la pantalla i decidir després si parles, tria **Assistent**. Les aplicacions queden vinculades a la drecera pel seu identificador. Revisa-la quan instal·lis una aplicació diferent amb el mateix identificador.
+
+## Micròfon, cites i notes de Mica Web
+
+- Amb la veu connectada, tocar el micròfon a l’esfera Mica inicia una pregunta. Si només vols obrir l’assistent, toca el nom. Realtime i l’agent amb dictat local tracten la pregunta segons el [motor seleccionat](openclaw.md).
+- **Escriu a la Mica** només és disponible amb l’agent connectat. S’envia la pregunta quan prems **Envia la pregunta**. La resposta i l’esborrany queden fora del perfil. **Esborra** neteja les còpies visibles del torn actual. Interrompre la connexió no desfà cap acció que l’agent ja hagi fet.
+- Obrir una cita i triar **Nota de reunió** prepara la gravadora amb el micròfon apagat. Demana permís abans de gravar altres persones. Fer una pausa tanca la captura. Cal prémer **Reprèn** per seguir. Al cap de quinze minuts en pausa, la nota es tanca.
+- Les cites de prova, les gravacions del Mac, les transcripcions i els resums es mantenen a la pestanya. Un reinici del rellotge virtual des de l’app del Mac els conserva. Baixa el que vulguis guardar abans de tancar la pestanya o bloquejar o substituir el perfil. Els fitxers exportats d’àudio, de text, de marques i de calendari poden incloure dades personals i es desen sense xifrar.
+- Per llegir la llista i copiar les notes de la placa cal habilitar **Comparteix les notes** al canell. El permís és temporal i es revoca en bloquejar. Esborrar la còpia del navegador conserva l’original del rellotge.
+- **Transcriu al Mac** envia l’àudio al servei local. Whisper el processa en una carpeta temporal i el servei la suprimeix en acabar. Per al **Resum amb OpenClaw**, es demana confirmació de la destinació i del text. Si no selecciones un fragment, es proposa tota la nota. L’agent pot retenir el text i utilitzar les eines de la sessió. Revisa’l especialment si prové d’altres persones.
+- A la prova sense connexió **Desa el perfil** crea una còpia xifrada del disseny, les apps i l’aspecte. Les dades de mostra i les credencials queden fora. En importar-la al Mac es revisen els canvis abans d’aplicar-los.
 
 ## El perfil de Mica Web
 
