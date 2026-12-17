@@ -6,6 +6,13 @@ La RC15 canvia el canal d’actualització a [micaOS](https://github.com/borborb
 
 En local han passat 13 proves de preparació i publicació i 35 de navegador per a la instal·lació i l’actualització. En QEMU s’ha arrencat dues vegades la RC15 amb dades de la RC14 i s’ha tornat a la versió d’origen. S’han conservat el PIN, l’ordre de l’inici, les preferències i les notes. El panell de la RC14 ha verificat i escrit l’aplicació de la RC15 a la partició inactiva. En interrompre l’arrencada abans de confirmar la nova versió, s’ha recuperat la RC14.
 
+La [RC15 pública](https://github.com/borborborja/micaOS/releases/tag/micaOS-v0.9.0-rc15) s’ha compilat i signat a [GitHub Actions](https://github.com/borborborja/micaOS/actions/runs/50156373367). El fitxer [latest.mica](https://borborborja.github.io/micaOS/latest.mica) de Pages és idèntic al de la publicació. La seva empremta SHA-256 és 170b58cde82d86f22bb6b50dc1a9d4b228b9da33010ab66c0ff5453281a5f552.
+
+- Chrome ha descarregat la candidata signada en obrir l’[instal·lador](https://borborborja.github.io/micaOS/) i n’ha escrit els segments en una memòria simulada de 32 MiB. L’ESP32-S3 emulat ha arrencat amb aquests bytes i ha conservat les dades després del reinici.
+- Pages ha servit la capçalera OTA de 132 bytes i el fitxer complet per HTTPS. Amb aquests mateixos bytes, el client OTA de l’ESP32-S3 emulat ha verificat la signatura, ha escrit el firmware a l’altra ranura i ha recuperat la versió anterior després d’interrompre l’arrencada.
+- El [desplegament del web](https://github.com/borborborja/micaOS/actions/runs/50161658081) conserva el binari signat. Chrome ha reproduït la mateixa descàrrega des de Pages amb compressió HTTP i l’ha verificat després de descomprimir-la.
+- GitHub Actions ha compilat Pocket per a Android i macOS i, amb Xcode, per als simuladors d’iPhone i Apple Watch. A la publicació hi ha els paquets de prova, les fonts i el fitxer [SHA256SUMS](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/SHA256SUMS) amb [signatura](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/SHA256SUMS.sig).
+
 **Validació física pendent.** Les proves d’emulació no acrediten la placa real. El protocol de recepció i la matriu de proves de maquinari del final d’aquest document continuen vigents.
 
 ## Històric de la RC14

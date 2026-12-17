@@ -4,7 +4,9 @@
 
 Un rellotge de codi obert amb un assistent de veu, esferes i apps personalitzables i una gravadora per a la [Waveshare ESP32-S3 Touch AMOLED 1.75C](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C). Basat en [HaloWatch](https://github.com/PopaSpinka/HaloWatch). La pantalla, el personatge i les interaccions s’executen a la placa. Pots connectar la veu a OpenClaw, a un model local o al mòbil.
 
-**0.9.0-rc15 · Candidata per instal·lar i validar.** S’ha compilat per a l’ESP32-S3 i s’ha provat en emulació. Falta validar en una 1.75C real el panell, el tàctil, l’àudio, l’autonomia, les ràdios i l’actualització. Consulta les [proves i els criteris de producció](docs/release-checks.md).
+**0.9.0-rc15 · Primera candidata pública.** Pots instal·lar-la a una Waveshare 1.75C de 32 MiB i cercar actualitzacions des del rellotge. Hem verificat la instal·lació i l’OTA en un ESP32-S3 emulat. Queden pendents les proves de pantalla, tàctil, àudio, autonomia i ràdios en una placa real. [Proves i criteris de producció](docs/release-checks.md).
+
+[Android](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-candidate.apk) · [Pocket per a macOS](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-Pocket-macOS.zip) · [Mica Web per a macOS](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-Web-0.9.0-rc15-macOS-arm64.zip) · [Kit MICA2](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-SDK-0.9.0-rc15.zip) · [Paquet amb les apps i les guies](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/micaOS-0.9.0-rc15-light.zip)
 
 | Mica | OpenClaw | Gravadora | Avui |
 |:---:|:---:|:---:|:---:|

@@ -87,9 +87,9 @@ Vegeu també les [proves de versió](docs/release-checks.md) i el [Taller de mas
 - [x] Distribuir el sistema signat en un sol fitxer `.mica` i comprovar que el web, l’HTML autònom i el panell Wi-Fi utilitzen la mateixa imatge.
 - [x] Preparar la compilació amb GitHub Actions, la signatura manual protegida, la publicació a Releases i el desplegament a Pages amb comprovació final del fitxer.
 - [x] Cercar, baixar i confirmar una versió al canell amb Wi-Fi. Provar la recuperació amb fitxers malmesos, cancel·lacions i talls en emulació.
-- [ ] Validar en una 1.75C el salt de la RC13 pel panell i una actualització directa des de la RC14 amb la bateria, el Wi-Fi i el Bluetooth físics.
+- [ ] Validar la instal·lació de la RC15 per USB i una actualització signada en una 1.75C real, amb proves de bateria, Wi-Fi i Bluetooth.
 - [x] Crear el repositori independent micaOS amb tot el codi, configurar Pages amb Actions i reservar els entorns de signatura i desplegament a la branca main.
-- [ ] Comprovar la primera candidata pública contra GitHub Releases, l’instal·lador i l’adreça OTA del rellotge.
+- [x] Verificar la [RC15 pública](https://github.com/borborborja/micaOS/releases/tag/micaOS-v0.9.0-rc15) per USB i OTA des de Pages amb l’ESP32-S3 emulat. El mateix fitxer signat es pot descarregar a Releases.
 - [ ] Qualificar la primera versió estable sobre maquinari real i publicar-la pel mateix canal.
 
 [Com actualitzar i publicar micaOS](docs/actualitzacions.md)

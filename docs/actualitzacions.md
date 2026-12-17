@@ -76,7 +76,11 @@ Des de la RC15, el rellotge consulta directament [latest.mica](https://borborbor
 | **Run workflow → main → publish_candidate** amb versió `-rcN` | Publica el web, la descàrrega OTA i una versió de prova a Releases si encara no hi ha cap estable. Rebutja una reversió i una etiqueta amb fitxers o codi diferents. |
 | **Run workflow → main → publish** amb versió final | Després de les proves i l’aprovació, el flux crea la publicació `micaOS-vVERSIÓ`, torna a baixar `latest.mica`, el compara byte a byte i desplega l’instal·lador i el fitxer a Pages. Finalment comprova l’URL del rellotge amb una petició de capçalera i una de completa. |
 
-Escull com a màxim una de les tres opcions. Incrementa la versió a cada canvi distribuït i segueix la [validació en placa](release-checks.md) abans de publicar com a estable. Un rellotge estable només ofereix per internet versions estables més noves. El panell local permet reinstal·lar explícitament la mateixa revisió signada. Si falla el desplegament de Pages després de crear la publicació, reprèn la feina de publicació amb el mateix artefacte. El flux rebutja sobreescriure una versió amb bytes diferents.
+Escull com a màxim una de les tres opcions. Incrementa la versió a cada canvi del firmware distribuït i segueix la [validació en placa](release-checks.md) abans de publicar com a estable. Un rellotge estable només ofereix per internet versions estables més noves. El panell local permet reinstal·lar explícitament la mateixa revisió signada. Si falla el desplegament de Pages després de crear la publicació, reprèn la feina de publicació amb el mateix artefacte. El flux rebutja sobreescriure una versió amb bytes diferents.
+
+### Actualitza només el web
+
+Si només has canviat l’instal·lador, executa [micaOS · refresh the web installer](https://github.com/borborborja/micaOS/actions/workflows/pages.yml) des de main. El flux comprova la versió publicada i la signatura, compila el JavaScript i desplega el web. El mateix fitxer OTA continua disponible al rellotge.
 
 ### Comprovació local i allotjament propi
 
