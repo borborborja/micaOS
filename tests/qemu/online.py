@@ -14,7 +14,7 @@ from pathlib import Path
 
 from cryptography import x509
 from cryptography.hazmat.primitives import serialization
-from smoke import APP, BUILD, Machine, QEMU, ROOT, image, symbols
+from smoke import APP, BUILD, Machine, QEMU, QemuHostCrash, ROOT, image, symbols
 
 sys.path.insert(0,str(ROOT/"tests/net"))
 sys.path.insert(0,str(ROOT/"tools/openclaw"))
@@ -112,6 +112,15 @@ async def run(root):
         vm.wait(lambda:"MICA OTA NET rollback retains settings" in vm.trace())
     print("MICA OTA NET PASS · TLS, ranges, incomplete and corrupted files, cancellation, approval, restart and rollback",flush=True)
 
+def run_with_fresh_flash():
+    with tempfile.TemporaryDirectory() as work:
+        asyncio.run(run(Path(work)))
+
+
 if __name__=="__main__":
     if not __debug__:raise SystemExit("Assertions required")
-    with tempfile.TemporaryDirectory() as work:asyncio.run(run(Path(work)))
+    try:
+        run_with_fresh_flash()
+    except QemuHostCrash as failure:
+        print(f"{failure}\nQEMU crashed on the host. Retrying once with a fresh flash image.", flush=True)
+        run_with_fresh_flash()
