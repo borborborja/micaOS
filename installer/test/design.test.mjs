@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {readFile} from "node:fs/promises";
 import {createHash} from "node:crypto";
+import {crc32} from "node:zlib";
 import {chromium} from "playwright-core";
 import create from "../../simulator/runtime.js";
 import Mica from "../../sdk/mica.js";
@@ -37,9 +38,9 @@ async function watch(offline=false){
     return bytes.toString("utf8",0,bytes.indexOf(0));
   };
   let id=91723420;
-  const install=d=>{
+  const install=(d,kind=d.kind==="face"?"F":"A")=>{
     const key=String(++id);
-    send(Buffer.from("@+"+key+(d.kind==="face"?"F":"A")+d.size.toString(16).padStart(4,"0")+d.crc));
+    send(Buffer.from("@+"+key+kind+d.size.toString(16).padStart(4,"0")+d.crc));
     for(let i=0;i<d.size;i+=158)send(Buffer.concat([Buffer.from("@:"+key+i.toString(16).padStart(4,"0")),d.bytes.slice(i,i+158)]));
     send(Buffer.from("@="+key));assert.equal(reply(),"@"+key+"?");
     tick(650);tap(315,338);
@@ -662,4 +663,64 @@ test("Llanterna · only the built-in version follows the four system languages",
     assert.equal(labels.size,custom?1:4);
     g.action(20);tick(1400);
   }
+});
+test("MICA2 home · hide, restore, BOOT cycling, uninstall the last clock and replace a Studio slot",async()=>{
+  const {g,tick,tap,install,options,send,reply,boot}=await watch();
+  const order=()=>Buffer.from(g.memory.buffer,g.homePreview(),19).toString().split("\0")[0];
+  const visit=page=>{g.action(page);tick(1000)};
+  const m=await sample("faces/marea.micaface");
+  install(m);tick(780);visit(47);assert.equal(order(),"01234");
+  tap(318,274);tap(299,404);tick(820);assert.equal(order(),"0123");
+  assert.equal(g.dial(),3);assert.ok(g.webSize(10)>0);
+  visit(47);tap(233,340);tap(155,102);
+  assert.equal(String.fromCharCode((g.homeState()>>8)&255),"4");
+  tap(311,364);tap(299,404);tick(850);assert.equal(g.dial(),4);
+  const fields=new Int32Array(g.memory.buffer,g.getSettings(),22);
+  fields[7]=12;
+  const pages=Buffer.from(g.memory.buffer,g.homeOrder(),19);
+  pages.fill(0);pages.write("4B9D2");assert.equal(g.applySettings(epoch),1);
+  tick(240);boot(2);tick(1050);assert.equal(g.dial(),9);
+  options({2:4});visit(47);tap(383,158);tap(383,158);
+  tap(318,274);tap(383,158);tap(318,274);tap(299,404);tick(900);
+  assert.equal(order(),"4BD");assert.equal(g.dial(),4);
+  visit(20);send(Buffer.from("@-0007d0aca"+m.crc));assert.equal(reply(),"@0007d0ac?");
+  tick(650);tap(315,338);assert.equal(reply(),"@0007d0ac+");tick(700);
+  assert.equal(order(),"0BD");assert.equal(g.dial(),0);
+  install(await sample("faces/radar.micaface"));tick(900);
+  assert.equal(g.dial(),4);assert.equal(order(),"0BD4");
+});
+test("Home at capacity · 10 faces and 8 widgets, empty shelves, two-way ring and maximum K3 response",async()=>{
+  const {g,tap,tick,install,send,reply}=await watch();
+  const file=(bytes,kind)=>install({size:bytes.length,crc:crc32(bytes).toString(16).padStart(8,"0"),bytes},kind);
+  for(const name of ["meridia","marea","refugi","radar"])install(await sample("faces/"+name+".micaface"));
+  file(await load("apps/casa.micaapp"),"A");
+  file(Buffer.from("MHA1\n1\n1\nhome.invalid\n8123\n1\nlight.test\nTest\n1\neyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890\n"),"H");
+  const visit=page=>{g.action(page);tick(970)};
+  const order=()=>Buffer.from(g.memory.buffer,g.homePreview(),19).toString().split("\0")[0];
+  const selected=()=>String.fromCharCode((g.homeState()>>8)&255);
+  const mode=()=>g.homeState()&255;
+  tick(850);visit(47);
+  assert.equal(order(),"0H1234567");
+  for(const page of "DWALRBV89"){
+    tap(233,340);assert.equal(selected(),page);
+    tap(311,364);assert.equal(mode(),1);assert.equal(selected(),page);
+  }
+  const full="0H1234567DWALRBV89";
+  assert.equal(order(),full);
+  tap(233,340);
+  for(const x of [155,311]){
+    tap(x,102);assert.ok([3,4].includes(mode()));
+    tap(311,364);assert.ok([3,4].includes(mode()));assert.equal(order(),full);
+  }
+  tap(155,364);tap(148,274);
+  for(let i=0;i<18;i++)tap(148,292);
+  const moved="9"+full.slice(0,-1);
+  assert.equal(order(),moved);tap(311,370);tap(299,404);tick(950);
+  for(const [action,expected] of [[34,moved.slice(1)+"9"],[35,[...moved.slice(1)].reverse().join("")+"9"]]){
+    for(const c of expected){
+      visit(action);assert.equal(selected(),c);assert.equal(g.noteState(),0);assert.ok(!(g.state()&1024));
+    }
+  }
+  send(Buffer.from("@Kf1e2d3a43"));
+  assert.ok(reply().endsWith("|9|0|"+moved));assert.equal(reply(),"@f1e2d3a4=");
 });

@@ -39,7 +39,14 @@ async function importDesign(data){
     (old?replace:add).push(spec.title);
     existing[at]=spec;overlays.set(at,bytes);
   }
-  if(design.face>=4){
+  if(design.pages){
+    design.pages=design.pages.replace(/[4-7]/g,digit=>{
+      const slot=moved.get(+digit+6);
+      if(slot===undefined)throw invalid();
+      return String(slot-6);
+    });
+  }
+  if(MicaButtons.customFace(design.face)){
     const target=moved.get(design.face+6);
     if(target===undefined)throw invalid();
     design.face=target-6;
@@ -50,7 +57,7 @@ async function importDesign(data){
   if(changeId!==id||g.webRevision()!==rev||JSON.stringify(settings())!==JSON.stringify(current.preferences))
     throw Error("La Mica ha canviat durant la revisió. Torna a provar-ho.");
   const summary=["Aplica el disseny de la prova a la teva Mica?",
-    "Es canviaran el nom ("+design.name+"), l’idioma, l’aspecte i les dreceres.",
+    "Es canviaran el nom ("+design.name+"), l’idioma, l’aspecte, les pàgines d’inici i les dreceres.",
     add.length?"S’afegeix · "+add.join(", "):"",
     replace.length?"Se substitueix, incloses les dades locals · "+replace.join(", "):"",
     keep.length?"Es manté · "+keep.join(", "):"",

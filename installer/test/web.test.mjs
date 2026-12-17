@@ -232,6 +232,16 @@ test("One watch · encrypted trial design merges by ID, preserves the Mac profil
       const b=await offline.locator("#screen").boundingBox();
       await offline.mouse.click(b.x+b.width*315/466,b.y+b.height*338/466,{delay:75});
     });
+    await nav("start");await offline.click("#editHome");
+    await offline.locator('#screen[data-editor="1"][data-current="4"]').waitFor();await offline.waitForTimeout(740);
+    const press=async(x,y)=>{
+      const b=await offline.locator("#screen").boundingBox();
+      await offline.mouse.click(b.x+b.width*x/466,b.y+b.height*y/466,{delay:75});
+      await offline.waitForTimeout(145);
+    };
+    await press(233,340);await press(311,364);await press(83,158);await press(299,404);
+    await offline.locator('#screen[data-editor="0"][data-current="4"]').waitFor();
+    assert.match(await offline.getAttribute("#screen","data-pages"),/^0H?1234D$/);
     await offline.click("#profileLink");await only(offline,"screen");
     const submit=async a=>{
       await offline.fill("#phrase",a);await offline.fill("#repeat",a);await offline.click("#export");
@@ -244,6 +254,7 @@ test("One watch · encrypted trial design merges by ID, preserves the Mac profil
     assert.equal(trial.kind,"design");
     assert.equal(trial.design.name,"Petita");assert.equal(trial.design.swipes,2);
     assert.equal(trial.design.tripleApp,"llanterna");assert.equal(trial.design.face,4);
+    assert.match(trial.design.pages,/^0H?1234D$/);
     assert.equal(trial.design.lat,undefined);
     assert.match(Buffer.from(trial.files[0],"base64").toString(),/^MICA1\|casa\|/);
     assert(trial.files.every(f=>!Buffer.from(f,"base64").includes("mica.invalid")));
@@ -305,6 +316,7 @@ test("One watch · encrypted trial design merges by ID, preserves the Mac profil
     await p.locator('section[data-page="start"]').waitFor();await find(p,"saveState",/Perfil xifrat/);
     const updated=decode(await readFile(disk,"ascii"));
     assert.equal(updated.preferences.name,"Petita");assert.equal(updated.preferences.face,5);
+    assert.equal(updated.preferences.pages,"01235D");
     assert.equal(updated.preferences.tripleApp,"llanterna");assert.equal(updated.preferences.swipes,2);
     assert.equal(updated.radio.password,"lab-0123456");assert.equal(updated.voice.session,"agent:main:propia");
     assert.equal(updated.files[10],decode(prior).files[10]);assert(updated.files[11]);

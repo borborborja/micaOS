@@ -144,7 +144,8 @@ let frame,buffer,prev=0,display=0,clockAt=0,viewKey="",readyWatch=false,seenSett
 function view(state){
   const voice=g.voiceState(),page=g.shopPage(),tile=g.webHomePage();
   const panel=g.panelPage(),swipes=g.swipes();
-  const key=[g.dayPage(),g.dayCount(),g.noteState(),g.noteCount(),g.noteIndex(),panel,swipes,g.dial(),g.inventoryRevision(),state&0x6fff_ff03,voice,page,tile,!!g.shopFrame(),g.webHomeTask(),!!call,!!media,!!bridgeState.running,tab].join();
+  const home=MicaStage.home(g,state);
+  const key=[home.key,g.dayPage(),g.dayCount(),g.noteState(),g.noteCount(),g.noteIndex(),panel,swipes,g.dial(),g.inventoryRevision(),state&0x6fff_ff03,voice,page,tile,!!g.shopFrame(),g.webHomeTask(),!!call,!!media,!!bridgeState.running,tab].join();
   if(key===viewKey)return;viewKey=key;
   let title="Rellotge",tip="Llisca des de la vora esquerra per tornar enrere.";
   if(state&(1<<19)){title="Apagat";tip="Prem Reinicia per tornar a engegar la Mica."}
@@ -154,6 +155,8 @@ function view(state){
     title="Revisa el canvi";tip="Comprova el nom i el codi. Confirma o cancel·la el canvi a l’esfera.";
   }else if(state&(1<<29)){
     title="Petició de l’assistent";tip="Revisa la petició a l’esfera i decideix si l’autoritzes.";
+  }else if(home.mode || home.widget){
+    title=home.label;tip=home.tip;
   }else if(panel){
     title=["","Dreceres","Dreceres BOOT","Avisos","Avís"][panel];
     tip=panel<3?"Toca una opció. Per tornar a l’esfera, llisca cap amunt des de la vora inferior.":
@@ -193,11 +196,9 @@ function view(state){
   else if(g.portalStage()){title="Punt d’accés";tip="El punt d’accés requereix la placa. Pots personalitzar la Mica des d’Ajustos."}
   else if(state&256){
     const face=g.dial();
-    title=face<4?["Esfera · Mica","Esfera · Halo","Esfera · Agulles","Esfera · Matriu"][face]:
-      "Esfera · "+(MicaButtons.catalog(g,source.string).faces[face-4]||"Mica");
-    tip=(swipes===2?"Llisca avall per veure els avisos. ":"Llisca avall per obrir les dreceres. ")+
-      (homeConfigured()&&currentHome()?.pin?"Llisca a l’esquerra per obrir Casa.":
-        swipes===1?"Llisca amunt per veure els avisos.":"Llisca amunt per obrir les apps.");
+    title="Esfera · "+(MicaButtons.clockNames[face]||MicaButtons.catalog(g,source.string).faces[face-4]||"Mica");
+    tip="Mantén premuda l’esfera per editar l’inici. "+
+      (swipes===2?"Llisca avall per veure els avisos.":"Llisca avall per obrir les dreceres.");
   }else if(state&512){title="Aplicacions";tip="Desplaça el menú amunt o avall i toca una aplicació."}
   $("view").textContent=title;$("hint").textContent=tip;
   canvas.dataset.today=String(g.dayPage());
@@ -206,7 +207,9 @@ function view(state){
 }
 function draw(dt=7){
   if(!readyWatch)return;
+  const wasEditing=!!(g.homeState()&255);
   const at=g.render(dt);
+  if(wasEditing && !(g.homeState()&255))observeSettings(settings());
   if(!frame||buffer!==g.memory.buffer||at!==frame.data.byteOffset){
     buffer=g.memory.buffer;frame=new ImageData(new Uint8ClampedArray(buffer,at,466*466*4),466,466);
   }
@@ -222,6 +225,13 @@ function draw(dt=7){
   view(state);
   voiceTick();homeTick();
 }
+function observeSettings(o){
+  const raw=JSON.stringify(o),rev=g.webRevision();
+  if(seenSettings===raw&&seenRevision===rev)return;
+  seenSettings=raw;seenRevision=rev;viewKey="";
+  if(!prefsDirty&&tab==="settings")loadSettings();
+  touchProfile();updateOverview();
+}
 function renderLoop(now){
   if(!document.hidden&&readyWatch&&now-prev>=23){
     try{
@@ -230,12 +240,7 @@ function renderLoop(now){
         if(now-clockAt>3500||Math.floor(now/15000)!==Math.floor(clockAt/15000))g.webSync(localTime(o.zone));
         clockAt=now;
         if(!((g.state()>>>0)&((1<<19)|4096)))g.webAwake();
-        const raw=JSON.stringify(o),rev=g.webRevision();
-        if(seenSettings!==raw||seenRevision!==rev){
-          seenSettings=raw;seenRevision=rev;viewKey="";
-          if(!prefsDirty&&tab==="settings")loadSettings();
-          touchProfile();updateOverview();
-        }
+        observeSettings(o);
       }
       draw(Math.max(1,Math.min(100,Math.round(now-prev))));prev=now;
     }catch(e){

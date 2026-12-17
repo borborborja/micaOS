@@ -10,6 +10,14 @@ function profileData(){
     files:snapshotRecord(g),pets:collection};
 }
 const seal=(key,salt)=>sealArchive(key,salt,profileData());
+// The frame loop checks for watch-side edits once a second. If a change
+// was already included in this save it must not trigger a second write.
+function storedSnapshot(key,salt){
+  const payload=profileData();
+  seenSettings=JSON.stringify(payload.preferences);
+  seenRevision=g.webRevision();
+  return sealArchive(key,salt,payload);
+}
 function checkedPets(pets){
   const invalid=()=>new Error("La col·lecció de mascotes no és vàlida.");
   if(!pets||typeof pets.items!=="object"||!pets.items||Object.keys(pets.items).length>8)throw invalid();
@@ -89,7 +97,7 @@ async function saveNow(){
   if(saveWork){await saveWork;if(activeChanges())return saveNow();return}
   const when=changeId;
   saveWork=(async()=>{
-    const content=await seal(profileKey,profileSalt);
+    const content=await storedSnapshot(profileKey,profileSalt);
     const saved=await vault("save",{revision,content});
     revision=saved.revision;savedId=when;
   })();
@@ -157,9 +165,10 @@ async function protect(){
   if(!profileKey){
     const salt=b64url(crypto.getRandomValues(new Uint8Array(16)));
     const key=await derive(passForExport(),salt);
-    const content=await seal(key,salt);
+    const when=changeId;
+    const content=await storedSnapshot(key,salt);
     revision=(await vault("save",{revision:"",content})).revision;
-    profileKey=key;profileSalt=salt;savedId=changeId;
+    profileKey=key;profileSalt=salt;savedId=when;
   }else{
     if(conflict)throw Error("Exporta una còpia i torna a obrir el perfil del Mac.");
     await saveNow();

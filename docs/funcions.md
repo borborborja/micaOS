@@ -20,7 +20,8 @@ Funcions de referència a [On its own](https://nuv1.com/on-its-own/), [Character
 | Càmeres | Visor MJPEG de Home Assistant i captures JPEG cada tres segons, sense àudio. Ampliació tàctil i límit de 45 segons. |
 | Comportament | Una xarxa petita amb pesos definits al codi escull un estat. Els hàbits persistents varien amb les interaccions i el ritme del dia. Pot llegir, fer bombolles, esmorzar, taral·lejar o mirar les estrelles. No s’escolta el micròfon en repòs. |
 | Avui | Salutació en despertar, data, previsió i targeta de la reunió en curs o de la propera cita amb accés a la gravadora. Si no hi ha actes, recordatori o alarma diària. |
-| Quatre esferes integrades | Mica, Halo, analògica i matriu de partícules amb animació al canvi de minut. Repòs amb menys llum, actualització per minuts i desplaçament del contingut. |
+| [Inici](gestos.md) | Editor al canell. Afegeix, amaga i reordena fins a deu esferes i vuit ginys. |
+| Sis esferes integrades | Mica, Halo, Agulles, Matriu, Brisa i Anells. Repòs amb menys llum, actualització per minuts i desplaçament del contingut. |
 | [Esferes i apps MICA2](mica2.md) | Quatre esferes personalitzades addicionals. Apps amb pantalles, variables guardades i accions tàctils. Set plantilles, editor visual web, compilador local i format obert. |
 | [Dreceres i avisos](gestos.md) | Tres distribucions de gestos verticals. Accés a Apps, ajustos, silenci, estalvi, brillantor i accions de BOOT. Llista de deu avisos, lectura, descart individual i rebuig de trucades autoritzades. |
 | [Llanterna](gestos.md) | Llum blanca, càlida o vermella en tres intensitats, controls ocultables i pausa automàtica. Versió integrada i plantilla editable. |

@@ -371,7 +371,8 @@ private struct CharacterEditor:View {
                 }.padding(.vertical,7)
                 Picker("Esfera",selection:$draft.face) {
                     Text("Mica").tag(0);Text("Halo").tag(1);Text("Analògica").tag(2);Text("Matriu").tag(3)
-                    if draft.face>=4 {Text("Personalitzada · \(draft.face-3)").tag(draft.face)}
+                    Text("Brisa").tag(8);Text("Anells").tag(9)
+                    if (4...7).contains(draft.face) {Text("Personalitzada · \(draft.face-3)").tag(draft.face)}
                 }.pickerStyle(.menu)
                 Picker("Idioma del rellotge",selection:$draft.language) {
                     Text("English").tag(0);Text("Castellano").tag(1);Text("Català").tag(2);Text("Italiano").tag(3)
@@ -867,6 +868,6 @@ private struct SettingsPane:View {
         #if os(iOS)
         PhoneAlerts(watch:store.watch)
         #endif
-        Text("Mica Pocket · 0.9.0-rc8").font(.caption).foregroundStyle(Paint.muted)
+        Text("Mica Pocket · 0.9.0-rc9").font(.caption).foregroundStyle(Paint.muted)
     }
 }

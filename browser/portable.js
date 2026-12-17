@@ -9,6 +9,7 @@ function settings(guest=g){
   const ptr=guest.getSettings();
   const data=new Int32Array(guest.memory.buffer,ptr,prefsKeys.length);
   return {...Object.fromEntries(prefsKeys.map((k,i)=>[k,data[i]])),
+    pages:cText(guest,guest.homeOrder(),19),
     ...Object.fromEntries(MicaButtons.ids.map((k,i)=>[k,cText(guest,guest.keyApp(i),13)])),name:cText(guest,guest.nickname(),25),city:cText(guest,guest.cityName(),33)};
 }
 function record(guest,slot,body=true){
@@ -46,7 +47,7 @@ async function sealArchive(key,salt,payload){
 
 // Only design settings have a portable meaning in the offline edition.
 // Ignore test alarms, weather coordinates, networks, messages and audio.
-const designKeys=["name","pixel","color","face","lang","swipes",...MicaButtons.keys,...MicaButtons.ids];
+const designKeys=["name","pixel","color","face","lang","swipes","pages",...MicaButtons.keys,...MicaButtons.ids];
 
 const scratch=(guest=g)=>new Uint8Array(guest.memory.buffer,guest.webBuffer(),65536);
 function putText(guest,ptr,cap,value){
@@ -64,6 +65,8 @@ function putSettings(guest,o,epoch=localTime(o.zone)){
      ["daily","aod","economy","dnd","weather"].some(k=>o[k]>1))
     throw Error("Revisa el nom i els valors del rellotge.");
   MicaButtons.checked(o);
+  if(!MicaButtons.validPages(o.pages===undefined?"":o.pages))throw Error("La distribució de l’inici no és vàlida.");
+  putText(guest,guest.homeOrder(),19,o.pages||"");
   MicaButtons.ids.forEach((key,i)=>putText(guest,guest.keyApp(i),13,o[key]));
   putText(guest,guest.nickname(),25,o.name);putText(guest,guest.cityName(),33,o.city);
   const fields=new Int32Array(guest.memory.buffer,ptr,prefsKeys.length);
@@ -89,10 +92,12 @@ const invalidDesign=()=>new Error("El disseny és incompatible. La teva Mica es 
 function readDesign(data){
   const source=data?.design;
   if(data?.kind!=="design"||data.version!==1||!source||typeof source!=="object"||
-    !Array.isArray(data.files)||data.files.length!==14||!designKeys.every(k=>Object.hasOwn(source,k))||
-    !Number.isInteger(source.face)||source.face<0||source.face>7||!Number.isInteger(source.pixel)||
+    !Array.isArray(data.files)||data.files.length!==14||!designKeys.every(k=>k==="pages"||Object.hasOwn(source,k))||
+    !Number.isInteger(source.face)||source.face<0||source.face>9||!Number.isInteger(source.pixel)||
     source.pixel<0||source.pixel>1||typeof source.name!=="string"||!source.name.trim())throw invalidDesign();
-  const design=MicaButtons.checked(Object.fromEntries(designKeys.map(k=>[k,source[k]])));
+  const design=MicaButtons.checked(Object.fromEntries(designKeys.filter(k=>Object.hasOwn(source,k)).map(k=>[k,source[k]])));
+  if(Object.hasOwn(design,"pages")&&(!MicaButtons.validPages(design.pages) ||
+      design.pages&&!design.pages.includes(String(design.face))))throw invalidDesign();
   const files=data.files.map(packed=>{
     if(packed==="")return null;
     if(typeof packed!=="string"||packed.length>70000)throw invalidDesign();

@@ -35,7 +35,7 @@ static void clocks() {
     Options prev;
     prev.schema=2;prev.triple=Buttons::App;strcpy(prev.targets[1],"llanterna");
     prev.swipes=0xfd;prev.lightTone=0xfa;prev.lightLevel=0xfb;
-    assert(migratePrefs(prev) && prev.valid() && prev.schema==3);
+    assert(migratePrefs(prev) && prev.valid() && prev.schema==4);
     assert(prev.swipes==QuickApps && !prev.lightTone && prev.lightLevel==3);
     assert(prev.triple==Buttons::App && !strcmp(prev.targets[1],"llanterna"));
     prev.swipes=QuickAlerts;assert(prev.valid());
@@ -43,6 +43,34 @@ static void clocks() {
     prev.swipes=SwipeCount;assert(!prev.valid());prev.swipes=QuickApps;
     prev.lightTone=3;assert(!prev.valid());prev.lightTone=2;
     prev.lightLevel=0;assert(!prev.valid());prev.lightLevel=4;assert(!prev.valid());
+  }
+  {
+    Options prev;
+    prev.schema=3;prev.face=7;prev.lightTone=2;prev.lightLevel=1;prev.swipes=AlertsApps;
+    strcpy(prev.name,"Llumeta");
+    Options fresh;
+    memcpy(&fresh,&prev,prefsV3);
+    assert(migratePrefs(fresh) && fresh.valid() && !fresh.home.custom());
+    assert(fresh.face==7 && fresh.swipes==AlertsApps && fresh.lightTone==2 && fresh.lightLevel==1 && !strcmp(fresh.name,"Llumeta"));
+    prev.face=8;assert(!migratePrefs(prev));
+    HomeOrder order;
+    assert(!order.custom() && order.valid() && !strcmp(order.visible(0x35f,false).pages,"012346"));
+    assert(order.append('1') && !order.append('1') && !order.append('X'));
+    assert(order.insert('D',0) && !order.remove('1') && !order.remove('0'));
+    assert(order.append('4') && order.move(2,0) && !strcmp(order.pages,"4D1"));
+    assert(order.firstClock()==4 && order.adjacent('4',1)=='D' && order.adjacent('4',1,true)=='1');
+    assert(order.adjacent('4',-1)=='1' && order.adjacent('1',1)=='4');
+    assert(!strcmp(order.visible(0x30f,true).pages,"DH1"));
+    assert(order.remove('1') && !strcmp(order.visible(0x30f,false).pages,"0D"));
+    order.uninstall(4);assert(!strcmp(order.pages,"0D"));
+    for(auto invalid:{"D","FR","1D1","HBH5","2x"}){
+      strcpy(order.pages,invalid);assert(!order.valid());
+    }
+    order={};
+    for(auto c:HomeOrder::codes)if(c)assert(order.append(c));
+    assert(order.valid() && order.size()==18 && order.clocks()==10 && !order.append('5'));
+    assert(order.move(0,17) && order.move(17,0) && !strcmp(order.pages,HomeOrder::codes));
+    order.pages[HomeOrder::limit]='D';assert(!order.valid());
   }
   { // NVS migration keeps the legacy gesture and all user choices.
     Options prev;
@@ -98,11 +126,13 @@ static void clocks() {
   assert(o.pixel==1 && o.color==4 && o.face==3 && language==2);
   char encoded[31];packAppearance(encoded,o,language);
   assert(!strcmp(encoded,preset));
-  for (const char *bad:{"H1432:","H2000:A","H1500:A","H0082:A","H1014:A","H1432:Luna ",
+  for (const char *bad:{"H1432:","H2000:A","H1500:A","H00A2:A","H1014:A","H1432:Luna ",
     "H1432: ","H1111:abcdefghijklmnopqrstuvwxy","H1432:\xc3","H1432:\n","H1432:🎤"})
     assert(!appearance(bad,strlen(bad),o,language));
   assert(!appearance("H1432:ok\0bad",12,o,language));
   assert(!strcmp(o.name,"L·luna"));
+  assert(appearance("H0082:A",7,o,language) && o.face==8);
+  assert(appearance("H0092:A",7,o,language) && o.face==9);
   assert(appearance("H0001:abcdefghijklmnopqrstuvwx",30,o,language));
   assert(o.valid() && language==1);
   o.pixel=2;assert(!o.valid());o.pixel=1;
@@ -113,7 +143,7 @@ static void clocks() {
     assert(!strcmp(zoneLabels[i],i==6?"Sydney":"Chicago"));
     assert(local.tm_hour==(i==6 ? 11:18));
   }
-  o.face=7;assert(o.valid());o.face=8;assert(!o.valid());o.face=0;
+  o.face=9;assert(o.valid());o.face=10;assert(!o.valid());o.face=0;
   o.alarm=1440;assert(!o.valid());o.alarm=0;
   o.zone=8;assert(!o.valid());o.zone=0;
   o.name[24]='*';assert(!o.valid());o.name[24]=0;

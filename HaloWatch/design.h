@@ -355,7 +355,7 @@ struct Dial {
 static Dial *dial;
 static bool visible;
 static bool layout(const HaloView &v,bool dim=false){
-  visible=ui.face>=4 && reserve(dial) && dial->layout(v,dim);
+  visible=Mica::HomeOrder::installed(ui.face) && reserve(dial) && dial->layout(v,dim);
   return visible;
 }
 static void tap(int x,int y){

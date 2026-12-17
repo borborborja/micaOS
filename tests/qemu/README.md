@@ -21,7 +21,7 @@ Les proves fan servir imatges temporals de 32 MiB i QMP. No obren el port USB. L
 | Prova | Què s’executa | Què es verifica |
 |---|---|---|
 | `smoke.py` | Carregador, particions i firmware sense modificacions | Arrencada SPI, OPI de 8 MiB, NVS, inicialització de LittleFS per sobre de 16 MiB, segon muntatge sense canvis i conservació d’un volum desconegut. L’arrencada arriba a la inicialització de la pantalla. |
-| `scenario.py` | Una segona compilació en una carpeta temporal amb dispositius simulats a `hardware.cpp` | Gestos tàctils, obertura dels avisos, lectura i retirada de l’avís seleccionat, brillantor, dreceres BOOT, silenci, llanterna, nota amb marca, còdec Opus, desplaçament i lectura, tall durant una altra gravació, recuperació, preferències, PIN i avís persistent quan torna l’hora. |
+| `scenario.py` | Una segona compilació en una carpeta temporal amb dispositius simulats a `hardware.cpp` | Gestos tàctils, pulsació llarga a l’esfera, giny Avui, canvi de posició, esfera Brisa, recuperació de l’inici, obertura dels avisos, lectura i retirada de l’avís seleccionat, brillantor, dreceres BOOT, silenci, llanterna, nota amb marca, còdec Opus, desplaçament i lectura, tall durant una altra gravació, recuperació, preferències, PIN i avís persistent quan torna l’hora. |
 | `portal.py` | Servidor del firmware i client d’ESP-IDF sobre TCP intern. Només se substitueix el controlador de ràdio i els perifèrics de la placa de prova. | Dos QR recuperats per QMP i llegits amb jsQR, PIN, rebutjos, ajustos, àudio, codificació i marques. Enviament del paquet signat a la ranura inactiva, comprovació byte a byte, cancel·lació, segon enviament, aprovació, arrencada de l’aplicació original, tall i recuperació amb notes i ajustos. |
 | `rollback.py` | Carregador original, API OTA d’ESP-IDF, aplicació de prova i, en el cas del tall, candidata sense modificar a `app1` | Validació després d’arrencar, retorn explícit quan falla el tàctil i retorn automàtic del carregador després d’interrompre l’arrencada abans de confirmar la candidata. |
 
@@ -35,7 +35,17 @@ Després de `tools/check_qemu.sh`, genera `build/Mica-Web.html` amb `tools/simul
 
 El navegador es connecta al servidor local amb un perfil temporal. El transport sèrie de prova lliura les ordres a la consola del convidat per la UART1. El Bluetooth utilitza el selector, els serveis i les escriptures GATT emulats de Chrome. El banc de proves injecta les notificacions rebudes al navegador i representa l’estat de seguretat de l’enllaç a la placa. La imatge de laboratori confirma automàticament els diàlegs de prova i el client de prova compara l’empremta d’aquesta imatge. L’instal·lador i el firmware de distribució exclouen aquests mecanismes.
 
-Es comproven la revisió prèvia, els permisos, la transferència i un altre inici de l’ESP amb la mateixa flaix. El perfil de la prova inclou una app MICA1, una de gràfica MICA2, dues esferes, una mascota, Casa i les dreceres. L’esfera de destí ocupa una plaça diferent a l’ESP. El recorregut Bluetooth canvia també el triple clic amb el Taller físic i llegeix la configuració abans i després del reinici. També es crea una nota amb el micròfon de prova, es comprova el permís del canell i es llegeixen l’àudio i les marques des de Chrome. El receptor valida la seqüència i el CRC i comprova l’exportació Opus. La prova no mesura la ràdio, el cable, l’aparellament de macOS ni els gestos d’una persona davant la placa.
+Es comproven la revisió prèvia, els permisos, la transferència i un altre inici de l’ESP amb la mateixa flaix. El perfil de la prova inclou una app MICA1, una de gràfica MICA2, dues esferes, una mascota, Casa i les dreceres. L’esfera de destí ocupa una plaça diferent a l’ESP. El recorregut comprova que l’ordre `0H125D3` de l’editor es transforma en `0H124D3`, que els ginys de Casa i Avui conserven la posició i que l’ordre continua desat després del reinici. El recorregut Bluetooth canvia també el triple clic amb el Taller físic i llegeix la configuració abans i després del reinici. També es crea una nota amb el micròfon de prova, es comprova el permís del canell i es llegeixen l’àudio i les marques des de Chrome. El receptor valida la seqüència i el CRC i comprova l’exportació Opus. La prova no mesura la ràdio, el cable, l’aparellament de macOS ni els gestos d’una persona davant la placa.
+
+## Migració des de la RC8
+
+Per reproduir la prova, compila el codi font de la RC8 amb `tools/firmware.sh --test-qemu` en una carpeta separada amb la mateixa clau pública de la versió distribuïda. Des de la RC9 compilada, executa el següent.
+
+```sh
+python3 tests/qemu/upgrade.py ../micaOS-0.9.0-rc8-source/build/qemu/test-firmware
+```
+
+El programa crea una flaix temporal i arrenca la RC8 amb els perifèrics de prova. Canvia només `app0` per la RC9 sense modificar, fa dues arrencades i llegeix les preferències amb el monitor de QEMU. Finalment, recupera el programa anterior a la mateixa partició. Aquesta prova comprova la compatibilitat de les dades. El protocol OTA i la recuperació automàtica es proven per separat amb `portal.py` i `rollback.py`.
 
 ## Prova opcional amb Home Assistant
 

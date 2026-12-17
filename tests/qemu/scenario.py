@@ -19,6 +19,7 @@ def run():
                 assert "MICA SIM Opus" in vm.trace()
                 assert "mic off, pause, resume and stop paused OK" in vm.trace()
                 assert "swipe, inbox, brightness, BOOT and lamp OK" in vm.trace()
+                assert "home hold, add, move and save OK" in vm.trace()
                 assert "screen PIN saved" in vm.trace()
                 assert "seek forward and back in Opus OK" in vm.trace()
                 # Stop the CPU before the app can close its pending note.
@@ -31,6 +32,7 @@ def run():
                 assert expected in vm.trace()
                 assert "mount failed" not in vm.trace()
                 assert "gestures and lamp preferences restored" in vm.trace()
+                assert "custom home restored" in vm.trace()
                 assert "screen PIN verified" in vm.trace()
                 assert "durable reminder, due on clock sync, dismissal committed" in vm.trace()
             finally:

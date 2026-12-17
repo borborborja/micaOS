@@ -47,13 +47,14 @@ function inventory(lines) {
   return {mask,free,heap,minimum,psram,items,faces,custom,demo:!!demo,ready:!!available,damage};
 }
 function readKeys(lines,variant){
-  const f=lines[0]?.split("|")||[],gestures=variant==="2";
-  if(lines.length!==1 || f.length!==(gestures?10:9) || f[0]!=="K" || f[1]!== (gestures?"2":"1") ||
-     ![2,4,6].every(i=>/^(?:[0-9]|1[0-6])$/.test(f[i])) || !/^[0-7]$/.test(f[8]) ||
+  const f=lines[0]?.split("|")||[],layout=variant==="3",gestures=layout||variant==="2";
+  if(lines.length!==1 || f.length!==(layout?11:gestures?10:9) || f[0]!=="K" || f[1]!== (layout?"3":gestures?"2":"1") ||
+     ![2,4,6].every(i=>/^(?:[0-9]|1[0-6])$/.test(f[i])) || !/^[0-9]$/.test(f[8]) || (layout&&!MicaButtons.validPages(f[10])) ||
      (gestures&&!/^[0-2]$/.test(f[9])))
     throw Error("El rellotge no ha confirmat les dreceres.");
   const prefs=MicaButtons.checked({shortcut:+f[2],doubleApp:f[3],triple:+f[4],tripleApp:f[5],hold:+f[6],holdApp:f[7],face:+f[8]});
   if(gestures)prefs.swipes=+f[9];
+  if(layout)prefs.pages=f[10];
   return prefs;
 }
 // Never send a new command shape to a paired RC7. The web client has

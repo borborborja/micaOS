@@ -223,11 +223,12 @@ static constexpr LocalText optLabels[]={
 static void options_enter() { optionPage=0; }
 static void options_update(float) {
   optionPage=swipe_page(&optionPage,optionPage,11);
+  if(!optionPage && tapped(CX,340,288,66)){HomePages::fromOptions();return;}
   if (!tapped(CX,234,396,124)) return;
   const int d=halo_finger.x<184?-1:1;
   auto &o=ui;
   switch (optionPage) {
-    case 0:o.face=Studio::nextFace(o.face,d);break;
+    case 0:HomePages::clockOnly();o.face=Studio::nextFace(o.face,d);break;
     case 1:o.color=(o.color+d+5)%5;break;
     case 2:o.volume=constrain(o.volume+10*d,0,100);break;
     case 3:o.aod=!o.aod;break;
@@ -244,15 +245,13 @@ static void options_update(float) {
 static void options_layout(const HaloView &v) {
   auto &l=prefsLayer;
   if (!l.begin(v)) return;
-  static const char *const names[]={"Mica","Halo","Analog","Matrix"};
   static constexpr LocalText colors[]={{"Mint","Menta","Menta", "Menta"},{"Peach","Melocotón","Préssec", "Pesca"},
       {"Sky","Cielo","Cel", "Cielo"},{"Coral","Coral","Corall", "Corallo"},{"Lilac","Lila","Lila", "Lilla"}};
-  Mini::Info dial;
   const auto yes=tr({"On","Sí","Sí", "Sì"}), no=tr({"Off","No","No", "No"});
   char text[25];
   const char *value=text;
   switch (optionPage) {
-    case 0:value=ui.face<4 ? names[ui.face] : Studio::faceInfo(ui.face,dial)?dial.title:names[0];break;
+    case 0:value=HomePages::name(char('0'+ui.face));break;
     case 1:value=tr(colors[ui.color]);break;
     case 2:snprintf(text,sizeof(text),"%d%%",ui.volume);break;
     case 3:value=ui.aod?yes:no;break;
@@ -273,7 +272,8 @@ static void options_layout(const HaloView &v) {
   }
   if(optionPage==10)swipeLabels(l,232,TEXT);
   else l.label(t_title,value,CX,232,TEXT,1,210);
-  l.label(t20,tr({"Swipe to change setting","Desliza para cambiar el ajuste","Llisca per canviar d’ajust", "Scorri per cambiare opzione"}),CX,346,DIM);
+  if(!optionPage)l.button(CX,340,274,62,tr(HomePages::title),CARD_HI,tint());
+  else l.label(t20,tr({"Swipe to change setting","Desliza para cambiar el ajuste","Llisca per canviar d’ajust", "Scorri per cambiare opzione"}),CX,346,DIM);
   l.dots(11,optionPage,410,tint());
   l.finish();
 }

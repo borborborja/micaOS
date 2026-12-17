@@ -36,6 +36,15 @@ export async function provision({page,tap,tab}){
   await page.check("#daily");await page.fill("#alarm","07:07");
   await page.click("#wifiOptions summary");await page.fill("#ssid","LabWifi");await page.fill("#wifiKey","ExampleOnly");
   await page.click("#apply");await page.locator("#settingsInfo").filter({hasText:/aplicats/}).waitFor();
+  // Hide Marea, move Meridià and add a passive widget using the watch.
+  // Meridià lives in local slot 11, and must land at slot 10 on the board.
+  await tab("start");await page.click("#editHome");
+  const order=async(mode,pages,code)=>page.locator('#screen[data-editor="'+mode+'"][data-pages="'+pages+'"][data-current="'+code+'"]').waitFor();
+  await order(1,"0H12345","5");await page.waitForTimeout(740);
+  await tap(83,158);await tap(318,274);await order(1,"0H1235","5");
+  await tap(148,274);await tap(148,292);await tap(311,370);await order(1,"0H1253","5");
+  await tap(233,340);await tap(311,364);await tap(83,158);await order(1,"0H125D3","5");
+  await tap(299,404);await order(0,"0H125D3","5");
   // Provision from an encrypted profile after the original page has gone
   // away, as when a user receives the physical watch several days later.
   await tab("profile");const phrase="Mica lab fixture 07";
@@ -52,6 +61,7 @@ export async function provision({page,tap,tab}){
   assert.equal(await page.locator("#swipes").evaluate(e=>e.selectedIndex),2);
   assert.equal(await page.inputValue("#shortcut"),"app.pot");assert.equal(await page.inputValue("#hold"),"4");
   assert.equal(await page.locator("#face").evaluate(e=>e.selectedIndex),5);
+  await order(0,"0H125D3","5");
   assert.equal(await page.inputValue("#haKey"),"");
   assert.equal(await page.inputValue("#gwKey"),"");
 }

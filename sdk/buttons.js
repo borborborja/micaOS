@@ -2,6 +2,10 @@
 const MicaButtons=(()=>{
   const names=["Assistent","Gravadora","Avui","Rellotges","Ordre de veu","Temps","Música","Òrbita","Bluetooth",
     "Panell web","Ajustos","Menú d’apps","Esfera següent","No molestis","Estalvi de bateria","Cap acció"];
+  const clockNames=["Mica","Halo","Agulles","Matriu",null,null,null,null,"Brisa","Anells"];
+  const customFace=dial=>dial>=4&&dial<=7;
+  const validPages=pages=>typeof pages==="string"&&pages.length<=18&&!/[^0-9DWALRBVH]/.test(pages)&&
+    (!pages||/[0-9]/.test(pages))&&new Set(pages).size===pages.length;
   const keys=["shortcut","triple","hold"],ids=["doubleApp","tripleApp","holdApp"];
   const defaults={shortcut:0,triple:11,hold:13,doubleApp:"",tripleApp:"",holdApp:""};
   const valid=id=>typeof id==="string"&&/^[a-z][a-z0-9_]{0,11}$/.test(id);
@@ -33,6 +37,7 @@ const MicaButtons=(()=>{
       const opt=new Option(faces[i]||"Esfera lliure · "+(i+1),String(4+i));
       opt.disabled=!faces[i];opt.hidden=opt.disabled;face.append(opt);
     }
+    face.append(new Option("Brisa","8"),new Option("Anells","9"));
     face.selectedIndex=prefs.face;
   }
   function read(field,o={}){
@@ -51,6 +56,6 @@ const MicaButtons=(()=>{
     for(let i=10;i<14;i++)faces.push(str(g.slotTitle(i),23));
     return {apps,faces};
   }
-  return {keys,ids,names,defaults,checked,valid,show,read,catalog};
+  return {keys,ids,names,defaults,checked,valid,show,read,catalog,clockNames,customFace,validPages};
 })();
 if(typeof module==="object"&&module.exports)module.exports=MicaButtons;

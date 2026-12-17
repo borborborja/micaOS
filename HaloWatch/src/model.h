@@ -2,12 +2,13 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "buttons.h"
+#include "home_order.h"
 #include <time.h>
 #include <string.h>
 #include <math.h>
 
 namespace Mica {
-constexpr char version[] = "0.9.0-rc8";
+constexpr char version[] = "0.9.0-rc9";
 constexpr uint32_t accents[] = {0x8BEBCC, 0xFFB36C, 0xADC8FF, 0xFF99AC, 0xCDB2FF};
 constexpr char madrid[] = "CET-1CEST,M3.5.0,M10.5.0/3";
 constexpr int timezoneCount = 8;
@@ -42,7 +43,7 @@ inline bool watchText(const char *s, size_t n) {
 inline bool watchName(const char *s, size_t n) {return n<=24 && watchText(s,n);}
 enum SwipeLayout : uint8_t { QuickApps, QuickAlerts, AlertsApps, SwipeCount };
 struct Options {
-  uint32_t schema = 3;
+  uint32_t schema = 4;
   char name[25] = "Mica", city[33] = {};
   int32_t latE4 = 0, lonE4 = 0;
   uint16_t alarm = 7*60;
@@ -57,32 +58,36 @@ struct Options {
   char targets[3][13]{};
   // This was trailing padding in schema 2. Never interpret old padding.
   uint8_t swipes=QuickApps, lightTone=0, lightLevel=3;
+  HomeOrder home;
   uint8_t action(unsigned key) const { return key==0 ? shortcut : key==1 ? triple : hold; }
   uint8_t &action(unsigned key) { return key==0 ? shortcut : key==1 ? triple : hold; }
   bool textOnly() const { return speech&1; }
   bool pushToTalk() const { return speech&2; }
   bool valid() const {
-    return schema == 3 && swipes<SwipeCount && lightTone<3 && lightLevel>=1 && lightLevel<=3 &&
+    return schema == 4 && home.valid() && swipes<SwipeCount && lightTone<3 && lightLevel>=1 && lightLevel<=3 &&
       !name[24] && watchName(name,strlen(name)) && !city[32] &&
       latE4 >= -900000 && latE4 <= 900000 && lonE4 >= -1800000 && lonE4 <= 1800000 &&
-      alarm < 1440 && face < 8 && color < 5 && zone < timezoneCount && idle < 5 && dark < 5 &&
+      alarm < 1440 && face < 10 && color < 5 && zone < timezoneCount && idle < 5 && dark < 5 &&
       volume <= 100 && pixel<=1 && speech<=3 && Buttons::valid(shortcut,targets[0]) &&
       Buttons::valid(triple,targets[1]) && Buttons::valid(hold,targets[2]);
   }
 };
 
 constexpr size_t legacyPrefs=offsetof(Options,triple);
-static_assert(legacyPrefs==88 && offsetof(Options,swipes)==129 && sizeof(Options)==132,"Preserve NVS layouts");
+constexpr size_t prefsV3=offsetof(Options,home);
+static_assert(legacyPrefs==88 && offsetof(Options,swipes)==129 && prefsV3==132 && sizeof(Options)==152,"Preserve NVS layouts");
 inline bool migratePrefs(Options &o) {
+  if(o.face>=8)return false;
   if(o.schema==1) {
     if(o.face>=4 || o.shortcut>=4)return false;
     if(o.speech>3)o.speech=0; // Padding on early releases
     o.triple=Buttons::Menu;
     o.hold=Buttons::Quiet;
     memset(o.targets,0,sizeof(o.targets));
-  } else if(o.schema!=2)return false;
-  o.schema=3;
-  o.swipes=QuickApps;o.lightTone=0;o.lightLevel=3;
+  } else if(o.schema!=2 && o.schema!=3)return false;
+  if(o.schema<3){o.swipes=QuickApps;o.lightTone=0;o.lightLevel=3;}
+  o.home={};
+  o.schema=4;
   return o.valid();
 }
 // Intervals fit a signed millisecond difference, including at the millis() rollover.

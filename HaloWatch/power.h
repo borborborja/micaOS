@@ -173,6 +173,7 @@ static void run_key(unsigned index,bool physical=true) {
       return;
     case B::Menu:shortcut(showApps);return;
     case B::Face:
+      HomePages::clockOnly();
       ui.face=Studio::nextFace(ui.face,1);
       Mica::change(ui);
       if(!halo_nav_on_face()) {halo_nav_to_face(true);halo_nav_back();}
@@ -397,7 +398,9 @@ static void power_layout() {
     l.finish();
     return;
   }
-  if (ui.face>=4) {
+  if (ui.face>=8) {
+    HomePages::builtIn(l,true);
+  } else if (ui.face>=4) {
     l.label(n48,faceTime,CX,233,PW_TIME,1.43f,298);
   } else if (ui.face==0) {
     l.label(t24,dateText,CX,128,PW_DATE);

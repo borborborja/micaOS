@@ -34,6 +34,7 @@ static Mica::Card notice;
 static uint16_t dotDigits[5];
 
 #include "design.h"
+#include "home_pages.h"
 
 static void face_build() {
   halo_roll_init(clockArt->time,f_time,"0123456789",1,-1);
@@ -97,28 +98,27 @@ static void face_update(float dt) {
   static bool stroked;
   if (f.pressed) stroked=false;
   if (setup_needed()) {
+    HomePages::pressArmed=false;
     if (tapped(143,294,173,63)) launch_from_face(ENTRY_WEB);
     else if (tapped(323,294,173,63)) launch_from_face(ENTRY_PHONE);
     else if (tapped(CX,372,238,65)) launch_from_face(ENTRY_ALARM);
     sprite.tick(halo_ms(),-1,halo_battery().percent,halo_motion_count(),tapped(CX,171,210,164),false);
     return;
   }
+  if(HomePages::hold())return;
+  if(!notice.serial && HomePages::order.size()>1 && !Design::visible &&
+     tapped(CX,434,224,40) && HomePages::open())return;
+  if(swipe_page(&faceGesture,0,2,true)){
+    HomePages::page(f.x>f.x0?-1:1);
+    return;
+  }
+  if(HomePages::widget){HomePages::widgetTap();return;}
   const bool near=ui.face==0 && fabsf(f.x0-CX)<110 && fabsf(f.y0-235)<84;
   if (near && f.down && halo_ms()-f.t0>=400 && fabsf(f.x-f.x0)<66 && fabsf(f.y-f.y0)<65) {
-    if (halo_finger_claim(&stroked) && !stroked) {
+    if (halo_finger_claim(&HomePages::touch) && !stroked) {
       sprite.tick(halo_ms(),fc_hour,halo_battery().percent,halo_motion_count(),true,false);
       stroked=true;
     }
-  }
-  const int face=swipe_page(&faceGesture,0,2,true) ? Studio::nextFace(ui.face,f.x>f.x0?-1:1) : ui.face;
-  if(face!=ui.face && f.x<f.x0) {
-    const auto widget=Studio::homeSlot(true);
-    if(widget>=0) {launch_from_face(FIRST_MINI+widget);return;}
-  }
-  if (face!=ui.face) {
-    ui.face=face;
-    Mica::change(ui);
-    halo_damage_all();
   }
   bool pat=ui.face==0 && tapped(CX,235,240,172);
   const auto b=halo_battery();
@@ -139,7 +139,7 @@ static void face_update(float dt) {
     halo_damage_all();
     return;
   }
-  if (ui.face>=4 && Design::visible){Design::tap(int(f.x),int(f.y));return;}
+  if (Mica::HomeOrder::installed(ui.face) && Design::visible){Design::tap(int(f.x),int(f.y));return;}
   if (f.y>327 && f.y<425 && fabsf(f.x-CX)<147) {
     if (ui.face==1 && weather_hour(Mica::weather())>=0) launch_from_face(ENTRY_WEATHER);
     else if(tapped(155,375,76,68))talk_from_face();
@@ -165,6 +165,16 @@ static void face_layout(const HaloView &v) {
   if (lastFace!=ui.face) { halo_damage_all(); lastFace=ui.face; }
   extraFace=ui.face;
   extraView=v;
+  if(HomePages::widget && !setup_needed()){
+    extraFace=-1;
+    Design::visible=false;
+    if(v.a>.001f){
+      HomePages::widgetLayout(l);
+      HomePages::ornaments(l,false);
+    }
+    l.finish();
+    return;
+  }
   const bool custom=Design::layout(v);
   if (ui.face==2 || ui.face==3) {
     facePulse=ms/80;
@@ -189,6 +199,8 @@ static void face_layout(const HaloView &v) {
   }
   if (custom) {
     // System notices and the Casa hint are drawn above the scene.
+  } else if (ui.face>=8) {
+    HomePages::builtIn(l,false);
   } else if (ui.face>=4) {
     l.label(t24,dateText,CX,128,DIM);
     l.label(n48,faceTime,CX,215,TEXT,1.67f,348);
@@ -246,7 +258,7 @@ static void face_layout(const HaloView &v) {
     l.label(n48,temp,272,362,TEXT,.95f,97);
   } else if(!custom) {
     const char *cta=tr({"Talk","Hablar","Parla", "Parla"});
-    l.pill(CX,375,236,64,color);
+    l.pill(CX,375,236,ui.face==9?54:64,color);
     l.disc(153,375,26,0x162E2B);
     l.label(ic24,"\uf130",153,375,color);
     l.pill(192,375,2,31,0x193E35,.33f);
@@ -254,13 +266,13 @@ static void face_layout(const HaloView &v) {
     l.label(t24,caption,263,375,0x0C221F,1.07f,123);
   }
   if (Mica::cardCount(false) && !ui.dnd) l.disc(352,101,6,0xFFB36C);
-  if(Studio::homeSlot(true)>=0) {
+  if(!ui.home.custom() && Studio::homeSlot(true)>=0) {
     // At the right edge, a small stepped roof hints at the pinned card.
     for(int i=-2;i<=2;i++)l.pill(418+4*i,225+4*abs(i),5,5,0xADC8FF,1,0);
     l.pill(418,238,14,9,0xADC8FF,1,0);
     l.pill(418,240,4,5,0,1,0);
   }
-  if(ui.face<4)l.dots(4,ui.face,432,color);
+  HomePages::ornaments(l,custom);
   l.finish();
 }
 

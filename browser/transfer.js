@@ -18,7 +18,7 @@ function localFaces(){
   return faces;
 }
 function mappedDial(appearance,from,to){
-  if(appearance.face<4)return appearance;
+  if(!MicaButtons.customFace(appearance.face))return appearance;
   const source=from.find(f=>f.slot===appearance.face+6);
   const target=source&&to.find(f=>f.id===source.id&&f.crc===source.crc);
   if(!target)throw Error("Instal·la la mateixa esfera als dos rellotges o copia el perfil amb l’esfera inclosa.");
@@ -31,7 +31,7 @@ function transferOptions(prefix=""){
   const home=currentHome(),s=bridgeState.saved;
   const lan=bridgeState.running&&privateIP(s?.host);
   const local=settings(),faces=localFaces(),current=faces.find(f=>f.slot===local.face+6);
-  const box=usbOption("settings","Esfera, botó BOOT, alarma, so i ajustos",local.name+" · "+(current?.title||["Mica","Halo","Agulles","Matriu"][local.face])+
+  const box=usbOption("settings","Esfera, inici, botó BOOT, alarma i ajustos",local.name+" · "+(current?.title||MicaButtons.clockNames[local.face])+
     (local.weather?" · Inclou les coordenades del temps":""),true);
   usbOption("wifi","Xarxa Wi-Fi"+(wifi.ssid?" · "+wifi.ssid:""),wifi.ssid?"Inclou la contrasenya si en té. Substitueix la xarxa desada.":"Prepara-la a Ajustos.",false,!!wifi.ssid);
   usbOption("bridge","Enllaç amb el pont",lan?s.host+":"+s.port+" · Certificat i clau exclusiva per al rellotge.":
@@ -77,7 +77,9 @@ function freezeProfile(prefix=""){
   }
   const faces=localFaces();
   opts.faces=faces.filter(f=>selected("face"+f.slot));
-  if(opts.settings?.face>=4){
+  if(opts.settings&&!opts.settings.pages)delete opts.settings.pages; // Keep existing custom layouts on a first connection.
+  opts.pageFaces=faces.filter(f=>opts.settings?.pages?.includes(String(f.slot-6)));
+  if(MicaButtons.customFace(opts.settings?.face)){
     opts.active=faces.find(f=>f.slot===opts.settings.face+6);
     if(!opts.active)throw Error("Tria una esfera disponible abans de copiar els ajustos.");
   }
@@ -211,6 +213,13 @@ function transferPlan(dev,board){
     if(!found&&--room<0)throw Error("No hi caben totes les esferes. Tria’n menys o retira’n alguna al Taller.");
     add("F",(found?"Actualitza l’esfera ":"Instal·la l’esfera ")+entry.title+" · v"+entry.revision+".",entry.bytes,entry);
   }
+  if(p.settings?.pages){
+    for(const entry of p.pageFaces){
+      if(!p.faces.includes(entry)&&!catalog.faces.some(x=>x.id===entry.id&&x.crc===entry.crc))
+        throw Error("Inclou l’esfera "+entry.title+" per copiar la pantalla d’inici.");
+    }
+    summary.push("Copia l’ordre de les esferes i els ginys. "+(p.home?"Casa seguirà la configuració que envies.":"Casa conservarà la configuració de la placa."));
+  }
   if(p.active){
     if(!p.faces.includes(p.active)&&!catalog.faces.some(x=>x.id===p.active.id&&x.crc===p.active.crc))
       throw Error("Inclou l’esfera "+p.active.title+" per aplicar els ajustos.");
@@ -218,7 +227,7 @@ function transferPlan(dev,board){
   }else if(!p.settings&&jobs.some(job=>job.op==="F"))summary.push("S’activarà l’última esfera instal·lada.");
   if(p.mask!=null&&p.mask!==catalog.mask)add("M","Aplica el menú de les apps del sistema.",null,p.mask);
   if(skipped.length)summary.push("Ja a la placa, es conserven · "+skipped.join(", ")+".");
-  const adopts=jobs.some(j=>j.op==="P"||j.op==="F")||!!p.active;
+  const adopts=jobs.some(j=>j.op==="P"||j.op==="F")||!!p.active||!!p.settings?.pages;
   const extra=dev.ble?(+(!!(p.wifi||p.link||p.settings&&!adopts))+(!!(adopts&&p.settings))):0;
   const approvals=jobs.filter(j=>j.op!=="M").length+extra;
   summary.push(approvals?"Confirmacions a l’esfera del rellotge · "+approvals+".":"No hi ha cap canvi pendent de confirmació.");
@@ -265,7 +274,7 @@ async function applyBoard(dev){
       throw Error("El pont ha canviat. Torna a revisar la placa.");
     initial.bridge=link;
   }
-  const adopts=checked.jobs.some(j=>j.op==="P"||j.op==="F")||!!p.active;
+  const adopts=checked.jobs.some(j=>j.op==="P"||j.op==="F")||!!p.active||!!p.settings?.pages;
   if(!adopts&&p.settings)Object.assign(initial,p.settings);
   feedback(dev.ble?"bleReport":"usbReport","Enviant l’hora i els ajustos seleccionats…");
   await configureBoard(dev,initial);dev.completed.push("hora i ajustos inicials");
@@ -287,19 +296,31 @@ async function applyBoard(dev){
   // Slot order is private to each board. Resolve by ID after all installs
   // (a pet and each newly installed face can change the active appearance).
   let applied=p.settings;
-  if(p.active){
+  if(p.active||p.settings?.pages){
     const device=await dev.client.request("?");
-    const target=device.faces.find(f=>f.id===p.active.id &&
-      (f.crc===p.active.crc || (p.faces.includes(p.active)&&f.revision>p.active.revision)));
-    if(!target)throw Error("No s’ha pogut localitzar l’esfera al rellotge.");
-    applied={...applied,face:target.slot-6};
+    function dialFor(entry){
+      const target=entry&&device.faces.find(f=>f.id===entry.id &&
+        (f.crc===entry.crc || (p.faces.includes(entry)&&f.revision>entry.revision)));
+      if(!target)throw Error("No s’ha pogut localitzar l’esfera al rellotge.");
+      return target.slot-6;
+    }
+    applied={...p.settings};
+    if(p.active)applied.face=dialFor(p.active);
+    if(applied.pages){
+      let order=applied.pages.replace(/[4-7]/g,d=>String(dialFor(p.pageFaces.find(f=>f.slot===+d+6))));
+      const pin=device.items.some(app=>app.id==="casa")&&(await dev.client.request("D"))?.pin;
+      if(!pin)order=order.replace("H","");
+      else if(!order.includes("H"))order=order[0]+"H"+order.slice(1);
+      applied.pages=order;
+    }
   }
   if(adopts&&applied){await configureBoard(dev,applied);dev.completed.push("aparença")}
   const final=await physical(dev);
   if(dev.ble&&applied)await verifyAppearance(dev,applied);
   if(applied){
-    const keys=await dev.client.request("K");
-    if(Object.keys(keys).some(k=>keys[k]!==applied[k]))throw Error("Les dreceres o l’esfera no coincideixen amb els ajustos enviats.");
+    const keys=await dev.client.request("K",applied.pages?"3":"");
+    if(Object.keys(keys).some(k=>keys[k]!==applied[k]))throw Error("L’inici, les dreceres o l’esfera no coincideixen amb els ajustos enviats.");
+    if(applied.pages)dev.completed.push("pantalla d’inici");
     dev.completed.push("botó BOOT");
   }
   if(final.status.clock!=="1"||(p.wifi&&final.status.wifi!=="1")||(p.link&&final.status.ai!=="1")||

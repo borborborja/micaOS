@@ -205,6 +205,12 @@ static void webBluetooth(){
   assert(!send("@Kdeadbeef1") && !send("@Kdeadbeef22"));
   assert(send("@Kdeadbeef2") && next()=="K|2|0||11||13||0|2" && next()=="=");
   assert(send("@Kdeadbeef") && next()=="K|1|0||11||13||0" && next()=="=");
+  assert(send("@Kdeadbeef3") && next()=="K|3|0||11||13||0|2|" && next()=="=");
+  strcpy(Mica::prefs.home.pages,"8D0BA9");
+  assert(useFace(Mica::prefs,8) && !useFace(Mica::prefs,4));
+  assert(nextFace(8,1)==0 && nextFace(0,-1)==8 && nextFace(8,-1)==9);
+  assert(send("@Kdeadbeef3") && next()=="K|3|0||11||13||8|2|8D0BA9" && next()=="=");
+  assert(!send("@Kdeadbeef4"));
   Mica::prefs=saved;
   assert(!send(announce(string(4097,'x'),'B')));
   Mica::locked=true;assert(!send("@Ideadbeef") && !send(announce(value,'B')));Mica::locked=false;

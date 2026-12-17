@@ -1,4 +1,45 @@
-# Dreceres, avisos i llanterna
+# Inici, dreceres, avisos i llanterna
+
+## Edita l’inici al rellotge
+
+Amb la Mica desbloquejada, **mantén el dit quiet un segon sobre l’esfera o un giny**. Veuràs com es completa un cercle. També pots tocar els punts inferiors d’una esfera integrada o d’un giny, o anar a **Ajustos → Edita l’inici**. Si tens una sola pàgina, els punts desapareixen. A les esferes del Taller, la pulsació llarga deixa lliures els tocs curts per al disseny de l’autor.
+
+Si acabes d’estrenar la Mica i encara veus la benvinguda, ajusta primer la data i l’hora. Ho pots fer directament amb **Data i hora** o en [configurar el rellotge](guia.md).
+
+[Prova l’editor al simulador](../build/Prova-micaOS.html#inici) · Disponible des de la RC9
+
+![L’editor de la Mica, afegir el giny Avui, moure’l entre Halo i Agulles i obrir-lo](previews/inici.png)
+
+1. **Tria la pàgina** amb les fletxes o lliscant de costat. El comptador indica la posició i el total de pàgines.
+2. **Afegeix** obre el catàleg. Toca **Ginys** o **Esferes**, busca el que vols i prem **Afegeix**. Apareix just després de la pàgina que havies triat. Només s’hi mostren els elements que encara pots afegir.
+3. **Mou** et mostra les pàgines veïnes. Prem **Abans** o **Després**, o llisca de costat. Prem **Fet** quan la posició sigui la que vols. **Cancel·la** dins de Mou desfà aquest moviment.
+4. **Treu** amaga la pàgina. Pots recuperar-la amb **Afegeix**, sense reinstal·lar l’esfera ni tornar a configurar l’app. Sempre hi ha d’haver almenys una esfera.
+5. Prem **Desa** per aplicar tots els canvis i veure la pàgina seleccionada. Si vols començar amb una esfera concreta, selecciona-la abans de desar. Si surts de l’editor amb **Cancel·la**, amb el gest de tornar o bloquejant la Mica, es descarten els canvis pendents.
+
+**Per exemple**, per veure la propera cita en lliscar cap a l’esquerra des de Mica, selecciona **Mica → Afegeix → Ginys → Avui → Afegeix**. Torna una posició enrere fins a **Mica** i prem **Desa**. Llisca ara cap a l’esquerra. Dins del giny toca l’hora de dalt per tornar a l’esfera o **Obre** per entrar a l’app.
+
+### Què hi pots posar
+
+Hi caben fins a **18 pàgines** en l’ordre que triïs. De fàbrica veus **Mica, Halo, Agulles i Matriu**. A **Afegeix → Esferes** també hi ha **Brisa**, amb l’hora en dues línies, i **Anells**, amb dos arcs per a les hores i els minuts. Pots instal·lar fins a quatre esferes pròpies al [Taller](taller.md). Quan n’instal·les una de nova s’afegeix a l’inici. El botó BOOT amb l’acció de canviar d’esfera salta els ginys.
+
+![Brisa i Anells, les dues esferes integrades opcionals](previews/brisa-anells.png)
+
+| Giny | Què hi veus |
+|---|---|
+| Avui | La cita en curs o la propera, si en tens. |
+| Temps | La previsió disponible. |
+| Avisos | El nombre d’avisos i el títol del més recent. **No molestis** amaga la previsualització. |
+| Notes de veu | El recompte de notes i l’espai de gravació disponible. |
+| Rellotges | El temporitzador en marxa o en pausa, l’alarma diària o la durada preparada. **Obre** et porta al control que hi veus. |
+| Bateria | El nivell i l’estat de càrrega. |
+| Assistent | La via de connexió i el mode de resposta d’OpenClaw. Passar-hi pel davant deixa el micròfon apagat. |
+| Casa | El nombre d’entitats. Apareix al catàleg quan tens [Casa](casa.md) configurada amb entitats. |
+
+Les pàgines es recorren en cercle. Llisca a l’esquerra per avançar i a la dreta per retrocedir. En despertar la Mica torna a l’esfera. Els ginys aprofiten dades locals. Obrir una càmera o consultar Home Assistant requereix entrar a Casa.
+
+Si fins ara obries Casa lliscant cap a l’esquerra des de qualsevol esfera, es conserva aquest accés fins que desis una distribució personalitzada. A partir d’aleshores, **Casa** ocupa una posició pròpia que pots moure, amagar o recuperar.
+
+## Obre les dreceres
 
 Desperta la Mica i desbloqueja-la. Des de qualsevol esfera, **llisca cap avall** per veure els accessos ràpids. A dalt hi tens l’hora, la bateria i el recompte d’avisos. A baix hi ha el control de brillantor. Per tornar a l’esfera, llisca cap amunt des de la vora inferior.
 
@@ -14,12 +55,12 @@ Desperta la Mica i desbloqueja-la. Des de qualsevol esfera, **llisca cap avall**
 | Com al Pixel Watch | Dreceres | Avisos |
 | Avisos primer | Avisos | Apps |
 
-Amb la segona distribució, toca **Apps** al panell de dreceres per obrir el menú. Amb la tercera, toca **Dreceres** a la capçalera dels avisos. Els gestos laterals continuen canviant d’esfera o obrint el giny de [Casa](casa.md).
+Amb la segona distribució, toca **Apps** al panell de dreceres per obrir el menú. Amb la tercera, toca **Dreceres** a la capçalera dels avisos. Els gestos laterals recorren les esferes i els ginys en l’ordre de l’inici.
 
 - **Al rellotge**, obre **Ajustos → Personalitza**. Des de la primera pàgina, arrossega des del centre cap a la dreta per anar a **Gestos de l’esfera**. Tria la combinació amb els botons **−** i **+**. Es desa automàticament.
 - **A Mica Web sense connexió**, obre **Ajustos → Gestos de l’esfera**. També pots prémer les fletxes del teclat amb el rellotge seleccionat. **Desa el perfil** et permet importar la tria al Mac.
 - **A Mica Web**, obre **Ajustos → Pantalla i so → Gestos de l’esfera** i aplica els ajustos. Desa el perfil per recuperar-los un altre dia. En copiar el perfil al rellotge per Bluetooth o USB, inclou els ajustos.
-- **A Mica Pocket o al Taller de Mica Web connectat per Bluetooth**, entra a **Menú → Gestos de l’esfera**. Prem **Desa les dreceres**. Comprova el codi i accepta el canvi al rellotge. El selector requereix el firmware RC8.
+- **A Mica Pocket o al Taller de Mica Web connectat per Bluetooth**, entra a **Menú → Gestos de l’esfera**. Prem **Desa les dreceres**. Comprova el codi i accepta el canvi al rellotge. El selector requereix la RC8 o posterior.
 - **Al punt d’accés**, entra a **Ajustos** amb el PIN del panell, tria **Gestos de l’esfera** i desa els ajustos. **Per USB**, al formulari de configuració, desplega **Gestos de l’esfera i botó BOOT**. L’opció inicial conserva els gestos que ja tenies.
 
 ## Accessos ràpids

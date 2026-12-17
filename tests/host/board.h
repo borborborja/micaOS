@@ -130,6 +130,13 @@ std::atomic<uint32_t> frames;
 Options options(){return settings;}
 Traits traits(){return {};}
 void change(const Options &o){settings=o;}
+bool homeFailure=false;
+bool setHome(const HomeOrder &order,unsigned face){
+  if(locked || closing || otaPending || homeFailure || !order.valid() || face>9 || order.find(char('0'+face))<0)return false;
+  settings.home=order;
+  settings.face=face;
+  return true;
+}
 bool setDaily(unsigned minutes,bool enabled){
   if(locked || simulateFailedCommit || minutes>=1440)return false;
   settings.daily=enabled;

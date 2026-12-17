@@ -33,6 +33,7 @@ def check(folder, expected=None):
     designs.update({"designs/apps/pot.micaapp","designs/apps/ritme.micaapp","designs/apps/llanterna.micaapp"})
     wanted.update(designs)
     wanted.update({"docs/mica2.html","docs/mic2.html","docs/boto.html","docs/gestos.html","docs/previews/dreceres.png","docs/previews/panells.png",
+                   "docs/previews/inici.png","docs/previews/brisa-anells.png",
                    "docs/previews/esferes-mica2.png","docs/previews/apps-mica2.png","docs/previews/llanterna.png",
                    "sdk/mica.cjs","sdk/mica.js","sdk/buttons.js","sdk/mica.schema.json","sdk/schema.cjs"})
     assert wanted<=files,wanted-files

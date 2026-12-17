@@ -7,7 +7,7 @@ struct Appearance:Equatable {
 
     var packet:String? {
         let title=name.trimmingCharacters(in:.whitespaces).precomposedStringWithCanonicalMapping
-        guard (0..<5).contains(color),(0..<8).contains(face),(0..<4).contains(language),
+        guard (0..<5).contains(color),(0..<10).contains(face),(0..<4).contains(language),
               (1...24).contains(title.utf8.count),
               title.unicodeScalars.allSatisfy({ (32...126).contains($0.value) ||
                 "ÀÁÈÉÌÍÏÒÓÙÚÜÇÑàáèéìíïòóùúüçñ’¡¿–—−°«»…·".unicodeScalars.contains($0) }) else {return nil}

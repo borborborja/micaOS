@@ -37,8 +37,11 @@ static bool wait(Stage target) {
   do{
     delay(25);
     snapshot(report);
+    // Idle expiry publishes Done before the worker releases TLS and the radio.
+    // Wait for that handoff, but fail immediately if we missed Ready.
     if(report.stage==target && (target!=Stage::Done || !running()))return true;
-  }while(report.stage!=Stage::Done && millis()-since<35000);
+    if(report.stage==Stage::Done && target!=Stage::Done)return false;
+  }while(millis()-since<35000);
   return false;
 }
 static bool launch() {

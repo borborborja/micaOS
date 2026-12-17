@@ -43,7 +43,7 @@ DOCS = {
     "mica-web": "Mica Web",
     "openclaw": "Veu i OpenClaw",
     "pocket": "Mica Pocket",
-    "gestos": "Dreceres i avisos",
+    "gestos": "Inici, dreceres i avisos",
     "boto": "Botó BOOT",
     "taller": "Apps i mascotes",
     "mica2": "Dissenya amb MICA2",

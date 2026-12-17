@@ -28,6 +28,12 @@ A **Ajustos**, tria el nom, el personatge, l’esfera, la zona horària, el so i
 
 El navegador executa les pantalles, els gestos i les miniapps de micaOS compilats a WebAssembly. El Mac aporta la xarxa, el micròfon, el so i l’hora. La bateria, els sensors, la pantalla física, les ràdios i els botons són simulats. La recepció d’avisos del mòbil i el punt d’accés real requereixen la placa. Deixa la pestanya visible per provar els avisos. Per despertar-te, utilitza una alarma ja verificada.
 
+## Ordena les pàgines de l’inici
+
+A **Inici**, prem **Edita l’inici** o mantén premuda l’esfera virtual un segon. Pots [provar-ho sense connexió](../build/Prova-micaOS.html#inici). Amb el dit o el ratolí, fes servir **Afegeix**, **Treu** o **Mou** i acaba amb **Desa**. És el mateix [editor del rellotge](gestos.md).
+
+Inclou els ajustos quan transfereixis la distribució a una Mica amb la RC9. Si hi ha esferes del Taller a l’inici, inclou-les també o comprova que ja hi siguin instal·lades. La còpia adapta les posicions a les del rellotge de destí. Si deixes Casa fora de la transferència, es respecta la decisió de mostrar-la o amagar-la del rellotge.
+
 ## Crea una esfera o una app
 
 Llisca avall sobre l’esfera o toca **Inici → Dreceres** per obrir la llanterna, regular la brillantor o provar les tres dreceres del botó. **Inici → Avisos** obre la safata. A **Ajustos → Pantalla i so → Gestos de l’esfera** pots canviar què passa quan llisques amunt o avall. [Guia dels accessos ràpids](gestos.md).
@@ -105,7 +111,7 @@ L’opció HTTP requereix una IPv4 privada i autorització explícita. Tant el t
 
 Per reprendre la prova un altre dia a `Prova-micaOS.html`, prem **Desa el perfil → Importa una còpia**, tria el disseny `.micaweb`, escriu la contrasenya i prem **Revisa la còpia**. Si confirmes, la prova es reiniciarà amb el disseny desat i perdràs els canvis i esborranys actuals. Els perfils complets amb connexions s’obren a Mica Web.app al Mac.
 
-La còpia de disseny inclou el nom, l’idioma, l’aparença, l’esfera, la mascota adoptada, el menú modificat, els gestos, les dreceres i les apps instal·lades. No s’importen els comptadors de prova ni els exemples de xarxa, agenda o alarmes. Es mantenen les connexions, la configuració de Casa, les alarmes personals i les altres apps. Desa les fonts editables dels dissenys a part.
+La còpia de disseny inclou el nom, l’idioma, l’aparença, l’esfera, l’ordre personalitzat de l’inici, la mascota adoptada, el menú modificat, els gestos, les dreceres i les apps instal·lades. No s’importen els comptadors de prova ni els exemples de xarxa, agenda o alarmes. Es mantenen les connexions, la configuració de Casa, les alarmes personals i les altres apps. Desa les fonts editables dels dissenys a part.
 
 ## Desa la teva Mica
 

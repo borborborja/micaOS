@@ -6,7 +6,7 @@ namespace Mica {
 // and its acknowledgement both use H + four decimal digits + ':' + name.
 inline bool appearance(const char *s,size_t n,Options &options,uint8_t &language) {
   if (n<7 || n>30 || *s!='H' || s[5]!=':' || !watchName(s+6,n-6)) return false;
-  for (int i=1;i<=4;i++) if (s[i]<'0' || s[i]>"1473"[i-1]) return false;
+  for (int i=1;i<=4;i++) if (s[i]<'0' || s[i]>"1493"[i-1]) return false;
   options.pixel=s[1]-'0';
   options.color=s[2]-'0';
   options.face=s[3]-'0';

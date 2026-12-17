@@ -41,6 +41,32 @@ const MicaStage=(()=>{
   let dateKey="",lastCount=-1,dayKey="",dayGuest;
   const decode=new TextDecoder();
   const word=(g,address,n)=>decode.decode(new Uint8Array(g.memory.buffer,address,n)).split("\0")[0];
+  const widgetTitles={D:"Avui",W:"Temps",A:"Avisos",L:"Notes de veu",R:"Rellotges",B:"Bateria",V:"Assistent",H:"Casa"};
+  const editorTitles=["","Edita l’inici","Mou la pàgina","Afegeix una esfera","Afegeix un giny"];
+  const tips=["","Tria una pàgina amb les fletxes. Treu l’amaga de l’inici. Prem Desa per aplicar els canvis.",
+    "Prem Abans o Després per moure la pàgina. Toca Fet i després Desa.",
+    "Tria una esfera amb les fletxes. S’afegirà després de la pàgina seleccionada.",
+    "Tria un giny amb les fletxes. Casa apareix quan ja està configurada."];
+  let lastHome="";
+  function home(g,state){
+    const status=g.homeState(),mode=status&255,code=String.fromCharCode((status>>8)&255);
+    const order=word(g,g.homePreview(),19),key=[status,order].join();
+    if(key!==lastHome){
+      lastHome=key;
+      screen.dataset.editor=String(mode);
+      screen.dataset.pages=order;
+      screen.dataset.current=status&&code!=="\0"?code:"";
+      screen.dataset.position=mode?String(status>>16):"";
+      const widgets=order.replace(/[0-9]/g,"").length,clocks=order.length-widgets;
+      byId("homeSummary").textContent=mode?"Editant al rellotge · prem Desa per aplicar":
+        widgets?clocks+(clocks===1?" esfera":" esferes")+" · "+widgets+(widgets===1?" giny":" ginys")+" · Canvia l’ordre":
+        "Afegeix, treu i ordena esferes i ginys";
+      byId("editHome").disabled=!!mode||!status;
+    }
+    const widget=(state&256)&&widgetTitles[code];
+    return {key,mode,widget,label:mode?editorTitles[mode]:widget?"Giny · "+widget:"",
+      tip:mode?tips[mode]:"Toca l’hora per tornar a l’esfera o mantén premut el giny per editar l’inici."};
+  }
   function summary(g,state,epoch){
     const locked=!!(state&(4096|(1<<19)));
     const key=[locked,epoch,g.dayCount(),g.swipes(),g.dial(),state>>>31].join();
@@ -59,6 +85,7 @@ const MicaStage=(()=>{
   }
   const formatDay=new Intl.DateTimeFormat("ca-ES",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"});
   return {
+    home,
     overview(g,state){
       const epoch=g.now?.()||Math.floor((Date.now()-new Date().getTimezoneOffset()*60000)/1000);
       summary(g,state,epoch);

@@ -379,14 +379,22 @@ final class NetsimCheck {
     waitWake("Android alarm not fired",()->WakeAlarmService.ringing()!=null);
   }
   private void phoneButton(int index)throws Exception{
-    for(android.service.notification.StatusBarNotification n:
-        app.getSystemService(android.app.NotificationManager.class).getActiveNotifications()){
-      if(n.getId()==97){
-        require(n.getNotification().actions.length==2,"No Stop and Snooze");
-        n.getNotification().actions[index].actionIntent.send();return;
+    // startForeground may return before Android publishes the notification.
+    // Wait for this occurrence, never tap the previous alarm's stale action.
+    android.app.Notification[] posted={null};
+    waitWake("Android alarm notification absent",()->{
+      WakePlan.Event live=WakeAlarmService.ringing();
+      if(live==null)return false;
+      for(android.service.notification.StatusBarNotification n:
+          app.getSystemService(android.app.NotificationManager.class).getActiveNotifications()){
+        if(n.getId()==97 && n.getNotification().when==live.time*1000L){
+          posted[0]=n.getNotification();return true;
+        }
       }
-    }
-    throw new AssertionError("Android alarm notification absent");
+      return false;
+    });
+    require(posted[0].actions!=null && posted[0].actions.length==2,"No Stop and Snooze");
+    posted[0].actions[index].actionIntent.send();
   }
   private void alarms()throws Exception{
     shell("cmd appops set cat.micaos.pocket SCHEDULE_EXACT_ALARM allow");

@@ -29,7 +29,7 @@ struct Transfer {
   char op=0;
   uint32_t token=0,time=0,crc=0;
   unsigned size=0,position=0,slot=0,hidden=0;
-  bool cancelled=false,gestures=false;
+  bool cancelled=false,gestures=false,layout=false;
   Buffer data;
   Mini::Info app;
   Pet::Info pet;
@@ -40,7 +40,7 @@ struct Transfer {
   unsigned sent=0,lines=0;
   void reset() {
     data.reset();
-    phase=Idle;cancelled=gestures=false;
+    phase=Idle;cancelled=gestures=layout=false;
     lines=sent=position=size=slot=hidden=0;crc=token=0;op=0;
     ticket={};app={};pet={};home=Casa::emptyView;saved={};
   }
@@ -298,10 +298,13 @@ const char *prepare(Transfer &t) {
     // A public preference snapshot, with stable IDs for installed apps.
     const auto o=Mica::options();
     t.sent=0;t.lines=2;
-    char extra[5]{};
-    if(t.gestures)snprintf(extra,sizeof(extra),"|%u",unsigned(o.swipes));
+    char extra[24]{};
+    if(t.layout){
+      const auto order=o.home.custom()?o.home.visible(faceMask(),homeSlot(true)>=0):o.home;
+      snprintf(extra,sizeof(extra),"|%u|%s",unsigned(o.swipes),order.pages);
+    }else if(t.gestures)snprintf(extra,sizeof(extra),"|%u",unsigned(o.swipes));
     snprintf(t.replies[0],replySize,"@%08lxK|%u|%u|%s|%u|%s|%u|%s|%u%s",(unsigned long)t.token,
-        t.gestures?2u:1u,unsigned(o.shortcut),o.targets[0],unsigned(o.triple),o.targets[1],
+        t.layout?3u:t.gestures?2u:1u,unsigned(o.shortcut),o.targets[0],unsigned(o.triple),o.targets[1],
         unsigned(o.hold),o.targets[2],unsigned(o.face),extra);
     snprintf(t.replies[1],replySize,"@%08lx=",(unsigned long)t.token);
     return nullptr;
@@ -400,7 +403,8 @@ const char *commit(Transfer &t) {
   }
   if(t.op=='S'){
     auto o=Mica::options();
-    o.face=uint8_t(4+t.slot-firstFace);Mica::change(o);++generation;
+    if(!useFace(o,4+t.slot-firstFace))return "!stale";
+    Mica::change(o);++generation;
     return "+";
   }
   if(!Files::lock())return "!busy";
@@ -447,15 +451,17 @@ const char *commit(Transfer &t) {
   }
   if(t.op!='M' && isFace(t.slot)) {
     const unsigned dial=4+t.slot-firstFace;
-    if(t.op=='F' || prefs.face==dial) {
-      prefs.face=t.op=='F'?uint8_t(dial):0;
-      Mica::change(prefs);
+    if(t.op=='F')useFace(prefs,dial);
+    else {
+      prefs.home.uninstall(dial);
+      if(prefs.face==dial)prefs.face=prefs.home.firstClock();
     }
+    Mica::change(prefs);
   }
   if(petAction && (t.op=='P' || resetName)) {
     memset(prefs.name,0,sizeof(prefs.name));
     strcpy(prefs.name,t.op=='P'?t.pet.name:"Mica");
-    if(t.op=='P'){prefs.pixel=1;prefs.face=0;}
+    if(t.op=='P'){prefs.pixel=1;useFace(prefs,0);}
     Mica::change(prefs);
   }
   return "+";
@@ -514,8 +520,9 @@ bool input(Link source,const void *frame,size_t bytes) {
   if(t.phase!=Idle)return false;
   if(op=='K'){
     // Keep @K<nonce> and its v1 response byte-for-byte compatible with RC7.
-    if(bytes!=10 && !(bytes==11 && p[10]=='2'))return false;
+    if(bytes!=10 && !(bytes==11 && (p[10]=='2' || p[10]=='3')))return false;
     t.gestures=bytes==11;
+    t.layout=t.gestures && p[10]=='3';
   } else if(op=='?' || op=='D' || op=='I') {
     if(bytes!=10 || (op=='I' && (source!=Link::Phone || !profile.info)))return false;
   } else if(op=='-' || op=='S') {
@@ -630,9 +637,13 @@ bool readHome(Casa::Profile &out) {
   out.wifi=boundNetwork(slot.saved);
   return Casa::credentials(slot.body.get(),desk->homeSize,out);
 }
-bool pinHome(bool pinned) {
+unsigned homeCount() {
+  Guard hold(mutex);
+  return desk && desk->index.available && desk->homeAt>=0 && desk->homeSize ? desk->home.count : 0;
+}
+bool pinHome(bool pinned,bool editor) {
   if(!desk || Mica::locked || Mica::closing || Mica::otaPending || desk->homeAt<0 ||
-     desk->active!=desk->homeAt || !desk->homeSize || busy())return false;
+     desk->active!=(editor?-1:desk->homeAt) || !desk->homeSize || busy())return false;
   const auto pos=unsigned(desk->homeAt);
   auto &slot=desk->slot[pos];
   auto next=Files::allocate(desk->homeSize);
@@ -643,9 +654,18 @@ bool pinHome(bool pinned) {
   bool ok=Files::put(pos,next.get(),desk->homeSize,slot.saved);
   Files::unlock(true);
   if(!ok)return false;
-  Guard hold(mutex);
-  slot.body=std::move(next);desk->home.pinned=pinned;
-  ++generation;
+  {
+    Guard hold(mutex);
+    slot.body=std::move(next);desk->home.pinned=pinned;
+    ++generation;
+  }
+  if(!editor){
+    auto prefs=Mica::options();
+    if(prefs.home.custom()){
+      prefs.home=prefs.home.visible(faceMask(),pinned);
+      Mica::change(prefs);
+    }
+  }
   return true;
 }
 bool faceInfo(unsigned dial,Mini::Info &info) {
@@ -661,13 +681,25 @@ bool copyFace(unsigned dial,const Mini::Info &info,uint8_t *out) {
   memcpy(out,desk->dials[dial-4].get(),current.bytes);
   return true;
 }
-unsigned nextFace(unsigned dial,int direction) {
+uint16_t faceMask(bool *ready) {
   Guard hold(mutex);
-  for(unsigned i=0;i<8;i++){
-    dial=(dial+(direction<0?7:1))%8;
-    if(dial<4 || (desk && desk->index.available && desk->index.faces[dial-4].bytes))return dial;
+  if(ready)*ready=desk && desk->index.available;
+  uint16_t mask=0x30F; // Four classic dials, plus two optional built-ins.
+  if(desk && desk->index.available){
+    for(unsigned i=0;i<Scene::faces;++i)if(desk->index.faces[i].bytes)mask|=1u<<(4+i);
   }
-  return 0;
+  return mask;
+}
+bool useFace(Mica::Options &o,unsigned dial){
+  const auto mask=faceMask();
+  if(dial>9 || !(mask&(1u<<dial)))return false;
+  o.face=uint8_t(dial);
+  o.home.include(dial,mask);
+  return true;
+}
+unsigned nextFace(unsigned dial,int direction) {
+  const auto order=Mica::options().home.visible(faceMask(),false);
+  return unsigned(order.adjacent(char('0'+dial),direction,true)-'0');
 }
 int findApp(const char *id) {
   Guard hold(mutex);

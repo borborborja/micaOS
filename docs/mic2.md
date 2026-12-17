@@ -1,6 +1,6 @@
 # MIC2 · especificació del binari i del protocol
 
-Aquesta guia complementa [MICA2](mica2.md). Va adreçada a qui vol escriure un compilador, un visor o un client de sincronització. Descriu el format que implementen el Taller, la Mica del navegador i el firmware de la RC8. El [compilador de referència](../sdk/mica.js) produeix el mateix programa a partir de la mateixa font. El lector del firmware comprova el programa complet abans d’autoritzar la instal·lació.
+Aquesta guia complementa [MICA2](mica2.md). Va adreçada a qui vol escriure un compilador, un visor o un client de sincronització. Descriu el format que implementen el Taller, la Mica del navegador i el firmware de la RC9. El [compilador de referència](../sdk/mica.js) produeix el mateix programa a partir de la mateixa font. El lector del firmware comprova el programa complet abans d’autoritzar la instal·lació.
 
 ## Convencions
 
@@ -154,6 +154,7 @@ Les ordres circulen dins del transport de micaOS. Utilitza una sessió autoritza
 | `@?N` | Inventari. Una línia H, de zero a vuit A, de zero a quatre F, opcionalment una P i el final `@N=`. |
 | `@KN` | Llegeix les dreceres i l’esfera seleccionada. Una línia K i el final `@N=`. |
 | `@KN2` | A partir de la RC8, llegeix també la distribució dels gestos. Manté la resposta original si omets el sufix. |
+| `@KN3` | A partir de la RC9, retorna els camps de K2 i l’ordre personalitzat de l’inici. |
 | `@+NTLLLLCCCCCCCC` | Comença un fitxer. T és el tipus, LLLL la mida hexadecimal de quatre xifres i CCCCCCCC el CRC hexadecimal de vuit. |
 | `@:NOOOO` + bytes | Afegeix d’1 a 158 bytes en ordre. OOOO és el desplaçament hexadecimal de quatre xifres. El primer és `0000`. |
 | `@=N` | Tanca la càrrega quan s’hagin enviat exactament tots els bytes. |
@@ -248,9 +249,31 @@ Els [codis del botó](boto.md) són de 0 a 16. Per exemple, aquest fragment assi
 
 La resposta esperada amb la primera esfera personalitzada activa seria `@19a702bcK|1|16|pot|12||4||4`. L’identificador ha de tenir d’1 a 12 caràcters amb la sintaxi d’ID d’app i pot fer referència a una app pendent d’instal·lar. Per a Casa, aquí s’utilitza `casa`. En una actualització parcial omet els parells que s’han de preservar. Per al codi 16 envia sempre l’identificador. En canviar a un altre codi envia una cadena buida per esborrar-lo.
 
-`face` és de 0 a 3 per a les esferes integrades i de 4 a 7 per a les instal·lades. La relació amb l’inventari és `face = espai - 6`. Per transferir una configuració, instal·la primer els paquets que calguin, torna a consultar `@?N`, resol les identitats al dispositiu de destí i aplica l’esfera al final. No copiïs el número d’espai de la Mica virtual a cegues. En acabar verifica `@KN`.
+### Esferes i ordre de l’inici
 
-En arrencar, el firmware llegeix `prefs3` de 132 bytes. Si falta o és invàlid, intenta migrar `prefs2` de 132 bytes i després `prefs` de 88 bytes. La migració des de la versió 2 preserva les tres dreceres i els identificadors. La versió 1 conserva el doble clic de 0 a 3 i inicialitza el triple clic a menú i la pulsació llarga a No molestis. Les dues migracions inicialitzen els últims tres bytes amb `swipes=0`, to blanc i nivell 3. Es conserven els registres antics per si es torna al firmware anterior. Els perfils xifrats MWEB1 de deu espais poden incorporar-se a la disposició de catorze. La restauració comprova els registres en una instància temporal abans de substituir la sessió.
+`face` és l’índex de l’esfera activa. Els valors de 0 a 3 són les esferes inicials. Del 4 al 7 corresponen a esferes del Taller. La RC9 afegeix les integrades opcionals 8 i 9. La relació amb l’inventari és `face = espai - 6`. Per transferir una configuració, instal·la primer els paquets que calguin, torna a consultar `@?N`, resol les identitats al dispositiu de destí i aplica l’esfera al final. No copiïs el número d’espai de la Mica virtual a cegues. En acabar verifica `@KN`.
+
+En una RC9 pots enviar `{"face":0,"pages":"0D1289"}` en una operació de preferències. Consulta `@KN3` quan acabis. Aquest exemple conserva les dreceres i els gestos de l’exemple K2.
+
+```text
+@K19a702bc3
+@19a702bcK|3|16|llanterna|11||13||0|1|0D1289
+@19a702bc=
+```
+
+`pages` és una cadena ASCII de fins a 18 caràcters únics. Omet el camp per conservar la distribució. La cadena buida indica el mode automàtic de les primeres quatre esferes més les instal·lades, amb la drecera de Casa si està fixada. En aquest cas la línia K3 acaba amb una barra vertical. La distribució explícita ha d’incloure almenys una esfera. Si envies també `face`, ha de formar part de `pages`. Si omets `face` i l’anterior queda fora de la llista, el rellotge tria la primera esfera de l’ordre nou.
+
+| Codi | Pàgina |
+|---|---|
+| `0`, `1`, `2`, `3` | Mica, Halo, Agulles, Matriu |
+| `4` a `7` | Esferes instal·lades als espais decimals 10 a 13 |
+| `8`, `9` | Brisa, Anells |
+| `D`, `W`, `A`, `L` | Avui, Temps, Avisos, Notes de veu |
+| `R`, `B`, `V`, `H` | Rellotges, Bateria, Assistent, Casa |
+
+Resol **totes** les esferes de la cadena per identificador i CRC al destí, també les inactives. Si en falta una, instal·la-la abans o atura el traspàs. L’estat del giny Casa depèn de la fixació de la seva configuració local. Consulta `@DN` després de configurar-la. Si està fixada i no hi figura, s’insereix `H` en segon lloc. Si no està fixada es descarta `H`. La resposta K3 retorna l’ordre efectiu. Els permisos de xarxa es gestionen per separat.
+
+En arrencar, el firmware llegeix `prefs4` de 152 bytes. Si falta o és invàlid, intenta migrar `prefs3` de 132 bytes, `prefs2` de 132 bytes i després `prefs` de 88 bytes. En migrar inicialitza l’ordre automàtic. La versió 3 conserva els gestos i la llanterna. La migració des de la versió 2 preserva les tres dreceres i els identificadors. La versió 1 conserva el doble clic de 0 a 3 i inicialitza el triple clic a menú i la pulsació llarga a No molestis. Les migracions des de les versions 1 i 2 inicialitzen els tres camps de gestos i llanterna amb `swipes=0`, to blanc i nivell 3. Es conserven els registres antics per si es torna al firmware anterior. Els perfils xifrats MWEB1 de deu espais poden incorporar-se a la disposició de catorze. La restauració comprova els registres en una instància temporal abans de substituir la sessió.
 
 ## Emmagatzematge intern
 

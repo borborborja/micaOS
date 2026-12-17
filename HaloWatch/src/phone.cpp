@@ -268,9 +268,8 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
       if (!(n==2 && *data=='?')) {
         auto o=Mica::options();
         uint8_t language;
-        Mini::Info selected;
         if (!Mica::appearance(buf,n,o,language) || !o.valid() ||
-            (o.face>=4 && !Studio::faceInfo(o.face,selected))) return BLE_ATT_ERR_UNLIKELY;
+            !Studio::useFace(o,o.face)) return BLE_ATT_ERR_UNLIKELY;
         Mica::change(o);
         watch_set_language(WatchLanguage(language));
       }

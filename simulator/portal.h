@@ -8,6 +8,7 @@ int review=0;
 char city[33]{};
 int32_t fields[22]{};
 char targets[3][13]{};
+Mica::HomeOrder home;
 Studio::Catalog available;
 }
 namespace Mica {
@@ -90,6 +91,7 @@ API(slotTitle) const char *slotTitle(unsigned i){
   if (Studio::isFace(i))return Demo::available.faces[i-Studio::firstFace].title;
   return "";
 }
+API(homeOrder) char *homeOrder(){return Demo::home.pages;}
 API(getSettings) int32_t *getSettings(){
   const auto o=Mica::options();
   const int32_t fields[]={o.pixel,o.color,o.face,int(watch_language()),o.zone,o.idle,o.dark,o.shortcut,
@@ -97,6 +99,7 @@ API(getSettings) int32_t *getSettings(){
   static_assert(sizeof(fields)==sizeof(Demo::fields));
   memcpy(Demo::fields,fields,sizeof(fields));
   memcpy(Demo::targets,o.targets,sizeof(o.targets));
+  Demo::home=o.home.custom()?o.home.visible(Studio::faceMask(),Studio::homeSlot(true)>=0):o.home;
   strlcpy(Demo::nickname,o.name,sizeof(Demo::nickname));
   strlcpy(Demo::city,o.city,sizeof(Demo::city));
   return Demo::fields;
@@ -111,8 +114,14 @@ static bool applyGuestSettings(uint32_t local){
   o.volume=v[8];o.alarm=v[9];o.daily=v[10];o.aod=v[11];o.economy=v[12];o.dnd=v[13];
   o.useWeather=v[14];o.latE4=v[15];o.lonE4=v[16];o.speech=v[18];
   strlcpy(o.name,Demo::nickname,sizeof(o.name));strlcpy(o.city,Demo::city,sizeof(o.city));
-  Mini::Info selected;
-  if(o.face>=4 && !Studio::faceInfo(o.face,selected))return false;
+  o.home=Demo::home;
+  if(!o.home.valid())return false;
+  const auto available=Studio::faceMask();
+  for(char c:o.home.pages){
+    if(!c)break;
+    if(Mica::HomeOrder::clock(c) && !(available&(1u<<(c-'0'))))return false;
+  }
+  if(!Studio::useFace(o,o.face))return false;
   if(!o.valid() || v[3]<0 || v[3]>3 || v[17]<0 || v[17]>8)return false;
   Mica::brightness=v[17];
   Demo::hotspot.saved=true;Mica::sync=Mica::Sync::Ready;

@@ -50,13 +50,13 @@ try{
   await page.goto(start);
   await page.locator("nav a[href$='#boto']").click();
   await page.locator("#demoBoot[open] #demo-shortcut").waitFor();
-  for(const [hash,route] of [["dreceres",'data-panel="1"'],["avisos",'data-panel="3"'],["llanterna",'data-app="8"']]){
+  for(const [hash,route] of [["inici",'data-editor="1"'],["dreceres",'data-panel="1"'],["avisos",'data-panel="3"'],["llanterna",'data-app="8"']]){
     await page.goto(start);
     await page.locator('a[href$="#'+hash+'"]').first().click();
     await page.locator('#screen['+route+']').waitFor();
   }
   assert.deepEqual(errors,[]);
-  console.log("SDK offline · 6 pages at 4 widths · 7 identical downloads · editor, BOOT, quick panel, alerts and flashlight");
+  console.log("SDK offline · 6 pages at 4 widths · 7 identical downloads · home, editor, BOOT, quick panel, alerts and flashlight");
 }finally{
   await browser.close();
 }

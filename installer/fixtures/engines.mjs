@@ -30,6 +30,17 @@ for(const engine of [webkit,firefox]){
   try{
     await page.goto(url);await page.locator("#screen[data-state]").waitFor();
     await visible("start");
+    await press("#editHome");await page.locator('#screen[data-editor="1"]').waitFor();await page.waitForTimeout(740);
+    const tap=async(x,y)=>{
+      const b=await page.locator("#screen").boundingBox(),px=b.x+b.width*x/466,py=b.y+b.height*y/466;
+      if(touch)await page.touchscreen.tap(px,py);
+      else await page.mouse.click(px,py,{delay:90});
+      await page.waitForTimeout(220);
+    };
+    await tap(233,340);await tap(311,364);await tap(148,274);await tap(318,292);
+    await page.locator('#screen[data-editor="2"][data-pages="01D23"]').waitFor();
+    await visible("home");await tap(311,370);await tap(299,404);
+    await page.locator('#screen[data-editor="0"][data-current="D"]').waitFor();
     await press('[data-route="43"]');await page.locator("#page").filter({hasText:"Dreceres"}).waitFor();
     await visible("shortcuts");
     const b=await page.locator("#screen").boundingBox();
@@ -54,8 +65,9 @@ for(const engine of [webkit,firefox]){
     await press("#restore");
     await page.locator('[data-page="start"]:visible').waitFor();
     assert.match(prompt,/Recupera el disseny/);
+    await page.locator('#screen[data-pages="01D23"]').waitFor();
     await visible("restore");
-    console.log(id,browser.version(),touch?"· touch":"· mouse","· file, WASM, shortcuts, light, editor, MWEB1 save and restore offline OK");
+    console.log(id,browser.version(),touch?"· touch":"· mouse","· file, WASM, home pages, shortcuts, light, editor, MWEB1 save and restore offline OK");
   }catch(e){
     await page.screenshot({path:resolve(output,id+"-issue.png")}).catch(()=>{});
     console.error(id,errors,await page.textContent("#profileReport").catch(()=>""));

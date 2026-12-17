@@ -31,7 +31,7 @@ Les captures les produeix el motor del rellotge compilat a WebAssembly amb dades
 2. Escriu un títol, per exemple «Badia», canvia l’identificador a `badia` i tria els colors. Un identificador diferent conserva l’original. Si vols actualitzar un disseny ja instal·lat, mantén l’identificador i augmenta la versió.
 3. A la mateixa pantalla circular, prem **Disseny** per veure el projecte i **Rellotge** per tornar a la Mica en ús. Prova la vista activa i **Repòs**. Canvia l’hora, la bateria, l’estalvi i la disponibilitat de la previsió. Toca la vista per comprovar les zones. A les apps també pots provar pantalles i modificar comptadors. La vista prèvia té el seu propi estat. Cap toc de prova inicia una conversa ni envia ordres a casa.
 4. Obre l’editor de codi i modifica el JSON. El Taller comprova el document, mostra els errors i calcula la mida i el CRC. **Desa el fitxer** conserva la font editable. El botó per recuperar l’edició anterior conserva un canvi de projecte durant la sessió. Exporta el fitxer abans de tancar o de canviar de destí.
-5. Prem **Instal·la i activa** per a una esfera o **Instal·la** per a una app. Confirma la petició a la pantalla circular. Llisca de costat entre esferes o obre el menú d’apps lliscant amunt. Si hi ha un giny de Casa fixat, un dels gestos laterals obre el giny. També pots activar directament una esfera de la llista o assignar [Esfera següent a BOOT](boto.md).
+5. Prem **Instal·la i activa** per a una esfera o **Instal·la** per a una app. Confirma la petició a la pantalla circular. Llisca de costat per recórrer les esferes i els ginys. Mantén premuda l’esfera un segon per [canviar-la de lloc](gestos.md). De fàbrica, lliscar amunt obre el menú d’apps. També pots activar directament una esfera de la llista o assignar [Esfera següent a BOOT](boto.md).
 6. Per passar-ho al dispositiu, utilitza el traspàs de [Mica Web](mica-web.md) o connecta’t al **Taller físic** per Bluetooth i importa la font. El [panell del punt d’accés](guia.md) i el Taller de [Pocket](pocket.md) també compilen i instal·len els documents. La vista interactiva del motor és a Mica Web i a la demo.
 
 El perfil desat de Mica Web conserva els programes instal·lats. Guarda també els originals `.micaface` i `.micaapp`. La compilació descarta els noms dels estils i les variables i substitueix les fórmules per instruccions. El binari no permet recuperar fidelment el document font.
@@ -172,7 +172,7 @@ Les claus de text delimiten interpolacions. Utilitza una imatge indexada per dib
 |---|---|
 | Document font | 65.536 bytes |
 | Programa compilat | 12.288 bytes per peça, incloses totes les pantalles i imatges |
-| Esferes de l’usuari | 4 addicionals a les 4 integrades |
+| Esferes de l’usuari | 4 addicionals a les 6 integrades |
 | Apps instal·lades | 8 en total, compartides entre MICA1, MICA2 i Casa |
 | Pantalles d’una app | D’1 a 8 |
 | Variables d’una app | De 0 a 8 enters persistents |

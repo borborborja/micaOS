@@ -64,6 +64,7 @@ extern std::atomic<bool> locked, needsSync, otaPending, storageError;
 extern std::atomic<uint32_t> frames;
 Options options();
 void change(const Options &value);
+bool setHome(const HomeOrder &order,unsigned face);
 bool setDaily(unsigned minutes,bool enabled);
 void publishTraits(const Traits &value);
 Traits traits();

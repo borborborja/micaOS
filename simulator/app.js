@@ -9,7 +9,8 @@
   const canvas=el("screen"), ctx=canvas.getContext("2d",{alpha:false});
   const routeButtons=[...document.querySelectorAll("[data-route]")];
   const colors=[...document.querySelectorAll(".colors button:not(#reset)")];
-  const clocks=["Mica","Halo","Analògica","Matriu"];
+  const clocks=[...MicaButtons.clockNames];
+  let previousHome="";
   const name=el("name"),dial=el("dial"),pixel=el("pixel"),lang=el("lang");
   let previousState=-1,previousTime=performance.now(),color=0;
   let buffer,frame,offset,previousFace=-1,revision=-1;
@@ -47,7 +48,8 @@
   };
   function showState(state) {
     const panel=g.panelPage(),swipes=g.swipes(),scene=g.shopPage()===8?g.scenePage():-1;
-    const note=g.noteState(),today=g.dayPage();
+    const note=g.noteState(),today=g.dayPage(),home=MicaStage.home(g,state);
+    if(home.key!==previousHome){previousState=-1;previousHome=home.key}
     if(today!==lastToday){lastToday=today;previousState=-1;canvas.dataset.today=String(today)}
     if(note!==lastNote){lastNote=note;previousState=-1;canvas.dataset.note=String(note)}
     if(panel!==lastPanel || swipes!==lastSwipes || lastScene!==scene){
@@ -66,6 +68,7 @@
         option.hidden=option.disabled=!faces[j];
         dial.append(option);clocks[4+j]=faces[j]||"Mica";
       }
+      dial.append(new Option(clocks[8]),new Option(clocks[9]));
     }
     buttonChoices(changed);
     if (previousState===state && previousFace===face && !changed)return;
@@ -97,6 +100,8 @@
     } else if(state&(1<<29)) {
       label="Confirmació";route=0;
       tip="Has demanat un avís per regar les plantes d’aquí a un minut. Toca Desa per confirmar-lo o Cancel·la per descartar-lo.";
+    } else if(home.mode || home.widget){
+      route=home.mode?47:20;label=home.label;tip=home.tip;
     } else if(panel){
       route=panel<3?43:44;
       label=["","Dreceres","Dreceres BOOT","Avisos","Avís"][panel];
@@ -139,8 +144,8 @@
     } else if(state&256) {
       route=20;
       label=clocks[face];
-      tip=(swipes===2?"Llisca avall per veure els avisos. ":"Llisca avall per obrir les dreceres. ")+
-          (swipes===1?"Llisca amunt per veure els avisos.":"Llisca amunt per obrir les apps.");
+      tip="Mantén premuda l’esfera per editar l’inici. "+
+        (swipes===2?"Llisca avall per veure els avisos.":"Llisca avall per obrir les dreceres.");
     } else if(state&512) {
       route=21;
       label="Aplicacions";
@@ -343,6 +348,7 @@
   if(location.hash==="#connecta")showTab("devices");
   if(location.hash==="#notes")go(1);
   if(location.hash==="#avui")go(2);
+  if(location.hash==="#inici")go(47);
   if(location.hash==="#dreceres")go(43);
   if(location.hash==="#avisos"){for(let n=0;n<3;n++)go(32);go(44)}
   if(location.hash==="#llanterna")go(45);

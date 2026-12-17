@@ -326,6 +326,7 @@ function settings(pairOnly=false) {
   }
   if (pairOnly) return data.ssid ? {ssid:data.ssid, password:data.password} : {};
   if ($("dial").selectedIndex<4)data.face=$("dial").selectedIndex;
+  else if($("dial").selectedIndex>4)data.face=Number($("dial").value);
   if ($("swipes").value!=="")data.swipes=Number($("swipes").value);
   MicaButtons.keys.forEach((key,i)=>{
     const choice=$(key).value,id=MicaButtons.ids[i];

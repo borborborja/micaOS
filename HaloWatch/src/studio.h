@@ -60,7 +60,8 @@ bool open(unsigned slot);
 int homeSlot(bool pinnedOnly=false);
 bool openHome(unsigned slot,Casa::View &out);
 bool readHome(Casa::Profile &out);
-bool pinHome(bool pinned);
+unsigned homeCount();
+bool pinHome(bool pinned,bool editor=false);
 bool show(Screen &out,int button=-1);
 // Active graphic apps are owned by the UI task until close(). Faces are
 // copied on a revision change, so deletion cannot invalidate a DMA snapshot.
@@ -68,6 +69,8 @@ const Scene::Program *graphic(Scene::Session &session);
 bool action(Scene::Session &session,const Scene::Data &data,int x,int y,Scene::Route &out);
 bool faceInfo(unsigned dial,Mini::Info &info);
 bool copyFace(unsigned dial,const Mini::Info &info,uint8_t *out);
+uint16_t faceMask(bool *ready=nullptr);
+bool useFace(Mica::Options &options,unsigned dial);
 unsigned nextFace(unsigned dial,int direction);
 int findApp(const char *id);
 void close();

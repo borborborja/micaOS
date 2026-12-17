@@ -71,7 +71,7 @@ bool savePrefs() {
   std::lock_guard<std::mutex> hold(preferenceWrite);
   const Options o = options();
   const Traits t = traits();
-  const bool ok = store.putBytes("prefs3", &o, sizeof(o)) == sizeof(o) &&
+  const bool ok = store.putBytes("prefs4", &o, sizeof(o)) == sizeof(o) &&
                   store.putBytes("traits", &t, sizeof(t)) == sizeof(t);
   storageError = !ok;
   return ok;
@@ -332,13 +332,23 @@ void change(const Options &value) {
   put(prefs,value);
   dirty = millis() | 1;
 }
+bool setHome(const HomeOrder &order,unsigned face) {
+  if(locked || closing || otaPending || face>9 || !order.valid() || order.find(char('0'+face))<0)return false;
+  std::lock_guard<std::mutex> hold(preferenceWrite);
+  auto next=options();
+  next.home=order;
+  next.face=uint8_t(face);
+  if(!next.valid() || store.putBytes("prefs4",&next,sizeof(next))!=sizeof(next))return false;
+  put(prefs,next);
+  return true;
+}
 bool setDaily(unsigned minutes,bool enabled) {
   if (minutes>=1440 || locked || closing)return false;
   std::lock_guard<std::mutex> hold(preferenceWrite);
   auto next=options();
   next.daily=enabled;
   next.alarm=minutes;
-  if (!next.valid() || store.putBytes("prefs3",&next,sizeof(next))!=sizeof(next))return false;
+  if (!next.valid() || store.putBytes("prefs4",&next,sizeof(next))!=sizeof(next))return false;
   put(prefs,next);
   return true;
 }
@@ -455,7 +465,7 @@ static bool reviewPhoneProfile(const char *body,size_t length,Studio::Ticket &ti
         ticket.port=uint16_t(port);
         ticket.parts|=Studio::Assistant;
       }else{
-        static const char *fields[]={"name","city","lang","zone","lat","lon","weather","face",
+        static const char *fields[]={"name","city","lang","zone","lat","lon","weather","face","pages",
           "color","pixel","brightness","idle","dark","shortcut","volume","dnd","aod","speech",
           "daily","alarm","economy","swipes","triple","hold","doubleApp","tripleApp","holdApp"};
         bool known=false;
@@ -492,7 +502,7 @@ bool applyConfig(cJSON *json) {
       || !strField(json,"password",credentials.password,sizeof(credentials.password))
       || !number("lang",0,int(WatchLanguage::Count)-1,lang) || !number("zone",0,timezoneCount-1,next.zone)
       || !number("lat",-900000,900000,next.latE4) || !number("lon",-1800000,1800000,next.lonE4)
-      || !number("weather",0,1,next.useWeather) || !number("face",0,7,next.face) || !number("color",0,4,next.color)
+      || !number("weather",0,1,next.useWeather) || !number("face",0,9,next.face) || !number("color",0,4,next.color)
       || !number("pixel",0,1,next.pixel) || !number("brightness",0,brightnessSteps,level)
       || !number("idle",0,4,next.idle) || !number("dark",0,4,next.dark) || !number("shortcut",0,Buttons::App,next.shortcut)
       || !number("triple",0,Buttons::App,next.triple) || !number("hold",0,Buttons::App,next.hold)
@@ -505,8 +515,19 @@ bool applyConfig(cJSON *json) {
     if (next.action(i)!=Buttons::App) memset(next.targets[i],0,sizeof(next.targets[i]));
     if (!strField(json,keys[i],next.targets[i],sizeof(next.targets[i]))) return false;
   }
-  Mini::Info selected;
-  if (!next.valid() || (next.face>=4 && cJSON_HasObjectItem(json,"face") && !Studio::faceInfo(next.face,selected))) return false;
+  if(cJSON_HasObjectItem(json,"pages")){
+    if(!strField(json,"pages",next.home.pages,sizeof(next.home.pages)) || !next.home.valid())return false;
+    const auto mask=Studio::faceMask();
+    for(char c:next.home.pages){
+      if(!c)break;
+      if(HomeOrder::clock(c) && !(mask&(1u<<(c-'0'))))return false;
+    }
+    if(next.home.custom() && next.home.find(char('0'+next.face))<0){
+      if(cJSON_HasObjectItem(json,"face"))return false;
+      next.face=next.home.firstClock();
+    }
+  }
+  if(!next.valid() || !Studio::useFace(next,next.face))return false;
   auto *when = cJSON_GetObjectItemCaseSensitive(json,"utc");
   if (when && (!cJSON_IsNumber(when) || when->valuedouble<1704067200. || when->valuedouble>=4102444800.)) return false;
   auto *link = cJSON_GetObjectItemCaseSensitive(json,"bridge");
@@ -624,9 +645,10 @@ void begin() {
   const auto readPrefs=[](const char *key,size_t size,uint32_t schema) {
     prefs={};
     return store.getBytesLength(key)==size && store.getBytes(key,&prefs,size)==size &&
-        prefs.schema==schema && (schema==3 ? prefs.valid() : migratePrefs(prefs));
+        prefs.schema==schema && (schema==4 ? prefs.valid() : migratePrefs(prefs));
   };
-  if(!readPrefs("prefs3",sizeof(prefs),3) && !readPrefs("prefs2",sizeof(prefs),2) &&
+  if(!readPrefs("prefs4",sizeof(prefs),4) && !readPrefs("prefs3",prefsV3,3) &&
+      !readPrefs("prefs2",prefsV3,2) &&
       !readPrefs("prefs",legacyPrefs,1))prefs={};
   if (store.getBytesLength("wifi")==sizeof(wifi)) store.getBytes("wifi",&wifi,sizeof(wifi));
   wifi.ssid[32] = wifi.password[64] = 0;

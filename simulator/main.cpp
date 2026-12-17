@@ -395,6 +395,16 @@ API(demoShortcut) bool demoShortcut(unsigned index,unsigned value) {
 #endif
 API(inventoryRevision) unsigned inventoryRevision(){return Studio::revision();}
 API(dial) unsigned dial(){return Mica::options().face;}
+API(homeState) unsigned homeState(){
+  namespace H=HomePages;
+  if(dp_locked || Mica::locked || Mica::closing)return 0;
+  const char code=H::mode==H::Closed?H::current():H::selected();
+  return unsigned(H::mode)|(unsigned(code)<<8)|(unsigned(H::mode==H::Closed?0:H::cursor)<<16);
+}
+API(homePreview) const char *homePreview(){
+  if(dp_locked || Mica::locked || Mica::closing)return "";
+  return HomePages::mode==HomePages::Closed?HomePages::order.pages:HomePages::draft.pages;
+}
 API(key) void key(int id,int down) {
   if (!id) {hostBootHeld=down;hostBoot=down;}
   else if (down) hostSide=down==1?HALO_PWR_CLICK:HALO_PWR_LONG;
@@ -405,7 +415,7 @@ API(personalize) void personalize(int pixel,int color,int face,int language){
   auto o=Mica::options();
   o.pixel=pixel;o.color=color;o.face=face;
   if (Mica::watchName(Demo::nickname,strnlen(Demo::nickname,25)))strlcpy(o.name,Demo::nickname,sizeof(o.name));
-  if(o.valid()){Mica::change(o);halo_damage_all();}
+  if(o.valid() && Studio::useFace(o,face)){Mica::change(o);halo_damage_all();}
   if(language>=0 && language<4)watch_set_language(WatchLanguage(language));
   pw_active_us=esp_timer_get_time();
 }
@@ -434,7 +444,7 @@ API(action) void action(int page) {
   if(page==36){commands["swipe"]("up edge");return;}
   if(page==37){halo_nav_back();return;}
   if(page==46){commands["swipe"]("down edge");return;}
-  if(page>=43 && page<=45){
+  if((page>=43 && page<=45) || page==47){
     if(dp_locked || ringing || Workshop::overlay || Mica::approval.view().token || Mica::closing)return;
     cancel_keys();
     if(page==45){
@@ -476,6 +486,7 @@ API(action) void action(int page) {
   if(dp_locked)return;
   #endif
   if(page==20 || page==21){
+    if(page==20)HomePages::clockOnly();
     cancel_keys();
     halo_nav_to_face(page==20);
     if(!halo_nav_at_home() && !halo_nav_on_face())halo_nav_back();
@@ -525,7 +536,8 @@ static void step(unsigned dt){
   if (Demo::nextPage>=0) {
     const bool face=Demo::nextPage!=21;
     if(face?halo_nav_on_face():halo_nav_at_home()){
-      if(Demo::nextPage==43 || Demo::nextPage==44){
+      if(Demo::nextPage==47)HomePages::open();
+      else if(Demo::nextPage==43 || Demo::nextPage==44){
         const bool inbox=Demo::nextPage==44;
         Panels::open(inbox?Panels::Inbox:Panels::Quick,!inbox || ui.swipes!=Mica::QuickAlerts,false);
       }

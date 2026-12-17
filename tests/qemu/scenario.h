@@ -88,7 +88,7 @@ static void panelCheck(){
     if(Mica::cardCount(false)!=2){fail();return;}
     task=1;
   }
-  if(released && millis()-released<(task==2?1250u:task==9?1900u:task==13?1300u:260u))return;
+  if(released && millis()-released<(task==2?1250u:task==9?1900u:task==13?1300u:task==20 || task==29?1400u:260u))return;
   released=0;
   if(task>=14 && task<=17){
     // Exercise two real, debounced long presses and restore the initial state.
@@ -102,7 +102,11 @@ static void panelCheck(){
     }
     frames=0;++task;return;
   }
-  if(task==1){
+  if(task==19){
+    static uint32_t first;
+    if(!frames){frames=1;first=millis();simulatedContact(233,216);return;}
+    if(millis()-first<1100)return;
+  }else if(task==1){
     if(frames<11){simulatedContact(233,360-int(frames++)*28);return;}
   }else if(!frames){
     int x=233,y=0;
@@ -127,6 +131,21 @@ static void panelCheck(){
         if(ui.dnd || Mica::cardCount(false)!=1){fail();return;}
         Mica::clearCards(false);
         esp_rom_printf("MICA SIM swipe, inbox, brightness, BOOT and lamp OK stack=%u psram=%u\n",
+                       uxTaskGetStackHighWaterMark(nullptr),ESP.getFreePsram());
+        ++task;return;
+      case 20:if(HomePages::mode!=HomePages::Browse){fail();return;}y=340;break;
+      case 21:if(HomePages::selected()!='D'){fail();return;}x=311;y=364;break;
+      case 22:if(strcmp(HomePages::draft.pages,"0D123")){fail();return;}x=148;y=274;break;
+      case 23:if(HomePages::mode!=HomePages::Move){fail();return;}x=318;y=292;break;
+      case 24:if(strcmp(HomePages::draft.pages,"01D23")){fail();return;}x=311;y=370;break;
+      case 25:y=340;break;
+      case 26:x=155;y=102;break;
+      case 27:if(HomePages::selected()!='8'){fail();return;}x=311;y=364;break;
+      case 28:if(Mica::options().home.custom()){fail();return;}x=299;y=404;break;
+      case 29:
+        if(!halo_nav_on_face() || HomePages::mode!=HomePages::Closed ||
+           strcmp(Mica::options().home.pages,"01D823") || ui.face!=8){fail();return;}
+        esp_rom_printf("MICA SIM home hold, add, move and save OK stack=%u psram=%u\n",
                        uxTaskGetStackHighWaterMark(nullptr),ESP.getFreePsram());
         checkGestures=2;return;
       default:fail();return;
@@ -217,7 +236,8 @@ static void scenario() {
         CHECK_CASE(!strcmp(Mica::options().name,"Bosc"));
         const auto o=Mica::options();
         CHECK_CASE(o.swipes==Mica::QuickAlerts && o.lightTone==1 && o.lightLevel==2);
-        esp_rom_printf("MICA SIM gestures and lamp preferences restored\n");
+        CHECK_CASE(!strcmp(o.home.pages,"01D823") && o.face==8 && o.schema==4);
+        esp_rom_printf("MICA SIM gestures and lamp preferences restored, custom home restored\n");
         CHECK_CASE(Mica::options().daily && Mica::options().alarm==430);
         CHECK_CASE(syntheticPin(true));
         checkBell=3;

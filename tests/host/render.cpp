@@ -29,10 +29,23 @@ static void show(const HaloScreen &s,const char *name){
   if(s.leave)s.leave();
 }
 
+#include "home_editor_tests.h"
+
 int main() {
   setenv("TZ","UTC0",1);
   tzset();
   setup();
+  {
+    const auto before=Mica::options();
+    auto boot=before;
+    boot.face=4;strcpy(boot.home.pages,"D4H1");
+    Mica::change(boot);ui=Mica::options();
+    HomePages::refresh();
+    assert(!HomePages::ready && ui.face==4 && Mica::options().face==4 && !strcmp(HomePages::order.pages,"D4H1"));
+    Studio::poll();HomePages::refresh();
+    assert(HomePages::ready && ui.face==1 && Mica::options().face==4 && !strcmp(HomePages::order.pages,"D1"));
+    Mica::change(before);
+  }
   tick(20);
   assert(halo_nav_on_face());
   sprite.mood=Mica::Idle;
@@ -73,6 +86,7 @@ int main() {
   }
   ui.face=0;
   face_layout({});
+  homeEditorTests();
   gesture("tap","233 375");
   assert(assistantShown);
   captureScreen("assistant",draw);
@@ -404,6 +418,32 @@ int main() {
     halo_nav_to_face(true);tick(100);assert(halo_nav_on_face());
     captureScreen("home-pinned",draw);
     auto face=ui.face;
+    {
+      // The editor and the app share a single pin. A failed preference
+      // write must put the Casa file back before offering a retry.
+      const auto original=Mica::options();
+      auto first=original;first.face=0;Mica::change(first);tick(5);
+      assert(HomePages::open());tick(75);
+      assert(!strcmp(HomePages::draft.pages,"0H123"));
+      gesture("tap","383 158");gesture("tap","318 274");
+      Mica::homeFailure=true;gesture("tap","299 404");
+      assert(Studio::homeSlot(true)==0 && !Mica::options().home.custom() && HomePages::mode==HomePages::Browse);
+      Mica::homeFailure=false;gesture("tap","299 404");
+      assert(Studio::homeSlot(true)<0 && Studio::homeCount()==5 && !strcmp(ui.home.pages,"0123"));
+      assert(HomePages::open());tick(75);gesture("tap","233 340");
+      gesture("tap","83 198");assert(HomePages::selected()=='H');
+      gesture("tap","311 364");gesture("tap","299 404");
+      assert(HomePages::widget=='H' && Studio::homeSlot(true)==0 && !House::live && !Casa::running());
+      captureScreen("tile-H",draw);
+      gesture("tap","233 370");assert(House::live && !Casa::running());
+      gesture("tap","233 405");assert(!House::live->view.pinned && Studio::homeSlot(true)<0);
+      assert(!strcmp(Mica::options().home.pages,"0123") && !HomePages::widget);
+      gesture("tap","233 405");assert(House::live->view.pinned && Studio::homeSlot(true)==0);
+      assert(!strcmp(Mica::options().home.pages,"0H123"));
+      gesture("swipe","right");
+      Mica::change(original);tick(20);
+      assert(halo_nav_on_face() && !ui.home.custom() && !House::live && ui.face==face);
+    }
     for(int i=0;i<4;i++) {
       gesture("swipe","right");assert(halo_nav_on_face() && ui.face==(face+3-i)%4);
       gesture("swipe","left");assert(House::live && House::live->view.pinned && ui.face==(face+3-i)%4);

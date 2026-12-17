@@ -113,7 +113,7 @@ final class StudioCheck {
     line(token,"=");
     if(pet==null){
       String info=tag(next('I'));
-      line(info,"I|1|0.9.0-rc8|0|0|1|83|"+"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");line(info,"=");
+      line(info,"I|1|0.9.0-rc9|0|0|1|83|"+"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");line(info,"=");
     }
     byte[] query=next('K');
     require(query.length==11 && query[10]=='2',"Missing gesture negotiation");

@@ -98,6 +98,7 @@ struct SeRow {
 };
 static const SeRow SE_ROWS[] = {
     {MORE_TITLE, {"face, sound, power", "esfera, sonido, energía", "esfera, so, energia", "quadrante, audio, energia"}, "\uf004", 0x8BEBCC, &OPTIONS_SCREEN},
+    {HomePages::title, {"faces and widgets","esferas y widgets","esferes i ginys","quadranti e widget"}, "\uf185", 0xFFCA83, &HomePages::screen},
     {UI_DISPLAY, {"brightness", "brillo", "brillantor", "luminosità"}, "\uf042", 0xFDD663, &DISPLAY_SCREEN},
     {UI_BATTERY, {"level and history", "nivel e historial", "nivell i historial", "livello e cronologia"}, "\uf240", 0x5CF08A, &BATTERY_SCREEN},
     {UI_LANGUAGE, {"", "", "", ""}, "\uf0ac", SE_LANG_ACCENT, &LANGUAGE_SCREEN},

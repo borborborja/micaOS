@@ -319,11 +319,13 @@ static void menu_build() {
 #include "privacy.h"
 #include "power.h"
 #include "system_screen.h"
+#include "home_screen.h"
 #include "settings.h"
 #include "workshop.h"
 #include "casa_screen.h"
 #include "wake_review.h"
 #include "panels.h"
+static void HomePages::inbox(){ Panels::open(Panels::Inbox,false,false); }
 
 static const HaloScreen MENU = {menu_enter, menu_update, menu_layout, menu_draw};
 static const HaloScreen FACE = {nullptr, face_update, face_layout, face_draw};
@@ -364,6 +366,7 @@ static void update(float dt) {
   Privacy::overlay=false;
   Privacy::finish();
   ui=Mica::options();
+  HomePages::refresh();
   static int volume=-1;
   if (volume!=ui.volume) {
     volume=ui.volume;
@@ -383,6 +386,7 @@ static void update(float dt) {
   // PWR is processed inside power_tick. Compare with the last published
   // state so a lock also tears down an active call, panel or local game.
   const bool was_locked=Mica::locked.exchange(dp_locked);
+  if(dp_locked || pw_mode!=PW_ACTIVE || ringing || notice.serial)HomePages::clockOnly();
   if (!was_locked && dp_locked) {
     Privacy::reset();
     Casa::cancel();
