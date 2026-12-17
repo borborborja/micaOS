@@ -11,7 +11,6 @@ static Order draft,original,library;
 static int cursor,pick,previous,swipe;
 static bool originallyPinned;
 static uint16_t inventory;
-static unsigned controls;
 static uint32_t version;
 static constexpr LocalText add={"Add","Añadir","Afegeix","Aggiungi"};
 static constexpr LocalText move={"Move","Mover","Mou","Sposta"};
@@ -36,10 +35,9 @@ static void enter(){
   refresh();
   version=Studio::revision();
   inventory=Studio::faceMask();
-  controls=Studio::homeCount();
   originallyPinned=Studio::homeSlot(true)>=0;
   original=ui.home;
-  draft=ready?original.visible(inventory,originallyPinned):order;
+  draft=ready?Studio::visible(original,originallyPinned):order;
   cursor=max(0,draft.find(current()));
   mode=Browse;
   pressArmed=false;
@@ -58,14 +56,14 @@ static void choices(Mode target){
   for(const char c:Order::codes){
     if(!c || Order::clock(c)!=(target==AddFaces) || draft.find(c)>=0)continue;
     if(Order::clock(c) && !(inventory&(1u<<(c-'0'))))continue;
-    if(c=='H' && !controls)continue;
+    if(!Studio::widgetAvailable(c))continue;
     library.append(c);
   }
   halo_damage_all();
 }
 static void apply(){
   if(!canEdit())return;
-  if(!ready && (strpbrk(original.pages,"4567H") || Order::installed(Mica::options().face))){
+  if(!ready && (strpbrk(original.pages,"4567HPT") || Order::installed(Mica::options().face))){
     key_message(tr({"Workshop unavailable","Taller no disponible","Taller no disponible","Laboratorio non pronto"}));
     return;
   }

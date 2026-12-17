@@ -236,7 +236,7 @@ static void scenario() {
         CHECK_CASE(!strcmp(Mica::options().name,"Bosc"));
         const auto o=Mica::options();
         CHECK_CASE(o.swipes==Mica::QuickAlerts && o.lightTone==1 && o.lightLevel==2);
-        CHECK_CASE(!strcmp(o.home.pages,"01D823") && o.face==8 && o.schema==4);
+        CHECK_CASE(!strcmp(o.home.pages,"01D823") && o.face==8 && o.schema==5);
         esp_rom_printf("MICA SIM gestures and lamp preferences restored, custom home restored\n");
         CHECK_CASE(Mica::options().daily && Mica::options().alarm==430);
         CHECK_CASE(syntheticPin(true));

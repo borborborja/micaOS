@@ -151,15 +151,17 @@ final class StudioCheck {
       catch(ReflectiveOperationException e){throw new AssertionError(e);}
     });
   }
-  private void inventory(String pet)throws Exception{
+  private void inventory(String pet)throws Exception{inventory(pet,pet==null);}
+  private void inventory(String pet,boolean infoNeeded)throws Exception{
     String token=tag(next('?'));
     line("notvalid","!format");
-    line(token,"H|0|13445120|78461|65209|5428190|0|"+(pet==null?0:1)+"|0|1|0");
+    line(token,"H|0|13445120|78461|65209|5428190|1|"+(pet==null?0:1)+"|0|1|0");
+    line(token,"A|1|tasques|1|98|6939b3e0|Tasques|2");
     if(pet!=null)line(token,"P|51326|"+pet+"|73|NiuTest");
     line(token,"=");
-    if(pet==null){
+    if(infoNeeded){
       String info=tag(next('I'));
-      line(info,"I|1|0.9.0-rc10|0|0|1|83|"+"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");line(info,"=");
+      line(info,"I|1|0.9.0-rc13|0|0|1|83|"+"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");line(info,"=");
     }
     byte[] query=next('K');
     require(query.length==11 && query[10]=='2',"Missing gesture negotiation");
@@ -190,6 +192,36 @@ final class StudioCheck {
     inventory(digest);
     until("$('petOnWatch').textContent.includes('NiuTest')&&$('status').textContent.includes('viu al rellotge')");
   }
+  private static String crc(byte[] payload){
+    CRC32 crc=new CRC32();crc.update(payload);return String.format(Locale.ROOT,"%08x",crc.getValue());
+  }
+  private void tasks()throws Exception{
+    js("($('appsTab').click(),$('installed').querySelector('[aria-label=\"Gestiona · Tasques\"]').click())");
+    String id=tag(next('J'));line(id,"?");line(id,"J|00000000|0000000000000000|0");line(id,"=");
+    until("!$('taskEditor').hidden && !$('apps').inert");
+    js("($('taskTitle').value='Cafè',$('taskAdd').click())");
+    Field pending=Workshop.class.getDeclaredField("tasksPending");pending.setAccessible(true);
+    until("!$('taskCommit').hidden");
+    require(pending.getBoolean(activity.workshop),"Pending task draft");
+    js("$('taskSave').click()");
+    byte[] start=next('+');id=tag(start);
+    require(start[10]=='T',"Task opcode");
+    byte[] packet=next(':');
+    require(tag(packet).equals(id)&&tag(next('=')).equals(id),"Task token");
+    byte[] bytes=Arrays.copyOfRange(packet,14,packet.length);
+    require(new String(start,UTF_8).endsWith(crc(bytes)),"Task digest");
+    String wire=new String(bytes,UTF_8);
+    require(wire.matches("00000000MTS10{16}\\n[a-f0-9]{16}0{26}Cafè\\n"),"Task wire format");
+    line(id,"?");
+    line(id,"J|"+crc(Arrays.copyOfRange(bytes,8,bytes.length))+"|0000000000000000|1");
+    line(id,"T|"+wire.split("\n")[1]);line(id,"=");
+    until("$('taskMessage').textContent.includes('desada') && !$('apps').inert");
+    require(!pending.getBoolean(activity.workshop),"Saved draft");
+    js("$('taskExit').click()");
+    inventory(null,false);
+    until("$('taskEditor').hidden && !$('apps').inert");
+    android.util.Log.i("MicaTest","Tasques · authenticated list read, edit and consent, verified replacement OK");
+  }
   void run()throws Exception{
     Context app=test.getTargetContext();
     PetShelf shelf=new PetShelf(app);
@@ -202,7 +234,7 @@ final class StudioCheck {
     try{
       test.runOnMainSync(activity::openWorkshop);
       until("!$('quickPin').disabled && $('savedCount').textContent==='"+before.length()+" / 8'");
-      until("$('adopt').disabled && $('catalog').children.length===9 && !window.Pocket");
+      until("$('adopt').disabled && $('catalog').children.length===11 && !window.Pocket");
       js("($('prompt').value='Un mussol blau amb ulleres i un mocador groc que es digui NiuTest',$('create').click())");
       until("$('species').value==='mussol' && $('eyes').value==='ulleres' && $('petName').value==='NiuTest'");
       js("$('keep').click()");
@@ -247,6 +279,7 @@ final class StudioCheck {
         activity.workshop.connection();
       });
       inventory(null);
+      tasks();
       js("$('designsTab').click()");
       until("$('designSamples').children.length>=7 && !$('designSave').disabled");
       js("$('petsTab').click()");

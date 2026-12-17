@@ -8,6 +8,17 @@ const localTime=zone=>{
   return Date.UTC(d.year,d.month-1,d.day,d.hour,d.minute,d.second)/1000;
 };
 let wifi={ssid:"",password:""},collection={items:{},selected:""},prefsDirty=false,chosenColor=0,loadedFace=0;
+const taskBridge=direct?{}:{
+  taskSources:async()=>agenda.subscriptions().filter(s=>s.kind==="dav").map(({id,url,name,login})=>({id,url,name,login})),
+  taskRequest(req,signal){
+    if(req.saved){
+      const s=agenda.subscriptions().find(x=>x.kind==="dav"&&x.id===req.saved&&x.url===req.url&&x.login===req.login);
+      if(!s)throw Error("La subscripció ha canviat. Torna-la a triar.");
+      req={...req,login:s.login,password:s.password};
+    }
+    return api("/web/tasks",req,{signal});
+  }
+};
 function wifiFields(row){
   $("ssid").value=row?.ssid||"";$("wifiKey").value=row?.password||"";
   $("openNetwork").checked=!!row&&!row.secured;
@@ -143,7 +154,7 @@ function openStudio(sub,physical=false){
     const dev=radio;
     const homeDraft=wristDraft?.peer===dev.device.id?wristDraft?.draft:null;
     wristDraft=null;
-    studio=makeWorkshop($("studio"),{
+    studio=makeWorkshop($("studio"),{...taskBridge,
       homeDraft,
       tab:sub||"apps",preview:g,dock:MicaStage.attach,online:true,library:petLibrary,keys:true,firmware:dev.info.version,...bleService(dev),
       networkChanged(state){if(radio===dev){dev.info.wifi=String(+(state.enabled&&state.rows.length>0));displayBLE(dev)}},
@@ -154,7 +165,7 @@ function openStudio(sub,physical=false){
     });
     return;
   }
-  studio=makeWorkshop($("studio"),{
+  studio=makeWorkshop($("studio"),{...taskBridge,
     tab:sub||"apps",preview:g,dock:MicaStage.attach,online:true,live:true,library:petLibrary,
     send:source.send,read:source.read,wait:50,
     open(slot){go(11+slot);bringWatch()},

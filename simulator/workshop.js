@@ -64,7 +64,7 @@ function workshopDemo(g,el,go,canvas){
     launched=true;controls.hidden=true;box.hidden=false;
     if(page){page.changeTab(tab);page.visible(true)}
     else page=makeWorkshop(host,{
-      tab,preview:g,dock:MicaStage.attach,online:true,casaFirst:["#casa","#camera"].includes(location.hash),cameraFirst:location.hash==="#camera",send:source.send,read:source.read,wait:50,busy:toggle,
+      tab,preview:g,appFirst:location.hash.slice(1),dock:MicaStage.attach,online:true,casaFirst:["#casa","#camera"].includes(location.hash),cameraFirst:location.hash==="#camera",send:source.send,read:source.read,wait:50,busy:toggle,
       approval(){host.scrollTop=0;bringWatch()},
       open(slot){go(11+slot);bringWatch()},
       changedPet(){
@@ -112,7 +112,10 @@ function workshopDemo(g,el,go,canvas){
     controls.hidden=!!(g.pocketState()&1) || !!g.portalStage();
     if(before){before=false;canvas.removeAttribute("data-app");canvas.removeAttribute("data-value")}
   }
-  el("leaveStudio").onclick=()=>{leave();go(20);bringWatch()};
+  el("leaveStudio").onclick=()=>{
+    if(page?.dirtyTasks&&!confirm("Descarta les tasques que encara no has desat a la Mica?"))return;
+    leave();go(20);bringWatch()
+  };
   function refresh(){
     if(launched){
       if(g.portalStage() || (g.pocketState()&1)){leave();return}

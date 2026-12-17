@@ -21,13 +21,17 @@
     if(packet.error)wait.reject(Error(packet.error));else wait.resolve(packet.value);
   };
   function boot(info){
+    MicaTaskDAV.setDigest(value=>native("taskDigest",{value}));
     workshop=makeWorkshop(document.getElementById("root"),{
       keys:true,online:!!info.connected,tab:info.tab||"pets",ai:!!info.ai,provider:info.provider,
       send:bytes=>native("send",{frame:btoa(String.fromCharCode(...bytes))}),
+      taskRequest:request=>native("taskRequest",{request},30000),
+      taskSources:()=>native("taskSources"),
       library:(op,id,value)=>native("library",{op,id,value}),
       imagine:prompt=>native("imagine",{prompt},125000),
       exportDesign:(name,content)=>native("design",{name,content},180000),
       exportPet:(name,content)=>native("export",{name,content},180000),
+      pendingTasks:value=>native("pendingTasks",{value}).catch(()=>{}),
       pendingHome:value=>native("pendingHome",{value}).catch(()=>{}),
       changedPet:()=>window.webkit?.messageHandlers?.studio ? native("changed") : undefined,
       changed:op=>op==="L" && window.webkit?.messageHandlers?.studio ? native("changed") : undefined,

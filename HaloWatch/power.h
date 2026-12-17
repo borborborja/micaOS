@@ -253,10 +253,11 @@ static void quiet_label() {
   }
   quietLayer.finish();
 }
+namespace Focus {static uint32_t wakeIn(uint32_t limit);}
 static uint32_t next_wake(bool aod) {
   const uint32_t minute = aod || ui.daily ? pw_ms_to_minute() : 300000;
   const auto stamp=time(nullptr);
-  return Mica::Wake::shared.wakeIn(stamp,Mica::reminders.wakeIn(stamp,chronoWatch.wakeIn(uptime_ms(),minute)));
+  return Mica::Wake::shared.wakeIn(stamp,Mica::reminders.wakeIn(stamp,chronoWatch.wakeIn(uptime_ms(),Focus::wakeIn(minute))));
 }
 
 static void notice_tick(bool canShow) {

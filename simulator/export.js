@@ -10,7 +10,7 @@ function portableDesign(){
   const files=Array.from({length:14},(_,slot)=>{
     const data=record(g,slot);
     if(!data)return "";
-    if(slot<8&&isHome(data))return base64(enc.encode(builtinCasa));
+    if(slot<8)return base64(appBody(data));
     return base64(data);
   });
   return {version:1,kind:"design",design,files};

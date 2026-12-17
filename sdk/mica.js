@@ -92,7 +92,7 @@ const MicaDesign=(()=>{
     const id=identifier(take(),"id",12),title=label(take(),22,"title"),subtitle=label(take(),30,"subtitle");
     const revision=bytes[6]+bytes[7]*256;
     const icon=Array.from(bytes.subarray(9,17),n=>n.toString(16).padStart(2,"0")).join("");
-    if(!revision||id==="casa"||/^0+$/.test(icon))fail("MICA2","nom, versió o icona incorrectes");
+    if(!revision||["casa","tasques","pomodoro"].includes(id)||/^0+$/.test(icon))fail("MICA2","nom, versió o icona incorrectes");
     return {id,title,subtitle,revision,icon,tint:bytes[8],kind:bytes[4]?"app":"face",seconds:!!bytes[5],size:bytes.length,crc:checksum(bytes),bytes};
   }
   function compile(source){
@@ -108,7 +108,7 @@ const MicaDesign=(()=>{
     const u16=n=>{u8(n);u8(n>>>8)},u32=n=>{u16(n);u16(n>>>16)};
     const string=s=>{const b=utf8.encode(s);u8(b.length);for(const n of b)u8(n)};
     const ident=identifier(root.id,"id",12);
-    if(ident==="casa")fail("id","casa està reservat");
+    if(["casa","tasques","pomodoro"].includes(ident))fail("id",ident+" està reservat");
     const seconds=pick(["minute","second"],take(root,"refresh","minute"),"refresh");
     for(const n of [77,73,67,50,+!isFace,seconds])u8(n);
     u16(integer(root.version,1,65535,"version"));u8(integer(take(root,"tint",0),0,4,"tint"));

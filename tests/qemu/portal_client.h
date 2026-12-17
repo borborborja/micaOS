@@ -151,13 +151,42 @@ static bool studioChange(char type,const uint8_t *raw,unsigned n) {
   memcpy(p+23,raw,n);
   auto code=call("/studio",p,"042155","http://192.168.4.1",0,n+23);
   free(p);
+  if(type=='T')return code==200 && studioResult("@25430564J|") && strstr(data,"@25430564=");
   Studio::Ticket offer;
   if(code!=200 || !studioResult("@25430564?") || !Studio::pending(offer) || offer.bytes!=n ||
      call("/settings",R"({"name":"Other"})")!=409)return false;
   delay(530);
   return Studio::decide(offer.token,true) && studioResult("@25430564+");
 }
+static bool workApps(){
+  if(!studioChange('A',reinterpret_cast<const uint8_t *>(Mini::focusManifest),Mini::focusBytes) ||
+     !studioChange('A',reinterpret_cast<const uint8_t *>(Mini::tasksManifest),Mini::tasksBytes) ||
+     call("/studio","@J0000ffee")!=200 || !studioResult("@0000ffeeJ|00000000|0000000000000000|0"))return false;
+  static char list[2982];
+  int offset=snprintf(list,sizeof(list),"00000000MTS10000000000000000\n");
+  for(int i=1;i<=24;++i){
+    const int n=snprintf(list+offset,sizeof(list)-offset,"%016d%016d%d%d20261220%080d\n",i,0,i%2,1,i);
+    if(n!=123)return false;
+    offset+=n;
+  }
+  if(offset!=2981 || !studioChange('T',reinterpret_cast<const uint8_t *>(list),offset) ||
+     call("/studio","@J0000fff1")!=200 || !studioResult("@0000fff1J|") ||
+     !strstr(data,"|0000000000000000|24\n") || !strstr(data,"@0000fff1T|0000000000000024") ||
+     !strstr(data,"0000000000000024\n@0000fff1="))return false;
+  for(unsigned i=0;i<2;++i){
+    const auto *raw=reinterpret_cast<const uint8_t *>(i?Mini::tasksManifest:Mini::focusManifest);
+    const auto crc=Studio::checksum(raw,i?Mini::tasksBytes:Mini::focusBytes);
+    char packet[40];snprintf(packet,sizeof(packet),"@-44332211%x%08x",i,unsigned(crc));
+    if(call("/studio",packet)!=200 || !studioResult("@44332211?"))return false;
+    delay(530);
+    if(!Studio::decide(0x44332211,true)||!studioResult("@44332211+"))return false;
+  }
+  if(call("/studio","@J0000fffa")!=200 || !studioResult("@0000fffa!stale"))return false;
+  esp_rom_printf("MICA WEB Pomodoro, Tasques, 24 full rows through PIN panel, uninstall OK\n");
+  return true;
+}
 static bool installStudio() {
+  if(!workApps())return false;
   const auto left=recordings_free_bytes();
   const auto psram=ESP.getFreePsram();
   unsigned offset=0x500000,appBytes=0;

@@ -9,6 +9,8 @@ function showTab(next,sub,physical=physicalStudio){
     notify("Acaba o cancel·la el canvi en curs abans de sortir.",true);return;
   }
   if(next==="agenda"&&g.state()&(4096|(1<<19))){notify("Desbloqueja la Mica per obrir l’agenda.");return}
+  if(studio?.dirtyTasks && (next!=="studio"||physical!==physicalStudio) &&
+     !confirm("Descarta les tasques que encara no has desat a la Mica?"))return;
   if(studio?.dirtyWifi && (next!=="studio"||physical!==physicalStudio) &&
      !confirm("Descarta els canvis de Wi-Fi que encara no has desat a la Mica?"))return;
   if(next==="studio" && physical!==physicalStudio && studio?.dirtyHome &&
@@ -82,7 +84,7 @@ document.addEventListener("visibilitychange",()=>{
   else{g.webSync(localTime(settings().zone));clockAt=performance.now();prev=0;refreshBridge()}
 });
 function preventLoss(event){
-  if(notes.dirty()||agenda.dirty()||usb||btBusy()||studio?.busy||studio?.dirtyHome||studio?.dirtyWifi||wristDraft||saveWork||activeChanges()||prefsDirty||houseBusy||houseDirty){
+  if(notes.dirty()||agenda.dirty()||usb||btBusy()||studio?.busy||studio?.dirtyHome||studio?.dirtyTasks||studio?.dirtyWifi||wristDraft||saveWork||activeChanges()||prefsDirty||houseBusy||houseDirty){
     event.preventDefault();event.returnValue=true;
   }
 }

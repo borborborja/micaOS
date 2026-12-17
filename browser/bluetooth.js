@@ -65,7 +65,7 @@ function receivedBLE(dev,event){
   if(data.byteLength>143||data.byteLength<2)return;
   let line;try{line=text.decode(data)}catch{return}
   if(tag===64){
-    if(dev.inbox.length<20&&/^@[0-9a-f]{8}/.test(line))dev.inbox.push(line);
+    if(dev.inbox.length<28&&/^@[0-9a-f]{8}/.test(line))dev.inbox.push(line);
     return;
   }
   if(!/^H[01][0-4][0-9][0-3]:/.test(line)||!label(line.slice(6),24))return;

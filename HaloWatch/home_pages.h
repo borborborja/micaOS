@@ -25,7 +25,9 @@ static constexpr Tile tiles[]={
   {'R',{"Clocks","Relojes","Rellotges","Orologi"},"",0xFFCB87},
   {'B',{"Battery","Batería","Bateria","Batteria"},"\uf240",0x86E8BD},
   {'V',{"Assistant","Asistente","Assistent","Assistente"},"\uf130",0x8BEBCC},
-  {'H',{"Home","Casa","Casa","Casa"},"",0xA8C7FA}
+  {'H',{"Home","Casa","Casa","Casa"},"",0xA8C7FA},
+  {'P',{"Pomodoro","Pomodoro","Pomodoro","Pomodoro"},"",0xFFA694},
+  {'T',{"Tasks","Tareas","Tasques","Attività"},"",0x9FE5D4}
 };
 static const Tile &tile(char code){
   for(const auto &item:tiles)if(code==item.code)return item;
@@ -61,7 +63,7 @@ static void refresh(){
     // The UI can render before the loop task mounts LittleFS. A temporary
     // read failure must never overwrite the selected dial or its neighbours.
     if(!ready)order=last.custom()?last:last.visible(mask|(1u<<ui.face),false);
-    else order=last.visible(mask,last.custom() && Studio::homeSlot(true)>=0);
+    else order=Studio::visible(last,last.custom() && Studio::homeSlot(true)>=0);
     if(widget && order.find(widget)<0)clockOnly();
   }
   if(ready && order.find(char('0'+ui.face))<0){

@@ -8,7 +8,7 @@
 #include <math.h>
 
 namespace Mica {
-constexpr char version[] = "0.9.0-rc12";
+constexpr char version[] = "0.9.0-rc13";
 constexpr uint32_t accents[] = {0x8BEBCC, 0xFFB36C, 0xADC8FF, 0xFF99AC, 0xCDB2FF};
 constexpr char madrid[] = "CET-1CEST,M3.5.0,M10.5.0/3";
 constexpr int timezoneCount = 8;
@@ -43,7 +43,7 @@ inline bool watchText(const char *s, size_t n) {
 inline bool watchName(const char *s, size_t n) {return n<=24 && watchText(s,n);}
 enum SwipeLayout : uint8_t { QuickApps, QuickAlerts, AlertsApps, SwipeCount };
 struct Options {
-  uint32_t schema = 4;
+  uint32_t schema = 5;
   char name[25] = "Mica", city[33] = {};
   int32_t latE4 = 0, lonE4 = 0;
   uint16_t alarm = 7*60;
@@ -64,7 +64,7 @@ struct Options {
   bool textOnly() const { return speech&1; }
   bool pushToTalk() const { return speech&2; }
   bool valid() const {
-    return schema == 4 && home.valid() && swipes<SwipeCount && lightTone<3 && lightLevel>=1 && lightLevel<=3 &&
+    return schema == 5 && home.valid() && swipes<SwipeCount && lightTone<3 && lightLevel>=1 && lightLevel<=3 &&
       !name[24] && watchName(name,strlen(name)) && !city[32] &&
       latE4 >= -900000 && latE4 <= 900000 && lonE4 >= -1800000 && lonE4 <= 1800000 &&
       alarm < 1440 && face < 10 && color < 5 && zone < timezoneCount && idle < 5 && dark < 5 &&
@@ -75,8 +75,16 @@ struct Options {
 
 constexpr size_t legacyPrefs=offsetof(Options,triple);
 constexpr size_t prefsV3=offsetof(Options,home);
-static_assert(legacyPrefs==88 && offsetof(Options,swipes)==129 && prefsV3==132 && sizeof(Options)==152,"Preserve NVS layouts");
+constexpr size_t prefsV4=152;
+static_assert(legacyPrefs==88 && offsetof(Options,swipes)==129 && prefsV3==132 && sizeof(Options)==156,"Preserve NVS layouts");
 inline bool migratePrefs(Options &o) {
+  if(o.schema==4){
+    // The last byte was padding. Never interpret it as a new widget.
+    if(o.home.pages[18] || strpbrk(o.home.pages,"PT"))return false;
+    o.home.pages[19]=o.home.pages[20]=0;
+    o.schema=5;
+    return o.valid();
+  }
   if(o.face>=8)return false;
   if(o.schema==1) {
     if(o.face>=4 || o.shortcut>=4)return false;
@@ -87,7 +95,7 @@ inline bool migratePrefs(Options &o) {
   } else if(o.schema!=2 && o.schema!=3)return false;
   if(o.schema<3){o.swipes=QuickApps;o.lightTone=0;o.lightLevel=3;}
   o.home={};
-  o.schema=4;
+  o.schema=5;
   return o.valid();
 }
 // Intervals fit a signed millisecond difference, including at the millis() rollover.

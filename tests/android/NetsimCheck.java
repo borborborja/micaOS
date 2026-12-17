@@ -169,6 +169,43 @@ final class NetsimCheck {
     studio.until("!$('wifiRemote').querySelector('.wnName')");
     stage("Verified Wi-Fi read consent, W1, rejection, retry, private key at the peer and editor cleanup");
   }
+  private void decideKind(int kind,boolean accept)throws Exception{
+    long end=SystemClock.elapsedRealtime()+24000;
+    do{
+      String request=probe("review");
+      if(request.matches(kind+"-[a-f0-9]{8}")){decide(request,accept);return;}
+      Thread.sleep(100);
+    }while(SystemClock.elapsedRealtime()<end);
+    throw new AssertionError("Missing request type "+kind);
+  }
+  private void workApps(StudioCheck studio)throws Exception{
+    studio.js("$('appsTab').click()");
+    studio.until("!$('apps').inert");
+    studio.js("$('catalog').querySelector('[aria-label=\"Instal·la · Pomodoro\"]').click()");
+    decide("0-ad360500",true);
+    studio.until("$('capacity').textContent==='1 / 8' && !$('apps').inert");
+    studio.js("$('catalog').querySelector('[aria-label=\"Instal·la · Tasques\"]').click()");
+    decide("0-6939b3e0",true);
+    studio.until("$('capacity').textContent==='2 / 8' && !$('apps').inert");
+    String open="$('installed').querySelector('[aria-label=\"Gestiona · Tasques\"]').click()";
+    studio.js(open);decideKind(11,false);
+    studio.until("$('status').textContent.includes('cancel·lat') && $('taskEditor').hidden && !$('apps').inert");
+    studio.js(open);decideKind(11,true);
+    studio.until("!$('taskEditor').hidden && !$('apps').inert");
+    // All 24 maximum-size rows with multibyte UTF-8. Exercise chunk boundaries
+    // and the full 26-frame response over Android's encrypted GATT connection.
+    studio.js("(()=>{for(let i=1;i<=24;i++){$('taskTitle').value=String(i).padStart(2,'0')+' '+ 'é'.repeat(38)+'!';$('taskAdd').click()}})()");
+    studio.until("$('taskCount').textContent==='24 / 24' && !$('taskSave').disabled");
+    studio.js("$('taskSave').click()");
+    decideKind(12,true);
+    studio.until("$('taskMessage').textContent.includes('desada i verificada') && !$('apps').inert",380);
+    studio.js("$('taskReload').click()");decideKind(11,true);
+    studio.until("$('taskMessage').textContent.includes('Llista actualitzada') && !$('apps').inert",380);
+    studio.until("$('taskRows').children.length===24 && $('taskRows').textContent.includes('24 '+'é'.repeat(38)+'!')");
+    studio.js("$('taskExit').click()");
+    studio.until("$('taskEditor').hidden && !$('apps').inert && !$('taskRows').children.length");
+    stage("Pomodoro and Tasques installed, declined read, 24 full-size tasks verified over GATT");
+  }
   private void home(StudioCheck studio)throws Exception{
     studio.js("[...$('catalog').children].find(x=>x.textContent.includes('Home Assistant')).querySelector('button').click()");
     decide("0-20cd0498",true);
@@ -257,6 +294,7 @@ final class NetsimCheck {
         "$('key-swipes').selectedIndex===1 && $('key-shortcut').value==='app.llanterna'");
     stage("Verified physical gestures and flashlight shortcut with wrist consent");
     wifi(studio);
+    workApps(studio);
     studio.js("$('petsTab').click()");
     studio.photo();
     test.runOnMainSync(()->screen.workshop.close());

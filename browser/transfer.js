@@ -41,8 +41,17 @@ function transferOptions(prefix=""){
   for(let i=0;i<8;i++){
     const raw=record(g,i);
     if(!raw)continue;
-    const app=parseApp(isHome(raw)?enc.encode(builtinApps[0]):raw);
+    const app=parseApp(appBody(raw));
     usbOption("app"+i,app.title+" · v"+app.revision,"Miniapp · "+format(app.size),true);
+    if(isTasks(raw)){
+      const list=MicaTasks.load(raw);
+      if(list.rows.length){
+        const opt=usbOption("tasks","Llista de tasques · "+list.rows.length,
+          "Combina les tasques sense sobreescriure canvis. Les dades d’accés a CalDAV es queden aquí.");
+        opt.onchange=()=>{if(opt.checked)$(prefix+"copy-app"+i).checked=true};
+        $(prefix+"copy-app"+i).onchange=e=>{if(!e.target.checked)opt.checked=false};
+      }
+    }
     if(isHome(raw)){
       const opt=usbOption("house","Connexió de Casa · "+home.url,home.tiles.length+
         " entitats, permisos, giny i testimoni"+(home.tls?".":" · HTTP sense xifrar."));
@@ -76,8 +85,10 @@ function freezeProfile(prefix=""){
     if(!selected("app"+i))continue;
     const raw=record(g,i);
     if(!raw)throw Error("La llista d’apps ha canviat. Torna a obrir la llista.");
-    opts.apps.push(parseApp(isHome(raw)?enc.encode(builtinApps[0]):raw.slice()));
+    opts.apps.push(parseApp(appBody(raw).slice()));
+    if(isTasks(raw)&&selected("tasks"))opts.tasks=MicaTasks.load(raw);
   }
+  if(selected("tasks")&&!opts.tasks)throw Error("La llista de tasques ha canviat. Torna a revisar el perfil.");
   const faces=localFaces();
   opts.faces=faces.filter(f=>selected("face"+f.slot));
   if(opts.settings&&!opts.settings.pages)delete opts.settings.pages; // Keep existing custom layouts on a first connection.
@@ -164,6 +175,19 @@ async function physical(dev){
   const home=catalog.items.some(x=>x.id==="casa")?await dev.client.request("D"):null;
   return {status,catalog,home};
 }
+function mergeTasks(device,other){
+  const rows=[...device.rows],zero=MicaTasks.zero;
+  if(device.source!==zero&&other.source!==zero&&device.source!==other.source)
+    throw Error("Les tasques estan vinculades a llistes de CalDAV diferents. No s’han barrejat.");
+  for(const t of other.rows){
+    const same=rows.find(k=>k.id===t.id);
+    if(!same)rows.push(t);
+    else if(["title","due","done","priority","base"].some(k=>same[k]!==t[k]))
+      throw Error("Hi ha versions diferents d’una tasca. Revisa-les al Taller abans de copiar la llista.");
+  }
+  if(rows.length>MicaTasks.limit)throw Error("Les dues llistes juntes superen les 24 tasques. No s’ha modificat cap tasca.");
+  return {...device,source:device.source===zero?other.source:device.source,rows};
+}
 function transferPlan(dev,board){
   const {status,catalog,home}=board,p=dev.profile;
   const summary=["Sincronitza l’hora del Mac."],jobs=[],skipped=[];
@@ -201,6 +225,12 @@ function transferPlan(dev,board){
     if(!found&&--slots<0)throw Error("No hi caben totes les apps. Selecciona’n menys o fes lloc al Taller.");
     add("A",(found?"Actualitza ":"Instal·la ")+entry.title+" · v"+entry.revision+".",entry.bytes,entry);
   }
+  if((p.apps.some(x=>["pomodoro","tasques"].includes(x.id)) || /[PT]/.test(p.settings?.pages||"")) &&
+      /^0\.9\.0-rc(?:\d|1[0-2])$/.test(status.version))throw Error("Actualitza micaOS a la RC13 per instal·lar Pomodoro o Tasques.");
+  if(p.tasks){
+    const read=catalog.items.some(x=>x.id==="tasques");
+    add("T","Combina "+p.tasks.rows.length+" tasques. "+(read?"Confirma la lectura i el canvi al canell.":"No s’envien les claus de CalDAV."),null,{...p.tasks,read});
+  }
   if(p.home){
     const want=parseHouse(p.home);
     if(matchesHome(home,want)&&want.tls)skipped.push("Configuració de Casa");
@@ -222,6 +252,10 @@ function transferPlan(dev,board){
     add("F",(found?"Actualitza l’esfera ":"Instal·la l’esfera ")+entry.title+" · v"+entry.revision+".",entry.bytes,entry);
   }
   if(p.settings?.pages){
+    for(const [code,id] of [["P","pomodoro"],["T","tasques"]]){
+      if(p.settings.pages.includes(code)&&![...p.apps,...catalog.items].some(x=>x.id===id))
+        throw Error("Inclou "+(id==="pomodoro"?"Pomodoro":"Tasques")+" per copiar-ne el giny.");
+    }
     for(const entry of p.pageFaces){
       if(!p.faces.includes(entry)&&!catalog.faces.some(x=>x.id===entry.id&&x.crc===entry.crc))
         throw Error("Inclou l’esfera "+entry.title+" per copiar la pantalla d’inici.");
@@ -237,9 +271,9 @@ function transferPlan(dev,board){
   if(skipped.length)summary.push("Ja a la placa, es conserven · "+skipped.join(", ")+".");
   const adopts=jobs.some(j=>j.op==="P"||j.op==="F")||!!p.active||!!p.settings?.pages;
   const extra=dev.ble?(+(!!(p.wifi||p.link||p.settings&&!adopts))+(!!(adopts&&p.settings))):0;
-  const approvals=jobs.filter(j=>j.op!=="M").length+extra;
+  const approvals=jobs.filter(j=>j.op!=="M").length+extra+Number(jobs.some(j=>j.op==="T"&&j.expected.read));
   summary.push(approvals?"Confirmacions a l’esfera del rellotge · "+approvals+".":"No hi ha cap canvi pendent de confirmació.");
-  return {jobs,summary,identity:JSON.stringify([status.slot,status.wifi,status.ai,catalog.mask,catalog.items,catalog.faces,catalog.custom,home,summary])};
+  return {jobs,summary,remaining:free,identity:JSON.stringify([status.slot,status.wifi,status.ai,catalog.mask,catalog.items,catalog.faces,catalog.custom,home,summary])};
 }
 function stageTransfer(dev){
   const list=node("ul","");
@@ -276,6 +310,13 @@ async function applyBoard(dev){
   const checked=transferPlan(dev,await physical(dev));
   if(checked.identity!==dev.plan.identity)throw Error("La placa ha canviat des de la revisió. Revisa-la de nou.");
   const p=dev.profile;
+  const tasks=checked.jobs.find(j=>j.op==="T");
+  if(tasks){
+    const list=tasks.expected.read?await dev.client.request("J"):{version:"00000000",source:MicaTasks.zero,rows:[]};
+    tasks.bytes=MicaTasks.encode(mergeTasks(list,tasks.expected));
+    if(tasks.bytes.length+4096+36>checked.remaining)throw Error("Falta espai per a la llista de tasques.");
+    if(dev.stop)throw cancelled();
+  }
   const initial=p.wifi?.known?.length?{networks:MicaWireless.toHex({enabled:true,rows:MicaWireless.profile(p.wifi)},true)}:{...p.wifi};
   if(p.link){
     if(direct&&(!stagedLink||stagedRevision!==p.link.generation))throw Error("Torna a revisar el fitxer del pont.");
@@ -291,7 +332,11 @@ async function applyBoard(dev){
   for(const job of checked.jobs){
     if(dev.stop)throw cancelled();
     const {op,bytes,expected}=job;
-    await dev.client.request(op,op==="M"?hex(expected,3):"",bytes);
+    const reply=await dev.client.request(op,op==="M"?hex(expected,3):"",bytes);
+    if(op==="T"){
+      if(MicaTasks.body(reply)!==text.decode(bytes.subarray(8)))throw Error("La llista de tasques no coincideix amb l’enviada.");
+      dev.completed.push("tasques");continue;
+    }
     if(op==="H"){
       if(!matchesHome(await dev.client.request("D"),expected))throw Error("Casa no coincideix amb el perfil.");
       dev.completed.push("Casa");continue;
@@ -335,7 +380,7 @@ async function applyBoard(dev){
   }
   if(final.status.clock!=="1"||(p.wifi&&final.status.wifi!=="1")||(p.link&&final.status.ai!=="1")||
      (p.home&&!matchesHome(final.home,parseHouse(p.home)))||
-     transferPlan(dev,final).jobs.some(job=>job.op!=="H"))
+     transferPlan(dev,final).jobs.some(job=>job.op!=="H"&&job.op!=="T"))
     throw Error("No s’ha pogut verificar l’estat final. Torna a revisar la placa.");
 }
 async function closeUSB(){

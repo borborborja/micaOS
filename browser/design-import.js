@@ -9,7 +9,7 @@ async function importDesign(data){
   const current=profileData(),id=changeId,rev=g.webRevision();
   const overlays=new Map(),add=[],replace=[],keep=[];
   const describe=(bytes,slot)=>{
-    if(slot<8)return isHome(bytes)?{id:"casa",title:"Casa"}:parseApp(bytes);
+    if(slot<8)return parseApp(appBody(bytes));
     if(slot<10)return {id:slot,title:slot===8?"Mascota":"Menú"};
     const face=MicaDesign.info(bytes);
     if(face.kind!=="face")throw invalid();
@@ -35,7 +35,7 @@ async function importDesign(data){
     if(at<0)throw Error(slot<8?"Fes lloc a les apps del Taller abans d’importar.":"Fes lloc a les esferes del Taller abans d’importar.");
     moved.set(slot,at);
     const old=record(g,at);
-    if(old&&(isHome(old)||base64(old)===packed)){keep.push(spec.title);continue}
+    if(old&&(base64(appBody(old))===packed)){keep.push(spec.title);continue}
     (old?replace:add).push(spec.title);
     existing[at]=spec;overlays.set(at,bytes);
   }

@@ -9,7 +9,7 @@ function settings(guest=g){
   const ptr=guest.getSettings();
   const data=new Int32Array(guest.memory.buffer,ptr,prefsKeys.length);
   return {...Object.fromEntries(prefsKeys.map((k,i)=>[k,data[i]])),
-    pages:cText(guest,guest.homeOrder(),19),
+    pages:cText(guest,guest.homeOrder(),21),
     ...Object.fromEntries(MicaButtons.ids.map((k,i)=>[k,cText(guest,guest.keyApp(i),13)])),name:cText(guest,guest.nickname(),25),city:cText(guest,guest.cityName(),33)};
 }
 function record(guest,slot,body=true){
@@ -20,6 +20,9 @@ function record(guest,slot,body=true){
   return new Uint8Array(guest.memory.buffer,guest.webFile(slot)+skip,n-skip);
 }
 const isHome=bytes=>bytes?.length>=5&&bytes[0]===77&&bytes[1]===72&&bytes[2]===65&&bytes[3]===49&&bytes[4]===10;
+const isTasks=b=>b?.length>=4&&b[0]===77&&b[1]===84&&b[2]===83&&b[3]===49;
+const isTimer=b=>b?.length===32&&b[0]===77&&b[1]===80&&b[2]===79&&b[3]===49;
+const appBody=b=>isHome(b)?enc.encode(builtinApps[0]):isTimer(b)?enc.encode(builtinApps[1]):isTasks(b)?enc.encode(builtinApps[2]):b;
 const descriptor=enc.encode("Mica Web 1");
 const b64url=bytes=>base64(bytes).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
 const fromURL=s=>{
@@ -67,7 +70,7 @@ function putSettings(guest,o,epoch=localTime(o.zone)){
     throw Error("Revisa el nom i els valors del rellotge.");
   MicaButtons.checked(o);
   if(!MicaButtons.validPages(o.pages===undefined?"":o.pages))throw Error("La distribució de l’inici no és vàlida.");
-  putText(guest,guest.homeOrder(),19,o.pages||"");
+  putText(guest,guest.homeOrder(),21,o.pages||"");
   MicaButtons.ids.forEach((key,i)=>putText(guest,guest.keyApp(i),13,o[key]));
   putText(guest,guest.nickname(),25,o.name);putText(guest,guest.cityName(),33,o.city);
   const fields=new Int32Array(guest.memory.buffer,ptr,prefsKeys.length);
@@ -103,7 +106,7 @@ function readDesign(data){
     if(packed==="")return null;
     if(typeof packed!=="string"||packed.length>70000)throw invalidDesign();
     const bytes=decode(packed);
-    if(!bytes.length||isHome(bytes)||base64(bytes)!==packed)throw invalidDesign();
+    if(!bytes.length||isHome(bytes)||isTasks(bytes)||isTimer(bytes)||base64(bytes)!==packed)throw invalidDesign();
     return bytes;
   });
   return {design,files};

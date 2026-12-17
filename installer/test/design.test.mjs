@@ -666,7 +666,7 @@ test("Llanterna · only the built-in version follows the four system languages",
 });
 test("MICA2 home · hide, restore, BOOT cycling, uninstall the last clock and replace a Studio slot",async()=>{
   const {g,tick,tap,install,options,send,reply,boot}=await watch();
-  const order=()=>Buffer.from(g.memory.buffer,g.homePreview(),19).toString().split("\0")[0];
+  const order=()=>Buffer.from(g.memory.buffer,g.homePreview(),21).toString().split("\0")[0];
   const visit=page=>{g.action(page);tick(1000)};
   const m=await sample("faces/marea.micaface");
   install(m);tick(780);visit(47);assert.equal(order(),"01234");
@@ -677,7 +677,7 @@ test("MICA2 home · hide, restore, BOOT cycling, uninstall the last clock and re
   tap(311,364);tap(299,404);tick(850);assert.equal(g.dial(),4);
   const fields=new Int32Array(g.memory.buffer,g.getSettings(),22);
   fields[7]=12;
-  const pages=Buffer.from(g.memory.buffer,g.homeOrder(),19);
+  const pages=Buffer.from(g.memory.buffer,g.homeOrder(),21);
   pages.fill(0);pages.write("4B9D2");assert.equal(g.applySettings(epoch),1);
   tick(240);boot(2);tick(1050);assert.equal(g.dial(),9);
   options({2:4});visit(47);tap(383,158);tap(383,158);
@@ -689,23 +689,24 @@ test("MICA2 home · hide, restore, BOOT cycling, uninstall the last clock and re
   install(await sample("faces/radar.micaface"));tick(900);
   assert.equal(g.dial(),4);assert.equal(order(),"0BD4");
 });
-test("Home at capacity · 10 faces and 8 widgets, empty shelves, two-way ring and maximum K3 response",async()=>{
+test("Home at capacity · 10 faces and 10 widgets, empty shelves, two-way ring and maximum K3 response",async()=>{
   const {g,tap,tick,install,send,reply}=await watch();
   const file=(bytes,kind)=>install({size:bytes.length,crc:crc32(bytes).toString(16).padStart(8,"0"),bytes},kind);
   for(const name of ["meridia","marea","refugi","radar"])install(await sample("faces/"+name+".micaface"));
   file(await load("apps/casa.micaapp"),"A");
   file(Buffer.from("MHA1\n1\n1\nhome.invalid\n8123\n1\nlight.test\nTest\n1\neyJhbGciOi.IsolatedTestOnly.abcdefgh1234567890\n"),"H");
+  for(const name of ["pomodoro","tasques"])file(await load("apps/"+name+".micaapp"),"A");
   const visit=page=>{g.action(page);tick(970)};
-  const order=()=>Buffer.from(g.memory.buffer,g.homePreview(),19).toString().split("\0")[0];
+  const order=()=>Buffer.from(g.memory.buffer,g.homePreview(),21).toString().split("\0")[0];
   const selected=()=>String.fromCharCode((g.homeState()>>8)&255);
   const mode=()=>g.homeState()&255;
   tick(850);visit(47);
   assert.equal(order(),"0H1234567");
-  for(const page of "DWALRBV89"){
+  for(const page of "DWALRBVPT89"){
     tap(233,340);assert.equal(selected(),page);
     tap(311,364);assert.equal(mode(),1);assert.equal(selected(),page);
   }
-  const full="0H1234567DWALRBV89";
+  const full="0H1234567DWALRBVPT89";
   assert.equal(order(),full);
   tap(233,340);
   for(const x of [155,311]){
@@ -713,7 +714,7 @@ test("Home at capacity · 10 faces and 8 widgets, empty shelves, two-way ring an
     tap(311,364);assert.ok([3,4].includes(mode()));assert.equal(order(),full);
   }
   tap(155,364);tap(148,274);
-  for(let i=0;i<18;i++)tap(148,292);
+  for(let i=0;i<full.length;i++)tap(148,292);
   const moved="9"+full.slice(0,-1);
   assert.equal(order(),moved);tap(311,370);tap(299,404);tick(950);
   for(const [action,expected] of [[34,moved.slice(1)+"9"],[35,[...moved.slice(1)].reverse().join("")+"9"]]){

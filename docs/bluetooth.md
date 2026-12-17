@@ -54,6 +54,14 @@ El flux utilitza l’aplicació Android, WebView, els serveis de calendari i not
 
 La ràdio i el controlador són virtuals. El costat del rellotge executa els gestors C++ al Mac amb substituts de NimBLE, FreeRTOS, la pantalla, els sensors, els clips i la memòria de dades. Els temps no són una mesura del rendiment de la Waveshare. Cal fer les [proves de recepció de la placa](release-checks.md) per verificar l’abast, els pics de RAM, les pèrdues, el consum i els permisos en dispositius físics.
 
+## Tasques de la RC13
+
+L’inventari general `@?` mostra la fitxa de l’app. Els títols i les dates es consulten per separat. El Taller de Pocket i Mica Web demana `@J` amb el nonce de vuit dígits hexadecimals. El rellotge demana permís i retorna una capçalera `J|versió|origen|nombre`, fins a 24 files `T|…` i el final `=`. Cada resposta duu el mateix nonce. El panell local usa la sessió aprovada amb PIN.
+
+El client envia una substitució completa amb `@+`, tipus `T`, la longitud i el CRC32. Els primers vuit bytes del contingut són la versió llegida, en hexadecimal. Després ve `MTS1`, l’empremta de l’origen i un salt de línia. Cada fila conté 16 dígits hexadecimals d’identificador, 16 de versió CalDAV, estat, prioritat, data AAAAMMDD o vuit zeros, títol UTF-8 i salt de línia. El màxim és de 2.981 bytes abans de fragmentar. El servidor rebutja `!stale` si ha canviat la llista. La resposta conté la llista desada i la nova versió perquè es pugui comparar. La versió és el CRC32 de les dades. La sessió i l’autorització protegeixen l’accés.
+
+Les dades d’accés a CalDAV queden al client. [Com funcionen la sincronització i els conflictes](pomodoro-tasques.md).
+
 ## Wi-Fi de la RC12
 
 A Pocket, [Xarxes Wi-Fi](connexions.md) obre el mateix editor que a Mica Web. El telèfon Android emulat es connecta al dispositiu GATT de laboratori, autoritza la lectura i comprova que rebutjar l’escriptura conserva la llista. Quan es repeteix l’ordre i es confirma, comprova que s’hagi desat. La prova compara l’ordre i les claus de mostra al receptor. L’enllaç BLE no transporta paquets IP. Les proves de prioritat i reintents de Wi-Fi tenen un controlador de xarxa simulat i necessiten validació amb els punts d’accés físics.

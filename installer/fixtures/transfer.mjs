@@ -20,6 +20,16 @@ export async function provision({page,tap,tab,staged}){
     await click("#designInstall");await approve();
     await status(name==="pot"?/App instal·lada/:/Esfera instal·lada/);
   }
+  for(const name of ["Pomodoro","Tasques"]){
+    await click("#appsTab");await click('[aria-label="Instal·la · '+name+'"]');
+    await approve();await status(/App instal·lada/);
+  }
+  await click('[aria-label="Gestiona · Tasques"]');
+  await box.locator("#taskTitle").fill("Pa i cafè");
+  await box.locator("#taskPriority").selectOption("1");await click("#taskAdd");
+  await box.locator("#taskTitle").fill("Regar");await click("#taskAdd");
+  await click('[aria-label="Completa · Regar"]');await click("#taskSave");await status(/desada i verificada/);
+  await click("#taskExit");await box.locator("#taskEditor").waitFor({state:"hidden"});
   await tab("home");await page.fill("#haUrl","https://example.invalid");
   await page.fill("#haKey","micaOStest.localOnly.AAAAAAAAAAAAAAAAAAAAA");
   await page.click("#addEntity");

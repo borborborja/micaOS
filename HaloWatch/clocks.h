@@ -10,7 +10,7 @@ static bool dayReminder;
 static Layer clocks, bellLayer;
 static std::atomic<bool> ringing, audible;
 static std::atomic<uint8_t> alarmVoice;
-static std::atomic<uint32_t> sampleUntil;
+static std::atomic<uint32_t> sampleUntil,focusUntil;
 static bool tunePage, singleAlarm;
 static unsigned singleMinute;
 static const char *clockMessage;
@@ -64,7 +64,8 @@ static void alarm_audio_poll() {
   static bool claimed;
   static uint32_t tried;
   const uint32_t until=sampleUntil;
-  const bool play=ringing?audible.load():(until && !Mica::due(millis(),until) && !Mica::locked);
+  const auto focusEnd=focusUntil.load();
+  const bool play=ringing?audible.load():(focusEnd && !Mica::due(millis(),focusEnd)) || (until && !Mica::due(millis(),until) && !Mica::locked);
   if (play && !claimed && millis()-tried>400) {
     restartTone=true;
     claimed=watch_audio_claim(alarm_fill);
@@ -83,12 +84,13 @@ static void clocks_tick() {
   if(before!=chronoWatch.rang && chronoWatch.bell==Mica::Chrono::Timed)ReminderView::reset();
   if(!chronoWatch.bell && ringing)halo_damage_all();
   if(!ringing && chronoWatch.bell!=Mica::Chrono::None) {
-    sampleUntil=0;restartTone=true;
+    focusUntil=0;sampleUntil=0;restartTone=true;
     if(assistantShown)claw_stop();
   }
   ringing=chronoWatch.bell!=Mica::Chrono::None;
   const bool handset=chronoWatch.bell==Mica::Chrono::Handset;
   if(ringing)alarmVoice=(handset || Mica::Wake::shared.firing())?Mica::Wake::shared.sound():0;
+  if(focusUntil && (Mica::due(millis(),focusUntil) || ui.dnd || rec_capturing(recordings_state())))focusUntil=0;
   if(sampleUntil && (Mica::due(millis(),sampleUntil) || rec_capturing(recordings_state())))sampleUntil=0;
   audible=ringing && alarmVoice!=3 && !rec_capturing(recordings_state()) &&
     (!handset || Mica::Wake::shared.mobile().state<Mica::Wake::Handset::Failed) &&

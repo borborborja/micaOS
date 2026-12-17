@@ -34,6 +34,10 @@ Pocket utilitza els calendaris que el sistema operatiu ja sincronitza. Si el pro
 
 Les captures corresponen a la interfície de Pocket en una finestra de prova de 398 píxels a macOS, amb dades fictícies.
 
+## Les tasques de CalDAV
+
+Calendari llegeix les cites. Si el teu servidor també admet `VTODO`, pots instal·lar [Tasques](pomodoro-tasques.md) i seleccionar la mateixa subscripció des del Taller. Les tasques se sincronitzen a petició. Revisa els canvis abans d’enviar-los. L’agenda no escriu cites al servidor.
+
 ## Subscriu-te per iCal o CalDAV
 
 A Pocket entra a **Obre Calendari · iCal i CalDAV**. A [Mica Web](mica-web.md) obre **Inici → Calendari**. Prem **Gestiona calendaris → + Subscripció**.

@@ -3,8 +3,8 @@ import Foundation
 import SwiftUI
 import WebKit
 
-// The WebView itself has no network access. The only supported operations
-// are GET for iCalendar, read-only DAV discovery and a bounded VEVENT query.
+// Neither WebView has general network access. The calendar remains read-only.
+// Tasques has a separate, conditional PUT for individual VTODO resources.
 enum CalendarTransport {
     private static let ns = #" xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav""#
     static func address(_ raw:String)throws->URL {
@@ -15,9 +15,10 @@ enum CalendarTransport {
         }
         return url
     }
-    static func request(_ data:[String:Any])throws->URLRequest {
+    static func request(_ data:[String:Any],tasks:Bool=false)throws->URLRequest {
         let invalid=PocketError("Revisa la configuració de la subscripció.")
-        guard let raw=data["url"] as? String,let op=data["op"] as? String,["ics","discover","list","report"].contains(op),
+        let allowed=tasks ? ["discover","list","todos","putTodo"]:["ics","discover","list","report"]
+        guard let raw=data["url"] as? String,let op=data["op"] as? String,allowed.contains(op),
               let user=data["login"] as? String,let password=data["password"] as? String,
               user.isEmpty==password.isEmpty,!user.contains(":"),user.count<=320,password.count<=512,
               (user+password).rangeOfCharacter(from:.controlCharacters)==nil else {throw invalid}
@@ -28,12 +29,40 @@ enum CalendarTransport {
         if !user.isEmpty {
             request.setValue("Basic "+Data((user+":"+password).utf8).base64EncodedString(),forHTTPHeaderField:"Authorization")
         }
-        if op != "ics" {
+        if op=="todos" || op=="putTodo" {
+            guard raw.hasSuffix("/"),request.url?.query==nil else {throw invalid}
+        }
+        if op=="putTodo" {
+            guard data["confirm"] as? Bool==true,let name=data["member"] as? String,
+                  name.range(of:#"\A[a-zA-Z0-9._~-]{1,180}\.ics\z"#,options:.regularExpression) != nil,
+                  let tag=data["etag"] as? String,let body=data["body"] as? String,body.utf8.count<=24576,
+                  !body.contains("\0"),body.hasPrefix("BEGIN:VCALENDAR\r\n"),body.hasSuffix("END:VCALENDAR\r\n")
+            else {throw invalid}
+            let lines=body.replacingOccurrences(of:"\r\n ",with:"").replacingOccurrences(of:"\r\n\t",with:"")
+                .uppercased().components(separatedBy:.newlines)
+            guard lines.filter({$0.hasPrefix("BEGIN:") || $0.hasPrefix("END:")}) ==
+                    ["BEGIN:VCALENDAR","BEGIN:VTODO","END:VTODO","END:VCALENDAR"],
+                  !lines.contains(where:{$0.range(of:"^(METHOD|ATTENDEE|ORGANIZER|RRULE|RDATE|EXRULE|EXDATE|DURATION|RECURRENCE-ID)[:;]",options:.regularExpression) != nil})
+            else {throw invalid}
+            if tag=="*" && name.range(of:#"\Amica-[a-f0-9]{16}\.ics\z"#,options:.regularExpression) != nil {
+                request.setValue("*",forHTTPHeaderField:"If-None-Match")
+            } else if tag.range(of:#"\A"[!#-\x5b\x5d-\x7e]{1,160}"\z"#,options:.regularExpression) != nil {
+                request.setValue(tag,forHTTPHeaderField:"If-Match")
+            } else {throw invalid}
+            request.url=try address(raw+name)
+            request.httpMethod="PUT"
+            request.setValue("text/calendar; charset=utf-8",forHTTPHeaderField:"Content-Type")
+            request.httpBody=Data(body.utf8)
+        } else if op != "ics" {
             request.setValue(op=="discover" ? "0":"1",forHTTPHeaderField:"Depth")
             request.setValue("application/xml; charset=utf-8",forHTTPHeaderField:"Content-Type")
-            request.httpMethod=op=="report" ? "REPORT":"PROPFIND"
+            request.httpMethod=(op=="report" || op=="todos") ? "REPORT":"PROPFIND"
             let xml:String
-            if op=="report" {
+            if op=="todos" {
+                xml="<c:calendar-query\(ns)><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter>" +
+                    "<c:comp-filter name=\"VCALENDAR\"><c:comp-filter name=\"VTODO\"/>" +
+                    "</c:comp-filter></c:filter></c:calendar-query>"
+            } else if op=="report" {
                 guard let start=data["start"] as? String,let end=data["end"] as? String,start<end,
                       [start,end].allSatisfy({$0.range(of:"^20[0-9]{6}T[0-9]{6}Z$",options:.regularExpression) != nil})
                     else {throw invalid}
@@ -42,7 +71,7 @@ enum CalendarTransport {
                     "<c:time-range start=\"\(start)\" end=\"\(end)\"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>"
             } else {
                 xml="<d:propfind\(ns)><d:prop><d:resourcetype/><d:displayname/><d:current-user-principal/>" +
-                    "<c:calendar-home-set/></d:prop></d:propfind>"
+                    "<c:calendar-home-set/><c:supported-calendar-component-set/></d:prop></d:propfind>"
             }
             request.httpBody=Data(xml.utf8)
         }
@@ -57,6 +86,7 @@ enum CalendarTransport {
         let (bytes,response)=try await session.bytes(for:request)
         guard let http=response as? HTTPURLResponse else {throw PocketError("Resposta no vàlida.")}
         let code=http.statusCode
+        if request.httpMethod=="PUT" {return ["status":code]}
         if [301,302,303,307,308].contains(code) {
             return ["status":code,"location":http.value(forHTTPHeaderField:"Location") ?? ""]
         }

@@ -35,8 +35,8 @@ def run(folder,bluetooth=False):
                 out,_=job.communicate(data,timeout=195)
                 print(out.decode(errors="replace").strip())
                 assert job.returncode==0
-                assert vm.trace().count("MICA USB confirmed")==(17 if bluetooth else 10)
-                assert all(x not in vm.trace() for x in (link["token"],"ExampleOnly","Taller-sample","phone-sample","Forgotten"))
+                assert vm.trace().count("MICA USB confirmed")==(22 if bluetooth else 13)
+                assert all(x not in vm.trace() for x in (link["token"],"ExampleOnly","Taller-sample","phone-sample","Forgotten","Regar","Pa i cafè"))
                 print("\n".join(line for line in vm.trace().splitlines() if "MICA USB" in line))
             except BaseException:
                 print(vm.trace()[-1200:].replace(link["token"],"REDACTED"))
@@ -44,7 +44,7 @@ def run(folder,bluetooth=False):
         # A cold boot reads the saved NVS, Studio files and Casa record back.
         with Machine(path,sim) as vm:
             vm.wait(lambda:"MICA USB REBOOT OK" in vm.trace())
-            print("Mica Web · Chromium, Xtensa, cold boot, settings, BOOT, watch credentials, menu, MICA1, MICA2 app, relocated face, Casa and pet OK")
+            print("Mica Web · Chromium, Xtensa, cold boot, settings, BOOT, watch credentials, menu, MICA1, MICA2 app, relocated face, Casa, Pomodoro, Tasques, private task list and pet OK")
     finally:
         if job.poll() is None:job.kill()
         job.wait()

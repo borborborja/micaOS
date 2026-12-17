@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 import UniformTypeIdentifiers
 import WebKit
@@ -195,10 +196,14 @@ struct PocketPortrait:View {
     let channel:any StudioChannel
     let profile:Profile
     let shelf:PetShelf
+    var taskVault=CalendarVault(prefs:.standard)
+    var taskTransport:(URLRequest) async throws->[String:Any]=CalendarTransport.send
     @Published var file:PetFile?
     @Published var exporting=false
     @Published var promptVisible=false
     @Published var homePending=false
+    @Published var tasksPending=false
+    var pendingEdits:Bool {homePending || tasksPending}
     @Published var failure=""
     private var exportKey:Int?
     private var idea:(Int,String)?
@@ -245,7 +250,7 @@ struct PocketPortrait:View {
             channel.studio=nil
             if !transaction.isEmpty,let watch,channel.peer==watch {channel.studioCancel(transaction)}
         }
-        transaction="";watch=nil;previousPeer=nil;homePending=false
+        transaction="";watch=nil;previousPeer=nil;homePending=false;tasksPending=false
     }
     func webView(_ view:WKWebView,decidePolicyFor action:WKNavigationAction,
                  decisionHandler:@escaping @MainActor (WKNavigationActionPolicy)->Void) {
@@ -288,7 +293,7 @@ struct PocketPortrait:View {
         let invalid=PocketError("Revisa l’enllaç amb la Mica.")
         guard channel.studio===self,let watch,watch==channel.peer,frame.utf8.count<=232,
               let data=Data(base64Encoded:frame),(10...172).contains(data.count),data[0]==64,
-              "?DIKSN+:=-MX".utf8.contains(data[1]) else {throw invalid}
+              "?DIKSNJ+:=-MX".utf8.contains(data[1]) else {throw invalid}
         let id=String(decoding:data[2..<10],as:UTF8.self)
         guard id.utf8.count==8,let token=UInt32(id,radix:16),token != 0,
               id==String(format:"%08x",token) else {throw invalid}
@@ -331,6 +336,9 @@ struct PocketPortrait:View {
             case "ready":
                 watch=channel.peer;previousPeer=watch
                 ok(key,["connected":watch != nil,"tab":initialTab,"ai":profile.provider != .none,"provider":profile.provider.rawValue])
+            case "pendingTasks":
+                tasksPending=item["value"] as? Bool == true
+                ok(key)
             case "pendingHome":
                 homePending=item["value"] as? Bool == true
                 ok(key)
@@ -338,6 +346,34 @@ struct PocketPortrait:View {
             case "changed":
                 if channel.studio===self,watch != nil,channel.peer==watch {channel.studioUpdated()}
                 ok(key)
+            case "taskDigest":
+                guard let text=item["value"] as? String,text.utf8.count<=4096 else {throw PocketError("Valor massa llarg.")}
+                ok(key,SHA256.hash(data:Data(text.utf8)).prefix(8).map{String(format:"%02x",$0)}.joined())
+            case "taskSources","taskRequest":
+                guard let owner=watch,owner==channel.peer else {throw PocketError("Connecta la Mica.")}
+                let vault=taskVault
+                if action=="taskSources" {
+                    let sources=try vault.load().filter{($0["kind"] as? String)=="dav"}
+                    ok(key,sources.map{source in source.filter{["name","url","id","login"].contains($0.key)}})
+                    return
+                }
+                guard var data=item["request"] as? [String:Any] else {throw PocketError("Falta la petició.")}
+                if let saved=data["saved"] as? String {
+                    guard let account=try vault.load().first(where:{record in
+                        (record["kind"] as? String)=="dav" && (record["id"] as? String)==saved &&
+                        (record["url"] as? String)==(data["url"] as? String) &&
+                        (record["login"] as? String)==(data["login"] as? String)
+                    }) else {throw PocketError("Revisa la subscripció.")}
+                    data["login"]=account["login"];data["password"]=account["password"]
+                }
+                let request=try CalendarTransport.request(data,tasks:true)
+                Task { [weak self] in
+                    guard let self,self.opened,self.channel.peer==owner else {return}
+                    do {
+                        let result=try await self.taskTransport(request)
+                        if self.opened && self.channel.peer==owner {self.ok(key,result)}
+                    }catch{self.reject(key,"No s’ha pogut accedir a les tasques. Revisa la connexió i els permisos de CalDAV.")}
+                }
             case "library":
                 Task { [weak self,shelf] in
                     do {
@@ -404,7 +440,7 @@ struct Workshop:View {
                 Text("Taller de la Mica").font(.title2.bold())
                 Spacer()
                 Button("Fet"){
-                    if engine.homePending {discardHome=true} else {dismiss()}
+                    if engine.pendingEdits {discardHome=true} else {dismiss()}
                 }.buttonStyle(.plain).foregroundStyle(Paint.mint).padding(10)
             }.padding(.horizontal,18).padding(.top,7)
             if engine.failure.isEmpty {StudioWeb(controller:engine)}
@@ -415,12 +451,12 @@ struct Workshop:View {
         #if os(macOS)
         .frame(minWidth:380,idealWidth:520,maxWidth:720,minHeight:460,idealHeight:720,maxHeight:940)
         #endif
-        .interactiveDismissDisabled(engine.homePending)
+        .interactiveDismissDisabled(engine.pendingEdits)
         .alert("Tanca el Taller?",isPresented:$discardHome){
             Button("Continua editant",role:.cancel){}
             Button("Descarta",role:.destructive){dismiss()}
         } message:{
-            Text("Es perdran els canvis de l’inici que encara no hagis sincronitzat.")
+            Text("Es perdran els canvis que encara no hagis desat al rellotge.")
         }
         .alert("Crea una proposta amb IA?",isPresented:$engine.promptVisible){
             Button("Cancel·la",role:.cancel){engine.confirmDesign(false)}

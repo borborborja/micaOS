@@ -36,6 +36,25 @@ final class CalendarPage implements AgendaSync.Remote {
     ui=screen;
     store=ui.getSharedPreferences(STORE,Context.MODE_PRIVATE);
   }
+  // Only a user-selected DAV subscription can lend its credentials to
+  // Tasques, and only for that very collection.
+  static JSONArray savedForTasks(Context owner,JSONObject request)throws Exception{
+    String raw=new Brain(owner.getSharedPreferences(STORE,Context.MODE_PRIVATE)).unseal(IDENTITY);
+    JSONArray list=raw.isEmpty()?new JSONArray():new JSONArray(raw),out=new JSONArray();
+    for(int i=0;i<list.length();i++){
+      JSONObject source=list.getJSONObject(i);
+      if(!"dav".equals(source.optString("kind")))continue;
+      if(request==null)out.put(new JSONObject().put("name",source.getString("name")).put("id",source.getString("id"))
+          .put("url",source.getString("url")).put("login",source.getString("login")));
+      else if(source.getString("id").equals(request.getString("saved"))&&source.getString("url").equals(request.getString("url"))&&
+          source.getString("login").equals(request.getString("login"))){
+        request.put("login",source.getString("login")).put("password",source.getString("password"));
+        return out;
+      }
+    }
+    if(request!=null)throw new IOException();
+    return out;
+  }
   public boolean enabled(){return store.getBoolean("enabled",false);}
   private void open()throws IOException{
     if(web!=null||closed)return;

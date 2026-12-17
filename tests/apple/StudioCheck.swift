@@ -10,6 +10,15 @@ import WebKit
     var pet="",hidden=0,changed=false,fault=false
     var chunks=0,accepted=0,appData=Data()
     var home=false,profile="",legacy=true,arranged=false,wireless=false
+    var tasks=false,list=Data()
+    func tasksReply(_ line:(String)->Void){
+        let rows=String(decoding:list,as:UTF8.self).split(separator:"\n")
+        var crc=CRC32();crc.update(list)
+        let source=rows.first.map{String($0.dropFirst(4))} ?? String(repeating:"0",count:16)
+        line("J|\(crc.hex)|\(source)|\(max(0,rows.count-1))")
+        for task in rows.dropFirst(){line("T|"+task)}
+        line("=")
+    }
     func studioWrite(_ bytes:Data,completion:@escaping (Bool)->Void) {
         precondition(bytes.count<=172 && bytes.count>=10 && bytes.first==64 && !waiting && peer != nil)
         waiting=true
@@ -19,12 +28,14 @@ import WebKit
         switch bytes[1] {
         case 63:
             studio?.receive("@00000000!stale")
-            line("H|\(hidden)|12453123|81522|62482|5623123|\(home ? 1:0)|\(pet.isEmpty ? 0:1)|0|1|0")
+            line("H|\(hidden)|12453123|81522|62482|5623123|\((home ? 1:0)+(tasks ? 1:0))|\(pet.isEmpty ? 0:1)|0|1|0")
             if home {line("A|0|casa|1|\(profile.isEmpty ? 113:151)|20cd0498|Casa|2")}
+            if tasks {line("A|1|tasques|1|\(list.isEmpty ? 98:list.count)|6939b3e0|Tasques|2")}
             if !pet.isEmpty {line("P|51326|\(pet)|73|NiuTest")}
             line("=")
         case 73:
-            line("I|1|0.9.0-rc"+(legacy ? "7":"12")+"|0|0|1|74|"+String(repeating:"d",count:64));line("=")
+            line("I|1|0.9.0-rc"+(legacy ? "7":"13")+"|0|0|1|74|"+String(repeating:"d",count:64));line("=")
+        case 74:precondition(tasks);line("?");tasksReply(line)
         case 78:
             precondition(!legacy && bytes.count==10)
             line("?")
@@ -90,6 +101,12 @@ import WebKit
                 precondition(String(decoding:payload,as:UTF8.self)=="L1|d1e3b8eb|8|80123D")
                 arranged=true;line("+")
             }
+            else if kind=="A" && digest=="6939b3e0" {tasks=true;line("+")}
+            else if kind=="T" {
+                var old=CRC32();old.update(list)
+                precondition(tasks && String(decoding:payload.prefix(8),as:UTF8.self)==old.hex)
+                list=Data(payload.dropFirst(8));tasksReply(line)
+            }
             else if kind=="A" && digest=="20cd0498" {home=true;line("+")}
             else if kind=="H" {precondition(home && digest=="f3a95aea");profile=digest;line("+")}
             else {precondition(kind=="A");appData=payload;line("!declined")}
@@ -149,7 +166,7 @@ import WebKit
             throw PocketError("WKWebView \(expr) \(status ?? "no document") \(engine.failure)")
         }
         func click(_ id:String)async throws{_=try await js("$('\(id)').click()")}
-        try await until("$('adopt').disabled && $('catalog').children.length===9 && !$('imagine').hidden")
+        try await until("$('adopt').disabled && $('catalog').children.length===11 && !$('imagine').hidden")
         let scripted=try await js("($('prompt').value='Un mussol blau amb ulleres i un mocador groc que es digui NiuTest',$('create').click(),true)")
         precondition(scripted)
         try await until("$('petName').value==='NiuTest' && $('eyes').value==='ulleres' && $('species').value==='mussol'")
@@ -346,6 +363,42 @@ import WebKit
         _=try await js("$('arrangeList').lastChild.querySelector('.deckHide').click()")
         peer.peer=UUID();engine.connection(peer.peer)
         try await until("!$('arrange').inert && !$('arrangeEditor').hidden && $('arrangeSync').disabled && $('arrangeList').children.length===6")
+        let suite="cat.micaos.tasks.check."+UUID().uuidString
+        let prefs=UserDefaults(suiteName:suite)!
+        defer{prefs.removePersistentDomain(forName:suite)}
+        engine.taskVault=CalendarVault(prefs:prefs)
+        var secret="",writes=0,stored=""
+        engine.taskVault.readKey={_ in secret};engine.taskVault.storeKey={value,_ in secret=value}
+        try engine.taskVault.save([["id":"ffeeddccbbaa9900","url":"https://dav.example.test/tasks/",
+            "kind":"dav","login":"lab","password":"ephemeral","name":"Llista de prova"]])
+        engine.taskTransport={request in
+            precondition(request.value(forHTTPHeaderField:"Authorization")=="Basic "+Data("lab:ephemeral".utf8).base64EncodedString())
+            if request.httpMethod=="PUT" {
+                writes+=1
+                precondition(request.value(forHTTPHeaderField:"If-None-Match")=="*")
+                stored=String(decoding:request.httpBody!,as:UTF8.self)
+                precondition(stored.contains("BEGIN:VTODO") && stored.contains("SUMMARY:Cafè"))
+                return ["status":201]
+            }
+            precondition(request.httpMethod=="REPORT" && String(decoding:request.httpBody!,as:UTF8.self).contains("VTODO"))
+            let resource=stored.isEmpty ? "":"<d:response><d:href>/tasks/a.ics</d:href><d:propstat><d:prop><d:getetag>\"tag\"</d:getetag><c:calendar-data>\(stored)</c:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>"
+            return ["status":207,"body":"<d:multistatus xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\">\(resource)</d:multistatus>"]
+        }
+        try await click("appsTab")
+        _=try await js("[...$('catalog').children].find(x=>x.textContent.includes('Tasques')).querySelector('button').click()")
+        try await until("$('installed').textContent.includes('Gestiona') && !$('apps').inert")
+        _=try await js("$('installed').querySelector('button').click()")
+        try await until("!$('taskEditor').hidden && !$('apps').inert")
+        _=try await js("($('taskTitle').value='Cafè',$('taskAdd').click(),$('taskSave').click())")
+        try await until("$('taskMessage').textContent.includes('desada') && !$('apps').inert")
+        _=try await js("$('taskDav').open=true")
+        try await until("!$('taskSourceBox').hidden")
+        _=try await js("($('taskSource').selectedIndex=1,$('taskSource').dispatchEvent(new Event('change')),$('taskCompare').click())")
+        try await until("!$('taskReview').hidden && !$('apps').inert")
+        _=try await js("(()=>{const s=$('taskChanges').querySelector('select');s.value='create';s.dispatchEvent(new Event('change'));$('taskApply').click()})()")
+        try await until("$('taskMessage').textContent.includes('verificada') && !$('apps').inert")
+        precondition(writes==1 && !String(decoding:peer.list,as:UTF8.self).contains("ephemeral"))
+        print("WKWebView · Tasques catalogue, read, edit, encrypted CalDAV source, REPORT and conditional creation through test transport OK")
         print("WKWebView OK · same and different peers, home read, add, move, active clock, save, reload, remove and undo · Casa cameras, setup, HTTP risk, token isolation, local JPEG coat and reload, opt-in model, local creation, portrait and 16 directions, export, storage, reopen, 325 chunks, refusal, menu, restore, disconnect · CRC \(digest)")
     }
 }

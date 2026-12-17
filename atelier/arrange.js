@@ -1,6 +1,8 @@
 // A draft belongs to one open Workshop connection. No storage, secrets or
 // network settings are needed to change the order of the home carousel.
-const tileNames={D:"Avui",W:"Temps",A:"Avisos",L:"Notes de veu",R:"Rellotges",B:"Bateria",V:"Assistent",H:"Casa"};
+const tileNames={D:"Avui",W:"Temps",A:"Avisos",L:"Notes de veu",R:"Rellotges",B:"Bateria",V:"Assistent",H:"Casa",P:"Pomodoro",T:"Tasques"};
+const widgetApp={P:"pomodoro",T:"tasques"};
+const tileAvailable=c=>!widgetApp[c] || device?.items.some(a=>a.id===widgetApp[c]);
 const deckClock=code=>/^\d$/.test(code);
 const deckVirtual=!!service.preview && !service.keys;
 const deckSlot=(faces,code)=>faces.find(item=>item.slot===Number(code)+6);
@@ -11,7 +13,11 @@ const deckSummary=order=>{
   return clocks+(clocks===1?" esfera":" esferes")+" · "+widgets+(widgets===1?" giny":" ginys");
 };
 let deck=service.homeDraft||null,deckTimer=0,deckUntil=0,arrangeCheck=null,deckDrag=null,deckActions="",deckCategory="widgets";
-let deckReported=false;
+let deckReported=false,wantedWidget="";
+function stageWidget(code){
+  if(busy||!online||!tileAvailable(code)||!taskPanel.canLeave())return;
+  wantedWidget=code;changeTab("arrange");service.reveal?.();
+}
 function deckNotice(){
   const dirty=deckDirty();
   if(dirty===deckReported)return;
@@ -36,7 +42,7 @@ function matchesDeck(state,sent){
 function deckDirty(){return !!deck && (deck.order!==deck.base.order || deck.face!==deck.base.face)}
 function deckConflict(){return !!deck && !!device?.layout && deck.base.stamp!==device.layout.stamp}
 function canKeepDeck(){
-  if(!deckConflict() || (deck.order.includes("H") && device.layout.pin==="0"))return false;
+  if(!deckConflict() || ![...deck.order].every(tileAvailable) || (deck.order.includes("H") && device.layout.pin==="0"))return false;
   return [...deck.order].every(code=>!MicaButtons.customFace(+code) ||
     deckSlot(deck.faces,code)?.crc===deckSlot(device.faces,code)?.crc);
 }
@@ -50,7 +56,7 @@ function stopDeck(){
   deckActions="";
 }
 function resetDeck(){
-  stopDeck();deck=null;deckNotice();
+  stopDeck();deck=null;wantedWidget="";deckNotice();
   $("arrangeLibrary").hidden=true;
   $("arrangeAnnounce").textContent="";
 }
@@ -135,7 +141,7 @@ function putDeckPage(code,index,focus=false){
 }
 function deckSelector(faces){
   const codes=faces?"0123456789":Object.keys(tileNames).join("");
-  return [...codes].filter(c=>!deck.order.includes(c) && (c!=="H" || deck.base.pin!=="0") &&
+  return [...codes].filter(c=>tileAvailable(c) && !deck.order.includes(c) && (c!=="H" || deck.base.pin!=="0") &&
     (!MicaButtons.customFace(+c) || deckSlot(deck.faces,c)));
 }
 function setupDeck(){
@@ -233,6 +239,15 @@ function renderDeck(){
   }
   if(!deck || (deckConflict() && (!deckDirty() || matchesDeck(currentLayout,{...deck.base,face:deck.face,order:deck.order}))))
     acceptDeck(currentLayout);
+  if(wantedWidget && !busy && !deckConflict()){
+    const code=wantedWidget;wantedWidget="";
+    if(tileAvailable(code)&&!deck.order.includes(code)){
+      const index=deck.order.indexOf(deck.face)+1;
+      deck.order=deck.order.slice(0,index)+code+deck.order.slice(index);
+    }
+    deckActions=code;
+    queueMicrotask(()=>{if(deckEditable())deckFocus(code,".deckGrip")});
+  }
   deckNotice();
   const conflict=deckConflict(),dirty=deckDirty();
   $("arrangeConflict").hidden=!conflict;
@@ -266,6 +281,8 @@ function deckIcon(code){
     R:"M20 9a11 11 0 1 1 0 22 11 11 0 1 1 0-22M20 13v7l5 3M8 12l4-4M28 8l4 4",
     B:"M8 14h22v13H8zM33 18v5M12 18v5M16 18v5M20 18v5",
     V:"M16 12a4 4 0 1 1 8 0v7a4 4 0 1 1-8 0zM11 19a9 9 0 0 0 18 0M20 28v5",
+    P:"M16 13c-12-2-12 21 3 19h2c15 2 15-21 3-19l-4 1zM20 14V8m0 4 5-5m-5 5-5-5m-2 16q0-4 3-5",
+    T:"M9 10h22v22H9zM15 20l4 4 7-8",
     H:"M8 18 20 8l12 10M11 17v14h6v-8h6v8h6V17",
     0:"M13 21v-4h3v-3h8v3h3v4M11 21h2v5h14v-5h2M17 20v1M23 20v1M15 26v2M25 26v2",
     1:"M31 11a14 14 0 1 1-7-5M20 13v6l7-1",
@@ -274,7 +291,7 @@ function deckIcon(code){
     8:"M13 10h3v7M23 10h5v7h-5zM12 23h5v6h-5zM22 23v3h6m-2-3v7",
     9:"M20 6a14 14 0 1 1-9 3M20 11a9 9 0 1 1-8 13M20 16a4 4 0 1 1 0 8"
   };
-  const tones={D:"#cdb2ff",W:"#ffd785",A:"#adc8ff",L:"#ffaba0",R:"#ffcb87",B:"#86e8bd",V:"#8bebcc",H:"#a8c7fa"};
+  const tones={D:"#cdb2ff",W:"#ffd785",A:"#adc8ff",L:"#ffaba0",R:"#ffcb87",B:"#86e8bd",V:"#8bebcc",H:"#a8c7fa",P:"#ffa694",T:"#9fe5d4"};
   const icon=document.createElementNS("http://www.w3.org/2000/svg","svg");
   const path=document.createElementNS(icon.namespaceURI,"path");
   icon.setAttribute("viewBox","0 0 40 40");icon.setAttribute("aria-hidden","true");

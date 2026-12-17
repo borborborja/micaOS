@@ -266,3 +266,44 @@ progress{width:100%;height:7px;display:block;accent-color:var(--teal);margin-top
 .connection #wifiTab:not([hidden])~#sync{font-size:13px}
 .connection:has(#wifiTab:not([hidden])){flex-wrap:wrap;row-gap:0}
 .connection:has(#wifiTab:not([hidden])) #connection{flex:1;min-width:80px}
+/* Tasques. The same compact list on watch AP, Pocket and desktop. */
+#taskEditor{container:tasks / inline-size;padding:0 1px 10px}
+#taskEditor label{display:block;margin-bottom:10px}
+#taskEditor input,#taskEditor select{font-size:16px;min-width:0;max-width:100%;margin-top:5px}
+#taskEditor .card input,#taskEditor .card select{background:#101718}
+#taskEditor .card{border:1px solid var(--border)}
+#taskEditor .taskSummary .heading{min-height:0;margin:8px 0}
+#taskProgress{display:block;appearance:none;background:var(--sub);border:0;border-radius:8px;height:7px;overflow:hidden;width:100%;color:var(--teal)}
+#taskProgress::-webkit-progress-bar{background:var(--sub)}
+#taskProgress::-webkit-progress-value{background:var(--teal);border-radius:8px}
+#taskProgress::-moz-progress-bar{background:var(--teal);border-radius:8px}
+.taskTools,.taskFields,#taskCommit{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.taskFields{display:grid;grid-template-columns:1.24fr 1fr}
+.taskFilter{margin:16px 0 7px;flex-wrap:nowrap}
+.taskFilter button{flex:1;background:transparent;color:var(--dim)}
+.taskFilter button[aria-pressed=true]{background:var(--sub);color:var(--teal)}
+#taskRows{max-height:min(480px,54vh);overflow:auto}
+.taskItem{display:flex;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);gap:3px}
+.taskItem:last-child{border-bottom:0}
+.taskItem button{background:transparent}
+.taskToggle{width:44px;height:44px;padding:8px}
+.taskToggle:before{display:block;content:"";width:22px;height:22px;border:2px solid #aebdbc;border-radius:50%;line-height:20px;font-size:16px}
+.taskToggle[aria-pressed=true]:before{content:"✓";background:var(--teal);border-color:var(--teal);color:#08241d}
+.taskItem .taskEdit{flex:1;text-align:left;overflow-wrap:anywhere;color:var(--ink);font-weight:550;font-size:16px;padding:7px 0;border-radius:6px}
+.taskItem .taskEdit small,.taskChange small{display:block;font-size:13px;font-weight:420;color:var(--dim);margin-top:4px}
+.taskItem .taskEdit small.overdue{color:var(--bad)}
+.taskItem .taskDelete{padding:7px;color:var(--bad);font-weight:500;font-size:13px}
+#taskCommit{background:#132420;padding:8px 11px;margin:12px 0;position:sticky;bottom:6px;z-index:2;border-radius:21px;border:1px solid #37544b;box-shadow:0 6px 12px #0005}
+#taskCommit button{flex:1;white-space:nowrap}
+#taskCommit .primary{flex:2}
+#taskDav{border:1px solid var(--border);border-radius:17px;padding:13px;margin:10px 0}
+#taskDav summary{cursor:pointer;color:var(--teal);font-weight:600;line-height:1.5}
+#taskDav .tip,#taskHelp{margin:9px 0 13px}
+#taskChanges{max-height:min(440px,52vh);overflow:auto}
+.taskChange{padding:10px 2px;border-top:1px solid var(--border);font-size:14px}
+.taskChange strong{color:var(--teal)}
+.taskChange select{margin-top:9px!important;width:100%}
+.taskChange.conflict strong{color:var(--bad)}
+#taskMessage{position:sticky;bottom:6px;z-index:2;margin:8px 0 0;background:#1a3b33;padding:12px 14px;border-radius:16px;color:var(--teal);font-size:14px}
+#taskMessage.problem{background:#462b2b;color:var(--bad)}
+@container tasks (max-width:320px){.taskFields{grid-template-columns:1fr;gap:0}#taskCommit .primary{font-size:14px;padding-inline:12px}}

@@ -50,7 +50,7 @@ Si acabes d’estrenar la Mica i encara veus la benvinguda, ajusta primer la dat
 
 ### Què hi pots posar
 
-Hi caben fins a **18 pàgines** en l’ordre que triïs. De fàbrica veus **Mica, Halo, Agulles i Matriu**. A **Afegeix → Esferes** també hi ha **Brisa**, amb l’hora en dues línies, i **Anells**, amb dos arcs per a les hores i els minuts. Pots instal·lar fins a quatre esferes pròpies al [Taller](taller.md). Quan n’instal·les una de nova s’afegeix a l’inici. El botó BOOT amb l’acció de canviar d’esfera salta els ginys.
+Hi caben fins a **20 pàgines** en l’ordre que triïs. De fàbrica veus **Mica, Halo, Agulles i Matriu**. A **Afegeix → Esferes** també hi ha **Brisa**, amb l’hora en dues línies, i **Anells**, amb dos arcs per a les hores i els minuts. Pots instal·lar fins a quatre esferes pròpies al [Taller](taller.md). Quan n’instal·les una de nova s’afegeix a l’inici. El botó BOOT amb l’acció de canviar d’esfera salta els ginys.
 
 ![Brisa i Anells, les dues esferes integrades opcionals](previews/brisa-anells.png)
 
@@ -63,6 +63,8 @@ Hi caben fins a **18 pàgines** en l’ordre que triïs. De fàbrica veus **Mica
 | Rellotges | El temporitzador en marxa o en pausa, l’alarma diària o la durada preparada. **Obre** et porta al control que hi veus. |
 | Bateria | El nivell i l’estat de càrrega. |
 | Assistent | La via de connexió i el mode de resposta d’OpenClaw. Passar-hi pel davant deixa el micròfon apagat. |
+| [Pomodoro](pomodoro-tasques.md) | El temps que queda, la fase i la ronda. Pots iniciar, pausar o reprendre la sessió. Apareix en instal·lar l’app. |
+| [Tasques](pomodoro-tasques.md) | La propera tasca pendent, la data i el progrés. Pots marcar-la com a feta. Apareix en instal·lar l’app. |
 | Casa | El nombre d’entitats. Apareix al catàleg quan tens [Casa](casa.md) configurada amb entitats. |
 
 Les pàgines es recorren en cercle. Llisca a l’esquerra per avançar i a la dreta per retrocedir. En despertar la Mica torna a l’esfera. Els ginys aprofiten dades locals. Obrir una càmera o consultar Home Assistant requereix entrar a Casa.

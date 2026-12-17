@@ -7,7 +7,7 @@ namespace Mica {
 // slots. Letters identify passive widgets, never executable app indexes.
 // The empty string retains the factory carousel and the old Casa shortcut.
 struct HomeOrder {
-  static constexpr char codes[]="0123456789DWALRBVH";
+  static constexpr char codes[]="0123456789DWALRBVHPT";
   static constexpr unsigned limit=sizeof(codes)-1;
   char pages[limit+1]{};
 
@@ -73,12 +73,13 @@ struct HomeOrder {
 
   // The Studio inventory is authoritative even after a power cut between
   // a file and an NVS write. Never land on a deleted dial or empty home.
-  HomeOrder visible(uint16_t dialMask,bool pinned) const {
+  HomeOrder visible(uint16_t dialMask,bool pinned,bool focus=false,bool tasks=false) const {
     HomeOrder out;
     int n=0;
     const char *list=custom()?pages:"01234567";
     for(int i=0;i<int(limit) && list[i];++i){
       const char c=list[i];
+      if((c=='P' && !focus) || (c=='T' && !tasks))continue;
       if(clock(c) ? !(dialMask&(1u<<(c-'0'))) : (c=='H' && !pinned))continue;
       out.pages[n++]=c;
     }
@@ -97,5 +98,5 @@ struct HomeOrder {
     remove(char('0'+dial));
   }
 };
-static_assert(HomeOrder::limit<=32 && sizeof(HomeOrder)==19,"Stable home layout");
+static_assert(HomeOrder::limit<=32 && sizeof(HomeOrder)==21,"Stable home layout");
 }

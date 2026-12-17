@@ -20,6 +20,12 @@ static void badge(Layer &out,char code,float x,float y,float s=1){
     out.arc(x,y+2*s,13*s,3.8f*s,0,2*HALO_PI,ink);
     bar(0,-2,3.5f,11,ink);bar(4,2,11,3.5f,ink);
     bar(0,-16,11,4,ink);
+  }else if(code=='P'){
+    out.disc(x-6*s,y+3*s,10*s,ink);out.disc(x+6*s,y+3*s,10*s,ink);
+    bar(0,-10,5,12,ink);bar(6,-12,13,5,ink);
+    bar(-8,0,4,5,fill);
+  }else if(code=='T'){
+    TaskApp::check(out,x,y,1.29f*s,ink);
   }else if(code=='H'){
     // Rounded gable and a door cut out in the badge colour.
     for(int i=-10;i<=10;++i){
@@ -36,6 +42,19 @@ static void widgetLayout(Layer &l){
   const auto color=item.color;
   l.label(t24,faceTime,CX,47,TEXT,.96f,148);
   badge(l,widget,CX,108);
+  if(widget=='T'){TaskApp::widget(l);return;}
+  if(widget=='P'){
+    char time[16],label[84];Focus::display(time,sizeof(time));
+    const auto &timer=Focus::timer;
+    snprintf(label,sizeof(label),"%s  ·  %u / %u",tr(Focus::phases[timer.phase]),
+      unsigned(timer.round+(timer.phase==Productivity::Timer::Work)),unsigned(timer.every));
+    l.label(t24,"Pomodoro",CX,167,color,1.07f,325);
+    l.label(n48,time,CX,233,TEXT,1.36f,322);
+    l.label(t24,label,CX,298,0xCBD3D6,1,344);
+    l.button(154,371,128,59,tr({"Open","Abrir","Obre","Apri"}),Focus::base,TEXT);
+    l.button(309,371,157,59,Focus::action(),Focus::ink());
+    return;
+  }
   l.label(t24,tr(item.title),CX,167,color,1.07f,325);
   char value[64]{},detail[98]{};
   const char *caption=tr({"Open","Abrir","Obre","Apri"});
@@ -142,6 +161,13 @@ static void widgetTap(){
   if(tapped(CX,47,190,65)){clockOnly();return;}
   if(!tapped(CX,239,392,328))return;
   switch(widget){
+    case 'P':case 'T':{
+      if(widget=='P' && tapped(309,371,165,65)){Focus::toggle();break;}
+      if(widget=='T' && TaskApp::widgetTap())break;
+      const int slot=Studio::findApp(widget=='P'?Mini::focusId:Mini::tasksId);
+      if(slot>=0)launch_from_face(FIRST_MINI+slot);
+      break;
+    }
     case 'D':launch_from_face(tapped(313,365,138,64)?ENTRY_CALENDAR:ENTRY_TODAY);break;
     case 'W':launch_from_face(ENTRY_WEATHER);break;
     case 'A':inbox();break;

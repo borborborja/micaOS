@@ -107,7 +107,7 @@ API(getSettings) int32_t *getSettings(){
   static_assert(sizeof(fields)==sizeof(Demo::fields));
   memcpy(Demo::fields,fields,sizeof(fields));
   memcpy(Demo::targets,o.targets,sizeof(o.targets));
-  Demo::home=o.home.custom()?o.home.visible(Studio::faceMask(),Studio::homeSlot(true)>=0):o.home;
+  Demo::home=o.home.custom()?Studio::visible(o.home,Studio::homeSlot(true)>=0):o.home;
   strlcpy(Demo::nickname,o.name,sizeof(Demo::nickname));
   strlcpy(Demo::city,o.city,sizeof(Demo::city));
   return Demo::fields;
@@ -124,9 +124,13 @@ static bool applyGuestSettings(uint32_t local){
   strlcpy(o.name,Demo::nickname,sizeof(o.name));strlcpy(o.city,Demo::city,sizeof(o.city));
   o.home=Demo::home;
   if(!o.home.valid())return false;
+  // Portable designs bring the Casa manifest without its private configuration.
+  // Its widget must stay hidden until this particular guest has entities.
+  if(o.home.find('H')>=0 && !Studio::widgetAvailable('H'))o.home.remove('H');
   const auto available=Studio::faceMask();
   for(char c:o.home.pages){
     if(!c)break;
+    if(!Studio::widgetAvailable(c))return false;
     if(Mica::HomeOrder::clock(c) && !(available&(1u<<(c-'0'))))return false;
   }
   if(!Studio::useFace(o,o.face))return false;

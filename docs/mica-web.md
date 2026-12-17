@@ -76,6 +76,10 @@ A **Veu**, tria **Agent d’OpenClaw amb dictat local**, comprova l’adreça i 
 
 La pregunta escrita i la resposta es tracten com a text. El micròfon i l’altaveu es mantenen apagats. El rellotge virtual obre la lectura per pàgines i el navegador conserva la resposta del torn actual. Selecciona una frase de la resposta i prem **Prepara una cita** per aprofitar-la a l’agenda. **Esborra** neteja el torn local. Si l’interromps, comprova la sessió abans de tornar-lo a enviar. L’opció **Veu i text** o **Només text** continua aplicant-se a les preguntes parlades.
 
+## Organitza una sessió de feina
+
+A **Taller → Apps**, instal·la [Pomodoro i Tasques](pomodoro-tasques.md) i activa els ginys que vulguis. A **Tasques → Gestiona**, desa els canvis de la llista abans de comparar-la amb CalDAV. Pots provar-ho amb el rellotge virtual o seleccionar el físic connectat per Bluetooth. En copiar el perfil per USB o Bluetooth, selecciona **Llista de tasques** si també vols combinar els pendents i les tasques fetes.
+
 ## Consulta el calendari i prepara una cita
 
 A **Inici → Calendari** tens quatre vistes amb les cites de tots els calendaris actius. Prem **Gestiona calendaris → + Subscripció** per afegir un enllaç iCal o una col·lecció CalDAV. Per obrir un fitxer amb cites recurrents prem **Obre un .ics**. Fes servir **Rellotge → Envia a la Mica** després de connectar per Bluetooth. [Com funcionen les fonts i l’enviament](calendari.md).

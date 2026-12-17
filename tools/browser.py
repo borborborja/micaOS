@@ -5,10 +5,10 @@ import json
 from pathlib import Path
 if __package__:
     from . import diary
-    from .atelier import ROOT, read, workshop
+    from .atelier import ROOT, read, workshop, task_dav
 else:
     import diary
-    from atelier import ROOT, read, workshop
+    from atelier import ROOT, read, workshop, task_dav
 
 SRC=ROOT/"browser"
 BUILD=ROOT/"build"
@@ -35,7 +35,7 @@ def shared():
         segment(read("creator.js"),"function validateRecipe(","async function createAI"),
         "return validateRecipe;})();",
         segment(casa,"function matchesHome","function setupCasa"),
-        "const builtinApps=["+json.dumps((ROOT/"apps/casa.micaapp").read_text())+"];",
+        "const builtinApps="+json.dumps([(ROOT/f"apps/{name}.micaapp").read_text() for name in ("casa","pomodoro","tasques")])+";",
         segment(apps,"const accents","function tile("),
         "function studioClient(service,report){let removed=false,online=true,current=null;",
         segment(wire,"const reasons","function reflectsChange"),
@@ -86,7 +86,7 @@ def render():
     client=client.replace("/*MIC_WORKLET*/",json.dumps((SRC/"microphone.js").read_text()))
     controls=segment((ROOT/"simulator/app.js").read_text(),"  let finger=null;","  function personalize(")
     client=client.replace("/*WATCH_INPUT*/",controls.replace('document.addEventListener("keydown"', 'canvas.addEventListener("keydown"'))
-    code="\n".join(('"use strict";',interface("stage.js"),diary.script(),workshop(visual=True),(ROOT/"simulator/runtime.js").read_text(),
+    code="\n".join(('"use strict";',interface("stage.js"),diary.script(),workshop(visual=True),task_dav(),(ROOT/"simulator/runtime.js").read_text(),
                      "(async()=>{",shared(),f'const BOARD_HASH="{image}";',client,
                      '})().catch(err=>{const box=document.getElementById("issue");box.hidden=false;'
                      'box.textContent=err.message || "No s’ha pogut obrir el rellotge.";});'))

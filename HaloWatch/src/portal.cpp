@@ -238,7 +238,7 @@ esp_err_t workshop(httpd_req_t *r) {
   if(r->content_len<10 || r->content_len>23+Pet::maxBytes)
     return fail(r,"413 Payload Too Large","Mida incorrecta");
   char frame[14+Studio::chunkSize];
-  if(!receive(r,frame,10) || frame[0]!='@' || !strchr("?DKMSN+-X",frame[1]) || !frame[1])
+  if(!receive(r,frame,10) || frame[0]!='@' || !strchr("?DKMSNJ+-X",frame[1]) || !frame[1])
     return fail(r,"400 Bad Request","Petició incorrecta");
   const auto remaining=r->content_len-10;
   if(frame[1]=='+') {

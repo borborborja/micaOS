@@ -87,11 +87,11 @@ static void arrange() {
   Mica::prefs={};
   auto base=layout();
   assert(base.rfind("K|4|0||0|-,-,-,-|",0)==0);
-  assert(!send(announce(string(14,'X'),'L')) && !send(announce(string(33,'X'),'L')));
+  assert(!send(announce(string(14,'X'),'L')) && !send(announce(string(35,'X'),'L')));
   for(const string &bad:std::vector<string>{"0|0D0","0|DW","1|00","8|0A","0|0a","9|9@","X|0",string("0|0\0D",5)}){
     transfer(layoutData(base,bad),'L');assert(next()=="!format");
   }
-  for(const auto body:{"4|4B","0|0D5","0|0H"}){
+  for(const auto body:{"4|4B","0|0D5","0|0H","0|0P","0|0T"}){
     transfer(layoutData(base,body),'L');assert(next()=="!stale");
   }
   const auto payload=layoutData(base,"8|8D0BA9");
@@ -177,16 +177,22 @@ static void home() {
   const auto saved=Mica::prefs;
   const auto pinned=layout();
   assert(pinned.rfind("K|4|0||2|-,-,-,-|",0)==0);
-  // Longest valid 32-byte payload and K4 reply, with Casa and four dials.
+  // Longest valid 34-byte payload and K4 reply, all 10 widgets and four extra dials.
+  transfer(readApp("pomodoro"));approve();
+  transfer(readApp("tasques"));approve();
   for(const char *name:{"marea","meridia","radar","refugi"}){
     transfer(design(string("face-")+name),'F');approve();
   }
-  const auto maximum=layoutData(layout(),"7|H7654321098DWALRBV");
-  assert(maximum.size()==32);
+  const auto maximum=layoutData(layout(),"7|H7654321098DWALRBVPT");
+  assert(maximum.size()==34);
   transfer(maximum,'L');approve();Fixture::reboot();
   const auto every=layout();
-  assert(every.rfind("K|4|7|H7654321098DWALRBV|2|",0)==0);
+  assert(every.rfind("K|4|7|H7654321098DWALRBVPT|2|",0)==0);
   assert(every.find("home.test")==string::npos && every.find("eyJ")==string::npos);
+  for(unsigned i=1;i<=2;++i){
+    assert(send(drop(i,all().apps[i].crc)));
+    approve();
+  }
   for(unsigned i=0;i<4;i++){
     assert(send("@-deadbeef"+hex(i+10,1)+hex(all().faces[i].crc)));
     approve();
@@ -438,12 +444,122 @@ static void networks(){
   linkType=Link::Phone;
   puts("Wi-Fi read consent, USB edit, no keys in replies, cancel, stale, lock, AP pause and forget OK");
 }
+static void productivity(){
+  using namespace Productivity;
+  const auto prefs=Mica::prefs;
+  const auto initial=Fixture::bytes();
+  Mica::prefs={};
+  auto base=layout();
+  assert(send("@Jdeadbeef") && next()=="!stale");
+  transfer(readApp("pomodoro"));approve();
+  transfer(readApp("tasques"));approve();
+  transfer(layoutData(base,"0|0PT1"),'L');approve();
+  assert(widgetAvailable('P') && widgetAvailable('T') && strstr(Mica::prefs.home.pages,"PT"));
+  Timer timer;
+  constexpr time_t utc=1766100000;
+  constexpr uint64_t boot=0xffffffffLL-480;
+  assert(readTimer(timer,boot,utc) && timer.duration()==1500000);
+  assert(timer.toggle(boot) && timer.toggle(boot+5000) && timer.remaining==1495000);
+  assert(timer.toggle(boot+7000) && writeTimer(timer,boot+7000,utc));
+  Fixture::reboot();
+  assert(readTimer(timer,123,utc+100) && timer.left(123)==1395000 && timer.state==Timer::Running);
+  assert(!timer.tick(1395122,20261217) && timer.tick(1395123,20261217));
+  assert(timer.phase==Timer::Short && timer.count(20261217)==1 && !timer.count(20261218));
+  for(int i=1;i<=3;++i){
+    assert(timer.state==Timer::Ready && !timer.tick(20000000,20261217));
+    timer.advance(false,20261217);
+    assert(timer.phase==Timer::Work && timer.toggle(400));
+    assert(timer.tick(1500400,20261217) && timer.valid());
+  }
+  assert(timer.phase==Timer::Long && timer.total==4 && timer.round==4);
+  timer.advance(true,20261217);
+  assert(timer.round==0 && timer.phase==Timer::Work && timer.total==4);
+  assert(timer.toggle(123) && writeTimer(timer,123,utc));
+  Fixture::reboot();
+  assert(readTimer(timer,0,utc+1800) && timer.tick(0,20261218) && !timer.tick(1,20261218));
+  assert(timer.today==1 && timer.total==5);
+  assert(timer.toggle(0) && writeTimer(timer,0,0));
+  Fixture::reboot();
+  assert(readTimer(timer,1,utc) && timer.state==Timer::Paused);
+  timer.every=0;assert(!writeTimer(timer,0,utc));
+  List list;
+  uint32_t version;
+  assert(readTasks(list,version) && !version && !list.count);
+  assert(send("@Jdeadbeef"));approve("!declined",false);
+  assert(send("@Jdeadbeef"));approve("J|00000000|0000000000000000|0");assert(next()=="=");
+  for(unsigned i=0;i<limit;++i){
+    auto &task=list.rows[list.count++];
+    snprintf(task.id,17,"%016u",i+1);
+    strcpy(task.title,("Cita "+std::to_string(i)+" · Cafè | Te").c_str());
+    task.done=i%2;
+  }
+  auto &item=list.rows[2];
+  item.due=20240229;item.priority=1;
+  uint8_t order[limit];
+  assert(list.pending()==12 && list.ordered(order,false)==12 && order[0]==2);
+  assert(list.ordered(order,true)==12 && order[0]==1);
+  uint8_t raw[maxBytes]{};
+  const auto n=list.pack(raw);assert(n);
+  item.due=20230229;assert(!list.valid());item.due=20240229;
+  strcpy(item.base,"1111111111111111");assert(!list.valid());
+  strcpy(list.source,"1234567890abcdef");assert(list.valid());
+  char id[17];strcpy(id,item.id);strcpy(item.id,list.rows[0].id);
+  assert(!list.valid());strcpy(item.id,id);
+  assert(!list.parse(raw,n-1));
+  assert(list.parse(raw,n) && list.count==limit);
+  string body((char *)raw,n);
+  transfer(hex(0)+body+"invalid\n",'T');assert(next()=="!format");
+  transfer(hex(0)+body,'T',true);assert(next()=="!crc");
+  transfer(hex(0)+body,'T');approve("!declined",false);
+  linkType=Link::Usb;
+  transfer(hex(0)+body,'T');
+  assert(request().kind==Kind::TaskEdit && decide(0xdeadbeef,true));
+  auto readback=[&]{
+    assert(next()=="J|"+hex(checksum(raw,n))+"|0000000000000000|24");
+    for(unsigned i=0;i<limit;++i){
+      auto line=next();Task check;
+      assert(line.find("T|")==0 && check.parse(line.data()+2,line.size()-2));
+      assert(!strcmp(check.title,list.rows[i].title));
+    }
+    assert(next()=="=");
+  };
+  readback();
+  transfer(hex(0)+body,'T');assert(next()=="!stale");
+  Fixture::reboot();
+  linkType=Link::Panel;
+  assert(send("@Jdeadbeef"));readback();
+  linkType=Link::Phone;
+  assert(readTasks(list,version) && list.count==limit);
+  const auto old=version;
+  assert(list.remove(0));
+  Fixture::writeFailure(true);assert(!writeTasks(list,version));Fixture::writeFailure(false);
+  assert(writeTasks(list,version) && !writeTasks(list,old));
+  Fixture::reboot();
+  assert(readTasks(list,version) && list.count==limit-1 && version!=old);
+  assert(send("@?deadbeef") && next()[0]=='H');
+  for(int i=0;i<2;++i)assert(next().find("Cita")==string::npos);
+  assert(next()=="=");
+  for(int i=1;i>=0;--i){
+    assert(open(unsigned(i)));
+    assert(send(drop(i,all().apps[i].crc)) && next()=="!active");close();
+    assert(send(drop(i,all().apps[i].crc)));approve();
+  }
+  assert(!strcmp(Mica::prefs.home.pages,"01") && !widgetAvailable('P') && !widgetAvailable('T'));
+  assert(!readTasks(list,version) && !readTimer(timer,1,utc));
+  transfer(readApp("tasques"));approve();
+  assert(readTasks(list,version) && !list.count && !version);
+  assert(send(drop(0,all().apps[0].crc)));approve();
+  Fixture::reboot();assert(Fixture::bytes()==initial);
+  Mica::prefs=prefs;
+  puts("Pomodoro phases, RTC, tasks x24, stale edits, consent, failures, uninstall and widget cleanup OK");
+}
 int main() {
   assert(begin());poll();
   networks();
   webTransfer();webBluetooth();arrange();
   home();
   designs();
+  productivity();
   assert(checksum("123456789",9)==0xcbf43926);
   assert(all().available);
   assert(send("@?deadbeef"));

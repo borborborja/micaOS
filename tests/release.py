@@ -20,6 +20,8 @@ def check(folder, expected=None):
     wanted.update({"Obre-Mica-Web.command","Obre-Mica-Web.cmd","docs/mica-web.html",
                    "Pont/Mica-Web.html","Pont/web_app.py","Pont/web_home.py","Mica Web.app/Contents/MacOS/MicaWeb"})
     wanted.update({"docs/connexions.html","docs/previews/wifi-status.png","docs/previews/web-wireless-ble.png"})
+    wanted.update({"docs/pomodoro-tasques.html","apps/pomodoro.micaapp","apps/tasques.micaapp",
+                   "docs/previews/tasques-widget.png","docs/previews/pomodoro-widget.png","docs/previews/web-tasks-caldav.png"})
     wanted.update({"docs/calendari.html", "Pont/web_calendar.py", "docs/previews/calendar-browser.png",
                    "licenses/ical-js-MPL-2.0.txt", "licenses/ical.js-2.2.1.tgz"})
     wanted.update({"docs/taller.html","docs/casa.html","docs/previews/camera-demo.png","mascotes/receptes.json","mascotes/Xispa.micapet","mascotes/Troc.micapet","mascotes/Nuc.micapet"})
@@ -43,7 +45,8 @@ def check(folder, expected=None):
     subprocess.run(["node","sdk/schema.cjs","--check"],cwd=folder,check=True)
     subprocess.run(["node","sdk/mica.cjs","check",*sorted(designs)],cwd=folder,check=True)
     assert 'href="Prova-micaOS.html#crea"' in (folder/"Comenca-aqui.html").read_text()
-    for link in ("Prova-micaOS.html#calendari", "Prova-micaOS.html#wifi", "Installa-micaOS.html#gestiona", "docs/connexions.html"):
+    for link in ("Prova-micaOS.html#pomodoro", "Prova-micaOS.html#tasques", "docs/pomodoro-tasques.html",
+                 "Prova-micaOS.html#calendari", "Prova-micaOS.html#wifi", "Installa-micaOS.html#gestiona", "docs/connexions.html"):
         assert f'href="{link}"' in (folder/"Comenca-aqui.html").read_text()
     assert 'href="../Installa-micaOS.html#gestiona"' in (folder/"docs/connexions.html").read_text()
     assert 'id="micaManager"' in (folder/"Installa-micaOS.html").read_text()
@@ -51,7 +54,7 @@ def check(folder, expected=None):
     guide=(folder/"docs/mica2.html").read_text(encoding="utf-8")
     assert "<code>hour24 &gt;= 20 || hour24 &lt; 7</code>" in guide
     assert "(!live || second % 2 == 0)</code>" in guide
-    names={"aigua","punts","daus","respira","compta","llengua","repartim","series","casa"}
+    names={"aigua","punts","daus","respira","compta","llengua","repartim","series","casa","pomodoro","tasques"}
     assert {f for f in files if f.startswith("apps/")}=={"apps/"+name+".micaapp" for name in names}
     for name in names:
         data=(folder/"apps"/(name+".micaapp")).read_bytes()

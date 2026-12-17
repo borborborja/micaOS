@@ -53,6 +53,10 @@ Obre **Mica → Apps i mascotes** a la portada. El [taller](taller.md) té cinc 
 
 Amb **Crea-la en local** n’hi ha prou per començar. **Amb IA** només apareix si tens configurat un motor. Et demanarà permís per enviar-li la descripció. El resultat utilitza els mateixos píxels a Pocket i al canell.
 
+## Pomodoro i Tasques
+
+A **Apps i mascotes → Apps**, pots instal·lar [Pomodoro i Tasques](pomodoro-tasques.md) i afegir els ginys des del Taller. A **Tasques → Gestiona** confirma l’accés a la llista, edita-la i desa-la al canell. **Sincronitza amb CalDAV** permet comparar-la amb una subscripció de Calendari o triar un altre compte. La sincronització s’inicia quan tu la demanes.
+
 ## Alarmes compartides
 
 1. Enllaça la Mica per Bluetooth. A Pocket obre **Alarmes compartides → Vincula les alarmes**. Comprova les sis xifres noves i toca **Vincula** al rellotge. Aquesta autorització és per a una sola instal·lació de Pocket.

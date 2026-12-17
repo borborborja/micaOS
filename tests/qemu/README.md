@@ -39,15 +39,17 @@ Es comproven la revisió prèvia, els permisos, la transferència i un altre ini
 
 Per repetir els dos traspassos sense el servei de Mica Web, genera l’instal·lador i executa les mateixes ordres amb `MICA_STATIC_LAB=1`. S’obre una còpia de l’HTML autònom amb l’empremta de laboratori. En les quatre variants es comprova el permís per llegir les xarxes, l’edició, l’ordre, la pausa, la represa i la persistència de les claus després d’una nova arrencada. El panell, al seu torn, comprova que no es retornin contrasenyes i que no s’acceptin revisions obsoletes.
 
-## Migració des de la RC8 fins a la RC11
+En cada traspàs s’instal·len també Pomodoro i Tasques. El test comprova que la llista està desmarcada per defecte, la selecciona i desa una tasca pendent amb accent i prioritat i una de feta. Per Bluetooth les torna a llegir i reobre la segona. La verificació de l’estat després d’un reinici comprova títols, prioritat, contingut i estat de les dues files. Les traces de la consola no poden contenir els títols.
+
+## Migració des de la RC8 fins a la RC12
 
 Compila la RC d’origen amb `tools/firmware.sh --test-qemu` en una carpeta separada amb la mateixa clau pública. Per reproduir el cas amb Wi-Fi, en aquesta còpia de prova afegeix `CHECK_CASE(Mica::setNetwork({"Lab11","sample-fixture"}));` just abans del missatge `cut power during recording` a `tests/qemu/scenario.h`. Utilitza només credencials fictícies. Des de la RC12 compilada, executa l’ordre següent.
 
 ```sh
-python3 tests/qemu/upgrade.py ../micaOS-0.9.0-rc11-source/build/qemu/test-firmware
+python3 tests/qemu/upgrade.py ../micaOS-0.9.0-rc12-source/build/qemu/test-firmware
 ```
 
-El programa crea una flaix temporal i arrenca la versió d’origen amb els perifèrics de prova. A partir de la RC9 també desa un ordre personalitzat de pàgines. Canvia només `app0` per la RC12 sense modificar, fa dues arrencades i llegeix les preferències amb el monitor de QEMU. Si hi ha una Wi-Fi prèvia, comprova els 98 bytes del registre antic dins de la llista nova sense mostrar-ne el contingut. Finalment, recupera el programa anterior a la mateixa partició abans de fer canvis a la llista. El protocol OTA i la recuperació automàtica es proven per separat amb `portal.py` i `rollback.py`.
+El programa crea una flaix temporal i arrenca la versió d’origen amb els perifèrics de prova. A partir de la RC9 també desa un ordre personalitzat de pàgines. Canvia només `app0` per la RC13 sense modificar, fa dues arrencades i llegeix les preferències amb el monitor de QEMU. Si hi ha una Wi-Fi prèvia, comprova els 98 bytes del registre antic dins de la llista nova sense mostrar-ne el contingut. Finalment, recupera el programa anterior a la mateixa partició abans de fer canvis a la llista. El protocol OTA i la recuperació automàtica es proven per separat amb `portal.py` i `rollback.py`.
 
 ## Prova opcional amb Home Assistant
 

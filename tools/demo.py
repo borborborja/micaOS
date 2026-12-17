@@ -17,7 +17,7 @@ def render():
     page = shell((src/"index.html").read_text(), offline=True)
     exporter="\n".join(("function setupDemoProfile(g,el,program,onRestore,homePending){",
         segment(read("main.js"),"  const text=new TextDecoder","  let tab="),
-        "const builtinCasa="+json.dumps((ROOT/"apps/casa.micaapp").read_text())+";",
+        "const builtinApps="+json.dumps([(ROOT/f"apps/{name}.micaapp").read_text() for name in ("casa","pomodoro","tasques")])+";",
         interface("portable.js"),(src/"export.js").read_text(),"}"))
     js = diary.script()+interface("stage.js")+"\n"+workshop(visual=True)+"\n"+exporter+"\n"+"\n".join((src / f).read_text() for f in ("runtime.js","workshop.js","panel.js","pocket.js","app.js"))
     js=js.replace("CHIME_DATA",base64.b64encode((src/"chime.ogg").read_bytes()).decode())

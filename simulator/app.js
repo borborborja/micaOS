@@ -385,7 +385,7 @@
   draw(17);
   if(location.hash==="#panell")go(6);
   if(["#pocket","#alarmes"].includes(location.hash))go(42);
-  if(["#apps","#casa","#camera"].includes(location.hash))el("tryApps").click();
+  if(["#apps","#casa","#camera","#pomodoro","#tasques"].includes(location.hash))el("tryApps").click();
   if(location.hash==="#crea"||location.hash.startsWith("#crea/"))el("tryDesigns").click();
   el("demoBoot").addEventListener("toggle",()=>{
     if(el("demoBoot").open)el("demoBoot").scrollIntoView({block:"nearest"});

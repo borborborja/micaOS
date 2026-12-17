@@ -18,6 +18,7 @@ try{
   await laboratory(async({page,tap,screen,tab})=>{
     await provision({page,tap,tab,staged:standalone?link:null});
     await tab("transfer");await page.uncheck("#copy-face10");await page.check("#copy-wifi");await page.check("#copy-house");await page.check("#copy-bridge");
+    assert(!await page.isChecked("#copy-tasks"));await page.check("#copy-tasks");
     const review=async()=>{
       await page.click("#inspect");
       await page.waitForFunction(()=>!document.querySelector("#review").hidden||document.querySelector("#usbReport").classList.contains("bad"));
@@ -35,14 +36,14 @@ try{
     await page.locator("#inspect").waitFor({timeout:118000});
     const result=await page.textContent("#usbReport");
     assert.match(result,/Configuració rebuda/);
-    assert.equal(config,2);assert.equal(approvals,6);assert.equal(links,standalone?0:1);
-    console.log("Serial console ·",commandCount,"writes, modified digest refused, preview cancelled, six approved updates including a MICA2 app, remapped face and BOOT readback OK");
+    assert.equal(config,2);assert.equal(approvals,9);assert.equal(links,standalone?0:1);
+    console.log("Serial console ·",commandCount,"writes, modified digest refused, preview cancelled, nine approved updates including Pomodoro, Tasques, opt-in list, MICA2 app, remapped face and BOOT readback OK");
     await screen("usb-done");
     await page.click("#usbNetworks summary");
     await wireless({page,box:page.locator("#usbWifiBody"),screen,kind:"usb"});
     await page.click("#leaveWifiUSB");
     await page.locator("#leaveWifiUSB").waitFor({state:"hidden"});
-    assert.equal(approvals,10);
+    assert.equal(approvals,13);
     assert.equal(await page.locator("#usbWifiBody .wnName").count(),0);
   },{standalone,timeout:17000,before:async page=>{
     if(!standalone)await labRoutes(page,digest,link,()=>links++);

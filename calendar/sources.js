@@ -65,7 +65,7 @@ function properties(xml){
       calendar:!!elements(get("resourcetype"),"calendar",CAL).length};
   });
 }
-async function discover(send,s){
+async function discover(send,s,component=""){
   async function inspect(url,op="discover"){
     const response=await query(send,{...s,url},op);
     return {url:response.url,entries:properties(response.body)};
@@ -80,6 +80,11 @@ async function discover(send,s){
     const unique=new Map();
     for(const entry of entries){
       if(!entry.calendar||!entry.href)continue;
+      // RFC 4791 §5.2.3. An absent set makes no restriction on the collection.
+      if(component){
+        const supported=entry.get("supported-calendar-component-set",CAL);
+        if(supported&&!elements(supported,"comp",CAL).some(el=>(el.getAttribute("name")||"").toUpperCase()===component))continue;
+      }
       const target=calendarURL(entry.href,url);
       unique.set(target,{url:target,name:clock.clean(entry.title||"Calendari "+(unique.size+1),60)});
       if(unique.size===100)break;
@@ -101,6 +106,7 @@ async function discover(send,s){
     }
   }
   const found=collections(await inspect(home||info.url,"list"));
+  if(!found.length&&component==="VTODO")throw Error("No s’ha trobat cap llista de tasques. Prova l’adreça completa d’una col·lecció que admeti VTODO.");
   if(!found.length)throw Error("No s’han trobat calendaris. Prova l’adreça completa de la col·lecció CalDAV.");
   return found;
 }

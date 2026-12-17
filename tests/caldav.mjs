@@ -54,7 +54,21 @@ try{
     "DTSTAMP:"+stamp(Date.now()),"DTSTART:"+stamp(Date.now()+300000),"DURATION:PT1H","SUMMARY:Taller de ceràmica",
     "RRULE:FREQ=WEEKLY;COUNT=4","END:VEVENT","END:VCALENDAR",""].join("\r\n");
   assert.equal(await dav("PUT",event,ics),201);
-  await laboratory(async({page:p,screen})=>{
+  const get=uri=>new Promise((resolve,reject)=>{
+    const call=request(url+uri,{method:"GET",ca,auth:user+":"+password},res=>{
+      let value="";res.setEncoding("utf8");res.on("data",s=>value+=s);res.on("end",()=>resolve(value));
+    });
+    call.on("error",reject);call.end();
+  });
+  const task=path+"pendent.ics";
+  const vtodo=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Test//Mica//CA","BEGIN:VTODO","UID:pendent-a-1",
+    "DTSTAMP:"+stamp(Date.now()),"SUMMARY:Comprar cafè","DESCRIPTION:Conserva la nota","PRIORITY:1","STATUS:NEEDS-ACTION",
+    "DUE;VALUE=DATE:20261220","END:VTODO","END:VCALENDAR",""].join("\r\n");
+  assert.equal(await dav("PUT",task,vtodo),201);
+  const daily=vtodo.replace("pendent-a-1","no-repeat").replace("Comprar cafè","Només servidor").replace("STATUS:NEEDS-ACTION",
+    "RRULE:FREQ=DAILY;COUNT=4\r\nDTSTART;VALUE=DATE:20261219\r\nSTATUS:NEEDS-ACTION");
+  assert.equal(await dav("PUT",path+"daily.ics",daily),201);
+  await laboratory(async({page:p,screen,tab,tap})=>{
     await p.click("#manageAgenda");await p.click("#mcAdd");
     await p.selectOption("#mcKind","dav");await p.fill("#mcURL",url+"/");
     await p.fill("#mcLogin",user);await p.fill("#mcPassword",password);await p.click("#mcDiscover");
@@ -71,6 +85,73 @@ try{
     assert.ok([201,204].includes(await dav("PUT",event,ics.replace("Taller de ceràmica","Taller de música").replace("COUNT=4","COUNT=3"))));
     await p.click("#mcRefresh");await wait(()=>document.getElementById("screen").dataset.calendarSize==="3");
     assert.ok((await p.textContent("#mcEvents")).includes("Taller de música"));
+    const untouched=await get(event);
+    await tab("studio");
+    const root=p.locator("#studio");
+    const el=s=>root.locator(s);
+    await el("#appsTab").click();
+    await el('[aria-label="Instal·la · Tasques"]').click();
+    await el("#status").filter({hasText:/Confirma el canvi/}).waitFor();await p.locator('#screen[data-page="-2"]').waitFor();await p.waitForTimeout(1150);await tap(315,338);
+    await el("#status").filter({hasText:/App instal·lada/}).waitFor();
+    await el('[aria-label="Obre · Tasques"]').click();
+    await el('[aria-label="Gestiona · Tasques"]').click();
+    const action=async id=>el("#task"+id).click();
+    const review=async()=>{
+      await action("Compare");await el("#taskReview:not([hidden])").waitFor();
+    };
+    const sync=async()=>{
+      await action("Apply");
+      await el("#taskMessage").filter({hasText:/Llista verificada/}).waitFor();
+    };
+    const save=async()=>{
+      await action("Save");await el("#taskMessage").filter({hasText:/Llista desada/}).waitFor();
+    };
+    await el("#taskDav summary").click();
+    await el("#taskSourceBox:not([hidden])").waitFor();
+    await el("#taskSource").selectOption({index:1});
+    await review();
+    assert.match(await el("#taskChanges").textContent(),/Comprar cafè/);
+    assert.doesNotMatch(await el("#taskChanges").textContent(),/Només servidor|Taller de música/);
+    assert.match(await el("#taskTotals").textContent(),/1 sense importar/);
+    await sync();
+    assert.match(await el("#taskRows").textContent(),/20\/12\/2026/);
+    await el('[aria-label="Completa · Comprar cafè"]').click();
+    await save();await review();
+    assert.match(await el("#taskTotals").textContent(),/1 per enviar/);
+    await action("Done");await tap(312,94);await p.waitForTimeout(460);
+    await screen("tasks-caldav");await sync();
+    const checked=await get(task);
+    assert.match(checked,/STATUS:COMPLETED/);assert.match(checked,/PERCENT-COMPLETE:100/);
+    assert.match(checked,/DESCRIPTION:Conserva la nota/);
+    await action("Done");await el('[aria-label="Reobre · Comprar cafè"]').click();await save();
+    await review();await sync();
+    const undone=await get(task);
+    assert.match(undone,/STATUS:NEEDS-ACTION/);assert.doesNotMatch(undone,/\nCOMPLETED:/);
+    assert.ok([200,204].includes(await dav("PUT",task,undone.replace("Comprar cafè","Comprar te"))));
+    await review();await sync();await action("Pending");
+    assert.match(await el("#taskRows").textContent(),/Comprar te/);
+    await el('[aria-label="Edita · Comprar te"]').click();
+    await el("#taskTitle").fill("Comprar pa");await action("Add");await save();
+    await review();
+    const another=undone.replace("Comprar cafè","Comprar llet");
+    assert.ok([200,204].includes(await dav("PUT",task,another)));
+    await action("Apply");await el("#taskMessage").filter({hasText:/Ha canviat una tasca/}).waitFor();
+    assert.match(await get(task),/Comprar llet/);
+    await review();assert.match(await el(".taskChange.conflict").textContent(),/Comprar pa.*Comprar llet/);
+    assert.equal(await el(".taskChange.conflict select").inputValue(),"keep");
+    await el(".taskChange.conflict select").selectOption("pull");await sync();
+    await el("#taskTitle").fill("Cafè, pa i llet");await action("Add");await save();
+    await review();
+    const choose=el(".taskChange").filter({hasText:"Cafè, pa i llet"}).locator("select");
+    assert.equal(await choose.inputValue(),"local");
+    await choose.selectOption("create");await sync();
+    await review();assert.match(await el("#taskTotals").textContent(),/2 iguals/);await action("Back");
+    await el('[aria-label="Treu · Comprar llet"]').click();await el('[aria-label="Confirma · Comprar llet"]').click();await save();
+    assert.match(await get(task),/Comprar llet/);
+    assert.equal(await get(event),untouched);
+    await action("Exit");
+    await tab("start");await p.click("#manageAgenda");
+    console.log("Tasques · real Radicale TLS, saved subscription, VTODO import, create, complete, reopen, pull, 412, conflict, private removal and untouched VEVENT OK");
     assert.ok([200,204].includes(await dav("DELETE",event)));
     await p.click("#mcRefresh");await wait(()=>document.getElementById("screen").dataset.calendarSize==="0");
     assert.equal(await p.locator("#mcEvents .mcEvent").count(),0);

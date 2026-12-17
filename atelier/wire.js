@@ -32,9 +32,9 @@ function inventory(lines) {
     const graphic=face||f.length===9;
     if((face ? f.length===9 && /^1[0-3]$/.test(f[1]) && /^[01]$/.test(f[8]) :
        f[0]==="A" && (f.length===8 || (f.length===9 && f[8]==="2")) && /^[0-7]$/.test(f[1])) &&
-       /^[a-z][a-z0-9_]{0,11}$/.test(f[2]) && !(graphic&&f[2]==="casa") &&
+       /^[a-z][a-z0-9_]{0,11}$/.test(f[2]) && !(graphic&&["casa","pomodoro","tasques"].includes(f[2])) &&
        /^\d{1,5}$/.test(f[3]) && +f[3]>0 && +f[3]<=65535 && /^\d{1,5}$/.test(f[4]) && +f[4]>0 &&
-       +f[4]<=(graphic?MicaDesign.maxBytes:f[2]==="casa"?4096:2048) &&
+       +f[4]<=(graphic?MicaDesign.maxBytes:["casa","tasques"].includes(f[2])?4096:2048) &&
        /^[a-f0-9]{8}$/.test(f[5]) && label(f[6],22) && /^[0-4]$/.test(f[7]) &&
        !list.some(a=>a.id===f[2]) && !slots.has(f[1]) && !(damage & (1<<Number(f[1])))) {
       slots.add(f[1]);
@@ -105,7 +105,7 @@ async function requestStudio(op,detail="",bytes=null) {
     if(bytes) {
       const digest=crc(bytes);
       const header=enc.encode("@+"+id+op+hex(bytes.length,4)+digest);
-      report("Enviant "+(op==="P"?"la mascota":op==="F"?"l’esfera":op==="H"?"Casa":op==="W"?"les xarxes":op==="B"?"els ajustos":op==="L"?"l’inici":"l’app")+"…",false,0);
+      report("Enviant "+(op==="P"?"la mascota":op==="F"?"l’esfera":op==="H"?"Casa":op==="W"?"les xarxes":op==="T"?"les tasques":op==="B"?"els ajustos":op==="L"?"l’inici":"l’app")+"…",false,0);
       if(service.wide)await sender(concat(header,bytes));
       else {
         await sender(header);
@@ -129,11 +129,22 @@ async function requestStudio(op,detail="",bytes=null) {
       if(!ticket.inbox.length && service.read) {
         const batch=await service.read();
         verify();
-        for(const s of batch)if(s.startsWith("@"+id) && s.length<=143 && ticket.inbox.length<16)ticket.inbox.push(s);
+        for(const s of batch)if(s.startsWith("@"+id) && s.length<=143 && ticket.inbox.length<28)ticket.inbox.push(s);
       }
       while(ticket.inbox.length) {
         const row=ticket.inbox.shift().slice(9);
         if(row[0]==="!")throw Error(reasons[row.slice(1)]||"El rellotge ha rebutjat el canvi.");
+        if(op==="J"||op==="T"){
+          if(row==="?"&&!review){
+            review=true;expiry=Date.now()+52000;
+            const code=op==="J"?id:crc(bytes);
+            report((op==="J"?"Permet compartir la llista":"Confirma la llista nova")+" al rellotge. Comprova el codi "+code+".");
+            service.approval?.();continue;
+          }
+          if(row==="=")return MicaTasks.read(lines,crc);
+          if(lines.length>=MicaTasks.limit+1)throw Error("Resposta de tasques massa gran.");
+          lines.push(row);continue;
+        }
         if(op==="N"||op==="W"){
           if(row==="?"&&!review){
             review=true;expiry=Date.now()+52000;

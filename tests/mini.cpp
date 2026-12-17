@@ -19,6 +19,12 @@ int main() {
   std::mt19937 rng{0x0198407a};
   unsigned tested=0;
   auto accept=[&](const std::string &bytes) {return app.load(bytes.data(),bytes.size(),0x42552);};
+  for(auto id:{focusId,tasksId}){
+    auto pkg=readApp(id);
+    assert(accept(pkg) && !strcmp(app.info.id,id));
+    assert(!accept(pkg+"\n"));
+    pkg[pkg.find("|1|")+1]='2';assert(!accept(pkg));
+  }
   const auto native=readApp(homeId);
   assert(accept(native) && !strcmp(app.info.id,homeId));
   std::string forged=native;

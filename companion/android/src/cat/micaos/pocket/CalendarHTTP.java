@@ -23,13 +23,37 @@ final class CalendarHTTP {
   static final int LIMIT=2*1024*1024;
   private static final String NS=" xmlns:d=\"DAV:\" xmlns:c=\"urn:ietf:params:xml:ns:caldav\"";
   static final String PROPS="<d:propfind"+NS+"><d:prop><d:resourcetype/><d:displayname/><d:current-user-principal/>"+
-    "<c:calendar-home-set/></d:prop></d:propfind>";
+    "<c:calendar-home-set/><c:supported-calendar-component-set/></d:prop></d:propfind>";
   static String report(String start,String end)throws IOException{
     if(!start.matches("20[0-9]{6}T[0-9]{6}Z")||!end.matches("20[0-9]{6}T[0-9]{6}Z")||start.compareTo(end)>=0)
       throw new IOException();
     return "<c:calendar-query"+NS+"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter>"+
       "<c:comp-filter name=\"VCALENDAR\"><c:comp-filter name=\"VEVENT\"><c:time-range start=\""+start+
       "\" end=\""+end+"\"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>";
+  }
+  static final String TODOS="<c:calendar-query"+NS+"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter>"+
+    "<c:comp-filter name=\"VCALENDAR\"><c:comp-filter name=\"VTODO\"/></c:comp-filter></c:filter></c:calendar-query>";
+  static void put(JSONObject data,BasicHttpEntityEnclosingRequest request)throws Exception{
+    String name=data.getString("member"),tag=data.getString("etag"),body=data.getString("body");
+    if(!data.getBoolean("confirm")||!name.matches("[a-zA-Z0-9._~-]{1,180}\\.ics")||
+        body.getBytes(UTF_8).length>24576||body.indexOf(0)>=0||
+        !body.startsWith("BEGIN:VCALENDAR\r\n")||!body.endsWith("END:VCALENDAR\r\n"))throw new IOException();
+    String[] markers={"BEGIN:VCALENDAR","BEGIN:VTODO","END:VTODO","END:VCALENDAR"};
+    int at=0;
+    for(String line:body.replaceAll("\r\n[ \t]","").toUpperCase(java.util.Locale.ROOT).split("[\r\n]+")){
+      if(line.startsWith("BEGIN:")||line.startsWith("END:")){
+        if(at==markers.length||!markers[at++].equals(line))throw new IOException();
+      }
+      if(line.matches("(METHOD|ATTENDEE|ORGANIZER|RRULE|RDATE|EXRULE|EXDATE|DURATION|RECURRENCE-ID)[:;].*"))throw new IOException();
+    }
+    if(at!=markers.length)throw new IOException();
+    if(tag.equals("*")&&name.matches("mica-[a-f0-9]{16}\\.ics"))request.setHeader("If-None-Match","*");
+    else if(tag.matches("\"[!#-\\x5b\\x5d-\\x7e]{1,160}\""))request.setHeader("If-Match",tag);
+    else throw new IOException();
+    StringEntity entity=new StringEntity(body,"UTF-8");
+    request.setHeader("Content-Type","text/calendar; charset=utf-8");
+    request.setHeader("Content-Length",Long.toString(entity.getContentLength()));
+    request.setEntity(entity);
   }
   static URI address(String raw)throws IOException{
     URI url=URI.create(raw);
@@ -38,15 +62,20 @@ final class CalendarHTTP {
         url.getPort()==0||url.getPort()>65535||url.getRawAuthority().contains("%"))throw new IOException();
     return url;
   }
-  static JSONObject read(JSONObject data)throws Exception{
+  static JSONObject read(JSONObject data)throws Exception{return read(data,false);}
+  static JSONObject read(JSONObject data,boolean tasks)throws Exception{
     URI url=address(data.getString("url"));
     String op=data.getString("op"),login=data.optString("login"),pass=data.optString("password");
-    if(!Arrays.asList("ics","discover","list","report").contains(op)||login.contains(":")||
+    if(!(tasks?Arrays.asList("discover","list","todos","putTodo"):Arrays.asList("ics","discover","list","report")).contains(op)||
+       login.contains(":")||java.util.regex.Pattern.compile("[\\x00-\\x1f\\x7f]").matcher(login+pass).find()||
        login.isEmpty()!=pass.isEmpty()||login.length()>320||pass.length()>512)throw new IOException();
-    String method=op.equals("ics")?"GET":op.equals("report")?"REPORT":"PROPFIND";
+    boolean write=op.equals("putTodo"),todos=op.equals("todos");
+    String method=write?"PUT":op.equals("ics")?"GET":(op.equals("report")||todos)?"REPORT":"PROPFIND";
     String path=url.getRawPath();
     if(path==null||path.isEmpty())path="/";
     if(url.getRawQuery()!=null)path+="?"+url.getRawQuery();
+    if((write||todos)&&(!path.endsWith("/")||url.getRawQuery()!=null))throw new IOException();
+    if(write)path+=data.getString("member");
     BasicHttpEntityEnclosingRequest request=new BasicHttpEntityEnclosingRequest(method,path);
     request.setHeader("Host",url.getRawAuthority());
     request.setHeader("Connection","close");
@@ -55,8 +84,9 @@ final class CalendarHTTP {
     request.setHeader("Accept",op.equals("ics")?"text/calendar, */*":"application/xml, text/xml");
     if(!login.isEmpty())request.setHeader("Authorization","Basic "+
         Base64.encodeToString((login+":"+pass).getBytes(UTF_8),Base64.NO_WRAP));
-    if(!op.equals("ics")){
-      String xml=op.equals("report")?report(data.getString("start"),data.getString("end")):PROPS;
+    if(write)put(data,request);
+    else if(!op.equals("ics")){
+      String xml=todos?TODOS:op.equals("report")?report(data.getString("start"),data.getString("end")):PROPS;
       StringEntity entity=new StringEntity(xml,"UTF-8");
       request.setHeader("Depth",op.equals("discover")?"0":"1");
       request.setHeader("Content-Type","application/xml; charset=utf-8");
@@ -89,6 +119,7 @@ final class CalendarHTTP {
         HttpResponse response=link.receiveResponseHeader();
         int status=response.getStatusLine().getStatusCode();
         JSONObject out=new JSONObject().put("status",status);
+        if(write)return out;
         Header target=response.getFirstHeader("Location");
         if(status>=300&&status<400&&target!=null&&target.getValue().length()<=2048)out.put("location",target.getValue());
         if(status!=200&&status!=207)return out;

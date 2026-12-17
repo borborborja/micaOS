@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check an in-place RC8, RC9, RC10 or RC11 to RC12 settings migration on a disposable QEMU flash."""
+"""Check an in-place RC8, RC9, RC10, RC11 or RC12 to RC13 settings migration on a disposable QEMU flash."""
 from pathlib import Path
 import argparse
 import tempfile
@@ -55,8 +55,8 @@ def run(previous):
                 vm.request("stop")
                 assert not vm.read("Mica::storageError") & 255
                 assert vm.read("Mica::locked") & 255
-                now = preferences(vm, 152)
-                assert int.from_bytes(now[:4], "little") == 4 and now[4:132] == old[4:132]
+                now = preferences(vm, 156)
+                assert int.from_bytes(now[:4], "little") == 5 and not any(now[151:153]) and now[4:132] == old[4:132]
                 assert now[132:151] == (old[132:151] if schema == 4 else bytes(19))
                 if wifi and wifi[0]:
                     known = preferences(vm, 108, "known")
@@ -64,7 +64,7 @@ def run(previous):
                 assert "mount failed" not in vm.trace()
         if wifi and wifi[0]:
             print("Single wireless record migrated, SSID and credential retained privately across both boots", flush=True)
-        print("Unmodified RC12 booted twice, retained all preferences, home order and PIN", flush=True)
+        print("Unmodified RC13 booted twice, retained all preferences, home order and PIN", flush=True)
 
         app(path, previous)
         with Machine(path, previous) as vm:
@@ -73,12 +73,12 @@ def run(previous):
             if wifi and wifi[0]:
                 assert preferences(vm, 98, "wifi") == wifi
             assert "gestures and lamp preferences restored" in vm.trace()
-        print("Previous firmware re-read its settings, home, screen PIN and notes after RC12", flush=True)
+        print("Previous firmware re-read its settings, home, screen PIN and notes after RC13", flush=True)
 
 
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without -O so assertions are enabled")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("previous", type=Path, help="RC8, RC9, RC10 or RC11 build/qemu/test-firmware directory")
+    parser.add_argument("previous", type=Path, help="RC8, RC9, RC10, RC11 or RC12 build/qemu/test-firmware directory")
     run(parser.parse_args().previous.resolve())

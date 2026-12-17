@@ -61,6 +61,7 @@ jobs:
           build/flash/env/bin/python tests/flash.py
           node tests/calendar.cjs
           node tests/wifi.cjs
+          node tests/productivity.cjs
           if command -v google-chrome >/dev/null; then
             export CHROME_BIN="$(command -v google-chrome)"
             echo "CHROME_BIN=$CHROME_BIN" >> "$GITHUB_ENV"

@@ -35,7 +35,7 @@ static void clocks() {
     Options prev;
     prev.schema=2;prev.triple=Buttons::App;strcpy(prev.targets[1],"llanterna");
     prev.swipes=0xfd;prev.lightTone=0xfa;prev.lightLevel=0xfb;
-    assert(migratePrefs(prev) && prev.valid() && prev.schema==4);
+    assert(migratePrefs(prev) && prev.valid() && prev.schema==5);
     assert(prev.swipes==QuickApps && !prev.lightTone && prev.lightLevel==3);
     assert(prev.triple==Buttons::App && !strcmp(prev.targets[1],"llanterna"));
     prev.swipes=QuickAlerts;assert(prev.valid());
@@ -68,9 +68,20 @@ static void clocks() {
     }
     order={};
     for(auto c:HomeOrder::codes)if(c)assert(order.append(c));
-    assert(order.valid() && order.size()==18 && order.clocks()==10 && !order.append('5'));
-    assert(order.move(0,17) && order.move(17,0) && !strcmp(order.pages,HomeOrder::codes));
+    assert(order.valid() && order.size()==20 && order.clocks()==10 && !order.append('5'));
+    assert(order.move(0,19) && order.move(19,0) && !strcmp(order.pages,HomeOrder::codes));
     order.pages[HomeOrder::limit]='D';assert(!order.valid());
+  }
+  {
+    Options old;
+    old.schema=4; old.face=9;strcpy(old.home.pages,"0123456789DWALRBVH");
+    old.home.pages[19]=char(0xff);
+    Options converted;
+    memcpy(&converted,&old,prefsV4);
+    assert(migratePrefs(converted) && converted.face==9 && converted.home.append('P') && converted.home.append('T'));
+    assert(!strcmp(converted.home.visible(1023,true,true,true).pages,HomeOrder::codes));
+    assert(!strcmp(converted.home.visible(1023,true).pages,old.home.pages));
+    old.home.pages[18]='T';assert(!migratePrefs(old));
   }
   { // NVS migration keeps the legacy gesture and all user choices.
     Options prev;

@@ -6,14 +6,29 @@
 // A miniapp is data, never native code. No jumps inside actions, external
 // calls, background tasks or access to the clock, microphone or user data.
 namespace Mini {
-// The only native package. Match the bytes before granting a slot to the
-// built-in Casa screen. User-authored programs cannot request its permissions.
+// A native screen is only reachable by installing the exact manifest.
+// A user-authored package cannot take over its ID, capabilities or state.
 inline constexpr char homeId[]="casa";
 inline constexpr char homeManifest[]=R"mica(MICA1|casa|1|2|Casa|Home Assistant · Wi-Fi
 S|183c7eff66666e7e|Home Assistant|Configura al Taller|-|0
 B|Casa|a=0
 )mica";
 inline constexpr unsigned homeBytes=sizeof(homeManifest)-1;
+inline constexpr char focusId[]="pomodoro";
+inline constexpr char focusManifest[]=R"mica(MICA1|pomodoro|1|3|Pomodoro|Concentració i pauses
+S|085a3c7effff7e3c|25:00|4 rondes|-|0
+B|Comença|a=0
+)mica";
+inline constexpr unsigned focusBytes=sizeof(focusManifest)-1;
+inline constexpr char tasksId[]="tasques";
+inline constexpr char tasksManifest[]=R"mica(MICA1|tasques|1|2|Tasques|Llista i CalDAV
+S|3c42a59991a55a3c|Tasques|Nova tasca|-|0
+B|Afegeix|a=0
+)mica";
+inline constexpr unsigned tasksBytes=sizeof(tasksManifest)-1;
+inline bool native(const char *id){
+  return !strcmp(id,homeId) || !strcmp(id,focusId) || !strcmp(id,tasksId);
+}
 constexpr unsigned slots=8, pages=8, buttons=3, actions=12, maxBytes=2048;
 constexpr uint16_t hideable=0x19f; // assistant, recorder, today, clocks, weather, orbit, music
 constexpr uint16_t maxValue=9999;
@@ -130,7 +145,9 @@ struct Program {
            strspn(fields[1],"abcdefghijklmnopqrstuvwxyz0123456789_")!=strlen(fields[1]) ||
            !number(fields[2],65535,a) || !a || !number(fields[3],4,b) ||
            !text(fields[4],22) || !text(fields[5],30))return false;
-        if(!strcmp(fields[1],homeId) && (size!=homeBytes || memcmp(raw,homeManifest,size)))return false;
+        if((!strcmp(fields[1],homeId) && (size!=homeBytes || memcmp(raw,homeManifest,size))) ||
+           (!strcmp(fields[1],focusId) && (size!=focusBytes || memcmp(raw,focusManifest,size))) ||
+           (!strcmp(fields[1],tasksId) && (size!=tasksBytes || memcmp(raw,tasksManifest,size))))return false;
         strcpy(info.id,fields[1]);strcpy(info.title,fields[4]);strcpy(info.subtitle,fields[5]);
         info.revision=uint16_t(a);info.tint=uint8_t(b);
       } else if(!strcmp(line,"S")) {

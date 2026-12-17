@@ -5,7 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ATELIER = ROOT / "atelier"
-APP_IDS = ("aigua", "casa", "daus", "respira", "punts", "llengua", "compta", "series", "repartim")
+APP_IDS = ("aigua", "casa", "daus", "respira", "punts", "llengua", "compta", "series", "repartim", "pomodoro", "tasques")
 DESIGN_FILES = ("faces/marea.micaface", "faces/meridia.micaface", "faces/radar.micaface",
                 "faces/refugi.micaface", "apps/pot.micaapp", "apps/ritme.micaapp", "apps/llanterna.micaapp")
 EXAMPLE_FILES = ("Xispa.micapet", "Troc.micapet", "Nuc.micapet", "receptes.json")
@@ -35,13 +35,20 @@ def workshop(*, visual=False):
         "EXAMPLES": json.loads((ROOT / "mascotes/receptes.json").read_text(encoding="utf-8")),
     }.items():
         script = script.replace("/*" + marker + "*/", json.dumps(value, ensure_ascii=False).replace("<", "\\u003c"))
-    for name in ("wire", "apps", "arrange", "casa", "pixels", "import", "creator", "paint", "coat"):
+    for name in ("wire", "apps", "arrange", "casa", "tasks", "pixels", "import", "creator", "paint", "coat"):
         script = script.replace(f"/*{name}*/", read(f"{name}.js"))
     shared = [(ROOT / "sdk" / item).read_text(encoding="utf-8") for item in ("buttons.js","mica.js")]
     networks = read("wifi.js").replace("/*WIFI_STYLE*/", json.dumps(read("wifi.css"), ensure_ascii=False))
-    script = "\n".join(shared + [networks,script])
+    script = "\n".join(shared + [networks,read("taskwire.js"),script])
     assert "</script" not in script.lower()
     return script
+
+
+def task_dav():
+    # Keep one URL policy, discovery flow and multistatus parser for events
+    # and tasks. A panel never needs the DAV client or third-party parser.
+    common = (ROOT / "calendar/sources.js").read_text(encoding="utf-8")
+    return read("taskdav.js").replace("/*DAV_COMMON*/", common[:common.index("async function fetchEvents(")])
 
 
 def portal():
@@ -50,7 +57,7 @@ def portal():
 
 
 def native_document():
-    return read("native.html").replace("/*TALLER*/", workshop()).replace("/*POCKET*/", read("native.js"))
+    return read("native.html").replace("/*TALLER*/", workshop()+"\n"+task_dav()).replace("/*POCKET*/", read("native.js"))
 
 
 if __name__ == "__main__":

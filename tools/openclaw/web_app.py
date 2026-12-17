@@ -304,6 +304,7 @@ class Browser:
 
     def handle(self,app,request,path,raw,profile):
         if path=="/web/calendar":return calendar_request(raw)
+        if path=="/web/tasks":return calendar_request(raw,tasks=True)
         if path=="/web/home":return self.controls.handle(raw)
         if path=="/web/vault":return self.vault.handle(raw)
         if path=="/web/detect":

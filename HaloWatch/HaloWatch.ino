@@ -329,6 +329,8 @@ static void menu_build() {
 #include "privacy.h"
 #include "power.h"
 #include "system_screen.h"
+#include "focus_screen.h"
+#include "tasks_screen.h"
 #include "home_screen.h"
 #include "wifi_screen.h"
 #include "settings.h"
@@ -389,6 +391,7 @@ static void update(float dt) {
   system_tick();
   if (Mica::closing) { House::stopVideo(); ++Mica::frames; stop_layout(); return; }
   clocks_tick();
+  Focus::tick();
   halo_finger_update();  // палец — раз в кадр, в начале
   power_tick(dt);        // Always On и сон, кнопка BOOT — до циферблата: в Always On цифры сменяются без прокрутки
   clock_tick();
@@ -399,6 +402,7 @@ static void update(float dt) {
   // state so a lock also tears down an active call, panel or local game.
   const bool was_locked=Mica::locked.exchange(dp_locked);
   if(dp_locked || pw_mode!=PW_ACTIVE || ringing || notice.serial)HomePages::clockOnly();
+  TaskApp::protect();
   if (!was_locked && dp_locked) {
     if(WifiScreen::page!=WifiScreen::Closed)WifiScreen::leave();
     Privacy::reset();

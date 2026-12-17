@@ -69,6 +69,12 @@ hw.camera.front=none
 hw.camera.back=none
 disk.dataPartition.size=3G
 AVD
+# A fresh 6 GiB filesystem, with space allocated as the test writes to it.
+# Only this temporary AVD is touched. Use the SDK's own Android ext4 tools.
+if [[ "${MICA_AVD_SPARSE:-0}" == 1 ]]; then
+  "${PYTHON:-python3}" -c 'import sys;open(sys.argv[1],"xb").truncate(6*1024**3)' "$avd/userdata-qemu.img"
+  "$ANDROID_HOME/emulator/bin64/mkfs.ext4" -q -b 4096 -F -L data "$avd/userdata-qemu.img"
+fi
 emulator -avd "$MICA_NETSIM" -no-window -no-audio -no-snapshot -no-boot-anim \
     -port "$port" -gpu swiftshader_indirect -memory 2048 -cores 2 > "$ANDROID_AVD_HOME/log" 2>&1 &
 emulator_pid=$!

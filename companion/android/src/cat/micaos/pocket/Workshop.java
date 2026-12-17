@@ -32,7 +32,7 @@ final class Workshop {
   private int exportKey;
   private byte[] document;
   private AlertDialog authorization,discard;
-  private boolean imagining,homePending;
+  private boolean imagining,homePending,tasksPending;
 
   private final String initialTab;
   Workshop(Main ui,String tab){
@@ -121,11 +121,11 @@ final class Workshop {
   }
   void requestClose(){
     if(closed)return;
-    if(!homePending){close();return;}
+    if(!homePending&&!tasksPending){close();return;}
     if(discard!=null && discard.isShowing())return;
     discard=new AlertDialog.Builder(ui)
       .setTitle("Tanca el Taller?")
-      .setMessage("Es perdran els canvis de l’inici que encara no hagis sincronitzat.")
+      .setMessage("Es perdran els canvis que encara no hagis desat al rellotge.")
       .setNegativeButton("Continua editant",null)
       .setPositiveButton("Descarta",(d,w)->close()).show();
   }
@@ -186,15 +186,16 @@ final class Workshop {
           ok(id,new JSONObject().put("connected",ui.link.connected).put("tab",initialTab)
               .put("ai",provider()!=0).put("provider",Brain.providers[provider()]));
           return;
-        case "pendingHome":
-          homePending=message.getBoolean("value");
-          if(!homePending && discard!=null)discard.dismiss();
+        case "pendingHome":case "pendingTasks":
+          if("pendingHome".equals(message.getString("action")))homePending=message.getBoolean("value");
+          else tasksPending=message.getBoolean("value");
+          if(!homePending && !tasksPending && discard!=null)discard.dismiss();
           ok(id,true);
           return;
         case "send":{
           byte[] bytes=Base64.decode(message.getString("frame"),Base64.NO_WRAP);
           if(!ui.link.connected||!ui.link.peer().equals(peer)||bytes.length<10||bytes.length>172||
-              bytes[0]!='@'||"?DIKSN+:=-MX".indexOf(bytes[1])<0)throw new IOException();
+              bytes[0]!='@'||"?DIKSNJ+:=-MX".indexOf(bytes[1])<0)throw new IOException();
           String nonce=new String(bytes,2,8,UTF_8);
           if(!nonce.matches("[a-f0-9]{8}")||nonce.equals("00000000"))throw new IOException();
           if(bytes[1]==':'||bytes[1]=='='||bytes[1]=='X'){
@@ -204,6 +205,30 @@ final class Workshop {
           ui.link.studio(bytes,accepted->{
             if(accepted)ok(id,true);
             else error(id,"La Mica no ha acceptat el paquet. Comprova l’enllaç i torna-hi.");
+          });
+          return;
+        }
+        case "taskDigest":{
+          byte[] bytes=message.getString("value").getBytes(UTF_8);
+          if(bytes.length>4096)throw new IOException();
+          byte[] digest=java.security.MessageDigest.getInstance("SHA-256").digest(bytes);
+          StringBuilder value=new StringBuilder();
+          for(int i=0;i<8;i++)value.append(String.format(java.util.Locale.ROOT,"%02x",digest[i]&255));
+          ok(id,value.toString());
+          return;
+        }
+        case "taskSources":
+        case "taskRequest":{
+          final boolean sources="taskSources".equals(message.getString("action"));
+          final String owner=peer;
+          worker.submit(()->{
+            try{
+              if(closed||owner.isEmpty()||!owner.equals(ui.link.peer()))throw new IOException();
+              if(sources){ok(id,CalendarPage.savedForTasks(ui,null));return;}
+              JSONObject data=message.getJSONObject("request");
+              if(data.has("saved"))CalendarPage.savedForTasks(ui,data);
+              ok(id,CalendarHTTP.read(data,true));
+            }catch(Exception e){error(id,"No s’ha pogut accedir a les tasques. Revisa la connexió i els permisos de CalDAV.");}
           });
           return;
         }

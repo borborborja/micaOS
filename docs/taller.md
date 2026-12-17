@@ -92,6 +92,8 @@ Les cel·les sense ús, a la dreta de cada fila, han de ser completament transpa
 | Fitxer del catàleg | Què fa |
 |---|---|
 | [Casa](../apps/casa.micaapp) | Connexió Wi-Fi amb Home Assistant. [Configura càmeres, sensors, controls i el giny](casa.md). |
+| [Pomodoro](../apps/pomodoro.micaapp) | Sessions de concentració i pauses, amb [giny de control](pomodoro-tasques.md). |
+| [Tasques](../apps/tasques.micaapp) | Fins a 24 pendents o fetes, [giny i sincronització manual amb CalDAV](pomodoro-tasques.md). |
 | [Gots d’aigua](../apps/aigua.micaapp) | Comptador manual de gots de 250 ml. El dia es reinicia amb un botó. |
 | [Daus](../apps/daus.micaapp) | Dues tirades i la suma. |
 | [Respira](../apps/respira.micaapp) | Una ronda de quatre i sis segons. |
@@ -105,7 +107,7 @@ Les cel·les sense ús, a la dreta de cada fila, han de ser completament transpa
 
 **Apps → Memòria i espai** informa de l’espai de fitxers, la mida de les miniaplicacions i la de la mascota. En connectar la placa també es veu la RAM interna disponible, el mínim des de l’arrencada i la PSRAM lliure. Prem **Actualitza** per obtenir una altra lectura.
 
-El catàleg MICA1 ofereix **nou apps** i el rellotge admet **vuit instal·lacions simultànies**. Cada fitxer MICA1 pot tenir fins a 2.048 bytes. Els vuit exemples locals sumen 2.494 bytes. El paquet de Casa ocupa 113 bytes. En configurar-la, el perfil de fins a 4.096 bytes substitueix aquest paquet a la mateixa plaça. El Taller mostra la mida actual.
+El catàleg MICA1 ofereix **onze apps** i el rellotge admet **vuit instal·lacions simultànies**. Cada fitxer MICA1 pot tenir fins a 2.048 bytes. Els vuit exemples locals sumen 2.494 bytes. Pomodoro i Tasques tenen paquets de 104 i 98 bytes. En fer-los servir, els substitueixen el registre de 32 bytes de la sessió i la llista de fins a 2.973 bytes. El paquet de Casa ocupa 113 bytes. En configurar-la, el perfil de fins a 4.096 bytes substitueix aquest paquet a la mateixa plaça. El Taller mostra la mida actual.
 
 Les quatre esferes MICA2 d’exemple sumen **2.717 bytes** compilats. Les tres apps gràfiques sumen **3.406 bytes**. La llanterna integrada de la RC8 ja és al firmware. Només cal instal·lar-la si en vols una còpia al menú o una versió personalitzada. Cada disseny admet fins a 12 KiB. Les esferes disposen de quatre places addicionals i les apps gràfiques ocupen cadascuna una de les vuit places d’app. La mida del fitxer font del navegador no és l’espai que ocupa al canell.
 

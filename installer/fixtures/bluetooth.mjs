@@ -83,7 +83,7 @@ try{
     await page.click("#bleWear");await report(/mateixa esfera/);
     await page.click("#quickBLE summary");await page.click("#cloneBLE summary");
     await page.uncheck("#bt-copy-face10");
-    for(const key of ["wifi","house","bridge"]){
+    for(const key of ["wifi","house","bridge","tasks"]){
       const option=page.locator("#bt-copy-"+key);
       assert(!await option.isChecked());await option.check();
     }
@@ -167,6 +167,15 @@ try{
     const contents=box.locator("#installed"),capacity=box.locator("#capacity");
     assert.match(await contents.textContent(),/Gots d’aigua/);
     await screen("ble-workshop");
+    await box.locator('[aria-label="Gestiona · Tasques"]').click();
+    await box.locator("#taskRows").filter({hasText:"Pa i cafè"}).waitFor();
+    await box.locator("#taskDone").click();
+    await box.locator("#taskRows").filter({hasText:"Regar"}).waitFor();
+    await box.locator('[aria-label="Reobre · Regar"]').click();
+    await box.locator("#taskSave").click();
+    await box.locator("#status").filter({hasText:/desada i verificada/}).waitFor();
+    await box.locator("#taskExit").click();
+    await box.locator("#taskEditor").waitFor({state:"hidden"});
     // Returning through the navigation must keep the active workshop target.
     await tab("settings");await tab("studio");
     await connected.filter({hasText:/per a apps/}).waitFor();
@@ -178,9 +187,9 @@ try{
     await dialog.dismiss();await switching;
     assert.equal(await page.getAttribute("#toWrist","aria-pressed"),"true");
     await box.locator("#catalog .row button").first().click();
-    await capacity.filter({hasText:"4 / 8"}).waitFor();
+    await capacity.filter({hasText:"6 / 8"}).waitFor();
     await contents.locator(".danger").last().click();
-    await capacity.filter({hasText:"3 / 8"}).waitFor();
+    await capacity.filter({hasText:"5 / 8"}).waitFor();
     await page.click("#connectDevice");
     await page.click("#quickBLE summary");
     page.once("dialog",d=>d.accept());await page.click("#bleRead");await report(/Aparença copiada/);

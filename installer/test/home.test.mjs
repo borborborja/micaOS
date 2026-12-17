@@ -12,14 +12,14 @@ async function watch(live){
   const tick=ms=>{while(ms>100){g.render(100);ms-=100}g.render(ms)};
   const tap=(x,y,n=70)=>{g.pointer(x,y,1);tick(n);g.pointer(x,y,0);tick(210)};
   const visit=page=>{g.action(page);tick(1040)};
-  const text=ptr=>Buffer.from(g.memory.buffer,ptr,19).toString().split("\0")[0];
+  const text=ptr=>Buffer.from(g.memory.buffer,ptr,21).toString().split("\0")[0];
   const order=()=>text(g.homePreview()),code=()=>String.fromCharCode((g.homeState()>>8)&255);
   const mode=()=>g.homeState()&255;
   const stored=()=>{g.getSettings();return text(g.homeOrder())};
   const restore=(layout,face=0)=>{
     const fields=new Int32Array(g.memory.buffer,g.getSettings(),22);
     fields[2]=face;
-    const raw=Buffer.from(g.memory.buffer,g.homeOrder(),19);
+    const raw=Buffer.from(g.memory.buffer,g.homeOrder(),21);
     raw.fill(0);raw.write(layout);
     const ok=(g.demoRestore||g.applySettings)(epoch);
     tick(80);return ok;
@@ -57,7 +57,7 @@ for(const live of [false,true]){
   test(title+" · visible clock required, uninstalled slots, passive widgets, swipe routing and privacy",async()=>{
     const {g,tap,tick,visit,order,stored,restore,mode,code}=await watch(live);
     assert.equal(restore("0DWALRBV"),1);
-    for(const bad of ["D","0W0","0v","4W0","4","0DWALRBV0","01\n","0123456789DWALRBVH!"]){
+    for(const bad of ["D","0W0","0v","4W0","4","0P","T0","0DWALRBV0","01\n","0123456789DWALRBVH!"]){
       assert.equal(restore(bad),0,bad);assert.equal(stored(),"0DWALRBV");
     }
     visit(47);tap(318,274);assert.equal(order(),"0DWALRBV");
@@ -80,7 +80,7 @@ for(const live of [false,true]){
   });
 }
 test("Home order grammar · optional faces use one digit, distinct from Studio slots",()=>{
-  for(const good of ["","0","DW9","0123456789DWALRBVH"])assert.ok(buttons.validPages(good));
+  for(const good of ["","0","DW9","0123456789DWALRBVH","0123456789DWALRBVHPT"])assert.ok(buttons.validPages(good));
   for(const bad of [false,null,0,"DWW","DD0","0\n","0!","DW","0 ","\0"])assert.ok(!buttons.validPages(bad));
   for(let id=0;id<10;id++)assert.equal(buttons.customFace(id),[4,5,6,7].includes(id));
 });

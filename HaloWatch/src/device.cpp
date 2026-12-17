@@ -75,7 +75,7 @@ bool savePrefs() {
   std::lock_guard<std::mutex> hold(preferenceWrite);
   const Options o = options();
   const Traits t = traits();
-  const bool ok = store.putBytes("prefs4", &o, sizeof(o)) == sizeof(o) &&
+  const bool ok = store.putBytes("prefs5", &o, sizeof(o)) == sizeof(o) &&
                   store.putBytes("traits", &t, sizeof(t)) == sizeof(t);
   storageError = !ok;
   return ok;
@@ -341,7 +341,7 @@ bool setHome(const HomeOrder &order,unsigned face) {
   auto next=options();
   next.home=order;
   next.face=uint8_t(face);
-  if(!next.valid() || store.putBytes("prefs4",&next,sizeof(next))!=sizeof(next))return false;
+  if(!next.valid() || store.putBytes("prefs5",&next,sizeof(next))!=sizeof(next))return false;
   put(prefs,next);
   return true;
 }
@@ -351,7 +351,7 @@ bool setDaily(unsigned minutes,bool enabled) {
   auto next=options();
   next.daily=enabled;
   next.alarm=minutes;
-  if (!next.valid() || store.putBytes("prefs4",&next,sizeof(next))!=sizeof(next))return false;
+  if (!next.valid() || store.putBytes("prefs5",&next,sizeof(next))!=sizeof(next))return false;
   put(prefs,next);
   return true;
 }
@@ -683,6 +683,7 @@ bool applyConfig(cJSON *json) {
     const auto mask=Studio::faceMask();
     for(char c:next.home.pages){
       if(!c)break;
+      if(!Studio::widgetAvailable(c))return false;
       if(HomeOrder::clock(c) && !(mask&(1u<<(c-'0'))))return false;
     }
     if(next.home.custom() && next.home.find(char('0'+next.face))<0){
@@ -833,9 +834,9 @@ void begin() {
   const auto readPrefs=[](const char *key,size_t size,uint32_t schema) {
     prefs={};
     return store.getBytesLength(key)==size && store.getBytes(key,&prefs,size)==size &&
-        prefs.schema==schema && (schema==4 ? prefs.valid() : migratePrefs(prefs));
+        prefs.schema==schema && (schema==5 ? prefs.valid() : migratePrefs(prefs));
   };
-  if(!readPrefs("prefs4",sizeof(prefs),4) && !readPrefs("prefs3",prefsV3,3) &&
+  if(!readPrefs("prefs5",sizeof(prefs),5) && !readPrefs("prefs4",prefsV4,4) && !readPrefs("prefs3",prefsV3,3) &&
       !readPrefs("prefs2",prefsV3,2) &&
       !readPrefs("prefs",legacyPrefs,1))prefs={};
   // Use one atomic NVS blob. Replacing the legacy key avoids restoring a

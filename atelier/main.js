@@ -60,7 +60,7 @@ function makeWorkshop(host,service) {
       endDeckDrag();
       if(!device?.layout && online)$("arrangeEmpty").textContent="Llegint l’inici…";
     }
-    $("sync").disabled=value||!online||!$("homeEditor").hidden;
+    $("sync").disabled=value||!online||!$("homeEditor").hidden||taskPanel.shown();
     for(const k of workshopTabs) {
       $(k).inert=value;
       $(k+"Tab").disabled=value;
@@ -77,11 +77,12 @@ function makeWorkshop(host,service) {
   }
   function changeTab(which) {
     if(removed || busy || !workshopTabs.includes(which))return;
+    if(which!==tab&&!taskPanel.canLeave())return;
     if(tab==="wifi"&&which!==tab&&wifiPanel.dirty){
       wifiPanel.notice("Desa els canvis a la Mica o prem «Desfés» abans de sortir.",true);return;
     }
     const refresh=tab && which==="arrange" && tab!==which && active && online;
-    if(tab!==which){if(tab==="wifi")wifiPanel.reset();report("");closeHome();stopDeck()}
+    if(tab!==which){taskPanel.close();if(tab==="wifi")wifiPanel.reset();report("");closeHome();stopDeck()}
     if(matching && which!=="pets")dismissCoat();
     tab=which;
     host.classList.toggle("editingHome",tab==="arrange");
@@ -116,6 +117,7 @@ function makeWorkshop(host,service) {
   /*apps*/
   /*design*/
   /*casa*/
+  /*tasks*/
   /*pixels*/
   /*import*/
   /*creator*/
@@ -123,7 +125,7 @@ function makeWorkshop(host,service) {
   /*coat*/
   function showConnection() {
     $("dot").classList.toggle("on",!!device);
-    $("sync").disabled=busy||!online||!$("homeEditor").hidden;
+    $("sync").disabled=busy||!online||!$("homeEditor").hidden||taskPanel.shown();
     $("connection").textContent=tab==="arrange" && device?.ready ?
       (deckVirtual?"Rellotge virtual":service.wide?"Mica · Wi-Fi":"Mica · Bluetooth") : device ?
       (device.demo?(service.live?"Web · ":"Mostra · "):"")+(device.ready?format(device.free)+" per a apps i notes":"Espai no disponible") :
@@ -138,7 +140,7 @@ function makeWorkshop(host,service) {
   $("sync").onclick=()=>transact("?");
   function connect(flag,sameWatch=false) {
     if(removed)return;
-    closeHome();
+    taskPanel.close();closeHome();
     if(sameWatch && deckDirty())stopDeck();
     else resetDeck();
     online=!!flag;pairedVersion=undefined;wifiPanel.reset();
@@ -151,6 +153,7 @@ function makeWorkshop(host,service) {
   const samples=/*EXAMPLES*/;
   const builtinApps=/*CATALOG*/;
   programs=builtinApps.map(raw=>parseApp(enc.encode(raw)));
+  if(service.appFirst)programs.sort((a,b)=>Number(b.id===service.appFirst)-Number(a.id===service.appFirst));
   if(service.casaFirst)programs.sort((a,b)=>Number(b.id==="casa")-Number(a.id==="casa"));
   setupDeck();setupApps();setupDesigns();setupCasa();setupCreator();setupCoat();
   if(designGuest)document.addEventListener("visibilitychange",previewTick);
@@ -159,7 +162,7 @@ function makeWorkshop(host,service) {
   if(online)transact("?");
   return {
     receive(line) {
-      if(!removed && current && typeof line==="string" && line.startsWith("@"+current.id) && line.length<=143 && current.inbox.length<16)
+      if(!removed && current && typeof line==="string" && line.startsWith("@"+current.id) && line.length<=143 && current.inbox.length<28)
         current.inbox.push(line);
     },
     connect,changeTab,
@@ -172,13 +175,13 @@ function makeWorkshop(host,service) {
       report("Instal·la Casa i confirma-ho al rellotge. Després toca Configura.");
     },
     visible(flag) {
-      active=!!flag;if(!active){closeHome();stopDeck();wifiPanel.reset()}
+      active=!!flag;if(!active){taskPanel.close();closeHome();stopDeck();wifiPanel.reset()}
       if(tab==="designs")previewTick();
       if(active && !removed){animate();if(online && !busy)transact("?")}
     },
     close() {
       if(removed)return;
-      closeHome();resetDeck();wifiPanel.reset();document.removeEventListener("visibilitychange",deckVisibility);removed=true;active=false;displayDock?.close();
+      taskPanel.close();closeHome();resetDeck();wifiPanel.reset();document.removeEventListener("visibilitychange",deckVisibility);removed=true;active=false;displayDock?.close();
       layerEditor?.reset();
       if(designGuest)document.removeEventListener("visibilitychange",previewTick);
       if(current)current.cancel=true;
@@ -186,6 +189,7 @@ function makeWorkshop(host,service) {
       host.classList.remove("editingHome");root.replaceChildren();
     },
     get busy(){return busy},
+    get dirtyTasks(){return taskPanel.dirty()},
     get dirtyWifi(){return wifiPanel.dirty},
     get dirtyHome(){return deckDirty()},
     get homeDraft(){return deckDirty()?{...deck}:null},

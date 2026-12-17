@@ -41,16 +41,16 @@ const MicaStage=(()=>{
   let dateKey="",lastCount=-1,dayKey="",dayGuest;
   const decode=new TextDecoder();
   const word=(g,address,n)=>decode.decode(new Uint8Array(g.memory.buffer,address,n)).split("\0")[0];
-  const widgetTitles={D:"Avui",W:"Temps",A:"Avisos",L:"Notes de veu",R:"Rellotges",B:"Bateria",V:"Assistent",H:"Casa"};
+  const widgetTitles={D:"Avui",W:"Temps",A:"Avisos",L:"Notes de veu",R:"Rellotges",B:"Bateria",V:"Assistent",H:"Casa",P:"Pomodoro",T:"Tasques"};
   const editorTitles=["","Edita l’inici","Mou la pàgina","Afegeix una esfera","Afegeix un giny"];
   const tips=["","Tria una pàgina amb les fletxes. Treu l’amaga de l’inici. Prem Desa per aplicar els canvis.",
     "Prem Abans o Després per moure la pàgina. Toca Fet i després Desa.",
     "Tria una esfera amb les fletxes. S’afegirà després de la pàgina seleccionada.",
-    "Tria un giny amb les fletxes. Casa apareix quan ja està configurada."];
+    "Tria un giny amb les fletxes. Instal·la Pomodoro o Tasques per tenir-ne els ginys."];
   let lastHome="";
   function home(g,state){
     const status=g.homeState(),mode=status&255,code=String.fromCharCode((status>>8)&255);
-    const order=word(g,g.homePreview(),19),key=[status,order].join();
+    const order=word(g,g.homePreview(),21),key=[status,order].join();
     if(key!==lastHome){
       lastHome=key;
       screen.dataset.editor=String(mode);

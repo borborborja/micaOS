@@ -2,6 +2,7 @@
 #include "scene.h"
 #include "pet.h"
 #include "casa.h"
+#include "productivity.h"
 
 namespace Studio {
 enum class Link : uint8_t { Phone, Panel, Demo, Usb };
@@ -15,7 +16,7 @@ struct Catalog {
   uint16_t hidden=0,damaged=0;
   bool available=false;
 };
-enum class Kind : uint8_t { Install, Upgrade, Remove, Adopt, Restore, Home, Profile, Select, Layout, NetworkNames, NetworkEdit };
+enum class Kind : uint8_t { Install, Upgrade, Remove, Adopt, Restore, Home, Profile, Select, Layout, NetworkNames, NetworkEdit, TaskRead, TaskEdit };
 enum ProfilePart : uint8_t { Preferences=1, Network=2, Assistant=4 };
 struct Ticket {
   Kind kind{};
@@ -57,6 +58,13 @@ bool busy();
 bool pending(Ticket &out);
 bool decide(uint32_t token,bool accept);
 bool open(unsigned slot);
+// These two handlers share Studio's ownership, storage and uninstallation.
+bool readTimer(Productivity::Timer &out,uint64_t now,time_t utc);
+bool writeTimer(const Productivity::Timer &next,uint64_t now,time_t utc);
+bool readTasks(Productivity::List &out,uint32_t &version);
+bool writeTasks(const Productivity::List &list,uint32_t version);
+bool widgetAvailable(char code);
+Mica::HomeOrder visible(const Mica::HomeOrder &order,bool pin);
 int homeSlot(bool pinnedOnly=false);
 bool openHome(unsigned slot,Casa::View &out);
 bool readHome(Casa::Profile &out);

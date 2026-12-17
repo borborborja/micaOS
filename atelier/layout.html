@@ -48,6 +48,62 @@
     <div id="arrangeBin" hidden>Treu de l’inici</div>
   </section>
   <section id="apps">
+    <div id="taskEditor" hidden>
+      <div class="heading"><h2>Tasques</h2><button id="taskExit" type="button" class="link">Torna a Apps</button></div>
+      <div class="taskSummary">
+        <div class="heading"><b id="taskSummary"></b><span id="taskCount" class="code"></span></div>
+        <progress id="taskProgress" aria-label="Tasques fetes" max="1" value="0"></progress>
+        <div class="taskTools"><button type="button" class="link" id="taskReload">Llegeix la Mica</button><button type="button" class="link" id="taskWidget">Giny a l’inici</button></div>
+      </div>
+      <div id="taskForm" class="card">
+        <label><span id="taskAction">Nova tasca</span><input type="text" id="taskTitle" maxlength="80" placeholder="Què has de fer?" autocomplete="off"></label>
+        <div class="taskFields">
+          <label>Venciment<input type="date" id="taskDate" min="1900-01-01" max="2199-12-31"></label>
+          <label>Prioritat<select id="taskPriority"><option value="0">Normal</option><option value="1">Alta</option><option value="9">Baixa</option></select></label>
+        </div>
+        <div class="taskTools">
+          <button type="button" id="taskCancelEdit" hidden class="link">Cancel·la</button>
+          <button type="button" id="taskAdd">Afegeix a la llista</button>
+        </div>
+      </div>
+      <div class="taskTools taskFilter">
+        <button id="taskPending" type="button" aria-pressed="true">Pendents</button>
+        <button id="taskDone" type="button" aria-pressed="false">Fetes</button>
+      </div>
+      <div id="taskRows"></div>
+      <p class="tip" id="taskHelp">Marca el cercle per completar una tasca. Toca el títol per editar-la.</p>
+      <div id="taskCommit" hidden>
+        <button type="button" class="link" id="taskUndo">Desfés</button>
+        <button type="button" id="taskSave" class="primary">Desa a la Mica</button>
+      </div>
+      <p class="tip" id="taskOffline" hidden>Les tasques es desen al rellotge. Per sincronitzar-les amb CalDAV, obre Mica Web amb el pont local o fes servir Mica Pocket.</p>
+      <details id="taskDav" hidden>
+        <summary>Sincronitza amb CalDAV</summary>
+        <p class="tip" id="taskDavHint"></p>
+        <div id="taskAccount">
+          <label id="taskSourceBox" hidden>Subscripció del calendari<select id="taskSource"></select></label>
+          <div id="taskManual">
+            <label>Adreça CalDAV de la llista<input type="url" id="taskURL" placeholder="https://núvol.exemple.cat/…" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2048"></label>
+            <label>Usuari<input id="taskLogin" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="320"></label>
+            <label>Contrasenya d’aplicació<input type="password" id="taskPassword" autocomplete="off" maxlength="512"></label>
+            <p class="tip">Aquest accés només dura mentre tens obert l’editor. També pots triar una subscripció CalDAV desada a Calendari.</p>
+            <button type="button" class="ghost wide" id="taskDiscover">Cerca les llistes</button>
+            <label id="taskCollections" hidden>Col·lecció<select id="taskCollection"></select></label>
+          </div>
+          <button type="button" id="taskCompare" class="primary wide">Compara les tasques</button>
+          <button type="button" id="taskUnlink" class="danger wide" hidden>Desvincula i conserva la llista</button>
+        </div>
+        <div id="taskReview" hidden>
+          <div class="heading"><h3>Revisa els canvis</h3><button type="button" id="taskBack" class="link">Torna</button></div>
+          <p class="tip" id="taskHost"></p>
+          <div id="taskChanges"></div>
+          <p id="taskTotals" role="status" class="tip"></p>
+          <button type="button" id="taskApply" class="primary wide">Sincronitza</button>
+        </div>
+        <p class="tip">Cal una col·lecció que admeti VTODO. Els canvis s’envien quan prems «Sincronitza». Treure una tasca de la Mica conserva l’original al servidor.</p>
+      </details>
+      <p id="taskMessage" role="status" aria-live="polite" hidden></p>
+    </div>
     <div id="homeEditor" hidden>
       <div class="heading"><h2>Casa</h2><button class="link" id="homeExit" type="button">Torna a Apps</button></div>
       <div class="card houseIntro">

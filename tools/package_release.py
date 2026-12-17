@@ -47,6 +47,7 @@ DOCS = {
     "openclaw": "Veu i OpenClaw",
     "pocket": "Mica Pocket",
     "calendari": "Calendari",
+    "pomodoro-tasques": "Pomodoro i Tasques",
     "gestos": "Inici, dreceres i avisos",
     "boto": "Botó BOOT",
     "taller": "Apps i mascotes",

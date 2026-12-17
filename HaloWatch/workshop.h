@@ -7,7 +7,7 @@ namespace Workshop {
 static Layer app,confirmation;
 static Studio::Screen current;
 static unsigned slot;
-static bool active,overlay;
+static bool active,overlay,focus,tasks;
 static uint32_t opened;
 static Design::Surface *surface;
 static const Scene::Program *program;
@@ -51,6 +51,8 @@ static bool openLamp(){
   return true;
 }
 static void closeApp(){
+  if(tasks)TaskApp::leave();
+  focus=tasks=false;
   if(active && !builtIn())Studio::close();
   active=false;program=nullptr;lightRunning=false;
 }
@@ -84,7 +86,13 @@ static void enter() {
   if(builtIn())active=openLamp();
   else {
     active=Studio::open(slot);
-    if(active)program=Studio::graphic(session);
+    if(active){
+      focus=Studio::findApp(Mini::focusId)==int(slot);
+      tasks=Studio::findApp(Mini::tasksId)==int(slot);
+      if(focus)Focus::enter();
+      else if(tasks)TaskApp::enter();
+      else program=Studio::graphic(session);
+    }
   }
   graphicReady=false;
   lightRunning=program && (builtIn() || (program->info.bytes==sizeof(bundledLamp) &&
@@ -96,12 +104,14 @@ static void enter() {
       surface->ready=false;
       strlcpy(current.title,program->info.title,sizeof(current.title));
     }
-  }else if(active)Studio::show(current);
+  }else if(active && !focus && !tasks)Studio::show(current);
   halo_damage_all();
 }
 static void leave(){graphicReady=false;closeApp();}
 static void update(float) {
   if(!active)return;
+  if(focus)return Focus::update();
+  if(tasks)return TaskApp::update();
   if(program){
     const auto &f=halo_finger;
     const bool tap=f.tap && !f.owner;
@@ -135,6 +145,11 @@ static void layout(const HaloView &v) {
     l.label(t20,tr({"Go back","Vuelve atrás","Torna enrere","Torna indietro"}),CX,257,DIM);
     l.finish();
     return;
+  }
+  if(focus || tasks){
+    if(focus)Focus::layout(l,current);
+    else TaskApp::layout(l,current);
+    l.finish();return;
   }
   if(program){
     const auto index=session.state.page;
@@ -184,12 +199,13 @@ static bool review() {
   using Studio::Kind;
   const bool config=offer.kind==Kind::Home,profile=offer.kind==Kind::Profile;
   const bool layout=offer.kind==Kind::Layout;
+  const bool readList=offer.kind==Kind::TaskRead,saveList=offer.kind==Kind::TaskEdit;
   const bool names=offer.kind==Kind::NetworkNames,wireless=offer.kind==Kind::NetworkEdit;
   const bool home=!strcmp(offer.id,Mini::homeId);
   const bool remove=offer.kind==Kind::Remove || offer.kind==Kind::Restore;
   const bool pet=offer.kind==Kind::Adopt || offer.kind==Kind::Restore;
-  const char *verb=names ? tr({"Allow","Permitir","Permet","Consenti"}):
-      (config || profile || layout || wireless) ? tr({"Save","Guardar","Desa","Salva"}) :
+  const char *verb=(names || readList) ? tr({"Allow","Permitir","Permet","Consenti"}):
+      (config || profile || layout || wireless || saveList) ? tr({"Save","Guardar","Desa","Salva"}) :
       offer.kind==Kind::Select ? tr({"Activate","Activar","Activa","Attiva"}) :
       offer.kind==Kind::Adopt ? tr({"Adopt","Adoptar","Adopta","Adotta"}) :
       offer.kind==Kind::Upgrade ? tr({"Update","Actualizar","Actualitza","Aggiorna"}) :
@@ -210,7 +226,21 @@ static bool review() {
   const uint32_t color=(remove || (config && !offer.tls))?0xFFABA0:Mica::accents[offer.color];
   const uint32_t remaining=45000u-min(45000u,unsigned(millis()-offer.stamp));
   l.arc(CX,CX,226,5,0,HALO_PI*2.f*(remaining/45000.f),color,.84f);
-  if(names || wireless) {
+  if(readList || saveList){
+    char text[96];
+    l.label(t24,tr(HomePages::tile('T').title),CX,59,color);
+    l.label(t24,readList?tr({"Share your list?","¿Compartir la lista?","Comparteixes la llista?","Condividi l’elenco?"}):
+      tr({"Replace your list?","¿Sustituir la lista?","Substitueixes la llista?","Sostituisci l’elenco?"}),CX,112,TEXT,1,365);
+    snprintf(text,sizeof(text),"%s %u",tr({"Tasks","Tareas","Tasques","Attività"}),unsigned(offer.entities));
+    l.label(t24,text,CX,158,color);
+    if(saveList){
+      snprintf(text,sizeof(text),"%s %u",tr({"Remove","Quitar","Treu","Rimuovi"}),unsigned(offer.controls));
+      l.label(t20,text,CX,193,offer.controls?0xFFABA0:DIM);
+    }
+    snprintf(text,sizeof(text),"%08lx",(unsigned long)offer.crc);
+    l.label(t20,tr({"Check code","Revisa el código","Revisa el codi","Verifica il codice"}),CX,228,DIM,1,320);
+    l.label(t24,text,CX,267,color,1.1f,305);
+  } else if(names || wireless) {
     char text[96];
     l.label(t24,"Wi-Fi",CX,59,color);
     if(names) {
@@ -283,6 +313,7 @@ static bool review() {
       remove && home ? tr({"Deletes key and widget","Borra clave y widget","Esborra clau i giny","Rimuove chiave e widget"}) :
       home ? tr({"Wi-Fi · Set up in Workshop","Wi-Fi · Configura en el Taller","Wi-Fi · Configura al Taller","Wi-Fi · Configura nel Lab"}) :
       remove ? tr({"Also deletes its data","También elimina sus datos","També esborra les dades","Elimina anche i dati"}) :
+      Mini::native(offer.id) ? tr({"App and optional widget","App y widget opcional","App i giny opcional","App e widget facoltativo"}) :
       offer.seconds ? tr({"Seconds · More power","Segundos · Más consumo","Segons · Més consum","Secondi · Più consumo"}) :
       offer.face ? tr({"Local watch face","Esfera local","Esfera local","Quadrante locale"}) :
       offer.kind==Kind::Upgrade ? tr({"Resets this app","Reinicia esta app","Reinicia aquesta app","Reimposta questa app"}) :

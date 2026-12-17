@@ -4,7 +4,7 @@ const MicaButtons=(()=>{
     "Panell web","Ajustos","Menú d’apps","Esfera següent","No molestis","Estalvi de bateria","Cap acció"];
   const clockNames=["Mica","Halo","Agulles","Matriu",null,null,null,null,"Brisa","Anells"];
   const customFace=dial=>dial>=4&&dial<=7;
-  const validPages=pages=>typeof pages==="string"&&pages.length<=18&&!/[^0-9DWALRBVH]/.test(pages)&&
+  const validPages=pages=>typeof pages==="string"&&pages.length<=20&&!/[^0-9DWALRBVHPT]/.test(pages)&&
     (!pages||/[0-9]/.test(pages))&&new Set(pages).size===pages.length;
   const keys=["shortcut","triple","hold"],ids=["doubleApp","tripleApp","holdApp"];
   const defaults={shortcut:0,triple:11,hold:13,doubleApp:"",tripleApp:"",holdApp:""};

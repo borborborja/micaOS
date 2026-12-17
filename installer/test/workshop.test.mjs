@@ -118,7 +118,7 @@ test("install and use a real WASM miniapp, retain state on exit, update and remo
       return !view.hasAttribute("data-app") && (Number(view.dataset.state)&256) && !document.querySelector("#tryStudio").inert;
     });
   };
-  assert.equal(await get("#catalog .row").count(),9);
+  assert.equal(await get("#catalog .row").count(),11);
   assert.equal(await get("#capacity").textContent(),"0 / 8");
   await click("#catalog .row:first-child button");await approve();await status(/App instal·lada/);
   assert.equal(await get("#capacity").textContent(),"1 / 8");
@@ -292,7 +292,7 @@ test("cancel the watch prompt and return to a readable catalogue",async t=>{
   await click("#sync");
   await get("#sync:enabled").waitFor();
   assert.equal(await get("#capacity").textContent(),"0 / 8");
-  assert.equal(await get("#catalog .row").count(),9);
+  assert.equal(await get("#catalog .row").count(),11);
 });
 
 test("draw one mark on a moving face, undo it, revise a single pose, zoom and cancel without changing the saved animation",async t=>{
@@ -598,4 +598,49 @@ test("Casa · direct camera demo, fresh frames, fit and fill, stop, snapshots, e
   await start("Captures");
   await page.locator("#showFace").click();await page.locator("#tryStudio:not([inert])").waitFor();
   assert.equal(await stamp(),0);
+});
+for(const panel of [false,true])test("Optional Pomodoro and Tasques · "+(panel?"PIN panel":"offline demo")+", install, separate widgets and local edits",async t=>{
+  const {get,click,status,approve,screen,page,host}=await workshop(t,panel?"panell":"tasques",panel?382:1280);
+  await click("#appsTab");
+  const install=async title=>{
+    await click('[aria-label="Instal·la · '+title+'"]');
+    await approve();await status(/App instal·lada/);
+  };
+  if(!panel)assert.equal(await get("#catalog .row").first().locator("b").textContent(),"Tasques");
+  await click("#arrangeTab");await click("#arrangeAdd");await click("#arrangeWidgets");
+  assert.equal(await get('.deckChoice[data-code="P"],.deckChoice[data-code="T"]').count(),0);
+  await click("#appsTab");
+  await install("Tasques");
+  await click('[aria-label="Gestiona · Tasques"]');
+  await get("#taskEditor").waitFor();
+  assert.equal(await get("#taskDav").isVisible(),false);
+  assert.equal(await get("#taskOffline").isVisible(),true);
+  assert.equal(await get("#taskEditor").evaluate(n=>n.scrollWidth<=n.clientWidth+1),true);
+  const title=get("#taskTitle");
+  await title.fill("🌬");await click("#taskAdd");await status(/títol/);
+  await title.fill("Cita amb en Pep");await get("#taskPriority").selectOption("1");await click("#taskAdd");
+  await title.fill("Cafè | <u>½</u>");await click("#taskAdd");await status(/títol/);
+  await title.fill("Cafè | <u>hola</u>");await click("#taskAdd");
+  assert.equal(await get("#taskRows u").count(),0);
+  await click("#taskExit");await status(/Desa els canvis/);await click("#taskSave");await status(/desada i verificada/);
+  await click('[aria-label="Completa · Cita amb en Pep"]');await click("#taskSave");await status(/desada i verificada/);
+  await click("#taskDone");assert.match(await get("#taskRows").textContent(),/Cita amb en Pep/);
+  await click("#taskReload");await status(/Llista actualitzada/);assert.equal(await get("#taskDone").textContent(),"Fetes · 1");
+  await click("#taskPending");await click("#taskWidget");
+  await get('#arrangeList [data-code="T"]').waitFor();await click("#arrangeSync");
+  if(panel)await approve();
+  await status(/Inici sincronitzat/);await click("#appsTab");await install("Pomodoro");
+  await click('[aria-label="Giny a l’inici · Pomodoro"]');await get('#arrangeList [data-code="P"]').waitFor();
+  await click("#arrangeSync");if(panel)await approve();
+  await status(/Inici sincronitzat/);
+  await page.waitForTimeout(540);
+  const codes=()=>get("#arrangeList .deckRow").evaluateAll(rs=>rs.map(r=>r.dataset.code).join(""));
+  assert.equal(await codes(),"0PT123");
+  await get('[data-code="P"] .deckHide').click();
+  await click("#arrangeSync");if(panel)await approve();
+  await status(/Inici sincronitzat/);assert.equal(await codes(),"0T123");
+  await click("#appsTab");assert.equal(await get('[aria-label="Desinstal·la · Pomodoro"]').count(),1);
+  await click('[aria-label="Desinstal·la · Tasques"]');await approve();await status(/App desinstal·lada/);
+  await click("#arrangeTab");await get("#arrange:not([inert])").waitFor();assert.equal(await codes(),"0123");
+  assert(await host.isVisible());assert(await screen.count());
 });

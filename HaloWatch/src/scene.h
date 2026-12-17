@@ -45,7 +45,7 @@ struct Reader {
   bool id(char (&out)[13]) {
     return read(out,13) && out[0]>='a' && out[0]<='z' && !strspn(out,"0123456789_") &&
       strspn(out,"abcdefghijklmnopqrstuvwxyz0123456789_")==strlen(out) &&
-      strcmp(out,Mini::homeId) && strcmp(out,"constructor");
+      !Mini::native(out) && strcmp(out,"constructor");
   }
 };
 inline float limit(float n,float lo=0,float hi=1000000) {return n<lo?lo:n>hi?hi:n;}
