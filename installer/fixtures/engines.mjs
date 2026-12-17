@@ -9,6 +9,40 @@ import {webkit,firefox} from "playwright-core";
 const url=pathToFileURL(resolve(process.argv[2]||"build/Prova-micaOS.html")).href;
 const output=resolve("build/previews/engines");
 await mkdir(output,{recursive:true});
+
+// Headless WebKit on a scaled Mac display can place the window off-screen
+// and deliver even a simple mouse click outside the viewport. Measure its
+// transform on a separate blank document, before opening the offline file.
+async function mousePosition(page,engine){
+  if(engine!==webkit || process.platform!=="darwin")return (x,y)=>[x,y];
+  await page.setContent('<button style="position:absolute;left:100px;top:100px;width:50px;height:40px">Prova</button>');
+  await page.evaluate(()=>{
+    window.samples=[];
+    document.addEventListener("pointerdown",e=>window.samples.push([e.clientX,e.clientY,e.target.tagName,e.isTrusted]));
+  });
+  await page.mouse.click(100,100);
+  await page.mouse.click(900,760);
+  const [[x0,y0],[x1,y1]]=await page.evaluate(()=>window.samples);
+  const point=(x,y)=>[Math.round(100+(x-x0)*800/(x1-x0)),Math.round(100+(y-y0)*660/(y1-y0))];
+  await page.mouse.click(...point(125,120));
+  const [x,y,target,trusted]=await page.evaluate(()=>window.samples[2]);
+  assert(trusted && target==="BUTTON" && Math.abs(x-125)<2 && Math.abs(y-120)<2,"WebKit · mouse coordinates");
+  return point;
+}
+
+async function drag(page,point,from,to){
+  const source=await page.locator(from).boundingBox();
+  const x=source.x+source.width/2,y=source.y+source.height/2;
+  await page.mouse.move(...point(x,y));await page.mouse.down();
+  await page.mouse.move(...point(x+12,y+10));
+  await page.locator(".deckGhost").waitFor();
+  const dest=await page.locator(to||"#arrangeBin").boundingBox();
+  await page.mouse.move(...point(dest.x+dest.width/2,dest.y+(to?10:dest.height/2)),{steps:14});
+  await page.locator(to?to+".deckBefore":"#arrangeBin.over").waitFor();
+  await page.mouse.up();
+  await page.locator(".deckGhost").waitFor({state:"detached"});
+}
+
 for(const engine of [webkit,firefox]){
   const browser=await engine.launch();
   const id=engine.name(),errors=[];
@@ -28,17 +62,23 @@ for(const engine of [webkit,firefox]){
     assert.deepEqual(errors,[]);
   };
   try{
+    const point=await mousePosition(page,engine);
     await page.goto(url);await page.locator("#screen[data-state]").waitFor();
     await visible("start");
+    if(touch)await page.setViewportSize({width:390,height:844});
     await press("#arrangeHome");await page.locator("#arrangeEditor").waitFor();
-    await press("#arrangeAdd");await press('.deckChoice[data-code="D"]');await press("#arrangeAdd");
     const deck=()=>page.locator(".deckRow").evaluateAll(rows=>rows.map(r=>r.dataset.code).join(""));
+    await press("#arrangeAdd");await press('.deckChoice[data-code="D"]');await press("#arrangeFaces");
+    await page.locator("#arrangeLibrary").evaluate(e=>e.scrollIntoView({block:"center"}));
+    await drag(page,point,'.deckChoice[data-code="8"]','.deckRow[data-code="0"]');
+    assert.equal(await deck(),"80123D");
+    await press("#arrangeAdd");await press('.deckRow[data-code="8"] .deckHide');
     assert.equal(await deck(),"0123D");await page.locator("#arrangeList").evaluate(e=>e.scrollIntoView({block:"center"}));
     const grip='.deckRow[data-code="D"] .deckGrip';
     // Drag with the browser's own pointer stream in both engines, then
     // use WebKit's touchscreen to exercise the one-finger tap controls.
     await page.waitForTimeout(330);
-    await page.locator(grip).dragTo(page.locator('.deckRow[data-code="1"]'),{targetPosition:{x:64,y:8}});
+    await drag(page,point,grip,'.deckRow[data-code="1"]');
     assert.equal(await deck(),"0D123");
     if(touch){
       await press(grip);await press(".deckMove button:first-child");
@@ -48,9 +88,12 @@ for(const engine of [webkit,firefox]){
     assert.equal(await deck(),"0D123");await visible("arrange");
     await press("#arrangeSync");await page.locator('#screen[data-pages="0D123"]').waitFor({state:"attached"});
     await page.locator("#arrange:not([inert])").waitFor();
-    await press('.deckRow[data-code="D"] .deckHide');await press("#arrangeSync");
+    await page.locator("#arrangeList").evaluate(e=>e.scrollIntoView({block:"center"}));
+    await drag(page,point,grip,null);assert.equal(await deck(),"0123");
+    await press("#arrangeSync");
     await page.locator('#screen[data-pages="0123"]').waitFor({state:"attached"});
     await page.locator("#arrange:not([inert])").waitFor();await press("#leaveStudio");
+    if(touch)await page.setViewportSize({width:1360,height:940});
     await press("#editHome");await page.locator('#screen[data-editor="1"]').waitFor();await page.waitForTimeout(740);
     const tap=async(x,y)=>{
       const b=await page.locator("#screen").boundingBox(),px=b.x+b.width*x/466,py=b.y+b.height*y/466;

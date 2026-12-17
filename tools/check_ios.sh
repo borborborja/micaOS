@@ -11,6 +11,8 @@ xcodebuild "${build[@]}" -scheme MicaPocket -destination 'generic/platform=iOS S
 app='build/ios/Build/Products/Release-iphonesimulator/MicaPocket.app'
 wrist="$app/Watch/MicaWrist.app"
 [[ -x "$app/MicaPocket" && -x "$wrist/MicaWrist" ]]
+python3 -B tools/atelier.py build/ios/expected-Taller.html
+cmp build/ios/expected-Taller.html "$app/Taller.html"
 phone_id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
 [[ "$phone_id" == "$(/usr/libexec/PlistBuddy -c 'Print :WKCompanionAppBundleIdentifier' "$wrist/Info.plist")" ]]
-echo "Mica Pocket + Mica Wrist · both simulators built and the companion is embedded."
+echo "Mica Pocket + Mica Wrist · both simulators built, current workshop verified and companion embedded."

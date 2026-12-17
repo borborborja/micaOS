@@ -308,6 +308,8 @@
 				"$(SRCROOT)/../../tools/atelier.py",
 				"$(SRCROOT)/../../mascotes/receptes.json",
 				"$(SRCROOT)/../../atelier/apps.js",
+				"$(SRCROOT)/../../atelier/arrange.css",
+				"$(SRCROOT)/../../atelier/arrange.js",
 				"$(SRCROOT)/../../atelier/casa.js",
 				"$(SRCROOT)/../../atelier/coat.js",
 				"$(SRCROOT)/../../atelier/creator.js",

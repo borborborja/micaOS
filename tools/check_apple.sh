@@ -30,6 +30,7 @@ build/apple/wake
 "${swift[@]}" -O "${common[@]}" tests/apple/Check.swift -o build/apple/check
 build/apple/check "$@"
 python3 tools/atelier.py build/apple/Taller.html
+python3 tests/apple/workshop_inputs.py
 "${swift[@]}" "${common[@]}" "$src"/{Seed,Workshop}.swift tests/apple/StudioCheck.swift -o build/apple/studio
 if [[ "${MICA_APPLE_PREVIEWS:-}" == 1 ]]; then
   mkdir -p build/previews
