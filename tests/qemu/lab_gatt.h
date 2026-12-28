@@ -3,7 +3,10 @@
 namespace Phone {
 static int labCommand(const char *msg){
   if(!strcmp(msg,"connect")){
-    wanted=true;conn=1;secure=subscribed=false;started=millis();
+    // This transport replaces BLE_GAP_EVENT_CONNECT. Start a fresh handshake
+    // window even when the previous browser session lasted over 65 seconds.
+    wanted=true;secure=subscribed=false;
+    started=millis();handshakeAt=started;conn=1;
     Mica::radio=Mica::Radio::Phone;
     return 0;
   }
