@@ -20,6 +20,7 @@ async def run(root):
     digest=index.splitlines()[1].decode().split("|")[5]
     face=(folder/"data"/(digest+".bin")).read_bytes()
     requests=[]
+    cancelled=threading.Event()
     class Server(BaseHTTPRequestHandler):
         protocol_version="HTTP/1.1"
         def log_message(self,*args):pass
@@ -41,7 +42,15 @@ async def run(root):
             data=index if n<=5 else face
             if n==2:data=b"MICA-REPO|1|Empty\n"
             if n==7:data=face[:-1]+bytes([face[-1]^1])
-            if n in (5,9,10):
+            if n==10:
+                # The guest cancels a real transfer after reporting progress.
+                # Hold the last bytes until then so both CPUs see the same case.
+                self.send_header("Content-Length",str(len(data)))
+                self.end_headers()
+                self.wfile.write(data[:4096])
+                cancelled.wait(15)
+                return
+            if n in (5,9,11):
                 self.send_header("Transfer-Encoding","chunked")
                 self.end_headers()
                 for offset in range(0,len(data),411):
@@ -74,14 +83,18 @@ async def run(root):
             async with server:
                 with Machine(path,sim,uart1=socket) as vm:
                     try:
-                        await asyncio.to_thread(vm.wait,lambda:"MICA REPO installed and selected" in vm.trace(),160)
-                        vm.request("stop")
+                        await asyncio.to_thread(vm.wait,lambda:"MICA REPO cancelled in flight at " in vm.trace(),160)
                         assert len(requests)==10,requests
+                        cancelled.set()
+                        await asyncio.to_thread(vm.wait,lambda:"MICA REPO installed and selected" in vm.trace(),60)
+                        vm.request("stop")
+                        assert len(requests)==11,requests
                         cases=re.findall(r"MICA REPO stack=(\d+) low=(\d+)",vm.trace())
-                        assert len(cases)>=10 and all(int(stack)>1024 and int(low)>4096 for stack,low in cases),cases
+                        assert len(cases)==11 and all(int(stack)>1024 and int(low)>4096 for stack,low in cases),cases
                     finally:
                         print("\n".join(line for line in vm.trace().splitlines() if "MICA " in line)[-1750:],flush=True)
         finally:
+            cancelled.set()
             await asyncio.to_thread(web.shutdown)
             thread.join()
     with Machine(path,sim) as vm:

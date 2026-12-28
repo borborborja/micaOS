@@ -84,7 +84,10 @@ async def run(root):
         try:
             async with server:
                 release=symbols(BUILD/"firmware")
-                with Machine(path,sim,uart1=socket) as vm:
+                # The ESP32-S3 guest can bring down QEMU's multi-threaded
+                # TCG before the first GET. Use the same instruction-counted
+                # clock as the boot/rollback suite, keeping both guest cores.
+                with Machine(path,sim,deterministic=True,uart1=socket) as vm:
                     async def until(text,seconds):
                         await asyncio.to_thread(vm.wait,lambda:text in vm.trace(),seconds)
                     try:
@@ -108,7 +111,7 @@ async def run(root):
         finally:
             await asyncio.to_thread(web.shutdown)
             thread.join()
-    with Machine(path,sim) as vm:
+    with Machine(path,sim,deterministic=True) as vm:
         vm.wait(lambda:"MICA OTA NET rollback retains settings" in vm.trace())
     print("MICA OTA NET PASS · TLS, ranges, incomplete and corrupted files, cancellation, approval, restart and rollback",flush=True)
 

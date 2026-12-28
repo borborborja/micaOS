@@ -86,7 +86,9 @@ body = catalogue.read_text()
 for before, after in (
     ("Wireless::join(stopped,16500)", "Casa::Radio::joinDav(stopped)"),
     ("Wireless::leave()", "Casa::Radio::leave()"),
-    ("  vTaskDelete(nullptr);", '  esp_rom_printf("MICA REPO stack=%u low=%u\\n",unsigned(uxTaskGetStackHighWaterMark(nullptr)),unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)));\n  vTaskDelete(nullptr);')):
+    # Emit the sample before handing control back to the UI. Otherwise the
+    # diagnostic can interleave with the next step on the other guest CPU.
+    ("  release();\n}", '  esp_rom_printf("MICA REPO stack=%u low=%u\\n",unsigned(uxTaskGetStackHighWaterMark(nullptr)),unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)));\n  release();\n}')):
     assert body.count(before)==1, before
     body = body.replace(before,after)
 catalogue.write_text('#include "casa_radio.h"\n#include <esp_rom_sys.h>\nnamespace Casa::Radio {bool joinDav(bool (*)());}\n'+body)

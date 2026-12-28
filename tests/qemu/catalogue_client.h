@@ -23,7 +23,16 @@ static bool scenario(){
   static N::Item face;
   static int step;
   if(step<0 || Mica::frames<5)return true;
-  const auto phase=N::view().phase;
+  const auto view=N::view();
+  const auto phase=view.phase;
+  static bool cancelledInFlight;
+  if(step==10 && !cancelledInFlight && phase==Phase::Downloading && view.percent){
+    REPO_CHECK(view.percent<100);
+    N::cancel();
+    cancelledInFlight=true;
+    esp_rom_printf("MICA REPO cancelled in flight at %u%%\n",unsigned(view.percent));
+    return true;
+  }
   Studio::Ticket offer;
   if(phase==Phase::Review){
     if(!Studio::pending(offer) || millis()-offer.stamp<550)return true;
@@ -73,9 +82,9 @@ static bool scenario(){
     case 8:REPO_CHECK(phase==Phase::Changed);N::request(target,false,&face);break;
     case 9:
       REPO_CHECK(phase==Phase::Cancelled && !idx.faces[0].bytes);
-      N::request(target,false,&face);N::cancel();break;
+      N::request(target,false,&face);break;
     case 10:
-      REPO_CHECK(phase==Phase::Cancelled && !idx.faces[0].bytes);
+      REPO_CHECK(cancelledInFlight && phase==Phase::Cancelled && !idx.faces[0].bytes);
       N::request(target,false,&face);break;
     case 11:
       REPO_CHECK(phase==Phase::Done && idx.faces[0].crc==face.crc && Mica::options().face==4);

@@ -31,6 +31,9 @@ async function drag(page,from,to,{touch=false,after=false,cancel=false}={}){
   const tx=target.x+target.width/2,ty=target.y+target.height*(to?(after ? .78 : .22):.5);
   for(let i=1;i<=5;i++)await point("Move",x+(tx-x)*i/5,y+(ty-y)*i/5);
   if(!to)await page.locator("#arrangeBin.over").waitFor();
+  // A stationary finger before release lets the drop finish without a fling.
+  // Otherwise Chromium can consume the next tap just to stop momentum.
+  if(touch&&!cancel)await page.waitForTimeout(120);
   await point(cancel?"Cancel":"End");await session?.detach();
   await page.locator(".deckGhost").waitFor({state:"detached"});
 }
@@ -121,7 +124,9 @@ test("Offline Workshop · touch drag, cancelled pointer, last dial and no networ
     assert.equal(await order(page),"801B23");
     await drag(page,row(1)+" .deckGrip",null,{touch:true});
     assert.equal(await order(page),"80B23");
-    await page.tap(row(8)+" .deckPage");await page.tap("#arrangeSync");
+    await page.tap(row(8)+" .deckPage");
+    await page.locator(row(8)+' .deckPage[aria-pressed="true"]').waitFor();
+    await page.tap("#arrangeSync");
     await synced(page);await current(page,"80B23","8");
     for(const width of [320,360,390]){
       await page.setViewportSize({width,height:800});

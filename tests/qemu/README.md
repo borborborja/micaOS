@@ -4,7 +4,7 @@ El conjunt utilitza el [QEMU d’Espressif](https://github.com/espressif/qemu) p
 
 La configuració original d’aquesta versió limita la flaix emulada a 16 MiB. El pedaç `tests/qemu/esp32s3-32m.patch` modifica només l’emulador de prova. Incorpora el model `is25lp256`, corregeix la selecció de la PSRAM durant les operacions de la ROM, ajusta els cicles buits de lectura QIO i permet compilar sense slirp. Es distribueix amb els termes de la font corresponent de QEMU. Cap d’aquests canvis forma part del firmware instal·lable.
 
-El segon pedaç, `tests/qemu/esp32s3-gdma.patch`, permet que el controlador GDMA d’Xtensa vegi també la memòria externa a través de la finestra de dades del model. El firmware usa aquesta ruta per als blocs TLS de les còpies. Es mantenen els motors AES i SHA de l’emulador. La finestra de perifèrics queda fora de l’abast del controlador. Si utilitzes `MICA_QEMU_BIN`, compila el teu executable amb els dos pedaços.
+El segon pedaç, `tests/qemu/esp32s3-gdma.patch`, permet que el controlador GDMA d’Xtensa vegi també la memòria externa a través de la finestra de dades del model. El firmware usa aquesta ruta per als blocs TLS de les còpies. Es mantenen els motors AES i SHA de l’emulador. La finestra de perifèrics queda fora de l’abast del controlador. El tercer pedaç, `tests/qemu/esp32s3-uart.patch`, afegeix l’adreça alternativa de la UART0 que fa servir la ROM durant la instal·lació per cable. Si utilitzes `MICA_QEMU_BIN`, compila el teu executable amb els tres pedaços.
 
 ## Reprodueix les proves
 
@@ -14,10 +14,11 @@ En un Ubuntu de desenvolupament calen les dependències de [compilació de micaO
 sudo apt-get install build-essential python3-venv ninja-build pkg-config libgcrypt20-dev libfdt-dev libpixman-1-dev libglib2.0-dev zlib1g-dev
 tools/build_installer.sh
 MICA_QEMU_EXISTING_BUILD=1 tools/check_qemu.sh
+build/openclaw-tests/bin/python -Bu tests/qemu/catalogue.py
 build/openclaw-tests/bin/python -Bu tests/qemu/online.py
 ```
 
-`tools/check_qemu.sh` clona la revisió a `build/qemu/source`, comprova el commit, aplica els dos pedaços i construeix `qemu-system-xtensa` a `build/qemu/out`. El mode de reutilització compara l’aplicació amb la de `build/installer` i reutilitza la seva clau pública. També es pot executar `tools/check_qemu.sh` sense variable per generar un firmware nou. Per al lector de QR cal haver executat `npm ci --prefix installer`. Ja s’executa durant `tools/build_installer.sh`. Es pot especificar una còpia pròpia de l’emulador modificat amb `MICA_QEMU_BIN`.
+`tools/check_qemu.sh` clona la revisió a `build/qemu/source`, comprova el commit, aplica els tres pedaços i construeix `qemu-system-xtensa` a `build/qemu/out`. El mode de reutilització compara l’aplicació amb la de `build/installer` i reutilitza la seva clau pública. També es pot executar `tools/check_qemu.sh` sense variable per generar un firmware nou. Per al lector de QR cal haver executat `npm ci --prefix installer`. Ja s’executa durant `tools/build_installer.sh`. Es pot especificar una còpia pròpia de l’emulador modificat amb `MICA_QEMU_BIN`.
 
 Les proves fan servir imatges temporals de 32 MiB i QMP. No obren el port USB. L’emulador arrenca amb `-machine esp32s3 -m 8M -nographic -global driver=ssi_psram,property=is_octal,value=on`. El programari s’executa a les CPU emulades. Els temps observats a l’emulador no mesuren el rendiment de la placa.
 
@@ -27,6 +28,7 @@ Les proves fan servir imatges temporals de 32 MiB i QMP. No obren el port USB. L
 | `screen.py` | La mateixa memòria flaix en dos inicis | BOOT i PWR alhora, cancel·lació, repòs, gest d’aixecar simulat, codi i terminis desats a NVS. El sensor es prova a part amb `tests/raise.cpp`. |
 | `scenario.py` | Una segona compilació en una carpeta temporal amb dispositius simulats a `hardware.cpp` | Gestos tàctils, pulsació llarga a l’esfera, giny Avui, canvi de posició, esfera Brisa, recuperació de l’inici, obertura dels avisos, lectura i retirada de l’avís seleccionat, brillantor, dreceres BOOT, silenci, llanterna, nota amb marca, còdec Opus, desplaçament i lectura, tall durant una altra gravació, recuperació, preferències, PIN i avís persistent quan torna l’hora. |
 | `portal.py` | Servidor del firmware i client d’ESP-IDF sobre TCP intern. Només se substitueix el controlador de ràdio i els perifèrics de la placa de prova. | Dos QR recuperats per QMP i llegits amb jsQR, PIN, rebutjos, ajustos, àudio, codificació i marques. Enviament del paquet signat a la ranura inactiva, comprovació byte a byte, cancel·lació, segon enviament, aprovació, arrencada de l’aplicació original, tall i recuperació amb notes i ajustos. |
+| `catalogue.py` | Repositori HTTPS local i dos inicis amb la mateixa flaix | Rebuig de redireccions, límits, transferència per blocs, integritat, cancel·lació durant la baixada i durant la revisió, activació d’Aire · Litoral, retirada del repositori i desinstal·lació sense connexió. |
 | `online.py` | Servidor HTTPS local, certificat efímer i UART1 com a transport de prova sota TLS | Cerca parcial, resposta sencera, signatura, nivell de bateria, xarxa interrompuda, corrupció, cancel·lació, aprovació i recuperació. |
 | `routes.py` | Dues arrencades amb el mateix emmagatzematge. Ordenació, espera del mòbil, dues xarxes, retorn, pausa i ús exclusiu. | L’enllaç Bluetooth, els punts d’accés i la resposta del servidor d’hora són simulats. |
 | `rollback.py` | Carregador original, API OTA d’ESP-IDF, aplicació de prova i, en el cas del tall, candidata sense modificar a `app1` | Validació després d’arrencar, retorn explícit quan falla el tàctil i retorn automàtic del carregador després d’interrompre l’arrencada abans de confirmar la candidata. |
@@ -35,11 +37,15 @@ A `scenario.py`, l’entrada tàctil simulada envia una mostra per fotograma al 
 
 La prova del panell introdueix els vuit fitxers MICA1, les quatre esferes MICA2 i dues exportacions de Pocket en una zona reservada de la imatge de prova. El client intern envia les dades per HTTP. Es comproven el canvi de menú, una actualització d’app, els comptadors, la selecció d’esfera, les tres dreceres de BOOT, els gestos de l’esfera, la lectura K4 i el canvi d’ordre L1 amb confirmació, la substitució de mascota, la recuperació després del tall i l’espai alliberat en retirar els paquets. Les línies `MICA WEB` mostren la mida dels continguts i les mostres de flaix i RAM de l’ESP32 emulat.
 
+## Catàleg del rellotge per HTTPS
+
+La desena petició descarrega una part de l’esfera. El servidor envia els primers 4.096 bytes i espera que la Mica comuniqui que ha cancel·lat la baixada. La prova comprova que la ranura segueix buida abans d’autoritzar l’onzena petició. Després talla l’alimentació, comprova que l’esfera es manté activa i la desinstal·la amb el servidor aturat.
+
 ## Actualització directa per HTTPS
 
 Amb `tools/build_installer.sh` i `tools/check_qemu.sh` completats, executa `build/openclaw-tests/bin/python -Bu tests/qemu/online.py`. Cal l’entorn de [proves de micaOS](../../docs/desenvolupament.md). El servidor es limita a la interfície local. Només al firmware instrumentat, la prova fixa un certificat temporal, canvia l’adreça de descàrrega, simula la ràdio i la bateria i redueix la revisió que s’usa a la comparació. La validació de la signatura utilitza la clau pública de la compilació.
 
-El client ESP-IDF obre 16 peticions amb TLS. Un servidor respon amb un 404, ignora una petició parcial, presenta una signatura alterada, proposa una redirecció, canvia la mida total i trunca una baixada a 4.096 bytes. La prova també altera l’últim byte d’un fitxer de longitud correcta. Comprova que tots els rebuigs deixen `app0` com a ranura d’arrencada. A continuació cancel·la una còpia bona, compara `app1` amb el binari de distribució i repeteix la baixada fins a confirmar-la. Interromp la nova arrencada abans de la validació i comprova la recuperació de les preferències. La UART1 a 4 Mbaud només transporta el TCP del banc de proves. Aquest temps no mesura la velocitat Wi-Fi.
+La prova arrenca els dos nuclis amb `-icount 3`, com la prova de recuperació. Això evita una fallada intermitent de l’emulador amb la traducció en paral·lel abans de la primera petició. El client ESP-IDF obre 16 peticions amb TLS. Un servidor respon amb un 404, ignora una petició parcial, presenta una signatura alterada, proposa una redirecció, canvia la mida total i trunca una baixada a 4.096 bytes. La prova també altera l’últim byte d’un fitxer de longitud correcta. Comprova que tots els rebuigs deixen `app0` com a ranura d’arrencada. A continuació cancel·la una còpia bona, compara `app1` amb el binari de distribució i repeteix la baixada fins a confirmar-la. Interromp la nova arrencada abans de la validació i comprova la recuperació de les preferències. La UART1 a 4 Mbaud només transporta el TCP del banc de proves. Aquest temps no mesura la velocitat Wi-Fi.
 
 Per provar el salt des del panell de la RC13, prepara el seu firmware de prova amb la mateixa clau pública i executa `python3 tests/qemu/portal.py --from-firmware ../micaOS-0.9.0-rc13-source/build/qemu/test-firmware`. El fitxer d’actualització i el binari que es comparen provenen de la compilació actual.
 
