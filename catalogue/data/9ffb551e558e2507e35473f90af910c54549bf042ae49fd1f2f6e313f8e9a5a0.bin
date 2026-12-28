@@ -1,0 +1,10 @@
+MICA1|respira|1|0|Respira|Una pausa de deu segons
+S|1824428181422418|Pausa|4 s d’aire i 6 s de sortida|-|0
+B|Comença|:2
+S|183c7eff18181818|Inspira|{s} s · agafa aire|-|0|4|3
+B|Atura|:1
+S|18181818ff7e3c18|Expira|{s} s · deixa anar l’aire|-|0|6|4
+B|Atura|:1
+S|000103864c783000|Molt bé|Has acabat una ronda|-|0
+B|Repeteix|:2
+B|Inici|:1

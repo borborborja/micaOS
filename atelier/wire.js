@@ -1,6 +1,8 @@
 // A transaction is bound to the current connection and a fresh nonce.
 // All commands use the same responses on BLE and the local Wi-Fi panel.
 const reasons={
+  repofull:"Ja tens quatre repositoris externs a la Mica. Treu-ne un al rellotge.",
+  repoexists:"Aquest repositori ja és a la Mica.",
   physical:"Les còpies automàtiques requereixen una Mica física amb la RC13.",
   phone:"Activa la destinació Android a Mica Pocket des del mòbil de destí.",
   netfull:"Ja tens cinc xarxes. Oblida’n una abans d’afegir-ne una altra.",
@@ -107,7 +109,7 @@ async function requestStudio(op,detail="",bytes=null) {
     if(bytes) {
       const digest=crc(bytes);
       const header=enc.encode("@+"+id+op+hex(bytes.length,4)+digest);
-      report("Enviant "+(op==="P"?"la mascota":op==="F"?"l’esfera":op==="H"?"Casa":op==="W"?"les xarxes":op==="T"?"les tasques":op==="Y"?"els ajustos de còpia":op==="B"?"els ajustos":op==="L"?"l’inici":"l’app")+"…",false,0);
+      report("Enviant "+(op==="R"?"el repositori":op==="P"?"la mascota":op==="F"?"l’esfera":op==="H"?"Casa":op==="W"?"les xarxes":op==="T"?"les tasques":op==="Y"?"els ajustos de còpia":op==="B"?"els ajustos":op==="L"?"l’inici":"l’app")+"…",false,0);
       if(service.wide)await sender(concat(header,bytes));
       else {
         await sender(header);
@@ -212,7 +214,7 @@ async function transact(op,detail="",bytes=null,home=null) {
     if(op!=="?"){
       await requestStudio(op,detail,bytes);
       changed=true;
-      final=op==="H"?(home.pin?"Casa desada. Llisca cap a l’esquerra des de l’esfera.":"Casa desada. Obre-la des del menú del rellotge."):
+      final=op==="R"?"Repositori desat a la Mica. Obre Apps → Catàleg al rellotge.":op==="H"?(home.pin?"Casa desada. Llisca cap a l’esquerra des de l’esfera.":"Casa desada. Obre-la des del menú del rellotge."):
         op==="A"?(parseApp(bytes).id==="casa"?"Casa instal·lada. Toca Configura per vincular Home Assistant.":"App instal·lada. La tens al menú del rellotge."):
         op==="L"?"Inici sincronitzat i verificat.":
         op==="B"?"Dreceres de BOOT verificades al rellotge.":
@@ -225,9 +227,9 @@ async function transact(op,detail="",bytes=null,home=null) {
     if(service.keys && device.ready)device.keys=await physicalPreferences();
     if(tab==="arrange" && device.ready)await readDeck(device);
     if(changed) {
-      const matches=op==="L"?matchesDeck(device?.layout,home):op==="B"?device?.keys&&Object.entries(JSON.parse(text.decode(bytes))).every(([k,v])=>v===device.keys[k]):
+      const matches=op==="R" || (op==="L"?matchesDeck(device?.layout,home):op==="B"?device?.keys&&Object.entries(JSON.parse(text.decode(bytes))).every(([k,v])=>v===device.keys[k]):
         op==="H"?device?.ready && device.items.some(x=>x.id==="casa") &&
-          matchesHome(await requestStudio("D"),home):reflectsChange(op,detail,bytes);
+          matchesHome(await requestStudio("D"),home):reflectsChange(op,detail,bytes));
       if(!matches) {
         bad=true;
         final="El rellotge ha respost, però la llista no coincideix. Actualitza-la abans de repetir el canvi.";

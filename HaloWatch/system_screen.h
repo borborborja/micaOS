@@ -105,7 +105,7 @@ static void system_layout(const HaloView &v) {
   if (!l.begin(v)) return;
   char line[80];
   l.label(t24,"micaOS · 1.75C",CX,42,tint(),1,218);
-  snprintf(line,sizeof(line),"%s · USB beta 4",Mica::version);
+  snprintf(line,sizeof(line),"%s · USB beta 5",Mica::version);
   l.label(t24,line,CX,81,TEXT,1,306);
   Mica::diagnostics(line,sizeof(line));
   l.label(t20,line,CX,116,DIM,1,340);
@@ -150,7 +150,7 @@ static bool available(){
     !Mica::Wake::shared.pending() && !Studio::busy() && !Privacy::waiting && !VoiceBackup::running() &&
     !FormatScreen::usb && !FormatScreen::requested && FormatScreen::step==FormatScreen::Intro &&
     !recorder_busy() && !claw_active() && !Phone::snapshot().transferring &&
-    Mica::radio!=Mica::Radio::Update && phase!=Mica::Online::Phase::Staged &&
+    Mica::radio!=Mica::Radio::Update && Mica::radio!=Mica::Radio::Catalogue && phase!=Mica::Online::Phase::Staged &&
     phase!=Mica::Online::Phase::Restarting && portal!=Mica::PortalInfo::Writing &&
     portal!=Mica::PortalInfo::Restart && portal!=Mica::PortalInfo::Review;
 }

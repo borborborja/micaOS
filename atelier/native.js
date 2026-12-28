@@ -23,6 +23,7 @@
   function boot(info){
     MicaTaskDAV.setDigest(value=>native("taskDigest",{value}));
     workshop=makeWorkshop(document.getElementById("root"),{
+      catalogue:info.catalogue?(op,params={})=>native("catalogue",{op,...params},30000):null,
       backup:true,backupKey:info.androidBackup?()=>native("backupKey"):null,
       keys:true,online:!!info.connected,tab:info.tab||"pets",ai:!!info.ai,provider:info.provider,
       send:bytes=>native("send",{frame:btoa(String.fromCharCode(...bytes))}),

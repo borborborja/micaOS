@@ -75,6 +75,11 @@ static const Entry ENTRIES[] = {
     {UI_SETTINGS, {"display and language", "pantalla e idioma", "pantalla i idioma", "schermo e lingua"}, "\uf013", 0xA8C7FA},
     {CALENDAR_TITLE, {"day, week and month","día, semana y mes","dia, setmana i mes","giorno, settimana e mese"}, "31", 0x8BEBCC},
 };
+static const Entry STORE_ENTRY={
+  {"Catalogue","Catálogo","Catàleg","Catalogo"},
+  {"faces, pets and apps","esferas, mascotas y apps","esferes, mascotes i apps","quadranti, mascotte e app"},
+  "\uf0ac",0xFDD663
+};
 #define N_ENTRIES (int)(sizeof(ENTRIES) / sizeof(ENTRIES[0]))
 
 // ---------- Меню: лента карточек ----------
@@ -92,7 +97,9 @@ static const Entry ENTRIES[] = {
 // Keep slots 11–18 stable on the simulator, USB and button paths.
 #define EB_ID (N_ENTRIES+int(Mini::slots))
 static HaloList menu;
-static constexpr int FIRST_MINI=N_ENTRIES, MAX_ROWS=N_ENTRIES+Mini::slots;
+static constexpr int FIRST_MINI=N_ENTRIES, MAX_ROWS=N_ENTRIES+Mini::slots+1;
+// Keep the existing app, customisation, launcher and lamp IDs unchanged.
+static constexpr int CATALOGUE_ID=EB_ID+3;
 static_assert(MAX_ROWS+1<=HALO_LIST_MAX && N_ENTRIES==11);
 static Press m_press[MAX_ROWS];
 static int m_armed = -1, open_req = -1, cur;  // cur — открытый пункт
@@ -146,6 +153,7 @@ static void menu_refresh() {
   for(unsigned pos=0;pos<N_ENTRIES;++pos) {
     const unsigned i=pos==3?unsigned(ENTRY_CALENDAR):pos>3?pos-1:pos;
     if(!(art.catalog.hidden&(1u<<i)))art.ids[art.rows++]=uint8_t(i);
+    if(i==ENTRY_PHONE)art.ids[art.rows++]=CATALOGUE_ID;
     if(i==ENTRY_OPENCLAW) {
       for(unsigned j=0;j<Mini::slots;++j) {
         const auto &app=art.catalog.apps[j];
@@ -213,8 +221,8 @@ static void menu_layout(const HaloView &v) {
   for (int k = 0; k < menuArt->rows; k++) {
     const HaloListFx &f = menu.fx[k + 1];
     const auto id=menuArt->ids[k];
-    const auto *app=id>=FIRST_MINI ? &menuArt->catalog.apps[id-FIRST_MINI]:nullptr;
-    const Entry &d=ENTRIES[app?0:id];
+    const auto *app=id>=FIRST_MINI && id<FIRST_MINI+Mini::slots ? &menuArt->catalog.apps[id-FIRST_MINI]:nullptr;
+    const Entry &d=id==CATALOGUE_ID?STORE_ENTRY:ENTRIES[app?0:id];
     const bool vis = halo_list_item_visible(menu, k + 1);
     const float s = f.s, h = M_ITEM_H * s, w = M_ITEM_W * s, x0 = CX - w / 2, y0 = f.top;
     const float p = halo_clamp01(m_press[k].s.x), ac = vis ? f.a_c : 0, ix = x0 + 56 * s, iy = y0 + h / 2;
@@ -337,6 +345,7 @@ static void menu_build() {
 #include "backup_screen.h"
 #include "settings.h"
 #include "workshop.h"
+#include "catalogue_screen.h"
 #include "casa_screen.h"
 #include "wake_review.h"
 #include "panels.h"
@@ -347,6 +356,7 @@ static const HaloScreen FACE = {nullptr, face_update, face_layout, face_draw};
 static HaloItem recording_indicator;
 
 static const HaloScreen &gallery_screen(int entry) {
+  if(entry==CATALOGUE_ID)return CatalogueScreen::screen;
   if(entry==showLamp){Workshop::slot=Mini::slots;return Workshop::MINI;}
   if(entry>=FIRST_MINI && entry<FIRST_MINI+int(Mini::slots)) {
     if(entry-FIRST_MINI==Studio::homeSlot()) {
@@ -541,7 +551,7 @@ void setup() {
   settings_build();
   halo_nav_begin(MENU);  // главный — меню; команда back — назад
   halo_nav_face(FACE);   // под ним — циферблат: с него запуск
-  halo_command("open", [](const char *a) { cmd_open = atoi(a)==48 ? int(ENTRY_CALENDAR) : atoi(a)==10 ? EB_ID : constrain(atoi(a), 0, 9); });
+  halo_command("open", [](const char *a) { cmd_open = atoi(a)==49 ? CATALOGUE_ID : atoi(a)==48 ? int(ENTRY_CALENDAR) : atoi(a)==10 ? EB_ID : constrain(atoi(a), 0, 9); });
 
   HaloConfig cfg;
   cfg.name = "micaOS";
@@ -563,6 +573,7 @@ void loop() {
   Mica::Online::poll();
   WifiScreen::poll();
   Studio::poll();
+  Mica::Catalogue::poll();
   Mica::Screen::gate.process();
   Phone::poll();
   VoiceBackup::poll();

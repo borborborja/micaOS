@@ -9,6 +9,7 @@
 #include "home_client.h"
 #include "dav_client.h"
 #include "online_client.h"
+#include "catalogue_client.h"
 #include "usb_client.h"
 #include "routes.h"
 
@@ -244,7 +245,7 @@ static void scenario() {
     delay(5);
     return;
   }
-  if (LabSerial::scenario() || DavClient::scenario() || OnlineClient::scenario() || HomeClient::scenario() || PanelClient::scenario() || otaScenario()) return;
+  if (LabSerial::scenario() || DavClient::scenario() || OnlineClient::scenario() || CatalogueClient::scenario() || HomeClient::scenario() || PanelClient::scenario() || otaScenario()) return;
   static int step=0;
   static uint32_t count=0;
   static bool mark=false;

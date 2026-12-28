@@ -519,6 +519,7 @@ API(action) void action(int page) {
     Demo::nextPage=page;
     return;
   }
+  if(page==49){shortcut(CATALOGUE_ID);return;}
   if(page==48){shortcut(ENTRY_CALENDAR);return;}
   if(page==10){shortcut(EB_ID);return;}
   if(page>=0 && page<FIRST_MINI+int(Mini::slots)){
@@ -527,7 +528,7 @@ API(action) void action(int page) {
   }
 }
 static void updateTime(uint32_t dt){
-  Studio::poll();panelTick();pocketTick();
+  Studio::poll();Mica::Catalogue::poll();panelTick();pocketTick();
   Demo::elapsed+=dt;
   if(Demo::elapsed>=1000){if(hostTime)++hostTime;Demo::elapsed-=1000;}
   #ifndef MICA_WEB

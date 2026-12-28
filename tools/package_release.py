@@ -28,7 +28,7 @@ import browser
 import demo
 import diary
 import flash
-from atelier import APP_IDS, DESIGN_FILES, EXAMPLE_FILES, native_document, portal
+from atelier import APP_IDS, DESIGN_FILES, EXAMPLE_FILES, copy_catalogue, native_document, portal
 from package_installer import controller, firmware_version, require_portable_binary
 from update_site import check_site
 from openclaw.dictation import MODELS
@@ -212,9 +212,18 @@ def check_simulator(simulator):
 
 def check_workshop(folder, apk, mac):
     """Refuse to mix a new catalogue with any prebuilt copy of an earlier workshop."""
-    expected = (native_document() + "\n").encode("utf-8")
     for package, key in ((apk, "assets/Taller.html"), (mac, "Mica Pocket.app/Contents/Resources/Taller.html")):
+        expected = (native_document(android=package == apk) + "\n").encode("utf-8")
         with zipfile.ZipFile(folder / "Pocket" / package) as archive:
+            if package == apk:
+                with tempfile.TemporaryDirectory() as work:
+                    root = Path(work)
+                    copy_catalogue(root / "catalogue")
+                    assets = {"assets/" + p.relative_to(root).as_posix(): p.read_bytes()
+                              for p in root.rglob("*") if p.is_file()}
+                    actual = [p for p in archive.namelist() if p.startswith("assets/catalogue/")]
+                    if sorted(actual) != sorted(assets) or any(archive.read(k) != v for k, v in assets.items()):
+                        raise ValueError(f"Stale Pocket repository in {package}")
             for entry in archive.infolist():
                 if not entry.is_dir():
                     require_portable_binary(archive.read(entry), package)

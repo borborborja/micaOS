@@ -202,7 +202,7 @@ static bool review() {
 static bool prompt(const Studio::Ticket &offer,uint32_t firstFrame) {
   using Studio::Kind;
   const bool config=offer.kind==Kind::Home,profile=offer.kind==Kind::Profile;
-  const bool backup=offer.kind==Kind::Backup;
+  const bool backup=offer.kind==Kind::Backup,repository=offer.kind==Kind::Repository;
   const bool reclaim=backup && (offer.controls&VoiceBackup::reclaim);
   const bool layout=offer.kind==Kind::Layout;
   const bool readList=offer.kind==Kind::TaskRead,saveList=offer.kind==Kind::TaskEdit;
@@ -211,7 +211,7 @@ static bool prompt(const Studio::Ticket &offer,uint32_t firstFrame) {
   const bool remove=offer.kind==Kind::Remove || offer.kind==Kind::Restore;
   const bool pet=offer.kind==Kind::Adopt || offer.kind==Kind::Restore;
   const char *verb=(names || readList) ? tr({"Allow","Permitir","Permet","Consenti"}):
-      (config || profile || layout || wireless || saveList || backup) ? tr({"Save","Guardar","Desa","Salva"}) :
+      (config || repository || profile || layout || wireless || saveList || backup) ? tr({"Save","Guardar","Desa","Salva"}) :
       offer.kind==Kind::Select ? tr({"Activate","Activar","Activa","Attiva"}) :
       offer.kind==Kind::Adopt ? tr({"Adopt","Adoptar","Adopta","Adotta"}) :
       offer.kind==Kind::Upgrade ? tr({"Update","Actualizar","Actualitza","Aggiorna"}) :
@@ -232,7 +232,14 @@ static bool prompt(const Studio::Ticket &offer,uint32_t firstFrame) {
   const uint32_t color=(remove || reclaim || (config && !offer.tls))?0xFFABA0:Mica::accents[offer.color];
   const uint32_t remaining=45000u-min(45000u,unsigned(millis()-offer.stamp));
   l.arc(CX,CX,226,5,0,HALO_PI*2.f*(remaining/45000.f),color,.84f);
-  if(backup){
+  if(repository){
+    char code[12];snprintf(code,sizeof(code),"%08lx",(unsigned long)offer.crc);
+    l.label(t24,tr({"Add repository","Añadir repositorio","Afegeix repositori","Aggiungi archivio"}),CX,58,color,1,289);
+    l.label(t_title,offer.title,CX,112,TEXT,.95f,364);
+    l.lines(offer.host,175,3,378,TEXT,t20);
+    l.label(t20,tr({"Check code","Revisa el código","Revisa el codi","Verifica il codice"}),CX,241,DIM,1,330);
+    l.label(t24,code,CX,273,color,1.08f,310);
+  }else if(backup){
     char text[96];
     const bool web=offer.parts&VoiceBackup::dav;
     l.label(t24,tr(BackupScreen::title),CX,49,color,1,242);
@@ -338,7 +345,7 @@ static bool prompt(const Studio::Ticket &offer,uint32_t firstFrame) {
     l.label(t24,confirm,CX,249,TEXT,1.1f,305);
     if(!offer.tls)l.label(t20,tr({"Unencrypted key","Clave sin cifrar","Clau sense xifrar","Chiave non cifrata"}),CX,282,color,1,320);
   } else {
-  l.label(t20,offer.face ? tr({"Watch face","Esfera","Esfera","Quadrante"}) : offer.graphic ? "MICA2" : pet?tr({"Companion","Mascota","Mascota","Mascotte"}):"Mica Pocket",CX,43,color,.95f,215);
+  l.label(t20,offer.face ? tr({"Watch face","Esfera","Esfera","Quadrante"}) : offer.graphic ? "MICA2" : pet?tr({"Companion","Mascota","Mascota","Mascotte"}):offer.local?"micaOS":"Mica Pocket",CX,43,color,.95f,215);
   if(pet && offer.bytes)l.companion(CX,112,2.4f,Mica::Spark,Mica::Tone::Calm,halo_ms()-firstFrame,-1,!remove);
   else if(offer.bytes)icon(l,offer.icon,108,9,color);
   else l.label(t_title,"!",CX,113,color,1.7f);

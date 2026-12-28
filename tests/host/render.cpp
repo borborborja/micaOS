@@ -16,7 +16,7 @@ static void captureScreen(const char *name,void(*paint)()) {
   fclose(out);
 }
 static void tick(int n){
-  while(n--){Studio::poll();Mica::Screen::gate.process();hostms+=17;hf_finger_t=halo_us();update(1.f/60);}
+  while(n--){Studio::poll();Mica::Catalogue::poll();Mica::Screen::gate.process();hostms+=17;hf_finger_t=halo_us();update(1.f/60);}
 }
 static void gesture(const char *command,const char *args,int n=68) {
   commands.at(command)(args);
@@ -31,6 +31,7 @@ static void show(const HaloScreen &s,const char *name){
 
 #include "home_editor_tests.h"
 #include "power_tests.h"
+#include "catalogue_ui.h"
 
 int main() {
   setenv("TZ","UTC0",1);
@@ -749,10 +750,11 @@ int main() {
     assert(Studio::homeSlot()<0 && menuArt->ids[1]==ENTRY_RECORDER);
     puts("Casa install, permissions, widget from 4 faces, action consent, unpin, lock and removal OK");
     input("@Mdeadda03003");tick(26);response("@deadda03+");
-    assert(menuArt->ids[0]==ENTRY_TODAY && menuArt->rows==N_ENTRIES-2);
+    assert(menuArt->ids[0]==ENTRY_TODAY && menuArt->rows==N_ENTRIES-1);
     input("@Mdeadda04000");tick(25);response("@deadda04+");
-    assert(menuArt->ids[0]==ENTRY_OPENCLAW && menuArt->rows==N_ENTRIES);
+    assert(menuArt->ids[0]==ENTRY_OPENCLAW && menuArt->rows==N_ENTRIES+1);
   }
+  catalogueUI();
   gesture("tap","233 278");
   tick(20);
   show(WEATHER,"weather");

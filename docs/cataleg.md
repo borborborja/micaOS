@@ -1,0 +1,57 @@
+# Catàleg d’esferes, mascotes i apps
+
+[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **0.9.0-rc15.5**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
+
+## Des del mòbil
+
+1. Obre **Rellotge → Catàleg**. Tria **Esferes**, **Mascotes** o **Apps**. Per exemple, toca **Aire · Litoral** per veure-la de prop.
+2. Connecta la Mica per Bluetooth i desbloqueja-la. Toca **Instal·la i activa**, **Adopta** o **Instal·la**. Comprova el nom i el codi que apareixen al rellotge i confirma-hi el canvi.
+3. Per canviar d’esfera o treure contingut, obre **Catàleg → Instal·lats**. Toca **Activa** o **Desinstal·la**. Pots cancel·lar abans d’enviar l’ordre i també des del rellotge.
+
+Pocket inclou una còpia del [catàleg micaOS](https://raw.githubusercontent.com/borborborja/micaOS/codex/mica-pocket-usb/catalogue/index.micarepo). Pots obrir-la i enviar-ne el contingut sense internet. Amb **Repositoris → Actualitza** pots consultar-ne les novetats. **Còpia inclosa** recupera l’índex original de l’APK.
+
+## Des del rellotge, sense telèfon
+
+Cal **USB beta 5**. Per actualitzar el firmware amb el telèfon, segueix la [guia del cable USB](pocket.md#actualitza-amb-un-cable-des-dandroid) i deixa seleccionat **Actualitza i conserva les dades**.
+
+1. Desa una xarxa Wi-Fi de 2,4 GHz amb accés a internet a **Ajustos → Wi-Fi**. Comprova la data i l’hora.
+2. Des de l’esfera, entra a **Apps → Catàleg → Explora per Wi-Fi**. Confirma la connexió. Mentre s’usa el Wi-Fi, el Bluetooth es pot interrompre. En acabar es recupera la política de connexió del rellotge.
+3. Tria una categoria, passa pàgina amb les fletxes o lliscant i toca el contingut. Revisa la mida, prem **Instal·la** i confirma. La Mica descarrega l’índex i només el paquet triat. Les miniatures es mostren a Pocket.
+4. **Catàleg → Instal·lats** funciona sense cap connexió. Toca l’element i tria **Activa** o **Desinstal·la**. Revisa l’avís abans d’acceptar-lo. Si ho cancel·les, es conserva l’element.
+
+Hi ha lloc per a quatre esferes pròpies, una mascota personalitzada i vuit apps. Si desinstal·les l’esfera activa, se’n recupera una de disponible. Quan retires la mascota torna la Mica original. Desinstal·lar una app elimina les dades locals que hi estan associades. Les opcions de fàbrica es conserven.
+
+## Afegeix un repositori
+
+Qualsevol persona pot allotjar un índex compatible en un servidor HTTPS. Afegeix només fonts de confiança. El servidor rep les peticions d’índex, paquets i miniatures. Les comprovacions de resum detecten canvis respecte de l’índex. L’autor del repositori decideix què hi publica.
+
+- A Pocket obre **Catàleg → Repositoris**, escriu l’adreça i prem **Afegeix**. Toca una font per explorar-la. Pots desar fins a dotze fonts addicionals.
+- Si la Mica està connectada i té USB beta 5, **Envia l’adreça a la Mica** et permet evitar escriure-la al rellotge. Comprova el domini i confirma l’operació a la Mica.
+- Al rellotge obre **Catàleg → Repositoris → Afegeix repositori**. El teclat accepta una adreça curta com `example.org/mica`. La Mica hi afegeix `https://` i `/index.micarepo` i comprova l’índex per Wi-Fi. Pots desar quatre fonts més.
+- **Treu de Pocket** i **Treu el repositori** només esborren l’adreça de la llista del dispositiu des d’on ho fas. Es conserva el contingut instal·lat. El repositori integrat sempre és disponible a la llista.
+
+## Publica un catàleg propi
+
+Des de l’arrel del projecte, amb Node.js 22 o posterior, crea una carpeta estàtica. Per exemple, aquesta ordre hi inclou una esfera, una mascota i una app.
+
+```sh
+node tools/catalogue.cjs "La meva col·lecció" build/exemple \
+  extras/aire/aire_litoral.micaface mascotes/Nuc.micapet apps/daus.micaapp
+```
+
+Puja `build/exemple/index.micarepo` i la carpeta `build/exemple/data/` a la mateixa ruta pública. Serveix els fitxers per HTTPS amb certificat vàlid, accés directe i resposta 200, sense autenticació, redireccions ni compressió de transport. Actualitza primer `data/` i després l’índex. Conserva els fitxers antics mentre hi hagi clients amb índexs desats.
+
+Amb `--previews carpeta` abans del nom pots incloure miniatures PNG de fins a 466 × 466 i 96 KiB, per exemple `face-aire_litoral.png` o `app-daus.png`. Per reconstruir el catàleg integrat amb les imatges generades pel motor gràfic, executa `tools/simulator.sh`, `node tools/catalogue.cjs --builtin` i `node tests/catalogue.cjs`. Aquest pas també fa servir FFmpeg.
+
+### Format de l’índex
+
+Document UTF-8 d’un màxim de 20 KiB, amb entre 1 i 64 files i finals de línia LF o CRLF.
+
+```text
+MICA-REPO|1|nom
+tipus|id|versió|bytes|crc32|sha256|color|títol|subtítol|icona|sha256_miniatura
+```
+
+La segona línia descriu els camps de cada entrada. El tipus és `face`, `pet` o `app`. L’identificador té fins a 12 caràcters, comença amb una lletra minúscula i admet minúscules ASCII, dígits i guió baix. La versió és un enter d’1 a 65535 i el color va de 0 a 4. Fes servir una versió superior quan actualitzis una app o una esfera amb el mateix identificador. Els resums, el CRC i la icona s’escriuen en hexadecimal minúscul. Si no hi ha icona o imatge, posa-hi `-`.
+
+Els fitxers són `data/<sha256>.bin` i, opcionalment, `data/<sha256_miniatura>.png`. El generador compila les fonts MICA2. El rellotge valida el fitxer abans de demanar confirmació. Els límits d’entrada són 12 KiB per a MICA2, 2 KiB per a MICA1 i 40 094 o 51 326 bytes per a MPX1. Una adreça admet fins a 192 caràcters i el domini, fins a 80. Utilitza una ruta simple sense consultes, fragments, credencials ni espais.

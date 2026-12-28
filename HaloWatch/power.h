@@ -346,7 +346,7 @@ static void power_tick(float dt) {
   const bool capture=recordings_state()==RecordingState::Recording;
   const bool in_recorder = recorder_busy();
   const auto radio=Mica::radio.load();
-  if (f.down || Privacy::waiting || (!dp_locked && (Studio::busy() || Mica::Wake::shared.pending())) || (in_recorder && !capture) || in_call || ringing || (practice && !training.finished()) || radio==Mica::Radio::Nearby || radio==Mica::Radio::Home || radio==Mica::Radio::Portal || radio==Mica::Radio::Update || Mica::otaPending)
+  if (f.down || Privacy::waiting || (!dp_locked && (Studio::busy() || Mica::Wake::shared.pending())) || (in_recorder && !capture) || in_call || ringing || (practice && !training.finished()) || radio==Mica::Radio::Nearby || radio==Mica::Radio::Home || radio==Mica::Radio::Portal || radio==Mica::Radio::Update || radio==Mica::Radio::Catalogue || Mica::otaPending)
     pw_active_us = now;
   const bool keep_awake = pl_playing || in_call || in_recorder || ringing || VoiceBackup::running() ||
       radio!=Mica::Radio::Off || Mica::Connections::associated || Mica::otaPending;

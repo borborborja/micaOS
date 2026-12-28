@@ -1,6 +1,9 @@
 """Assemble the same local-only watch manager for Pocket, the AP and simulator."""
 import argparse
+from hashlib import sha256
 import json
+import re
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,14 +60,51 @@ def portal():
     return page.replace("/*TALLER*/", workshop())
 
 
-def native_document():
-    return read("native.html").replace("/*TALLER*/", workshop()+"\n"+task_dav()).replace("/*POCKET*/", read("native.js"))
+def native_document(*, android=False):
+    ui = workshop()
+    if android:
+        shop = read("catalogue.js").replace('/*STORE_CSS*/""', json.dumps(read("catalogue.css")))
+        assert "</script" not in shop.lower()
+        ui = ui.replace("/*POCKET_CATALOGUE*/", shop)
+    return read("native.html").replace("/*TALLER*/", ui+"\n"+task_dav()).replace("/*POCKET*/", read("native.js"))
+
+
+def copy_catalogue(destination):
+    """Package only the public resources named in this exact index."""
+    folder = ROOT / "catalogue"
+    index = (folder / "index.micarepo").read_bytes()
+    lines = index.decode("utf-8").splitlines()
+    if not 2 <= len(lines) <= 65 or len(index) > 20480 or lines[0] != "MICA-REPO|1|micaOS":
+        raise ValueError("Invalid built-in catalogue")
+    assets = destination / "data"
+    assets.mkdir(parents=True, exist_ok=True)
+    for row in lines[1:]:
+        kind, _, _, size, crc, binary, _, _, _, _, preview = row.split("|")
+        for digest, ext in [(binary, ".bin"), (preview, ".png")]:
+            if ext == ".png" and digest == "-":
+                continue
+            if not re.fullmatch("[0-9a-f]{64}", digest):
+                raise ValueError("Invalid digest")
+            name = digest + ext
+            origin = folder / "data" / name
+            limit = 98304 if ext == ".png" else 51326 if kind == "pet" else 12288
+            if origin.is_symlink() or not 0 < origin.stat().st_size <= limit:
+                raise ValueError("Invalid resource " + name)
+            data = origin.read_bytes()
+            if sha256(data).hexdigest() != digest or (ext == ".bin" and
+                    (len(data) != int(size) or f"{zlib.crc32(data):08x}" != crc)):
+                raise ValueError("Catalogue changed, rebuild with tools/catalogue.cjs")
+            (assets / name).write_bytes(data)
+    (destination / "index.micarepo").write_bytes(index)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--portal", action="store_true")
+    parser.add_argument("--android", action="store_true")
     parser.add_argument("out", type=Path)
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text((portal() if args.portal else native_document()) + "\n", encoding="utf-8")
+    if args.android:
+        copy_catalogue(args.out.parent / "catalogue")
+    args.out.write_text((portal() if args.portal else native_document(android=args.android)) + "\n", encoding="utf-8")

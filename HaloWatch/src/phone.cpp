@@ -737,7 +737,7 @@ void poll() {
   if (Mica::radio!=Mica::Radio::Phone) {
     if (!wanted || Mica::wifiPending || Mica::Connections::working || Mica::radio==Mica::Radio::Scan || Mica::radio==Mica::Radio::Test ||
         Mica::radio==Mica::Radio::Voice || Mica::radio==Mica::Radio::Home || Mica::radio==Mica::Radio::Backup ||
-        Mica::radio==Mica::Radio::Update) return;
+        Mica::radio==Mica::Radio::Update || Mica::radio==Mica::Radio::Catalogue) return;
     if (!Mica::acquire(Mica::Radio::Phone)) {
       if (Mica::radio!=Mica::Radio::Sync && !persistent && !(automatic && resuming)) { wanted=false; mode(Busy); }
       return;

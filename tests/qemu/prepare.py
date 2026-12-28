@@ -79,8 +79,19 @@ for before, after in (
     assert body.count(before)==1, before
     body = body.replace(before,after)
 online.write_text('#include "casa_radio.h"\n#include <esp_rom_sys.h>\nnamespace Casa::Radio {bool joinDav(bool (*)());}\n'+body)
+# The catalogue uses the same opaque relay, including the production
+# ESP-IDF client, trust verification, bounded HTTP reader and package checks.
+catalogue = platform.with_name("catalogue.cpp")
+body = catalogue.read_text()
+for before, after in (
+    ("Wireless::join(stopped,16500)", "Casa::Radio::joinDav(stopped)"),
+    ("Wireless::leave()", "Casa::Radio::leave()"),
+    ("  vTaskDelete(nullptr);", '  esp_rom_printf("MICA REPO stack=%u low=%u\\n",unsigned(uxTaskGetStackHighWaterMark(nullptr)),unsigned(heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL|MALLOC_CAP_8BIT)));\n  vTaskDelete(nullptr);')):
+    assert body.count(before)==1, before
+    body = body.replace(before,after)
+catalogue.write_text('#include "casa_radio.h"\n#include <esp_rom_sys.h>\nnamespace Casa::Radio {bool joinDav(bool (*)());}\n'+body)
 sketch = OUT / "HaloWatch/HaloWatch.ino"
-for test in ("scenario.h", "portal_client.h", "home_client.h", "usb_client.h", "dav_client.h", "online_client.h"):
+for test in ("scenario.h", "portal_client.h", "home_client.h", "usb_client.h", "dav_client.h", "online_client.h", "catalogue_client.h"):
     shutil.copyfile(HERE / test, sketch.with_name(test))
 shutil.copyfile(HERE / "routes.h", sketch.with_name("routes.h"))
 shutil.copyfile(HERE / "screen_lab.h", sketch.with_name("screen_lab.h"))
@@ -90,7 +101,7 @@ text = sketch.read_text()
 assert text.count("void setup() {") == text.count("  Mica::poll();") == 1
 text = text.replace("void setup() {", '#include "scenario.h"\nvoid setup() {')
 text = text.replace("  Phone::poll();", "  if(!RouteLab::selected)Phone::poll();")
-text = text.replace("  Mica::poll();", "  if(LabSerial::selected() || DavClient::selected() || OnlineClient::selected())Mica::needsSync=false;\n  Mica::poll();\n  scenario();")
+text = text.replace("  Mica::poll();", "  if(LabSerial::selected() || DavClient::selected() || OnlineClient::selected() || CatalogueClient::selected())Mica::needsSync=false;\n  Mica::poll();\n  scenario();")
 text = text.replace("static void update(float dt) {", "static void reminderCheck();\nstatic void update(float dt) {")
 text = text.replace("  clocks_tick();", "  clocks_tick();\n  reminderCheck();")
 sketch.write_text(text)

@@ -226,7 +226,7 @@ class Watch:
 
         task = asyncio.create_task(instrument())
         try:
-            async with asyncio.timeout(265):
+            async with asyncio.timeout(350):
                 while not task.done():
                     if self.active:
                         self.transact("poll")
@@ -255,7 +255,7 @@ class Watch:
                         events=adb("logcat","-d","-b","events","-t","500","am_crash:I","am_kill:I","am_anr:I","am_proc_died:I","*:S")
                         print("\n".join(row for row in events.splitlines() if "cat.micaos." in row)[-1600:])
                 raise RuntimeError(output[-2200:])
-            if self.display.prompts != 1 or self.bonds < 2 or not self.drops or self.pets != 1 or self.denied != 1:
+            if self.display.prompts != 1 or self.bonds < 2 or not self.drops or self.pets != 2 or self.denied != 1:
                 raise AssertionError("Pairing, transfer, note permissions or reconnect were not exercised")
             note("MICA NETSIM PASS")
         finally:

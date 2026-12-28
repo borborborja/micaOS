@@ -118,6 +118,7 @@ final class Dashboard {
     always.setFocusable(true);always.setContentDescription("Sempre connectada. "+hint);
     always.setStateDescription(keeping?"Activa":"Desactivada");
     always.setOnClickListener(v->m.background());
+    action(body,APPS,MINT,"Catàleg","Esferes, mascotes i apps · Repositoris",()->m.openWorkshop("store"));
     title(body,"Configura el rellotge");
     if(w==null)action(body,USB,PEACH,"Instal·la per USB","Actualitza o formata el rellotge",m::openUsb);
     action(body,MOON,MINT,"Pantalla i repòs",w==null?"Brillantor i pantalla apagada":w.standby(),this::openDisplay);
@@ -126,7 +127,7 @@ final class Dashboard {
     if(w!=null)action(body,USB,PEACH,"Instal·la per USB","Actualitza o formata el rellotge",m::openUsb);
     action(body,WIFI,SKY,"Wi-Fi i punt d’accés","Xarxes i prioritat de connexió",this::wifi);
     action(body,HOME,MINT,"Inici i ginys","Ordena les pàgines del rellotge",()->workshop("arrange"));
-    action(body,APPS,VIOLET,"Apps i mascotes","Instal·la i personalitza",()->workshop("pets"));
+    action(body,APPS,VIOLET,"Taller","Crea, importa i personalitza",()->workshop("pets"));
     action(body,BELL,PEACH,m.wakeTitle(),"Crea i comparteix alarmes",m::openWake);
     action(body,MOON,PEACH,"Botons i apagada","Obre les dreceres de la Mica",this::buttonsGuide);
   }
@@ -135,12 +136,12 @@ final class Dashboard {
     String current=w!=null && w.hasSleep?w.lockLabel()+".\n\n":"";
     m.guide("Bloqueig de pantalla",current+
         "A la Mica, obre Ajustos → Bloqueig. Tria un PIN de 6 xifres o uneix almenys 4 punts i repeteix el dibuix.\n\n"+
-        "Amb USB beta 4, toca Bloqueja en repòs. El bloqueig pot ser immediat o al cap de 5, 10, 15, 20 o 30 minuts. Durant aquest temps, qualsevol persona pot obrir el rellotge.\n\n"+
+        "Amb USB beta 4 o posterior, toca Bloqueja en repòs. El bloqueig pot ser immediat o al cap de 5, 10, 15, 20 o 30 minuts. Durant aquest temps, qualsevol persona pot obrir el rellotge.\n\n"+
         "El temps comença quan la pantalla entra sola en repòs. Si la bloqueges a mà o reinicies la Mica, et demanarà el codi de seguida.\n\n"+
         "Per canviar de mètode, treu primer el bloqueig actual. Si oblides el codi, caldrà esborrar les dades locals.");
   }
   private void buttonsGuide(){
-    m.guide("Botons i apagada","Amb USB beta 4, prem BOOT una vegada per activar la Mica i obrir el PIN o el patró, si en tens. Amb versions anteriors, mantén premut PWR.\n\n"+
+    m.guide("Botons i apagada","Amb USB beta 4 o posterior, prem BOOT una vegada per activar la Mica i obrir el PIN o el patró, si en tens. Amb versions anteriors, mantén premut PWR.\n\n"+
         "Per veure l’hora, aixeca el canell. Pots activar o desactivar el gest a Pantalla i repòs.\n\n"+
         "Per apagar, mantén premuts BOOT i PWR alhora. Deixa’ls anar quan aparegui el menú i llisca per apagar. També hi pots entrar des del botó vermell de les dreceres.\n\n"+
         "Amb la Mica desbloquejada, el menú permet bloquejar-la o obrir Bluetooth.");
@@ -219,7 +220,7 @@ final class Dashboard {
       action(list,MOON,MINT,"Aixeca per activar",w.raise?(w.economy?"En pausa per estalvi":"Activat · Aixeca el canell"):"Desactivat",
           ()->choose('r',"Aixeca per activar",new String[]{"Desactivat","Activat"},w.raise?1:0));
     }else if(!w.hasSleep){
-      action(list,USB,PEACH,"Aixeca per activar","Actualitza la Mica a USB beta 4",()->{display.dismiss();m.openUsb();});
+      action(list,USB,PEACH,"Aixeca per activar","Actualitza la Mica a USB beta 5",()->{display.dismiss();m.openUsb();});
     }else text(list,"El sensor de moviment no està disponible. Prem BOOT per activar la pantalla.",14,PEACH);
     action(list,MOON,MINT,"Entra en repòs",WatchSettings.IDLE[w.idle],()->choose('i',"Entra en repòs",WatchSettings.IDLE,w.idle));
     action(list,LOCK,SKY,"Bloqueig de pantalla",w.lockLabel(),this::lockGuide);

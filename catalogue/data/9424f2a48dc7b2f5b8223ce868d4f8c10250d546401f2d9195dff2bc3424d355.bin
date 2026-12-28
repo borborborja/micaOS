@@ -1,0 +1,5 @@
+MICA1|compta|1|1|Comptador|Suma i resta unitats
+S|00247e24247e2400|{a}|De 0 a 9999|-|0
+B|Suma 1|a+1
+B|Resta 1|a-1
+B|Posa a zero|a=0

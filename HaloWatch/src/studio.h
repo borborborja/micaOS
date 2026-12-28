@@ -4,8 +4,9 @@
 #include "casa.h"
 #include "productivity.h"
 
+namespace Mica::Catalogue { struct Item; }
 namespace Studio {
-enum class Link : uint8_t { Phone, Panel, Demo, Usb };
+enum class Link : uint8_t { Phone, Panel, Demo, Usb, Catalogue };
 constexpr unsigned petSlot=Mini::slots, menuSlot=petSlot+1,firstFace=menuSlot+1,
                    storageSlots=firstFace+Scene::faces;
 inline bool isFace(unsigned slot){return slot>=firstFace && slot<storageSlots;}
@@ -16,12 +17,12 @@ struct Catalog {
   uint16_t hidden=0,damaged=0;
   bool available=false;
 };
-enum class Kind : uint8_t { Install, Upgrade, Remove, Adopt, Restore, Home, Profile, Select, Layout, NetworkNames, NetworkEdit, TaskRead, TaskEdit, Backup };
+enum class Kind : uint8_t { Install, Upgrade, Remove, Adopt, Restore, Home, Profile, Select, Layout, NetworkNames, NetworkEdit, TaskRead, TaskEdit, Backup, Repository };
 enum ProfilePart : uint8_t { Preferences=1, Network=2, Assistant=4 };
 struct Ticket {
   Kind kind{};
   uint8_t slot=0;
-  bool face=false,graphic=false,seconds=false;
+  bool face=false,graphic=false,seconds=false,local=false;
   uint16_t bytes=0,revision=0;
   uint32_t token=0,stamp=0,crc=0;
   char host[81]{};
@@ -51,6 +52,7 @@ void poll();
 bool flush();
 uint32_t revision();
 void catalog(Catalog &out);
+bool submit(const Mica::Catalogue::Item &item,const uint8_t *bytes,size_t size,uint32_t token);
 bool input(Link source,const void *frame,size_t bytes);
 bool response(Link source,char (&out)[replySize]);
 void cancel(Link source);

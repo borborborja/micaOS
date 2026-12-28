@@ -167,6 +167,8 @@ jobs:
           if-no-files-found: error
       - name: Boot the installed images, interrupt recording and verify OTA rollback
         run: MICA_QEMU_EXISTING_BUILD=1 tools/check_qemu.sh
+      - name: Check standalone watch catalogue over HTTPS and offline removal after a cold boot
+        run: build/openclaw-tests/bin/python -Bu tests/qemu/catalogue.py
       - name: Check signed HTTPS OTA and interrupted boot on the ESP32-S3 guest
         env:
           PUBLIC_CANDIDATE: ${{ inputs.publish_candidate }}

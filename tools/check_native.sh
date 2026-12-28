@@ -56,6 +56,7 @@ node tools/lamp.cjs build/host-include
 node sdk/schema.cjs --check
 node sdk/mica.cjs build build/designs designs/faces/*.micaface designs/apps/*.micaapp
 node tests/design.cjs
+node tests/catalogue.cjs
 node --test tests/calendar_parser.cjs
 "${check[@]}" tests/design.cpp -o build/test-design
 build/test-design

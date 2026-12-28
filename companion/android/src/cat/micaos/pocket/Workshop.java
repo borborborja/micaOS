@@ -35,8 +35,10 @@ final class Workshop {
   private boolean imagining,homePending,tasksPending,backupPending;
 
   private final String initialTab;
+  private final Repositories repositories;
   Workshop(Main ui,String tab){
     initialTab=tab;
+    repositories=tab.equals("store")?new Repositories(ui):null;
     this.ui=ui;shelf=new PetShelf(ui);designer=new Brain(ui.prefs);
     dialog=new Dialog(ui,android.R.style.Theme_Material_NoActionBar){
       @Override public void cancel(){requestClose();}
@@ -57,7 +59,7 @@ final class Workshop {
     });
     top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(18),dp(4),dp(8),0);
     TextView title=new TextView(ui);
-    title.setText("Taller de la Mica");title.setTextColor(INK);title.setTextSize(21);
+    title.setText(repositories==null?"Taller de la Mica":"Catàleg");title.setTextColor(INK);title.setTextSize(21);
     title.setTypeface(Typeface.DEFAULT_BOLD);
     top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
     Button done=new Button(ui,null,android.R.attr.borderlessButtonStyle);
@@ -138,6 +140,7 @@ final class Workshop {
     if(discard!=null)discard.dismiss();
     if(authorization!=null)authorization.dismiss();
     if(!transaction.isEmpty()&&ui.link.peer().equals(peer))ui.link.cancelStudio(transaction);
+    if(repositories!=null)repositories.cancel();
     document=null;designer.cancel();worker.shutdownNow();
     if(dialog.isShowing())dialog.dismiss();
     if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);
@@ -183,7 +186,7 @@ final class Workshop {
       switch(message.getString("action")){
         case "ready":
           previousPeer=peer=ui.link.peer();
-          ok(id,new JSONObject().put("connected",ui.link.connected).put("tab",initialTab).put("androidBackup",true)
+          ok(id,new JSONObject().put("connected",ui.link.connected).put("tab",initialTab).put("catalogue",repositories!=null).put("androidBackup",true)
               .put("ai",provider()!=0).put("provider",Brain.providers[provider()]));
           return;
         case "pendingHome":case "pendingTasks":case "pendingBackup":
@@ -244,6 +247,18 @@ final class Workshop {
               if(data.has("saved"))CalendarPage.savedForTasks(ui,data);
               ok(id,CalendarHTTP.read(data,true));
             }catch(Exception e){error(id,"No s’ha pogut accedir a les tasques. Revisa la connexió i els permisos de CalDAV.");}
+          });
+          return;
+        }
+        case "catalogue":{
+          if(repositories==null)throw new IOException();
+          if("connect".equals(message.optString("op"))){
+            ok(id,true);close();ui.connect();return;
+          }
+          worker.submit(()->{
+            try{ok(id,repositories.run(message));}
+            catch(Repositories.Problem e){error(id,e.getMessage());}
+            catch(Exception e){error(id,"No es pot llegir el repositori. Comprova l’adreça i la connexió.");}
           });
           return;
         }

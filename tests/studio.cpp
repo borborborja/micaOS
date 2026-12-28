@@ -5,6 +5,7 @@
 #include "device.h"
 #include "recordings.h"
 #include "studio.h"
+#include "../HaloWatch/src/catalogue.h"
 #include "studio_usb.h"
 #include "host/fixture_wifi.h"
 
@@ -553,8 +554,10 @@ static void productivity(){
   Mica::prefs=prefs;
   puts("Pomodoro phases, RTC, tasks x24, stale edits, consent, failures, uninstall and widget cleanup OK");
 }
+#include "catalogue.h"
 int main() {
   assert(begin());poll();
+  RepositoryTests::run();
   networks();
   webTransfer();webBluetooth();arrange();
   home();

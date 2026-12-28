@@ -317,6 +317,58 @@ final class NetsimCheck {
     tap("check-removed");
     stage("Casa installed, Home Assistant and camera provisioned, edited with saved key, unpinned and removed");
   }
+  private void catalogue()throws Exception{
+    test.runOnMainSync(()->screen.openWorkshop("store"));
+    StudioCheck studio=new StudioCheck(test,screen);
+    studio.until("$('store') && !$('store').inert && $('shopGrid')?.children.length===9",240);
+    studio.until("$('shopGrid').querySelectorAll('img').length===9",400);
+    stage("Verified nine bundled faces and previews");
+    studio.js("$('shopRepos').click()");
+    studio.until("$('repoAdd')?.disabled && !!$('repoUrl')");
+    studio.js("($('repoUrl').value='http://invalid.example/', $('repoUrl').dispatchEvent(new Event('input')), $('repoAdd').click())");
+    studio.until("$('store').textContent.includes('HTTPS pública')");
+    studio.js("$('shopBack').click()");
+    studio.until("$('shopGrid')?.children.length===9");
+    for(String[] data:new String[][]{
+      {"face","aire_litoral","791c1826","0","2","10","9"},
+      {"app","daus","829fba2a","0","2","0","14"},
+      {"app","ritme","dec5ccb6","0","2","1","14"},
+      {"pet","pet_31594954","31594954","3","4","8","3"}
+    }){
+      String kind=data[0],crc=data[2],slot=data[5];
+      studio.js("$('shop-"+kind+"').click()");
+      studio.until("$('shopGrid').children.length==="+data[6]);
+      studio.js("$('shopGrid').querySelector('[data-item="+data[1]+"]').click()");
+      studio.until("$('shopInstall') && !$('shopInstall').disabled");
+      studio.js("$('shopInstall').click()");
+      decide(data[3]+"-"+crc,true);
+      studio.until("!$('store').inert && $('shopInstall')?.disabled && !!$('store').querySelector('[data-remove=\""+slot+"\"]')",450);
+      stage("Catalogue installed "+data[1]+" and verified inventory");
+      studio.js("$('shopBack').click()");
+    }
+    studio.js("$('shopInstalled').click()");
+    studio.until("$('store').querySelectorAll('[data-remove]').length===4");
+    studio.js("$('store').querySelector('[data-remove]').click()");
+    studio.js("$('keepInstalled').click()");
+    studio.until("!$('confirmRemove') && $('store').querySelectorAll('[data-remove]').length===4");
+    int left=4;
+    for(String[] data:new String[][]{{"10","791c1826","2"},{"8","31594954","4"},{"0","829fba2a","2"},{"1","dec5ccb6","2"}}){
+      String press="$('store').querySelector('[data-remove=\""+data[0]+"\"]').click()";
+      if(left==4){
+        studio.js(press);studio.js("$('confirmRemove').click()");
+        decide(data[2]+"-"+data[1],false);
+        studio.until("!$('store').inert && $('status').textContent.includes('cancel·lat') && $('store').querySelectorAll('[data-remove]').length===4");
+      }
+      studio.js(press);
+      studio.js("$('confirmRemove').click()");
+      decide(data[2]+"-"+data[1],true);
+      studio.until("!$('store').inert && $('store').querySelectorAll('[data-remove]').length==="+(--left),400);
+    }
+    stage("Removed apps, face and pet from Pocket after both cancellation paths");
+    test.runOnMainSync(()->screen.workshop.close());
+  }
+
+
   private void workshop()throws Exception{
     test.runOnMainSync(screen::openWorkshop);
     StudioCheck studio=new StudioCheck(test,screen);
@@ -407,6 +459,7 @@ final class NetsimCheck {
         });
         Thread.sleep(800);
         pair(true);check("time");stage("Reused Android bond with no Pocket history and no second PIN");
+        catalogue();
         alarms();
         workshop();
         exercise();

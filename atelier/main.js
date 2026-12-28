@@ -148,6 +148,8 @@ function makeWorkshop(host,service) {
   /*creator*/
   /*paint*/
   /*coat*/
+  let store=null;
+  /*POCKET_CATALOGUE*/
   function showConnection() {
     $("dot").classList.toggle("on",!!device);
     $("sync").hidden=tab==="backup";
@@ -159,7 +161,7 @@ function makeWorkshop(host,service) {
   }
   function repaint() {
     showConnection();
-    renderApps();renderMenu();renderPetStatus();renderDesigns();renderDeck();
+    renderApps();renderMenu();renderPetStatus();renderDesigns();renderDeck();store?.refresh();
   }
   for(const name of workshopTabs)$(name+"Tab").onclick=()=>changeTab(name);
   $("cancel").onclick=()=>{if(current){current.cancel=true;report("Cancel·lant…")}};
@@ -174,7 +176,7 @@ function makeWorkshop(host,service) {
     refreshWhenIdle=online && active && busy;
     device=null;repaint();
     if(online && active && !busy)transact("?");
-    else if(!online && tab!=="arrange")report("Pots crear i previsualitzar una mascota sense connexió.");
+    else if(!online && tab!=="arrange" && tab!=="store")report("Pots crear i previsualitzar una mascota sense connexió.");
   }
   const samples=/*EXAMPLES*/;
   const builtinApps=/*CATALOG*/;

@@ -1,5 +1,6 @@
 #include "studio_store.h"
 #include "backup.h"
+#include "catalogue.h"
 #include "device.h"
 #include <new>
 #include <mutex>
@@ -35,6 +36,9 @@ struct Transfer {
   bool cancelled=false;
   char keyVersion=0;
   Buffer data;
+  // Bound to the exact index entry, before a local download is offered on screen.
+  char expectedId[13]{},expectedTitle[25]{};
+  uint16_t expectedVersion=0;
   Mini::Info app;
   Pet::Info pet;
   Casa::View home;
@@ -48,6 +52,7 @@ struct Transfer {
     if(op=='N' || op=='W' || op=='J' || op=='T' || op=='Q' || op=='Y')Casa::wipe(replies,sizeof(replies));
     phase=Idle;cancelled=false;keyVersion=0;
     lines=sent=position=size=slot=hidden=0;crc=token=0;op=0;
+    expectedId[0]=expectedTitle[0]=0;expectedVersion=0;
     ticket={};app={};pet={};home=Casa::emptyView;saved={};
   }
   void result(const char *code,Phase next=Done) {
@@ -477,6 +482,22 @@ const char *tasks(Transfer &t,bool commit){
 }
 // Only the loop task parses incoming packages. The lock protects short transfers
 // of ownership and snapshots, never a flash read, file commit or radio write.
+const char *repository(Transfer &t,bool commit) {
+  Mica::Catalogue::Source entry;
+  if(t.link!=Link::Phone || checksum(t.data.get(),t.size)!=t.crc ||
+     !Mica::Catalogue::source(t.data.get(),t.size,entry))return "!format";
+  if(!commit){
+    auto &offer=t.ticket;
+    offer.kind=Kind::Repository;
+    const auto *host=entry.url+8;
+    const size_t n=strcspn(host,"/:");
+    memcpy(offer.host,host,n);offer.host[n]=0;
+    if(strlen(entry.name)<sizeof(offer.title))strcpy(offer.title,entry.name);
+    else strcpy(offer.title,"HTTPS");
+  }
+  const char *error=Mica::Catalogue::registerSource(entry,commit);
+  return error || !commit?error:"+";
+}
 const char *prepare(Transfer &t) {
   const auto &idx=desk->index;
   if(t.op=='?'){inventory(t);return nullptr;}
@@ -533,6 +554,7 @@ const char *prepare(Transfer &t) {
   if(t.op=='M')return nullptr;
   auto &ticket=t.ticket;
   ticket.token=t.token;ticket.crc=t.crc;
+  ticket.local=t.link==Link::Catalogue;
   ticket.bytes=uint16_t(t.size);
   if(t.op=='-' || t.op=='S') {
     ticket.slot=uint8_t(t.slot);
@@ -557,6 +579,7 @@ const char *prepare(Transfer &t) {
     }
     return nullptr;
   }
+  if(t.op=='R')return repository(t,false);
   if(t.op=='L')return layoutChange(t,false);
   if(t.op=='B'){
     if(checksum(t.data.get(),t.size)!=t.crc)return "!crc";
@@ -569,6 +592,7 @@ const char *prepare(Transfer &t) {
   if(t.op=='H')return prepareHome(t);
   if(t.op=='P') {
     if(!Pet::read(t.data.get(),t.size,t.crc,t.pet) || strchr(t.pet.name,'|'))return "!format";
+    if(ticket.local && strcmp(t.pet.name,t.expectedTitle))return "!format";
     if(idx.pet.bytes && idx.pet.crc==t.crc)return "!same";
     ticket.kind=Kind::Adopt;ticket.slot=petSlot;t.slot=petSlot;
     strcpy(ticket.title,t.pet.name);
@@ -587,6 +611,8 @@ const char *prepare(Transfer &t) {
     if(!p->load(t.data.get(),t.size,t.crc))return "!format";
     t.app=p->info;
   }
+  if(ticket.local && (strcmp(t.app.id,t.expectedId) || t.app.revision!=t.expectedVersion ||
+      strcmp(t.app.title,t.expectedTitle)))return "!format";
   int empty=-1;
   ticket.kind=Kind::Install;
   const unsigned offset=ticket.face?firstFace:0;
@@ -614,6 +640,7 @@ const char *commit(Transfer &t) {
     return VoiceBackup::configure(t.data.get(),t.size,t.link==Link::Phone,t.ticket,true);
   }
   if(t.op=='N' || t.op=='W')return networks(t,true);
+  if(t.op=='R')return repository(t,true);
   if(t.op=='L')return layoutChange(t,true);
   if(t.op=='J' || t.op=='T')return tasks(t,true);
   if(t.op=='B') {
@@ -625,6 +652,9 @@ const char *commit(Transfer &t) {
     auto o=Mica::options();
     if(!useFace(o,4+t.slot-firstFace))return "!stale";
     Mica::change(o);++generation;
+#ifdef ARDUINO_ARCH_ESP32
+    if(!Mica::flush())return "!storage";
+#endif
     return "+";
   }
   if(!Files::lock())return "!busy";
@@ -695,6 +725,10 @@ const char *commit(Transfer &t) {
     if(t.op=='P'){prefs.pixel=1;useFace(prefs,0);}
     Mica::change(prefs);
   }
+#ifdef ARDUINO_ARCH_ESP32
+  // Persist the selected dial or restored mascot before acknowledging it.
+  if((layoutChanged || isFace(t.slot) || petAction) && !Mica::flush())return "!storage";
+#endif
   return "+";
 }
 } // namespace
@@ -722,6 +756,25 @@ bool busy(){
       !(desk->tx.op=='K' && desk->tx.keyVersion=='4');
 }
 
+// Local HTTPS data enters the same bounded parser and physical confirmation as BLE.
+bool submit(const Mica::Catalogue::Item &item,const uint8_t *bytes,size_t size,uint32_t token) {
+  if(!desk || Mica::locked || Mica::closing || !bytes || !size || !token || size!=item.bytes)return false;
+  const char op=item.op();
+  if(op=='P'?!Files::validSize(petSlot,size):size>Scene::maxBytes)return false;
+  auto buffer=Files::allocate(size);
+  if(!buffer)return false;
+  memcpy(buffer.get(),bytes,size);
+  Guard hold(mutex);
+  auto &t=desk->tx;
+  if(t.phase!=Idle || Mica::locked || Mica::closing)return false;
+  t.data=std::move(buffer);t.size=unsigned(size);t.crc=item.crc;
+  t.link=Link::Catalogue;t.op=op;t.token=token;t.time=millis();
+  memcpy(t.expectedTitle,item.title,sizeof(t.expectedTitle));t.expectedTitle[24]=0;
+  memcpy(t.expectedId,item.id,sizeof(t.expectedId));t.expectedId[12]=0;
+  t.expectedVersion=item.revision;t.phase=Ready;
+  return true;
+}
+
 // @, verb, eight hex nonce digits, then verb-specific fields. Only a
 // continuation carries binary data, starting after its four-digit offset.
 bool input(Link source,const void *frame,size_t bytes) {
@@ -730,6 +783,7 @@ bool input(Link source,const void *frame,size_t bytes) {
   uint32_t token;
   if(*p!='@' || !hex(p+2,8,token) || !token)return false;
   const auto op=p[1];
+  if(source==Link::Catalogue && op!='S' && op!='-')return false;
   Guard hold(mutex);
   auto &t=desk->tx;
   const uint32_t now=millis();
@@ -775,6 +829,7 @@ bool input(Link source,const void *frame,size_t bytes) {
     else if(p[10]=='P'){if(!Files::validSize(petSlot,size))return false;}
     else if(p[10]=='L'){if(size<15 || size>14+Mica::HomeOrder::limit)return false;}
     else if(p[10]=='T') {if(size<8+Productivity::header || size>8+Productivity::maxBytes)return false;}
+    else if(p[10]=='R'){if(source!=Link::Phone || size>4+Mica::Catalogue::maxName+Mica::Catalogue::maxUrl)return false;}
     else if(p[10]=='Y'){if(size<18 || size>VoiceBackup::maximum || source==Link::Demo)return false;}
     else if(p[10]=='W') {if(size<Mica::Wireless::header || size>Mica::Wireless::maximum)return false;}
     else if(p[10]=='B') {if(source!=Link::Phone || !profile.review || !profile.apply || size>4096)return false;}
@@ -849,7 +904,7 @@ void poll() {
       if(t.link==Link::Demo || t.link==Link::Panel){t.phase=Writing;write=true;}
       else {t.result("?",Review);t.ticket.stamp=t.time;}
     }
-    else if((t.op=='B'||t.op=='L'||t.op=='N'||t.op=='W')?desk->active>=0:int(t.slot)==desk->active)t.result("!active");
+    else if((t.op=='R'||t.op=='B'||t.op=='L'||t.op=='N'||t.op=='W')?desk->active>=0:int(t.slot)==desk->active)t.result("!active");
     else if((t.op=='N' || t.op=='W') && (t.link==Link::Demo || t.link==Link::Panel)){t.phase=Writing;write=true;}
     else if(t.op=='L' && t.link==Link::Demo){t.phase=Writing;write=true;}
     else {t.result("?",Review);t.ticket.stamp=t.time;}

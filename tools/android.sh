@@ -22,7 +22,7 @@ if [[ $# != 0 && ( $# != 1 || "$1" != --with-firmware ) ]]; then
 fi
 python3 "$src/../../tools/pocket_usb.py" "$temp/assets" "$@"
 python3 "$src/../../tools/diary.py" "$temp/assets/Calendari.html"
-python3 "$src/../../tools/atelier.py" "$temp/assets/Taller.html"
+python3 "$src/../../tools/atelier.py" --android "$temp/assets/Taller.html"
 "$bt/aapt2" compile --dir "$src/res" -o res.zip
 "$bt/aapt2" link -I "$platform" --manifest "$src/AndroidManifest.xml" -A "$temp/assets" -o base.apk res.zip
 javac -encoding UTF-8 --release 8 -classpath "$platform:$http" -d classes "$src"/src/cat/micaos/pocket/*.java
