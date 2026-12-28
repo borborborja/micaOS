@@ -42,14 +42,16 @@ struct WifiRequest {
     return false;
   }
   void layout(Layer &l,bool paired=true) const {
-    const auto wifi=Mica::network();
-    const bool ready=wifi.ssid[0] && paired;
+    const auto networks=Mica::Wireless::read();
+    const bool ready=networks.enabled && networks.count && paired;
+    const bool online=networks.state==Mica::Wireless::Link::Connected && networks.last && networks.last<=networks.count;
+    const auto ssid=networks.names[online?networks.last-1:0].ssid;
     const bool waiting=step==Waiting;
     const bool mobile=Mica::radio==Mica::Radio::Phone;
     l.label(t24,"Wi-Fi",CX,51,DIM);
     l.label(t_title,!ready ? tr({"Set up","Configura","Configura","Configura"}):
         step==Busy ? tr({"Busy","Ocupado","Ocupat","Occupato"}):
-        waiting ? tr({"One moment","Un momento","Un moment","Un attimo"}):wifi.ssid,CX,112,tint(),1,330);
+        waiting ? tr({"One moment","Un momento","Un moment","Un attimo"}):ssid,CX,112,tint(),1,330);
     if(!ready) {
       l.lines(!paired ? tr({"Link Mica Pont via USB or the web panel.","Enlaza Mica Pont por USB o desde el panel web.","Enllaça Mica Pont per USB o al panell web.","Collega Mica Pont via USB o dal pannello web."}):
          tr({"Add a 2.4 GHz network or resume Wi-Fi in Settings.","Añade una red o reactiva la Wi-Fi en Ajustes.","Afegeix una xarxa o reactiva la Wi-Fi a Ajustos.","Aggiungi una rete o riattiva il Wi-Fi in Impostazioni."}),209,4,363,TEXT,t24);
@@ -57,6 +59,7 @@ struct WifiRequest {
       l.lines(step==Busy ? tr({"Finish the current transfer and try again.","Finaliza la transferencia y vuelve a intentarlo.","Acaba la transferència i torna-ho a provar.","Termina il trasferimento e riprova."}):
           waiting ? tr({"Freeing the radio","Liberando la conexión","Alliberant la connexió","Libero la connessione"}):
           mobile ? tr({"Wi-Fi uses more battery. Bluetooth will pause until you finish.","Wi-Fi consume más batería. Bluetooth se pausará hasta que termines.","El Wi-Fi gasta més bateria. El Bluetooth es reprendrà quan acabis.","Il Wi-Fi consuma più batteria. Il Bluetooth riprenderà alla fine."}):
+          Mica::Connections::automatic() ? tr({"Your preferred connection will resume afterwards.","Al terminar se retomará tu conexión preferida.","En acabar es reprendrà la connexió preferida.","Al termine riprenderà la connessione preferita."}):
           tr({"Wi-Fi uses more battery. It will turn off when you finish.","Wi-Fi consume más batería. Se apagará al terminar.","El Wi-Fi gasta més bateria. S’apagarà quan acabis.","Il Wi-Fi consuma più batteria. Si spegnerà alla fine."}),175,4,362,0xFFDE9B,t24);
       if(!waiting)l.button(CX,312,252,59,tr({"Use Wi-Fi","Usar Wi-Fi","Usa el Wi-Fi","Usa Wi-Fi"}),tint());
     }

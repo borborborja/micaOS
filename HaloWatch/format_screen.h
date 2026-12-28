@@ -25,7 +25,7 @@ static bool busy(){
   const auto link=Phone::snapshot();
   const auto phase=Mica::Online::view().phase;
   const auto portal=Mica::portal().phase;
-  return Mica::otaPending || Mica::closing || recorder_busy() || claw_active() || pl_playing ||
+  return Mica::otaPending || Mica::closing || Mica::Connections::working || recorder_busy() || claw_active() || pl_playing ||
     ringing || VoiceBackup::running() || link.transferring || link.streaming || link.speaking ||
     Studio::busy() || (portal!=Mica::PortalInfo::Closed && portal!=Mica::PortalInfo::Failed) ||
     (radio!=Mica::Radio::Off && radio!=Mica::Radio::Phone) ||

@@ -1,7 +1,8 @@
 #include "device.h"
 #include "text_wire.h"
 #include "panel_radio.h"
-#include "wifi_join.h"
+#include "wifi_station.h"
+#include "phone.h"
 #include "studio_usb.h"
 #include "agenda_alert.h"
 #include "reminders.h"
@@ -48,6 +49,10 @@ constexpr int capacity = cardCapacity;
 std::atomic<uint32_t> dirty, lastSync, lastNetworkEdit;
 std::atomic<bool> cancelSync;
 std::atomic<uint8_t> failures;
+Connections::Policy route;
+std::atomic<bool> stationDone;
+bool stationJoined;
+uint32_t stationChecked;
 void finishSync(bool success) {
   failures = success ? 0 : (failures<7 ? failures+1 : 7);
   lastSync = millis() | 1;
@@ -137,8 +142,11 @@ bool fetchWeather(const Options &o) {
   return ok;
 }
 void syncTask(void *) {
+  const bool automatic=Connections::working;
   sync = Sync::Joining;
-  if (!Wireless::join([]{return cancelSync.load();},16500)) sync = Sync::WifiFailed;
+  const bool joined=Wireless::join([]{return cancelSync.load();},16500);
+  if(automatic && joined)Connections::associated=true;
+  if (!joined) sync = Sync::WifiFailed;
   else if (!cancelSync) {
     sync = Sync::Clock;
     if (!ensureClock(6500)) sync = Sync::NoTime;
@@ -149,8 +157,16 @@ void syncTask(void *) {
     }
   }
   stopSntp();
-  Wireless::leave();
-  finishSync(sync==Sync::Ready && !cancelSync);
+  if(automatic){
+    // Keep an associated STA even if time or the forecast is unavailable.
+    // The loop owns the lease until this worker has finished with the driver.
+    stationJoined=joined && Wireless::Station::online() && Wireless::read().state==Wireless::Link::Connected;
+    if(!stationJoined || closing)Wireless::leave();
+    stationDone=true;
+  }else{
+    Wireless::leave();
+    finishSync(sync==Sync::Ready && !cancelSync);
+  }
   vTaskDelete(nullptr);
 }
 
@@ -371,7 +387,7 @@ bool persist(Table &next) {
   next.advance();
   if(store.putBytes("wifi",&next,sizeof(next))!=sizeof(next))return false;
   const auto current=next.view();
-  if(radio==Radio::Sync || radio==Radio::Test)cancelSync=true;
+  if(radio==Radio::Sync || radio==Radio::Test || Connections::working)cancelSync=true;
   portENTER_CRITICAL(&guard);
   known=next;
   wireless=current;
@@ -406,31 +422,6 @@ bool legacy(const Wifi &row,bool apply){
   return next.table.prefer(row) && (!apply || persist(next.table));
 }
 
-namespace {
-struct Station {
-  uint32_t now() const{return millis();}
-  void wait(unsigned ms){delay(ms);}
-  bool enable(){
-    WiFi.persistent(false);
-    WiFi.setAutoReconnect(false);
-    WiFi.setMinSecurity(WIFI_AUTH_WPA2_PSK);
-    return WiFi.mode(WIFI_STA);
-  }
-  void discover(const Table &list,Candidates &found){
-    PanelRadio::List scan;
-    if(PanelRadio::listen(scan))
-      for(unsigned i=0;i<scan.count;i++)found.observe(list,scan.rows[i].ssid,scan.rows[i].password);
-  }
-  void connect(const Wifi &row){WiFi.begin(row.ssid,row.password[0]?row.password:nullptr);}
-  Phase phase(const Wifi &row) const{
-    const auto status=WiFi.status();
-    if(status==WL_CONNECTED)
-      return !strcmp(WiFi.SSID().c_str(),row.ssid)?Phase::Ready:Phase::WrongNetwork;
-    return status==WL_CONNECT_FAILED || status==WL_NO_SSID_AVAIL?Phase::Rejected:Phase::Connecting;
-  }
-  void disconnect(){WiFi.disconnect(false,false);}
-};
-}
 // The caller owns the radio and always calls leave(), also after errors.
 bool join(bool (*stop)(),unsigned timeout,const char *only){
   Draft snapshot{get(known)};
@@ -438,8 +429,19 @@ bool join(bool (*stop)(),unsigned timeout,const char *only){
   if(!list.enabled || !list.count || (only && strcmp(list.rows[0].ssid,only)))return false;
   const auto version=list.revision;
   const auto cancelled=[&](){return stop() || closing || version!=read().revision;};
-  mark(version,Link::Trying);
   Station driver;
+  // Transfer ownership only for this exact revision and SSID. In particular
+  // Casa without TLS must never use a fallback network, even if it is live.
+  if(Connections::associated){
+    const auto v=read();
+    if(v.state==Link::Connected && v.last && v.last<=list.count && (!only || v.last==1) &&
+       driver.phase(list.rows[v.last-1])==Phase::Ready && !cancelled()){
+      if(!Connections::working)Connections::associated=false;
+      return true;
+    }
+    leave();
+  }
+  mark(version,Link::Trying);
   const unsigned position=associate(list,driver,cancelled,timeout,only);
   if(!position || cancelled()){
     mark(version,cancelled()?Link::Idle:Link::Failed);
@@ -450,7 +452,8 @@ bool join(bool (*stop)(),unsigned timeout,const char *only){
 }
 void leave(){
   // Also stop the driver if the STA had already lost association.
-  WiFi.mode(WIFI_OFF);
+  Connections::associated=false;
+  Station::off();
   portENTER_CRITICAL(&guard);
   if(wireless.state==Link::Connected)wireless.state=Link::Tried;
   portEXIT_CRITICAL(&guard);
@@ -463,6 +466,7 @@ namespace {
 List results;
 int resultCount=0;
 void scanTask(void *){
+  if(Connections::associated)Wireless::leave();
   WiFi.persistent(false);
   WiFi.setAutoReconnect(false);
   List list;
@@ -512,6 +516,8 @@ bool acquire(Radio purpose) {
     if (off == Radio::Sync) cancelSync = true;
     return false;
   }
+  // The AP and ESP-NOW both change radio mode from loop(), never in a frame.
+  if((purpose==Radio::Portal || purpose==Radio::Nearby) && Connections::associated)Wireless::leave();
   return true;
 }
 void release() { radio = Radio::Off; }
@@ -542,7 +548,7 @@ bool ensureClock(unsigned timeoutMs) {
   sntp_set_sync_status(SNTP_SYNC_STATUS_RESET);
   esp_sntp_init();
   const uint32_t started = millis();
-  while (millis()-started < timeoutMs && !(radio==Radio::Sync && cancelSync) &&
+  while (millis()-started < timeoutMs && !((radio==Radio::Sync || Connections::working) && cancelSync) &&
          sntp_get_sync_status() != SNTP_SYNC_STATUS_COMPLETED) delay(60);
   stopSntp();
   return validTime(time(nullptr));
@@ -880,6 +886,79 @@ void diagnostics(char *line,size_t capacity) {
   snprintf(line,capacity,"%s · %u MB / %u MB",partition ? partition->label : "-",
            unsigned(ESP.getFlashChipSize()>>20),unsigned(ESP.getPsramSize()>>20));
 }
+namespace {
+// Called only by loop(), before Phone::poll(). The ESP32-S3 can keep the
+// bonded BLE link (or advertising) alongside a Wi-Fi station. All other
+// radio users remain exclusive. They take over an idle station in join().
+bool manageStation(uint32_t now,bool ready){
+  using namespace Connections;
+  const auto choice=order.load();
+  if(choice==Order::Manual && !associated && !working){
+    if(route.previous!=Order::Manual)route={};
+    return false;
+  }
+  const auto mobile=Phone::mobile();
+  const auto view=Wireless::read();
+  const bool enabled=view.enabled && view.count;
+  const bool preferPhone=choice==Order::Bluetooth && mobile==Mobile::Linked;
+  if(working){
+    if(closing || otaPending || wifiPending || !enabled || preferPhone ||
+       choice==Order::Manual || (radio==Radio::Phone && mobile==Mobile::Off))cancelSync=true;
+    if(!stationDone)return true;
+    if(stationJoined)route.joined();
+    else if(!cancelSync)route.failed(now);
+    if(!cancelSync){
+      failures=sync==Sync::Ready?0:(failures<7?failures+1:7);
+      lastSync=now|1;
+    }else if(sync==Sync::Joining || sync==Sync::Clock || sync==Sync::Forecast)sync=Sync::Waiting;
+    working=false;
+    if(radio==Radio::Sync)release();
+    // Let a waiting portal, USB command or foreground Wi-Fi request run
+    // before retrying an interrupted association.
+    if(cancelSync && !closing)return true;
+  }
+  const auto slot=radio.load();
+  if(slot!=Radio::Off && slot!=Radio::Phone)return true;
+  // Phone ownership changes only in this loop. Reserve an otherwise empty
+  // slot before touching the driver, including when a foreground app races us.
+  const auto reserve=[&](){return slot==Radio::Phone || acquire(Radio::Sync);};
+  if(associated && (closing || !enabled || preferPhone || choice==Order::Manual ||
+      view.state!=Wireless::Link::Connected || now-stationChecked>=1000)){
+    if(slot==Radio::Off){
+      auto empty=Radio::Off;
+      if(!radio.compare_exchange_strong(empty,Radio::Sync))return true;
+    }
+    stationChecked=now;
+    if(closing || !enabled || preferPhone || choice==Order::Manual ||
+       view.state!=Wireless::Link::Connected || !Wireless::Station::online())Wireless::leave();
+    if(slot==Radio::Off)release();
+  }
+  if(!ready || closing || wifiPending || otaPending ||
+     (slot==Radio::Phone && mobile==Mobile::Off) || (slot==Radio::Off && mobile!=Mobile::Off))return true;
+  const auto p=Phone::snapshot();
+  const bool busy=p.streaming || p.transferring || p.speaking || p.answering || p.access ||
+                  Studio::busy() || recordings_state()==RecordingState::Recording;
+  const auto action=route.update(now,choice,mobile,view.revision,enabled,associated,busy);
+  if(busy || (action!=Action::Keep && action!=Action::Join))return true;
+  if(action==Action::Keep && !needsSync){
+    const auto o=options();
+    if(!lastSync || !due(now,lastSync+syncDelay(o.useWeather,o.economy,failures.load())))return true;
+  }
+  if(!reserve())return true;
+  cancelSync=false;
+  needsSync=false;
+  stationDone=false;
+  working=true;
+  if(xTaskCreatePinnedToCore(syncTask,"mica_route",10240,nullptr,2,nullptr,0)!=pdPASS){
+    working=false;
+    sync=Sync::WifiFailed;
+    if(!associated)route.failed(now);
+    lastSync=now|1;
+    if(slot==Radio::Off)release();
+  }
+  return true;
+}
+}
 void poll() {
   const auto now = millis();
   const auto age = now-poweredAt;
@@ -911,8 +990,11 @@ void poll() {
   if (uploadTime && (locked || due(now,uploadTime+30000)))clearUpload();
   webPacket.expire(locked || closing || (radio!=Radio::Off && radio!=Radio::Sync));
   portalPoll();
-  if (closing || wifiPending) { if(closing || radio!=Radio::Test)cancelSync=true; return; }
-  if (!displayOK || otaPending || age < 2000 || now-lastNetworkEdit.load()<450 || radio!=Radio::Off || !network().ssid[0] ||
+  if(closing || (wifiPending && radio!=Radio::Test))cancelSync=true;
+  const bool ready=displayOK && !otaPending && age>=2000 && now-lastNetworkEdit.load()>=450;
+  if(manageStation(now,ready))return;
+  if (closing || wifiPending)return;
+  if (!ready || radio!=Radio::Off || !network().ssid[0] ||
       recordings_state()==RecordingState::Recording) return;
   const auto opts = options();
   const uint32_t interval = syncDelay(opts.useWeather,opts.economy,failures.load());

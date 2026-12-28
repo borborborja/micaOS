@@ -44,7 +44,7 @@ std::atomic<uint16_t> conn{BLE_HS_CONN_HANDLE_NONE}, amplitude;
 uint16_t outHandle;
 uint8_t ownAddr;
 uint32_t started;
-std::atomic<uint32_t> rxTime, replyUntil, listeningAt;
+std::atomic<uint32_t> rxTime, replyUntil, listeningAt, handshakeAt;
 portMUX_TYPE lock=portMUX_INITIALIZER_UNLOCKED;
 Snapshot state;
 StreamBufferHandle_t speaker;
@@ -180,12 +180,13 @@ int event(ble_gap_event *ev,void *) {
   switch (ev->type) {
     case BLE_GAP_EVENT_CONNECT:
       if (!ev->connect.status) {
-        if (conn!=BLE_HS_CONN_HANDLE_NONE || !wanted) {
+        if (conn!=BLE_HS_CONN_HANDLE_NONE || !wanted || forget) {
           ble_gap_terminate(ev->connect.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
           break;
         }
         invalidateBackup();
         secure=subscribed=trusted=false;
+        handshakeAt=millis();
         conn=ev->connect.conn_handle;
         int result=ble_gap_security_initiate(conn);
         if (result && result!=BLE_HS_EALREADY) ble_gap_terminate(conn,BLE_ERR_REM_USER_CONN_TERM);
@@ -218,6 +219,8 @@ int event(ble_gap_event *ev,void *) {
       if (ev->subscribe.conn_handle==conn && ev->subscribe.attr_handle==outHandle) {
         subscribed=ev->subscribe.cur_notify;
         if (!subscribed) {
+          handshakeAt=millis();
+          mode(Starting);
           invalidateBackup();
           Studio::cancel(Studio::Link::Phone);
           Mica::Wake::shared.disconnect();
@@ -272,8 +275,9 @@ void advertise() {
   ble_gap_adv_params p{};
   p.conn_mode=BLE_GAP_CONN_MODE_UND;
   p.disc_mode=BLE_GAP_DISC_MODE_GEN;
-  p.itvl_min=persistent?800:160;
-  p.itvl_max=persistent?960:240;
+  const bool background=persistent || (resuming && Mica::Connections::automatic());
+  p.itvl_min=background?800:160;
+  p.itvl_max=background?960:240;
   passkey=esp_random()%1000000;
   mode(Advertising);
   if (ble_gap_adv_set_fields(&f) || ble_gap_adv_start(ownAddr,nullptr,BLE_HS_FOREVER,&p,event,nullptr)) {
@@ -680,6 +684,7 @@ Snapshot snapshot() {
   s.permanent=persistent;
   s.resuming=resuming;
   s.saveFailed=saveFailed;
+  s.forgetting=forget;
   s.session=session;
   s.streaming=recording;
   s.transferring=exporting || VoiceBackup::busyPhone();
@@ -703,6 +708,13 @@ void permanent(bool on,uint32_t ticket){
   if(ticket && ticket==session && linked() && !Mica::locked)grantSession=ticket;
 }
 bool alwaysOn(){return persistent && !revokePeer;}
+Mica::Connections::Mobile mobile(){
+  using Mica::Connections::Mobile;
+  if(!wanted || stopOnBoot || forget)return Mobile::Off;
+  if(linked())return Mobile::Linked;
+  if(conn!=BLE_HS_CONN_HANDLE_NONE || (!persistent && !resuming))return Mobile::Pairing;
+  return Mobile::Waiting;
+}
 void eraseBonds() { standalone();VoiceBackup::action(VoiceBackup::ForgetPhone);forget=true;wanted=true; }
 void decline(uint32_t call) {
   if (linked() && !Mica::locked && call) {
@@ -715,36 +727,59 @@ void allowNotes(bool on) { permissionUntil=millis()+600000; permission=on && lin
 void talk(bool down) { pressed=down && linked(); }
 void poll() {
   pollPeer();
+  const bool automatic=Mica::Connections::automatic();
+  static bool wasAutomatic=false;
+  static uint32_t retry;
+  if(automatic && resuming && !Mica::closing && !revokePeer &&
+      (!wasAutomatic || (retry && Mica::due(millis(),retry))))wanted=true;
+  if(wanted || !automatic || !resuming)retry=0;
+  wasAutomatic=automatic;
   if (Mica::radio!=Mica::Radio::Phone) {
-    if (!wanted || Mica::wifiPending || Mica::radio==Mica::Radio::Scan || Mica::radio==Mica::Radio::Test ||
+    if (!wanted || Mica::wifiPending || Mica::Connections::working || Mica::radio==Mica::Radio::Scan || Mica::radio==Mica::Radio::Test ||
         Mica::radio==Mica::Radio::Voice || Mica::radio==Mica::Radio::Home || Mica::radio==Mica::Radio::Backup ||
         Mica::radio==Mica::Radio::Update) return;
     if (!Mica::acquire(Mica::Radio::Phone)) {
-      if (Mica::radio!=Mica::Radio::Sync && !persistent) { wanted=false; mode(Busy); }
+      if (Mica::radio!=Mica::Radio::Sync && !persistent && !(automatic && resuming)) { wanted=false; mode(Busy); }
       return;
     }
     started=millis();
     forecastEnabled=forecastWanted=profileWanted=false;
     forecastNonce=forecastNext=0;
     mode(Starting);
-    if (!start()) { wanted=false; mode(Error); Mica::release(); }
+    if (!start()) {
+      wanted=false;
+      if(forget.exchange(false))saveFailed=true;
+      if(automatic && resuming)retry=(millis()+30000)|1;
+      mode(Error);Mica::release();
+    }
     return;
   }
   if (forget && synced) {
-    forget=false;
     Mica::Wake::shared.disconnect(true);
-    ble_store_clear();
+    if(ble_store_clear())saveFailed=true;
     wanted=false;
+    forget=false;
   }
-  if (!persistent && !linked() && millis()-started>180000) wanted=false;
+  const auto pending=conn.load();
+  if(pending!=BLE_HS_CONN_HANDLE_NONE && !linked() && Mica::due(millis(),handshakeAt+65000)){
+    // A client which disappeared before CCC subscription must not own
+    // the only connection slot indefinitely.
+    handshakeAt=millis();
+    ble_gap_terminate(pending,BLE_ERR_REM_USER_CONN_TERM);
+  }
+  if (!persistent && !(automatic && resuming) && !linked() && millis()-started>180000) wanted=false;
   if (Mica::locked && recording) cancel();
   if (Mica::locked || (permission && Mica::due(millis(),permissionUntil))) permission=false;
   if (!wanted || Mica::wifiPending) {
+    if(!wanted && automatic && resuming && !Mica::closing && !revokePeer && !retry)
+      retry=(millis()+30000)|1;
     Studio::cancel(Studio::Link::Phone);
     Mica::Wake::shared.disconnect();
     permission=pressed=false;
     endVoice=true;
-    if (recording || exporting || VoiceBackup::busyPhone()) return;
+    // The automatic station may be borrowing the current Phone slot.
+    // Keep ownership until its worker has yielded to this handover.
+    if (recording || exporting || VoiceBackup::busyPhone() || Mica::Connections::working) return;
     if (initialized) {
       if (conn!=BLE_HS_CONN_HANDLE_NONE) ble_gap_terminate(conn,BLE_ERR_REM_USER_CONN_TERM);
       if (synced) ble_gap_adv_stop();
@@ -804,7 +839,7 @@ void poll() {
     forecastNonce=0;
     Mica::sync=Mica::Sync::WeatherFailed;
   }
-  if (!Mica::locked && !recording && !exporting && !forecastNonce && (forecastWanted.exchange(false) ||
+  if (!Mica::Connections::preferWifi() && !Mica::locked && !recording && !exporting && !forecastNonce && (forecastWanted.exchange(false) ||
       (forecastEnabled && forecastNext && Mica::due(millis(),forecastNext)))) {
     const auto prefs=Mica::options();
     forecastNext=millis()+(prefs.economy?3:1)*3600000;

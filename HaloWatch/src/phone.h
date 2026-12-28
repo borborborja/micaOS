@@ -1,12 +1,13 @@
 #pragma once
 #include <stdint.h>
+#include "connections.h"
 namespace Phone {
 enum Mode { Off, Starting, Advertising, Connected, Busy, Error };
 struct Snapshot {
   Mode mode = Off;
   uint32_t pin = 0;
   bool streaming = false, transferring = false;
-  bool access = false, permanent = false, resuming = false, saveFailed = false;
+  bool access = false, permanent = false, resuming = false, saveFailed = false, forgetting = false;
   uint32_t session = 0;
   uint16_t level = 0;
   bool answering = false, speaking = false;
@@ -17,6 +18,7 @@ void enable(bool on);
 void standalone();
 void permanent(bool on,uint32_t session);
 bool alwaysOn();
+Mica::Connections::Mobile mobile();
 void allowNotes(bool on);
 void refreshWeather();
 void eraseBonds();

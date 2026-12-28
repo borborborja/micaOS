@@ -2,6 +2,10 @@
 #include "layer.h"
 #include "src/phone.h"
 static Layer skyLayer;
+static bool weather_phone(){
+  return Mica::radio==Mica::Radio::Phone && !Mica::Connections::preferWifi() &&
+         Phone::snapshot().mode==Phone::Connected;
+}
 static const HaloImage *const skyIcons[] = {&img_wx,&img_wsun,&img_wcloud,&img_wrain};
 
 static int weather_hour(const Mica::Forecast &w) {
@@ -11,11 +15,11 @@ static int weather_hour(const Mica::Forecast &w) {
 static const char *sync_label() {
   using namespace Mica;
   if (!ui.useWeather) return tr({"Enable weather in the panel","Activa el tiempo en el panel","Activa el temps al panell", "Attiva il meteo dal pannello"});
-  if (radio==Radio::Phone) {
+  if (weather_phone()) {
     if (Mica::sync==Sync::Forecast) return tr({"Via phone…","Vía móvil…","Via mòbil…","Via telefono…"});
     if (Mica::sync!=Sync::WeatherFailed) return tr({"Enable in Mica Pocket","Actívalo en Mica Pocket","Activa-ho a Mica Pocket","Attiva in Mica Pocket"});
   }
-  if (!network().ssid[0] && radio!=Radio::Phone) return tr({"Set up Wi-Fi","Configura la red Wi-Fi","Configura la xarxa Wi-Fi", "Configura il Wi-Fi"});
+  if (!network().ssid[0] && !weather_phone()) return tr({"Set up Wi-Fi","Configura la red Wi-Fi","Configura la xarxa Wi-Fi", "Configura il Wi-Fi"});
   switch (Mica::sync.load()) {
     case Sync::Clock: case Sync::Joining: case Sync::Forecast:
       return tr({"Connecting…","Conectando…","Connectant…", "Connessione…"});
@@ -27,7 +31,7 @@ static const char *sync_label() {
 }
 static void weather_update(float) {
   if (ui.useWeather && tapped(CX,384,252,70)) {
-    if (Mica::radio==Mica::Radio::Phone) Phone::refreshWeather();
+    if (weather_phone()) Phone::refreshWeather();
     else Mica::needsSync=true;
   }
 }
@@ -41,7 +45,8 @@ static void weather_layout(const HaloView &v) {
   if (current<0) {
     l.image(CX,153,img_wx,1.3f);
     l.label(t24,sync_label(),CX,247,TEXT,1,400);
-    l.label(t20,ui.useWeather && Mica::radio==Mica::Radio::Phone?"Bluetooth":tr({"Apps · Web panel","Apps · Panel web","Apps · Panell web", "App · Pannello web"}),CX,292,DIM);
+    l.label(t20,ui.useWeather && weather_phone()?"Bluetooth":Mica::Connections::associated?"Wi-Fi":
+        tr({"Apps · Web panel","Apps · Panel web","Apps · Panell web", "App · Pannello web"}),CX,292,DIM);
   } else {
     l.image(155,146,*skyIcons[w.icon[current]],1.25f);
     snprintf(text,sizeof(text),"%d°",w.temperature[current]);

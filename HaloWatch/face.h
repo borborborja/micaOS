@@ -91,7 +91,9 @@ static void face_tick(float dt) {
   halo_roll_update(clockArt->date,dt);
 }
 static bool setup_needed() {
-  return ui.face==0 && !halo_clock_valid() && !Mica::network().ssid[0] && Mica::radio==Mica::Radio::Off;
+  return ui.face==0 && !halo_clock_valid() && !Mica::network().ssid[0] &&
+         (Mica::radio==Mica::Radio::Off ||
+          (Mica::radio==Mica::Radio::Phone && Phone::snapshot().mode==Phone::Advertising));
 }
 static void face_update(float dt) {
   const auto &f=halo_finger;
@@ -99,8 +101,11 @@ static void face_update(float dt) {
   if (f.pressed) stroked=false;
   if (setup_needed()) {
     HomePages::pressArmed=false;
-    if (tapped(143,294,173,63)) launch_from_face(ENTRY_WEB);
-    else if (tapped(323,294,173,63)) launch_from_face(ENTRY_PHONE);
+    if (tapped(130,294,147,63)) launch_from_face(ENTRY_WEB);
+    else if (!Mica::locked && tapped(310,294,200,63)){
+      if(Mica::radio==Mica::Radio::Off)Phone::enable(true);
+      launch_from_face(ENTRY_PHONE);
+    }
     else if (tapped(CX,372,238,65)) launch_from_face(ENTRY_ALARM);
     sprite.tick(halo_ms(),-1,halo_battery().percent,halo_motion_count(),tapped(CX,171,210,164),false);
     return;
@@ -191,8 +196,8 @@ static void face_layout(const HaloView &v) {
   if (setup_needed()) {
     l.label(t_title,tr({"Hello!","¡Hola!","Hola!","Ciao!"}),CX,62,TEXT,1,220);
     draw_spirit(l,CX,168,.83f,sprite.mood,color,ms/33*33,0,faceGaze);
-    l.button(143,294,165,61,"Wi-Fi · QR",color);
-    l.button(323,294,165,61,"Bluetooth",CARD_HI,color);
+    l.button(130,294,147,61,"Wi-Fi · QR",CARD_HI,color);
+    l.button(310,294,200,61,"Bluetooth · PIN",color);
     l.button(CX,372,235,58,tr({"Date and time","Fecha y hora","Data i hora","Data e ora"}),CARD_HI,TEXT);
     l.finish();
     return;

@@ -157,7 +157,12 @@ class Watch:
         conn.on(conn.EVENT_DISCONNECTION, closed)
         conn.on(conn.EVENT_CONNECTION_ENCRYPTION_CHANGE, encrypted)
         conn.on(conn.EVENT_PAIRING_FAILURE, lambda reason: note("Pairing failed", reason))
-        conn.request_pairing()
+        # Withhold the first peripheral security request to exercise the
+        # Android PIN prompt even when the controller does not initiate it.
+        if self.bonds or os.environ.get("MICA_BLE_PASSIVE") != "1":
+            conn.request_pairing()
+        else:
+            note("Waiting for Pocket to request pairing")
 
     async def control(self, reader, writer):
         # The random socket is only forwarded to this boot's disposable emulator.

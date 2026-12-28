@@ -118,11 +118,28 @@ public final class Main extends Activity {
     });
   }
   void disconnect(){keepAfterPair=false;link.disconnect();}
+  void reviewPairing(String address,boolean bonded,Runnable accept,Runnable cancel){
+    String message=bonded?
+        "Android ja té aquesta Mica vinculada. Desbloqueja el rellotge i obre Bluetooth. Es provarà l’enllaç desat sense demanar un altre PIN.":
+        "Obre Bluetooth al rellotge i toca Mostra el PIN o Connecta. Quan vegis les sis xifres, toca Vincula i escriu-les a la finestra d’Android. Si no apareix, mira les notificacions.";
+    new AlertDialog.Builder(this).setTitle(bonded?"Reconnecta la Mica?":"Vincula la Mica?")
+        .setMessage(message+"\n\nBluetooth · "+address+"\nConfirma només si és el teu rellotge.")
+        .setNegativeButton("Cancel·la",(d,w)->cancel.run()).setOnCancelListener(d->cancel.run())
+        .setPositiveButton(bonded?"Reconnecta":"Vincula",(d,w)->accept.run()).show();
+  }
+  void repairBluetooth(){
+    new AlertDialog.Builder(this).setTitle("No surt el PIN?")
+        .setMessage("1. Desconnecta altres apps o mòbils que utilitzin la Mica. Desbloqueja el rellotge i obre Bluetooth. Mira també les notificacions d’Android.\n\n2. Si ja estava vinculada, primer prova Reconnecta. Si falla, als ajustos Bluetooth d’Android oblida només micaOS.\n\n3. Al rellotge, obre Bluetooth. Tria Torna a vincular → Esborra i mostra el PIN. En versions anteriors, toca Oblida dispositius → Confirma. Es desvinculen Bluetooth, alarmes compartides i còpies al mòbil. Conservaràs les notes.\n\n4. Si cal, toca Connecta al rellotge. Torna a Pocket, toca Connecta per Bluetooth i vincula amb el nou PIN.")
+        .setNegativeButton("Tanca",null).setPositiveButton("Obre Bluetooth",(d,w)->{
+          try{startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));}
+          catch(ActivityNotFoundException ex){status("Obre els ajustos Bluetooth del mòbil.");}
+        }).show();
+  }
   void needsWatch(Runnable action){
     if(link.connected){action.run();return;}
     if(link.limited()){guide("Desbloqueja la Mica","Mantén premut PWR. Per canviar els ajustos amb el rellotge bloquejat, activa Bluetooth → Sempre actiu al rellotge.");return;}
     if(link.busy()){status("Espera que acabi la connexió amb la Mica.");return;}
-    dialog("Connecta el rellotge","A la Mica, obre Bluetooth i toca Connecta. Escriu el codi de la pantalla quan Android te’l demani.","Connecta",this::connect);
+    dialog("Connecta el rellotge","A la Mica, obre Bluetooth i toca Mostra el PIN o Connecta. Escriu el codi de la pantalla quan Android te’l demani.","Connecta",this::connect);
   }
   void background(){
     if(WristService.keeping(link)){link.userStop();return;}

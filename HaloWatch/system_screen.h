@@ -88,7 +88,7 @@ static void system_layout(const HaloView &v) {
   if (!l.begin(v)) return;
   char line[80];
   l.label(t24,"micaOS · 1.75C",CX,42,tint(),1,218);
-  snprintf(line,sizeof(line),"%s · USB beta 2",Mica::version);
+  snprintf(line,sizeof(line),"%s · USB beta 3",Mica::version);
   l.label(t24,line,CX,81,TEXT,1,306);
   Mica::diagnostics(line,sizeof(line));
   l.label(t20,line,CX,116,DIM,1,340);

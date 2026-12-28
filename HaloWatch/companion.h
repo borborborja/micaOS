@@ -149,9 +149,28 @@ static void today_draw() { todayLayer.draw(); }
 static const HaloScreen TODAY = {today_enter,today_update,today_layout,today_draw,false,HALO_HOME_UP,today_leave};
 
 static uint32_t forgetBefore, approveSession;
-static void phone_enter() { forgetBefore=approveSession=0; }
+static bool repairReview,repairWaiting;
+static void phone_enter() { forgetBefore=approveSession=0;repairReview=repairWaiting=false; }
 static void phone_update(float) {
   auto s=Phone::snapshot();
+  if(dp_locked || Mica::locked || Mica::closing){phone_enter();return;}
+  if(repairWaiting){
+    if(s.forgetting)return;
+    if(s.mode==Phone::Off || s.mode==Phone::Error || s.mode==Phone::Busy){
+      repairWaiting=false;
+      if(s.mode==Phone::Off && !s.saveFailed)Phone::enable(true);
+    }
+    return;
+  }
+  if(repairReview){
+    if(s.mode!=Phone::Advertising || tapped(CX,386,173,54))repairReview=false;
+    else if(tapped(CX,309,293,62) && !s.transferring && !s.streaming && !Studio::busy()){
+      repairReview=false;
+      repairWaiting=true;
+      Phone::eraseBonds();
+    }
+    return;
+  }
   if(approveSession){
     if(s.mode!=Phone::Connected || approveSession!=s.session || tapped(CX,386,173,54))approveSession=0;
     else if(tapped(CX,309,247,62)){
@@ -165,11 +184,15 @@ static void phone_update(float) {
     else approveSession=s.session;
     return;
   }
-  if (tapped(CX,341,264,62)) {
+  if(s.mode==Phone::Advertising && tapped(CX,269,290,51)){
+    repairReview=true;forgetBefore=0;return;
+  }
+  if(s.mode==Phone::Off){
+    if(tapped(CX,206,310,66))Phone::enable(true);
+    else if(tapped(CX,326,266,55))shortcut(ENTRY_WEB);
+  }else if (tapped(CX,341,264,62)) {
     const bool start=s.mode==Phone::Off || s.mode==Phone::Error || s.mode==Phone::Busy;
     if(start)Phone::enable(true);else Phone::standalone();
-  }else if(s.mode==Phone::Off && tapped(CX,249,300,58)){
-    shortcut(ENTRY_WEB);
   }
   if (s.mode==Phone::Connected && tapped(CX,250,316,56)) Phone::allowNotes(!s.access);
   if (tapped(CX,401,212,42)) {
@@ -186,6 +209,20 @@ static void phone_layout(const HaloView &v) {
   char pin[12];
   snprintf(pin,sizeof(pin),"%06lu",(unsigned long)s.pin);
   const bool active=s.mode==Phone::Starting || s.mode==Phone::Advertising || s.mode==Phone::Connected;
+  if(repairReview || repairWaiting){
+    l.label(t_title,tr({"Pair again","Volver a vincular","Torna a vincular","Abbina di nuovo"}),CX,68,TEXT,1,294);
+    if(repairWaiting)l.label(t24,tr({"One moment…","Un momento…","Un moment…","Un attimo…"}),CX,221,tint());
+    else{
+      l.lines(tr({"First forget micaOS on the phone. This unlinks Bluetooth, shared alarms and phone backups. Notes stay on the watch.",
+        "Olvida micaOS en el móvil. Se desvinculan Bluetooth, alarmas compartidas y copias al móvil. Conservas las notas.",
+        "Oblida micaOS al mòbil. Es desvinculen Bluetooth, alarmes compartides i còpies al mòbil. Conservaràs les notes.",
+        "Dissocia micaOS sul telefono. Scollegherai Bluetooth, sveglie condivise e copie sul telefono. Le note rimarranno."}),
+        122,6,355,DIM,t20);
+      l.button(CX,309,293,61,tr({"Clear and show PIN","Borrar y mostrar PIN","Esborra i mostra el PIN","Cancella e mostra PIN"}),0xFFB4AB);
+      l.button(CX,386,173,53,tr({"Cancel","Cancelar","Cancel·la","Annulla"}),CARD_HI,TEXT);
+    }
+    l.finish();return;
+  }
   if(approveSession){
     l.label(t_title,tr({"Stay connected","Siempre activo","Sempre actiu","Sempre attivo"}),CX,68,TEXT,1,289);
     l.lines(tr({"This phone can change the display, gestures and volume while locked. Bluetooth uses extra battery.",
@@ -209,23 +246,27 @@ static void phone_layout(const HaloView &v) {
         tr({"Allow note transfer","Compartir notas","Comparteix les notes","Condividi le note"}),CARD_HI,tint());
   } else if((s.permanent || s.resuming) && s.mode==Phone::Advertising){
     l.label(t24,s.permanent?tr({"Always on","Siempre activo","Sempre actiu","Sempre attivo"}):
-        tr({"Reconnecting","Reconectando","Reconnectant","Riconnessione"}),CX,141,tint());
+        tr({"Reconnecting","Reconectando","Reconnectant","Riconnessione"}),CX,117,tint());
     l.lines(tr({"Waiting for your paired phone","Esperando al móvil autorizado","Esperant el mòbil autoritzat","In attesa del telefono associato"}),
-        198,3,308,TEXT,t24);
+        166,2,330,TEXT,t24);
   } else if(s.mode==Phone::Advertising){
-    l.label(t24,"micaOS",CX,130,tint());
-    l.label(n48,pin,CX,200,TEXT,1.3f);
-    l.label(t20,tr({"Pair on your phone","Vincula el móvil","Vincula el mòbil","Abbina sul telefono"}),CX,261,DIM);
+    l.label(t20,tr({"Enter PIN on phone","Escribe el PIN en el móvil","Escriu el PIN al mòbil","Inserisci il PIN sul telefono"}),CX,114,tint(),1,330);
+    l.label(n48,pin,CX,180,TEXT,1.25f);
+  } else if(s.mode==Phone::Off){
+    l.label(t24,s.saveFailed?tr({"Could not save","Error al guardar","Error en desar","Errore salvataggio"}):"micaOS",CX,129,s.saveFailed?0xFFABA0:tint());
+    l.button(CX,206,310,66,tr({"Show Bluetooth PIN","Mostrar PIN Bluetooth","Mostra el PIN Bluetooth","Mostra PIN Bluetooth"}),tint());
+    l.label(t20,tr({"Or without a phone","O sin vincular","O sense vincular","O senza abbinare"}),CX,270,DIM);
+    l.button(CX,326,266,55,tr({"Wi-Fi · QR code","Wi-Fi · Código QR","Wi-Fi · Codi QR","Wi-Fi · Codice QR"}),CARD_HI,TEXT);
   } else {
     l.label(t24,"micaOS",CX,130,tint());
     const char *msg=s.mode==Phone::Starting?tr({"Starting…","Iniciando…","Iniciant…","Avvio…"}):
-      s.mode==Phone::Off?tr({"Connect your phone","Conecta el móvil","Connecta el mòbil","Collega il telefono"}):
       tr({"Close Wi-Fi and retry","Cierra Wi-Fi y reintenta","Tanca el Wi-Fi i torna-hi","Chiudi il Wi-Fi e riprova"});
-    l.label(t24,msg,CX,s.mode==Phone::Off?185:208,TEXT);
-    if(s.mode==Phone::Off)l.button(CX,249,305,56,tr({"Set up via Wi-Fi","Configurar por Wi-Fi","Configura per Wi-Fi","Configura via Wi-Fi"}),CARD_HI,TEXT);
-    else l.label(t20,tr({"Keep your phone nearby","Acerca el móvil","Acosta el mòbil","Avvicina il telefono"}),CX,252,DIM);
+    l.label(t24,msg,CX,208,TEXT);
+    l.label(t20,tr({"Keep your phone nearby","Acerca el móvil","Acosta el mòbil","Avvicina il telefono"}),CX,252,DIM);
   }
-  l.button(CX,341,254,60,active?tr({"Disconnect","Desconectar","Desconnecta","Disconnetti"}):
+  if(s.mode==Phone::Advertising)
+    l.button(CX,269,290,51,tr({"Pair again","Volver a vincular","Torna a vincular","Abbina di nuovo"}),CARD_HI,tint());
+  if(s.mode!=Phone::Off)l.button(CX,341,254,60,active?tr({"Disconnect","Desconectar","Desconnecta","Disconnetti"}):
      tr({"Connect","Conectar","Connecta","Connetti"}),active?CARD_HI:tint(),active?TEXT:0x10201C);
   l.label(t20,forgetBefore && !Mica::due(halo_ms(),forgetBefore)?tr({"Confirm","Confirmar","Confirma","Conferma"}):
       tr({"Forget devices","Olvidar dispositivos","Oblida dispositius","Dimentica dispositivi"}),CX,401,0xFFABA0,1,243);

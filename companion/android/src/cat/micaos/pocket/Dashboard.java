@@ -62,7 +62,7 @@ final class Dashboard {
     l.addView(new PocketArt(m,NEXT,MUTED),dp(19),dp(19));
   }
   private String key(){
-    return link.summary()+"|"+(link.appearance==null?"":link.appearance.packet())+"|"+WristService.keeping(link)+"|"+
+    return link.summary()+"|"+link.pairingHint+"|"+link.pairingError+"|"+(link.appearance==null?"":link.appearance.packet())+"|"+WristService.keeping(link)+"|"+
       (link.settings==null?"":link.settings.permanent+link.settings.standby())+"|"+m.wakeTitle();
   }
   void refresh(){
@@ -81,13 +81,16 @@ final class Dashboard {
     LinearLayout info=m.put(device,group(LinearLayout.VERTICAL),0);
     String name=link.appearance==null?"Mica":link.appearance.name;
     TextView head=text(info,on?name:link.radioOff?"Bluetooth apagat":link.waiting?"Reconnectant…":
-        working?"Cercant…":"El teu rellotge",25,INK);
+        working?(link.pairingHint.isEmpty()?"Cercant…":"Connectant…"):
+        !link.pairingError.isEmpty()?"No s’ha connectat":"El teu rellotge",25,INK);
     head.setLetterSpacing(-.025f);head.setMaxLines(2);head.setEllipsize(android.text.TextUtils.TruncateAt.END);
     String note=link.limited()?"Mantén premut PWR per desbloquejar el rellotge.":on?(link.watchLocked?"Bloquejat. Pots canviar els ajustos de la pantalla i l’esfera.":"Connectat per Bluetooth. Els canvis s’apliquen al rellotge."):
         link.radioOff?"Activa el Bluetooth del mòbil. L’enllaç es reprendrà sol.":
         link.waiting?"Quan torni a ser a prop, la Mica es connectarà sola.":
-        working?"Acosta la Mica al mòbil i introdueix el codi que apareix al rellotge.":
-        "Al rellotge, obre Bluetooth i toca Connecta. Tingues a mà el codi de 6 xifres.";
+        !link.pairingHint.isEmpty()?link.pairingHint:
+        working?"Acosta la Mica al mòbil i obre Bluetooth al rellotge.":
+        !link.pairingError.isEmpty()?link.pairingError:
+        "Al rellotge, obre Bluetooth i toca Mostra el PIN o Connecta. Tingues a mà les sis xifres.";
     text(info,note,14,0xffc1dbd5);
     int side=m.getResources().getConfiguration().screenWidthDp<370?98:125;
     device.addView(new PocketArt(m,DEVICE,MINT),dp(side),dp(137));
@@ -96,6 +99,8 @@ final class Dashboard {
     });
     connect.setBackground(surface(on||working?0xff304744:MINT,16));
     connect.setMinHeight(dp(49));connect.setTextSize(16);
+    if(!on && (!link.pairingError.isEmpty() || link.waiting || !link.pairingHint.isEmpty()))
+      m.button(hero,"Ajuda amb el PIN i l’enllaç",INK,m::repairBluetooth);
     LinearLayout always=m.put(body,group(LinearLayout.HORIZONTAL),10);
     always.setBackground(surface(CARD,18));always.setPadding(dp(16),dp(11),dp(12),dp(15));
     LinearLayout words=m.put(always,group(LinearLayout.VERTICAL),0);
@@ -118,7 +123,7 @@ final class Dashboard {
     action(body,MOON,MINT,"Pantalla i repòs",w==null?"Brillantor i pantalla apagada":w.standby(),this::openDisplay);
     action(body,FACE,VIOLET,"Esfera i aparença","Nom, color, personatge i idioma",()->m.needsWatch(()->m.requestProfile("H?")));
     if(w!=null)action(body,USB,PEACH,"Instal·la per USB","Actualitza o formata el rellotge",m::openUsb);
-    action(body,WIFI,SKY,"Wi-Fi i punt d’accés","Amb Bluetooth o sense vincular",this::wifi);
+    action(body,WIFI,SKY,"Wi-Fi i punt d’accés","Xarxes i prioritat de connexió",this::wifi);
     action(body,HOME,MINT,"Inici i ginys","Ordena les pàgines del rellotge",()->workshop("arrange"));
     action(body,APPS,VIOLET,"Apps i mascotes","Instal·la i personalitza",()->workshop("pets"));
     action(body,BELL,PEACH,m.wakeTitle(),"Crea i comparteix alarmes",m::openWake);
@@ -127,8 +132,9 @@ final class Dashboard {
   }
   private void wifi(){
     new AlertDialog.Builder(m).setTitle("Configura la Wi-Fi")
-      .setItems(new String[]{"Xarxes de la Mica per Bluetooth","Punt d’accés de la Mica · Sense vincular","Internet des del mòbil"},(d,i)->{
+      .setItems(new String[]{"Xarxes de la Mica per Bluetooth","Punt d’accés de la Mica · Sense vincular","Internet des del mòbil","Prioritat de connexió al rellotge"},(d,i)->{
         if(i==0){m.needsWatch(()->workshop("wifi"));return;}
+        if(i==3){m.guide("Prioritat de connexió","Al rellotge amb USB beta 3, obre Ajustos → Connexions i tria Bluetooth » Wi-Fi o l’ordre invers. Amb Quan calgui estalvies bateria.\n\nDesa fins a cinc xarxes de 2,4 GHz a Wi-Fi. Android no comparteix les claus amb Pocket. Per recuperar el Bluetooth amb l’app en segon pla, activa Sempre connectada.");return;}
         if(i==2){m.guide("Comparteix internet","Activa el punt d’accés del mòbil a 2,4 GHz. Al rellotge obre Ajustos → Wi-Fi → Cerca xarxes, tria la xarxa del mòbil i escriu la clau. No cal Bluetooth.");return;}
         new AlertDialog.Builder(m).setTitle("Sense Bluetooth")
           .setMessage("1. Al rellotge, obre Apps → Panell web.\n\n2. Escaneja el primer QR amb la càmera del mòbil i mantén la connexió encara que no hi hagi internet.\n\n3. Toca el QR del rellotge i escaneja el segon, o obre http://192.168.4.1 al navegador. Escriu el PIN del rellotge.")

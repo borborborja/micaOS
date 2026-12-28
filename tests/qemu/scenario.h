@@ -10,6 +10,7 @@
 #include "dav_client.h"
 #include "online_client.h"
 #include "usb_client.h"
+#include "routes.h"
 
 #define CHECK_CASE(expr) do { if (!(expr)) { \
   esp_rom_printf("MICA FAIL %d state=%d error=%d frames=%u\n", __LINE__, int(recordings_state()), \
@@ -223,6 +224,7 @@ static bool syntheticPin(bool rebooted) {
   return true;
 }
 static void scenario() {
+  if(RouteLab::scenario())return;
   static const bool local=[](){
     auto *slot=esp_partition_find_first(ESP_PARTITION_TYPE_APP,ESP_PARTITION_SUBTYPE_APP_OTA_1,nullptr);
     char marker[8];

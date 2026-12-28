@@ -340,6 +340,39 @@ void rebootPhone(){
   assert(!command("T1780000000"));
   puts("BLE · ordinary boot returns to the last bond without granting locked settings OK");
 }
+void automaticReturn(){
+  using namespace Phone;
+  namespace C=Mica::Connections;
+  assert(mobile()==C::Mobile::Linked);
+  event(BLE_GAP_EVENT_DISCONNECT);
+  C::order=C::Order::Bluetooth;Mica::locked=true;poll();
+  assert(mobile()==C::Mobile::Waiting && !alwaysOn());
+  hostms+=605000;
+  poll();assert(snapshot().mode==Advertising && mobile()==C::Mobile::Waiting);
+  terminated=0;event(BLE_GAP_EVENT_CONNECT);hostms+=64999;
+  poll();assert(!terminated);
+  hostms+=1;poll();assert(terminated==22);
+  event(BLE_GAP_EVENT_DISCONNECT);poll();assert(mobile()==C::Mobile::Waiting);
+  event(BLE_GAP_EVENT_CONNECT);
+  assert(mobile()==C::Mobile::Pairing);
+  event(BLE_GAP_EVENT_SUBSCRIBE);
+  assert(mobile()!=C::Mobile::Linked);
+  event(BLE_GAP_EVENT_ENC_CHANGE);poll();
+  assert(mobile()==C::Mobile::Linked && !alwaysOn() && command("Sa0"));
+  C::working=true;Mica::wifiPending=true;poll();
+  assert(Mica::radio==Mica::Radio::Phone);
+  C::working=false;poll();assert(Mica::radio==Mica::Radio::Off);
+  Mica::wifiPending=false;poll();
+  assert(snapshot().mode==Advertising && mobile()==C::Mobile::Waiting);
+  C::order=C::Order::Manual;hostms+=181000;poll();
+  assert(snapshot().mode==Off && mobile()==C::Mobile::Off);
+  C::order=C::Order::Wifi;poll();assert(mobile()==C::Mobile::Waiting);
+  Mica::locked=false;
+  event(BLE_GAP_EVENT_CONNECT);event(BLE_GAP_EVENT_SUBSCRIBE);event(BLE_GAP_EVENT_ENC_CHANGE);poll();
+  C::order=C::Order::Manual;poll();
+  assert(mobile()==C::Mobile::Linked && !alwaysOn());
+  puts("BLE · automatic order resumes the bonded phone across a long loss and a busy station, without locked grants OK");
+}
 void persistentPhone(){
   using namespace Phone;
   const auto saved=Mica::options();
@@ -406,6 +439,11 @@ void unpair(){
   event(BLE_GAP_EVENT_DISCONNECT);
   eraseBonds();poll();assert(snapshot().mode==Off&&erased==1&&Mica::radio==Mica::Radio::Off);
   resumePeer();poll();assert(!wanted && !Peer::load().valid() && snapshot().mode==Off);
+  Mica::Connections::order=Mica::Connections::Order::Bluetooth;
+  poll();assert(!wanted && mobile()==Mica::Connections::Mobile::Off);
+  enable(true);poll();assert(mobile()==Mica::Connections::Mobile::Pairing);
+  hostms+=181000;poll();assert(mobile()==Mica::Connections::Mobile::Off);
+  Mica::Connections::order=Mica::Connections::Order::Manual;
   puts("BLE · stale disconnect ignored, unauthenticated peer denied and bonds erased OK");
 }
 int main(){
@@ -413,5 +451,5 @@ int main(){
   Bytes clip((std::istreambuf_iterator<char>(ogg)),std::istreambuf_iterator<char>());
   assert(!clip.empty());
   for(int i=0;i<10;i++)recordingData.insert(recordingData.end(),clip.begin(),clip.end());
-  start();modules();cards();calendar();transfers();conversation();silent();rebootPhone();persistentPhone();unpair();radio();
+  start();modules();cards();calendar();transfers();conversation();silent();rebootPhone();automaticReturn();persistentPhone();unpair();radio();
 }

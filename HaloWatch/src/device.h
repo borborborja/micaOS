@@ -2,6 +2,7 @@
 #include "model.h"
 #include "calendar_data.h"
 #include "wifi_list.h"
+#include "connections.h"
 #include <atomic>
 
 struct cJSON;

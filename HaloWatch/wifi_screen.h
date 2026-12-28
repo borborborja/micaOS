@@ -281,7 +281,7 @@ static void layout(const HaloView &v){
     }else strcpy(line,"2,4 GHz");
     l.label(t20,line,CX,118,DIM,.96f,312);
     l.pill(CX,164,293,49,base);
-    l.label(t20,tr({"Automatic","Automática","Automàtica","Automatica"}),CX-37,164,light,1,168);
+    l.label(t20,tr({"Use Wi-Fi","Usar Wi-Fi","Usa el Wi-Fi","Usa Wi-Fi"}),CX-37,164,light,1,168);
     l.pill(CX+96,164,55,29,current.enabled?color:0x5D6768);
     l.disc(CX+(current.enabled?109:83),164,11,current.enabled?0x11211C:TEXT);
     snprintf(line,sizeof(line),"%s · %u",tr(known),unsigned(view.count));

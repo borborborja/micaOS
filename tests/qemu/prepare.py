@@ -30,6 +30,10 @@ body = body.replace("const char ch = Serial.read();", "const char ch = LabSerial
 core.write_text('#include "lab_serial.h"\n'+body)
 device = OUT / "HaloWatch/src/device.cpp"
 body = device.read_text()
+shutil.copyfile(HERE / "wifi_station.h", device.with_name("wifi_station.h"))
+assert body.count("const auto mobile=Phone::mobile();")==1
+body = body.replace("const auto mobile=Phone::mobile();", "const auto mobile=RouteLab::selected?RouteLab::mobile:Phone::mobile();")
+body = body.replace("bool ensureClock(unsigned timeoutMs) {", "bool ensureClock(unsigned timeoutMs) { if(RouteLab::selected)return true;")
 i, j = body.index("static void usbStudio("),body.index("// Hash exactly")
 device.write_text('#include <lab_serial.h>\n'+body[:i]+body[i:j].replace("Serial.","LabSerial::")+body[j:])
 phone = OUT / "HaloWatch/src/phone.cpp"
@@ -78,11 +82,13 @@ online.write_text('#include "casa_radio.h"\n#include <esp_rom_sys.h>\nnamespace 
 sketch = OUT / "HaloWatch/HaloWatch.ino"
 for test in ("scenario.h", "portal_client.h", "home_client.h", "usb_client.h", "dav_client.h", "online_client.h"):
     shutil.copyfile(HERE / test, sketch.with_name(test))
+shutil.copyfile(HERE / "routes.h", sketch.with_name("routes.h"))
 shutil.copyfile(HERE / "panel_radio.cpp", sketch.parent / "src/panel_radio.cpp")
 shutil.copyfile(HERE / "casa_radio.cpp", sketch.parent / "src/casa_radio.cpp")
 text = sketch.read_text()
 assert text.count("void setup() {") == text.count("  Mica::poll();") == 1
 text = text.replace("void setup() {", '#include "scenario.h"\nvoid setup() {')
+text = text.replace("  Phone::poll();", "  if(!RouteLab::selected)Phone::poll();")
 text = text.replace("  Mica::poll();", "  if(LabSerial::selected() || DavClient::selected() || OnlineClient::selected())Mica::needsSync=false;\n  Mica::poll();\n  scenario();")
 text = text.replace("static void update(float dt) {", "static void reminderCheck();\nstatic void update(float dt) {")
 text = text.replace("  clocks_tick();", "  clocks_tick();\n  reminderCheck();")

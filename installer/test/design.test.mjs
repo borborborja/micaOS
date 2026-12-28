@@ -186,6 +186,22 @@ test("Llanterna · normal app, all 9 beams, hidden controls, pause and relaunch 
   assert.deepEqual(Array.from(prefs()),before);
 });
 
+test("Bluetooth shortcut closes the active Wi-Fi panel on either QR page",async()=>{
+  for(const page of [2,3]){
+    const {g,tick,tap}=await watch(true);
+    tick(750);g.action(6);tick(1550);
+    if(g.portalStage()===1){tap(233,303);tick(650);}
+    if(page===3)tap(233,190);
+    assert.equal(g.portalStage(),page);
+    assert.equal(g.voiceState()&128,0);
+    tap(281,422);tick(1800);
+    assert.equal(g.portalStage(),0);
+    assert.equal(g.voiceState()&128,128);
+  }
+});
+
+// Center of BOOT when scrolled to the bottom, above Sistema and Formata.
+const bootRow=213;
 test("Ajustos opened with BOOT · scroll, tap the three rows and launch the selected app",async()=>{
   const {g,tick,tap,install,prefs,options,boot}=await watch();
   install(await sample("apps/pot.micaapp"));
@@ -195,7 +211,7 @@ test("Ajustos opened with BOOT · scroll, tap the three rows and launch the sele
     for(let y=350;y>100;y-=18){g.pointer(233,y,1);tick(20)}
     g.pointer(233,100,1);tick(60);g.pointer(233,100,0);tick(650);
   }
-  tick(950);tap(233,166);tick(1200);
+  tick(950);tap(233,bootRow);tick(1200);
   tap(99,136);tap(370,234);tap(99,332);tick(300);
   assert.deepEqual([prefs()[7],prefs()[19],prefs()[20]],[16,11,12]);
   assert.equal(Buffer.from(g.memory.buffer,g.keyApp(0),3).toString(),"pot");
@@ -460,7 +476,7 @@ test("Offline BOOT controls · the three settings reflect changes from the round
     for(let y=350;y>100;y-=18){await move(y);await page.waitForTimeout(17)}
     await page.mouse.up();await page.waitForTimeout(610);
   }
-  await canvasTap(page,canvas,233,166);await page.waitForTimeout(965);
+  await canvasTap(page,canvas,233,bootRow);await page.waitForTimeout(965);
   for(const [x,y,key,action] of [[370,136,"shortcut","1"],[370,234,"triple","12"],[99,332,"hold","12"]]){
     await canvasTap(page,canvas,x,y);
     await page.waitForFunction(([key,value])=>document.querySelector("#demo-"+key).value===value,[key,action]);

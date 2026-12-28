@@ -14,7 +14,12 @@ static BootVoice bootVoice=BootVoice::Off;
 static uint32_t voiceDeadline;
 static WifiRequest voiceWifi;
 static bool assistant_mobile() {
-  return !assistantWifi && !voiceWifi.active() && !assistantSettings && Phone::snapshot().mode==Phone::Connected;
+  const auto phone=Phone::snapshot();
+  if(assistantWifi || voiceWifi.active() || assistantSettings || phone.mode!=Phone::Connected)return false;
+  // Keep the route until the end of the utterance. A Wi-Fi network alone
+  // cannot replace Pocket if no standalone voice bridge has been paired.
+  return pressing || phone.streaming || phone.speaking || phone.answering ||
+         !Mica::Connections::preferWifi() || !WatchClaw::paired();
 }
 static float signalLevel;
 static bool claw_active() {
@@ -285,6 +290,8 @@ static void claw_update(float dt) {
     if (phone) { Phone::cancel(); halo_nav_back(); }
     else if (active()) stop();
     else if (s.state==Setup) halo_nav_back();
+    else if(Mica::Connections::associated && paired() && p.mode!=Phone::Connected)
+      voiceWifi.request();
     else voiceWifi.review();
   }
   if (active() && s.started && millis()-s.started>1800000u) stop();

@@ -41,6 +41,8 @@ ble=(-Itests/ble -Itests/host)
 build/model
 "${check[@]}" tests/wifi_join.cpp -o build/wifi-join
 build/wifi-join
+"${check[@]}" tests/connections.cpp -o build/connections
+build/connections
 "${check[@]}" tests/wake.cpp -o build/wake
 build/wake
 "${check[@]}" tests/mini.cpp -o build/mini

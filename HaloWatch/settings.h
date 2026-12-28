@@ -12,6 +12,7 @@
 // is Fade, fixed (docs/halo.md, section 10; the command fx N still switches it until a reboot, to compare).
 // Included from HaloWatch.ino after display.h and battery.h.
 #include <Preferences.h>
+#include "connection_screen.h"
 
 static constexpr int SE_LANG_N = (int)WatchLanguage::Count;
 static constexpr const char *SE_LANG_NAMES[SE_LANG_N] = {"English", "Castellano", "Català", "Italiano"};
@@ -99,6 +100,7 @@ struct SeRow {
 static const SeRow SE_ROWS[] = {
     {MORE_TITLE, {"face, sound, power", "esfera, sonido, energía", "esfera, so, energia", "quadrante, audio, energia"}, "\uf004", 0x8BEBCC, &OPTIONS_SCREEN},
     {HomePages::title, {"faces and widgets","esferas y widgets","esferes i ginys","quadranti e widget"}, "\uf185", 0xFFCA83, &HomePages::screen},
+    {ConnectionScreen::title, {"Bluetooth and Wi-Fi","Bluetooth y Wi-Fi","Bluetooth i Wi-Fi","Bluetooth e Wi-Fi"}, "\uf0c1", 0x8BEBCC, &ConnectionScreen::screen},
     {WifiScreen::title, {"networks and status","redes y estado","xarxes i estat","reti e stato"}, "\uf0c1", 0xA8C7FA, &WifiScreen::screen},
     {UI_DISPLAY, {"brightness and sleep","brillo y reposo","brillantor i repòs","luce e riposo"}, "\uf042", 0xFDD663, &DISPLAY_SCREEN},
     {UI_BATTERY, {"level and history", "nivel e historial", "nivell i historial", "livello e cronologia"}, "\uf240", 0x5CF08A, &BATTERY_SCREEN},
@@ -124,6 +126,8 @@ static uint32_t se_changed_at;
 static bool se_lock_saved;
 static WatchLanguage se_language_saved;
 static uint32_t se_language_failed_at;
+static Mica::Connections::Order se_order_saved;
+static uint32_t se_order_failed_at;
 
 static void settings_load() {
   se_prefs_ready = se_prefs.begin("halowatch", false);
@@ -133,8 +137,24 @@ static void settings_load() {
   const uint8_t language = se_prefs.getUChar("lang", (uint8_t)WatchLanguage::Catalan);
   se_language_saved = language < SE_LANG_N ? (WatchLanguage)language : WatchLanguage::Catalan;
   watch_set_language(se_language_saved);
+  se_order_saved=Mica::Connections::decode(se_prefs.getUChar("networkOrder",0));
+  Mica::Connections::order=se_order_saved;
 }
 static void settings_save_poll() {  // from loop()
+  const auto order=Mica::Connections::order.load();
+  if(order==se_order_saved){
+    se_order_failed_at=0;
+    Mica::Connections::saveFailed=false;
+  }else if(!se_order_failed_at || millis()-se_order_failed_at>=2000){
+    if(se_prefs_ready && se_prefs.putUChar("networkOrder",uint8_t(order))==sizeof(uint8_t)){
+      se_order_saved=order;
+      se_order_failed_at=0;
+      Mica::Connections::saveFailed=false;
+    }else{
+      se_order_failed_at=millis()|1;
+      Mica::Connections::saveFailed=true;
+    }
+  }
   if (!se_prefs_ready) return;
   if (!Mica::Screen::gate.enabled() && dp_locked != se_lock_saved && se_prefs.putBool("lock",dp_locked))
     se_lock_saved = dp_locked;  // at once

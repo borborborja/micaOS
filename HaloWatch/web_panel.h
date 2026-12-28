@@ -10,6 +10,7 @@ static QRArt *qrArt;
 static int qrSize, webPage;
 enum class WebSwitch { Idle, Ask, Waiting };
 static WebSwitch webSwitch;
+static bool webPause,webToPhone;
 static uint32_t webWait;
 static HaloView qrView;
 static bool qrVisible, webShown;
@@ -23,6 +24,7 @@ static void read_qr(esp_qrcode_handle_t code) {
 }
 static void web_enter() {
   webPage=0;
+  webToPhone=false;
   webShown=true;
   qrText[0]=0;
   qrSize=0;
@@ -31,15 +33,22 @@ static void web_enter() {
 }
 static void web_leave() {
   webShown=false;
+  webToPhone=false;
   webSwitch=WebSwitch::Idle;
   Mica::portalClose();
+  if(webPause){webPause=false;Mica::wifiPending=false;}
   memset(qrText,0,sizeof(qrText));
   memset(qrArt->map,0,sizeof(qrArt->map));
 }
 static void web_switch_confirm() {
+  if(Mica::Connections::automatic()){
+    const auto phone=Phone::snapshot();
+    if(phone.transferring || phone.streaming || phone.speaking || phone.answering ||
+       Studio::busy() || Mica::wifiPending.exchange(true))return;
+    webPause=true;
+  }else Phone::standalone();
   webSwitch=WebSwitch::Waiting;
   webWait=millis()+10000;
-  Phone::standalone();
 }
 static void web_update(float) {
   if (webSwitch!=WebSwitch::Idle) {
@@ -49,10 +58,21 @@ static void web_update(float) {
       Mica::portalOpen();
     } else if (webSwitch==WebSwitch::Ask) {
       if (tapped(CX,303,272,66)) web_switch_confirm();
-    } else if (Mica::due(millis(),webWait)) webSwitch=WebSwitch::Ask;
+    } else if (Mica::due(millis(),webWait)){
+      if(webPause){webPause=false;Mica::wifiPending=false;}
+      webSwitch=WebSwitch::Ask;
+    }
     return;
   }
   const auto p=Mica::portal();
+  if(webToPhone){
+    if(Mica::locked || Mica::closing){webToPhone=false;return;}
+    if(Mica::radio==Mica::Radio::Portal)return;
+    webToPhone=false;
+    if(!webPause)Phone::enable(true);
+    shortcut(ENTRY_PHONE);
+    return;
+  }
   if (p.phase==Mica::PortalInfo::Review) {
     if (tapped(148,337,140,64)) Mica::portalConfirm(false);
     if (tapped(318,337,140,64)) Mica::portalConfirm(true);
@@ -60,6 +80,11 @@ static void web_update(float) {
   }
   if (p.phase==Mica::PortalInfo::Writing) return;
   if (p.phase==Mica::PortalInfo::Ready) {
+    if(tapped(281,422,125,44)){
+      webToPhone=true;
+      Mica::portalClose();
+      return;
+    }
     webPage=swipe_page(&webPage,webPage,2);
     if (tapped(CX,235,290,315)) webPage=1-webPage;
     char data[99];
@@ -79,7 +104,7 @@ static void web_update(float) {
       shortcut(ENTRY_PHONE);
     }
   }
-  if (tapped(CX,420,150,44)) halo_nav_back();
+  if (p.phase==Mica::PortalInfo::Ready?tapped(169,422,88,44):tapped(CX,420,150,44)) halo_nav_back();
 }
 static const char *web_result() {
   using namespace Mica;
@@ -109,7 +134,9 @@ static void web_layout(const HaloView &v) {
   if (webSwitch!=WebSwitch::Idle) {
     l.label(t24,"Bluetooth",CX,74,tint());
     l.label(t_title,tr({"Switch to Wi-Fi?","¿Cambiar a Wi-Fi?","Canvia a Wi-Fi?","Passa al Wi-Fi?"}),CX,146,TEXT,1,388);
-    l.lines(tr({"Start without the phone until you reconnect Bluetooth.","Inicia sin móvil hasta que vuelvas a conectar Bluetooth.","Inicia sense mòbil fins que tornis a connectar el Bluetooth.","Avvio senza telefono finché non riattivi Bluetooth."}),195,3,354,0xCCD4D7,t20);
+    l.lines(Mica::Connections::automatic()?
+        tr({"Bluetooth will resume when you close the panel.","Bluetooth se reanudará al cerrar el panel.","El Bluetooth es reprendrà quan tanquis el panell.","Il Bluetooth riprenderà alla chiusura del pannello."}):
+        tr({"Start without the phone until you reconnect Bluetooth.","Inicia sin móvil hasta que vuelvas a conectar Bluetooth.","Inicia sense mòbil fins que tornis a connectar el Bluetooth.","Avvio senza telefono finché non riattivi Bluetooth."}),195,3,354,0xCCD4D7,t20);
     if(webSwitch==WebSwitch::Ask)
       l.button(CX,303,272,64,tr({"Enable Wi-Fi","Activar Wi-Fi","Activa la Wi-Fi","Attiva Wi-Fi"}),tint());
     else l.label(t24,tr({"Switching…","Cambiando…","Canviant…","Cambio in corso…"}),CX,303,DIM);
@@ -144,7 +171,10 @@ static void web_layout(const HaloView &v) {
       l.button(CX,348,250,57,"Bluetooth",CARD_HI,TEXT);
     }
   }
-  if (p.phase!=Panel::Review && p.phase!=Panel::Writing && p.phase!=Panel::Restart)
+  if (webSwitch==WebSwitch::Idle && p.phase==Panel::Ready){
+    l.label(t20,tr({"Close","Cerrar","Tanca","Chiudi"}),169,422,0xFFABA0,1,86);
+    l.label(t20,"Bluetooth",281,422,tint(),1,119);
+  }else if (p.phase!=Panel::Review && p.phase!=Panel::Writing && p.phase!=Panel::Restart)
     l.label(t20,tr({"Close","Cerrar","Tanca", "Chiudi"}),CX,423,0xFFABA0);
   l.finish();
 }

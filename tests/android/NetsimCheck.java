@@ -76,9 +76,9 @@ final class NetsimCheck {
       if(node.isClickable()&&node.isEnabled())return node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
     return false;
   }
-  private void pair()throws Exception{
+  private void pair(boolean existing)throws Exception{
     test.runOnMainSync(screen.link::start);
-    boolean requested=false,expanded=false,typed=false;
+    boolean requested=false,expanded=false,typed=false,cancelled=false;
     long until=SystemClock.elapsedRealtime()+48000,shadeAt=Long.MAX_VALUE;
     String last="";
     while(SystemClock.elapsedRealtime()<until){
@@ -93,8 +93,19 @@ final class NetsimCheck {
         boolean correct=false;
         for(AccessibilityNodeInfo node:nodes)
           if(String.valueOf(node.getText()).toUpperCase(Locale.ROOT).contains(address))correct=true;
+        if(correct && !existing && !cancelled){
+          for(AccessibilityNodeInfo node:nodes)if("Cancel·la".equalsIgnoreCase(String.valueOf(node.getText())) && click(node)){
+            Thread.sleep(500);
+            test.runOnMainSync(()->{
+              require(!screen.link.busy() && !screen.link.connected,"Cancel left a pending pairing");
+              screen.link.start();
+            });
+            cancelled=true;stage("Cancelled before PIN, no orphaned scan, retrying");break;
+          }
+          continue;
+        }
         if(correct)for(AccessibilityNodeInfo node:nodes){
-          if("Vincula".equalsIgnoreCase(String.valueOf(node.getText())) && click(node)){
+          if((existing?"Reconnecta":"Vincula").equalsIgnoreCase(String.valueOf(node.getText())) && click(node)){
             requested=true;shadeAt=SystemClock.elapsedRealtime()+1200;break;
           }
         }
@@ -102,6 +113,7 @@ final class NetsimCheck {
       }
       if(!requested)continue;
       if(window.equals("com.android.settings")){
+        require(!existing,"Asked for a new PIN on a valid Android bond");
         expanded=false;shadeAt=SystemClock.elapsedRealtime()+1400;
         AccessibilityNodeInfo entry=null,confirm=null;
         boolean named=false;
@@ -386,7 +398,15 @@ final class NetsimCheck {
       out.println(name);
       setup();
       try{
-        pair();check("time");stage("Clock set over encrypted GATT");
+        pair(false);check("time");stage("Clock set over encrypted GATT");
+        // Model the first start of Pocket after a different app paired this
+        // phone. Android and the watch still have the same bond.
+        test.runOnMainSync(()->{
+          screen.link.disconnect();
+          screen.link.prefs.edit().remove("paired").apply();
+        });
+        Thread.sleep(800);
+        pair(true);check("time");stage("Reused Android bond with no Pocket history and no second PIN");
         alarms();
         workshop();
         exercise();

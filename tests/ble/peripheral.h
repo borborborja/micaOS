@@ -71,7 +71,7 @@ inline int ble_hs_id_infer_auto(int,uint8_t *){return 0;}
 inline void nimble_port_run() {}
 inline void nimble_port_freertos_deinit(){}
 inline void nimble_port_freertos_init(void (*)(void *)){ble_hs_cfg.sync_cb();}
-inline void ble_store_clear(){erased++;}
+inline int ble_store_clear(){erased++;return 0;}
 inline void nimble_port_stop(){}
 inline int nimble_port_init(){return ESP_OK;}
 inline void nimble_port_deinit(){}

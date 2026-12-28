@@ -25,8 +25,10 @@ final class Link implements AgendaSync.Sink {
   Appearance appearance;
   boolean watchLocked,waiting,radioOff;
   String lastNote="";
+  String pairingHint="",pairingError="";
+  private boolean reviewing,manualAttempt,allowBond,negotiating;
   boolean limited(){return archiveOnly;}
-  boolean busy(){return scanner!=null || waiting || (!connected && gatt!=null);}
+  boolean busy(){return scanner!=null || reviewing || waiting || (!connected && gatt!=null);}
   boolean permanent(){return allowed(prefs.getString(ALWAYS,""),prefs.getString("paired",""));}
   String summary(){
     if(radioOff)return "Bluetooth desactivat al mòbil";
@@ -45,6 +47,7 @@ final class Link implements AgendaSync.Sink {
     if(!WristService.keeping(this))close("Desconnectada");
   }
   void disconnect(){
+    pairingError="";
     prefs.edit().remove(LAST).remove(ALWAYS).apply();
     close("Desconnectada");
   }
@@ -187,6 +190,11 @@ final class Link implements AgendaSync.Sink {
     return remaining>wait+2000?wait:0;
   }
   private void lost(BluetoothGatt old,int status,String message){
+    if(manualAttempt && !connected && !archiveOnly){
+      if(status==19 || status==5 || status==6 || status==22)
+        message="S’ha interromput l’enllaç. Comprova el PIN o revisa la vinculació desada.";
+      pairingFailed(message);return;
+    }
     if(old==null||old!=gatt||(!WristService.keeping(this)&&!last())){close(message);return;}
     BluetoothDevice device=old.getDevice();
     boolean own=false;
@@ -213,7 +221,7 @@ final class Link implements AgendaSync.Sink {
     temporary(device,delay);
   }
   private void temporary(BluetoothDevice device,int delay){
-    final String message="Sense resposta. Obre Bluetooth a la Mica i toca Connecta.";
+    final String message="Sense resposta. Obre Bluetooth a la Mica i mostra el PIN.";
     waiting=true;
     reset(wifiHandover?"La Mica està fent una còpia per Wi-Fi. Es reprendrà el Bluetooth.":"Esperant la Mica…");
     int id=generation;
@@ -261,6 +269,7 @@ final class Link implements AgendaSync.Sink {
   }
   private void reset(String reason){
     generation++;copies.reset();
+    reviewing=manualAttempt=allowBond=negotiating=false;pairingHint="";
     main.removeCallbacksAndMessages(null);
     if(connected && ui!=null)ui.cancelSpeech();
     watchLocked=false;settings=null;appearance=null;
@@ -280,6 +289,7 @@ final class Link implements AgendaSync.Sink {
     note(reason);
   }
   void start(){
+    pairingError="";
     close("Cercant la Mica…");
     BluetoothAdapter adapter=app.getSystemService(BluetoothManager.class).getAdapter();
     if(adapter==null||!adapter.isEnabled()){note("Activa el Bluetooth del mòbil.");return;}
@@ -292,31 +302,80 @@ final class Link implements AgendaSync.Sink {
     }catch(SecurityException e){close("Cal autoritzar els dispositius propers.");}
   }
   final ScanCallback scan=new ScanCallback(){
-    @Override public void onScanFailed(int code){main.post(()->close("No es pot iniciar la cerca · "+code));}
+    @Override public void onScanFailed(int code){main.post(()->{if(scanner!=null)close("No es pot iniciar la cerca · "+code);});}
     @Override public void onScanResult(int type,ScanResult result){
       if(gatt!=null||scanner==null||ui==null)return;
       try{scanner.stopScan(this);}catch(SecurityException revoked){close("Revisa el permís de Bluetooth.");return;}
-      scanner=null;
+      scanner=null;main.removeCallbacks(timeout);
       int session=generation;
       BluetoothDevice device=result.getDevice();
+      final boolean bonded;
+      try{bonded=device.getBondState()==BluetoothDevice.BOND_BONDED;}
+      catch(SecurityException ex){close("Revisa el permís de dispositius propers.");return;}
+      reviewing=true;
       Runnable pair=()->{
-        if(generation!=session)return;
+        if(generation!=session || !reviewing || ui==null)return;
+        reviewing=false;manualAttempt=true;
         try{
+          // A remembered Android bond can outlive the previous Pocket app.
+          // Only a new, explicit Vincula permits initiating a system pairing.
+          allowBond=!bonded;
           gatt=device.connectGatt(app,false,callback,BluetoothDevice.TRANSPORT_LE);
-          if(gatt==null){close("No s’ha pogut obrir el Bluetooth.");return;}
-          note(device.getBondState()==BluetoothDevice.BOND_BONDED?"Connectant…":"Escriu al mòbil el PIN Bluetooth de la Mica.");
-        }catch(SecurityException ex){close("Revisa el permís de dispositius propers.");}
+          if(gatt==null){pairingFailed("No s’ha pogut obrir el Bluetooth.");return;}
+          main.postDelayed(timeout,18000);
+          progress(bonded?"Provant l’enllaç desat a Android. Mantén el rellotge desbloquejat.":"Obrint la connexió Bluetooth amb la Mica…");
+        }catch(SecurityException ex){pairingFailed("Revisa el permís de dispositius propers.");}
+         catch(RuntimeException ex){pairingFailed("No s’ha pogut iniciar la connexió.");}
       };
-      if(device.getAddress().equals(prefs.getString("paired",""))&&device.getBondState()==BluetoothDevice.BOND_BONDED)
+      if(device.getAddress().equals(prefs.getString("paired",""))&&bonded)
         pair.run();
-      else ui.dialog("Vincula la Mica?", "Comprova que el rellotge mostra el PIN. Identificador Bluetooth "+device.getAddress()+
-        ". Només vincula un dispositiu teu.","Vincula",pair);
+      else ui.reviewPairing(device.getAddress(),bonded,pair,()->{
+        if(generation==session && reviewing)close("Connexió cancel·lada.");
+      });
     }
   };
+  private void progress(String text){pairingHint=text;note(text);}
+  private void pairingFailed(String text){pairingError=text;close(text);}
+  // Some controllers do not ask for a PIN on their own. Request it through
+  // Android after the user approves this exact peripheral. Never initiate
+  // pairing from background retries or treat a GATT connection as a bond.
+  private void secureLink(BluetoothGatt g){
+    BluetoothDevice device=g.getDevice();
+    int state=device.getBondState();
+    if(state==BluetoothDevice.BOND_BONDED){negotiate(g);return;}
+    if(!allowBond){pairingFailed("Android ja no conserva l’enllaç. Torna a vincular la Mica.");return;}
+    allowBond=false;
+    if(state==BluetoothDevice.BOND_NONE)device.createBond();
+    progress("Escriu el PIN del rellotge a la finestra d’Android. Si no surt, obre les notificacions.");
+    awaitSystemPairing(g,SystemClock.elapsedRealtime(),state==BluetoothDevice.BOND_BONDING);
+  }
+  private void awaitSystemPairing(BluetoothGatt g,long start,boolean seen){
+    main.postDelayed(()->{
+      if(g!=gatt || negotiating || connected)return;
+      try{
+        int state=g.getDevice().getBondState();
+        if(state==BluetoothDevice.BOND_BONDED){negotiate(g);return;}
+        if(state==BluetoothDevice.BOND_NONE && (seen || SystemClock.elapsedRealtime()-start>=4000)){
+          pairingFailed(seen?"Android ha cancel·lat la vinculació. Comprova el PIN i torna-hi.":
+              "Android no ha iniciat la vinculació. Comprova que el rellotge mostra el PIN.");
+          return;
+        }
+        awaitSystemPairing(g,start,seen || state==BluetoothDevice.BOND_BONDING);
+      }catch(SecurityException ex){pairingFailed("Revisa el permís de dispositius propers.");}
+    },300);
+  }
+  private void negotiate(BluetoothGatt g){
+    if(negotiating)return;
+    negotiating=true;
+    main.removeCallbacks(timeout);main.postDelayed(timeout,20000);
+    if(manualAttempt)progress("Verificant l’enllaç amb el rellotge…");
+    if(!g.requestMtu(247))lost(g,8,"No es pot negociar la mida de paquet.");
+  }
   private void current(BluetoothGatt g,Runnable task){
     main.post(()->{
       if(gatt!=g)return;
       try{task.run();}catch(SecurityException e){close("Revisa el permís de dispositius propers.");}
+      catch(IllegalStateException e){close("Comprova que el Bluetooth del mòbil continua actiu.");}
     });
   }
   final BluetoothGattCallback callback=new BluetoothGattCallback(){
@@ -325,12 +384,13 @@ final class Link implements AgendaSync.Sink {
         if(state==BluetoothProfile.STATE_DISCONNECTED||status!=0)lost(g,status,"Connexió tancada · "+status);
         else if(state==BluetoothProfile.STATE_CONNECTED){
           main.removeCallbacks(timeout);main.postDelayed(timeout,waiting?20000:65000);
-          if(!g.requestMtu(247))lost(g,8,"No es pot negociar la mida de paquet.");
+          secureLink(g);
         }
       });
     }
     @Override public void onMtuChanged(BluetoothGatt g,int mtu,int status){
       current(g,()->{
+        if(!negotiating)return;
         if(status!=0||mtu<177)lost(g,8,"El mòbil necessita MTU 177 o superior.");
         else if(!requesting){requesting=true;if(!g.discoverServices())lost(g,8,"Error de descoberta");}
       });
@@ -416,7 +476,8 @@ final class Link implements AgendaSync.Sink {
   };
   private void authenticated(BluetoothGatt g,boolean limited){
     if(g.getDevice().getBondState()!=BluetoothDevice.BOND_BONDED){close("Cal tornar a vincular el rellotge.");return;}
-    archiveOnly=authenticating=waiting=radioOff=false;
+    archiveOnly=authenticating=waiting=radioOff=manualAttempt=allowBond=false;
+    pairingHint=pairingError="";
     connected=true;watchLocked=limited;main.removeCallbacks(timeout);
     reconnectUntil=handoverUntil=0;wifiHandover=false;attempts=0;
     authenticated=g.getDevice().getAddress();
