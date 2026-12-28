@@ -67,6 +67,21 @@ static bool otaScenario() {
 // Coordinate the first boot with the frame task. Drive samples through the
 // peripheral stub instead of calling the screen handlers directly.
 extern void simulatedContact(int x,int y);
+// The watch-only reset starts from the original app0 boot record, without
+// Android, a second application, an OTA transition or any USB command.
+static std::atomic<bool> localFormat;
+static void resetGesture(){
+  static uint32_t opened;
+  if(!opened){
+    if(!halo_nav_on_face() || Mica::frames<40 || recordings_state()!=RecordingState::Idle)return;
+    halo_nav_face_open(FormatScreen::screen,HALO_FX_FADE,CX,370,240,64);
+    opened=millis();
+  }
+  const auto elapsed=millis()-opened;
+  if((elapsed>=1200 && elapsed<1350) || (elapsed>=2100 && elapsed<5500))simulatedContact(233,290);
+  else simulatedContact(-1,-1);
+  if(elapsed>6000 || FormatScreen::failed)esp_rom_printf("MICA FAIL reset gesture\n");
+}
 static std::atomic<int> checkGestures;
 static void panelCheck(){
   static unsigned task=0,frames=0;
@@ -160,6 +175,7 @@ static void panelCheck(){
 // Injected after clocks_tick() so NVS writes and presentation use the frame task's real stack.
 static std::atomic<int> checkBell;
 static void reminderCheck() {
+  if(localFormat){resetGesture();return;}
   PanelClient::frame();
   if(checkGestures==1)panelCheck();
   if (checkBell==1) {
@@ -207,6 +223,22 @@ static bool syntheticPin(bool rebooted) {
   return true;
 }
 static void scenario() {
+  static const bool local=[](){
+    auto *slot=esp_partition_find_first(ESP_PARTITION_TYPE_APP,ESP_PARTITION_SUBTYPE_APP_OTA_1,nullptr);
+    char marker[8];
+    return slot && esp_partition_read(slot,slot->size-8,marker,8)==ESP_OK && !memcmp(marker,"RSTlocal",8);
+  }();
+  if(local){
+    localFormat=true;
+    static bool reported;
+    if(!reported && FormatScreen::requested){
+      reported=true;
+      esp_rom_printf("MICA SIM local reset confirmed\n");
+    }
+    if(FormatScreen::failed)esp_rom_printf("MICA FAIL reset commit\n");
+    delay(5);
+    return;
+  }
   if (LabSerial::scenario() || DavClient::scenario() || OnlineClient::scenario() || HomeClient::scenario() || PanelClient::scenario() || otaScenario()) return;
   static int step=0;
   static uint32_t count=0;

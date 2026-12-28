@@ -377,6 +377,7 @@ static void launch_from_face(int entry) {
     halo_nav_face_open(gallery_screen(entry),HALO_FX_FADE,CX,370,240,64);
 }
 static void update(float dt) {
+  if(FormatScreen::usb){++Mica::frames;FormatScreen::progressFrame(dt);return;}
   wakeOverlay=false;
   Workshop::overlay=false;
   Privacy::overlay=false;
@@ -460,6 +461,7 @@ static void update(float dt) {
 }
 
 static void draw() {  // оба ядра, каждое — свою часть пачки строк
+  if(FormatScreen::usb){FormatScreen::progressDraw();return;}
   if (Mica::closing) { stopLayer.draw(); return; }
   if (Privacy::overlay) { Privacy::draw();return; }
   if (ringing || wakeOverlay) { bellLayer.draw(); return; }
@@ -502,6 +504,7 @@ static bool prepareArt() {
 }
 
 void setup() {
+  if(FormatScreen::startup())return;
   VoiceBackup::initMemory();
   Mica::begin();
   if (!prepareArt()) {
@@ -537,7 +540,7 @@ void setup() {
   HaloConfig cfg;
   cfg.name = "micaOS";
   cfg.buffers = 2;
-  cfg.brightness = dp_start_level();  // сохранённая яркость (или самая низкая, если заблокировано) — с первого кадра
+  cfg.brightness = FormatScreen::usb ? 100 : dp_start_level();
   recorder_begin();
   claw_build();
   Mica::booted(halo_begin(update, draw, cfg));
@@ -546,9 +549,11 @@ void setup() {
 }
 
 void loop() {
+  if(FormatScreen::recovery){FormatScreen::poll();return;}
   if (!art) { Mica::poll(); delay(10); return; }
   halo_loop();
   Mica::poll();
+  if(FormatScreen::usb){FormatScreen::poll();return;}
   Mica::Online::poll();
   WifiScreen::poll();
   Studio::poll();

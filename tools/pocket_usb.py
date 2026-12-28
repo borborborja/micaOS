@@ -32,6 +32,8 @@ def build(assets, with_firmware):
     package_installer.require_portable_binary(image, "firmware")
     if len(image) > 0x480000:
         raise ValueError("Firmware exceeds the OTA slot")
+    if b"MicaFR02" not in image or image[32:36] != bytes.fromhex("3254cdab"):
+        raise ValueError("Rebuild the watch firmware with support for USB formatting")
     boot = (FIRMWARE / "HaloWatch.ino.bootloader.bin").read_bytes()
     flash.check_image(boot)
     table = (FIRMWARE / "HaloWatch.ino.partitions.bin").read_bytes()
@@ -45,7 +47,7 @@ def build(assets, with_firmware):
         (assets / (name + ".bin")).write_bytes(data)
     (assets / "pocket.bin").write_bytes(image)
     (assets / "pocket.properties").write_text(
-        f"version={version}\nrevision={sign_ota.revision(version)}\nsha256={hashlib.sha256(image).hexdigest()}\n",
+        f"version={version}\nrevision={sign_ota.revision(version)}\nsha256={hashlib.sha256(image).hexdigest()}\nformat=MicaFR02\n",
         encoding="ascii",
     )
 

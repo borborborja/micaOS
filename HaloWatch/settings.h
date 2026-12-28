@@ -107,6 +107,7 @@ static const SeRow SE_ROWS[] = {
     {{"Screen lock","Bloqueo","Bloqueig","Blocco schermo"}, {"PIN or pattern","PIN o patrón","PIN o patró","PIN o sequenza"}, "\uf013", 0xCDB2FF, &Privacy::SETTINGS},
     {ButtonSettings::title, {"double, triple, hold","doble, triple, largo","doble, triple, llarg","doppio, triplo, lungo"}, "\uf054", 0x8BEBCC, &ButtonSettings::screen},
     {{"System","Sistema","Sistema","Sistema"}, {"info and power","info y apagado","info i apagada","info e spegnimento"}, "\uf013", 0xFFB4AB, &SYSTEM_SCREEN},
+    {FormatScreen::title, {"erase watch data","borrar datos del reloj","esborra les dades","cancella i dati"}, "\uf2ed", 0xFFB4AB, &FormatScreen::screen},
 };
 #define SE_N (int)(sizeof(SE_ROWS) / sizeof(SE_ROWS[0]))
 static HaloList se_list;

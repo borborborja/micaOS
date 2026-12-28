@@ -58,6 +58,7 @@ final class UsbRomCheck {
       throw new AssertionError("Unexpected content at 0x"+Integer.toHexString(at));
   }
   public static void main(String[] args)throws Exception{
+    boolean format=Boolean.getBoolean("mica.format");
     try(ZipFile apk=new ZipFile(args[0])){
       UsbFirmware updated=bundled(apk);
       UsbFirmware original=release(read(new FileInputStream(args[1]),HEADER+CAPACITY),asset(apk,"mica-release.der"));
@@ -73,7 +74,8 @@ final class UsbRomCheck {
       try{
         java.nio.file.Files.write(drive.toPath(),before);
         try(Uart port=new Uart(drive)){
-          new EspUsb(port,(n,s)->{if(n%10==0||n==2||n>=94)System.out.println(n+"% "+s);}).install(updated,false);
+          new EspUsb(port,(n,s)->{if(n%10==0||n==2||n>=94)System.out.println(n+"% "+s);})
+            .install(updated,format?EspUsb.Mode.FORMAT:EspUsb.Mode.UPDATE);
           port.pause(200);
         }
         byte[] after=java.nio.file.Files.readAllBytes(drive.toPath());
@@ -83,6 +85,11 @@ final class UsbRomCheck {
         check(after,0x910000,Arrays.copyOfRange(before,0x910000,before.length));
         check(after,0xf000,EspUsb.words(2));
         check(after,0xf018,EspUsb.words(0,EspUsb.otaCrc(2)));
+        if(format){
+          check(after,0xf004,"MicaFR02".getBytes("US-ASCII"));
+          check(after,0xf00c,EspUsb.words(~2));
+          check(after,0xf010,Arrays.copyOfRange(updated.image,176,184));
+        }else for(int i=4;i<24;i++)if(after[0xf000+i]!=-1)throw new AssertionError("Unexpected reset request");
         System.out.println("MICA S3 ROM PASS · previous slot, NVS and files preserved");
       }finally{if(!Boolean.getBoolean("mica.keepFlash"))java.nio.file.Files.delete(drive.toPath());}
     }

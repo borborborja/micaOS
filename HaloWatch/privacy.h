@@ -4,7 +4,7 @@
 namespace Privacy {
 using namespace Mica::Screen;
 static Layer keypad;
-enum Mode { Intro, Create, Repeat, Disable, Unlock };
+enum Mode { Intro, Create, Repeat, Disable, Unlock, ApproveReset };
 enum Feedback { Normal, Mismatch, Denied, Failure, Saved, Short };
 static Mode mode=Intro;
 static Feedback feedback=Normal;
@@ -14,7 +14,7 @@ static Kind method=Pin;
 static Trace stroke;
 static constexpr int gridX(int n){return CX+((n-1)%3-1)*99;}
 static constexpr int gridY(int n){return 143+(n-1)/3*93;}
-static bool waiting, overlay;
+static bool waiting, overlay, resetApproved, discard;
 static void blank() {
   wipe(first,sizeof(first));
   wipe(entered,sizeof(entered));
@@ -23,6 +23,8 @@ static void blank() {
 }
 static void reset() {
   blank();
+  resetApproved=false;
+  if(waiting)discard=true;
   method=gate.kind();
   mode=Intro;
   feedback=Normal;
@@ -39,10 +41,13 @@ static void finish() {
   Result result;
   if(!gate.collect(result))return;
   waiting=false;
+  if(discard){discard=false;return;}
   if(mode==Intro)return;
   if (result==Mica::Screen::OK) {
     const bool success=mode==Unlock;
+    const bool resetOk=mode==ApproveReset;
     reset();
+    resetApproved=resetOk;
     if(success && dp_locked){
       dp_lock_set(false);
       halo_damage_all();
@@ -165,7 +170,7 @@ static void layout(const HaloView &v) {
       feedback==Failure?tr({"Save failed","Error al guardar","Error en desar","Errore salvataggio"}):
       mode==Repeat?tr({"Repeat pattern","Repite el patrón","Repeteix el patró","Ripeti la sequenza"}):
       mode==Create?tr({"New pattern","Nuevo patrón","Patró nou","Nuova sequenza"}):
-      mode==Disable?tr({"Current pattern","Patrón actual","Patró actual","Sequenza attuale"}):
+      mode==Disable || mode==ApproveReset?tr({"Current pattern","Patrón actual","Patró actual","Sequenza attuale"}):
       tr({"Unlock","Desbloquear","Desbloqueja","Sblocca"});
     l.label(t24,title,CX,49,delay||feedback!=Normal?0xFFB4AB:TEXT,1,240);
     l.label(t20,tr({"Join at least 4 dots","Une al menos 4 puntos","Uneix almenys 4 punts","Unisci almeno 4 punti"}),
@@ -191,7 +196,7 @@ static void layout(const HaloView &v) {
       feedback==Failure?tr({"Save failed","Error al guardar","Error en desar","Errore salvataggio"}):
       mode==Repeat?tr({"Repeat PIN","Repite el PIN","Repeteix el PIN","Ripeti il PIN"}):
       mode==Create?tr({"New PIN","Nuevo PIN","PIN nou","Nuovo PIN"}):
-      mode==Disable?tr({"Current PIN","PIN actual","PIN actual","PIN attuale"}):
+      mode==Disable || mode==ApproveReset?tr({"Current PIN","PIN actual","PIN actual","PIN attuale"}):
       tr({"Unlock","Desbloquear","Desbloqueja","Sblocca"});
   l.label(t24,title,CX,51,delay||feedback!=Normal?0xFFB4AB:TEXT,1,247);
   for(unsigned i=0;i<6;i++)l.disc(158+i*30,91,7,i<size?accent:0x454947);

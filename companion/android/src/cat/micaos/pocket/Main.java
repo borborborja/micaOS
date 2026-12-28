@@ -1242,7 +1242,11 @@ public final class Main extends Activity {
       }).show();
   }
   private void settings(){
-    title("Ajustos del mòbil","Gestiona l’assistent i què comparteixes amb el rellotge.");
+    String version="Mica Pocket";
+    try {
+      version+="  ·  "+getPackageManager().getPackageInfo(getPackageName(),0).versionName;
+    }catch(PackageManager.NameNotFoundException ignored){}
+    title("Ajustos del mòbil",version);
     LinearLayout picker=row(body);
     String[] choices={"Assistent","Veu","Avisos"};
     for(int k=0;k<choices.length;k++){
@@ -1346,7 +1350,6 @@ public final class Main extends Activity {
     ai.setVisibility(optionPage==0?View.VISIBLE:View.GONE);
     audio.setVisibility(optionPage==1?View.VISIBLE:View.GONE);
     alerts.setVisibility(optionPage==2?View.VISIBLE:View.GONE);
-    label(body,"Mica Pocket    ·    Android 13+",13,MUTED);
   }
   private void chooseApps(){
     Intent app=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);

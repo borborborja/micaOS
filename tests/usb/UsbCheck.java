@@ -108,6 +108,9 @@ public final class UsbCheck {
       UsbFirmware fw=bundled(apk);
       Properties props=new Properties();
       props.load(new ByteArrayInputStream(asset(apk,"pocket.properties")));
+      props.remove("format");
+      reject(()->UsbFirmware.bundled(fw.image,fw.boot,fw.partitions,props));
+      props.setProperty("format",UsbFirmware.FORMAT);
       byte[] corrupt=fw.image.clone();corrupt[95]^=1;
       reject(()->UsbFirmware.bundled(corrupt,fw.boot,fw.partitions,props));
       props.setProperty("sha256",hash(corrupt));
@@ -116,7 +119,11 @@ public final class UsbCheck {
       reject(()->release(fw.image,key));
       if(args.length>1){
         byte[] file=read(new FileInputStream(args[1]),CAPACITY+HEADER);
-        require(release(file,key).boot==null);
+        UsbFirmware external=release(file,key);
+        require(external.boot==null);
+        Flash f=new Flash();f.init(fw,false);
+        reject(()->new EspUsb(f,(n,t)->{}).install(external,Mode.FORMAT));
+        require(f.erases.isEmpty()&&f.signals.isEmpty());
         for(int p:new int[]{0,12,16,48,52,56,60,101,132,file.length-1}){
           file[p]^=1;reject(()->release(file,key));file[p]^=1;
         }
@@ -124,9 +131,10 @@ public final class UsbCheck {
       }
       System.out.println("USB · embedded image, signed release, tamper rejection and settings OK");
       Flash f=new Flash();
-      Task update=()->new EspUsb(f,(n,t)->{}).install(fw,false);
-      Task first=()->new EspUsb(f,(n,t)->{}).install(fw,true);
-      for(int failure=0;failure<9;failure++){
+      Task update=()->new EspUsb(f,(n,t)->{}).install(fw,Mode.UPDATE);
+      Task first=()->new EspUsb(f,(n,t)->{}).install(fw,Mode.BLANK);
+      Task format=()->new EspUsb(f,(n,t)->{}).install(fw,Mode.FORMAT);
+      for(int failure=0;failure<10;failure++){
         f.init(fw,false);
         switch(failure){
           case 0:f.chip=5;break;
@@ -138,17 +146,20 @@ public final class UsbCheck {
           case 6:f.mem[Flash.OTA+28]^=1;break;
           case 7:f.mem[Flash.A]=0;break;
           case 8:f.security=4;break;
+          case 9:f.copy(0x910000,"micaOS/1.75C/format/data/v1\0".getBytes("US-ASCII"));break;
         }
         reject(update);require(f.erases.isEmpty());
+        reject(format);require(f.erases.isEmpty());
       }
       f.init(fw,true);f.mem[0x70abcd]=1;reject(first);require(f.erases.isEmpty());
       f.init(fw,false);reject(first);require(f.erases.isEmpty());
+      f.init(fw,true);reject(format);require(f.erases.isEmpty());
       System.out.println("USB · refused protected, wrong, unknown, unconfirmed and nonempty boards before writing");
-      for(int cut:new int[]{1,10,1122,((fw.image.length+1023)/1024)+1,-1}){
+      for(Task operation:new Task[]{update,format})for(int cut:new int[]{1,10,1122,((fw.image.length+1023)/1024)+1,-1}){
         f.init(fw,false);
         f.cut=cut;if(cut<0)f.flipped=2;
         String old=hash(Arrays.copyOfRange(f.mem,0,Flash.B));
-        reject(update);
+        reject(operation);
         require(f.erases.contains(Flash.B)&&!f.erases.contains(Flash.A)&&!f.erases.contains(Flash.OTA));
         require(old.equals(hash(Arrays.copyOfRange(f.mem,0,Flash.B))));
         require(f.mem[0x911234]==13);
@@ -156,6 +167,7 @@ public final class UsbCheck {
       System.out.println("USB · cable cuts, damaged write and interrupted selector preserve active boot, NVS and files");
       f.init(fw,false);f.id=0x3940ef;update.run();
       require(f.erases.equals(Arrays.asList(Flash.B,0xf000)));check(f.mem,Flash.B,fw.image);
+      for(int i=4;i<24;i++)require(f.mem[0xf000+i]==-1);
       require(f.signals.equals(Arrays.asList(0,1,3,2,0,0,2,0)));
       f.copy(0xf018,words(2));f.erases.clear();
       update.run();require(f.erases.isEmpty());
@@ -165,6 +177,27 @@ public final class UsbCheck {
       f.init(fw,true);first.run();require(f.erases.equals(Arrays.asList(Flash.A,0x8000,0xe000,0)));
       check(f.mem,Flash.A,fw.image);check(f.mem,0,fw.boot);check(f.mem,0x8000,fw.partitions);
       System.out.println("USB · both directions, no-op, first install and flash verification OK");
+      // Reinstalling the exact same version is meaningful only on explicit
+      // format. The phone must leave NVS and media alone until health checks.
+      f.init(fw,false);f.copy(Flash.A,fw.image);
+      update.run();require(f.erases.isEmpty());
+      for(int step=0;step<2;step++){
+        f.erases.clear();
+        int next=step==0?0xf000:0xe000,slot=step==0?Flash.B:Flash.A,seq=2+step;
+        format.run();
+        require(f.erases.equals(Arrays.asList(slot,next)));
+        check(f.mem,slot,fw.image);
+        check(f.mem,next,words(seq));
+        check(f.mem,next+4,"MicaFR02".getBytes("US-ASCII"));
+        check(f.mem,next+12,words(~seq));
+        check(f.mem,next+16,Arrays.copyOfRange(fw.image,176,184));
+        check(f.mem,next+24,words(0,otaCrc(seq)));
+        require(f.mem[0x9200]==98 && f.mem[0x911234]==13);
+        f.copy(next+24,words(2));
+      }
+      f.mem[Flash.A+444]^=2;update.run();
+      for(int i=4;i<24;i++)require(f.mem[0xf000+i]==-1);
+      System.out.println("USB · explicit reset only, bound to verified image and sequence, normal upgrade drops old request OK");
     }
   }
 }

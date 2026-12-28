@@ -40,7 +40,7 @@ printf '[req]\ndistinguished_name=dn\nx509_extensions=ext\n[dn]\n[ext]\nsubjectA
 openssl req -newkey rsa:2048 -nodes -x509 -days 1 -subj '/CN=Calendar Fixture' -config cal.cnf -keyout cal.pem -out assets/test.crt 2>/dev/null
 openssl pkcs8 -topk8 -nocrypt -in cal.pem -outform DER -out assets/test.der
 javac --release 8 -encoding UTF-8 -classpath "$platform:$http" -d classes "$src"/*.java
-javac --release 8 -encoding UTF-8 -classpath "$platform:classes" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/CalendarPageCheck.java" "$base/tests/android/StudioCheck.java" "$base/tests/android/NetsimCheck.java" "$base/tests/android/DemoClock.java"
+javac --release 8 -encoding UTF-8 -classpath "$platform:classes" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/CalendarPageCheck.java" "$base/tests/android/StudioCheck.java" "$base/tests/android/NetsimCheck.java" "$base/tests/android/DemoClock.java" "$base/tests/android/UsbInstallCheck.java"
 javac --release 8 -encoding UTF-8 -cp classes -d classes "$base/tests/android/WakeCheck.java" "$base/tests/android/InboxCheck.java"
 java -cp classes cat.micaos.pocket.WakeCheck
 java -cp classes cat.micaos.pocket.InboxCheck assets/test.ogg

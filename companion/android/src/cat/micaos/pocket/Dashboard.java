@@ -114,10 +114,10 @@ final class Dashboard {
     always.setStateDescription(keeping?"Activa":"Desactivada");
     always.setOnClickListener(v->m.background());
     title(body,"Configura el rellotge");
-    if(w==null)action(body,USB,PEACH,"Instal·la per USB","Actualitza micaOS amb un cable",m::openUsb);
+    if(w==null)action(body,USB,PEACH,"Instal·la per USB","Actualitza o formata el rellotge",m::openUsb);
     action(body,MOON,MINT,"Pantalla i repòs",w==null?"Brillantor i pantalla apagada":w.standby(),this::openDisplay);
     action(body,FACE,VIOLET,"Esfera i aparença","Nom, color, personatge i idioma",()->m.needsWatch(()->m.requestProfile("H?")));
-    if(w!=null)action(body,USB,PEACH,"Instal·la per USB","Actualitza micaOS amb un cable",m::openUsb);
+    if(w!=null)action(body,USB,PEACH,"Instal·la per USB","Actualitza o formata el rellotge",m::openUsb);
     action(body,WIFI,SKY,"Wi-Fi i punt d’accés","Amb Bluetooth o sense vincular",this::wifi);
     action(body,HOME,MINT,"Inici i ginys","Ordena les pàgines del rellotge",()->workshop("arrange"));
     action(body,APPS,VIOLET,"Apps i mascotes","Instal·la i personalitza",()->workshop("pets"));

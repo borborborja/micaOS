@@ -17,9 +17,9 @@ public final class UsbService extends Service {
   private static final class Job {
     final UsbDevice device;
     final UsbFirmware firmware;
-    final boolean blank;
+    final EspUsb.Mode mode;
     final String id=UUID.randomUUID().toString();
-    Job(UsbDevice d,UsbFirmware fw,boolean first){device=d;firmware=fw;blank=first;}
+    Job(UsbDevice d,UsbFirmware fw,EspUsb.Mode m){device=d;firmware=fw;mode=m;}
   }
   private static Job active;
   private static WeakReference<UsbInstall> observer=new WeakReference<>(null);
@@ -27,11 +27,15 @@ public final class UsbService extends Service {
   static int progress;
   static boolean success;
   static boolean busy(){return active!=null;}
+  static void acknowledge(){
+    if(busy())return;
+    message="";progress=0;success=false;
+  }
   static void bind(UsbInstall view){observer=new WeakReference<>(view);}
   static void detach(UsbInstall view){if(observer.get()==view)observer.clear();}
-  static void start(Context c,UsbDevice device,UsbFirmware fw,boolean blank){
+  static void start(Context c,UsbDevice device,UsbFirmware fw,EspUsb.Mode mode){
     if(active!=null)return;
-    active=new Job(device,fw,blank);
+    active=new Job(device,fw,mode);
     message="Preparant l’actualització…";progress=0;success=false;
     try{c.startForegroundService(new Intent(c,UsbService.class).setAction(active.id));}
     catch(RuntimeException e){active=null;message="Obre l’app i torna a donar accés a la Mica.";}
@@ -90,14 +94,18 @@ public final class UsbService extends Service {
         throw new IOException("La placa ha canviat. Torna a connectar-la.");
       try(UsbPort port=new UsbPort(manager,now)){
         client=new EspUsb(port,(p,s)->main.post(()->update(job,p,s)));
-        client.install(job.firmware,job.blank);
+        client.install(job.firmware,job.mode);
       }
-      main.post(()->finish(job,true,"Escriptura verificada. Espera que la Mica arrenqui abans de desconnectar el cable."));
+      main.post(()->finish(job,true,job.mode==EspUsb.Mode.FORMAT?
+          "Sistema escrit. La Mica el comprovarà abans de formatar. Mantén el cable connectat fins que vegis «Rellotge formatat» i torni l’esfera. Després, torna a vincular la Mica.":
+          "Escriptura verificada. Espera que la Mica arrenqui abans de desconnectar el cable."));
     }catch(IOException|RuntimeException e){
       boolean ok=client!=null && client.verified();
       String detail=e instanceof IOException?e.getMessage():"Revisa el cable de dades i el permís USB.";
-      String text=ok?"Escriptura verificada. Reinicia la Mica amb PWR.":detail+
-        (client!=null&&client.wrote()?" Torna a comprovar la placa abans de repetir.":" No s’ha escrit res.");
+      String text=ok?"Escriptura verificada. Reinicia la Mica amb PWR."+
+        (job.mode==EspUsb.Mode.FORMAT?" Espera que el rellotge confirmi el format.":""):detail+
+        (client!=null&&client.wrote()?(job.mode==EspUsb.Mode.FORMAT?
+          " Comprova l’estat de la Mica. El format podria haver començat.":" Torna a comprovar la placa abans de repetir."):" No s’ha escrit res.");
       main.post(()->finish(job,ok,text));
     }finally{if(wake!=null && wake.isHeld())wake.release();}
   }

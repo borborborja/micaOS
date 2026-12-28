@@ -11,6 +11,7 @@ import static cat.micaos.pocket.UsbFirmware.*;
  * https://docs.espressif.com/projects/esptool/en/latest/esp32s3/advanced-topics/serial-protocol.html
  */
 final class EspUsb {
+  enum Mode { UPDATE, FORMAT, BLANK }
   interface Port extends Closeable {
     int read(byte[] dst,int timeout)throws IOException;
     void write(byte[] packet)throws IOException;
@@ -182,9 +183,16 @@ final class EspUsb {
       throw new IOException("Cal completar l’arrencada anterior abans d’actualitzar.");
     return seq;
   }
-  private void select(int address,int sequence)throws IOException{
+  private void select(int address,int sequence,UsbFirmware format)throws IOException{
     byte[] record=new byte[SECTOR];Arrays.fill(record,(byte)255);
     put(record,0,sequence);put(record,24,0);put(record,28,otaCrc(sequence));
+    if(format!=null){
+      // Only a freshly verified bundled image receives this one-shot request.
+      // Leave both the active OTA record and all user partitions untouched.
+      System.arraycopy(UsbFirmware.FORMAT.getBytes(StandardCharsets.US_ASCII),0,record,4,8);
+      put(record,12,~sequence);
+      System.arraycopy(format.image,UsbFirmware.ELF_DIGEST,record,16,8);
+    }
     writeAt(address,record,95,98);
     if(!Arrays.equals(readAt(address,32),Arrays.copyOf(record,32)))
       throw new IOException("No s’ha pogut verificar l’arrencada.");
@@ -193,10 +201,10 @@ final class EspUsb {
     for(byte b:data)if((b&255)!=255)return false;
     return true;
   }
-  private void program(UsbFirmware fw,boolean initialize)throws IOException{
+  private void program(UsbFirmware fw,Mode mode)throws IOException{
     progress.update(2,"Comprovant les particions…");
     byte[] table=readAt(TABLE_AT,3072),boot=readAt(0,19968);
-    if(initialize){
+    if(mode==Mode.BLANK){
       if(fw.boot==null || !empty(boot)||!empty(table))throw new IOException("No és una placa buida. Tria Actualitza.");
       // First install is deliberately limited to erased boards. Refuse an
       // unknown factory image, even on a matching S3, without erasing it.
@@ -207,12 +215,16 @@ final class EspUsb {
         throw new IOException("La placa no està buida. Fes una còpia per USB a l’ordinador.");
       writeAt(SLOT[0],fw.image,4,91);
       writeAt(TABLE_AT,fw.partitions,91,94);
-      select(SELECT,1);
+      select(SELECT,1,null);
       writeAt(0,fw.boot,98,99);
       return;
     }
     if(!hash(table).equals(TABLE)||!hash(boot).equals(BOOT))
       throw new IOException("No s’ha trobat una instal·lació compatible. Conserva una còpia amb l’instal·lador d’ordinador.");
+    // The watch must finish an interrupted reset before we replace either app.
+    byte[] journal="micaOS/1.75C/format/data/v1\0".getBytes(StandardCharsets.US_ASCII);
+    if(Arrays.equals(readAt(0x910000,journal.length),journal))
+      throw new IOException("Hi ha un format pendent. Engega la Mica i deixa que acabi abans d’instal·lar.");
     int first=selection(readAt(SELECT,32)),second=selection(readAt(SELECT+SECTOR,32));
     int current=Math.max(first,second);
     if(current<=0||first==second||current==Integer.MAX_VALUE)
@@ -223,11 +235,11 @@ final class EspUsb {
       throw new IOException("La imatge activa no és compatible.");
     // The old application and its OTA record stay intact until the new
     // app has booted successfully. Losing USB before select is recoverable.
-    if(checksum(active,fw.image.length).equalsIgnoreCase(hex(digest("MD5").digest(fw.image)))){
+    if(mode==Mode.UPDATE && checksum(active,fw.image.length).equalsIgnoreCase(hex(digest("MD5").digest(fw.image)))){
       progress.update(99,"Aquesta versió ja està instal·lada.");return;
     }
     writeAt(SLOT[current%2],fw.image,4,94);
-    select(first>second?SELECT+SECTOR:SELECT,current+1);
+    select(first>second?SELECT+SECTOR:SELECT,current+1,mode==Mode.FORMAT?fw:null);
   }
   private void restart()throws IOException{
     boolean bootHeld=(reg(0x60004038)&8)==0;
@@ -239,17 +251,20 @@ final class EspUsb {
       port.lines(0);port.lines(2);port.pause(110);port.lines(0);
     }
   }
-  void install(UsbFirmware fw,boolean initialize)throws IOException{
+  void install(UsbFirmware fw,Mode mode)throws IOException{
+    if(fw==null || mode==null || (mode!=Mode.UPDATE && fw.boot==null))
+      throw new IOException("Per a aquesta operació, tria el sistema inclòs a Mica Pocket.");
     progress.update(0,"Identificant la Waveshare…");
     try{
-      enter();program(fw,initialize);verified=true;
+      enter();program(fw,mode);verified=true;
     }finally{
       if(synchronizedRom)try{restart();}
       catch(IOException e){
         if(verified)throw new IOException("Escriptura verificada. Apaga la Mica i torna-la a encendre amb PWR.",e);
       }
     }
-    progress.update(100,"Escriptura verificada. Espera que la Mica arrenqui.");
+    progress.update(100,mode==Mode.FORMAT?"Escriptura verificada. El rellotge comprovarà el sistema abans de formatar.":
+                    "Escriptura verificada. Espera que la Mica arrenqui.");
   }
   boolean wrote(){return wrote;}
   boolean verified(){return verified;}

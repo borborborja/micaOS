@@ -27,6 +27,9 @@ public class Check extends Instrumentation {
     try{
       if(radio!=null){new NetsimCheck(this).run(radio);r.putString("result","MICA NETSIM PASS");finish(-1,r);return;}
       if(pocket){relay();r.putString("result","MICA POCKET PASS");finish(-1,r);return;}
+      if(Arrays.asList(getTargetContext().getAssets().list("")).contains("pocket.properties")){
+        new UsbInstallCheck(this).run();r.putString("usb","MICA USB UI PASS");
+      }
       Appearance style=Appearance.parse("H1432:L·luna");
       check(style!=null && style.color==4 && style.language==2 && style.pixel==1 && "H1432:L·luna".equals(style.packet()),"Style");
       for(String bad:new String[]{"H1001:","H2413:A","H1500:A","H0024:Llum","H1011:🎤","H1012:a\n", "H1002:ççççççççççççç"})

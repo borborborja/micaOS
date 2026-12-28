@@ -8,6 +8,9 @@ import android.graphics.drawable.GradientDrawable;
 import android.hardware.usb.*;
 import android.net.Uri;
 import android.os.*;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.*;
 import android.widget.*;
 import java.io.*;
@@ -18,11 +21,14 @@ import static cat.micaos.pocket.Main.*;
 /** USB is always initiated by the user. Attaching a cable never triggers a write. */
 public final class UsbInstall extends Activity {
   private final ExecutorService worker=Executors.newSingleThreadExecutor();
-  private TextView selected,state;
+  private TextView selected,state,impact,digest,step;
   private ProgressBar bar;
   private Button install,choose,local,more;
   private LinearLayout advanced;
   private CheckBox blank;
+  private RadioGroup modes;
+  private RadioButton keep,format;
+  private AlertDialog formatPrompt;
   private UsbFirmware firmware;
   private UsbManager manager;
   private boolean loading,hasLocal;
@@ -60,6 +66,18 @@ public final class UsbInstall extends Activity {
     b.setTextColor(primary?PAPER:INK);b.setBackground(shape(primary?MINT:0xff27383a,16));
     b.setOnClickListener(v->action.run());return b;
   }
+  private RadioButton mode(String label,int color){
+    RadioButton b=new RadioButton(this);
+    b.setId(View.generateViewId());b.setSaveEnabled(false);
+    b.setText(label);b.setTextSize(15);b.setTextColor(color);b.setMinHeight(dp(48));
+    b.setButtonTintList(android.content.res.ColorStateList.valueOf(color));
+    modes.addView(b,new RadioGroup.LayoutParams(-1,-2));return b;
+  }
+  private EspUsb.Mode selection(){
+    if(firmware==null || firmware.boot==null)return EspUsb.Mode.UPDATE;
+    if(blank.isChecked())return EspUsb.Mode.BLANK;
+    return format.isChecked()?EspUsb.Mode.FORMAT:EspUsb.Mode.UPDATE;
+  }
   private void error(Exception e){
     state.setText(e instanceof IOException?e.getMessage():"Revisa els permisos i la connexió USB.");
     state.setTextColor(RED);
@@ -82,19 +100,29 @@ public final class UsbInstall extends Activity {
     TextView back=text(root,"‹   Rellotge",16,MINT);
     back.setMinHeight(dp(46));back.setGravity(Gravity.CENTER_VERTICAL);back.setOnClickListener(v->finish());
     text(root,"Instal·la per USB",28,INK);
-    text(root,"Waveshare ESP32-S3 Touch AMOLED 1.75C · 32 MB",14,MUTED);
+    text(root,"Waveshare ESP32-S3 · 1.75C · 32 MB",14,MUTED);
     LinearLayout panel=put(root,new LinearLayout(this),17);panel.setOrientation(LinearLayout.VERTICAL);
     panel.setPadding(dp(17),dp(10),dp(17),dp(17));panel.setBackground(shape(CARD,22));
     text(panel,"1   Connecta el cable",19,INK);
-    text(panel,"Fes servir un cable USB de dades i activa OTG si cal. El mòbil ha de fer d’amfitrió. No cal Bluetooth.",15,MUTED);
-    text(panel,"2   Revisa el sistema",19,INK);
+    text(panel,"Fes servir un cable USB de dades i activa OTG si cal. No cal Bluetooth.",15,MUTED);
+    step=text(panel,"2   Tria com instal·lar",19,INK);
     selected=text(panel,"Comprovant el paquet…",15,MINT);
+    modes=put(panel,new RadioGroup(this),8);modes.setOrientation(RadioGroup.VERTICAL);
+    modes.setSaveEnabled(false);
+    keep=mode("Actualitza i conserva les dades",MINT);
+    format=mode("Instal·la i formata el rellotge",RED);
+    modes.check(keep.getId());
+    impact=text(panel,"",14,MUTED);
+    impact.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     state=text(panel,"",15,INK);state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     bar=put(panel,new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal),8);
     bar.setMax(100);
-    install=button(panel,"Comprova el cable",true,this::connect);
-    text(root,"Què es conserva?",19,INK);
-    text(root,"L’actualització utilitza la partició inactiva. Conserva els ajustos, les notes i la música. Mantén el cable connectat fins al final.",14,MUTED);
+    install=button(panel,"Comprova el cable",true,()->{
+      if(UsbService.success){
+        UsbService.acknowledge();
+        finish();
+      }else connect();
+    });
     text(root,"Si la Mica no apareix",18,INK);
     text(root,"Amb la placa apagada, mantén premut BOOT mentre connectes el cable. Deixa anar BOOT quan aparegui el port i torna-ho a provar.",14,MUTED);
     more=button(root,"Altres opcions d’instal·lació",false,()->{
@@ -104,9 +132,10 @@ public final class UsbInstall extends Activity {
       if(show)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
       else if(blank.isChecked())blank.setChecked(false);
     });
-    more.setVisibility(hasLocal?View.VISIBLE:View.GONE);
     advanced=put(root,new LinearLayout(this),0);advanced.setOrientation(LinearLayout.VERTICAL);
     advanced.setVisibility(hasLocal?View.GONE:View.VISIBLE);
+    digest=text(advanced,"",13,MUTED);
+    digest.setTextIsSelectable(true);
     choose=button(advanced,"Tria un fitxer .mica signat",false,()->{
       try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
           .addCategory(Intent.CATEGORY_OPENABLE),21);}
@@ -114,14 +143,34 @@ public final class UsbInstall extends Activity {
     });
     local=button(advanced,"Torna al paquet inclòs",false,()->load(null));
     blank=put(advanced,new CheckBox(this),10);blank.setTextColor(INK);blank.setMinHeight(dp(48));
+    blank.setSaveEnabled(false);
     blank.setText("Primera instal·lació en una placa buida");
+    blank.setOnCheckedChangeListener((b,on)->{modes.check(keep.getId());render();});
+    modes.setOnCheckedChangeListener((group,id)->render());
     text(advanced,"Si la placa encara té el sistema de fàbrica, fes-ne una còpia i la primera instal·lació des de l’ordinador.",14,MUTED);
     setContentView(scroll);
     if(hasLocal)load(null);
     else render();
   }
   @Override protected void onStart(){super.onStart();UsbService.bind(this);render();}
-  @Override protected void onStop(){UsbService.detach(this);super.onStop();}
+  private void clearConsent(){
+    if(formatPrompt!=null)formatPrompt.dismiss();
+    if(format.isChecked()){
+      requesting=null;
+      modes.check(keep.getId());
+    }
+  }
+  @Override public void onConfigurationChanged(android.content.res.Configuration config){
+    super.onConfigurationChanged(config);
+    clearConsent();
+  }
+  @Override protected void onStop(){
+    // Some devices open a full-screen system activity for USB permission.
+    // No consent has been entered yet. The permission is followed by a dialog.
+    if(requesting==null)clearConsent();
+    if(isFinishing() && UsbService.success)UsbService.acknowledge();
+    UsbService.detach(this);super.onStop();
+  }
   @Override protected void onDestroy(){
     unregisterReceiver(access);worker.shutdownNow();super.onDestroy();
   }
@@ -136,7 +185,7 @@ public final class UsbInstall extends Activity {
     return UsbFirmware.read(getAssets().open(name),limit);
   }
   private void load(Uri uri){
-    loading=true;firmware=null;blank.setChecked(false);render();
+    loading=true;firmware=null;blank.setChecked(false);modes.check(keep.getId());render();
     worker.execute(()->{
       try{
         UsbFirmware value;
@@ -156,20 +205,37 @@ public final class UsbInstall extends Activity {
     });
   }
   void render(){
-    boolean busy=UsbService.busy(),ready=!busy && !loading && requesting==null;
+    boolean busy=UsbService.busy(),written=UsbService.success,ready=!busy && !written && !loading && requesting==null;
     if(busy)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     selected.setText(loading?"Comprovant el paquet…":firmware==null?"Tria un fitxer .mica signat.":
-        "micaOS "+firmware.label+(firmware.boot!=null?"\nInclòs a l’app. No cal baixar res.":"\nFitxer signat extern.")+
-        "\nSHA-256  "+firmware.sha.substring(0,16)+"…");
+        "micaOS "+firmware.label+(firmware.boot!=null?"\nInclòs a l’app. No cal baixar res.":"\nFitxer signat extern."));
+    digest.setVisibility(firmware!=null?View.VISIBLE:View.GONE);
+    digest.setText(firmware==null?"":"SHA-256\n"+firmware.sha);
     boolean host=manager!=null&&getPackageManager().hasSystemFeature(PackageManager.FEATURE_USB_HOST);
+    final EspUsb.Mode operation=selection();
+    boolean erase=operation==EspUsb.Mode.FORMAT;
+    step.setText(written?"3   Comprova el rellotge":busy?"3   Instal·lació en curs":"2   Tria com instal·lar");
+    selected.setVisibility(busy||written?View.GONE:View.VISIBLE);
+    if(busy||written){
+      advanced.setVisibility(View.GONE);
+      more.setText("Altres opcions d’instal·lació");
+    }else if(!hasLocal)advanced.setVisibility(View.VISIBLE);
+    more.setVisibility(hasLocal&&!busy&&!written?View.VISIBLE:View.GONE);
+    modes.setVisibility(firmware!=null&&firmware.boot!=null&&!blank.isChecked()&&!busy&&!written?View.VISIBLE:View.GONE);
+    keep.setEnabled(ready);format.setEnabled(ready);
+    impact.setVisibility(firmware!=null&&!busy&&!written?View.VISIBLE:View.GONE);
+    impact.setTextColor(erase?RED:MUTED);
+    impact.setText(erase?"S’esborraran les notes, la música, els ajustos, el bloqueig i els enllaços de la Mica. Es conserven les dades del mòbil. Caldrà tornar a vincular el rellotge.":
+      operation==EspUsb.Mode.BLANK?"Només per a una placa completament buida.":
+      "Es conserven els ajustos, les notes, la música i els enllaços del rellotge.");
     state.setTextColor(busy?INK:UsbService.success?MINT:PEACH);
-    state.setText(busy?UsbService.message+"  "+UsbService.progress+"%":
+    state.setText(busy?UsbService.message+"  "+UsbService.progress+"%":written?UsbService.message:
       requesting!=null?"Accepta el permís USB al mòbil.":!host?"Aquest dispositiu Android no admet USB Host.":
       UsbService.message.isEmpty()?"La Mica es reiniciarà durant la instal·lació.":UsbService.message);
     bar.setVisibility(busy?View.VISIBLE:View.GONE);bar.setProgress(UsbService.progress);
-    install.setText(busy?"Instal·lant…":"Comprova el cable");
-    install.setEnabled(ready && host && firmware!=null);install.setAlpha(install.isEnabled()?1f:.46f);
+    install.setText(written?"Entesos":busy?"Instal·lant…":"Comprova el cable");
+    install.setEnabled(written || (ready && host && firmware!=null));install.setAlpha(install.isEnabled()?1f:.46f);
     choose.setEnabled(ready);local.setEnabled(ready);more.setEnabled(ready);
     local.setVisibility(hasLocal && (firmware==null||firmware.boot==null)?View.VISIBLE:View.GONE);
     blank.setEnabled(ready);blank.setVisibility(firmware!=null&&firmware.boot!=null?View.VISIBLE:View.GONE);
@@ -187,11 +253,64 @@ public final class UsbInstall extends Activity {
   private void confirm(UsbDevice device){
     final UsbFirmware fw=firmware;
     if(fw==null||UsbService.busy()||isFinishing())return;
-    boolean first=blank.isChecked()&&fw.boot!=null;
+    final EspUsb.Mode operation=selection();
+    if(operation==EspUsb.Mode.FORMAT){
+      confirmFormat(()->UsbService.start(this,device,fw,operation));
+      return;
+    }
+    boolean first=operation==EspUsb.Mode.BLANK;
     String warning=first?"Només s’instal·larà si la memòria és buida.":"Es conservaran les dades. Si canvies a una versió sense patró, treu abans el patró al rellotge.";
     new AlertDialog.Builder(this).setTitle(first?"Instal·la a la placa buida?":"Actualitza la Mica?")
       .setMessage("Comprova que és la Waveshare 1.75C de 32 MB.\n\nmicaOS "+fw.label+"\n\n"+warning+
         "\n\nNo desconnectis el cable. Si tens una transferència en curs, acaba-la abans de continuar.")
-      .setNegativeButton("Cancel·la",null).setPositiveButton("Instal·la",(d,w)->UsbService.start(this,device,fw,first)).show();
+      .setNegativeButton("Cancel·la",null).setPositiveButton("Instal·la",(d,w)->{
+        if(firmware==fw && selection()==operation)UsbService.start(this,device,fw,operation);
+      }).show();
+  }
+  AlertDialog confirmFormat(Runnable confirmed){
+    // A new explicit confirmation is mandatory for each attempt, including a
+    // reinstall of the current firmware. Do not retain consent across rotation.
+    final UsbFirmware fw=firmware;
+    if(fw==null || selection()!=EspUsb.Mode.FORMAT || formatPrompt!=null || UsbService.busy())return null;
+    ScrollView scroll=new ScrollView(this);
+    LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);
+    body.setPadding(dp(20),0,dp(20),dp(10));scroll.addView(body);
+    text(body,"Waveshare 1.75C · 32 MB\nmicaOS "+fw.label,14,MINT);
+    text(body,"Es perdran totes les dades del rellotge, inclosos el PIN o patró, els vincles Bluetooth i les xarxes Wi-Fi. No es pot desfer.",16,RED);
+    text(body,"Desa una còpia i acaba les gravacions. Mantén el cable connectat fins que torni a aparèixer l’esfera.",14,INK);
+    TextView label=text(body,"Escriu ESBORRA per confirmar",15,INK);
+    EditText phrase=put(body,new EditText(this),4);
+    phrase.setId(View.generateViewId());label.setLabelFor(phrase.getId());
+    phrase.setSingleLine();phrase.setTextColor(INK);phrase.setSaveEnabled(false);
+    phrase.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+    phrase.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+    AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Vols esborrar la Mica?")
+      .setView(scroll).setNegativeButton("Cancel·la",null)
+      .setPositiveButton("Formata",null).create();
+    formatPrompt=dialog;
+    dialog.setOnDismissListener(d->{
+      phrase.setText("");
+      if(formatPrompt==dialog){formatPrompt=null;modes.check(keep.getId());}
+    });
+    dialog.show();
+    dialog.getWindow().setBackgroundDrawable(shape(CARD,22));
+    Button submit=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+    submit.setTextColor(new android.content.res.ColorStateList(
+        new int[][]{{android.R.attr.state_enabled},{}},new int[]{RED,0xff778183}));
+    submit.setEnabled(false);
+    phrase.addTextChangedListener(new TextWatcher(){
+      public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+      public void onTextChanged(CharSequence s,int start,int before,int count){}
+      public void afterTextChanged(Editable s){submit.setEnabled("ESBORRA".equalsIgnoreCase(s.toString().trim()));}
+    });
+    submit.setOnClickListener(v->{
+      if(!"ESBORRA".equalsIgnoreCase(phrase.getText().toString().trim()) || isFinishing() ||
+          !dialog.isShowing() || formatPrompt!=dialog || isDestroyed() || firmware!=fw ||
+          selection()!=EspUsb.Mode.FORMAT || UsbService.busy())return;
+      submit.setEnabled(false);
+      dialog.dismiss();
+      confirmed.run();
+    });
+    return dialog;
   }
 }

@@ -1,6 +1,7 @@
 #pragma once
 #include "layer.h"
 #include "update_screen.h"
+#include "format_screen.h"
 
 static Layer systemLayer, stopLayer;
 static float shutKnob;
@@ -37,6 +38,16 @@ static void finish_shutdown() {
   if (!Mica::closing) { sent=0; return; }
   const uint32_t age=millis()-finishAt;
   if (age<1700) return;
+  if(FormatScreen::requested){
+    if(!recorder_busy() && !claw_active() && !VoiceBackup::running() &&
+        Mica::radio==Mica::Radio::Off && !Studio::busy()){
+      if(!Mica::locked && FormatScreen::commit())return;
+    }else if(age<14000)return;
+    FormatScreen::failed=true;
+    FormatScreen::requested=false;
+    Mica::closing=false;
+    return;
+  }
   if (!sent && !recorder_busy() && !claw_active() && Mica::radio==Mica::Radio::Off) {
     if (Studio::flush() && Mica::flush() && halo_power_off()) { sent=millis(); return; }
   } else if (age<14000 && (!sent || millis()-sent<2600)) return;
@@ -51,6 +62,12 @@ static void system_tick() {
 }
 static void stop_layout() {
   if (!stopLayer.begin({})) return;
+  if(FormatScreen::requested){
+    stopLayer.label(t_title,tr(FormatScreen::title),CX,194,0xFFB4AB,1,345);
+    stopLayer.lines(tr({"Keep the watch on.","No apagues el reloj.","No apaguis el rellotge.","Non spegnere l’orologio."}),255,2,340,TEXT);
+    stopLayer.finish();
+    return;
+  }
   stopLayer.label(t_title,batteryLow()?tr({"Low battery","Batería baja","Bateria baixa","Batteria scarica"}) :
        tr({"Powering off","Apagando","Apagant","Spegnimento"}),CX,197,0xFFABA0,1,345);
   stopLayer.label(t24,tr({"Saving data…","Guardando datos…","Desant dades…","Salvataggio dati…"}),CX,262,TEXT);
@@ -71,7 +88,7 @@ static void system_layout(const HaloView &v) {
   if (!l.begin(v)) return;
   char line[80];
   l.label(t24,"micaOS · 1.75C",CX,42,tint(),1,218);
-  snprintf(line,sizeof(line),"%s · USB beta 1",Mica::version);
+  snprintf(line,sizeof(line),"%s · USB beta 2",Mica::version);
   l.label(t24,line,CX,81,TEXT,1,306);
   Mica::diagnostics(line,sizeof(line));
   l.label(t20,line,CX,116,DIM,1,340);

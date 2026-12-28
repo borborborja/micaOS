@@ -28,6 +28,6 @@ else
   tools/firmware.sh
 fi
 tools/firmware.sh --test-qemu
-for test in smoke scenario portal rollback; do
+for test in smoke scenario portal rollback factory; do
   python3 "tests/qemu/$test.py" | tee "$root/$test.log"
 done

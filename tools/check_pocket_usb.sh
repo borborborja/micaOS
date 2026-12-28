@@ -12,4 +12,5 @@ javac --release 8 -encoding UTF-8 -d "$classes" "$src"/{WatchSettings,EspUsb,Usb
 java -cp "$classes" cat.micaos.pocket.UsbCheck "$apk" "$@"
 if [[ $# -eq 1 ]]; then
   java -cp "$classes" cat.micaos.pocket.UsbRomCheck "$apk" "$1"
+  java -Dmica.format=true -cp "$classes" cat.micaos.pocket.UsbRomCheck "$apk" "$1"
 fi
