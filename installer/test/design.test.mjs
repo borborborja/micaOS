@@ -102,10 +102,30 @@ test("BOOT recognizer on the watch core · wait for triple, hold once, cancel, l
   assert.equal(prefs()[12],1);assert.equal(g.dial(),1);
   boot(2);g.key(1,2);tick(800);assert(g.state()&4096);
   boot(3);tick(600);assert.equal(g.dial(),1);assert.equal(prefs()[13],1);
-  g.key(1,2);tick(800);assert(!(g.state()&4096));
+  assert(!(g.state()&4096),"BOOT alone wakes an unprotected watch, without a second gesture");
   options({7:15,19:15,20:15});
   boot(2);tick(600);boot(3);tick(600);boot(1,1450);tick(600);
   assert.equal(g.dial(),1);assert.equal(prefs()[13],1);assert.equal(g.webIntent(),0);
+});
+test("Power menu · hold both keys, lock, raise, BOOT and quick settings",async()=>{
+  const {g,tick,tap,boot}=await watch(true);
+  g.key(1,3);g.key(0,1);tick(1490);
+  assert.equal(g.powerMenuOpen(),0);
+  g.key(1,2);tick(60);g.key(0,0);g.key(1,4);tick(700);
+  assert.equal(g.powerMenuOpen(),1);
+  tap(143,286);tick(700);
+  assert.equal(g.powerMenuOpen(),0);
+  assert(g.state()&4096);
+  assert.equal(g.state()>>13&7,3);
+  g.action(31);tick(160);
+  assert.equal(g.state()>>13&7,0);
+  assert(g.state()&4096,"raising the watch does not unlock it");
+  boot(1);tick(550);
+  assert.equal(g.state()&4096,0);
+  g.action(43);tick(750);tap(344,97);tick(80);
+  assert.equal(g.powerMenuOpen(),1);
+  tap(233,372);tick(80);
+  assert.equal(g.powerMenuOpen(),0);
 });
 test("BOOT voice command · speak and send by releasing, by click or by timeout",async()=>{
   for(const key of [7,19,20]){

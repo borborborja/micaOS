@@ -823,9 +823,17 @@ void poll() {
   if ((!locked || pocket()) && !recording && !exporting) {
     const auto epoch=session.load();
     const bool profile=profileWanted.exchange(false);
-    if(displayWanted.exchange(false) || profile){
+    static uint32_t reportedTo;
+    static char lastSleep[6];
+    char sleep[6];
+    describeSleep(sleep);
+    if(displayWanted.exchange(false) || profile || (reportedTo==epoch && lastSleep[0] && strcmp(lastSleep,sleep))){
       char packet[24];
       describeDisplay(packet,pocket());
+      if(send(sleep,strlen(sleep),140,pocket(),epoch)){
+        memcpy(lastSleep,sleep,sizeof(sleep));
+        reportedTo=epoch;
+      }else displayWanted=true;
       if(!send(packet,strlen(packet),140,pocket(),epoch))displayWanted=true;
     }
     if(profile){

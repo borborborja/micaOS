@@ -126,10 +126,13 @@ static void pmu_poll() {
   if (!pmu || millis() - pmu_at < 100) return;
   pmu_at = millis();
   uint8_t reg = 0x49, st = 0;
-  if (i2c_master_transmit_receive(pmu, &reg, 1, &st, 1, 20) != ESP_OK || !(st &= 0x0C)) return;
+  if (i2c_master_transmit_receive(pmu, &reg, 1, &st, 1, 20) != ESP_OK || !(st &= 0x0F)) return;
   const uint8_t clr[2] = {0x49, st};
-  i2c_master_transmit(pmu, clr, 2, 20);
-  const uint8_t ev = (st & 0x08 ? HALO_PWR_CLICK : 0) | (st & 0x04 ? HALO_PWR_LONG : 0);
+  if(i2c_master_transmit(pmu, clr, 2, 20)!=ESP_OK)return;
+  // AXP2101 IRQ1. PWRON is active low. Reading both edges in a single
+  // poll is normal for a quick click. Do not leave that key held.
+  const uint8_t ev = (st & 0x08 ? HALO_PWR_CLICK : 0) | (st & 0x04 ? HALO_PWR_LONG : 0) |
+                     (st & 0x02 ? HALO_PWR_DOWN : 0) | (st & 0x01 ? HALO_PWR_UP : 0);
   __atomic_fetch_or(&pwr_ev, ev, __ATOMIC_RELAXED);
   LOG("pwr:%s%s\n", ev & HALO_PWR_CLICK ? " click" : "", ev & HALO_PWR_LONG ? " long" : "");
 }
@@ -238,7 +241,9 @@ bool ht_begin() {
   dc.device_address = 0x34;
   if (i2c_master_probe(bus, 0x34, 50) == ESP_OK && i2c_master_bus_add_device(bus, &dc, &pmu) == ESP_OK) {
     const uint8_t c[2] = {0x49, 0x0F};
-    pmu_set_bits(0x41, 0x0C);
+    // Enable the two PWRON edges in addition to the existing short/long
+    // events. The PMU's physical power-off timing is unchanged.
+    pmu_set_bits(0x41, 0x0F);
     i2c_master_transmit(pmu, c, 2, 20);
     pmu_set_bits(0x30, 0x01), pmu_set_bits(0x68, 0x01), pmu_set_bits(0x18, 0x08);  // АЦП батареи, её поиск, топливомер
   } else {

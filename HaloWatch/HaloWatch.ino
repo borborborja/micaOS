@@ -381,6 +381,7 @@ static void update(float dt) {
   wakeOverlay=false;
   Workshop::overlay=false;
   Privacy::overlay=false;
+  PowerMenu::overlay=false;
   Privacy::finish();
   ui=Mica::options();
   HomePages::refresh();
@@ -408,7 +409,9 @@ static void update(float dt) {
   TaskApp::protect();
   if (!was_locked && dp_locked) {
     if(WifiScreen::page!=WifiScreen::Closed)WifiScreen::leave();
-    Privacy::reset();
+    if(PowerMenu::visible)PowerMenu::close();
+    // The automatic lock deadline and the BOOT wake can share a frame.
+    if(Privacy::mode!=Privacy::Unlock)Privacy::reset();
     Casa::cancel();
     claw_stop();
     Mica::portalClose();
@@ -421,6 +424,7 @@ static void update(float dt) {
     House::stopVideo();
     Workshop::pauseLight();
   }
+  if(PowerMenu::tick(dt)){PowerMenu::overlay=true;return;}
   if (dp_locked && Mica::Screen::gate.enabled() && pw_mode!=PW_AOD && pw_mode!=PW_RECORD &&
       (!ringing || Privacy::mode==Privacy::Unlock)) {
     Privacy::overlay=true;
@@ -463,6 +467,7 @@ static void update(float dt) {
 static void draw() {  // оба ядра, каждое — свою часть пачки строк
   if(FormatScreen::usb){FormatScreen::progressDraw();return;}
   if (Mica::closing) { stopLayer.draw(); return; }
+  if (PowerMenu::overlay) { PowerMenu::layer.draw();return; }
   if (Privacy::overlay) { Privacy::draw();return; }
   if (ringing || wakeOverlay) { bellLayer.draw(); return; }
   if (Workshop::overlay) { Workshop::confirmation.draw();return; }
@@ -528,6 +533,7 @@ void setup() {
   ui=Mica::options();
   face_build();
   display_build();
+  if(dp_locked && Mica::Screen::gate.enabled())Privacy::prompt();
   battery_load();   // история батареи — из флеша
   battery_build();
   music_begin();    // треки — из раздела флеша (tools/halo_music.py)

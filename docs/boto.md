@@ -24,7 +24,13 @@ Pots fer que dos clics obrin l’app que fas servir cada dia, tres clics canviï
 
 Si actualitzes des de la RC7, es conserven les tres dreceres. Des de la RC6 es conserva la drecera de doble clic i les altres dues prenen els valors de fàbrica. Per desactivar un gest, selecciona **Cap acció**.
 
-Entre deixar anar i tornar a prémer disposes de 360 ms. Si mantens premut el segon o el tercer clic fins al llindar, guanya la pulsació llarga. Un clic curt sol apaga la pantalla quan s’acaba l’espera. En repòs, primer desperta el rellotge i desbloqueja’l si cal. **PWR** conserva el control del bloqueig, l’encesa i la gravadora. La combinació per entrar al carregador d’arrencada amb el cable USB continua igual.
+Entre deixar anar i tornar a prémer disposes de 360 ms. Si mantens premut el segon o el tercer clic fins al llindar, guanya la pulsació llarga. Un clic curt sol apaga la pantalla quan s’acaba l’espera. En repòs, prem **BOOT** una sola vegada per entrar o veure el PIN o el patró. **PWR** conserva el control del bloqueig, l’encesa i la gravadora. La combinació per entrar al carregador d’arrencada amb el cable USB continua igual.
+
+## Menú d’apagada
+
+Amb el rellotge engegat i USB beta 4, mantén premuts **BOOT i PWR** alhora fins que aparegui el menú, aproximadament un segon i mig. Deixa anar els dos botons de seguida. Llisca el control vermell cap a la dreta per apagar. També pots tocar **Cancel·la**. Evita mantenir premut PWR quan ja ha sortit el menú, perquè el controlador d’alimentació té una funció d’apagada forçada independent.
+
+Pots obrir el mateix menú amb el botó vermell del panell de dreceres. Amb la Mica desbloquejada també hi trobaràs **Bloqueja** i **Bluetooth**. Si estàs gravant, transferint dades o instal·lant una actualització, acaba l’operació abans d’apagar.
 
 ## Què pot fer cada gest
 

@@ -388,16 +388,24 @@ void persistentPhone(){
   assert(alwaysOn() && snapshot().permanent && !command("S?"));
   assert(Peer::load().policy==Peer::Always);
   poll();assert(value(writes.back()).find("S110")==0);
+  assert(value(writes[writes.size()-2])=="S210-");
+  assert(command("Sr0"));
+  Mica::Screen::sensorReady=true;
   Mica::locked=true;poll();
   assert(!command("^P") && !command("H?") && !command("H1432:L·luna"));
   assert(!command("Sa0") && !command("Si3") && !command("Sd4") && !command("Sv80"));
   assert(!command("Sb3") && !command("Sq1") && !command("Se1") && !command("Sg2"));
+  assert(!command("Sr0") && !Mica::Screen::raiseToWake);
+  assert(command("Sr2") && command("Sr00") && command("Sl3") && command("S2"));
   assert(command("Sa2") && command("Sd5") && command("Si-") && command("Sv999") && command("Sb9"));
   assert(command("Sg3") && command("Se11") && command("S-") && command("Sv1x"));
   assert(command("T1780000000") && command("L") && command("G13") && command("@?98124567"));
   poll();
   assert(value(writes.back())=="H1432:L·luna");
   assert(value(writes[writes.size()-2])=="S1110341123080");
+  assert(value(writes[writes.size()-3])=="S201-");
+  Mica::Screen::raiseToWake=true;poll();
+  assert(value(writes[writes.size()-2])=="S211-");
   assert(!snapshot().access);
   event(BLE_GAP_EVENT_DISCONNECT);
   enable(false);poll();
@@ -418,7 +426,7 @@ void persistentPhone(){
   permanent(true,ticket);poll();
   assert(!alwaysOn());
   Mica::locked=true;poll();
-  assert(command("^P") && command("H?") && command("S?"));
+  assert(command("^P") && command("H?") && command("S?") && command("Sr0"));
   Mica::locked=false;Mica::change(saved);poll();
   puts("BLE · pocket consent, locked settings only, timeout, other bond, reconnect and revocation OK");
 }

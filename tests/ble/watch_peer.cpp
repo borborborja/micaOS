@@ -76,9 +76,9 @@ static int commandLine(const std::string &message){
   }else if(message=="poll"){}
   else if(message=="lock")Mica::locked=true;
   else if(message=="unlock")Mica::locked=false;
-  else if(message=="always-on")Phone::permanent(true,Phone::snapshot().session);
+  else if(message=="always-on"){Mica::Screen::sensorReady=true;Phone::permanent(true,Phone::snapshot().session);}
   else if(message=="check-pocket")return !Mica::locked || !Phone::pocket() ||
-    Mica::options().aod || Mica::options().idle!=2 || Mica::options().volume!=31;
+    Mica::options().aod || Mica::options().idle!=2 || Mica::options().volume!=31 || Mica::Screen::raiseToWake;
   else if(message=="permit-notes")Phone::allowNotes(true);
 #ifdef MICA_BACKUP_TEST
   else if(message=="handover")return !Mica::locked || !VoiceBackup::background() ||

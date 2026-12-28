@@ -216,7 +216,7 @@ function pocketDemo(g,el,go,canvas){
     el("restartPhone").hidden=mode!==0 || locked;
     form.hidden=mode!==2 || locked;
     el("phoneStatus").textContent=locked?"Bloquejat":mode===3?"Enllaç actiu":mode===2?"Vinculació":"Sense connexió";
-    el("pairHint").textContent=locked?"Mantén premut PWR per desbloquejar el rellotge.":
+    el("pairHint").textContent=locked?"Prem BOOT una vegada per desbloquejar el rellotge.":
       mode===3?"Prova les alarmes, l’agenda i els avisos. El simulador no accedeix al teu telèfon.":
       mode===2?"Escriu aquí el PIN del rellotge com si fossis al mòbil. Aquesta vinculació només dura dins del simulador.":
       "Torna a vincular la Mica o surt de la prova. Les cites de mostra s’han esborrat del rellotge.";

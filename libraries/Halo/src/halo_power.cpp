@@ -11,6 +11,7 @@
 // fast in light sleep (half a minute per hour asleep); the fast RC oscillator / 256 (~70 kHz) — 0.03 %. It is
 // switched over before the first sleep, kept running during sleep and measured against the crystal every 5 minutes.
 #include "halo_internal.h"
+#include "halo_raise.h"
 
 #include <driver/gpio.h>
 #include <esp_private/esp_clk.h>
@@ -20,6 +21,13 @@
 // ---------- Motion sensor: wake-on-motion on INT1 (register sequence as SensorLib configWakeOnMotion) ----------
 static HaloI2c imu;
 static bool imu_on;
+static HaloRaise::Probe probe;
+static bool filter_motion,raise_enabled;
+static volatile bool imu_probing;
+static struct {
+  bool read(uint8_t r,uint8_t *v,int n){return halo_i2c_read(imu,r,v,n);}
+  bool write(uint8_t r,uint8_t value){return halo_i2c_write(imu,r,value);}
+} imu_bus;
 static volatile uint32_t imu_edges;
 // The board wakes on motion only after lying still: pressing BOOT or putting it down in a hand moves it too. A burst
 // starts with an edge after at least SETTLE_US of quiet; motion wakes only if a burst started after the sleep did
@@ -27,6 +35,7 @@ static volatile uint32_t imu_edges;
 static volatile int64_t imu_last_us = -SETTLE_US, imu_burst_us = -SETTLE_US;
 
 static void IRAM_ATTR imu_isr(void *) {
+  if(imu_probing)return;  // CTRL9 and pin configuration also toggle INT1
   const int64_t t = esp_timer_get_time();
   if (t - imu_last_us >= SETTLE_US) imu_burst_us = t;
   imu_last_us = t, imu_edges++;
@@ -46,7 +55,8 @@ static uint8_t imu_reg(uint8_t r) {
 
 static bool imu_wait(uint8_t r, uint8_t mask, uint8_t want) {
   for (int i = 0; i < 100; i++) {
-    if ((imu_reg(r) & mask) == want) return true;
+    uint8_t value=0;
+    if (imu_bus.read(r,&value,1) && (value & mask) == want) return true;
     delay(5);
   }
   return false;
@@ -56,19 +66,20 @@ bool halo_motion_begin(int mg) {
   if (!imu) imu = halo_i2c(0x6B);
   const uint8_t who = imu ? imu_reg(0x00) : 0;
   if (who != 0x05) return LOG("motion: QMI8658 not found (who am i 0x%02x)\n", who), false;
-  halo_i2c_write(imu, 0x60, 0xB0);  // reset; done when 0x4D reads 0x80
-  if (!imu_wait(0x4D, 0xFF, 0x80)) return LOG("motion: QMI8658 reset failed\n"), false;
-  halo_i2c_write(imu, 0x02, 0x40);                            // CTRL1: address auto-increment, INT pins off
-  halo_i2c_write(imu, 0x08, 0x00);                            // CTRL7: sensors off
-  halo_i2c_write(imu, 0x03, 0x2C);                            // CTRL2: ±8 g, low-power 128 Hz
-  halo_i2c_write(imu, 0x0B, (uint8_t)constrain(mg, 1, 255));  // CAL1_L: threshold, 1 mg per step
-  halo_i2c_write(imu, 0x0C, 0x80 | 0x20);                     // CAL1_H: INT1 starting high, skip 32 samples
-  halo_i2c_write(imu, 0x0A, 0x08);                            // CTRL9: apply the settings, wait, acknowledge
-  const bool done = imu_wait(0x2D, 0x80, 0x80);
-  halo_i2c_write(imu, 0x0A, 0x00);
-  imu_wait(0x2D, 0x80, 0x00);
-  halo_i2c_write(imu, 0x08, 0x01);       // CTRL7: accelerometer on
-  halo_i2c_write(imu, 0x02, 0x40 | 0x08);  // CTRL1: INT1 output on
+  if (!imu_bus.write(0x60,0xB0) || !imu_wait(0x4D,0xFF,0x80))
+    return LOG("motion: QMI8658 reset failed\n"),false;
+  // The frame task may already be running. Use a separate instance to
+  // apply the same low-power configuration as after a gesture.
+  HaloRaise::Probe setup;
+  setup.threshold=(uint8_t)constrain(mg,1,255);
+  setup.restoring=true;
+  setup.stop(imu_bus,millis());
+  while(setup.busy()){
+    delay(5);
+    setup.tick(imu_bus,millis(),false);
+  }
+  if(setup.failed)return LOG("motion: QMI8658 wake-on-motion setup failed\n"),false;
+  probe.threshold=setup.threshold;
   if (!imu_on) {
     gpio_config_t io = {};
     io.pin_bit_mask = 1ull << HALO_PIN_IMU_INT1;
@@ -79,8 +90,19 @@ bool halo_motion_begin(int mg) {
     gpio_isr_handler_add((gpio_num_t)HALO_PIN_IMU_INT1, imu_isr, nullptr);
     imu_on = true;
   }
-  LOG("motion: wake-on-motion %d mg (QMI8658 INT1, GPIO21)%s\n", mg, done ? "" : ", settings NOT confirmed");
-  return done;
+  LOG("motion: wake-on-motion %d mg (QMI8658 INT1, GPIO21)\n", mg);
+  return true;
+}
+
+bool halo_wake_on_raise(bool enable) {
+  filter_motion=true;
+  raise_enabled=enable;
+  return !enable || (imu_on && !probe.failed);
+}
+bool hp_sampling_motion(){return imu_probing;}
+
+static bool motion_wake_enabled(){
+  return imu_on && (!filter_motion || (raise_enabled && !probe.failed));
 }
 
 uint32_t halo_motion_count() {
@@ -126,7 +148,8 @@ void halo_stay_awake(bool hold) {
 }
 
 static const char *wake_name(uint8_t w) {
-  return w == HALO_WAKE_TOUCH ? "touch" : w == HALO_WAKE_BOOT ? "BOOT" : w == HALO_WAKE_MOTION ? "motion" : "timer";
+  return w == HALO_WAKE_TOUCH ? "touch" : w == HALO_WAKE_BOOT ? "BOOT" : w == HALO_WAKE_MOTION ? "motion" :
+         w == HALO_WAKE_RAISE ? "raise" : "timer";
 }
 
 // The slow clock keeps time while asleep: the fast RC oscillator / 256 instead of the slow RC one, re-measured
@@ -150,7 +173,7 @@ static bool finger_down() {
 }
 
 static bool motion_new() {  // the board was lying still, and then it moved — after it was put to sleep
-  return imu_on && imu_burst_us > asleep_at_us;
+  return motion_wake_enabled() && !imu_probing && imu_burst_us > asleep_at_us;
 }
 
 // One light sleep; motion — whether INT1 may wake it. The log line is the caller's: some wake-ups are internal
@@ -211,7 +234,7 @@ static uint8_t sleep_real() {
       const uint32_t d = (uint32_t)((deaf_until - now) / 1000) + 1;
       ms = ms ? min(ms, d) : d;
     }
-    const uint8_t w = sleep_now(ms, imu_on && !deaf);
+    const uint8_t w = sleep_now(ms, motion_wake_enabled() && !deaf);
     if (w == HALO_WAKE_TIMER && !(sleep_ms && (esp_timer_get_time() - asleep_at_us) / 1000 >= sleep_ms)) {
       quiet++;
       continue;  // the end of a deaf spell, not the sketch's timer
@@ -232,6 +255,17 @@ void hp_frame_end() {
     if (!asleep) asleep_at_us = esp_timer_get_time(), boot_armed = touch_armed = false;
     sleep_ms = req_ms, asleep = true;
   }
+  // Keep the original timer and button arming throughout the probe.
+  // Finish restoring the sensor also after a BOOT, alarm or halo_resume.
+  const bool raised=imu_probing && probe.tick(imu_bus,millis(),asleep && raise_enabled);
+  if(imu_probing && !probe.busy()){
+    portDISABLE_INTERRUPTS();
+    imu_burst_us=-SETTLE_US;
+    imu_last_us=esp_timer_get_time();
+    imu_probing=false;
+    portENABLE_INTERRUPTS();
+    if(probe.failed)LOG("motion: sensor restore failed, disabling raise to wake\n");
+  }
   if (!asleep) return;
   const int64_t gone_ms = (esp_timer_get_time() - asleep_at_us) / 1000;
   // BOOT and a touch count once released: the press or tap that put the board to sleep is not a wake-up
@@ -242,20 +276,34 @@ void hp_frame_end() {
   if (sleep_ms && gone_ms >= sleep_ms) w = HALO_WAKE_TIMER;
   else if (boot_armed && !boot_up) w = HALO_WAKE_BOOT;
   else if (touch_armed && finger) w = HALO_WAKE_TOUCH;
+  else if (raised) w = HALO_WAKE_RAISE;
+  else if (probe.busy()) return;
   else if (motion_new()) w = HALO_WAKE_MOTION;
   if (w) {
-    LOG("sleep: %.1f s up (USB or held), woke by %s\n", gone_ms / 1000.0f, wake_name(w));
+    LOG("sleep: %lu ms up (USB or held), woke by %s\n", (unsigned long)gone_ms, wake_name(w));
   } else {
     const HaloBattery b = halo_battery();
     const bool usb = !b.ok || b.usb;  // no data yet — as on USB: stay up
     // Really asleep: nobody holds the board up, it is not on USB (or allowed), BOOT and the finger are up
     if (!holds && (!usb || on_usb_ok) && boot_up && !finger) {
       w = sleep_real();
-      LOG("sleep: %.1f s, woke by %s\n", (esp_timer_get_time() - asleep_at_us) / 1e6f, wake_name(w));
+      LOG("sleep: %lu ms, woke by %s\n", (unsigned long)((esp_timer_get_time()-asleep_at_us)/1000), wake_name(w));
     } else if (usb && !on_usb_ok && !told_usb) {
       told_usb = true;
       LOG("sleep: on USB power — staying up, waking the same way (halo_sleep_on_usb to really sleep)\n");
     }
+  }
+  if (w==HALO_WAKE_MOTION && filter_motion) {
+    // Let the hand which turned the display off come to rest first.
+    if(esp_timer_get_time()-asleep_at_us>=750000 && probe.start(millis())){
+      imu_probing=true;
+      probe.tick(imu_bus,millis(),true);
+    }else{
+      portDISABLE_INTERRUPTS();
+      imu_burst_us=-SETTLE_US;
+      portENABLE_INTERRUPTS();
+    }
+    return;
   }
   if (!w) return;
   asleep = false, woke = w;

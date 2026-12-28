@@ -137,7 +137,7 @@ public final class Main extends Activity {
   }
   void needsWatch(Runnable action){
     if(link.connected){action.run();return;}
-    if(link.limited()){guide("Desbloqueja la Mica","Mantén premut PWR. Per canviar els ajustos amb el rellotge bloquejat, activa Bluetooth → Sempre actiu al rellotge.");return;}
+    if(link.limited()){guide("Desbloqueja la Mica","Prem BOOT una vegada. Amb versions anteriors, mantén premut PWR. Per canviar els ajustos de pantalla amb el rellotge bloquejat, activa Bluetooth → Sempre actiu a la Mica.");return;}
     if(link.busy()){status("Espera que acabi la connexió amb la Mica.");return;}
     dialog("Connecta el rellotge","A la Mica, obre Bluetooth i toca Mostra el PIN o Connecta. Escriu el codi de la pantalla quan Android te’l demani.","Connecta",this::connect);
   }

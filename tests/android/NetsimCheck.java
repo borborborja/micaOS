@@ -439,14 +439,17 @@ final class NetsimCheck {
     require(!linked(),"GATT interruption not observed");
     waitWatch(true);
     test.runOnMainSync(()->{
+      require(screen.link.settings.sensor && screen.link.settings.raise,"Missing raise-to-wake capability");
+      screen.link.send("Sr0");
       screen.link.send("Sa0");
       screen.link.send("Si2");
       screen.link.send("Sv31");
     });
     check("pocket");
+    test.runOnMainSync(()->require(screen.link.settings.matches("Sr0"),"Missing raise-to-wake acknowledgement"));
     tap("unlock");waitWatch(false);
     test.runOnMainSync(()->screen.link.userStop());
-    stage("Restored the approved link while locked and configured dark sleep and volume");
+    stage("Restored the approved link while locked and configured raise to wake, dark sleep and volume");
   }
   private void speech()throws Exception{
     tap("speak-blocked");check("blocked");stage("Spoken request blocked without device authorisation");

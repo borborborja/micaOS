@@ -22,6 +22,7 @@ final class Link implements AgendaSync.Sink {
   final android.content.SharedPreferences prefs;
   Main ui;
   WatchSettings settings;
+  private String sleepReport;
   Appearance appearance;
   boolean watchLocked,waiting,radioOff;
   String lastNote="";
@@ -272,7 +273,7 @@ final class Link implements AgendaSync.Sink {
     reviewing=manualAttempt=allowBond=negotiating=false;pairingHint="";
     main.removeCallbacksAndMessages(null);
     if(connected && ui!=null)ui.cancelSpeech();
-    watchLocked=false;settings=null;appearance=null;
+    watchLocked=false;settings=null;appearance=null;sleepReport=null;
     flushCalendar(false);
     connected=archiveOnly=writing=requesting=authenticating=false;
     currentWrite=null;authenticated="";fullCalendar=false;studioComplete(false);
@@ -578,8 +579,12 @@ final class Link implements AgendaSync.Sink {
     }
     String payload=raw[0]=='V'||raw[0]=='O'?"":new String(raw,1,raw.length-1,UTF_8);
     if(raw[0]=='S'){
-      WatchSettings value=WatchSettings.parse("S"+payload);
+      // USB beta 4 sends this short extension immediately before S1.
+      // Older watches continue to use S1 without the new controls.
+      if(payload.startsWith("2")){sleepReport="S"+payload;return;}
+      WatchSettings value=WatchSettings.parse("S"+payload,sleepReport);
       if(value!=null){
+        sleepReport=null;
         boolean unlocked=watchLocked&&!value.locked;
         settings=value;watchLocked=value.locked;
         if(watchLocked)flushCalendar(false);

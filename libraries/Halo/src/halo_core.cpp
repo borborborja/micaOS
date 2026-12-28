@@ -78,7 +78,10 @@ static portMUX_TYPE log_mux = portMUX_INITIALIZER_UNLOCKED;
 
 void halo_logf(const char *fmt, ...) {
   char line[192];
-  const int n = snprintf(line, sizeof(line), "[%7.1f] ", millis() / 1000.0f);
+  // Logging a simple button event from the frame task must not run
+  // newlib's floating-point formatter on top of the UI stack.
+  const unsigned long tenths=millis()/100;
+  const int n = snprintf(line, sizeof(line), "[%5lu.%lu] ", tenths/10, tenths%10);
   va_list ap;
   va_start(ap, fmt);
   vsnprintf(line + n, sizeof(line) - n, fmt, ap);

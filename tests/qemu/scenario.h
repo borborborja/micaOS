@@ -174,8 +174,10 @@ static void panelCheck(){
 }
 
 // Injected after clocks_tick() so NVS writes and presentation use the frame task's real stack.
+#include "screen_lab.h"
 static std::atomic<int> checkBell;
 static void reminderCheck() {
+  if(ScreenLab::frame())return;
   if(localFormat){resetGesture();return;}
   PanelClient::frame();
   if(checkGestures==1)panelCheck();
@@ -224,6 +226,7 @@ static bool syntheticPin(bool rebooted) {
   return true;
 }
 static void scenario() {
+  if(ScreenLab::scenario())return;
   if(RouteLab::scenario())return;
   static const bool local=[](){
     auto *slot=esp_partition_find_first(ESP_PARTITION_TYPE_APP,ESP_PARTITION_SUBTYPE_APP_OTA_1,nullptr);

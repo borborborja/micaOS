@@ -1,10 +1,11 @@
 #pragma once
 #include "src/screen_code.h"
+#include "src/screen_sleep.h"
 
 namespace Privacy {
 using namespace Mica::Screen;
 static Layer keypad;
-enum Mode { Intro, Create, Repeat, Disable, Unlock, ApproveReset };
+enum Mode { Intro, Create, Repeat, Disable, Unlock, ApproveReset, Delay };
 enum Feedback { Normal, Mismatch, Denied, Failure, Saved, Short };
 static Mode mode=Intro;
 static Feedback feedback=Normal;
@@ -28,11 +29,14 @@ static void reset() {
   method=gate.kind();
   mode=Intro;
   feedback=Normal;
-  if(dp_locked)halo_touch_on(false);
+  if(dp_locked){halo_touch_on(false);dp_lock.target=1;}
 }
 static void prompt() {
   reset();
+  if(gate.damaged())return;
   mode=Unlock;
+  // Use the user's normal brightness for the pad, keeping the lock set.
+  dp_lock.target=0;
   halo_touch_on(true);
   halo_damage_all();
 }
@@ -46,6 +50,7 @@ static void finish() {
   if (result==Mica::Screen::OK) {
     const bool success=mode==Unlock;
     const bool resetOk=mode==ApproveReset;
+    if(mode==Disable || mode==Repeat)lockMinutes=0;
     reset();
     resetApproved=resetOk;
     if(success && dp_locked){
@@ -95,11 +100,33 @@ static void drawPattern(){
     else feedback=Short;
   }
 }
+static const char *delayName(uint8_t minutes){
+  switch(minutes){
+    case 5:return "5 min";
+    case 10:return "10 min";
+    case 15:return "15 min";
+    case 20:return "20 min";
+    case 30:return "30 min";
+    default:return tr({"Immediately","Inmediato","Al moment","Subito"});
+  }
+}
+static constexpr LocalText afterSleep={"Lock after standby","Bloquear tras el reposo","Bloqueja en repòs","Blocca dopo il riposo"};
 static void updatePad(float) {
   if(waiting)return;
+  if(mode==Delay){
+    if(dp_locked || !gate.enabled() || gate.damaged() || tapped(CX,384,190,57)){reset();return;}
+    for(unsigned i=0;i<sizeof(delays);i++)if(tapped(149+(i%2)*168,148+(i/2)*75,155,64)){
+      lockMinutes=delays[i];
+      reset();
+      return;
+    }
+    return;
+  }
   if(mode==Intro){
     if(dp_locked || gate.damaged())return;
-    if(!gate.enabled() && tapped(CX,258,245,65)){
+    if(gate.enabled() && tapped(CX,211,336,91)){
+      mode=Delay;
+    }else if(!gate.enabled() && tapped(CX,258,245,65)){
       reset();
       method=Pattern;
       mode=Create;
@@ -130,22 +157,37 @@ static void layout(const HaloView &v) {
   auto &l=keypad;
   if(!l.begin(v))return;
   const auto accent=tint();
+  if(mode==Delay){
+    l.label(t_title,tr({"Auto-lock","Autobloqueo","Bloqueig automàtic","Blocco automatico"}),CX,58,TEXT,1,266);
+    l.label(t20,tr({"After automatic standby","Tras el reposo automático","Des del repòs automàtic","Dopo il riposo automatico"}),CX,97,DIM,1,330);
+    for(unsigned i=0;i<sizeof(delays);i++){
+      const bool active=lockMinutes==delays[i];
+      l.button(149+(i%2)*168,148+(i/2)*75,155,63,delayName(delays[i]),
+               active?accent:CARD_HI,active?0x10201C:TEXT);
+    }
+    l.button(CX,384,190,56,tr({"Cancel","Cancelar","Cancel·la","Annulla"}),CARD_HI,TEXT);
+    l.finish();
+    return;
+  }
   if (mode==Intro) {
     if(dp_locked) {
       l.label(ic18,"\uf023",CX,116,accent,1.9f);
       l.label(n48,faceTime,CX,204,TEXT,1.22f,330);
       l.label(t24,gate.damaged()?tr({"Storage error","Error de memoria","Error de memòria","Errore memoria"}):
-         tr({"Hold PWR to unlock","Mantén PWR para abrir","Mantén PWR per obrir","Tieni premuto PWR"}),CX,294,DIM,1,377);
+         tr({"Press BOOT to unlock","Pulsa BOOT para abrir","Prem BOOT per obrir","Premi BOOT per aprire"}),CX,294,DIM,1,377);
     } else {
       l.label(t_title,tr({"Screen lock","Bloqueo","Bloqueig","Blocco schermo"}),CX,72,TEXT,1,297);
       if(gate.enabled()){
         const bool pattern=gate.kind()==Pattern;
         l.label(t24,pattern?tr({"Pattern on","Patrón activo","Patró actiu","Sequenza attiva"}):
-            tr({"PIN on","PIN activo","PIN actiu","PIN attivo"}),CX,135,accent);
-        l.lines(tr({"Locks on sleep. Hold PWR to unlock. To change method, remove this one first.",
-            "Se bloquea al dormir. Mantén PWR para abrir. Para cambiar, quita el bloqueo actual.",
-            "Es bloqueja en repòs. Mantén PWR per obrir. Per canviar, treu el bloqueig actual.",
-            "Si blocca a riposo. Tieni premuto PWR per aprire. Per cambiare, rimuovi il blocco."}),179,5,346,TEXT,t20);
+            tr({"PIN on","PIN activo","PIN actiu","PIN attivo"}),CX,124,accent);
+        l.pill(CX,211,336,91,CARD_HI,1,28);
+        l.label(t20,tr(afterSleep),CX-7,193,TEXT,1,278);
+        l.label(t24,delayName(lockMinutes),CX-7,229,accent,1,260);
+        l.label(ic24,"\uf054",CX+133,211,accent,.8f);
+        l.label(t20,delaySaveFailed?tr({"Could not save","Error al guardar","Error en desar","Errore salvataggio"}):
+                tr({"Manual lock is instant","Bloqueo manual inmediato","Bloqueig manual immediat","Blocco manuale immediato"}),
+                CX,284,delaySaveFailed?0xFFB4AB:DIM,1,349);
         l.button(CX,339,244,60,pattern?tr({"Remove pattern","Quitar patrón","Treu el patró","Togli sequenza"}):
             tr({"Remove PIN","Quitar PIN","Treu el PIN","Rimuovi PIN"}),0xFFB4AB);
       }else{

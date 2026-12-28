@@ -103,6 +103,14 @@ public final class UsbCheck {
     require(otaCrc(1)==0x4743989a);
     WatchSettings s=WatchSettings.parse("S1110341123080");
     require(s!=null&&s.locked&&s.permanent&&s.matches("Sa0")&&s.matches("Si3")&&s.matches("Sv80"));
+    require(!s.hasSleep && !s.matches("Sr0") && !s.matches("Sr1"));
+    for(int i=0;i<6;i++){
+      WatchSettings enabled=WatchSettings.parse("S1110341123080","S211"+i);
+      require(enabled.matches("Sr1") && enabled.delay==i && !enabled.lockLabel().isEmpty());
+    }
+    require(WatchSettings.parse("S1110341123080","S201-").matches("Sr0"));
+    require(!WatchSettings.parse("S1110341123080","S2116").hasSleep);
+    require(!WatchSettings.parse("S1110341123080","S210-").matches("Sr1"));
     require(WatchSettings.parse("S1110341123101")==null && WatchSettings.parse("S1110551123080")==null);
     try(ZipFile apk=new ZipFile(args[0])){
       UsbFirmware fw=bundled(apk);

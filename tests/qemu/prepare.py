@@ -83,6 +83,7 @@ sketch = OUT / "HaloWatch/HaloWatch.ino"
 for test in ("scenario.h", "portal_client.h", "home_client.h", "usb_client.h", "dav_client.h", "online_client.h"):
     shutil.copyfile(HERE / test, sketch.with_name(test))
 shutil.copyfile(HERE / "routes.h", sketch.with_name("routes.h"))
+shutil.copyfile(HERE / "screen_lab.h", sketch.with_name("screen_lab.h"))
 shutil.copyfile(HERE / "panel_radio.cpp", sketch.parent / "src/panel_radio.cpp")
 shutil.copyfile(HERE / "casa_radio.cpp", sketch.parent / "src/casa_radio.cpp")
 text = sketch.read_text()

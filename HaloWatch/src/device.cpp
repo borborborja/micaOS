@@ -59,7 +59,8 @@ void finishSync(bool success) {
   release();
 }
 uint32_t poweredAt;
-bool displayOK, motionOK;
+bool displayOK;
+std::atomic<bool> motionOK;
 String upload;
 uint32_t uploadTime;
 Preferences store;
@@ -238,7 +239,7 @@ void usb(const char *arg) {
       (unsigned long)frames.load(), int(otaPending.load()), !storageError.load(),
       ESP.getFlashChipSize(), ESP.getPsramSize(), ESP.getMinFreeHeap(), unsigned(dma), unsigned(halo_panel_pulses()),
       inputs.touch, unsigned(inputs.touches), b.ok, b.usb, unsigned(b.mv), inputs.microphone, inputs.speaker,
-      motionOK, unsigned(halo_motion_count()), unsigned(rec), unsigned(recordings_error()),
+      motionOK.load(), unsigned(halo_motion_count()), unsigned(rec), unsigned(recordings_error()),
       unsigned(recordings_available(true)),partition ? int(partition->subtype)-ESP_PARTITION_SUBTYPE_APP_OTA_0 : -1,
       unsigned(millis()/1000), int(esp_reset_reason()),unsigned(radio.load()));
     halo_serial_binary(false);

@@ -81,16 +81,19 @@ int halo_touch_samples(HaloTouchSample *out,int capacity){
 // GPIO0 is active low. Model the pull-up that is absent in the VM.
 // The debouncer and gesture state machine run unchanged on the frame task.
 int simulatedBootLevel=1;
-uint8_t halo_pwr_event(){return 0;}
+uint8_t simulatedPwr=0,simulatedWake=0;
+uint8_t halo_pwr_event(){const auto e=simulatedPwr;simulatedPwr=0;return e;}
 bool halo_i2c_write(HaloI2c,uint8_t,uint8_t){return true;}
 bool halo_i2c_read(HaloI2c,uint8_t,uint8_t *v,int n){memset(v,0,n);return true;}
 HaloI2c ht_i2c_device(uint8_t addr){return reinterpret_cast<HaloI2c>(uintptr_t(addr));}
 HaloI2c halo_i2c(uint8_t addr){return ht_i2c_device(addr);}
 bool halo_motion_begin(int){return true;}
+bool halo_wake_on_raise(bool){return true;}
+bool hp_sampling_motion(){return false;}
 uint32_t halo_motion_count(){return 0;}
 void halo_sleep(uint32_t){}
 void halo_resume(){}
-uint8_t halo_woke(){return 0;}
+uint8_t halo_woke(){const auto w=simulatedWake;simulatedWake=0;return w;}
 bool halo_asleep(){return false;}
 void halo_sleep_on_usb(bool){}
 void halo_stay_awake(bool){}

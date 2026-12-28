@@ -313,7 +313,9 @@ static void frame_task(void *) {
   float lead_avg = 16000;  // от расчёта кадра до его показа, мкс, в среднем
   for (;;) {
     // Ждём свой TE; если он уже пришёл, пока рисовался прошлый кадр (тяжёлый, вслед за проходом), — начинаем сразу
-    hd_wait_te(plan_te, 50);
+    // A dark panel can stop emitting TE. Keep the short motion probe
+    // responsive even then, without polling during normal light sleep.
+    hd_wait_te(plan_te, !disp_on && hp_sampling_motion() ? 15 : 50);
     const uint32_t te = hd_te_count();
     if (!stats.ticks && !report.ticks) hc_stage(6);  // первый кадр
     stats.ticks++;

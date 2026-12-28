@@ -13,11 +13,15 @@ static Layer recordingSleep;
 static int pw_mode = PW_ACTIVE;
 static bool pw_to_aod;        // where the fade goes: Always On or dark
 static float pw_k;            // Always On brightness ramp, 0..1
-static int64_t pw_active_us;  // the last touch or motion
-static uint32_t pw_motion;
+static int64_t pw_active_us;  // the last interaction
 static bool pw_held;          // halo_stay_awake held for audio
 static volatile bool pw_cmd_sleep, pw_cmd_wake;
 static int64_t pw_dimmed;
+static Mica::Screen::LockTimer pw_lock;
+namespace PowerMenu {
+static bool requested,visible;
+static void close();
+}
 
 static uint32_t pw_ms_to_minute() {  // until the next minute, +30 ms to be sure it has turned
   struct timeval tv;
@@ -25,21 +29,39 @@ static uint32_t pw_ms_to_minute() {  // until the next minute, +30 ms to be sure
   return 60000 - (uint32_t)((tv.tv_sec % 60) * 1000 + tv.tv_usec / 1000) + 30;
 }
 
-static void pw_protect() {
+static void pw_protect(bool automatic=false) {
   // Also forget a half-entered PIN during enrolment, before it is active.
   Privacy::reset();
-  if (Mica::Screen::gate.enabled()) dp_lock_set(true);
+  if(Mica::Screen::gate.enabled() && !dp_locked){
+    const uint8_t minutes=Mica::Screen::lockMinutes;
+    if(automatic && minutes){
+      pw_lock.start(esp_timer_get_time(),minutes);
+      return;
+    }
+    dp_lock_set(true);
+  }
+  pw_lock.clear();
 }
-static void pw_fade(bool to_aod) {
-  pw_protect();
+static void pw_fade(bool to_aod,bool automatic=false) {
+  pw_protect(automatic);
   pw_mode = PW_FADING, pw_to_aod = pw_keep_lit = to_aod, dp_power.target = 0;
 }
 
 static void pw_wake(uint8_t w) {  // the screen where it was, at full brightness, at once
-  static const char *const NAMES[] = {"", "touch", "BOOT", "motion", "timer"};
+  static const char *const NAMES[] = {"", "touch", "BOOT", "motion", "timer", "raise"};
   LOG("power: woke by %s\n", NAMES[w]);
   if ((pw_mode==PW_DARK || pw_mode==PW_AOD) && !dp_locked && w!=HALO_WAKE_TIMER && !ringing) { morningWake=true; fc_check=true; }
   halo_resume();
+  // Show the time at normal brightness. Looking never enters a code,
+  // dismisses the lock or renews the grace period.
+  if(w==HALO_WAKE_RAISE && dp_locked)dp_lock.target=0;
+  if(w==HALO_WAKE_BOOT){
+    pw_lock.clear();
+    if(dp_locked){
+      if(Mica::Screen::gate.enabled())Privacy::prompt();
+      else dp_lock_set(false);
+    }
+  }
   if(!dp_locked)halo_touch_on(true);
   pw_mode = PW_ACTIVE, pw_bright = -1, pw_keep_lit = false, pw_active_us = esp_timer_get_time();
   face_still(false);
@@ -59,6 +81,8 @@ static int app_target(const char *id){
   return !strcmp(id,ButtonSettings::lampId)?showLamp:-1;
 }
 static Mica::Buttons::Recognizer bootKey;
+static bool wakeGuard;
+static uint32_t wakeGuardAt;
 static const char *quietMessage;
 static char shortcutApp[13];
 static void cancel_keys(){
@@ -99,19 +123,32 @@ static void shortcut_tick() {
   else open_req=shortcutTarget;
   shortcutTarget=-1;
 }
-static void side_button() {
+// The PMU reports the start of PWR before it reports its long press.
+// Reserve BOOT during that overlap so its 950 ms action never runs first.
+// Drop a stale edge if a PMU read failed during a release.
+struct PowerChord {
+  bool held=false,combined=false;
+  uint32_t since=0;
+  bool poll(uint8_t event,bool boot,uint32_t now){
+    if(held && now-since>3000)held=combined=false;
+    if(event&HALO_PWR_DOWN){held=true;since=now;}
+    if(boot && (held || (event&HALO_PWR_LONG)))combined=true;
+    const bool consume=combined;
+    if(combined && boot && (event&HALO_PWR_LONG))PowerMenu::requested=true;
+    if(event&(HALO_PWR_CLICK|HALO_PWR_LONG|HALO_PWR_UP))held=combined=false;
+    return consume;
+  }
+};
+static PowerChord powerChord;
+static void side_button(uint8_t event,bool reserved) {
   static uint32_t first;
   static bool waiting;
-  const auto event=halo_pwr_event();
+  if(reserved){waiting=false;cancel_keys();return;}
   if(event)cancel_keys();
   const auto ms=halo_ms();
   if (event & HALO_PWR_LONG) {
     waiting=false;
-    if (dp_locked) {
-      pw_wake(HALO_WAKE_BOOT);
-      if (Mica::Screen::gate.enabled()) Privacy::prompt();
-      else dp_lock_set(false);
-    }
+    if (dp_locked) pw_wake(HALO_WAKE_BOOT);
     else if (recordings_state()==RecordingState::Recording) {
       pw_protect();
       pw_mode=PW_RECORD;
@@ -203,8 +240,7 @@ static void run_key(unsigned index,bool physical=true) {
     default:shortcut(ButtonSettings::entries[action]);
   }
 }
-static bool boot_action() {
-  const bool click=halo_boot_click(),down=!digitalRead(0);
+static bool boot_action(bool click,bool down) {
   const auto now=halo_ms();
   if (ringing || dp_locked || pw_mode!=PW_ACTIVE || pw_cmd_sleep) {
     cancel_keys();
@@ -258,7 +294,8 @@ namespace Focus {static uint32_t wakeIn(uint32_t limit);}
 static uint32_t next_wake(bool aod) {
   const uint32_t minute = aod || ui.daily ? pw_ms_to_minute() : 300000;
   const auto stamp=time(nullptr);
-  return Mica::Wake::shared.wakeIn(stamp,Mica::reminders.wakeIn(stamp,chronoWatch.wakeIn(uptime_ms(),Focus::wakeIn(minute))));
+  const auto normal=Mica::Wake::shared.wakeIn(stamp,Mica::reminders.wakeIn(stamp,chronoWatch.wakeIn(uptime_ms(),Focus::wakeIn(minute))));
+  return pw_lock.wakeIn(esp_timer_get_time(),normal);
 }
 
 static void notice_tick(bool canShow) {
@@ -283,28 +320,57 @@ static void power_tick(float dt) {
   const bool pw_aod_on = ui.aod && !ui.economy && halo_clock_valid();
   const HaloFinger &f = halo_finger;
   const int64_t now = esp_timer_get_time();
-  // With the screen-off preference, walking must neither reset the idle
-  // timeout nor wake the panel on every step. BOOT remains a wake source.
-  const bool moved = ui.aod && halo_motion_count() != pw_motion;
+  const bool raise=Mica::Screen::raiseToWake && !ui.economy && Mica::Screen::sensorReady;
+  if(!halo_wake_on_raise(raise) && raise){
+    Mica::Screen::sensorReady=false;
+    Mica::motionProbe(false);
+  }
   const bool in_call = claw_active();
   const bool previouslyLocked=dp_locked;
-  side_button();
+  // Expire before a wake event or touch in the very same frame. Only
+  // deliberate input starts a new session, never a timer or notification.
+  if(dp_locked || !Mica::Screen::gate.enabled())pw_lock.clear();
+  if(pw_lock.expired(now))pw_protect();
+  else if(pw_mode==PW_ACTIVE && f.down)pw_lock.clear();
+  uint8_t w = halo_woke();
+  const bool explicitWake=pw_cmd_wake;
+  if(pw_cmd_wake)pw_cmd_wake=false,w=w?w:(pw_mode==PW_AOD || pw_mode==PW_DARK)?HALO_WAKE_TOUCH:0;
+  const auto event=halo_pwr_event();
+  const auto side=uint8_t(event&(HALO_PWR_CLICK|HALO_PWR_LONG));
+  const bool down=!digitalRead(0),click=halo_boot_click();
+  const bool chord=powerChord.poll(event,down,halo_ms());
+  const bool reserved=chord || PowerMenu::visible || PowerMenu::requested;
+  if(PowerMenu::visible && !chord && (click || side))PowerMenu::close();
+  if(chord || PowerMenu::requested || (reserved && (click || side)))pw_active_us=now;
+  side_button(side,reserved);
   const bool capture=recordings_state()==RecordingState::Recording;
   const bool in_recorder = recorder_busy();
   const auto radio=Mica::radio.load();
-  if (f.down || Privacy::waiting || (!dp_locked && (Studio::busy() || Mica::Wake::shared.pending())) || (moved && !capture) || (in_recorder && !capture) || in_call || ringing || (practice && !training.finished()) || radio==Mica::Radio::Nearby || radio==Mica::Radio::Home || radio==Mica::Radio::Portal || radio==Mica::Radio::Update || Mica::otaPending)
+  if (f.down || Privacy::waiting || (!dp_locked && (Studio::busy() || Mica::Wake::shared.pending())) || (in_recorder && !capture) || in_call || ringing || (practice && !training.finished()) || radio==Mica::Radio::Nearby || radio==Mica::Radio::Home || radio==Mica::Radio::Portal || radio==Mica::Radio::Update || Mica::otaPending)
     pw_active_us = now;
-  pw_motion = halo_motion_count();
   const bool keep_awake = pl_playing || in_call || in_recorder || ringing || VoiceBackup::running() ||
       radio!=Mica::Radio::Off || Mica::Connections::associated || Mica::otaPending;
   if (keep_awake != pw_held) pw_held = keep_awake, halo_stay_awake(pw_held);
   notice_tick((ui.aod || pw_mode==PW_ACTIVE) && radio==Mica::Radio::Phone && !dp_locked && !ui.dnd && !ringing && !in_call &&
               !in_recorder && halo_nav_on_face());
   if (notice.serial) pw_active_us=now;
-  uint8_t w = halo_woke();
-  const bool explicitWake=pw_cmd_wake;
-  if (pw_cmd_wake) pw_cmd_wake = false, w = w ? w : (pw_mode == PW_AOD || pw_mode == PW_DARK) ? HALO_WAKE_TOUCH : 0;
-  const bool boot = boot_action();
+  // Sleeping hardware swallows the GPIO edge and reports HALO_WAKE_BOOT.
+  // While the CPU is running (including a fade) the click may arrive alone.
+  if(wakeGuard && halo_ms()-wakeGuardAt>Mica::Buttons::Recognizer::gap)wakeGuard=false;
+  if(wakeGuard && down)wakeGuardAt=halo_ms();
+  const bool boot = !reserved && boot_action(click && !wakeGuard,down);
+  const bool wakeBoot=!ringing && !reserved && (w==HALO_WAKE_BOOT ||
+      (boot && (pw_mode!=PW_ACTIVE || (dp_locked && Privacy::mode!=Privacy::Unlock))));
+  if(wakeBoot){
+    cancel_keys();
+    wakeGuard=true;
+    wakeGuardAt=halo_ms();
+    pw_wake(HALO_WAKE_BOOT);
+    pw_cmd_sleep=false;
+    return;
+  }
+  if(w==HALO_WAKE_TOUCH && !explicitWake && ui.aod)pw_lock.clear();
+  if(w==HALO_WAKE_MOTION || (w==HALO_WAKE_RAISE && !raise))w=HALO_WAKE_TIMER;
   if (ringing && pw_mode!=PW_ACTIVE) pw_wake(HALO_WAKE_TIMER);
   if (boot || pw_cmd_sleep) {
     claw_stop();
@@ -314,18 +380,18 @@ static void power_tick(float dt) {
   switch (pw_mode) {
     case PW_ACTIVE:
       if (capture && (boot || pw_cmd_sleep || (pw_idle_s && now-pw_active_us>pw_idle_s*1000000ll))) {
-        pw_protect();
+        pw_protect(!boot && !pw_cmd_sleep);
         pw_mode=PW_RECORD;
         pw_bright=PW_AOD_BRIGHT;
         halo_damage_all();
       } else if (boot || (!ui.aod && !previouslyLocked && dp_locked && !ringing)) pw_fade(false);
-      else if (pw_cmd_sleep || (pw_idle_s && now - pw_active_us > pw_idle_s * 1000000ll)) pw_fade(pw_aod_on);
+      else if (pw_cmd_sleep || (pw_idle_s && now - pw_active_us > pw_idle_s * 1000000ll)) pw_fade(pw_aod_on,!pw_cmd_sleep);
       break;
     case PW_FADING:
       if(!pw_aod_on)pw_to_aod=pw_keep_lit=false;
-      // Touched while fading out — the screen stays; picked up too, but only on the way to Always On (BOOT, pressed
-      // in a hand, moves the board as well — the dark fade is not cancelled by that)
-      if ((f.down && (ui.aod || !dp_locked)) || boot || (pw_to_aod && moved)) {
+      // Walking or moving a hand to press BOOT never cancels the fade.
+      if (f.down && (ui.aod || !dp_locked)) {
+        if(f.down)pw_lock.clear();
         pw_mode = PW_ACTIVE, pw_keep_lit = false, dp_power.target = 1, pw_active_us = now;
       } else if (dp_power.x < 0.01f) {
         if (pw_to_aod) {
@@ -341,7 +407,8 @@ static void power_tick(float dt) {
       }
       break;
     case PW_RECORD:
-      if (!capture || boot || f.pressed) {
+      if (!capture || f.pressed) {
+        if(f.pressed)pw_lock.clear();
         if (f.pressed) halo_finger_claim(&recordingSleep);
         pw_wake(HALO_WAKE_TOUCH);
       }
@@ -366,7 +433,7 @@ static void power_tick(float dt) {
       }
       break;
     case PW_DARK:
-      if (!ui.aod && !explicitWake && (w==HALO_WAKE_MOTION || w==HALO_WAKE_TOUCH))
+      if (!ui.aod && !explicitWake && w==HALO_WAKE_TOUCH)
         halo_sleep(next_wake(false));
       else if (w==HALO_WAKE_TIMER && !ringing) halo_sleep(next_wake(false));
       else if (w) pw_wake(w);
@@ -448,7 +515,8 @@ static void power_draw() {
 }
 
 static void power_build() {  // after halo_begin: the motion sensor is on its I2C bus
-  Mica::motionProbe(halo_motion_begin(150));
+  Mica::Screen::sensorReady=halo_motion_begin(150);
+  Mica::motionProbe(Mica::Screen::sensorReady);
   pw_active_us = esp_timer_get_time();
   halo_command("sleep", [](const char *) { pw_cmd_sleep = true; });
   halo_command("wake", [](const char *) { pw_cmd_wake = true; });

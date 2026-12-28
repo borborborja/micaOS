@@ -46,7 +46,8 @@ HaloBattery halo_battery() {return hostBattery;}
 static bool offRequested;
 bool halo_power_off() { offRequested=true; return true; }
 void halo_audio_volume(int) {}
-void halo_sleep(uint32_t) {}
+static uint32_t hostWakeDelay;
+void halo_sleep(uint32_t delayMs) {hostWakeDelay=delayMs;}
 void halo_resume() {}
 static uint8_t hostWake;
 uint8_t halo_woke() {auto w=hostWake;hostWake=0;return w;}
@@ -54,6 +55,8 @@ bool halo_asleep() {return false;}
 void halo_sleep_on_usb(bool) {}
 void halo_stay_awake(bool) {}
 bool halo_motion_begin(int) {return true;}
+static bool hostRaise;
+bool halo_wake_on_raise(bool enable){hostRaise=enable;return true;}
 static uint32_t mockMotion;
 uint32_t halo_motion_count() {return mockMotion;}
 bool watch_audio_begin(){return false;}

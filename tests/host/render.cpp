@@ -30,6 +30,7 @@ static void show(const HaloScreen &s,const char *name){
 }
 
 #include "home_editor_tests.h"
+#include "power_tests.h"
 
 int main() {
   setenv("TZ","UTC0",1);
@@ -232,6 +233,7 @@ int main() {
   assert(Privacy::mode==Privacy::Repeat);
   sequence();
   assert(Mica::Screen::gate.enabled());
+  lockTests(sequence);
   tick(975);
   assert(dp_locked && Mica::locked);
   hostSide=HALO_PWR_LONG;tick(38);
@@ -318,8 +320,8 @@ int main() {
   captureScreen("pattern-on",draw);
   tick(975);
   assert(dp_locked && Mica::locked);
-  hostSide=HALO_PWR_LONG;tick(38);
-  assert(dp_locked && Privacy::mode==Privacy::Unlock);
+  hostWake=HALO_WAKE_BOOT;tick(38);
+  assert(dp_locked && Privacy::mode==Privacy::Unlock && Privacy::method==Mica::Screen::Pattern);
   pattern("14789");
   assert(dp_locked && Mica::locked && Privacy::feedback==Privacy::Denied);
   pattern("139");
@@ -340,6 +342,7 @@ int main() {
   pattern("12369");
   assert(!Mica::Screen::gate.enabled() && !dp_locked);
   gesture("swipe","up edge");
+  powerTests();
   openFormat();
   auto savedBattery=hostBattery;
   hostBattery.percent=34;
@@ -446,17 +449,42 @@ int main() {
   tick(65);
   const auto originalOptions=Mica::options();
   assert(ui.aod);
-  gesture("tap","233 340");
+  gesture("tap","233 279");
   assert(!ui.aod && !Mica::options().aod);
+  assert(hostRaise);
+  Preferences::failRaise=true;
+  gesture("tap","233 350");
+  settings_save_poll();
+  assert(!hostRaise && Mica::Screen::raiseSaveFailed && Preferences::raise);
+  Preferences::failRaise=false;hostms+=2300;
+  settings_save_poll();
+  assert(!Mica::Screen::raiseSaveFailed && !Preferences::raise);
+  Mica::Screen::raiseToWake=true;settings_load();tick(2);
+  assert(!Mica::Screen::raiseToWake && !hostRaise);
   captureScreen("screen-off",draw);
   for(unsigned i=0;i<1000;i++){mockMotion++;tick(1);}
   assert(pw_mode==PW_DARK && !panelLit && !halo_touch_is_on());
   assert(pw_held && Mica::radio==Mica::Radio::Phone && Phone::alwaysOn());
-  for(uint8_t reason:{HALO_WAKE_MOTION,HALO_WAKE_TIMER,HALO_WAKE_TOUCH}){
+  for(uint8_t reason:{HALO_WAKE_MOTION,HALO_WAKE_TIMER,HALO_WAKE_TOUCH,HALO_WAKE_RAISE}){
     hostWake=reason;tick(10);assert(pw_mode==PW_DARK && !panelLit);
   }
   hostWake=HALO_WAKE_BOOT;tick(15);
   assert(panelLit && halo_touch_is_on() && pw_mode==PW_ACTIVE);
+  gesture("tap","233 350");
+  settings_save_poll();
+  assert(hostRaise && Preferences::raise);
+  const auto originalLanguage=watch_language();
+  for(int i=0;i<4;i++){
+    watch_set_language(WatchLanguage(i));tick(2);
+    char name[44];snprintf(name,sizeof(name),"raise-%s",watch_language_code());captureScreen(name,draw);
+  }
+  watch_set_language(originalLanguage);
+  auto saver=Mica::options();saver.economy=true;Mica::change(saver);
+  tick(670);assert(!panelLit && !hostRaise);
+  hostWake=HALO_WAKE_RAISE;tick(3);assert(!panelLit);
+  saver.economy=false;Mica::change(saver);tick(3);
+  hostWake=HALO_WAKE_RAISE;tick(3);assert(panelLit && hostRaise && !dp_locked);
+  assert(pw_held && Phone::alwaysOn());
   hostSide=HALO_PWR_CLICK;tick(75);
   assert(dp_locked && Mica::locked && !panelLit && pw_mode==PW_DARK && Phone::alwaysOn());
   hostSide=HALO_PWR_LONG;tick(80);
@@ -854,5 +882,10 @@ int main() {
   assert(Mica::closing && recstate==RecordingState::Idle);
   tick(106); finish_shutdown();
   assert(offRequested);
+  Mica::closing=false;offRequested=false;hostBattery.percent=70;
+  finish_shutdown();tick(4);
+  holdBoth();assert(PowerMenu::visible && !offRequested);
+  dragPower(350);assert(Mica::closing && !offRequested);
+  tick(108);finish_shutdown();assert(offRequested);
   puts("Halo rendering, face swipe, assistant launch, start and stop on exit OK");
 }

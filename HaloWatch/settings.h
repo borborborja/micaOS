@@ -124,6 +124,10 @@ static int se_saved = -1, se_seen = -1;  // the brightness in flash; the last on
 static uint32_t se_changed_at;
 
 static bool se_lock_saved;
+static uint8_t se_minutes_saved;
+static uint32_t se_minutes_failed_at;
+static uint8_t se_raise_saved=1;
+static uint32_t se_raise_failed_at;
 static WatchLanguage se_language_saved;
 static uint32_t se_language_failed_at;
 static Mica::Connections::Order se_order_saved;
@@ -134,13 +138,29 @@ static void settings_load() {
   if (!se_prefs_ready) return;
   dp_value = se_saved = se_seen = constrain((int)se_prefs.getUChar("bright", DP_DEFAULT), 0, DP_STEPS);
   dp_locked = se_lock_saved = se_prefs.getBool("lock", false);
+  se_minutes_saved=Mica::Screen::validDelay(se_prefs.getUChar("lockMinutes",0));
+  Mica::Screen::lockMinutes=se_minutes_saved;
+  se_raise_saved=se_prefs.getUChar("raise",1)==1;
+  Mica::Screen::raiseToWake=se_raise_saved;
   const uint8_t language = se_prefs.getUChar("lang", (uint8_t)WatchLanguage::Catalan);
   se_language_saved = language < SE_LANG_N ? (WatchLanguage)language : WatchLanguage::Catalan;
   watch_set_language(se_language_saved);
   se_order_saved=Mica::Connections::decode(se_prefs.getUChar("networkOrder",0));
   Mica::Connections::order=se_order_saved;
 }
+static void save_screen_option(const char *key,uint8_t value,uint8_t &saved,
+                               uint32_t &failedAt,std::atomic<bool> &failed){
+  if(value!=saved && (!failedAt || millis()-failedAt>=2000)){
+    if(se_prefs_ready && se_prefs.putUChar(key,value)==sizeof(uint8_t))saved=value;
+    else failedAt=millis()|1;
+  }
+  if(value==saved)failedAt=0;
+  failed=failedAt!=0;
+}
 static void settings_save_poll() {  // from loop()
+  using namespace Mica::Screen;
+  save_screen_option("lockMinutes",lockMinutes,se_minutes_saved,se_minutes_failed_at,delaySaveFailed);
+  save_screen_option("raise",raiseToWake,se_raise_saved,se_raise_failed_at,raiseSaveFailed);
   const auto order=Mica::Connections::order.load();
   if(order==se_order_saved){
     se_order_failed_at=0;

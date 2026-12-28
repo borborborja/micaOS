@@ -100,9 +100,10 @@ Amb la segona distribució, toca **Apps** al panell de dreceres per obrir el men
 | Control | Què fa |
 |---|---|
 | Avisos | Obre la llista de notificacions. El nombre indica quantes hi ha desades al rellotge, incloses les que ja has llegit. |
+| Botó vermell | Obre el [menú d’apagada](boto.md#menú-dapagada). Des de la Mica desbloquejada també hi pots obrir Bluetooth o bloquejar la pantalla. |
 | Llanterna | Obre l’app de llum amb el darrer color i nivell que has triat. |
 | Silenci | Activa o desactiva **No molestis**. Mentre és actiu, els nous avisos del telèfon no s’afegeixen a la llista. Els anteriors es conserven. Les alarmes i el temporitzador continuen funcionant. |
-| Estalvi | Activa o desactiva l’estalvi de bateria. Redueix l’animació, ajusta l’espera a deu segons i desactiva la pantalla sempre activa. |
+| Estalvi | Activa o desactiva l’estalvi de bateria. Redueix l’animació, ajusta l’espera a deu segons i posa en pausa la pantalla sempre activa i el gest d’aixecar el canell. |
 | Apps | Obre el menú personalitzat. |
 | Dreceres | Mostra les tres accions que has assignat al [botó BOOT](boto.md). També hi arribes lliscant cap a l’esquerra des del panell. Toca una fila per executar-la. |
 | Ajustos | Obre la configuració del rellotge. |

@@ -1,5 +1,7 @@
 #pragma once
 #include "device.h"
+#include "screen_code.h"
+#include "screen_sleep.h"
 #include <Preferences.h>
 #include <stdio.h>
 
@@ -51,6 +53,10 @@ inline bool setDisplay(const char *s,size_t n){
   }
   auto o=Mica::options();
   switch(s[1]){
+    case 'r':
+      if(v>1 || !Mica::Screen::sensorReady)return false;
+      Mica::Screen::raiseToWake=v!=0;
+      return true;
     case 'a':if(v>1)return false;o.aod=v;break;
     case 'i':if(v>=5)return false;o.idle=v;break;
     case 'd':if(v>=5)return false;o.dark=v;break;
@@ -69,5 +75,14 @@ inline void describeDisplay(char (&out)[24],bool permanent){
   const auto o=Mica::options();
   snprintf(out,sizeof(out),"S1%d%d%d%d%d%d%d%d%d%03d",int(permanent),int(Mica::locked.load()),
       o.aod,o.idle,o.dark,o.dnd,o.economy,o.swipes,Mica::brightness.load(),o.volume);
+}
+// A separate extension keeps the existing S1 report byte-for-byte compatible.
+// The lock delay is informational. Only the watch can change it.
+inline void describeSleep(char (&out)[6]){
+  using namespace Mica::Screen;
+  char index='-';
+  const auto minutes=lockMinutes.load();
+  if(gate.enabled())for(unsigned i=0;i<sizeof(delays);++i)if(delays[i]==minutes)index=char('0'+i);
+  out[0]='S';out[1]='2';out[2]=raiseToWake?'1':'0';out[3]=sensorReady?'1':'0';out[4]=index;out[5]=0;
 }
 }

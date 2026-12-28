@@ -5,12 +5,20 @@ struct Preferences {
   inline static bool hasPeer=false;
   inline static uint8_t networkOrder=0;
   inline static bool failOrder=false;
+  inline static uint8_t lockMinutes=0;
+  inline static bool failLockMinutes=false;
+  inline static uint8_t raise=1;
+  inline static bool failRaise=false;
   bool phone=false;
   bool begin(const char *space,bool) { phone=!strcmp(space,"mica-pocket");return true; }
   void end(){}
   bool clear(){return true;}
   size_t getBytesLength(const char *key){return phone && hasPeer && !strcmp(key,"peer")?sizeof(peer):0;}
-  int getUChar(const char *key,unsigned char d) { return !strcmp(key,"networkOrder")?networkOrder:d; }
+  int getUChar(const char *key,unsigned char d) {
+    if(!strcmp(key,"lockMinutes"))return lockMinutes;
+    if(!strcmp(key,"raise"))return raise;
+    return !strcmp(key,"networkOrder")?networkOrder:d;
+  }
   bool getBool(const char *,bool d) { return d; }
   size_t putBytes(const char *key,void *src,size_t n) {
     if(phone && !strcmp(key,"peer") && n==sizeof(peer)){memcpy(peer,src,n);hasPeer=true;}
@@ -21,6 +29,14 @@ struct Preferences {
     memcpy(dest,peer,n);return n;
   }
   int putUChar(const char *key,int v) {
+    if(!strcmp(key,"raise")){
+      if(failRaise)return 0;
+      raise=uint8_t(v);
+    }
+    if(!strcmp(key,"lockMinutes")){
+      if(failLockMinutes)return 0;
+      lockMinutes=uint8_t(v);
+    }
     if(!strcmp(key,"networkOrder")){
       if(failOrder)return 0;
       networkOrder=uint8_t(v);

@@ -15,13 +15,15 @@
 // boot — the same press from the serial port.
 //
 // The lock (PWR, anywhere): a click locks — touches stop working (halo_touch_on: no taps, swipes or gestures) and the
-// brightness glides down to the slider's lowest step; a long press (~1.5 s, the power chip decides; holding 6–10 s
-// powers the board off in hardware) unlocks — the brightness glides back to the slider's value. While locked, a small
+// brightness glides down to the slider's lowest step. BOOT or a long PWR press opens the configured pad
+// or unlocks immediately if there is no code. While locked, a small
 // lock sits at the very top, where the Weather screen and the gallery show the time (that time gives way to it, ui_lock):
 // it fades and grows in, wiggles when the locked screen is touched, and opens (the open lock) as it fades out on
 // unlocking. The lock is kept in flash (settings.h): after a reboot the watch starts locked. Commands pwr / pwr long —
 // the same presses.
 // Included from HaloWatch.ino after face.h, before settings.h.
+
+#include "src/screen_sleep.h"
 
 #define DP_STEPS 8
 #define DP_DEFAULT 7  // = 180, the brightness before this screen existed
@@ -31,10 +33,12 @@ static const uint8_t DP_LEVEL[DP_STEPS + 1] = {24, 34, 48, 66, 90, 118, 150, 180
 #define DP_W 410.0f  // the pill: 205 dp x 52 dp
 #define DP_H 104.0f
 #define DP_BTN 96.0f  // "−" and "+" zones
-#define DP_HEAD_Y 96.0f
-#define DP_LABEL_Y 166.0f
-#define DP_SL_Y 240.0f
-#define DP_HINT_Y 396.0f
+#define DP_HEAD_Y 62.0f
+#define DP_LABEL_Y 112.0f
+#define DP_SL_Y 184.0f
+#define DP_SLEEP_Y 279.0f
+#define DP_RAISE_Y 350.0f
+#define DP_HINT_Y 407.0f
 static Layer dp_sleep;
 #define DP_PRIMARY 0xA8C7FA  // Wear OS 6 dark scheme
 #define DP_ON_PRIMARY 0x0B2A5C
@@ -119,9 +123,13 @@ static void display_enter() {
 }
 
 static void display_update(float dt) {
-  if(tapped(CX,340,324,62)){
+  if(tapped(CX,DP_SLEEP_Y,344,62)){
     ui.aod=!ui.aod;
     Mica::change(ui);
+    return;
+  }
+  if(tapped(CX,DP_RAISE_Y,314,62)){
+    Mica::Screen::raiseToWake=!Mica::Screen::raiseToWake;
     return;
   }
   HaloFinger &f = halo_finger;
@@ -144,11 +152,18 @@ static void display_update(float dt) {
 
 static void display_layout(const HaloView &v) {
   const char *title = tr(UI_DISPLAY), *label = tr(UI_BRIGHTNESS);
-  const char *hint = ui.aod?tr({"BOOT to turn off","BOOT para apagar","BOOT per apagar","BOOT per spegnere"}):
+  const bool raise=Mica::Screen::raiseToWake;
+  const char *hint=Mica::Screen::raiseSaveFailed?tr({"Save failed","Error al guardar","Error en desar","Errore salvataggio"}):
+      raise && !Mica::Screen::sensorReady?tr({"Sensor unavailable","Sin sensor","Sense sensor","Sensore assente"}):
+      raise && ui.economy?tr({"Paused by saver","En pausa por ahorro","En pausa per estalvi","In pausa per risparmio"}):
       tr({"BOOT to wake","BOOT para activar","BOOT per activar","BOOT per attivare"});
   if(dp_sleep.begin(v)){
-    dp_sleep.button(CX,340,324,60,ui.aod?tr({"Standby · Clock","Reposo · Reloj","Repòs · Rellotge","Riposo · Orologio"}):
+    dp_sleep.button(CX,DP_SLEEP_Y,344,60,ui.aod?tr({"Standby · Clock","Reposo · Reloj","Repòs · Rellotge","Riposo · Orologio"}):
         tr({"Standby · Screen off","Reposo · Apagada","Repòs · Apagada","Riposo · Spento"}),CARD_HI,tint());
+    dp_sleep.button(CX,DP_RAISE_Y,314,60,raise?
+        tr({"Raise to wake · On","Activar al levantar · Sí","Aixeca per activar · Sí","Alza per attivare · Sì"}):
+        tr({"Raise to wake · Off","Activar al levantar · No","Aixeca per activar · No","Alza per attivare · No"}),
+        raise?tint():CARD_HI,raise?0x10201C:TEXT);
     dp_sleep.finish();
   }
   text_mid(dp_head, t_title, title, halo_text_mid(t_title, title), CX, DP_HEAD_Y, 1, TEXT, 1, &halo_black);

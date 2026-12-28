@@ -45,6 +45,8 @@ build/wifi-join
 build/connections
 "${check[@]}" tests/wake.cpp -o build/wake
 build/wake
+"${check[@]}" -Ilibraries/Halo/src tests/raise.cpp -o build/raise
+build/raise
 "${check[@]}" tests/mini.cpp -o build/mini
 build/mini
 ffmpeg -v error -y -f lavfi -i 'testsrc2=s=640x480:r=1' -frames:v 1 -c:v mjpeg -q:v 3 -pix_fmt yuvj420p -f image2 build/camera-test.jpeg

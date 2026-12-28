@@ -63,7 +63,7 @@ final class Dashboard {
   }
   private String key(){
     return link.summary()+"|"+link.pairingHint+"|"+link.pairingError+"|"+(link.appearance==null?"":link.appearance.packet())+"|"+WristService.keeping(link)+"|"+
-      (link.settings==null?"":link.settings.permanent+link.settings.standby())+"|"+m.wakeTitle();
+      (link.settings==null?"":link.settings.permanent+link.settings.standby()+link.settings.lockLabel())+"|"+m.wakeTitle();
   }
   void refresh(){
     if(!signature.equals(key()))m.refreshDashboard();
@@ -84,7 +84,7 @@ final class Dashboard {
         working?(link.pairingHint.isEmpty()?"Cercant…":"Connectant…"):
         !link.pairingError.isEmpty()?"No s’ha connectat":"El teu rellotge",25,INK);
     head.setLetterSpacing(-.025f);head.setMaxLines(2);head.setEllipsize(android.text.TextUtils.TruncateAt.END);
-    String note=link.limited()?"Mantén premut PWR per desbloquejar el rellotge.":on?(link.watchLocked?"Bloquejat. Pots canviar els ajustos de la pantalla i l’esfera.":"Connectat per Bluetooth. Els canvis s’apliquen al rellotge."):
+    String note=link.limited()?"Prem BOOT per desbloquejar. Amb versions anteriors, mantén premut PWR.":on?(link.watchLocked?"Bloquejat. Pots canviar els ajustos de la pantalla i l’esfera.":"Connectat per Bluetooth. Els canvis s’apliquen al rellotge."):
         link.radioOff?"Activa el Bluetooth del mòbil. L’enllaç es reprendrà sol.":
         link.waiting?"Quan torni a ser a prop, la Mica es connectarà sola.":
         !link.pairingHint.isEmpty()?link.pairingHint:
@@ -121,20 +121,35 @@ final class Dashboard {
     title(body,"Configura el rellotge");
     if(w==null)action(body,USB,PEACH,"Instal·la per USB","Actualitza o formata el rellotge",m::openUsb);
     action(body,MOON,MINT,"Pantalla i repòs",w==null?"Brillantor i pantalla apagada":w.standby(),this::openDisplay);
+    action(body,LOCK,SKY,"Bloqueig de pantalla",w==null?"PIN, patró i temps de bloqueig":w.lockLabel(),this::lockGuide);
     action(body,FACE,VIOLET,"Esfera i aparença","Nom, color, personatge i idioma",()->m.needsWatch(()->m.requestProfile("H?")));
     if(w!=null)action(body,USB,PEACH,"Instal·la per USB","Actualitza o formata el rellotge",m::openUsb);
     action(body,WIFI,SKY,"Wi-Fi i punt d’accés","Xarxes i prioritat de connexió",this::wifi);
     action(body,HOME,MINT,"Inici i ginys","Ordena les pàgines del rellotge",()->workshop("arrange"));
     action(body,APPS,VIOLET,"Apps i mascotes","Instal·la i personalitza",()->workshop("pets"));
     action(body,BELL,PEACH,m.wakeTitle(),"Crea i comparteix alarmes",m::openWake);
-    action(body,LOCK,SKY,"Bloqueig de pantalla","PIN o patró al rellotge",()->m.guide("PIN o patró",
-      "Al rellotge, obre Ajustos → Bloqueig. Tria un PIN de 6 xifres o uneix almenys 4 punts i repeteix el dibuix.\n\nPer canviar de mètode, treu primer el bloqueig actual. Per obrir el rellotge, mantén premut PWR. Si oblides el codi, caldrà esborrar les dades locals."));
+    action(body,MOON,PEACH,"Botons i apagada","Obre les dreceres de la Mica",this::buttonsGuide);
+  }
+  private void lockGuide(){
+    WatchSettings w=link.settings;
+    String current=w!=null && w.hasSleep?w.lockLabel()+".\n\n":"";
+    m.guide("Bloqueig de pantalla",current+
+        "A la Mica, obre Ajustos → Bloqueig. Tria un PIN de 6 xifres o uneix almenys 4 punts i repeteix el dibuix.\n\n"+
+        "Amb USB beta 4, toca Bloqueja en repòs. El bloqueig pot ser immediat o al cap de 5, 10, 15, 20 o 30 minuts. Durant aquest temps, qualsevol persona pot obrir el rellotge.\n\n"+
+        "El temps comença quan la pantalla entra sola en repòs. Si la bloqueges a mà o reinicies la Mica, et demanarà el codi de seguida.\n\n"+
+        "Per canviar de mètode, treu primer el bloqueig actual. Si oblides el codi, caldrà esborrar les dades locals.");
+  }
+  private void buttonsGuide(){
+    m.guide("Botons i apagada","Amb USB beta 4, prem BOOT una vegada per activar la Mica i obrir el PIN o el patró, si en tens. Amb versions anteriors, mantén premut PWR.\n\n"+
+        "Per veure l’hora, aixeca el canell. Pots activar o desactivar el gest a Pantalla i repòs.\n\n"+
+        "Per apagar, mantén premuts BOOT i PWR alhora. Deixa’ls anar quan aparegui el menú i llisca per apagar. També hi pots entrar des del botó vermell de les dreceres.\n\n"+
+        "Amb la Mica desbloquejada, el menú permet bloquejar-la o obrir Bluetooth.");
   }
   private void wifi(){
     new AlertDialog.Builder(m).setTitle("Configura la Wi-Fi")
       .setItems(new String[]{"Xarxes de la Mica per Bluetooth","Punt d’accés de la Mica · Sense vincular","Internet des del mòbil","Prioritat de connexió al rellotge"},(d,i)->{
         if(i==0){m.needsWatch(()->workshop("wifi"));return;}
-        if(i==3){m.guide("Prioritat de connexió","Al rellotge amb USB beta 3, obre Ajustos → Connexions i tria Bluetooth » Wi-Fi o l’ordre invers. Amb Quan calgui estalvies bateria.\n\nDesa fins a cinc xarxes de 2,4 GHz a Wi-Fi. Android no comparteix les claus amb Pocket. Per recuperar el Bluetooth amb l’app en segon pla, activa Sempre connectada.");return;}
+        if(i==3){m.guide("Prioritat de connexió","Al rellotge amb USB beta 3 o posterior, obre Ajustos → Connexions i tria Bluetooth » Wi-Fi o l’ordre invers. Amb Quan calgui estalvies bateria.\n\nDesa fins a cinc xarxes de 2,4 GHz a Wi-Fi. Android no comparteix les claus amb Pocket. Per recuperar el Bluetooth amb l’app en segon pla, activa Sempre connectada.");return;}
         if(i==2){m.guide("Comparteix internet","Activa el punt d’accés del mòbil a 2,4 GHz. Al rellotge obre Ajustos → Wi-Fi → Cerca xarxes, tria la xarxa del mòbil i escriu la clau. No cal Bluetooth.");return;}
         new AlertDialog.Builder(m).setTitle("Sense Bluetooth")
           .setMessage("1. Al rellotge, obre Apps → Panell web.\n\n2. Escaneja el primer QR amb la càmera del mòbil i mantén la connexió encara que no hi hagi internet.\n\n3. Toca el QR del rellotge i escaneja el segon, o obre http://192.168.4.1 al navegador. Escriu el PIN del rellotge.")
@@ -145,7 +160,7 @@ final class Dashboard {
       }).setNegativeButton("Tanca",null).show();
   }
   private void workshop(String page){
-    if(link.watchLocked)m.guide("Desbloqueja la Mica","Mantén premut PWR i desbloqueja el rellotge per gestionar les xarxes, l’inici o les apps.");
+    if(link.watchLocked)m.guide("Desbloqueja la Mica","Prem BOOT i desbloqueja el rellotge per gestionar les xarxes, l’inici o les apps. Amb versions anteriors, mantén premut PWR.");
     else m.openWorkshop(page);
   }
   private void openDisplay(){
@@ -191,15 +206,23 @@ final class Dashboard {
   }
   private void controls(WatchSettings w){
     LinearLayout list=displayBody;list.removeAllViews();
-    TextView hint=text(list,w.economy?"L’estalvi apaga la pantalla al cap de 10 s.":w.ambient?
-        "En repòs es veurà l’hora amb poca llum.":"En repòs no es veu res. Prem BOOT per despertar-la.",14,MUTED);
+    TextView hint=text(list,w.economy?"L’estalvi apaga la pantalla al cap de 10 s i pausa el gest d’aixecar.":w.ambient?
+        "En repòs es veurà l’hora amb poca llum.":w.raise&&w.sensor?"Pantalla apagada. Aixeca el canell o prem BOOT per activar-la.":
+        "En repòs no es veu res. Prem BOOT per activar-la.",14,MUTED);
     hint.setPadding(dp(4),dp(4),dp(4),dp(5));
     LinearLayout options=m.row(list);
     m.button(options,"Apagada",w.ambient?INK:MINT,()->send("Sa0"));
     m.button(options,"Amb hora",w.ambient?MINT:INK,()->send("Sa1"));
     confirmation=text(list,"",13,MINT);
     confirmation.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    if(w.sensor){
+      action(list,MOON,MINT,"Aixeca per activar",w.raise?(w.economy?"En pausa per estalvi":"Activat · Aixeca el canell"):"Desactivat",
+          ()->choose('r',"Aixeca per activar",new String[]{"Desactivat","Activat"},w.raise?1:0));
+    }else if(!w.hasSleep){
+      action(list,USB,PEACH,"Aixeca per activar","Actualitza la Mica a USB beta 4",()->{display.dismiss();m.openUsb();});
+    }else text(list,"El sensor de moviment no està disponible. Prem BOOT per activar la pantalla.",14,PEACH);
     action(list,MOON,MINT,"Entra en repòs",WatchSettings.IDLE[w.idle],()->choose('i',"Entra en repòs",WatchSettings.IDLE,w.idle));
+    action(list,LOCK,SKY,"Bloqueig de pantalla",w.lockLabel(),this::lockGuide);
     if(w.ambient)action(list,FACE,SKY,"Apaga del tot",WatchSettings.DARK[w.dark],()->choose('d',"Apaga després de mostrar l’hora",WatchSettings.DARK,w.dark));
     slider("Brillantor",w.brightness,8,'b');
     slider("Volum",w.volume,100,'v');

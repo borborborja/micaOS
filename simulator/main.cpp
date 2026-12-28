@@ -378,6 +378,8 @@ API(pointer) void pointer(int x,int y,int down) {
 }
 API(cancelButtons) void cancelButtons(){
   hostBootHeld=hostBoot=false;
+  powerChord={};
+  hostSide=0;
   cancel_keys();
   if(pressBoot)claw_stop();
 }
@@ -423,10 +425,13 @@ API(homePreview) const char *homePreview(){
   return HomePages::mode==HomePages::Closed?HomePages::order.pages:HomePages::draft.pages;
 }
 API(key) void key(int id,int down) {
-  if (!id) {hostBootHeld=down;hostBoot=down;}
-  else if (down) hostSide=down==1?HALO_PWR_CLICK:HALO_PWR_LONG;
-  if (down && (pw_mode==PW_DARK || pw_mode==PW_AOD)) pw_cmd_wake=true;
+  if (!id) {
+    hostBootHeld=down;
+    if(down && (pw_mode==PW_DARK || pw_mode==PW_AOD))hostWake=HALO_WAKE_BOOT;
+    else hostBoot=down;
+  }else if(down)hostSide|=down==1?HALO_PWR_CLICK:down==2?HALO_PWR_LONG:down==3?HALO_PWR_DOWN:HALO_PWR_UP;
 }
+API(powerMenuOpen) int powerMenuOpen(){return PowerMenu::visible;}
 API(nickname) char *nickname(){return Demo::nickname;}
 API(personalize) void personalize(int pixel,int color,int face,int language){
   auto o=Mica::options();
@@ -437,11 +442,15 @@ API(personalize) void personalize(int pixel,int color,int face,int language){
   pw_active_us=esp_timer_get_time();
 }
 API(action) void action(int page) {
+  if(page==31){
+    ++mockMotion;
+    if(hostRaise && (pw_mode==PW_DARK || pw_mode==PW_AOD))hostWake=HALO_WAKE_RAISE;
+    return;
+  }
   if(dp_locked && Mica::Screen::gate.enabled())return;
   pw_active_us=esp_timer_get_time();
   if(pw_mode!=PW_ACTIVE)pw_wake(HALO_WAKE_TIMER);
   #ifndef MICA_WEB
-  if(page==31){++mockMotion;return;}
   if(page==32 && !webShown){
     Phone::simulateLink(true);
     Mica::Card message{};

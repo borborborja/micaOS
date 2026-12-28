@@ -8,7 +8,7 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 
 ## Instal·la l’aplicació
 
-- **Android 13 o posterior.** Instal·la la beta **Mica Pocket 0.9.0-rc15.3** des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android) o amb [el mateix APK signat](https://github.com/borborborja/micaOS/releases/download/pocket-v0.9.0-rc15.3/Mica-Pocket-0.9.0-rc15.3.apk). El mateix paquet inclou els ajustos, la connexió Bluetooth i el firmware per cable. Si utilitzes la RC15 anterior, llegeix primer les instruccions de migració.
+- **Android 13 o posterior.** Instal·la la beta **Mica Pocket 0.9.0-rc15.4** des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android) o amb [el mateix APK signat](https://github.com/borborborja/micaOS/releases/download/pocket-v0.9.0-rc15.4/Mica-Pocket-0.9.0-rc15.4.apk). El mateix paquet inclou els ajustos, la connexió Bluetooth i el firmware per cable. Si utilitzes la RC15 anterior, llegeix primer les instruccions de migració.
 - **macOS 14 o posterior, Intel o Apple Silicon.** Descomprimeix [Pocket per a macOS](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-Pocket-macOS.zip) i mou **Mica Pocket** a Aplicacions. La candidata té signatura local i no està notaritzada. Verifica la procedència i l’empremta del paquet. Si la teva política de seguretat exigeix una aplicació notaritzada, pots [compilar-la localment](desenvolupament.md). Mantén l’aplicació oberta per utilitzar l’enllaç.
 - **iPhone amb iOS 17 o posterior.** Descarrega el [codi de la RC15](https://github.com/borborborja/micaOS/releases/tag/micaOS-v0.9.0-rc15). En un Mac amb Xcode 26, obre `companion/apple/MicaPocket.xcodeproj`. A **Project → Build Settings** canvia `MICA_APP_ID` per un identificador teu. Tria el teu equip a **Signing & Capabilities** dels dos objectius, **MicaPocket** i **MicaWrist**. Si no utilitzes HealthKit o el teu equip no el pot signar, posa `MICA_HEALTH=NO` al projecte. Selecciona l’esquema MicaPocket, l’iPhone autoritzat i **Product → Run**. Els dos projectes necessiten signatura de desenvolupament. No hi ha cap IPA ni distribució a TestFlight. L’entorn de preparació no disposava dels SDK d’iOS i watchOS.
 
@@ -16,7 +16,7 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 
 ### Comprova la versió d’Android
 
-Obre **Ajustos** al mòbil. A la part superior hi ha de dir **Mica Pocket · 0.9.0-rc15.3**. Si ja tens la beta 0.9.0-rc15.1 o la 0.9.0-rc15.2, actualitza-la directament. Conservaràs les dades del mòbil. Si F-Droid no ofereix la beta d’entrada, actualitza el catàleg **Borja · Apps**, obre la fitxa de Mica Pocket i selecciona **Versions → 0.9.0-rc15.3**.
+Obre **Ajustos** al mòbil. A la part superior hi ha de dir **Mica Pocket · 0.9.0-rc15.4**. Si ja tens una beta de la 0.9.0-rc15.1 a la 0.9.0-rc15.3, actualitza-la directament. Conservaràs les dades del mòbil. Si F-Droid no ofereix la beta d’entrada, actualitza el catàleg **Borja · Apps**, obre la fitxa de Mica Pocket i selecciona **Versions → 0.9.0-rc15.4**.
 
 ## Passa de la RC15 a Mica Pocket
 
@@ -28,8 +28,8 @@ Aquesta beta és per a la **Waveshare ESP32-S3 Touch AMOLED 1.75C de 32 MB**. El
 
 1. Acaba les gravacions i les transferències. Carrega el mòbil i el rellotge. Conserva una còpia dels fitxers importants.
 2. Connecta la placa amb un **cable USB de dades**. El telèfon ha de fer d’amfitrió USB. Activa OTG si el mòbil ho demana.
-3. Obre **Rellotge → Instal·la per USB**. El firmware **micaOS 0.9.0-rc15 · USB beta 3** està inclòs a l’APK i funciona sense internet ni Bluetooth.
-4. Si vols actualitzar i mantenir les dades, deixa seleccionat **Actualitza i conserva les dades**. Toca **Comprova el cable**, accepta l’accés USB i confirma amb **Instal·la**. Espera que arrenqui el rellotge i deixa’l engegat almenys 15 segons. A **Ajustos → Sistema** veuràs **USB beta 3**.
+3. Obre **Rellotge → Instal·la per USB**. El firmware **micaOS 0.9.0-rc15 · USB beta 4** està inclòs a l’APK i funciona sense internet ni Bluetooth.
+4. Si vols actualitzar i mantenir les dades, deixa seleccionat **Actualitza i conserva les dades**. Toca **Comprova el cable**, accepta l’accés USB i confirma amb **Instal·la**. Espera que arrenqui el rellotge i deixa’l engegat almenys 15 segons. A **Ajustos → Sistema** veuràs **USB beta 4**.
 5. Si el port no apareix, comprova el cable i el mode OTG. Amb la placa apagada, mantén premut **BOOT** mentre connectes el cable. Deixa anar BOOT quan aparegui el port i torna-ho a provar.
 
 El mòbil verifica el model de xip, la capacitat, el carregador i les particions. Escriu a la partició d’aplicació inactiva i compara el resultat abans de seleccionar-la per a l’arrencada. Si el primer inici falla, el carregador pot recuperar la versió anterior.
@@ -42,7 +42,7 @@ El mòbil verifica el model de xip, la capacitat, el carregador i les particions
 
 ### Des del rellotge
 
-Amb **USB beta 3** instal·lat, ves al final d’**Ajustos → Formata**. Acaba les gravacions i les transferències. Connecta l’USB o carrega la bateria almenys fins al 35 %. Toca **Continua** o verifica el PIN o patró actual. Mantén premut **Mantén 3 s** fins que la barra s’ompli. Si deixes anar el dit abans, encara pots cancel·lar. El rellotge conserva el sistema instal·lat.
+Amb **USB beta 4** instal·lat, ves al final d’**Ajustos → Formata**. Acaba les gravacions i les transferències. Connecta l’USB o carrega la bateria almenys fins al 35 %. Toca **Continua** o verifica el PIN o patró actual. Mantén premut **Mantén 3 s** fins que la barra s’ompli. Si deixes anar el dit abans, encara pots cancel·lar. El rellotge conserva el sistema instal·lat.
 
 | Avís | Confirmació | Progrés |
 |---|---|---|
@@ -67,8 +67,21 @@ Després del format, torna a configurar la Mica i vincula-la si vols utilitzar B
 - **Connexió habitual.** Obre **Bluetooth → Mostra el PIN Bluetooth** al rellotge i **Connecta per Bluetooth** a l’app. Escriu les sis xifres si Android les demana. El rellotge recordarà el darrer mòbil vinculat i en arrencar el buscarà durant tres minuts en el mode **Quan calgui**. Si tries una prioritat automàtica, el seguirà esperant mentre estigui vinculat. Obre l’app per recuperar la connexió.
 - **Sempre connectada.** Activa l’interruptor homònim a l’app i permet les notificacions. Al rellotge connectat, toca **Bluetooth → Sempre actiu → Autoritza**. La notificació d’Android permet aturar l’enllaç. Aquest mode consumeix més bateria. Amb el rellotge bloquejat podràs canviar l’esfera, la pantalla, els gestos i el volum des del mòbil autoritzat. Les notes tenen permisos propis.
 - **Repòs sense llum.** A l’app tria **Pantalla i repòs → Apagada**. També ho pots fer a **Ajustos → Pantalla** al rellotge. Prem **BOOT** per despertar-lo. La gravació activa conserva l’indicador de privacitat.
-- **Patró.** Al rellotge, obre **Ajustos → Bloqueig → Crea un patró**. Uneix un mínim de quatre punts i repeteix el dibuix. Si ja hi ha un PIN, treu-lo primer amb el codi actual. Mantén premut **PWR** per desbloquejar. Si oblides el patró caldrà esborrar les dades locals.
+- **Patró.** Al rellotge, obre **Ajustos → Bloqueig → Crea un patró**. Uneix un mínim de quatre punts i repeteix el dibuix. Si ja hi ha un PIN, treu-lo primer amb el codi actual. Prem **BOOT** una vegada per obrir el patró. En versions anteriors, mantén premut **PWR**. Si oblides el patró caldrà esborrar les dades locals.
 - **Sense mòbil vinculat.** Obre **Apps → Panell web** o **Bluetooth → Wi-Fi · Codi QR** amb Bluetooth desconnectat. El primer QR connecta el mòbil a la xarxa del rellotge. Toca el QR per veure el segon i el PIN del panell. També pots obrir [el panell local](http://192.168.4.1/). Per compartir internet del mòbil, activa un punt d’accés de 2,4 GHz i tria’l a **Ajustos → Wi-Fi**.
+
+## Activa la pantalla i tria quan es bloqueja
+
+Amb **USB beta 4**, prem **BOOT** una vegada per activar la Mica. Si ja està bloquejada hi veuràs el PIN o el patró. Si no tens codi, s’obre directament.
+
+| Pantalla | Espera abans del codi | Apagada |
+|---|---|---|
+| ![Repòs amb pantalla apagada i gest actiu](previews/raise-ca.png) | ![Tria entre sis terminis](previews/delay-options-ca.png) | ![Menú amb el control lliscant i dues dreceres](previews/power-menu.png) |
+
+- **Aixeca per activar** ve activat. A la Mica, obre **Ajustos → Pantalla**. A Pocket, obre **Rellotge → Pantalla i repòs**. Desactiva el gest si la portes a la butxaca. Funciona amb el rellotge atenuat o la pantalla apagada. L’estalvi de bateria el posa en pausa.
+- Deixa la Mica quieta un parell de segons. Aixeca-la, gira la pantalla cap a tu i atura el moviment un instant. Si està bloquejada, veuràs l’hora i un cadenat. El gest no allarga el temps disponible per entrar sense codi.
+- Si tens PIN o patró, a la Mica obre **Ajustos → Bloqueig → Bloqueja en repòs**. Tria **Immediat** (valor inicial) o **5, 10, 15, 20 o 30 minuts**. El temps comença quan la pantalla entra sola en repòs. Fins que s’acabi, qualsevol persona pot obrir la Mica. El bloqueig manual i el reinici sempre demanen el codi. Pocket mostra el termini, que només es pot canviar al rellotge.
+- Per apagar amb la Mica encesa, **mantén premuts BOOT i PWR alhora** i deixa’ls anar quan aparegui el menú. També pots tocar el botó vermell del panell de dreceres. Llisca cap a la dreta per apagar. Amb el rellotge desbloquejat també pots tocar **Bloqueja** o **Bluetooth**.
 
 ## El Taller des del Mac
 
@@ -94,7 +107,7 @@ El Taller de [Mica Web](mica-web.md) comparteix l’editor i els paquets amb Poc
 
 ## Prioritat de connexions
 
-Amb **USB beta 3** al rellotge, obre **Ajustos → Connexions** i tria **Bluetooth » Wi-Fi** per donar preferència al mòbil. L’ordre es desa al rellotge. Si vols que Android reprengui l’enllaç amb Pocket en segon pla, activa **Sempre connectada** a Pocket. Per configurar el rellotge bloquejat també cal acceptar **Sempre actiu** al canell. [Ordre invers, consum i límits de cada servei](connexions.md#tria-la-prioritat-al-rellotge).
+Amb **USB beta 4** al rellotge, obre **Ajustos → Connexions** i tria **Bluetooth » Wi-Fi** per donar preferència al mòbil. L’ordre es desa al rellotge. Si vols que Android reprengui l’enllaç amb Pocket en segon pla, activa **Sempre connectada** a Pocket. Per configurar el rellotge bloquejat també cal acceptar **Sempre actiu** al canell. [Ordre invers, consum i límits de cada servei](connexions.md#tria-la-prioritat-al-rellotge).
 
 ## Xarxes Wi-Fi
 

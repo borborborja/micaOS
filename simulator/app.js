@@ -102,12 +102,15 @@
     if(state&(1<<19)) {
       label="Apagat";
       tip="El rellotge s’ha apagat. Prem Reinicia per tornar a començar.";
+    } else if(g.powerMenuOpen()) {
+      label="Apagada";
+      tip="Llisca el botó vermell cap a la dreta per apagar o toca Cancel·la per tornar.";
     } else if(state&4096) {
       label="Bloquejat";
-      tip="Mantén premut PWR durant un segon per desbloquejar el rellotge.";
+      tip="Prem BOOT una vegada per desbloquejar el rellotge.";
     } else if(sleep>=2) {
       label=sleep===2?"Repòs":sleep===4?(note===3?"En pausa":"Gravant"):"Pantalla apagada";
-      tip="Toca l’esfera o prem BOOT per despertar el rellotge.";
+      tip="Prem BOOT o prova Aixeca el canell per activar el rellotge.";
     } else if(state&(1<<30)) {
       label="Avís";
       tip="Toca Tanca o ajorna l’avís cinc minuts. Pots saltar aquest temps amb «Ves a l’avís».";
@@ -119,7 +122,7 @@
     } else if(panel){
       route=panel<3?43:44;
       label=["","Dreceres","Dreceres BOOT","Avisos","Avís"][panel];
-      tip=["","Toca la llanterna o ajusta la brillantor. A Dreceres tens les accions del botó BOOT.",
+      tip=["","Toca el botó vermell per obrir el menú d’apagada o ajusta la brillantor.",
         "Toca una fila per executar la drecera. Per canviar-la, obre Botó BOOT a Fes-la teva.",
         "Prem Missatge per simular un avís. Toca una targeta per llegir-la. Llisca des de la vora inferior per sortir.",
         "Treu elimina només la còpia del rellotge. Toca Torna per veure la llista."][panel];
@@ -231,18 +234,26 @@
   for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,release);
   window.addEventListener("blur",()=>release());
   function hardwareKey(key,button) {
-    let pressed=null,started=0;
+    let pressed=null,started=0,longPress=0;
     function press(id) {
       if(pressed!==null)return;
       pressed=id;started=performance.now();
       button.classList.add("down");
-      if(key===0){g.key(0,1);draw();}
+      if(key===0)g.key(0,1);
+      else{
+        g.key(1,3);
+        longPress=setTimeout(()=>{longPress=0;g.key(1,2);draw()},1500);
+      }
+      draw();
     }
     function lift(id,cancel=false) {
       if(id===null || pressed!==id)return;
       pressed=null;button.classList.remove("down");
       if(key===0){if(cancel)g.cancelButtons();else g.key(0,0)}
-      else if(!cancel)g.key(1,performance.now()-started>720?2:1);
+      else{
+        if(longPress && !cancel)g.key(1,performance.now()-started>720?2:1);
+        clearTimeout(longPress);longPress=0;g.key(1,4);
+      }
       draw();
     }
     button.addEventListener("pointerdown",e=>{

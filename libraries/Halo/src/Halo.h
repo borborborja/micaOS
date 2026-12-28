@@ -54,7 +54,8 @@ bool halo_boot_click();  // кнопку BOOT (GPIO0) нажали — в это
 // Кнопка PWR — её читает чип питания AXP2101 (опрос раз в 100 мс): что было с прошлого вызова — биты HALO_PWR_*.
 // Короткое — после отпускания; долгое — через ~1,5 с, пока ещё держат (держать 6–10 с — плата выключится аппаратно).
 // Команды pwr и pwr long — то же из порта. Нужен тач (cfg.touch): чип на его шине
-enum : uint8_t { HALO_PWR_CLICK = 1, HALO_PWR_LONG = 2 };
+// Edges let the watch reserve BOOT while the power key is also held.
+enum : uint8_t { HALO_PWR_CLICK = 1, HALO_PWR_LONG = 2, HALO_PWR_DOWN = 4, HALO_PWR_UP = 8 };
 uint8_t halo_pwr_event();
 // Батарея — от того же чипа питания, раз в 2 с (из любой задачи; команда battery — в журнал)
 struct HaloBattery {
@@ -107,7 +108,7 @@ bool halo_finger_blocked();
 // спящую не прошить), а только «притворяется»: те же пробуждения, тот же halo_woke(), кадры идут как обычно.
 // Кнопка PWR не будит: её сигнал к ESP32 не подведён. Время во сне считает быстрый RC-генератор ÷ 256: ~0,03 %
 // (по умолчанию медленный — спешил на 0,5 %)
-enum : uint8_t { HALO_WAKE_TOUCH = 1, HALO_WAKE_BOOT, HALO_WAKE_MOTION, HALO_WAKE_TIMER };
+enum : uint8_t { HALO_WAKE_TOUCH = 1, HALO_WAKE_BOOT, HALO_WAKE_MOTION, HALO_WAKE_TIMER, HALO_WAKE_RAISE };
 void halo_sleep(uint32_t ms = 0);
 void halo_resume();  // frame task only, also clear a pending simulated sleep on USB  // из update; уже спит («притворяясь») — только новый таймер
 uint8_t halo_woke();               // в update: первый кадр после сна — чем разбудили (HALO_WAKE_*), иначе 0
@@ -120,6 +121,10 @@ void halo_stay_awake(bool hold);   // не засыпать по-настоящ�
 // положат и снова не возьмут.
 // Звать в setup (ждёт датчик до 0,5 с); других данных датчик в этом режиме не даёт. Нужен тач (cfg.touch): шина его
 bool halo_motion_begin(int mg = 150);
+// Opt in to filtered motion wakes instead of any motion. False disables
+// motion wakes. Call from update, including on USB or with a radio active.
+// Returns false if the sensor became unavailable.
+bool halo_wake_on_raise(bool enable);
 uint32_t halo_motion_count();      // сколько раз сработал с запуска (растёт, пока плату двигают)
 
 // ---------- Что изменилось ----------

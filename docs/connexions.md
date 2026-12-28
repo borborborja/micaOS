@@ -30,7 +30,7 @@ La primera vegada, [instal·la micaOS per USB](guia.md). A partir d’aquí, tri
 
 ## Tria la prioritat al rellotge
 
-Amb el firmware **USB beta 3** de [Mica Pocket](pocket.md), obre **Ajustos → Connexions**. A dalt veuràs l’enllaç actiu i, si escau, el nom de la xarxa. Els botons de baix obren Bluetooth i les xarxes desades. El rellotge conserva la tria quan l’apagues.
+Amb el firmware **USB beta 3** o posterior de [Mica Pocket](pocket.md), obre **Ajustos → Connexions**. A dalt veuràs l’enllaç actiu i, si escau, el nom de la xarxa. Els botons de baix obren Bluetooth i les xarxes desades. El rellotge conserva la tria quan l’apagues.
 
 | Ordre | Com funciona |
 |---|---|

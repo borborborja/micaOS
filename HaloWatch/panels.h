@@ -76,10 +76,12 @@ static void quickLayout(){
   const unsigned n=Mica::cardCount(false);
   snprintf(text,sizeof(text),"%s · %u",tr(alerts),n);
   const uint32_t on=tint(),fg=n?0x10201C:TEXT;
-  layer.pill(CX,97,262,60,n?on:0x202929);
-  layer.label(ic24,"\uf0f3",145,97,n?fg:on);
-  layer.label(t24,text,CX,97,fg,1,138);
-  layer.label(ic24,"\uf054",321,97,fg,.72f);
+  layer.pill(195,97,210,60,n?on:0x202929);
+  layer.label(ic24,"\uf0f3",122,97,n?fg:on);
+  layer.label(t24,text,216,97,fg,1,143);
+  layer.disc(344,97,30,0x381F26);
+  layer.arc(344,99,13,4,.65f,HALO_PI*2-.65f,0xFFB4AB);
+  layer.pill(344,88,4,15,0xFFB4AB);
   for(unsigned i=0;i<6;i++){
     const int x=105+128*(i%3),y=i<3?187:286;
     const bool active=(i==Quiet && ui.dnd) || (i==Economy && ui.economy);
@@ -106,7 +108,8 @@ static void quickUpdate(){
     if(f.down)dp_set(int(lroundf((f.x-169)/16.f)));
     return;
   }
-  if(tapped(CX,97,270,66)){show(Inbox);return;}
+  if(tapped(344,97,64,64)){PowerMenu::requested=true;return;}
+  if(tapped(195,97,214,66)){show(Inbox);return;}
   if(tapped(CX,382,280,72)){
     if(f.x<156 || f.x>310)dp_set(dp_value+(f.x<CX?-1:1));
     else dp_set(int(lroundf((f.x-169)/16.f)));
