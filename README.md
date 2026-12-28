@@ -6,7 +6,7 @@ Un rellotge de codi obert amb un assistent de veu, esferes i apps personalitzabl
 
 **0.9.0-rc15 · Primera candidata pública.** Pots instal·lar-la a una Waveshare 1.75C de 32 MiB i cercar actualitzacions des del rellotge. Hem verificat la instal·lació i l’OTA en un ESP32-S3 emulat. Queden pendents les proves de pantalla, tàctil, àudio, autonomia i ràdios en una placa real. [Proves i criteris de producció](docs/release-checks.md).
 
-[Android](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-candidate.apk) · [Pocket per a macOS](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-Pocket-macOS.zip) · [Mica Web per a macOS](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-Web-0.9.0-rc15-macOS-arm64.zip) · [Kit MICA2](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-SDK-0.9.0-rc15.zip) · [Paquet amb les apps i les guies](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/micaOS-0.9.0-rc15-light.zip)
+[Mica Pocket per a Android · USB i Bluetooth](docs/pocket.md) · [Pocket per a macOS](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-Pocket-macOS.zip) · [Mica Web per a macOS](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-Web-0.9.0-rc15-macOS-arm64.zip) · [Kit MICA2](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-SDK-0.9.0-rc15.zip) · [Paquet amb les apps i les guies](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/micaOS-0.9.0-rc15-light.zip)
 
 | Mica | OpenClaw | Gravadora | Avui |
 |:---:|:---:|:---:|:---:|

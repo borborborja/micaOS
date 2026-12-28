@@ -100,11 +100,11 @@ static const SeRow SE_ROWS[] = {
     {MORE_TITLE, {"face, sound, power", "esfera, sonido, energía", "esfera, so, energia", "quadrante, audio, energia"}, "\uf004", 0x8BEBCC, &OPTIONS_SCREEN},
     {HomePages::title, {"faces and widgets","esferas y widgets","esferes i ginys","quadranti e widget"}, "\uf185", 0xFFCA83, &HomePages::screen},
     {WifiScreen::title, {"networks and status","redes y estado","xarxes i estat","reti e stato"}, "\uf0c1", 0xA8C7FA, &WifiScreen::screen},
-    {UI_DISPLAY, {"brightness", "brillo", "brillantor", "luminosità"}, "\uf042", 0xFDD663, &DISPLAY_SCREEN},
+    {UI_DISPLAY, {"brightness and sleep","brillo y reposo","brillantor i repòs","luce e riposo"}, "\uf042", 0xFDD663, &DISPLAY_SCREEN},
     {UI_BATTERY, {"level and history", "nivel e historial", "nivell i historial", "livello e cronologia"}, "\uf240", 0x5CF08A, &BATTERY_SCREEN},
     {UI_LANGUAGE, {"", "", "", ""}, "\uf0ac", SE_LANG_ACCENT, &LANGUAGE_SCREEN},
     {BackupScreen::title, {"Android and WebDAV","Android y WebDAV","Android i WebDAV","Android e WebDAV"}, "\uf0c1", 0x8BEBCC, &BackupScreen::screen},
-    {{"Screen PIN","PIN de pantalla","PIN de pantalla","PIN schermo"}, {"privacy","privacidad","privadesa","privacy"}, "\uf013", 0xCDB2FF, &Privacy::SETTINGS},
+    {{"Screen lock","Bloqueo","Bloqueig","Blocco schermo"}, {"PIN or pattern","PIN o patrón","PIN o patró","PIN o sequenza"}, "\uf013", 0xCDB2FF, &Privacy::SETTINGS},
     {ButtonSettings::title, {"double, triple, hold","doble, triple, largo","doble, triple, llarg","doppio, triplo, lungo"}, "\uf054", 0x8BEBCC, &ButtonSettings::screen},
     {{"System","Sistema","Sistema","Sistema"}, {"info and power","info y apagado","info i apagada","info e spegnimento"}, "\uf013", 0xFFB4AB, &SYSTEM_SCREEN},
 };

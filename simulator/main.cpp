@@ -366,7 +366,7 @@ API(shopName) char *shopName(){return ui.name;}
 API(pointer) void pointer(int x,int y,int down) {
   Demo::finger=down;
   Demo::px=constrain(x,0,465);Demo::py=constrain(y,0,465);
-  if (down && (pw_mode==PW_DARK || pw_mode==PW_AOD)) {pw_cmd_wake=true;hu_swallow_touch();}
+  if (down && ui.aod && (pw_mode==PW_DARK || pw_mode==PW_AOD)) {pw_cmd_wake=true;hu_swallow_touch();}
 }
 API(cancelButtons) void cancelButtons(){
   hostBootHeld=hostBoot=false;

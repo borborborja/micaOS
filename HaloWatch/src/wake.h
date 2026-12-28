@@ -255,7 +255,7 @@ class Sync {
       auto pick=nextAlarm(now,r.b);
       if(!pick){notice="U!time";return;}
       for(unsigned i=1;i<slots;i++)if(plan.at[i]==pick){notice="U!duplicate";return;}
-      char label[8];snprintf(label,sizeof(label),"%02u:%02u",unsigned(r.b/60),unsigned(r.b%60));
+      char label[12];snprintf(label,sizeof(label),"%02u:%02u",unsigned(r.b/60),unsigned(r.b%60));
       if(!list.at(now,pick,label,true))notice=list.count()>=Reminders::capacity?"U!full":"U!save";
     } else if(r.op=='x') {
       if(plan.at[r.b]!=r.c){notice="U!changed";return;}

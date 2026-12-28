@@ -1,0 +1,10 @@
+diff --git a/hw/xtensa/esp32s3.c b/hw/xtensa/esp32s3.c
+--- a/hw/xtensa/esp32s3.c
++++ b/hw/xtensa/esp32s3.c
+@@ -245,2 +245,6 @@ static void esp32s3_soc_add_periph_device(MemoryRegion *dest, void* dev, hwaddr
+     memory_region_init_alias(mr_apb, OBJECT(dev), name, mr, 0, memory_region_size(mr));
++    /* UART0's alternate FIFO mapping is used by the S3 ROM downloader. */
++    if (dport_base_addr == DR_REG_UART_BASE) {
++        memory_region_add_subregion_overlap(dest, 0x5ffd0000, mr_apb, 0);
++    }
+     g_free(name);

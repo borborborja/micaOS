@@ -17,6 +17,10 @@ temp=$(mktemp -d "$out/tmp.XXXXXX")
 trap 'rm -rf "$temp"' EXIT
 cd "$temp"
 mkdir classes dex assets
+if [[ $# != 0 && ( $# != 1 || "$1" != --with-firmware ) ]]; then
+  echo 'Usage: tools/android.sh [--with-firmware]' >&2; exit 2
+fi
+python3 "$src/../../tools/pocket_usb.py" "$temp/assets" "$@"
 python3 "$src/../../tools/diary.py" "$temp/assets/Calendari.html"
 python3 "$src/../../tools/atelier.py" "$temp/assets/Taller.html"
 "$bt/aapt2" compile --dir "$src/res" -o res.zip
@@ -24,7 +28,8 @@ python3 "$src/../../tools/atelier.py" "$temp/assets/Taller.html"
 javac -encoding UTF-8 --release 8 -classpath "$platform:$http" -d classes "$src"/src/cat/micaos/pocket/*.java
 jar cf app.jar -C classes .
 "$bt/d8" --min-api 33 --lib "$platform" --lib "$http" --output dex app.jar
-(cd dex && zip -q ../base.apk classes*.dex)
+# Keep timestamps from changing the signed APK when reproducing the build.
+(cd dex && export TZ=UTC && touch -t 200001010000 classes*.dex && zip -Xq ../base.apk classes*.dex)
 "$bt/zipalign" -P 16 -f 4 base.apk aligned.apk
 if [[ -n "${MICA_KEYSTORE:-}" ]]; then
   key=("$MICA_KEYSTORE" --ks-key-alias "${MICA_ALIAS:?}" --ks-pass env:MICA_STORE_PASS --key-pass env:MICA_KEY_PASS)

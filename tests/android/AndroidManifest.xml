@@ -5,5 +5,5 @@
   <application android:allowBackup="false" android:label="Mica · Tests">
     <receiver android:name="cat.micaos.pocket.DemoClock" android:exported="true" android:permission="android.permission.DUMP"/>
   </application>
-  <instrumentation android:name="cat.micaos.pocket.Check" android:targetPackage="cat.micaos.pocket"/>
+  <instrumentation android:name="cat.micaos.pocket.Check" android:targetPackage="cat.micaos.android"/>
 </manifest>

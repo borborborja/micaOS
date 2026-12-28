@@ -41,7 +41,7 @@ final class AutoCopies {
   private final Runnable timeout=this::reset;
 
   AutoCopies(Link link){
-    this.link=link;root=new File(link.ui.getFilesDir(),"notes");
+    this.link=link;root=new File(link.app.getFilesDir(),"notes");
     io.allowCoreThreadTimeOut(true);
     io.execute(()->{
       File[] old=root.listFiles((d,n)->n.startsWith(".mica-")&&n.endsWith(".part"));
@@ -63,8 +63,8 @@ final class AutoCopies {
     main.post(()->{
       if(current!=session||!link.archivePeer().equals(peer))return;
       link.archiveReply(payload);
-      if(saved)link.ui.receivedBackup();
-      else if(payload.startsWith("^!"))link.ui.status("Còpia pendent. Comprova l’espai i l’enllaç amb Pocket.");
+      if(saved && link.ui!=null)link.ui.receivedBackup();
+      else if(payload.startsWith("^!"))link.note("Còpia pendent. Comprova l’espai i l’enllaç amb Pocket.");
     });
   }
   private static void sync(File directory)throws Exception{
@@ -89,7 +89,7 @@ final class AutoCopies {
         if(op=='?'&&row.matches("[0-9a-f]{32}")){
           discard();
           nonce=row;
-          String signature=NoteInbox.challenge(key(link.ui,peer,false),nonce);
+          String signature=NoteInbox.challenge(key(link.app,peer,false),nonce);
           send(current,peer,"^+"+nonce+","+signature,false);
           return;
         }

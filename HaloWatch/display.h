@@ -34,7 +34,8 @@ static const uint8_t DP_LEVEL[DP_STEPS + 1] = {24, 34, 48, 66, 90, 118, 150, 180
 #define DP_HEAD_Y 96.0f
 #define DP_LABEL_Y 166.0f
 #define DP_SL_Y 240.0f
-#define DP_HINT_Y 334.0f
+#define DP_HINT_Y 396.0f
+static Layer dp_sleep;
 #define DP_PRIMARY 0xA8C7FA  // Wear OS 6 dark scheme
 #define DP_ON_PRIMARY 0x0B2A5C
 #define DP_OUTLINE 0x8E9099
@@ -118,6 +119,11 @@ static void display_enter() {
 }
 
 static void display_update(float dt) {
+  if(tapped(CX,340,324,62)){
+    ui.aod=!ui.aod;
+    Mica::change(ui);
+    return;
+  }
   HaloFinger &f = halo_finger;
   const float x0 = CX - DP_W / 2, x1 = CX + DP_W / 2, bx = x0 + DP_BTN, bw = DP_W - 2 * DP_BTN;
   const bool on_pill = fabsf(f.y0 - DP_SL_Y) < DP_H / 2 && f.x0 > x0 && f.x0 < x1;
@@ -138,8 +144,13 @@ static void display_update(float dt) {
 
 static void display_layout(const HaloView &v) {
   const char *title = tr(UI_DISPLAY), *label = tr(UI_BRIGHTNESS);
-  const char *hint = tr({"Press BOOT to turn the screen off", "Pulsa BOOT para apagar la pantalla",
-                         "Prem BOOT per apagar la pantalla", "Premi BOOT per spegnere lo schermo"});
+  const char *hint = ui.aod?tr({"BOOT to turn off","BOOT para apagar","BOOT per apagar","BOOT per spegnere"}):
+      tr({"BOOT to wake","BOOT para activar","BOOT per activar","BOOT per attivare"});
+  if(dp_sleep.begin(v)){
+    dp_sleep.button(CX,340,324,60,ui.aod?tr({"Standby · Clock","Reposo · Reloj","Repòs · Rellotge","Riposo · Orologio"}):
+        tr({"Standby · Screen off","Reposo · Apagada","Repòs · Apagada","Riposo · Spento"}),CARD_HI,tint());
+    dp_sleep.finish();
+  }
   text_mid(dp_head, t_title, title, halo_text_mid(t_title, title), CX, DP_HEAD_Y, 1, TEXT, 1, &halo_black);
   text_mid(dp_label, t20, label, halo_text_mid(t20, label), CX, DP_LABEL_Y, 1, DIM, 1, &halo_black);
   text_mid(dp_hint, t20, hint, halo_text_mid(t20, hint), CX, DP_HINT_Y, 1, DIM, 1, &halo_black);
@@ -175,6 +186,7 @@ static void display_layout(const HaloView &v) {
 }
 
 static void display_draw() {
+  dp_sleep.draw();
   halo_item_draw(dp_head), halo_item_draw(dp_label), halo_item_draw(dp_hint);
   halo_item_draw(dp_pill);
   for (int i = 0; i < 2; i++) halo_item_draw(dp_circle[i]), halo_item_draw(dp_icon[i]);

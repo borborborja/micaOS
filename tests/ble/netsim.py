@@ -20,7 +20,7 @@ from bumble.transport import open_transport
 ADB = ["adb", "-s", "emulator-5678"]
 TEST = "cat.micaos.pocket.test/cat.micaos.pocket.Check"
 PERMITTED = {"yes", "no", "glass", "lock", "unlock", "permit-notes", "speak-blocked", "speak-battery", "speak-sum", "speak-silent", "speak-original",
-             "wake-permit", "wake-add", "wake-stop", "wake-hold", "clock-stop"}
+             "wake-permit", "wake-add", "wake-stop", "wake-hold", "clock-stop", "always-on"}
 STAMP = time.monotonic()
 
 
@@ -176,6 +176,9 @@ class Watch:
                     result = self.ticket
                 elif query == "denied":
                     result = str(self.denied)
+                elif query == "interrupt" and self.active:
+                    await self.active.disconnect()
+                    result = "ok"
                 elif query == "handover" and self.active:
                     # Exercise the real bonded reconnect path with the same
                     # notice and peer-initiated disconnect as a switch to Wi-Fi.
@@ -240,12 +243,12 @@ class Watch:
                 if "Process crashed." in output:
                     # Only the disposable blank emulator, no data buffers.
                     with contextlib.suppress(subprocess.SubprocessError):
-                        summary=adb("shell","dumpsys","activity","exit-info","cat.micaos.pocket")
+                        summary=adb("shell","dumpsys","activity","exit-info","cat.micaos.android")
                         print("\n".join(summary.splitlines()[:24]))
                         crash=adb("logcat","-d","-b","crash","-t","64","AndroidRuntime:E","*:S")
                         print(crash[-3400:])
                         events=adb("logcat","-d","-b","events","-t","500","am_crash:I","am_kill:I","am_anr:I","am_proc_died:I","*:S")
-                        print("\n".join(row for row in events.splitlines() if "cat.micaos.pocket" in row)[-1600:])
+                        print("\n".join(row for row in events.splitlines() if "cat.micaos." in row)[-1600:])
                 raise RuntimeError(output[-2200:])
             if self.display.prompts != 1 or self.bonds < 2 or not self.drops or self.pets != 1 or self.denied != 1:
                 raise AssertionError("Pairing, transfer, note permissions or reconnect were not exercised")

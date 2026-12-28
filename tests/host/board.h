@@ -48,7 +48,8 @@ bool halo_power_off() { offRequested=true; return true; }
 void halo_audio_volume(int) {}
 void halo_sleep(uint32_t) {}
 void halo_resume() {}
-uint8_t halo_woke() {return 0;}
+static uint8_t hostWake;
+uint8_t halo_woke() {auto w=hostWake;hostWake=0;return w;}
 bool halo_asleep() {return false;}
 void halo_sleep_on_usb(bool) {}
 void halo_stay_awake(bool) {}
@@ -202,6 +203,9 @@ void portalConfirm(bool){}
 }
 namespace Phone {
 Snapshot sample;
+void permanent(bool on,uint32_t){sample.permanent=on;}
+void standalone(){enable(false);sample.permanent=sample.resuming=false;}
+bool alwaysOn(){return sample.permanent;}
 #ifndef MICA_SIM
 void enable(bool){}
 void allowNotes(bool){}
@@ -213,7 +217,7 @@ void decline(uint32_t call){rejected=call; Mica::alert={};}
 void cancel(){}
 void poll(){}
 #endif
-Snapshot snapshot(){return sample;}
+Snapshot snapshot(){sample.session=1;return sample;}
 }
 namespace Nearby {
 Snapshot sample;

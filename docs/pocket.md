@@ -4,15 +4,45 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 
 | Android | Notes | Gravació |
 |---|---|---|
-| ![Inici de Pocket](previews/phone-home-sync.png) | ![Detall de la nota](previews/phone-note.png) | ![Gravació en curs](previews/phone-recording.png) |
+| ![Inici de Pocket](previews/pocket-home-android.png) | ![Detall de la nota](previews/phone-note.png) | ![Gravació en curs](previews/phone-recording.png) |
 
 ## Instal·la l’aplicació
 
-- **Android 13 o posterior.** Descarrega [l’APK signat](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-candidate.apk) al telèfon. Obre el fitxer, comprova que el sistema t’ofereix instal·lar **Mica** i accepta el permís per a aquesta font si cal. Retira’l després de la instal·lació. Per conservar les dades, actualitza amb la mateixa identitat de signatura. El paquet s’ha provat en un emulador Android 14.
+- **Android 13 o posterior.** Instal·la la beta **Mica Pocket 0.9.0-rc15.1** des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android) o amb [el mateix APK signat](https://github.com/borborborja/micaOS/releases/download/pocket-v0.9.0-rc15.1/Mica-Pocket-0.9.0-rc15.1.apk). El mateix paquet inclou els ajustos, la connexió Bluetooth i el firmware per cable. Si utilitzes la RC15 anterior, llegeix primer les instruccions de migració.
 - **macOS 14 o posterior, Intel o Apple Silicon.** Descomprimeix [Pocket per a macOS](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-Pocket-macOS.zip) i mou **Mica Pocket** a Aplicacions. La candidata té signatura local i no està notaritzada. Verifica la procedència i l’empremta del paquet. Si la teva política de seguretat exigeix una aplicació notaritzada, pots [compilar-la localment](desenvolupament.md). Mantén l’aplicació oberta per utilitzar l’enllaç.
 - **iPhone amb iOS 17 o posterior.** Descarrega el [codi de la RC15](https://github.com/borborborja/micaOS/releases/tag/micaOS-v0.9.0-rc15). En un Mac amb Xcode 26, obre `companion/apple/MicaPocket.xcodeproj`. A **Project → Build Settings** canvia `MICA_APP_ID` per un identificador teu. Tria el teu equip a **Signing & Capabilities** dels dos objectius, **MicaPocket** i **MicaWrist**. Si no utilitzes HealthKit o el teu equip no el pot signar, posa `MICA_HEALTH=NO` al projecte. Selecciona l’esquema MicaPocket, l’iPhone autoritzat i **Product → Run**. Els dos projectes necessiten signatura de desenvolupament. No hi ha cap IPA ni distribució a TestFlight. L’entorn de preparació no disposava dels SDK d’iOS i watchOS.
 
 ![Aplicació de macOS](previews/apple-sm.png)
+
+## Passa de la RC15 a Mica Pocket
+
+La clau de la RC15 d’Android es va generar en un altre equip. Aquesta edició té un identificador nou, `cat.micaos.android`, i un certificat propi. Si encara fas servir **Mica**, obre **Notes** i exporta l’àudio i el text que només tinguis al telèfon. Guarda també la informació de l’assistent que necessitis. Desinstal·la l’app anterior i instal·la **Mica Pocket**. Hauràs de tornar a concedir els permisos i triar els calendaris. El rellotge conserva les dades.
+
+## Actualitza amb un cable des d’Android
+
+Aquesta beta és per a la **Waveshare ESP32-S3 Touch AMOLED 1.75C de 32 MB**. El protocol s’ha provat amb la ROM de l’ESP32-S3 a QEMU. La connexió USB física amb un telèfon queda pendent de validar.
+
+1. Acaba les gravacions i les transferències. Carrega el mòbil i el rellotge. Conserva una còpia dels fitxers importants.
+2. Connecta la placa amb un **cable USB de dades**. El telèfon ha de fer d’amfitrió USB. Activa OTG si el mòbil ho demana.
+3. Obre **Rellotge → Instal·la per USB**. Deixa seleccionat **micaOS 0.9.0-rc15 · USB beta 1**. Està inclòs a l’APK i funciona sense internet ni Bluetooth.
+4. Toca **Comprova el cable**, accepta l’accés USB i confirma amb **Instal·la**. Espera que la verificació acabi i el rellotge arrenqui. Deixa’l engegat almenys 15 segons per completar la comprovació inicial. A **Sistema** veuràs **USB beta 1**.
+5. Si el port no apareix, comprova el cable i el mode OTG. Amb la placa apagada, mantén premut **BOOT** mentre connectes el cable. Deixa anar BOOT quan aparegui el port i torna-ho a provar.
+
+El mòbil verifica el model de xip, la capacitat, el carregador i les particions. Escriu a la partició d’aplicació inactiva i compara el resultat abans de seleccionar-la per a l’arrencada. Si el primer inici falla, el carregador pot recuperar la versió anterior. Conserva els ajustos, les notes i la biblioteca multimèdia.
+
+**Altres opcions d’instal·lació** permet triar un fitxer `.mica` amb la signatura de publicació de micaOS. Treu el patró al rellotge abans de tornar a una versió que només admeti PIN. L’opció de primera instal·lació és exclusiva de plaques esborrades. Si encara tens el sistema de fàbrica o un mapa de particions diferent, fes la còpia i la primera instal·lació amb l’ordinador.
+
+## Configura el rellotge des de la butxaca
+
+| Enllaç autoritzat | Patró de desbloqueig |
+|---|---|
+| ![Bluetooth permanent](previews/bluetooth-pocket.png) | ![Patró de nou punts](previews/pattern.png) |
+
+- **Connexió habitual.** Obre **Bluetooth → Connecta** al rellotge i **Connecta per Bluetooth** a l’app. Escriu les sis xifres si Android les demana. El rellotge recordarà el darrer mòbil vinculat i el buscarà durant tres minuts en tornar a arrencar. Obre l’app per recuperar la connexió.
+- **Sempre connectada.** Activa l’interruptor homònim a l’app i permet les notificacions. Al rellotge connectat, toca **Bluetooth → Sempre actiu → Autoritza**. La notificació d’Android permet aturar l’enllaç. Aquest mode consumeix més bateria. Amb el rellotge bloquejat podràs canviar l’esfera, la pantalla, els gestos i el volum des del mòbil autoritzat. Les notes tenen permisos propis.
+- **Repòs sense llum.** A l’app tria **Pantalla i repòs → Apagada**. També ho pots fer a **Ajustos → Pantalla** al rellotge. Prem **BOOT** per despertar-lo. La gravació activa conserva l’indicador de privacitat.
+- **Patró.** Al rellotge, obre **Ajustos → Bloqueig → Crea un patró**. Uneix un mínim de quatre punts i repeteix el dibuix. Si ja hi ha un PIN, treu-lo primer amb el codi actual. Mantén premut **PWR** per desbloquejar. Si oblides el patró caldrà esborrar les dades locals.
+- **Sense mòbil vinculat.** Obre **Apps → Panell web** o **Bluetooth → Configura per Wi-Fi** amb Bluetooth desconnectat. El primer QR connecta el mòbil a la xarxa del rellotge. Toca el QR per veure el segon i el PIN del panell. També pots obrir [el panell local](http://192.168.4.1/). Per compartir internet del mòbil, activa un punt d’accés de 2,4 GHz i tria’l a **Ajustos → Wi-Fi**.
 
 ## El Taller des del Mac
 

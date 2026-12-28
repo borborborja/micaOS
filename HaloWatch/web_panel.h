@@ -39,7 +39,7 @@ static void web_leave() {
 static void web_switch_confirm() {
   webSwitch=WebSwitch::Waiting;
   webWait=millis()+10000;
-  Phone::enable(false);
+  Phone::standalone();
 }
 static void web_update(float) {
   if (webSwitch!=WebSwitch::Idle) {
@@ -109,7 +109,7 @@ static void web_layout(const HaloView &v) {
   if (webSwitch!=WebSwitch::Idle) {
     l.label(t24,"Bluetooth",CX,74,tint());
     l.label(t_title,tr({"Switch to Wi-Fi?","¿Cambiar a Wi-Fi?","Canvia a Wi-Fi?","Passa al Wi-Fi?"}),CX,146,TEXT,1,388);
-    l.lines(tr({"This disconnects the phone.","Se desconectará el teléfono.","Es desconnectarà el telèfon.","Il telefono verrà disconnesso."}),202,2,350,0xCCD4D7);
+    l.lines(tr({"Start without the phone until you reconnect Bluetooth.","Inicia sin móvil hasta que vuelvas a conectar Bluetooth.","Inicia sense mòbil fins que tornis a connectar el Bluetooth.","Avvio senza telefono finché non riattivi Bluetooth."}),195,3,354,0xCCD4D7,t20);
     if(webSwitch==WebSwitch::Ask)
       l.button(CX,303,272,64,tr({"Enable Wi-Fi","Activar Wi-Fi","Activa la Wi-Fi","Attiva Wi-Fi"}),tint());
     else l.label(t24,tr({"Switching…","Cambiando…","Canviant…","Cambio in corso…"}),CX,303,DIM);

@@ -20,7 +20,9 @@ case "$(uname -m)" in
   x86_64) arch=x86_64; abi=x86_64;;
   *) echo "Use a native Android Emulator architecture." >&2; exit 1;;
 esac
-image=system-images/android-34/google_apis/$abi
+tag=google_apis
+[[ -s "$ANDROID_HOME/system-images/android-34/$tag/$abi/system.img" ]] || tag=default
+image=system-images/android-34/$tag/$abi
 [[ -s "$ANDROID_HOME/$image/system.img" ]] || { echo "Install $image." >&2; exit 1; }
 port=5678
 serial=emulator-$port
@@ -55,8 +57,8 @@ printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-34\n' "$avd" > "$ANDROID
 cat > "$avd/config.ini" <<AVD
 avd.ini.encoding=UTF-8
 image.sysdir.1=$image/
-tag.id=google_apis
-tag.display=Google APIs
+tag.id=$tag
+tag.display=$tag
 abi.type=$abi
 hw.cpu.arch=$arch
 hw.device.name=pixel_6
@@ -94,6 +96,7 @@ for ((i=0;i<120;i++)); do
     # Only wait on this disposable AVD. Never retry a failed instrument run.
     first_pid=""
     for ((attempt=0;attempt<90;attempt++)); do
+      [[ "$tag" == google_apis ]] || break
       pid="$(adb -s "$serial" shell pidof com.google.android.gms.persistent 2>/dev/null | tr -d '\r' || true)"
       if [[ -n "$pid" ]]; then
         if [[ -n "$first_pid" && "$pid" != "$first_pid" ]]; then

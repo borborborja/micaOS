@@ -391,10 +391,42 @@ final class NetsimCheck {
         workshop();
         exercise();
         speech();
+        pocket();
       }finally{
         test.runOnMainSync(()->{screen.link.close("Fi de la prova");screen.finish();});
       }
     }
+  }
+  private void waitWatch(boolean locked)throws Exception{
+    boolean[] ok={false};
+    for(int i=0;i<240&&!ok[0];i++){
+      test.runOnMainSync(()->{
+        WatchSettings s=screen.link.settings;
+        ok[0]=screen.link.connected && s!=null && s.permanent && s.locked==locked;
+      });
+      if(!ok[0])Thread.sleep(100);
+    }
+    require(ok[0],"Missing settings for permanent link, locked="+locked);
+  }
+  private void pocket()throws Exception{
+    tap("always-on");
+    waitWatch(false);
+    test.runOnMainSync(()->WristService.keep(screen.link));
+    tap("lock");
+    waitWatch(true);
+    tap("interrupt");
+    for(int i=0;i<50&&linked();i++)Thread.sleep(50);
+    require(!linked(),"GATT interruption not observed");
+    waitWatch(true);
+    test.runOnMainSync(()->{
+      screen.link.send("Sa0");
+      screen.link.send("Si2");
+      screen.link.send("Sv31");
+    });
+    check("pocket");
+    tap("unlock");waitWatch(false);
+    test.runOnMainSync(()->screen.link.userStop());
+    stage("Restored the approved link while locked and configured dark sleep and volume");
   }
   private void speech()throws Exception{
     tap("speak-blocked");check("blocked");stage("Spoken request blocked without device authorisation");
@@ -549,7 +581,7 @@ final class NetsimCheck {
     posted[0].actions[index].actionIntent.send();
   }
   private void alarms()throws Exception{
-    shell("cmd appops set cat.micaos.pocket SCHEDULE_EXACT_ALARM allow");
+    shell("cmd appops set "+app.getPackageName()+" SCHEDULE_EXACT_ALARM allow");
     waitWake("Exact alarm permission unavailable",()->WakeAlarms.precise(app));
     test.runOnMainSync(()->{screen.openWake();screen.wake.pair();});
     check("consent");Thread.sleep(570);tap("wake-permit");
@@ -609,7 +641,7 @@ final class NetsimCheck {
     String broadcast="am broadcast -n "+fixture+"/cat.micaos.pocket.DemoClock -a ";
     ui.grantRuntimePermission(fixture,"android.permission.POST_NOTIFICATIONS");
     shell("cmd appops set "+fixture+" SCHEDULE_EXACT_ALARM allow");
-    String listener="cat.micaos.pocket/.Alerts";
+    String listener=app.getPackageName()+"/"+Alerts.class.getName();
     shell("cmd notification allow_listener "+listener);
     waitWake("Android did not grant listener",()->WakeMirror.allowed(app));
     shell(broadcast+"prepare");
@@ -631,7 +663,7 @@ final class NetsimCheck {
   private void exercise()throws Exception{
     notes();
     CalendarCheck source=new CalendarCheck(test);
-    String listener="cat.micaos.pocket/.Alerts";
+    String listener=app.getPackageName()+"/"+Alerts.class.getName();
     shell("cmd notification allow_listener "+listener);
     ui.adoptShellPermissionIdentity("android.permission.WRITE_CALENDAR","android.permission.READ_CALENDAR");
     try{

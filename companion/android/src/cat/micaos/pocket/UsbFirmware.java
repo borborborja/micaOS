@@ -1,0 +1,83 @@
+package cat.micaos.pocket;
+
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.security.*;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.*;
+
+/** Two separate trust paths. The Android app can carry its own payload
+ * inside the signed APK. External files always require a release signature. */
+final class UsbFirmware {
+  static final int CAPACITY=0x480000,HEADER=132,MINIMUM=900015;
+  static final String BOOT="a672bb2ca37b0e5fe66fd6481e3e26a9bc14f462f773affbe74a9702ed9cbe57";
+  static final String TABLE="cdbd686e8a8049f6bd9b0d59eb427f4c01cd1db466bfdb089dd136380a53ca0e";
+  final byte[] image,boot,partitions;
+  final String label,sha;
+  private UsbFirmware(byte[] image,byte[] boot,byte[] partitions,String label)throws IOException{
+    checkImage(image);
+    this.image=image;this.boot=boot;this.partitions=partitions;
+    this.label=label;sha=hash(image);
+  }
+  static byte[] read(InputStream source,int limit)throws IOException{
+    if(source==null)throw new IOException("No es pot obrir el fitxer.");
+    try(InputStream input=source;ByteArrayOutputStream data=new ByteArrayOutputStream()){
+      byte[] buffer=new byte[16384];
+      int n;
+      while((n=input.read(buffer))!=-1){
+        if(n==0||data.size()+n>limit)throw new IOException("Mida de fitxer no vàlida.");
+        data.write(buffer,0,n);
+      }
+      return data.toByteArray();
+    }
+  }
+  static int le(byte[] b,int at){
+    return (b[at]&255)|((b[at+1]&255)<<8)|((b[at+2]&255)<<16)|(b[at+3]<<24);
+  }
+  static String hex(byte[] data){
+    char[] digits="0123456789abcdef".toCharArray(),out=new char[data.length*2];
+    for(int i=0;i<data.length;i++){out[i*2]=digits[(data[i]&255)>>4];out[i*2+1]=digits[data[i]&15];}
+    return new String(out);
+  }
+  static MessageDigest digest(String name){
+    try{return MessageDigest.getInstance(name);}
+    catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}
+  }
+  static String hash(byte[] data){return hex(digest("SHA-256").digest(data));}
+  private static void checkImage(byte[] b)throws IOException{
+    if(b.length<64||b.length>CAPACITY||(b[0]&255)!=0xe9||(b[3]&0xf0)!=0x50||
+        b[12]!=9||b[13]!=0||b[23]!=1)throw new IOException("La imatge no correspon a l’ESP32-S3 de 32 MB.");
+    MessageDigest sha=digest("SHA-256");sha.update(b,0,b.length-32);
+    if(!MessageDigest.isEqual(sha.digest(),Arrays.copyOfRange(b,b.length-32,b.length)))
+      throw new IOException("La imatge està malmesa.");
+  }
+  static UsbFirmware bundled(byte[] image,byte[] boot,byte[] table,Properties metadata)throws IOException{
+    String version=metadata.getProperty("version","");
+    if(!version.matches("[0-9.]+(-rc[0-9]+)?")||!hash(image).equals(metadata.getProperty("sha256"))||
+        !hash(boot).equals(BOOT)||!hash(table).equals(TABLE))
+      throw new IOException("El paquet de prova no és vàlid.");
+    return new UsbFirmware(image,boot,table,version+" · USB beta 1");
+  }
+  static UsbFirmware release(byte[] blob,byte[] key)throws IOException{
+    final String error="Cal un paquet .mica signat per micaOS per a la Waveshare 1.75C.";
+    if(blob.length<=HEADER||blob.length>HEADER+CAPACITY||
+       !new String(blob,0,12,StandardCharsets.US_ASCII).equals("MICA-S3-175C")||
+       le(blob,12)!=blob.length-HEADER||!new String(blob,48,4,StandardCharsets.US_ASCII).equals("SIG2"))
+      throw new IOException(error);
+    int revision=le(blob,52),n=le(blob,56);
+    if(n<8||n>72||revision<MINIMUM||revision>=1000000000||revision%1000==0)throw new IOException(error);
+    for(int i=60+n;i<HEADER;i++)if(blob[i]!=0)throw new IOException(error);
+    try{
+      Signature signature=Signature.getInstance("SHA256withECDSA");
+      PublicKey pub=KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(key));
+      signature.initVerify(pub);signature.update(blob,0,56);
+      if(!signature.verify(blob,60,n))throw new IOException(error);
+    }catch(GeneralSecurityException e){throw new IOException(error,e);}
+    byte[] image=Arrays.copyOfRange(blob,HEADER,blob.length);
+    if(!MessageDigest.isEqual(digest("SHA-256").digest(image),Arrays.copyOfRange(blob,16,48)))
+      throw new IOException("El firmware no coincideix amb la signatura.");
+    int v=revision/1000;
+    String name=v/10000+"."+v/100%100+"."+v%100+(revision%1000==999?"":"-rc"+revision%1000);
+    return new UsbFirmware(image,null,null,name+" · Signat");
+  }
+}

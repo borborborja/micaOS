@@ -58,7 +58,7 @@ report_crash() {
   # Check the final assertions and keep the OS reason before discarding the AVD.
   for transcript in result.log pocket.log; do
     if [[ -f $transcript ]] && grep -q 'Process crashed\.' "$transcript"; then
-      "${adb[@]}" shell dumpsys activity exit-info cat.micaos.pocket | head -24 >&2 || true
+      "${adb[@]}" shell dumpsys activity exit-info cat.micaos.android | head -24 >&2 || true
       "${adb[@]}" logcat -d -b crash -t 64 AndroidRuntime:E '*:S' >&2 || true
       break
     fi

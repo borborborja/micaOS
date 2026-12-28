@@ -1,0 +1,218 @@
+package cat.micaos.pocket;
+
+import android.app.*;
+import android.content.res.ColorStateList;
+import android.graphics.*;
+import android.graphics.drawable.*;
+import android.view.*;
+import android.widget.*;
+import static cat.micaos.pocket.Main.*;
+import static cat.micaos.pocket.PocketArt.*;
+
+/** Watch controls are separate from the agenda, chat and phone settings.
+ * Device state always comes from a report, never a speculative local toggle. */
+final class Dashboard {
+  private final Main m;
+  private final Link link;
+  private static final int SKY=0xffa3ccff;
+  private AlertDialog display;
+  private LinearLayout displayBody;
+  private TextView confirmation;
+  private String pending="";
+  private String signature="";
+  private final Runnable expire=()->{
+    pending="";
+    if(confirmation!=null){
+      confirmation.setText("Sense resposta. Comprova l’enllaç i torna-ho a provar.");
+      confirmation.setTextColor(PEACH);
+    }
+  };
+  Dashboard(Main activity){m=activity;link=m.link;}
+  private int dp(int value){return m.dp(value);}
+  private LinearLayout group(int axis){return m.group(axis);}
+  private TextView text(LinearLayout parent,String value,int size,int color){
+    TextView t=m.label(parent,value,size,color);
+    if(size>=16)t.setTypeface(Typeface.create("sans-serif-medium",0));
+    return t;
+  }
+  private RippleDrawable surface(int color,int radius){
+    return new RippleDrawable(ColorStateList.valueOf(0x227de6ca),m.shape(color,radius),m.shape(0xffffffff,radius));
+  }
+  private void title(LinearLayout layout,String title){
+    TextView t=text(layout,title,19,INK);t.setPadding(0,dp(14),0,dp(2));
+  }
+  private void action(LinearLayout parent,int icon,int color,String title,String subtitle,Runnable act){
+    LinearLayout l=m.put(parent,group(LinearLayout.HORIZONTAL),7);
+    l.setBackground(surface(CARD,17));l.setMinimumHeight(dp(68));l.setPadding(dp(13),dp(10),dp(12),dp(10));
+    l.setClickable(true);l.setFocusable(true);l.setOnClickListener(v->act.run());
+    l.setContentDescription(title+(subtitle.isEmpty()?"":". "+subtitle));
+    PocketArt symbol=new PocketArt(m,icon,color);
+    symbol.setPadding(dp(7),dp(7),dp(7),dp(7));
+    FrameLayout tile=new FrameLayout(m);tile.setBackground(m.shape(color&0x16ffffff,13));
+    tile.addView(symbol,new FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER));
+    l.addView(tile,dp(40),dp(40));
+    LinearLayout labels=m.put(l,group(LinearLayout.VERTICAL),13);
+    labels.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+    TextView top=text(labels,title,16,INK);
+    ((LinearLayout.LayoutParams)top.getLayoutParams()).topMargin=0;
+    if(!subtitle.isEmpty()){
+      TextView sub=text(labels,subtitle,13,MUTED);
+      ((LinearLayout.LayoutParams)sub.getLayoutParams()).topMargin=dp(1);
+    }
+    l.addView(new PocketArt(m,NEXT,MUTED),dp(19),dp(19));
+  }
+  private String key(){
+    return link.summary()+"|"+(link.appearance==null?"":link.appearance.packet())+"|"+WristService.keeping(link)+"|"+
+      (link.settings==null?"":link.settings.permanent+link.settings.standby())+"|"+m.wakeTitle();
+  }
+  void refresh(){
+    if(!signature.equals(key()))m.refreshDashboard();
+  }
+  void build(LinearLayout body){
+    signature=key();
+    final boolean on=link.connected||link.limited(), working=link.busy(), keeping=WristService.keeping(link);
+    final WatchSettings w=link.settings;
+    LinearLayout hero=m.put(body,group(LinearLayout.VERTICAL),3);
+    int[] colors={0xff203d39,0xff152e2c,0xff122824};
+    GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors);
+    bg.setCornerRadius(dp(26));bg.setStroke(dp(1),0xff2a4842);
+    hero.setBackground(bg);hero.setPadding(dp(18),dp(12),dp(18),dp(17));
+    LinearLayout device=m.put(hero,group(LinearLayout.HORIZONTAL),0);
+    LinearLayout info=m.put(device,group(LinearLayout.VERTICAL),0);
+    String name=link.appearance==null?"Mica":link.appearance.name;
+    TextView head=text(info,on?name:link.radioOff?"Bluetooth apagat":link.waiting?"Reconnectant…":
+        working?"Cercant…":"El teu rellotge",25,INK);
+    head.setLetterSpacing(-.025f);head.setMaxLines(2);head.setEllipsize(android.text.TextUtils.TruncateAt.END);
+    String note=link.limited()?"Mantén premut PWR per desbloquejar el rellotge.":on?(link.watchLocked?"Bloquejat. Pots canviar els ajustos de la pantalla i l’esfera.":"Connectat per Bluetooth. Els canvis s’apliquen al rellotge."):
+        link.radioOff?"Activa el Bluetooth del mòbil. L’enllaç es reprendrà sol.":
+        link.waiting?"Quan torni a ser a prop, la Mica es connectarà sola.":
+        working?"Acosta la Mica al mòbil i introdueix el codi que apareix al rellotge.":
+        "Al rellotge, obre Bluetooth i toca Connecta. Tingues a mà el codi de 6 xifres.";
+    text(info,note,14,0xffc1dbd5);
+    int side=m.getResources().getConfiguration().screenWidthDp<370?98:125;
+    device.addView(new PocketArt(m,DEVICE,MINT),dp(side),dp(137));
+    Button connect=m.button(hero,on?"Desconnecta":working?"Cancel·la la connexió":"Connecta per Bluetooth",on||working?INK:MINT,()->{
+      if(on||working)m.disconnect();else m.connect();
+    });
+    connect.setBackground(surface(on||working?0xff304744:MINT,16));
+    connect.setMinHeight(dp(49));connect.setTextSize(16);
+    LinearLayout always=m.put(body,group(LinearLayout.HORIZONTAL),10);
+    always.setBackground(surface(CARD,18));always.setPadding(dp(16),dp(11),dp(12),dp(15));
+    LinearLayout words=m.put(always,group(LinearLayout.VERTICAL),0);
+    text(words,"Sempre connectada",17,INK);
+    boolean both=on && w!=null && w.permanent && keeping;
+    String hint=both?"Actiu al mòbil i al rellotge.":keeping && on && w==null?"Actiu al mòbil. Actualitza la Mica per USB per configurar-la bloquejada.":
+      keeping && on?"Al rellotge, obre Bluetooth i activa Sempre actiu.":keeping?"Esperant el rellotge vinculat.":
+        "Mantén l’enllaç amb el mòbil bloquejat.";
+    TextView desc=text(words,hint,13,keeping&&!both?PEACH:MUTED);
+    desc.setPadding(0,0,dp(8),0);
+    Switch toggle=new Switch(m);
+    toggle.setChecked(keeping);toggle.setFocusable(false);toggle.setClickable(false);
+    toggle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    always.addView(toggle,-2,-2);
+    always.setFocusable(true);always.setContentDescription("Sempre connectada. "+hint);
+    always.setStateDescription(keeping?"Activa":"Desactivada");
+    always.setOnClickListener(v->m.background());
+    title(body,"Configura el rellotge");
+    if(w==null)action(body,USB,PEACH,"Instal·la per USB","Actualitza micaOS amb un cable",m::openUsb);
+    action(body,MOON,MINT,"Pantalla i repòs",w==null?"Brillantor i pantalla apagada":w.standby(),this::openDisplay);
+    action(body,FACE,VIOLET,"Esfera i aparença","Nom, color, personatge i idioma",()->m.needsWatch(()->m.requestProfile("H?")));
+    if(w!=null)action(body,USB,PEACH,"Instal·la per USB","Actualitza micaOS amb un cable",m::openUsb);
+    action(body,WIFI,SKY,"Wi-Fi i punt d’accés","Amb Bluetooth o sense vincular",this::wifi);
+    action(body,HOME,MINT,"Inici i ginys","Ordena les pàgines del rellotge",()->workshop("arrange"));
+    action(body,APPS,VIOLET,"Apps i mascotes","Instal·la i personalitza",()->workshop("pets"));
+    action(body,BELL,PEACH,m.wakeTitle(),"Crea i comparteix alarmes",m::openWake);
+    action(body,LOCK,SKY,"Bloqueig de pantalla","PIN o patró al rellotge",()->m.guide("PIN o patró",
+      "Al rellotge, obre Ajustos → Bloqueig. Tria un PIN de 6 xifres o uneix almenys 4 punts i repeteix el dibuix.\n\nPer canviar de mètode, treu primer el bloqueig actual. Per obrir el rellotge, mantén premut PWR. Si oblides el codi, caldrà esborrar les dades locals."));
+  }
+  private void wifi(){
+    new AlertDialog.Builder(m).setTitle("Configura la Wi-Fi")
+      .setItems(new String[]{"Xarxes de la Mica per Bluetooth","Punt d’accés de la Mica · Sense vincular","Internet des del mòbil"},(d,i)->{
+        if(i==0){m.needsWatch(()->workshop("wifi"));return;}
+        if(i==2){m.guide("Comparteix internet","Activa el punt d’accés del mòbil a 2,4 GHz. Al rellotge obre Ajustos → Wi-Fi → Cerca xarxes, tria la xarxa del mòbil i escriu la clau. No cal Bluetooth.");return;}
+        new AlertDialog.Builder(m).setTitle("Sense Bluetooth")
+          .setMessage("1. Al rellotge, obre Apps → Panell web.\n\n2. Escaneja el primer QR amb la càmera del mòbil i mantén la connexió encara que no hi hagi internet.\n\n3. Toca el QR del rellotge i escaneja el segon, o obre http://192.168.4.1 al navegador. Escriu el PIN del rellotge.")
+          .setNegativeButton("Tanca",null).setPositiveButton("Obre la Wi-Fi",(a,b)->{
+            try{m.startActivity(new android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS));}
+            catch(android.content.ActivityNotFoundException e){m.status("Obre els ajustos de Wi-Fi del mòbil.");}
+          }).show();
+      }).setNegativeButton("Tanca",null).show();
+  }
+  private void workshop(String page){
+    if(link.watchLocked)m.guide("Desbloqueja la Mica","Mantén premut PWR i desbloqueja el rellotge per gestionar les xarxes, l’inici o les apps.");
+    else m.openWorkshop(page);
+  }
+  private void openDisplay(){
+    m.needsWatch(()->{
+      if(link.settings==null){
+        new AlertDialog.Builder(m).setTitle("Actualitza el rellotge")
+          .setMessage("Aquesta Mica encara no ha enviat els ajustos de pantalla. Si tens la RC15, instal·la la versió de prova amb un cable USB.")
+          .setPositiveButton("Instal·la per USB",(d,w)->m.openUsb()).setNegativeButton("Tanca",null).show();
+        return;
+      }
+      ScrollView scroller=new ScrollView(m);
+      displayBody=group(LinearLayout.VERTICAL);displayBody.setPadding(dp(17),0,dp(17),dp(18));
+      scroller.addView(displayBody);
+      display=new AlertDialog.Builder(m).setTitle("Pantalla i repòs").setView(scroller).setPositiveButton("Fet",null).create();
+      display.setOnDismissListener(d->{display=null;displayBody=null;confirmation=null;pending="";m.timer.removeCallbacks(expire);});
+      controls(link.settings);
+      display.show();display.getWindow().setBackgroundDrawable(m.shape(DARK,24));
+      link.send("S?");
+    });
+  }
+  private void send(String packet){
+    if(!pending.isEmpty()||!link.connected)return;
+    pending=packet;confirmation.setText("Aplicant al rellotge…");confirmation.setTextColor(MUTED);
+    m.timer.postDelayed(expire,8000);link.send(packet);
+  }
+  private void choose(char field,String title,String[] choices,int index){
+    new AlertDialog.Builder(m).setTitle(title).setSingleChoiceItems(choices,index,(dialog,i)->{
+      dialog.dismiss();if(i!=index)send("S"+field+i);
+    }).setNegativeButton("Cancel·la",null).show();
+  }
+  private void slider(String title,int now,int maximum,char field){
+    TextView titleView=text(displayBody,title+"   "+now+(maximum==100?"%":" / 8"),16,INK);
+    titleView.setPadding(dp(6),dp(9),0,0);
+    SeekBar bar=m.put(displayBody,new SeekBar(m),0);bar.setMax(maximum);bar.setProgress(now);
+    bar.setMinimumHeight(dp(46));bar.setContentDescription(title);
+    bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+      public void onStartTrackingTouch(SeekBar s){}
+      public void onProgressChanged(SeekBar s,int v,boolean user){
+        if(user)titleView.setText(title+"   "+v+(maximum==100?"%":" / 8"));
+      }
+      public void onStopTrackingTouch(SeekBar s){if(s.getProgress()!=now)send("S"+field+s.getProgress());}
+    });
+  }
+  private void controls(WatchSettings w){
+    LinearLayout list=displayBody;list.removeAllViews();
+    TextView hint=text(list,w.economy?"L’estalvi apaga la pantalla al cap de 10 s.":w.ambient?
+        "En repòs es veurà l’hora amb poca llum.":"En repòs no es veu res. Prem BOOT per despertar-la.",14,MUTED);
+    hint.setPadding(dp(4),dp(4),dp(4),dp(5));
+    LinearLayout options=m.row(list);
+    m.button(options,"Apagada",w.ambient?INK:MINT,()->send("Sa0"));
+    m.button(options,"Amb hora",w.ambient?MINT:INK,()->send("Sa1"));
+    confirmation=text(list,"",13,MINT);
+    confirmation.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    action(list,MOON,MINT,"Entra en repòs",WatchSettings.IDLE[w.idle],()->choose('i',"Entra en repòs",WatchSettings.IDLE,w.idle));
+    if(w.ambient)action(list,FACE,SKY,"Apaga del tot",WatchSettings.DARK[w.dark],()->choose('d',"Apaga després de mostrar l’hora",WatchSettings.DARK,w.dark));
+    slider("Brillantor",w.brightness,8,'b');
+    slider("Volum",w.volume,100,'v');
+    action(list,MOON,PEACH,"Estalvi de bateria",w.economy?"Activat":"Desactivat",()->send(w.economy?"Se0":"Se1"));
+    action(list,BELL,VIOLET,"No molestis",w.quiet?"Activat":"Desactivat",()->send(w.quiet?"Sq0":"Sq1"));
+    action(list,HOME,SKY,"Gestos de l’esfera",WatchSettings.GESTURES[w.gestures],()->choose('g',"Llisca avall i amunt",WatchSettings.GESTURES,w.gestures));
+  }
+  void report(WatchSettings w){
+    if(display!=null){
+      controls(w);
+      if(!pending.isEmpty() && w.matches(pending)){
+        m.timer.removeCallbacks(expire);pending="";
+        confirmation.setText("Canvis confirmats pel rellotge.");
+      }
+    }
+    refresh();
+  }
+  void reject(){
+    if(!pending.isEmpty()){m.timer.removeCallbacks(expire);expire.run();}
+  }
+  void close(){if(display!=null)display.dismiss();}
+}

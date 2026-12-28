@@ -9,7 +9,7 @@ if [[ -z "${MICA_QEMU_BIN:-}" ]]; then
     git clone --depth 1 --branch esp-develop-9.2.2-20260417 https://github.com/espressif/qemu.git "$root/source"
   fi
   [[ "$(git -C "$root/source" rev-parse HEAD)" == 40edccac415693c5130f91c01d84176ae6008566 ]]
-  for patch in "$PWD/tests/qemu/esp32s3-32m.patch" "$PWD/tests/qemu/esp32s3-gdma.patch"; do
+  for patch in "$PWD/tests/qemu/"esp32s3-{32m,gdma,uart}.patch; do
     if ! git -C "$root/source" apply --reverse --check --unidiff-zero "$patch" >/dev/null 2>&1; then
       git -C "$root/source" apply --unidiff-zero "$patch"
     fi

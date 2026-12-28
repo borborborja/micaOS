@@ -272,9 +272,77 @@ int main() {
   assert(Privacy::mode==Privacy::Disable);
   sequence();
   assert(!Mica::Screen::gate.enabled() && !dp_locked);
+  auto pattern=[](const char *path){
+    for(;*path;path++){
+      const int n=*path-'0';
+      samplesIn=1;
+      touchHistory[0]={int16_t(Privacy::gridX(n)),int16_t(Privacy::gridY(n)),halo_us()+17000};
+      tick(2);
+    }
+    samplesIn=0;
+    tick(10);
+  };
+  gesture("tap","233 258");
+  assert(Privacy::method==Mica::Screen::Pattern && Privacy::mode==Privacy::Create);
+  captureScreen("pattern",draw);
+  pattern("123");
+  assert(Privacy::feedback==Privacy::Short && Privacy::mode==Privacy::Create);
+  pattern("12369");
+  assert(Privacy::mode==Privacy::Repeat);
+  pattern("14789");
+  assert(Privacy::mode==Privacy::Create && Privacy::feedback==Privacy::Mismatch);
+  pattern("139");pattern("12369");
+  assert(Mica::Screen::gate.enabled() && Mica::Screen::gate.kind()==Mica::Screen::Pattern);
+  captureScreen("pattern-on",draw);
+  tick(975);
+  assert(dp_locked && Mica::locked);
+  hostSide=HALO_PWR_LONG;tick(38);
+  assert(dp_locked && Privacy::mode==Privacy::Unlock);
+  pattern("14789");
+  assert(dp_locked && Mica::locked && Privacy::feedback==Privacy::Denied);
+  pattern("139");
+  tick(80);
+  assert(!dp_locked && !Mica::locked && halo_nav_on_face());
+  halo_nav_face_open(Privacy::SETTINGS,HALO_FX_FADE,CX,370,240,64);
+  tick(65);
+  gesture("tap","233 339");
+  pattern("12369");
+  assert(!Mica::Screen::gate.enabled() && !dp_locked);
   gesture("swipe","up edge");
   Mica::radio=Mica::Radio::Phone;
   Phone::sample.mode=Phone::Connected;
+  halo_nav_face_open(MOBILE,HALO_FX_FADE,CX,370,240,64);
+  tick(65);
+  captureScreen("bluetooth",draw);
+  gesture("tap","233 175");
+  assert(approveSession);
+  captureScreen("bluetooth-confirm",draw);
+  gesture("tap","233 309");
+  assert(Phone::alwaysOn());
+  captureScreen("bluetooth-pocket",draw);
+  gesture("swipe","up edge");
+  halo_nav_face_open(DISPLAY_SCREEN,HALO_FX_FADE,CX,370,240,64);
+  tick(65);
+  const auto originalOptions=Mica::options();
+  assert(ui.aod);
+  gesture("tap","233 340");
+  assert(!ui.aod && !Mica::options().aod);
+  captureScreen("screen-off",draw);
+  for(unsigned i=0;i<1000;i++){mockMotion++;tick(1);}
+  assert(pw_mode==PW_DARK && !panelLit && !halo_touch_is_on());
+  assert(pw_held && Mica::radio==Mica::Radio::Phone && Phone::alwaysOn());
+  for(uint8_t reason:{HALO_WAKE_MOTION,HALO_WAKE_TIMER,HALO_WAKE_TOUCH}){
+    hostWake=reason;tick(10);assert(pw_mode==PW_DARK && !panelLit);
+  }
+  hostWake=HALO_WAKE_BOOT;tick(15);
+  assert(panelLit && halo_touch_is_on() && pw_mode==PW_ACTIVE);
+  hostSide=HALO_PWR_CLICK;tick(75);
+  assert(dp_locked && Mica::locked && !panelLit && pw_mode==PW_DARK && Phone::alwaysOn());
+  hostSide=HALO_PWR_LONG;tick(80);
+  assert(!dp_locked && panelLit && halo_touch_is_on());
+  Mica::change(originalOptions);
+  Phone::permanent(false,0);
+  tick(60);
   Phone::sample.streaming=true;
   Phone::sample.listeningAt=millis()-5500;
   claw_layout({});

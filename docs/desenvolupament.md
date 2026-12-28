@@ -262,6 +262,20 @@ El paquet `apps/casa.micaapp` només activa el component integrat quan coincidei
 
 **Android.** Calen JDK 17, Android SDK 35, build-tools 35.0.0 i `ANDROID_HOME`. `tools/android.sh` crea i verifica `build/android/Mica-candidate.apk`. Per a una clau pròpia estableix `MICA_KEYSTORE`, `MICA_ALIAS`, `MICA_STORE_PASS` i `MICA_KEY_PASS` en un entorn privat. `tools/check_android.sh` rep un identificador d’emulador de prova i hi instal·la la candidata i el paquet d’instrumentació. Utilitza un emulador sense dades personals. Amb `MICA_TEST_CALENDAR=1 MICA_TEST_WRIST=1` també es proven dos calendaris sintètics amb canvis i cancel·lacions i el servei de Bluetooth en segon pla. Aquestes proves simulen el transport a la mateixa app.
 
+### APK amb el firmware per a USB
+
+L’APK de distribució conté la imatge de l’aplicació i el carregador i la taula de particions de referència. Només s’utilitzen els dos últims per a una primera instal·lació en una placa buida. Construeix el firmware amb la clau pública fixada al projecte. Desa la clau de signatura d’Android fora del control de versions i conserva-la per a les actualitzacions.
+
+```sh
+mkdir -p build
+python3 tools/update_site.py public "$PWD/build/pocket-release.pem"
+MICA_OTA_PUBLIC_KEY="$PWD/build/pocket-release.pem" tools/firmware.sh
+tools/android.sh --with-firmware
+tools/check_pocket_usb.sh
+```
+
+Per provar el carregador ROM, prepara el QEMU d’Espressif amb els tres pedaços de `tools/check_qemu.sh` i executa `tools/check_pocket_usb.sh build/micaOS-0.9.0-rc15.mica` amb el paquet signat original. S’utilitza una imatge temporal de 32 MiB i el port sèrie virtual. La prova comprova el canvi de partició i la conservació de la primera imatge i les dades. Per provar el mateix APK amb l’emulador d’Android, exporta `MICA_TEST_APK="$PWD/build/android/Mica-candidate.apk"` abans d’executar les proves d’Android. La instrumentació necessita la mateixa clau local que l’APK.
+
 **Bluetooth virtual.** Amb `tools/check_android_ble.sh` pots provar el recorregut sencer entre l’APK i els gestors del rellotge. Inclou el perifèric, els diàlegs de vinculació, la connexió GATT xifrada, l’agenda, els avisos, les notes, les miniaplicacions i l’adopció d’una mascota. [Prepara l’emulador i el pont opcional](bluetooth.md).
 
 **Apple.** `tools/apple.sh` crea el paquet universal de macOS. `tools/check_apple.sh` comprova tipus, dades i formats. També reconstrueix el Taller en una carpeta buida només amb els fitxers declarats a Xcode. Si hi afegeixes cap fitxer, actualitza les entrades de `Build offline workshop` al projecte d’iOS. `tools/check_ios.sh` compara el Taller inclòs a l’app amb el de les fonts. `--tts` sintetitza una frase i `--weather` fa una consulta de prova a Open-Meteo. Defineix `MICA_APPLE_PREVIEWS=1` per generar captures. La bateria inclou conversió d’Opus, calendaris, privacitat, credencials, RealityKit, escenes del personatge i vistes de rellotge executables al Mac. En una màquina amb Xcode 26 i els SDK corresponents, `tools/check_ios.sh` compila els projectes sense signar. Per instal·lar en equips reals segueix la [guia de Pocket](pocket.md). El projecte ja és al repositori. Per regenerar-lo, amb `xcodeproj` 1.27.0, revisa `tools/apple_project.rb`.

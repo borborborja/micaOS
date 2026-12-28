@@ -71,7 +71,8 @@ static void system_layout(const HaloView &v) {
   if (!l.begin(v)) return;
   char line[80];
   l.label(t24,"micaOS · 1.75C",CX,42,tint(),1,218);
-  l.label(t24,Mica::version,CX,81,TEXT);
+  snprintf(line,sizeof(line),"%s · USB beta 1",Mica::version);
+  l.label(t24,line,CX,81,TEXT,1,306);
   Mica::diagnostics(line,sizeof(line));
   l.label(t20,line,CX,116,DIM,1,340);
   l.button(CX,176,302,56,tr(UpdateScreen::title),CARD_HI,tint());

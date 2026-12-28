@@ -148,12 +148,30 @@ static void today_layout(const HaloView &v) {
 static void today_draw() { todayLayer.draw(); }
 static const HaloScreen TODAY = {today_enter,today_update,today_layout,today_draw,false,HALO_HOME_UP,today_leave};
 
-static uint32_t forgetBefore;
-static void phone_enter() { forgetBefore=0; }
+static uint32_t forgetBefore, approveSession;
+static void phone_enter() { forgetBefore=approveSession=0; }
 static void phone_update(float) {
   auto s=Phone::snapshot();
-  if (tapped(CX,341,264,62)) Phone::enable(s.mode==Phone::Off || s.mode==Phone::Error || s.mode==Phone::Busy);
-  if (s.mode==Phone::Connected && tapped(CX,257,300,57)) Phone::allowNotes(!s.access);
+  if(approveSession){
+    if(s.mode!=Phone::Connected || approveSession!=s.session || tapped(CX,386,173,54))approveSession=0;
+    else if(tapped(CX,309,247,62)){
+      Phone::permanent(true,approveSession);
+      approveSession=0;
+    }
+    return;
+  }
+  if(s.mode==Phone::Connected && tapped(CX,175,326,62)){
+    if(s.permanent)Phone::permanent(false,0);
+    else approveSession=s.session;
+    return;
+  }
+  if (tapped(CX,341,264,62)) {
+    const bool start=s.mode==Phone::Off || s.mode==Phone::Error || s.mode==Phone::Busy;
+    if(start)Phone::enable(true);else Phone::standalone();
+  }else if(s.mode==Phone::Off && tapped(CX,249,300,58)){
+    shortcut(ENTRY_WEB);
+  }
+  if (s.mode==Phone::Connected && tapped(CX,250,316,56)) Phone::allowNotes(!s.access);
   if (tapped(CX,401,212,42)) {
     if (forgetBefore && !Mica::due(halo_ms(),forgetBefore)) {
       Phone::eraseBonds();
@@ -162,32 +180,55 @@ static void phone_update(float) {
   }
 }
 static void phone_layout(const HaloView &v) {
-  auto s=Phone::snapshot();
+  const auto s=Phone::snapshot();
   auto &l=phoneLayer;
   if (!l.begin(v)) return;
   char pin[12];
   snprintf(pin,sizeof(pin),"%06lu",(unsigned long)s.pin);
   const bool active=s.mode==Phone::Starting || s.mode==Phone::Advertising || s.mode==Phone::Connected;
-  l.label(t_title,"Bluetooth",CX,70,TEXT);
-  l.label(t24,"micaOS",CX,130,tint());
-  if (s.mode==Phone::Advertising) {
-    l.label(n48,pin,CX,200,TEXT,1.3f);
-    l.label(t20,tr({"Pair on your phone","Vincula el móvil","Vincula el mòbil", "Abbina sul telefono"}),CX,261,DIM);
-  } else if (s.mode==Phone::Connected) {
-    l.label(t_title,tr({"Connected","Conectado","Connectat", "Connesso"}),CX,185,TEXT);
-    l.button(CX,255,308,54,s.access?tr({"Block note transfer","Bloquear notas","Bloqueja les notes", "Blocca le note"}):
-      tr({"Allow note transfer","Compartir notas","Comparteix les notes", "Condividi le note"}),CARD_HI,tint());
-  } else {
-    const char *msg=s.mode==Phone::Starting?tr({"Starting…","Iniciando…","Iniciant…", "Avvio…"}):
-      s.mode==Phone::Off?tr({"Connect your phone","Conecta el móvil","Connecta el mòbil", "Collega il telefono"}):
-      tr({"Close Wi-Fi and retry","Cierra Wi-Fi y reintenta","Tanca el Wi-Fi i torna-hi", "Chiudi il Wi-Fi e riprova"});
-    l.label(t24,msg,CX,208,TEXT);
-    l.label(t20,tr({"Keep your phone nearby","Acerca el móvil","Acosta el mòbil", "Avvicina il telefono"}),CX,252,DIM);
+  if(approveSession){
+    l.label(t_title,tr({"Stay connected","Siempre activo","Sempre actiu","Sempre attivo"}),CX,68,TEXT,1,289);
+    l.lines(tr({"This phone can change the display, gestures and volume while locked. Bluetooth uses extra battery.",
+        "Este móvil podrá ajustar pantalla, gestos y volumen con el reloj bloqueado. Gasta más batería.",
+        "Aquest mòbil podrà ajustar pantalla, gestos i volum amb el rellotge bloquejat. Gasta més bateria.",
+        "Questo telefono potrà regolare schermo, gesti e volume anche con blocco. Consuma più batteria."}),
+        123,6,350,DIM,t20);
+    l.button(CX,309,247,61,tr({"Allow","Autorizar","Autoritza","Autorizza"}),tint());
+    l.button(CX,386,173,53,tr({"Cancel","Cancelar","Cancel·la","Annulla"}),CARD_HI,TEXT);
+    l.finish();
+    return;
   }
-  l.button(CX,341,254,60,active?tr({"Disconnect","Desconectar","Desconnecta", "Disconnetti"}):
-     tr({"Connect","Conectar","Connecta", "Connetti"}),tint());
-  l.label(t20,forgetBefore && !Mica::due(halo_ms(),forgetBefore)?tr({"Confirm","Confirmar","Confirma", "Conferma"}):
-      tr({"Forget devices","Olvidar dispositivos","Oblida dispositius", "Dimentica dispositivi"}),CX,401,0xFFABA0,1,243);
+  l.label(t_title,"Bluetooth",CX,62,TEXT);
+  if (s.mode==Phone::Connected) {
+    l.label(t20,s.saveFailed?tr({"Could not save","Error al guardar","Error en desar","Errore salvataggio"}):
+        tr({"Phone connected","Móvil conectado","Mòbil connectat","Telefono connesso"}),CX,109,s.saveFailed?0xFFABA0:tint());
+    l.button(CX,175,328,62,s.permanent?tr({"Always on · Yes","Siempre activo · Sí","Sempre actiu · Sí","Sempre attivo · Sì"}):
+        tr({"Always on · No","Siempre activo · No","Sempre actiu · No","Sempre attivo · No"}),
+        s.permanent?tint():CARD_HI,s.permanent?0x10201C:TEXT);
+    l.button(CX,250,316,55,s.access?tr({"Block note transfer","Bloquear notas","Bloqueja les notes","Blocca le note"}):
+        tr({"Allow note transfer","Compartir notas","Comparteix les notes","Condividi le note"}),CARD_HI,tint());
+  } else if((s.permanent || s.resuming) && s.mode==Phone::Advertising){
+    l.label(t24,s.permanent?tr({"Always on","Siempre activo","Sempre actiu","Sempre attivo"}):
+        tr({"Reconnecting","Reconectando","Reconnectant","Riconnessione"}),CX,141,tint());
+    l.lines(tr({"Waiting for your paired phone","Esperando al móvil autorizado","Esperant el mòbil autoritzat","In attesa del telefono associato"}),
+        198,3,308,TEXT,t24);
+  } else if(s.mode==Phone::Advertising){
+    l.label(t24,"micaOS",CX,130,tint());
+    l.label(n48,pin,CX,200,TEXT,1.3f);
+    l.label(t20,tr({"Pair on your phone","Vincula el móvil","Vincula el mòbil","Abbina sul telefono"}),CX,261,DIM);
+  } else {
+    l.label(t24,"micaOS",CX,130,tint());
+    const char *msg=s.mode==Phone::Starting?tr({"Starting…","Iniciando…","Iniciant…","Avvio…"}):
+      s.mode==Phone::Off?tr({"Connect your phone","Conecta el móvil","Connecta el mòbil","Collega il telefono"}):
+      tr({"Close Wi-Fi and retry","Cierra Wi-Fi y reintenta","Tanca el Wi-Fi i torna-hi","Chiudi il Wi-Fi e riprova"});
+    l.label(t24,msg,CX,s.mode==Phone::Off?185:208,TEXT);
+    if(s.mode==Phone::Off)l.button(CX,249,305,56,tr({"Set up via Wi-Fi","Configurar por Wi-Fi","Configura per Wi-Fi","Configura via Wi-Fi"}),CARD_HI,TEXT);
+    else l.label(t20,tr({"Keep your phone nearby","Acerca el móvil","Acosta el mòbil","Avvicina il telefono"}),CX,252,DIM);
+  }
+  l.button(CX,341,254,60,active?tr({"Disconnect","Desconectar","Desconnecta","Disconnetti"}):
+     tr({"Connect","Conectar","Connecta","Connetti"}),active?CARD_HI:tint(),active?TEXT:0x10201C);
+  l.label(t20,forgetBefore && !Mica::due(halo_ms(),forgetBefore)?tr({"Confirm","Confirmar","Confirma","Conferma"}):
+      tr({"Forget devices","Olvidar dispositivos","Oblida dispositius","Dimentica dispositivi"}),CX,401,0xFFABA0,1,243);
   l.finish();
 }
 static void phone_draw() { phoneLayer.draw(); }
@@ -215,7 +256,7 @@ static void nextSwipes(int d){
 }
 static constexpr LocalText optLabels[]={
   {"Face","Esfera","Esfera", "Quadrante"}, {"Colour","Color","Color", "Colore"}, {"Volume","Volumen","Volum", "Volume"},
-  {"Always on","Siempre activa","Sempre activa", "Sempre attivo"},{"Dim after","Atenuar tras","Atenua al cap de", "Attenua dopo"},
+  {"On standby","En reposo","En repòs","A riposo"},{"Standby after","Reposo tras","Repòs al cap de","Riposo dopo"},
   {"Sleep after","Apagar tras","Apaga al cap de", "Spegni dopo"}, {"Do not disturb","No molestar","No molestis", "Non disturbare"},
   {"Battery saver","Ahorro","Estalvi", "Risparmio"}, ButtonSettings::title,
   {"Character","Personaje","Personatge","Personaggio"},swipeTitle
@@ -254,9 +295,11 @@ static void options_layout(const HaloView &v) {
     case 0:value=HomePages::name(char('0'+ui.face));break;
     case 1:value=tr(colors[ui.color]);break;
     case 2:snprintf(text,sizeof(text),"%d%%",ui.volume);break;
-    case 3:value=ui.aod?yes:no;break;
+    case 3:value=ui.aod?tr({"Clock","Reloj","Rellotge","Orologio"}):
+        tr({"Screen off","Apagada","Apagada","Spento"});break;
     case 4:snprintf(text,sizeof(text),"%u s",Mica::idleTimes[ui.idle]);break;
-    case 5:if (!ui.dark) value=tr({"Never","Nunca","Mai", "Mai"});
+    case 5:if(!ui.aod)value=tr({"At once","Al instante","A l’instant","Subito"});
+           else if (!ui.dark) value=tr({"Never","Nunca","Mai", "Mai"});
            else snprintf(text,sizeof(text),"%u min",Mica::darkTimes[ui.dark]/60);break;
     case 6:value=ui.dnd?yes:no;break;
     case 7:value=ui.economy?yes:no;break;

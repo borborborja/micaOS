@@ -30,7 +30,7 @@ inline int digitalRead(int) { return !hostBootHeld; }
 inline uint32_t hostms=200;
 inline uint32_t millis() { return hostms; }
 inline int64_t esp_timer_get_time() { return int64_t(hostms)*1000; }
-inline struct { void println(const char *) {} } Serial;
+[[maybe_unused]] inline struct { void println(const char *) {} } Serial;
 #ifdef __linux__
 #define strlcpy host_strlcpy
 inline size_t host_strlcpy(char *out,const char *in,size_t cap) {

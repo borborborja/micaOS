@@ -1,5 +1,6 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cat.micaos.pocket" android:versionCode="15" android:versionName="0.9.0-rc15">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cat.micaos.android" android:versionCode="16" android:versionName="0.9.0-rc15.1">
   <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
+  <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
   <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
   <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
@@ -20,15 +21,17 @@
     <intent><action android:name="android.speech.RecognitionService"/></intent>
     <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
   </queries>
-  <application android:allowBackup="false" android:label="Mica" android:icon="@drawable/mica"
+  <application android:allowBackup="false" android:label="Mica Pocket" android:icon="@drawable/mica"
     android:enableOnBackInvokedCallback="true" android:theme="@style/Mica" android:usesCleartextTraffic="false">
     <uses-library android:name="org.apache.http.legacy" android:required="true"/>
-    <activity android:name=".Main" android:exported="true" android:windowSoftInputMode="adjustResize">
+    <activity android:name="cat.micaos.pocket.Main" android:exported="true" android:windowSoftInputMode="adjustResize">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
     </activity>
-    <service android:name=".WristService" android:foregroundServiceType="connectedDevice" android:stopWithTask="true" android:exported="false"/>
-    <service android:name=".WakeAlarmService" android:foregroundServiceType="mediaPlayback" android:exported="false"/>
-    <receiver android:name=".WakeReceiver" android:exported="false">
+    <activity android:name="cat.micaos.pocket.UsbInstall" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize"/>
+    <service android:name="cat.micaos.pocket.UsbService" android:foregroundServiceType="connectedDevice" android:exported="false"/>
+    <service android:name="cat.micaos.pocket.WristService" android:foregroundServiceType="connectedDevice" android:stopWithTask="false" android:exported="false"/>
+    <service android:name="cat.micaos.pocket.WakeAlarmService" android:foregroundServiceType="mediaPlayback" android:exported="false"/>
+    <receiver android:name="cat.micaos.pocket.WakeReceiver" android:exported="false">
       <intent-filter>
         <action android:name="android.intent.action.BOOT_COMPLETED"/>
         <action android:name="android.intent.action.TIME_SET"/>
@@ -37,8 +40,8 @@
         <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
       </intent-filter>
     </receiver>
-    <service android:name=".Capture" android:foregroundServiceType="microphone" android:exported="false"/>
-    <service android:name=".Alerts" android:label="Mica · Avisos seleccionats" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="false">
+    <service android:name="cat.micaos.pocket.Capture" android:foregroundServiceType="microphone" android:exported="false"/>
+    <service android:name="cat.micaos.pocket.Alerts" android:label="Mica · Avisos seleccionats" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="false">
       <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
     </service>
   </application>

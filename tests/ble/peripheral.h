@@ -17,7 +17,14 @@ struct ble_gatt_chr_def {
   uint16_t *val_handle;
 };
 struct ble_gatt_svc_def {int type;id_t_ *uuid;ble_gatt_chr_def *characteristics;};
-struct ble_gap_conn_desc {uint16_t conn_handle;struct {int encrypted,authenticated;} sec_state;};
+struct PeerAddress { uint8_t type=0,val[6]={1,2,3,4,5,6}; };
+inline PeerAddress peerIdentity;
+inline bool bonded=true;
+struct ble_gap_conn_desc {
+  uint16_t conn_handle;
+  struct {int encrypted,authenticated;bool bonded=true;} sec_state;
+  PeerAddress peer_id_addr={};
+};
 struct ble_gap_event {
   int type{};
   struct {int status=0;uint16_t conn_handle=22;} connect,enc_change;
@@ -53,7 +60,7 @@ inline int ble_gatts_notify_custom(uint16_t c,uint16_t addr,os_mbuf *buf) {
 inline int ble_gap_security_initiate(uint16_t){return 0;}
 inline void ble_gap_terminate(uint16_t c,int){terminated=c;}
 inline int ble_gap_conn_find(uint16_t handle,ble_gap_conn_desc *d) {
-  *d={handle,{encrypted,authenticated}};return 0;
+  *d={handle,{encrypted,authenticated,bonded},peerIdentity};return 0;
 }
 inline int ble_sm_inject_io(int,ble_sm_io *io){shown=io->passkey;return 0;}
 inline int ble_gap_adv_set_fields(ble_hs_adv_fields *f){assert(f->name_len==6);return 0;}

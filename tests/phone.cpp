@@ -325,6 +325,70 @@ void radio(){
   assert(snapshot().mode==Off && Mica::radio==Mica::Radio::Off);
   puts("BLE · automatic return only to an enabled companion after Wi-Fi voice or Home Assistant OK");
 }
+void rebootPhone(){
+  using namespace Phone;
+  assert(Peer::load().policy==Peer::Last);
+  enable(false);poll();assert(snapshot().mode==Off);
+  remember({});resuming=false;resumePeer();poll();
+  assert(snapshot().mode==Advertising && snapshot().resuming && !alwaysOn());
+  Mica::locked=true;
+  event(BLE_GAP_EVENT_CONNECT);event(BLE_GAP_EVENT_SUBSCRIBE);
+  event(BLE_GAP_EVENT_ENC_CHANGE);poll();
+  assert(linked() && command("^P") && command("^L") && !command("^R") && command("Sa0"));
+  assert(!backupReady() && !archiveClient);
+  Mica::locked=false;poll();
+  assert(!command("T1780000000"));
+  puts("BLE · ordinary boot returns to the last bond without granting locked settings OK");
+}
+void persistentPhone(){
+  using namespace Phone;
+  const auto saved=Mica::options();
+  const auto ticket=snapshot().session;
+  assert(!alwaysOn() && command("^P"));
+  bonded=false;
+  permanent(true,ticket);poll();
+  assert(!alwaysOn() && snapshot().saveFailed);
+  bonded=true;Mica::locked=true;permanent(true,ticket);poll();
+  assert(!alwaysOn() && command("Sa0"));
+  Mica::locked=false;
+  permanent(true,ticket);poll();
+  assert(alwaysOn() && snapshot().permanent && !command("S?"));
+  assert(Peer::load().policy==Peer::Always);
+  poll();assert(value(writes.back()).find("S110")==0);
+  Mica::locked=true;poll();
+  assert(!command("^P") && !command("H?") && !command("H1432:L·luna"));
+  assert(!command("Sa0") && !command("Si3") && !command("Sd4") && !command("Sv80"));
+  assert(!command("Sb3") && !command("Sq1") && !command("Se1") && !command("Sg2"));
+  assert(command("Sa2") && command("Sd5") && command("Si-") && command("Sv999") && command("Sb9"));
+  assert(command("Sg3") && command("Se11") && command("S-") && command("Sv1x"));
+  assert(command("T1780000000") && command("L") && command("G13") && command("@?98124567"));
+  poll();
+  assert(value(writes.back())=="H1432:L·luna");
+  assert(value(writes[writes.size()-2])=="S1110341123080");
+  assert(!snapshot().access);
+  event(BLE_GAP_EVENT_DISCONNECT);
+  enable(false);poll();
+  remember({});resuming=false;resumePeer();poll();
+  assert(alwaysOn() && snapshot().mode==Advertising);
+  hostms+=605000;
+  poll();assert(alwaysOn() && snapshot().mode==Advertising);
+  peerIdentity.val[0]++;
+  event(BLE_GAP_EVENT_CONNECT);event(BLE_GAP_EVENT_SUBSCRIBE);
+  event(BLE_GAP_EVENT_ENC_CHANGE);
+  assert(terminated==22 && !linked() && command("^P") && command("S?"));
+  event(BLE_GAP_EVENT_DISCONNECT);peerIdentity.val[0]--;
+  event(BLE_GAP_EVENT_CONNECT);event(BLE_GAP_EVENT_SUBSCRIBE);
+  event(BLE_GAP_EVENT_ENC_CHANGE);poll();
+  assert(linked() && !command("^P") && !command("S?"));
+  Mica::locked=false;poll();
+  permanent(false,0);poll();
+  permanent(true,ticket);poll();
+  assert(!alwaysOn());
+  Mica::locked=true;poll();
+  assert(command("^P") && command("H?") && command("S?"));
+  Mica::locked=false;Mica::change(saved);poll();
+  puts("BLE · pocket consent, locked settings only, timeout, other bond, reconnect and revocation OK");
+}
 void unpair(){
   using namespace Phone;
   allowNotes(true);
@@ -341,6 +405,7 @@ void unpair(){
   assert(terminated==22 && command("H?"));
   event(BLE_GAP_EVENT_DISCONNECT);
   eraseBonds();poll();assert(snapshot().mode==Off&&erased==1&&Mica::radio==Mica::Radio::Off);
+  resumePeer();poll();assert(!wanted && !Peer::load().valid() && snapshot().mode==Off);
   puts("BLE · stale disconnect ignored, unauthenticated peer denied and bonds erased OK");
 }
 int main(){
@@ -348,5 +413,5 @@ int main(){
   Bytes clip((std::istreambuf_iterator<char>(ogg)),std::istreambuf_iterator<char>());
   assert(!clip.empty());
   for(int i=0;i<10;i++)recordingData.insert(recordingData.end(),clip.begin(),clip.end());
-  start();modules();cards();calendar();transfers();conversation();silent();unpair();radio();
+  start();modules();cards();calendar();transfers();conversation();silent();rebootPhone();persistentPhone();unpair();radio();
 }

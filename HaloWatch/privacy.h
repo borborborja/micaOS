@@ -5,19 +5,25 @@ namespace Privacy {
 using namespace Mica::Screen;
 static Layer keypad;
 enum Mode { Intro, Create, Repeat, Disable, Unlock };
-enum Feedback { Normal, Mismatch, Denied, Failure, Saved };
+enum Feedback { Normal, Mismatch, Denied, Failure, Saved, Short };
 static Mode mode=Intro;
 static Feedback feedback=Normal;
 static Digits entered, first;
 static unsigned size;
+static Kind method=Pin;
+static Trace stroke;
+static constexpr int gridX(int n){return CX+((n-1)%3-1)*99;}
+static constexpr int gridY(int n){return 143+(n-1)/3*93;}
 static bool waiting, overlay;
 static void blank() {
   wipe(first,sizeof(first));
   wipe(entered,sizeof(entered));
   size=0;
+  stroke.clear();
 }
 static void reset() {
   blank();
+  method=gate.kind();
   mode=Intro;
   feedback=Normal;
   if(dp_locked)halo_touch_on(false);
@@ -58,19 +64,47 @@ static void submit() {
     blank();mode=Create;feedback=Mismatch;return;
   }
   const Job action=mode==Repeat?Set:mode==Disable?Remove:Verify;
-  waiting=gate.submit(action,entered);
+  waiting=gate.submit(action,entered,method);
   blank();
   if(!waiting){feedback=Failure;if(mode==Repeat)mode=Create;}
+}
+static void drawPattern(){
+  if(tapped(CX,403,139,52)){reset();return;}
+  if(gate.remaining())return;
+  const auto &f=halo_finger;
+  if(f.pressed)stroke.clear();
+  if((f.down || f.released) && (!f.owner || f.owner==&stroke)){
+    for(int node=1;node<=9;node++){
+      const float dx=f.x-gridX(node),dy=f.y-gridY(node);
+      if(dx*dx+dy*dy<=32*32 && halo_finger_claim(&stroke)){
+        feedback=Normal;
+        stroke.append(node);
+        break;
+      }
+    }
+  }
+  if(f.released && stroke.count){
+    const bool ready=stroke.encode(entered);
+    stroke.clear();
+    if(ready)submit();
+    else feedback=Short;
+  }
 }
 static void updatePad(float) {
   if(waiting)return;
   if(mode==Intro){
-    if(!dp_locked && tapped(CX,339,232,64)) {
+    if(dp_locked || gate.damaged())return;
+    if(!gate.enabled() && tapped(CX,258,245,65)){
+      reset();
+      method=Pattern;
+      mode=Create;
+    }else if(tapped(CX,339,244,64)) {
       reset();
       mode=gate.enabled()?Disable:Create;
     }
     return;
   }
+  if(method==Pattern){drawPattern();return;}
   if(!halo_finger.tap || halo_finger.owner)return;
   if(tapped(134,360,76,58)) {reset();return;}
   if(gate.remaining())return;
@@ -98,19 +132,25 @@ static void layout(const HaloView &v) {
       l.label(t24,gate.damaged()?tr({"Storage error","Error de memoria","Error de memòria","Errore memoria"}):
          tr({"Hold PWR to unlock","Mantén PWR para abrir","Mantén PWR per obrir","Tieni premuto PWR"}),CX,294,DIM,1,377);
     } else {
-      l.label(t_title,tr({"Screen PIN","PIN de pantalla","PIN de pantalla","PIN schermo"}),CX,82,TEXT,1,295);
-      const auto status=gate.enabled()?tr({"On","Activado","Actiu","Attivo"}):tr({"Off","Desactivado","Inactiu","Disattivato"});
-      l.label(t24,status,CX,141,feedback==Saved?accent:DIM);
-      if(gate.enabled()) l.lines(tr({"Locks on sleep. Hold PWR and enter your PIN to unlock.",
-          "Se bloquea al dormir. Mantén PWR y marca el PIN.",
-          "Es bloqueja en repòs. Mantén PWR i introdueix el PIN.",
-          "Si blocca a riposo. Tieni premuto PWR e digita il PIN."}),196,4,339,TEXT,t20);
-      else l.lines(tr({"Six digits. If you forget them you must erase local data.",
-          "Seis cifras. Si las olvidas, tendrás que borrar los datos.",
-          "Sis xifres. Si les oblides, caldrà esborrar les dades locals.",
-          "Sei cifre. Se le dimentichi devi cancellare i dati locali."}),196,4,337,TEXT,t20);
-      l.button(CX,339,232,60,gate.enabled()?tr({"Remove PIN","Quitar PIN","Treu el PIN","Rimuovi PIN"}):
-          tr({"Set PIN","Crear PIN","Crea el PIN","Crea PIN"}),gate.enabled()?0xFFB4AB:accent);
+      l.label(t_title,tr({"Screen lock","Bloqueo","Bloqueig","Blocco schermo"}),CX,72,TEXT,1,297);
+      if(gate.enabled()){
+        const bool pattern=gate.kind()==Pattern;
+        l.label(t24,pattern?tr({"Pattern on","Patrón activo","Patró actiu","Sequenza attiva"}):
+            tr({"PIN on","PIN activo","PIN actiu","PIN attivo"}),CX,135,accent);
+        l.lines(tr({"Locks on sleep. Hold PWR to unlock. To change method, remove this one first.",
+            "Se bloquea al dormir. Mantén PWR para abrir. Para cambiar, quita el bloqueo actual.",
+            "Es bloqueja en repòs. Mantén PWR per obrir. Per canviar, treu el bloqueig actual.",
+            "Si blocca a riposo. Tieni premuto PWR per aprire. Per cambiare, rimuovi il blocco."}),179,5,346,TEXT,t20);
+        l.button(CX,339,244,60,pattern?tr({"Remove pattern","Quitar patrón","Treu el patró","Togli sequenza"}):
+            tr({"Remove PIN","Quitar PIN","Treu el PIN","Rimuovi PIN"}),0xFFB4AB);
+      }else{
+        l.lines(tr({"If you forget your PIN or pattern, you must erase local data.",
+            "Si olvidas el PIN o el patrón, tendrás que borrar los datos locales.",
+            "Si oblides el PIN o el patró, caldrà esborrar les dades locals.",
+            "Se dimentichi PIN o sequenza, dovrai cancellare i dati locali."}),127,4,345,DIM,t20);
+        l.button(CX,258,244,61,tr({"Draw pattern","Crear patrón","Crea un patró","Crea sequenza"}),accent);
+        l.button(CX,339,244,61,tr({"6-digit PIN","PIN de 6 cifras","PIN de 6 xifres","PIN a 6 cifre"}),CARD_HI,TEXT);
+      }
     }
     l.finish();
     return;
@@ -118,6 +158,33 @@ static void layout(const HaloView &v) {
   const auto delay=gate.remaining();
   char seconds[30];
   snprintf(seconds,sizeof(seconds),"%u s",delay);
+  if(method==Pattern){
+    const auto title=waiting?tr({"Checking…","Comprobando…","Comprovant…","Verifica…"}):
+      delay?seconds:feedback==Mismatch?tr({"Try again","No coincide","No coincideix","Riprova"}):
+      feedback==Denied?tr({"Wrong pattern","Patrón incorrecto","Patró incorrecte","Sequenza errata"}):
+      feedback==Failure?tr({"Save failed","Error al guardar","Error en desar","Errore salvataggio"}):
+      mode==Repeat?tr({"Repeat pattern","Repite el patrón","Repeteix el patró","Ripeti la sequenza"}):
+      mode==Create?tr({"New pattern","Nuevo patrón","Patró nou","Nuova sequenza"}):
+      mode==Disable?tr({"Current pattern","Patrón actual","Patró actual","Sequenza attuale"}):
+      tr({"Unlock","Desbloquear","Desbloqueja","Sblocca"});
+    l.label(t24,title,CX,49,delay||feedback!=Normal?0xFFB4AB:TEXT,1,240);
+    l.label(t20,tr({"Join at least 4 dots","Une al menos 4 puntos","Uneix almenys 4 punts","Unisci almeno 4 punti"}),
+            CX,86,feedback==Short?0xFFB4AB:DIM,1,300);
+    // Keep a bounded trail only while the finger is on the glass.
+    for(int i=1;i<stroke.count;i++){
+      const int a=stroke.nodes[i-1],b=stroke.nodes[i];
+      for(int k=1;k<8;k++)l.disc(gridX(a)+(gridX(b)-gridX(a))*k/8.f,
+          gridY(a)+(gridY(b)-gridY(a))*k/8.f,3.8f,accent,.78f);
+    }
+    for(int n=1;n<=9;n++){
+      const bool on=stroke.contains(n);
+      l.disc(gridX(n),gridY(n),on?27:23,on?accent:CARD_HI,on?.32f:1.f);
+      l.disc(gridX(n),gridY(n),on?11:7,on?accent:delay?DIM:TEXT);
+    }
+    l.button(CX,403,139,50,tr({"Cancel","Cancelar","Cancel·la","Annulla"}),CARD_HI,TEXT);
+    l.finish();
+    return;
+  }
   const auto title=waiting?tr({"Checking…","Comprobando…","Comprovant…","Verifica…"}):
       delay?seconds:feedback==Mismatch?tr({"Try again","Repite","Torna-hi","Riprova"}):
       feedback==Denied?tr({"Wrong PIN","PIN incorrecto","PIN incorrecte","PIN errato"}):

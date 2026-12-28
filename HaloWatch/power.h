@@ -40,6 +40,7 @@ static void pw_wake(uint8_t w) {  // the screen where it was, at full brightness
   LOG("power: woke by %s\n", NAMES[w]);
   if ((pw_mode==PW_DARK || pw_mode==PW_AOD) && !dp_locked && w!=HALO_WAKE_TIMER && !ringing) { morningWake=true; fc_check=true; }
   halo_resume();
+  if(!dp_locked)halo_touch_on(true);
   pw_mode = PW_ACTIVE, pw_bright = -1, pw_keep_lit = false, pw_active_us = esp_timer_get_time();
   face_still(false);
   if (!halo_display_is_on()) halo_display_on(true);
@@ -282,8 +283,11 @@ static void power_tick(float dt) {
   const bool pw_aod_on = ui.aod && !ui.economy && halo_clock_valid();
   const HaloFinger &f = halo_finger;
   const int64_t now = esp_timer_get_time();
-  const bool moved = halo_motion_count() != pw_motion;
+  // With the screen-off preference, walking must neither reset the idle
+  // timeout nor wake the panel on every step. BOOT remains a wake source.
+  const bool moved = ui.aod && halo_motion_count() != pw_motion;
   const bool in_call = claw_active();
+  const bool previouslyLocked=dp_locked;
   side_button();
   const bool capture=recordings_state()==RecordingState::Recording;
   const bool in_recorder = recorder_busy();
@@ -293,10 +297,11 @@ static void power_tick(float dt) {
   pw_motion = halo_motion_count();
   const bool keep_awake = pl_playing || in_call || in_recorder || ringing || VoiceBackup::running() || radio!=Mica::Radio::Off || Mica::otaPending;
   if (keep_awake != pw_held) pw_held = keep_awake, halo_stay_awake(pw_held);
-  notice_tick(radio==Mica::Radio::Phone && !dp_locked && !ui.dnd && !ringing && !in_call &&
+  notice_tick((ui.aod || pw_mode==PW_ACTIVE) && radio==Mica::Radio::Phone && !dp_locked && !ui.dnd && !ringing && !in_call &&
               !in_recorder && halo_nav_on_face());
   if (notice.serial) pw_active_us=now;
   uint8_t w = halo_woke();
+  const bool explicitWake=pw_cmd_wake;
   if (pw_cmd_wake) pw_cmd_wake = false, w = w ? w : (pw_mode == PW_AOD || pw_mode == PW_DARK) ? HALO_WAKE_TOUCH : 0;
   const bool boot = boot_action();
   if (ringing && pw_mode!=PW_ACTIVE) pw_wake(HALO_WAKE_TIMER);
@@ -312,13 +317,14 @@ static void power_tick(float dt) {
         pw_mode=PW_RECORD;
         pw_bright=PW_AOD_BRIGHT;
         halo_damage_all();
-      } else if (boot) pw_fade(false);
+      } else if (boot || (!ui.aod && !previouslyLocked && dp_locked && !ringing)) pw_fade(false);
       else if (pw_cmd_sleep || (pw_idle_s && now - pw_active_us > pw_idle_s * 1000000ll)) pw_fade(pw_aod_on);
       break;
     case PW_FADING:
+      if(!pw_aod_on)pw_to_aod=pw_keep_lit=false;
       // Touched while fading out — the screen stays; picked up too, but only on the way to Always On (BOOT, pressed
       // in a hand, moves the board as well — the dark fade is not cancelled by that)
-      if (f.down || boot || (pw_to_aod && moved)) {
+      if ((f.down && (ui.aod || !dp_locked)) || boot || (pw_to_aod && moved)) {
         pw_mode = PW_ACTIVE, pw_keep_lit = false, dp_power.target = 1, pw_active_us = now;
       } else if (dp_power.x < 0.01f) {
         if (pw_to_aod) {
@@ -328,6 +334,7 @@ static void power_tick(float dt) {
           halo_damage_all();
         } else {
           pw_mode = PW_DARK;  // display.h has turned the panel off at zero
+          if(!ui.aod)halo_touch_on(false);
           halo_sleep(next_wake(false));
         }
       }
@@ -339,11 +346,12 @@ static void power_tick(float dt) {
       }
       break;
     case PW_AOD:
-      if (ui.dark && now-pw_dimmed>=int64_t(Mica::darkTimes[ui.dark])*1000000 && (!w || w==HALO_WAKE_TIMER)) {
+      if (!pw_aod_on || (ui.dark && now-pw_dimmed>=int64_t(Mica::darkTimes[ui.dark])*1000000 && (!w || w==HALO_WAKE_TIMER))) {
         pw_mode=PW_DARK;
         pw_keep_lit=false;
         pw_bright=0;
         halo_display_on(false);
+        if(!ui.aod)halo_touch_on(false);
         halo_sleep(next_wake(false));
       } else if (w && w != HALO_WAKE_TIMER) {
         pw_wake(w);
@@ -357,7 +365,9 @@ static void power_tick(float dt) {
       }
       break;
     case PW_DARK:
-      if (w==HALO_WAKE_TIMER && !ringing) halo_sleep(next_wake(false));
+      if (!ui.aod && !explicitWake && (w==HALO_WAKE_MOTION || w==HALO_WAKE_TOUCH))
+        halo_sleep(next_wake(false));
+      else if (w==HALO_WAKE_TIMER && !ringing) halo_sleep(next_wake(false));
       else if (w) pw_wake(w);
       break;
   }

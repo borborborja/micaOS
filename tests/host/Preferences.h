@@ -1,13 +1,23 @@
 #pragma once
+#include <cstring>
 struct Preferences {
-  bool begin(const char *,bool) { return true; }
+  inline static uint8_t peer[8]={};
+  inline static bool hasPeer=false;
+  bool phone=false;
+  bool begin(const char *space,bool) { phone=!strcmp(space,"mica-pocket");return true; }
   void end(){}
   bool clear(){return true;}
-  size_t getBytesLength(const char *){return 0;}
+  size_t getBytesLength(const char *key){return phone && hasPeer && !strcmp(key,"peer")?sizeof(peer):0;}
   int getUChar(const char *,unsigned char d) { return d; }
   bool getBool(const char *,bool d) { return d; }
-  size_t putBytes(const char *,void *,size_t n) { return n; }
-  size_t getBytes(const char *,void *,size_t) { return 0; }
+  size_t putBytes(const char *key,void *src,size_t n) {
+    if(phone && !strcmp(key,"peer") && n==sizeof(peer)){memcpy(peer,src,n);hasPeer=true;}
+    return n;
+  }
+  size_t getBytes(const char *key,void *dest,size_t n) {
+    if(!getBytesLength(key)||n!=sizeof(peer))return 0;
+    memcpy(dest,peer,n);return n;
+  }
   int putUChar(const char *,int) { return 1; }
   int putBool(const char *,bool) { return 1; }
 };

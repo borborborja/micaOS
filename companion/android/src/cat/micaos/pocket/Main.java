@@ -25,7 +25,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public final class Main extends Activity {
   static final int PAPER=0xff0c1112,INK=0xffeff8f6,MINT=0xff90ebd1,MUTED=0xff9cb0ae,CARD=0xff182325,DARK=0xff11191b,
     VIOLET=0xffcdb2ff,PEACH=0xffffb36c,RED=0xffffada9;
-  static final String[] tabs={"Mica","Xat","Notes","Ajustos"};
+  static final String[] tabs={"Rellotge","Xat","Notes","Ajustos","Agenda"};
   static final String[] languages={"ca","es","en","it"};
   static final String[] languageNames={"Català","Castellano","English","Italiano"};
   static final String[] categories={"Veu","Reunió","Idea","Somni","Estèreo"};
@@ -54,7 +54,7 @@ public final class Main extends Activity {
         badge.removeAllViews();
         if(latest==null)systemBadge();
         else badge.addView(new PetView(this,latest,this::petState),-1,-1);
-        if(tab==0)show(0);
+        if(tab==4)show(4);
       });
     });
   }
@@ -66,8 +66,12 @@ public final class Main extends Activity {
   private Brain brain;
   private Spoken speech;
   private MediaPlayer player;
-  private TextView status;
-  private Button keep,backupKeep,shareAlerts,shareVoice;
+  private TextView status,connection;
+  private Button backupKeep,shareAlerts,shareVoice;
+  private Dashboard dashboard;
+  private boolean keepAfterPair;
+  private int optionPage;
+  private final Runnable clearStatus=()->{if(status!=null)status.setVisibility(View.GONE);};
   static final String VOICE_PEER="voicePeer";
   private void updateSharing(){
     if(shareVoice!=null)shareVoice.setText(link.authorized(VOICE_PEER)?"Desactiva la veu del canell":
@@ -96,19 +100,72 @@ public final class Main extends Activity {
     else grant.run();
   }
   void keepState(boolean active){
-    String caption=active?"Atura el segon pla":"Mantén l’enllaç en segon pla";
-    if(keep!=null)keep.setText(caption);
-    if(backupKeep!=null)backupKeep.setText(caption);
+    if(backupKeep!=null)backupKeep.setText(active?"Atura el segon pla":"Mantén l’enllaç en segon pla");
+    linkChanged();
   }
-  private void background(){
-    if(WristService.keeping(link)){WristService.stop(link);return;}
-    if(!link.connected){status("Primer connecta el rellotge.");return;}
+  void guide(String title,String message){
+    new AlertDialog.Builder(this).setTitle(title).setMessage(message).setPositiveButton("Entesos",null).show();
+  }
+  void connect(){
+    authorize(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},()->{
+      try{
+        android.bluetooth.BluetoothAdapter a=getSystemService(android.bluetooth.BluetoothManager.class).getAdapter();
+        if(a==null){status("Aquest mòbil no admet Bluetooth.");return;}
+        if(!a.isEnabled()){
+          startActivityForResult(new Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE),19);
+        }else link.start();
+      }catch(RuntimeException e){status("Activa el Bluetooth i comprova el permís de dispositius propers.");}
+    });
+  }
+  void disconnect(){keepAfterPair=false;link.disconnect();}
+  void needsWatch(Runnable action){
+    if(link.connected){action.run();return;}
+    if(link.limited()){guide("Desbloqueja la Mica","Mantén premut PWR. Per canviar els ajustos amb el rellotge bloquejat, activa Bluetooth → Sempre actiu al rellotge.");return;}
+    if(link.busy()){status("Espera que acabi la connexió amb la Mica.");return;}
+    dialog("Connecta el rellotge","A la Mica, obre Bluetooth i toca Connecta. Escriu el codi de la pantalla quan Android te’l demani.","Connecta",this::connect);
+  }
+  void background(){
+    if(WristService.keeping(link)){link.userStop();return;}
+    if(!link.connected){
+      if(link.busy()){status("Espera que acabi la connexió.");return;}
+      dialog("Sempre connectada","Connecta primer la Mica. Android et demanarà permís per mostrar la notificació amb què pots aturar l’enllaç.","Connecta",()->{keepAfterPair=true;connect();});
+      return;
+    }
+    String peer=link.peer();
     authorize(new String[]{Manifest.permission.POST_NOTIFICATIONS},()->{
+      if(!link.connected || !peer.equals(link.peer())){status("Ha canviat l’enllaç. Torna-ho a provar.");return;}
       if(!getSystemService(NotificationManager.class).areNotificationsEnabled()){
         status("Activa les notificacions per veure el botó de desconnexió.");return;
       }
       WristService.keep(link);
+      if(WristService.keeping(link) && (link.settings==null||!link.settings.permanent))
+        guide("Enllaç actiu al mòbil","Per configurar el rellotge bloquejat, obre Bluetooth al rellotge, activa Sempre actiu i toca Autoritza. Si no surt l’opció, actualitza micaOS per USB.\n\nPots aturar l’enllaç des de la notificació d’Android.");
     });
+  }
+  void openUsb(){startActivity(new Intent(this,UsbInstall.class));}
+  void linkChanged(){
+    if(tearingDown||isDestroyed()||connection==null)return;
+    String label=link.limited()?"Bloquejada":link.radioOff?"Bluetooth apagat":link.connected?(link.watchLocked?"Bloquejada":"Connectada"):
+        link.waiting?"Reconnectant":link.busy()?"Connectant":"Sense connexió";
+    connection.setText("●  "+label);
+    connection.setTextColor(link.connected||link.limited()?MINT:link.busy()?PEACH:MUTED);
+    connection.setBackground(shape(link.connected?0xff17312b:CARD,30));
+    if(tab==0 && dashboard!=null)dashboard.refresh();
+  }
+  void refreshDashboard(){
+    if(tab!=0 || body==null || tearingDown)return;
+    int pos=scroll.getScrollY();
+    body.removeAllViews();dashboard.build(body);
+    scroll.post(()->{if(tab==0)scroll.scrollTo(0,pos);});
+  }
+  void report(WatchSettings settings){
+    if(tearingDown)return;
+    dashboard.report(settings);linkChanged();
+  }
+  void settingRejected(){
+    timer.removeCallbacks(styleTimeout);styleSent=null;
+    dashboard.reject();
+    status("El rellotge ha rebutjat el canvi. Desbloqueja’l i revisa la connexió.");
   }
   private LinearLayout body,nav;
   private ScrollView scroll;
@@ -141,11 +198,10 @@ public final class Main extends Activity {
   }
   AgendaSync schedule;
   CalendarPage calendar;
-  void calendarClosed(){if(tab==0&&!isDestroyed()&&!isFinishing())show(0);}
+  void calendarClosed(){if(tab==4&&!isDestroyed()&&!isFinishing())show(4);}
   WakeAlarms wake;
   private AlertDialog wakeDialog;
   private LinearLayout wakeForm;
-  private Button wakeButton;
   private boolean allowWeather;
   private int weatherGeneration;
   private String styleSent;
@@ -153,7 +209,7 @@ public final class Main extends Activity {
   private final Runnable styleTimeout=()->{
     styleSent=null;status("Sense confirmació. Desbloqueja la Mica i torna-hi.");
   };
-  private void requestProfile(String message) {
+  void requestProfile(String message) {
     if(!link.connected){status("Primer connecta el rellotge.");return;}
     timer.removeCallbacks(styleTimeout);
     styleSent=message;
@@ -207,6 +263,7 @@ public final class Main extends Activity {
     editor.setOnDismissListener(d->{if(d==editor)editor=null;});
   }
   void resetPhone(){
+    if(dashboard!=null)dashboard.close();
     if(workshop!=null)workshop.connection();
     timer.removeCallbacks(styleTimeout);styleSent=null;
     if(editor!=null)editor.dismiss();
@@ -214,11 +271,11 @@ public final class Main extends Activity {
     schedule.disconnect();
     wake.disconnected();
     updateSharing();
-    if(!isFinishing() && tab==0 && body!=null)show(0);
+    if(!isFinishing() && tab==4 && body!=null)show(4);
   }
   void forecast(String request){
     if(request.equals("?")){status("Activa la previsió a Inici.");return;}
-    if(request.equals("-")){allowWeather=false;status("Configura el municipi al rellotge.");if(tab==0)show(0);return;}
+    if(request.equals("-")){allowWeather=false;status("Configura el municipi al rellotge.");if(tab==4)show(4);return;}
     if(!allowWeather)return;
     int key=++weatherGeneration;
     worker.submit(()->{
@@ -234,30 +291,30 @@ public final class Main extends Activity {
     });
   }
   private AlertDialog choice;
-  private final Handler timer=new Handler(Looper.getMainLooper());
+  final Handler timer=new Handler(Looper.getMainLooper());
   private final Runnable expireChoice=()->{
     if(pendingAction!=null)decision(pendingAction.nonce+"-",voice);
   };
-  private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-  private GradientDrawable shape(int color,int radius){
+  int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+  GradientDrawable shape(int color,int radius){
     GradientDrawable bg=new GradientDrawable();bg.setColor(color);bg.setCornerRadius(dp(radius));return bg;
   }
-  private LinearLayout group(int axis){
+  LinearLayout group(int axis){
     LinearLayout l=new LinearLayout(this);l.setOrientation(axis);l.setGravity(Gravity.CENTER_VERTICAL);return l;
   }
-  private <T extends View>T put(LinearLayout parent,T child,int margin){
+  <T extends View>T put(LinearLayout parent,T child,int margin){
     boolean row=parent.getOrientation()==LinearLayout.HORIZONTAL;
     LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(row?0:-1,-2,row?1:0);
     if(row)lp.leftMargin=dp(parent.getChildCount()==0?0:margin);else lp.topMargin=dp(margin);
     parent.addView(child,lp);return child;
   }
-  private LinearLayout row(LinearLayout p){return put(p,group(LinearLayout.HORIZONTAL),4);}
+  LinearLayout row(LinearLayout p){return put(p,group(LinearLayout.HORIZONTAL),4);}
   private LinearLayout card(){
     LinearLayout pane=put(body,group(LinearLayout.VERTICAL),14);
     pane.setPadding(dp(18),dp(13),dp(18),dp(18));pane.setBackground(shape(CARD,22));
     return pane;
   }
-  private TextView label(LinearLayout p,String text,int size,int color){
+  TextView label(LinearLayout p,String text,int size,int color){
     TextView t=put(p,new TextView(this),5);
     t.setText(text);t.setTextColor(color);t.setTextSize(size);t.setLineSpacing(0,1.08f);
     if(size>=19)t.setTypeface(Typeface.create("sans-serif-medium",0));
@@ -267,7 +324,7 @@ public final class Main extends Activity {
     TextView t=label(p,text,12,color);t.setTypeface(Typeface.MONOSPACE);t.setLetterSpacing(.075f);return t;
   }
   private void title(String s,String h){label(body,s,29,INK);label(body,h,15,MUTED);}
-  private Button button(LinearLayout p,String s,int color,Runnable clicked){
+  Button button(LinearLayout p,String s,int color,Runnable clicked){
     Button b=put(p,new Button(this),9);
     b.setBackground(shape(color==MINT?MINT:color==RED?0xff3d2429:0xff27383a,16));
     b.setTextColor(color==MINT?PAPER:color);b.setTextSize(15);b.setAllCaps(false);
@@ -314,7 +371,7 @@ public final class Main extends Activity {
     notes=new File(getFilesDir(),"notes");notes.mkdirs();
     for(File f:Objects.requireNonNull(getCacheDir().listFiles()))if(f.getName().endsWith(".part")||
       f.getName().startsWith("mica-say-"))f.delete();
-    brain=new Brain(prefs);speech=new Spoken(this);link=new Link(this);Alerts.bind(link);
+    brain=new Brain(prefs);speech=new Spoken(this);link=WristService.attach(this);dashboard=new Dashboard(this);
     calendar=new CalendarPage(this);
     schedule=new AgendaSync(this,prefs,link,s->{status(s);calendar.status(s);});
     schedule.remote=calendar;
@@ -326,41 +383,64 @@ public final class Main extends Activity {
       v.setPadding(in.left,in.top,in.right,in.bottom);return i;
     });
     LinearLayout mast=put(root,group(LinearLayout.HORIZONTAL),0);
-    mast.setPadding(dp(20),dp(9),dp(20),dp(8));
+    mast.setPadding(dp(18),dp(10),dp(18),dp(10));
     badge=new FrameLayout(this);systemBadge();
-    badge.setClipToOutline(true);badge.setBackground(shape(CARD,14));
-    mast.addView(badge,dp(47),dp(47));
-    LinearLayout brand=put(mast,group(LinearLayout.VERTICAL),12);
-    tag(brand,"micaOS    /    POCKET",MINT);
-    status=label(brand,"Sense connexió",14,INK);
-    status.setMaxLines(2);status.setEllipsize(TextUtils.TruncateAt.END);
+    badge.setClipToOutline(true);badge.setBackground(shape(CARD,13));
+    mast.addView(badge,dp(40),dp(40));
+    TextView brand=label(mast,"Mica Pocket",20,INK);
+    ((LinearLayout.LayoutParams)brand.getLayoutParams()).leftMargin=dp(10);
+    brand.setLetterSpacing(-.02f);
+    connection=new TextView(this);connection.setTextSize(12);connection.setPadding(dp(10),dp(7),dp(10),dp(7));
+    connection.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    mast.addView(connection,-2,-2);
+    status=label(root,"",14,INK);
+    status.setPadding(dp(20),dp(4),dp(20),dp(8));status.setVisibility(View.GONE);
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     scroll=new ScrollView(this);
     root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-    body=group(LinearLayout.VERTICAL);body.setPadding(dp(18),dp(10),dp(18),dp(22));scroll.addView(body);
-    nav=put(root,group(LinearLayout.HORIZONTAL),0);nav.setPadding(dp(12),0,dp(12),dp(10));
-    nav.setBackgroundColor(PAPER);
+    body=group(LinearLayout.VERTICAL);body.setPadding(dp(17),dp(3),dp(17),dp(24));scroll.addView(body);
+    nav=put(root,group(LinearLayout.HORIZONTAL),0);nav.setPadding(dp(5),dp(8),dp(5),dp(7));
+    nav.setBackgroundColor(DARK);
     getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{
       if(!details.isEmpty()){details="";stopPlayer();show(2);}
       else if(tab!=0)show(0);
       else moveTaskToBack(true);
     });
-    setContentView(root);show(0);refreshPet();
+    setContentView(root);show(state==null?0:state.getInt("tab",0));refreshPet();linkChanged();
+    if(link.connected){connectedPhone();link.send("H?");}
     if("mica-alarmes".equals(getIntent().getAction()))openWake();
   }
-  void status(String s){if(!isDestroyed()){status.setText(s);status.setTextColor(link.connected?MINT:INK);}}
+  @Override public void onSaveInstanceState(Bundle state){
+    state.putInt("tab",tab);super.onSaveInstanceState(state);
+  }
+  void status(String s){
+    if(isDestroyed()||tearingDown||status==null)return;
+    status.setText(s);status.setTextColor(INK);timer.removeCallbacks(clearStatus);
+    status.setVisibility(s.isEmpty()||s.equals("Cercant la Mica…")||s.equals("Esperant la Mica…")?View.GONE:View.VISIBLE);
+    timer.postDelayed(clearStatus,6500);
+  }
   private String language(){return languages[prefs.getInt("lang",0)];}
   private void show(int i){
     if(isDestroyed())return;
     searchId++;
     if(composer!=null){draft=composer.getText().toString();composer=null;}
     if(tab!=i){details="";stopPlayer();if(talkingHere!=null)cancelSpeech();}
-    tab=i;keep=backupKeep=null;body.removeAllViews();nav.removeAllViews();
-    for(int k=0;k<tabs.length;k++){
-      final int j=k;Button b=button(nav,tabs[k],k==tab?MINT:MUTED,()->{details="";show(j);});
-      b.setTextSize(14);b.setSelected(k==tab);b.setPadding(dp(2),dp(9),dp(2),dp(9));
+    tab=i;backupKeep=null;body.removeAllViews();nav.removeAllViews();
+    for(final int j:new int[]{0,4,1,2,3}){
+      final boolean selected=j==tab;
+      LinearLayout item=put(nav,group(LinearLayout.VERTICAL),1);
+      item.setGravity(Gravity.CENTER);item.setPadding(0,dp(2),0,dp(3));
+      item.setOnClickListener(v->{details="";show(j);});item.setSelected(selected);item.setFocusable(true);
+      item.setContentDescription(tabs[j]);
+      FrameLayout glyph=new FrameLayout(this);
+      if(selected)glyph.setBackground(shape(0xff20433a,18));
+      glyph.addView(new PocketArt(this,j,selected?MINT:MUTED),new FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER));
+      item.addView(glyph,dp(54),dp(31));
+      TextView text=label(item,tabs[j],12,selected?MINT:MUTED);
+      text.setGravity(Gravity.CENTER);text.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+      ((LinearLayout.LayoutParams)text.getLayoutParams()).topMargin=dp(2);
     }
-    if(i==0)home();else if(i==1)chat();else if(i==2)library();else settings();
+    if(i==0)dashboard.build(body);else if(i==4)agenda();else if(i==1)chat();else if(i==2)library();else settings();
     scroll.post(()->{if(tab==1&&chat.size()>1)scroll.fullScroll(View.FOCUS_DOWN);else scroll.scrollTo(0,0);});
   }
   private void authorize(String[] perms,Runnable action){
@@ -375,7 +455,7 @@ public final class Main extends Activity {
     if(code!=7||permission==null)return;
     Runnable after=permission;permission=null;
     for(String name:required)if(checkSelfPermission(name)!=PackageManager.PERMISSION_GRANTED){
-      status("Sense permís. Revisa els ajustos d’Android.");if(tab==3)show(3);return;
+      keepAfterPair=false;status("Sense permís. Revisa els ajustos d’Android.");if(tab==3)show(3);return;
     }
     after.run();
   }
@@ -394,7 +474,7 @@ public final class Main extends Activity {
       String[] choices=new String[drafts.size()];
       for(int i=0;i<drafts.size();i++)choices[i]=drafts.get(i).title+" · "+drafts.get(i).date();
       button(panel,"Tria un altre esborrany",INK,()->new AlertDialog.Builder(this).setTitle("Cites pendents")
-        .setItems(choices,(d,i)->{selectedDraft=drafts.get(i).id;show(0);}).setNegativeButton("Cancel·la",null).show());
+        .setItems(choices,(d,i)->{selectedDraft=drafts.get(i).id;show(4);}).setNegativeButton("Cancel·la",null).show());
     }
     button(panel,"Edita el títol, el dia i l’hora",INK,()->editDate(event));
     if(event.at>0){
@@ -413,7 +493,7 @@ public final class Main extends Activity {
     }
     button(panel,"Descarta l’esborrany",RED,()->dialog("Descarta aquesta proposta?",event.title+
       "\nLes cites que ja has desat al calendari es mantenen.","Descarta",()->{
-        if(Draft.save(prefs,event,false,true)){selectedDraft="";show(0);}
+        if(Draft.save(prefs,event,false,true)){selectedDraft="";show(4);}
         else status("No s’ha pogut retirar. Reobre l’agenda.");
       }));
   }
@@ -436,11 +516,11 @@ public final class Main extends Activity {
         Draft value=event.edit(text,java.time.LocalDateTime.of(y,m+1,d,h,min),zone);
         if(value==null){title.setError("Hora inexistent o repetida. Tria’n una altra.");return;}
         if(!Draft.save(prefs,value,adding,false)){title.setError("Revisa l’espai disponible i els esborranys.");return;}
-        edit.dismiss();selectedDraft=value.id;show(0);status("Esborrany desat. Revisa’l abans d’afegir-lo al calendari.");
+        edit.dismiss();selectedDraft=value.id;show(4);status("Esborrany desat. Revisa’l abans d’afegir-lo al calendari.");
       },start.getHour(),start.getMinute(),true).show(),start.getYear(),start.getMonthValue()-1,start.getDayOfMonth()).show();
     });
   }
-  private void home(){
+  private void agenda(){
     Calendar c=Calendar.getInstance();
     int hour=c.get(Calendar.HOUR_OF_DAY);
     title(hour<12?"Bon dia":hour<20?"Bona tarda":"Bona nit",DateFormat.getDateInstance(DateFormat.FULL,Locale.forLanguageTag("ca")).format(c.getTime()));
@@ -459,23 +539,8 @@ public final class Main extends Activity {
       List<Draft> drafts=Draft.read(prefs);
       if(!drafts.isEmpty())draftCard(drafts);
     }catch(JSONException bad){label(body,"No s’han pogut llegir els esborranys. Es conserven al telèfon.",15,RED);}
-    LinearLayout device=card();
-    tag(device,"01   CONNEXIÓ",MINT);
-    label(device,"Mica al canell",23,INK);
-    label(device,"A la Mica, obre Bluetooth i toca Connecta. Escriu aquí el PIN de sis xifres quan Android te’l demani.",15,MUTED);
-    LinearLayout controls=row(device);
-    button(controls,"Connecta",MINT,()->authorize(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},link::start));
-    button(controls,"Desconnecta",INK,()->link.close("Desconnectada"));
-    button(device,"Ordena l’inici",MINT,()->openWorkshop("arrange"));
-    button(device,"Xarxes Wi-Fi",INK,()->openWorkshop("wifi"));
-    button(device,"Apps i mascotes",INK,this::openWorkshop);
-    wakeButton=button(device,wakeTitle(),WakeAlarmService.ringing()!=null?MINT:INK,this::openWake);
-    button(device,"Personalitza la Mica",INK,()->requestProfile("H?"));
-    keep=button(device,"Mantén l’enllaç en segon pla",INK,this::background);
-    keepState(WristService.keeping(link));
-    label(device,"Pots bloquejar el telèfon mentre Pocket s’encarrega de l’agenda i els avisos. Desconnecta des de la notificació.",14,MUTED);
     LinearLayout today=card();
-    tag(today,"02   CALENDARI",PEACH);
+    tag(today,"CALENDARI",PEACH);
     label(today,"Calendari i agenda",20,INK);
     int chosen=schedule.selected().size();
     label(today,"Dia, setmana, mes i llista. Combina els calendaris del telèfon amb iCal i CalDAV. La Mica conserva fins a 96 cites mentre hi està connectada.",15,MUTED);
@@ -484,7 +549,7 @@ public final class Main extends Activity {
       authorize(new String[]{Manifest.permission.READ_CALENDAR},this::chooseCalendars));
     if(chosen>0&&checkSelfPermission(Manifest.permission.READ_CALENDAR)!=PackageManager.PERMISSION_GRANTED){
       button(today,"Deixa d’utilitzar els calendaris locals",PEACH,()->{
-        schedule.set(Collections.emptySet(),prefs.getBoolean(AgendaSync.PLACE,false),false,schedule.lead());show(0);
+        schedule.set(Collections.emptySet(),prefs.getBoolean(AgendaSync.PLACE,false),false,schedule.lead());show(4);
       });
     }
     if(chosen>0||calendar.enabled()){
@@ -497,20 +562,20 @@ public final class Main extends Activity {
         else authorize(new String[]{Manifest.permission.READ_CALENDAR},()->schedule.refresh(true));
       });
       button(today,"Retira l’agenda de la Mica",RED,()->{
-        schedule.stopSharing();show(0);
+        schedule.stopSharing();show(4);
       });
     }
     button(today,"Prepara una nova cita",INK,()->editDate(null));
     button(today,allowWeather?"Atura la previsió per Bluetooth":"Temps amb Open-Meteo",INK,()->{
       if(!link.connected){status("Primer connecta el rellotge.");return;}
       if(allowWeather){
-        allowWeather=false;weatherGeneration++;link.send("W-");show(0);
+        allowWeather=false;weatherGeneration++;link.send("W-");show(4);
       }else dialog("Temps al rellotge","Durant aquesta connexió, envia a Open-Meteo les coordenades del municipi que has triat a la Mica. No cal accedir a la ubicació del telèfon.","Activa",()->{
-        if(link.connected){allowWeather=true;link.send("W+");show(0);}
+        if(link.connected){allowWeather=true;link.send("W+");show(4);}
       });
     });
     LinearLayout memory=card();
-    tag(memory,"03   MEMÒRIA LOCAL",VIOLET);
+    tag(memory,"MEMÒRIA LOCAL",VIOLET);
     label(memory,"Les teves llistes",21,INK);
     lists(memory,"Compra","shopping");lists(memory,"Recordatoris","reminders");lists(memory,"Diari","diary");
     label(memory,"Només es desen en aquest mòbil. Per rebre una alerta, crea un acte al calendari.",14,MUTED);
@@ -531,16 +596,16 @@ public final class Main extends Activity {
   }
   void connectedPhone(){
     if(workshop!=null)workshop.connection();
-    schedule.connected();
-    wake.connected();
-    updateSharing();
-    if(tab==0)show(0);
+    if(!link.watchLocked){schedule.connected();wake.connected();}
+    updateSharing();linkChanged();
+    if(tab==4)show(4);
+    if(keepAfterPair){keepAfterPair=false;background();}
   }
   @Override protected void onNewIntent(Intent i){
     super.onNewIntent(i);
     if("mica-alarmes".equals(i.getAction()))openWake();
   }
-  private String wakeTitle(){
+  String wakeTitle(){
     if(WakeAlarmService.ringing()!=null)return "Sona l’alarma · Atura o ajorna";
     WakePlan v=WakeAlarms.plan(prefs);
     WakePlan.Event e=WakeAlarms.next(prefs);
@@ -548,7 +613,7 @@ public final class Main extends Activity {
   }
   void wakeChanged(){
     if(isDestroyed()||tearingDown)return;
-    if(wakeButton!=null)wakeButton.setText(wakeTitle());
+    if(dashboard!=null && tab==0)dashboard.refresh();
     if(wakeDialog!=null&&wakeForm!=null)wakeContent();
   }
   void closeWake(){if(wakeDialog!=null)wakeDialog.dismiss();}
@@ -708,13 +773,13 @@ public final class Main extends Activity {
       ScrollView container=new ScrollView(this);container.addView(form);
       new AlertDialog.Builder(this).setTitle("Calendaris del telèfon").setView(container)
         .setNegativeButton("Cancel·la",null)
-        .setNeutralButton("Desmarca-ho tot",(d,w)->{schedule.set(Collections.emptySet(),false,false);if(tab==0)show(0);})
+        .setNeutralButton("Desmarca-ho tot",(d,w)->{schedule.set(Collections.emptySet(),false,false);if(tab==4)show(4);})
         .setPositiveButton("Desa",(d,w)->{
           if(!peer.equals(link.peer())){status("Ha canviat l’enllaç. Revisa la Mica connectada.");return;}
           HashSet<String> ids=new HashSet<>();
           for(int i=0;i<choices.size();i++)if(choices.get(i).isChecked())ids.add(entries.get(i).key);
           schedule.set(ids,where.isChecked(),auto.isChecked(),Agenda.LEADS.get(lead.getSelectedItemPosition()));
-          if(tab==0)show(0);
+          if(tab==4)show(4);
         }).show();
     });
   }
@@ -847,7 +912,7 @@ public final class Main extends Activity {
             if(wrist)endSpeech("Consulta el text al canell.");
             status("No s’ha pogut reproduir la veu. Consulta la resposta al xat.");
           }finally{Arrays.fill(result.sound,(short)0);}
-          if(tab==1||tab==0)show(tab);
+          if(tab==1||tab==4)show(tab);
         });
       }catch(Exception e){
         runOnUiThread(()->{
@@ -1051,7 +1116,7 @@ public final class Main extends Activity {
       result=a.kind;
       if(a.kind.equals("E")){
         Draft next=Draft.proposed(a);
-        if(Draft.save(prefs,next,true,false)){selectedDraft=next.id;show(0);}
+        if(Draft.save(prefs,next,true,false)){selectedDraft=next.id;show(4);}
         else result="!";
       } else if(!"TBAKC".contains(a.kind)){
         String key=a.kind.equals("R")?"reminders":a.kind.equals("D")?"diary":a.kind.equals("S")?"shopping":"memory";
@@ -1074,7 +1139,7 @@ public final class Main extends Activity {
     chat.add(source==null?new String[]{"Acció local",value,"local"}:
       new String[]{"Cerca local",value,"lookup",source.getName()});
     if(chat.size()>24)chat.remove(0);
-    if(tab==1||tab==0)show(tab);
+    if(tab==1||tab==4)show(tab);
     status("Acció local");
     if(phoneReply && prefs.getBoolean("read",true))speech.readHere(value,language);
     if(reply&&link.connected){
@@ -1177,7 +1242,12 @@ public final class Main extends Activity {
       }).show();
   }
   private void settings(){
-    title("Ajustos","Tria on es processen les consultes. El dictat al pont és opcional.");
+    title("Ajustos del mòbil","Gestiona l’assistent i què comparteixes amb el rellotge.");
+    LinearLayout picker=row(body);
+    String[] choices={"Assistent","Veu","Avisos"};
+    for(int k=0;k<choices.length;k++){
+      final int j=k;button(picker,choices[j],j==optionPage?MINT:INK,()->{optionPage=j;show(3);});
+    }
     LinearLayout ai=card();
     tag(ai,"ASSISTENT",MINT);
     int index=prefs.getInt("provider",0);
@@ -1273,7 +1343,10 @@ public final class Main extends Activity {
       try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
       catch(ActivityNotFoundException e){status("Obre els permisos especials d’Android.");}
     });
-    label(body,"micaOS Pocket    0.9.0-rc15    ·    Android 13+",13,MUTED);
+    ai.setVisibility(optionPage==0?View.VISIBLE:View.GONE);
+    audio.setVisibility(optionPage==1?View.VISIBLE:View.GONE);
+    alerts.setVisibility(optionPage==2?View.VISIBLE:View.GONE);
+    label(body,"Mica Pocket    ·    Android 13+",13,MUTED);
   }
   private void chooseApps(){
     Intent app=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
@@ -1358,6 +1431,7 @@ public final class Main extends Activity {
   }
   @Override public void onStart(){
     super.onStart();
+    WristService.resume(link);link.resumeLast();
     schedule.resume();
     if(wake.paired())WakeAlarms.schedule(this);
     Alerts.checkAccess(link);
@@ -1668,6 +1742,11 @@ public final class Main extends Activity {
   }
   @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
     super.onActivityResult(requestCode,resultCode,data);
+    if(requestCode==19){
+      if(resultCode==RESULT_OK)link.start();
+      else {keepAfterPair=false;status("Activa el Bluetooth quan vulguis connectar la Mica.");}
+      return;
+    }
     if(requestCode==17){
       if(resultCode==RESULT_OK&&data!=null){
         Uri picked=data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI,Uri.class);
@@ -1742,7 +1821,8 @@ public final class Main extends Activity {
     timer.removeCallbacks(monitor);searchWorker.shutdownNow();
     wake.destroy();
     if(wakeDialog!=null)wakeDialog.dismiss();
-    Alerts.bind(null);stopPlayer();link.close("Desconnectada");link.copies.close();schedule.destroy();calendar.destroy();cancelSpeech();speech.destroy();worker.shutdownNow();
+    dashboard.close();stopPlayer();schedule.destroy();calendar.destroy();cancelSpeech();
+    link.detach(this);speech.destroy();timer.removeCallbacksAndMessages(null);worker.shutdownNow();
     super.onDestroy();
   }
 }
