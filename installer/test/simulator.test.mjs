@@ -244,6 +244,37 @@ test("closed portal can reopen after five failed pins on narrow touch displays",
   for(const doc of [page,frame])assert.ok(await doc.locator("body").evaluate(b=>b.scrollWidth<=b.ownerDocument.documentElement.clientWidth));
 });
 
+test("the QR shortcut opens the Bluetooth pairing form with a new code",async t=>{
+  const {page,canvas,go,finger}=await demo(t);
+  const stage=n=>page.locator('#ap[data-step="'+n+'"]').waitFor({state:"visible"});
+  await go(6);await stage(1);await pause(400);
+  await finger(233,303,true);await stage(2);
+  await finger(233,185,true);await stage(3);
+  await finger(281,422,true);
+  await page.locator("#ap").waitFor({state:"hidden"});
+  await page.locator('#pocket[data-mode="2"] #pairCode').waitFor();
+  assert.ok(await page.locator(".actions").isHidden());
+  const pin=async()=>{
+    const label=await canvas.getAttribute("aria-label");
+    assert.match(label,/Bluetooth.*\d{6}/);
+    return label.match(/\d{6}/)[0];
+  };
+  const old=await pin();
+  await pause(900);
+  await finger(233,269,true);await pause(300);
+  await finger(233,309,true);
+  await page.waitForFunction(s=>{
+    const label=document.querySelector("canvas").getAttribute("aria-label");
+    return /Bluetooth.*\d{6}/.test(label) && !label.includes(s);
+  },old);
+  await page.locator('#pocket[data-mode="2"] #pairCode').waitFor();
+  const fresh=await pin();
+  assert.notEqual(fresh,old);
+  await page.locator("#pairCode").fill(fresh);
+  await page.locator("#bond button").click();
+  await page.locator('#pocket[data-mode="3"]').waitFor();
+});
+
 test("phone demo pairs, keeps two events in sync, revokes and declines a call from the watch",async t=>{
   const {page,canvas,go,wait,finger}=await demo(t);
   await go(42);

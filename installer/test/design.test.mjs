@@ -196,8 +196,49 @@ test("Bluetooth shortcut closes the active Wi-Fi panel on either QR page",async(
     assert.equal(g.voiceState()&128,0);
     tap(281,422);tick(1800);
     assert.equal(g.portalStage(),0);
+    assert.equal(g.voiceState()&128,0);
+    assert(g.pairing() && g.pocketAction(1,g.pairing()));
     assert.equal(g.voiceState()&128,128);
   }
+});
+
+test("Bluetooth · cancel keeps the PIN, confirmation renews it and allows a new connection",async()=>{
+  const {g,tick,tap}=await watch(true);
+  tick(750);g.action(42);tick(1600);
+  const first=g.pairing();
+  assert(first);
+  tap(233,269);tap(233,386);tick(500);
+  assert.equal(g.pairing(),first);
+  tap(233,269);tap(233,309);tick(1200);
+  const next=g.pairing();
+  assert(next && next!==first);
+  assert(!g.pocketAction(1,first));
+  assert(g.pocketAction(1,next));
+  assert(g.pocketAction(2,0));tick(1500);
+  assert.equal(g.pairing(),0);
+  tap(233,206);tick(500);
+  assert(g.pairing() && g.pocketAction(1,g.pairing()));
+});
+
+test("Bluetooth · first setup opens the PIN and the watch can restart an expired pairing",async()=>{
+  const {g,tick,tap,boot}=await watch(true);
+  tick(750);g.action(39);tick(350);
+  // Remove the sample network from the simulated watch through its W1 panel.
+  g.action(6);tick(1550);
+  assert.equal(g.portalStage(),2);
+  const blank=Uint8Array.of(87,1,0,1,0,1,0,0,0);
+  new Uint8Array(g.memory.buffer,g.netBuffer(),blank.length).set(blank);
+  assert(g.netApply(blank.length));
+  tap(166,422);tick(1450);g.action(40);tick(1600);
+  assert(g.state()&256);
+  tap(310,294);tick(1400);
+  const pin=g.pairing();
+  assert(pin);
+  tick(180500);assert.equal(g.pairing(),0);
+  boot(1);tick(1400);
+  tap(233,206);tick(1300);
+  assert(g.pairing() && pin!==g.pairing());
+  assert(g.pocketAction(1,g.pairing()));
 });
 
 // Center of BOOT when scrolled to the bottom, above Sistema and Formata.

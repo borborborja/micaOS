@@ -129,8 +129,12 @@ function panelDemo(g,el,go,canvas){
     if(!n || n===5 || lastPin!==c){if(loaded)close();lastPin=c}
     if(n===stage && (n!==3 || (el("step").dataset.entered==="yes")===loggedIn))return;
     stage=n;
+    guest.hidden=!n;
+    // Pocket has already set the new PIN label and hidden the action menu
+    // when the user returns directly from the QR panel to Bluetooth.
+    if(!n && !el("pocket").hidden)return;
     canvas.setAttribute("aria-label",n===3?"Panell web. PIN de mostra "+c+".":standard);
-    guest.hidden=!n;document.querySelector(".actions").hidden=!!n;
+    document.querySelector(".actions").hidden=!!n;
     if(!n)return;
     el("page").textContent="Panell web";
     guest.dataset.step=String(n);

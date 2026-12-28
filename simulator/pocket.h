@@ -151,7 +151,8 @@ API(pocketAction) bool pocketAction(int command,int value){
 static void pocketTick(){
   using namespace Demo;
   if(Phone::sample.mode==Phone::Advertising && Mica::due(millis(),expires))Phone::enable(false);
-  if(webShown)pocket=false;
+  // The QR panel is still leaving when its Bluetooth shortcut starts pairing.
+  if(webShown && (webSwitch!=WebSwitch::Idle || Phone::sample.mode!=Phone::Advertising))pocket=false;
   Mica::AgendaAlert::advance(Mica::calendarStore,diary,events,hostTime);
   if(agenda.token && !agenda.valid(agenda.token))agenda.discard();
   Mica::alerts=Mica::AgendaAlert::trim(Mica::inbox,Mica::alerts,diary,events,uint32_t(hostTime));

@@ -121,11 +121,19 @@ API(noteIndex) unsigned noteIndex(){return rec_selected;}
 
 #include "pocket.h"
 namespace Phone {
-void enable(bool on){
+// Synthetic notifications, voice demos and the initial state can start with
+// a phone already connected. A tap on the watch must still ask for a PIN.
+static void simulateLink(bool on){
   if(on && Demo::pocket){beginPairing();return;}
   if(!on) {Mica::Wake::shared.disconnect();Mica::clearCards(true);Mica::clearCards(false);}
   sample={};sample.mode=on ? Connected : Off;
   Mica::radio=on ? Mica::Radio::Phone:Mica::Radio::Off;
+}
+void enable(bool on){
+#ifndef MICA_WEB
+  if(on)Demo::pocket=true;
+#endif
+  simulateLink(on);
 }
 void allowNotes(bool on){sample.access=on;}
 void refreshWeather(){}
@@ -168,7 +176,7 @@ void poll(){
     enable(false);
   }
   if(resumeMobile && !Mica::wifiPending && !WatchClaw::active() && Mica::radio==Mica::Radio::Off) {
-    resumeMobile=false;enable(true);
+    resumeMobile=false;simulateLink(true);
   }
 #ifdef MICA_WEB
   if(WatchClaw::active()) {
@@ -285,7 +293,7 @@ API(init) void init(uint32_t epoch,int camera) {
   if(camera)Studio::Files::put(0,reinterpret_cast<const uint8_t *>(demoCameraData),sizeof(demoCameraData)-1);
 #endif
   setup();
-  Phone::enable(true);
+  Phone::simulateLink(true);
 #ifdef MICA_WEB
   Demo::n=0;Demo::nextId=1;
   watch_set_language(WatchLanguage::Catalan);
@@ -435,7 +443,7 @@ API(action) void action(int page) {
   #ifndef MICA_WEB
   if(page==31){++mockMotion;return;}
   if(page==32 && !webShown){
-    Phone::enable(true);
+    Phone::simulateLink(true);
     Mica::Card message{};
     switch(Demo::alertSerial%3){
       case 0:message={"Júlia","Ens trobem al parc a les sis?"};break;
@@ -467,7 +475,7 @@ API(action) void action(int page) {
   }
   #ifndef MICA_WEB
   if(page==38){hostTime+=60-hostTime%60;fc_check=true;return;}
-  if(page==39){Phone::enable(Phone::sample.mode!=Phone::Connected);claw_stop();return;}
+  if(page==39){Phone::simulateLink(Phone::sample.mode!=Phone::Connected);claw_stop();return;}
   if(page==40){hostTime=0;halo_nav_to_face(true);return;}
   #endif
   Demo::nextPage=-1;
@@ -486,7 +494,7 @@ API(action) void action(int page) {
       fc_check=true;
       return;
     }
-    claw_stop();Phone::enable(true);
+    claw_stop();Phone::simulateLink(true);
     Demo::offer=true;
     if(!assistantShown)shortcut(ENTRY_OPENCLAW);
     return;
@@ -505,7 +513,7 @@ API(action) void action(int page) {
   if(page==48){shortcut(ENTRY_CALENDAR);return;}
   if(page==10){shortcut(EB_ID);return;}
   if(page>=0 && page<FIRST_MINI+int(Mini::slots)){
-    if (page==ENTRY_OPENCLAW)Phone::enable(true);
+    if (page==ENTRY_OPENCLAW)Phone::simulateLink(true);
     shortcut(page);
   }
 }
