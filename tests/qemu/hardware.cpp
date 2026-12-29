@@ -103,6 +103,8 @@ static HaloAudioFill audioCallback;
 std::atomic<bool> simulatedOutputFailure{false},simulatedOutputSignal{false};
 std::atomic<uint32_t> simulatedOutputFrames{0};
 bool simulateAudioPressure=false;
+std::atomic<bool> simulateNoOutput{false};
+std::atomic<bool> simulateNoClock{false};
 static void samplesSink(void *) {
   int16_t output[256],stereo[512];
   while (true) {
@@ -128,6 +130,7 @@ static void samplesSink(void *) {
   }
 }
 bool halo_audio_begin(HaloAudioFill callback,int hz,bool duplex) {
+  if(simulateNoOutput){HaloOutput::lastInit=HaloOutput::Init::CodecMissing;return false;}
   if (!duplex || hz!=24000) return false;
   // Simulate the same duplex rings as the board, plus driver bookkeeping.
   // In the recorder scenario hold back RAM to model BLE + node pressure.
@@ -156,10 +159,23 @@ bool halo_audio_begin(HaloAudioFill callback,int hz,bool duplex) {
   while(blocks)free(reserve[--blocks]);
   return ok;
 }
+static void *micDma[HaloOutput::duplexBlocks];
+void halo_capture_end(){
+  for(auto &p:micDma){free(p);p=nullptr;}
+}
+bool halo_capture_begin(int hz){
+  if(hz!=24000 || mic || micDma[0])return false;
+  for(auto &p:micDma){
+    p=heap_caps_malloc(4*HaloOutput::blockFrames,MALLOC_CAP_DMA|MALLOC_CAP_INTERNAL);
+    if(!p){halo_capture_end();return false;}
+  }
+  return true;
+}
 bool simulatedMicEnabled(){return mic.load();}
 bool halo_audio_input(bool value){mic=value;return true;}
 int halo_audio_read(int16_t *stereo,size_t n,uint32_t) {
   if (!mic || !n) return 0;
+  if(simulateNoClock){vTaskDelay(pdMS_TO_TICKS(40));return 0;}
   static uint32_t sample=0;
   vTaskDelay(pdMS_TO_TICKS(n*1000/24000));
   for (size_t i=0;i<n;++i) {

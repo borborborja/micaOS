@@ -16,7 +16,9 @@ final class NodeGateway extends WebSocketClient {
     void challenge(NodeGateway socket,String nonce,long ts);
     void grant(NodeGateway socket,JSONObject auth);
     void down(NodeGateway socket,String why);
+    void accepted(NodeGateway socket,String run);
     void answer(NodeGateway socket,String run,String text,NodeDictation.Result voice);
+    void liveAnswer(NodeGateway socket,String run,PocketRelay.Reply reply,String problem);
   }
   static final String SESSION="agent:main:mica";
   final boolean chat;
@@ -30,6 +32,7 @@ final class NodeGateway extends WebSocketClient {
   private boolean sent,hello,closed;
   private String active="";
   private NodeDictation speech;
+  private NodeRealtime live;
   NodeGateway(Handler handler,Listener owner,String url,String id,boolean role,long rid){
     super(URI.create(SetupCode.endpoint(url)),new Draft_6455(Collections.emptyList(),2*1024*1024),null,10000);
     main=handler;listener=owner;device=id;chat=role;request=rid;
@@ -125,13 +128,25 @@ final class NodeGateway extends WebSocketClient {
         JSONObject response=info(p,device);
         if(response!=null)send(response.toString());
       }else if(chat&&!active.isEmpty()){
+        if(live!=null){
+          if(live.receive(msg)){
+            String run=active;
+            PocketRelay.Reply result=live.result();
+            String problem=live.problem;
+            active="";stopSpeech();
+            listener.liveAnswer(this,run,result,problem);
+          }
+          return;
+        }
         if(speech!=null){
           String transcript=speech.receive(msg);
           if(transcript!=null)finish(transcript);
           return;
         }
         if("res".equals(type)&&("ask-"+active).equals(msg.optString("id"))){
-          if(!msg.optBoolean("ok")||p!=null&&p.has("runId")&&!active.equals(p.optString("runId")))finish("");
+          if(!msg.optBoolean("ok")||p!=null&&("rejected".equals(p.optString("status"))||
+             "error".equals(p.optString("status"))||p.has("runId")&&!active.equals(p.optString("runId"))))finish("");
+          else listener.accepted(this,active);
         }else if("event".equals(type)&&"chat".equals(event)&&p!=null&&
                  active.equals(p.optString("runId"))&&SESSION.equals(p.optString("sessionKey"))){
           switch(p.optString("state")){
@@ -189,12 +204,23 @@ final class NodeGateway extends WebSocketClient {
     }
     return result.length()>64000?"":result.toString().trim();
   }
-  void ask(String run,String question)throws Exception{
+  static String question(String run,String question,JSONArray attachments)throws JSONException{
+    JSONObject params=new JSONObject().put("sessionKey",SESSION).put("message",question).put("deliver",false)
+        .put("idempotencyKey",run).put("timeoutMs",80000);
+    if(attachments!=null)params.put("attachments",attachments);
+    return request("ask-"+run,"chat.send",params).toString();
+  }
+  void ask(String run,String question)throws Exception{submit(run,question(run,question,null));}
+  void submit(String run,String frame){
     if(!chat||!hello||closed||!active.isEmpty()||!isOpen())throw new IllegalStateException();
     active=run;
-    JSONObject params=new JSONObject().put("sessionKey",SESSION).put("message",question).put("deliver",false)
-        .put("idempotencyKey",active).put("timeoutMs",80000);
-    send(request("ask-"+active,"chat.send",params).toString());
+    try{send(frame);}catch(RuntimeException e){active="";throw e;}
+  }
+  void realtime(String run,byte[] pcm,boolean spoken)throws Exception{
+    if(!chat||!hello||closed||!active.isEmpty()||!isOpen())throw new IllegalStateException();
+    active=run;
+    live=new NodeRealtime(this::send,run,pcm,spoken);
+    try{live.start();}catch(Exception e){active="";stopSpeech();throw e;}
   }
   void dictate(String run,byte[] audio)throws Exception{
     if(!chat||!hello||closed||!active.isEmpty()||!isOpen())throw new IllegalStateException();
@@ -204,6 +230,7 @@ final class NodeGateway extends WebSocketClient {
   }
   private void stopSpeech(){
     if(speech!=null){speech.clear();speech=null;}
+    if(live!=null){live.clear();live=null;}
   }
   private void finish(String text){
     NodeDictation.Result result=speech==null?null:speech.result;
@@ -213,7 +240,7 @@ final class NodeGateway extends WebSocketClient {
   void abort(String run){
     if(!active.equals(run)||active.isEmpty())return;
     active="";
-    if(speech!=null){stopSpeech();return;}
+    if(speech!=null||live!=null){stopSpeech();return;}
     try{send(request("abort-"+run,"chat.abort",new JSONObject().put("sessionKey",SESSION).put("runId",run)).toString());}
     catch(Exception ignored){}
   }

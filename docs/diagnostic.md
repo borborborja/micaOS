@@ -1,6 +1,6 @@
 # Recull un diagnòstic de la Mica i de Pocket
 
-Amb **Mica Pocket 0.9.0-rc15.12** i **micaOS beta 12** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per OTA o USB conservant les dades](pocket-copies-ota.md).
+Amb **Mica Pocket 0.9.0-rc15.13** i **micaOS beta 13** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per OTA o USB conservant les dades](pocket-copies-ota.md).
 
 La secció **Notificacions** mostra si tens accés, quantes apps has seleccionat i quines opcions estan actives. El registre omet els noms de les apps, els missatges, les imatges i el text de les respostes.
 
@@ -10,7 +10,7 @@ Activa el registre als dos dispositius abans d’[enviar el codi d’OpenClaw](o
 
 ## Si prems la mascota i no et sent
 
-Prova primer **Pocket → Rellotge → Assistent i veu**. Revisa el proveïdor, el reconeixement de veu i el permís del rellotge. Pots consultar les [instruccions per a OpenClaw](openclaw-node.md#si-la-mica-no-recull-la-veu) sense haver d’exportar cap registre.
+Si el xat escrit d’OpenClaw respon, prova primer **Pocket → Rellotge → Assistent i veu → Mode → Nota de veu**. El mode també es tria a **Ajustos → Node OpenClaw → Veu** al rellotge. Revisa el proveïdor, el reconeixement de veu i el permís del rellotge. Pots consultar les [instruccions per a OpenClaw](openclaw-node.md#si-la-mica-no-recull-la-veu) sense haver d’exportar cap registre.
 
 1. A la Mica, obre **Ajustos → Diagnòstic** i toca **Activa el registre**.
 2. Al mòbil, obre **Pocket → Ajustos → Diagnòstic i registres** i activa **Recull registres**. Deixa Pocket obert durant la prova amb Bluetooth.
@@ -22,15 +22,21 @@ No cal tornar a vincular, reiniciar ni formatar la Mica per fer aquesta prova. E
 
 ## Càrrega i àudio
 
-A la beta 12, **Wi-Fi amb USB** indica el llindar, si el rellotge està endollat, el nombre de xarxes autoritzades, si la xarxa activa permet l’enllaç i el canal utilitzat. Si el rellotge no respon, Pocket ho indica. Els esdeveniments distingeixen les dificultats de descoberta, connexió i verificació sense incloure SSID, adreces IP, certificats ni claus de l’enllaç.
+Des de la beta 12, **Wi-Fi amb USB** indica el llindar, si el rellotge està endollat, el nombre de xarxes autoritzades, si la xarxa activa permet l’enllaç i el canal utilitzat. Si el rellotge no respon, Pocket ho indica. Els esdeveniments distingeixen les dificultats de descoberta, connexió i verificació sense incloure SSID, adreces IP, certificats ni claus de l’enllaç.
 
 Des de la beta 11, **Alimentació** indica si la Mica va amb bateria, carrega, ha completat la càrrega o rep alimentació per USB sense carregar. Si el controlador encara no respon, el registre ho indica. Els informes anteriors poden mostrar només el percentatge.
 
 Per revisar una nota, activa els dos registres, obre-la a la gravadora i prem reproduir. Si la tens copiada, prova-la també a **Notes → Escolta** a Pocket. Marca el problema i recull l’informe. Hi trobaràs el nivell del senyal, els errors del còdec, les mostres acceptades per la sortida I²S i l’estat del reproductor d’Android. Les mostres acceptades indiquen que les dades han arribat al bus. No demostren per si soles que l’altaveu hagi sonat.
 
-Per comprovar el servidor, toca **Rellotge → Assistent i veu → Comprova el dictat del VPS**. El diagnòstic diferencia la prova sense àudio d’una pregunta real. Inclou el resultat del servei i omet els missatges lliures del servidor, els codis de vinculació i les transcripcions.
+Per comprovar el dictat de Talk, tria **Dictat Talk** i toca **Rellotge → Assistent i veu → Comprova el dictat del VPS**. El diagnòstic diferencia la prova sense àudio d’una pregunta real. Inclou el resultat del servei i omet els missatges lliures del servidor, els codis de vinculació i les transcripcions.
 
 ## Què indica l’informe
+
+A la beta 13, compara els esdeveniments d’un mateix intent en aquest ordre.
+
+1. **Entrada de veu** indica si comparteix el circuit amb l’altaveu o funciona només amb el micròfon. Amb **només micròfon** pots rebre la resposta en text. Si la captura no comença, revisa l’error del micròfon, l’estat del controlador I2S i la memòria disponible.
+2. **Mostres per canal**, amplitud i paquets indiquen si hi ha senyal i si el rellotge ha enviat àudio. Una interrupció aïllada es pot recuperar. Si hi ha paquets però Pocket no rep el final del torn, revisa l’enllaç.
+3. En mode **Nota de veu**, **OpenClaw ha acceptat la nota de veu** indica que el servidor n’ha confirmat la recepció. Encara hi pot faltar la transcripció o la resposta de l’agent. Comprova el xat abans de repetir una ordre. En Wi-Fi directe, la Mica parla amb el servidor sense passar per Pocket i no hi haurà aquests esdeveniments al mòbil.
 
 Si hi ha **Àudio rebut** i **Veu bloquejada** en el mateix intent, la veu ha arribat al telèfon. Mira el motiu del bloqueig abans de canviar res del Bluetooth. Si diu **veu del canell no autoritzada**, tria primer l’assistent i després autoritza la Mica connectada. **Sense enviament** significa que les consultes no s’envien a cap agent extern.
 

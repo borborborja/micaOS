@@ -135,6 +135,9 @@ final class PocketRelay {
     final String question,answer;
     final short[] sound;
     final boolean clipped;
+    Reply(String question,String answer,short[] sound,boolean clipped){
+      this.question=question;this.answer=answer;this.sound=sound;this.clipped=clipped;
+    }
     Reply(JSONObject reply,boolean spoken)throws Exception{
       question=reply.getString("question").trim();
       answer=Readable.visible(reply.getString("answer")).trim();

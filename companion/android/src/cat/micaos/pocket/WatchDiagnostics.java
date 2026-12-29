@@ -19,7 +19,8 @@ final class WatchDiagnostics {
   static String node(int v){return pick(v,"buit","revisió","pausa","espera","connectant","pendent d’aprovació","en línia",
     "sense xat","sense xarxa","hora","certificat","accés denegat","memòria","interromput","caducat","error");}
   static String voice(int v){return pick(v,"inactiva","gravant","dictant","pensant","sintetitzant","reproduint",
-    "error de micròfon","sense veu","sense transcripció","resposta de text","interrompuda");}
+    "error de micròfon","sense veu","sense transcripció","resposta de text","interrompuda",
+    "cal el mòbil","nota sense resposta","error de Realtime","enviant àudio","preparant el micròfon");}
   static String bridge(int v){return pick(v,"configuració","inactiu","connectant a Wi-Fi","TLS","enllaç","escoltant",
     "pensant","parlant","acabant","error Wi-Fi","error TLS","vinculació","autenticació","ocupat","error de passarel·la",
     "error Talk","error d’àudio","error d’hora","límit de peticions","sense transcripció","temps esgotat");}
@@ -54,7 +55,7 @@ final class WatchDiagnostics {
       case 25:return v==1?"Captura iniciada":"No s’ha iniciat la captura";
       case 26:return "Error de captura · "+pick(v,"desconegut","cancel·lada","altaveu ocupat","sense memòria per reproduir",
         "no es pot iniciar el micròfon","no es pot enviar l’inici BLE","lectura del micròfon","enviament BLE",
-        "inicialització d’àudio","micròfon ocupat","gravadora reservada","dispositiu I²C","registres ES7210","inici I²S","sense memòria per gravar");
+        "inicialització d’àudio","micròfon ocupat","gravadora reservada","dispositiu I²C","registres ES7210","inici I²S","sense memòria per gravar","bloqueig intern","micròfon sense senyal");
       case 27:return "Mostres per canal · "+v;
       case 28:case 29:case 30:return "Pic "+pick(id-28,"esquerre","dret","mono")+" · "+v+"/32768";
       case 31:return "Paquets de veu enviats · "+v;
@@ -90,11 +91,15 @@ final class WatchDiagnostics {
       case 57:return "Pantalla coberta · "+pick(v,"cap","palmell","dos dits");
       case 58:return "Sortida d’àudio · "+pick(v,"correcta","amplificador","volum del còdec","error I2S","escriptura parcial","sense confirmació");
       case 59:return "Veu pendent a Pocket · "+pick(v,"desconegut","preparada","revisa OpenClaw","aprova el xat al VPS",
-        "configura el dictat","autoritza la veu del rellotge","permet el micròfon del mòbil","recupera el xat a Pocket");
+        "configura el dictat","autoritza la veu del rellotge","permet el micròfon del mòbil","recupera el xat a Pocket","obre Mica Pocket");
       case 60:return "Inici d’àudio · "+pick(v,"correcte","ES8311 absent","GPIO de l’amplificador","reserva I2S","bus I2S","registres ES8311","tasca d’àudio","bloqueig intern");
       case 61:return "Memòria interna abans d’iniciar l’àudio · "+v+" B";
       case 62:return "Bloc intern més gran per a l’àudio · "+v+" B";
-      case 63:return "Resposta només de text · "+pick(v,"desconegut","altaveu ocupat","sense memòria per reproduir");
+      case 63:return "Resposta només de text · "+pick(v,"desconegut","altaveu ocupat","sense memòria per reproduir","sortida no disponible");
+      case 64:return "Entrada de veu · "+pick(v,"desconeguda","amb sortida","només micròfon");
+      case 65:return "Error del controlador de micròfon I2S · "+v;
+      case 66:return "Interrupcions de captura · "+v;
+      case 67:return "Veu del node · "+pick(v,"configuració anterior","nota de veu","dictat Talk","dictat local Android","Realtime");
       default:return "Esdeveniment desconegut #"+id;
     }
   }

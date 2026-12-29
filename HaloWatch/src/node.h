@@ -2,20 +2,28 @@
 #include <stddef.h>
 #include <stdint.h>
 
+enum class WatchMicIssue : uint8_t;
 namespace Mica::Node {
 enum class Phase : uint8_t {
   Empty, Review, Paused, Waiting, Connecting, Approval, Online, NodeOnly,
   NoNetwork, Clock, Certificate, Refused, Storage, Interrupted, Expired, Fault
 };
-enum class Action : uint8_t { None, Allow, Cancel, Pause, Resume, Forget, Abort, Retry };
+enum class Action : uint8_t { None, Allow, Cancel, Pause, Resume, Forget, Abort, Retry, SetVoice };
+// Numeric values are shared with Pocket. Legacy preserves the previous
+// on-device/remote choice on upgrade until an explicit selection is made.
+enum class VoiceMode : uint8_t { Legacy, Note, Dictation, Android, Realtime };
+inline bool validMode(uint64_t n){return n>=1 && n<=unsigned(VoiceMode::Realtime);}
 enum class Voice : uint8_t { Idle, Recording, Dictating, Thinking, Synthesizing, Playing,
-                             MicError, NoSpeech, NoTranscript, TextReply, Interrupted };
+                             MicError, NoSpeech, NoTranscript, TextReply, Interrupted,
+                             NeedPhone, NoteError, TalkError, Sending, Opening };
 struct Status {
   Phase phase=Phase::Empty;
   bool paired=false, active=false, pocket=false, chat=false, thinking=false, reply=false;
   char host[104]={}, fingerprint[9]={};
   uint32_t review=0;
   Voice voice=Voice::Idle;
+  WatchMicIssue micIssue{};
+  VoiceMode voiceMode=VoiceMode::Legacy;
   uint16_t level=0;
 };
 #if defined(ARDUINO_ARCH_ESP32) || defined(MICA_NODE_TEST)

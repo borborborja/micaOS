@@ -53,7 +53,8 @@ struct Dictation {
     clip=&recording;
     state=Create;
     strcpy(chunk,"{\"type\":\"req\",\"id\":\"dictate\",\"method\":\"talk.session.create\","
-      "\"params\":{\"mode\":\"transcription\",\"transport\":\"gateway-relay\",\"brain\":\"none\"}}");
+      "\"params\":{\"mode\":\"transcription\",\"sessionKey\":\"agent:main:mica\","
+      "\"transport\":\"gateway-relay\",\"brain\":\"none\"}}");
     return wire.send(chunk);
   }
   template<class Stream> bool synthesize(Stream &wire,const char *answer){

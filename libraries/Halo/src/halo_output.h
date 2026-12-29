@@ -10,6 +10,7 @@ namespace HaloOutput {
 constexpr unsigned blockFrames=256,duplexBlocks=5;
 enum class Init : uint8_t { Ready, CodecMissing, Gpio, Memory, Bus, Codec, Task, Lock };
 inline std::atomic<Init> lastInit{Init::Ready};
+inline std::atomic<int> inputError{0};
 enum class Fault : uint8_t { None, Amplifier, Codec, Transport, Incomplete };
 struct Receipt {
   std::atomic<uint32_t> frames{0};

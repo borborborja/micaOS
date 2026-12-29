@@ -17,6 +17,26 @@ namespace Mica::Node {
 namespace {
 constexpr char space[]="mica-node";
 constexpr char key[]="binding";
+constexpr char voiceKey[]="voice";
+// Keep the identity blob byte-for-byte compatible with earlier releases.
+// A change of gateway, identity or paired phone must not inherit consent
+// to send audio to the previous server.
+struct VoiceProfile {
+  char url[MaxURL]={},device[65]={};
+  uint8_t peer[7]={};
+  VoiceMode mode=VoiceMode::Legacy;
+  VoiceProfile()=default;
+  VoiceProfile(const Binding &link,VoiceMode choice):mode(choice){
+    strcpy(url,link.current.url);
+    strcpy(device,link.device.id);
+    memcpy(peer,link.current.peer,sizeof(peer));
+  }
+  bool matches(const Binding &link) const {
+    return validMode(unsigned(mode)) && link.current.paired() &&
+      !strncmp(url,link.current.url,sizeof(url)) && !strncmp(device,link.device.id,sizeof(device)) &&
+      !memcmp(peer,link.current.peer,sizeof(peer));
+  }
+};
 constexpr size_t queueSize=4;
 struct Line {uint32_t epoch=0;char text[MaxLine]={};};
 
@@ -38,6 +58,7 @@ bool save(const Record &record){
   Preferences store;
   if(closing || !store.begin(space,false))return false;
   const bool ok=store.putBytes(key,&record,sizeof(record))==sizeof(record);
+  if(ok && !record.node[0] && store.isKey(voiceKey))store.remove(voiceKey);
   store.end();
   return ok;
 }
@@ -90,8 +111,12 @@ struct Worker {
   bool prevLock=false;
   int observedPhase=-1,observedRoute=-1,observedVoice=-1;
   Clip *clip=nullptr;
+  PcmClip pcm;
+  Realtime realtime;
   Dictation speech;
   Voice voice=Voice::Idle;
+  WatchMicIssue micIssue=WatchMicIssue::None;
+  VoiceMode mode=VoiceMode::Legacy;
   bool voiceTurn=false;
   uint16_t level=0;
   int16_t stereo[960]={};
@@ -103,10 +128,10 @@ struct Worker {
     if(!owns()){send("{\"op\":\"state\",\"phase\":\"other\"}",epoch);return;}
     const auto &r=link.shown();
     snprintf(packet,sizeof(packet),"{\"op\":\"state\",\"phase\":\"%s\",\"ticket\":%lu,\"id\":\"%s\","
-      "\"url\":\"%s\",\"enabled\":%s,\"route\":\"%s\",\"setup\":%s,\"chat\":%s}",
+      "\"url\":\"%s\",\"enabled\":%s,\"route\":\"%s\",\"setup\":%s,\"chat\":%s,\"voice\":%u}",
       name(phase),(unsigned long)link.ticket,r.url[0]?link.device.id:"",r.url,r.enabled?"true":"false",
       route==Route::Pocket?"pocket":route==Route::Wifi?"wifi":"none",
-      link.review?"true":"false",r.chat[0]?"true":"false");
+      link.review?"true":"false",r.chat[0]?"true":"false",unsigned(mode));
     send(packet,epoch);
   }
   void screen(){
@@ -120,8 +145,8 @@ struct Worker {
     s.paired=link.current.node[0];s.active=link.selected().enabled;
     s.pocket=route==Route::Pocket;
     s.chat=(s.pocket?link.chatUp:node.ready() && link.current.chat[0]) && !locked;
-    s.thinking=turn!=0 || voice==Voice::Recording;
-    s.voice=voice;s.level=level;
+    s.thinking=turn!=0 || voice==Voice::Opening || voice==Voice::Recording;
+    s.voice=voice;s.level=level;s.voiceMode=mode;s.micIssue=micIssue;
     Endpoint endpoint;
     if(endpoint.parse(link.shown().url)){
       if(endpoint.port==443)strcpy(s.host,endpoint.host);
@@ -136,6 +161,7 @@ struct Worker {
   }
   void clearClip(){
     if(clip){sodium_memzero(clip,sizeof(Clip));free(clip);clip=nullptr;}
+    if(pcm.data){void *block=pcm.data;pcm.clear();free(block);}
   }
   bool voiceAllowed(){
     return !closing && !locked && !mail->cancelMic && choose()==Route::Wifi;
@@ -144,33 +170,61 @@ struct Worker {
     if(turn || !mail->hold || !voiceAllowed() || !node.ready() || !link.current.chat[0]){
       MDiag::record(MDiag::Rejected,turn?6:!mail->hold?13:11);return;
     }
-    voice=Voice::Recording;
+    MDiag::record(MDiag::NodeVoiceMode,int(mode));
+    if(mode==VoiceMode::Android){
+      mail->hold=false;voice=Voice::NeedPhone;return;
+    }
+    voice=Voice::Opening;
     phase=Phase::Online;
     screen();
-    void *block=ps_malloc(sizeof(Clip));
-    if(!block || !watch_mic_start()){
-      MDiag::record(MDiag::MicProblem,block?4:14);free(block);voice=Voice::MicError;return;
+    const bool live=mode==VoiceMode::Realtime;
+    const bool raw=mode==VoiceMode::Note || live;
+    void *block=ps_malloc(raw?PcmClip::bytes(live):sizeof(Clip));
+    micIssue=block?WatchMicIssue::None:WatchMicIssue::Memory;
+    if(!block || !watch_mic_start(micIssue)){
+      if(!block)MDiag::record(MDiag::MicProblem,int(micIssue));
+      MDiag::record(MDiag::MicStart,0);
+      mail->hold=false;free(block);voice=Voice::MicError;return;
     }
+    voice=Voice::Recording;
+    screen();
+    bool signal=false;
     MDiag::record(MDiag::MicStart,1);
     MDiag::Levels levels;
-    clip=new(block) Clip{};
+    if(raw)pcm.start(static_cast<uint8_t *>(block),live);
+    else clip=new(block) Clip{};
     const uint32_t at=millis();
-    while(mail->hold && voiceAllowed() && !elapsed(millis(),at,voiceSeconds*1000u) && clip->used<voiceLimit){
+    uint32_t heardAt=at;
+    unsigned overruns=0;
+    while(mail->hold && voiceAllowed() && !elapsed(millis(),at,voiceSeconds*1000u) &&
+          (raw?!pcm.full():clip->used<voiceLimit)){
       int n=watch_mic_read(stereo,480,22);
-      if(n<0 || n>480){MDiag::record(MDiag::MicProblem,6);voice=Voice::MicError;break;}
+      if(n==HALO_AUDIO_OVERRUN){
+        MDiag::record(MDiag::MicOverrun,++overruns);
+        if(overruns<=2 && !elapsed(millis(),heardAt,200))continue;
+      }
+      if(n<0 || n>480 || (!n && elapsed(millis(),heardAt,200))){
+        MDiag::record(MDiag::MicProblem,6);micIssue=WatchMicIssue::Bus;voice=Voice::MicError;break;
+      }
+      signal=signal || watch_mic_signal(stereo,n);
       levels.sample(stereo,n);
-      if(n>0)level=clip->consume(stereo,n);
+      if(n>0){heardAt=millis();level=raw?pcm.consume(stereo,n):clip->consume(stereo,n);}
       else delay(2);
       screen();
     }
     watch_mic_stop();levels.finish();
     mail->hold=false;
     sodium_memzero(stereo,sizeof(stereo));level=0;
-    if(!voiceAllowed() || voice==Voice::MicError || clip->used<voiceRate/4){
+    if(!voiceAllowed() || voice==Voice::MicError || (raw?!pcm.audibleLength():clip->used<voiceRate/4)){
       if(voice!=Voice::MicError)voice=voiceAllowed()?Voice::NoSpeech:Voice::Interrupted;
       clearClip();return;
     }
-    voice=Voice::Dictating;voiceTurn=true;
+    if(!signal){
+      micIssue=WatchMicIssue::NoSignal;
+      MDiag::record(MDiag::MicProblem,int(micIssue));
+      voice=Voice::MicError;clearClip();return;
+    }
+    voice=raw?Voice::Sending:Voice::Dictating;voiceTurn=true;
     started=millis();turn=newTicket();screen();
     if(chat.start(link.current,started)!=Result::Idle)finish(false);
   }
@@ -179,8 +233,10 @@ struct Worker {
     MDiag::record(MDiag::NodeTurn,ok);
     turn=0;
     if(voiceTurn){
+      chat.closeVoice(realtime);
       Speaker::stop();clearClip();speech.reset();
-      if(voice!=Voice::NoSpeech && voice!=Voice::NoTranscript && voice!=Voice::TextReply)
+      if(voice!=Voice::NoSpeech && voice!=Voice::NoTranscript && voice!=Voice::TextReply &&
+         voice!=Voice::NoteError && voice!=Voice::TalkError)
         voice=ok?Voice::Idle:Voice::Interrupted;
       voiceTurn=false;
     }
@@ -208,6 +264,31 @@ struct Worker {
   }
   void idle(){
     phase=!link.current.node[0]?Phase::Empty:!link.current.enabled?Phase::Paused:Phase::Waiting;
+  }
+  void loadVoice(){
+    Preferences store;
+    VoiceProfile profile;
+    mode=VoiceMode::Legacy;
+    if(!store.begin(space,true))return;
+    if(store.isKey(voiceKey) && store.getBytesLength(voiceKey)==sizeof(profile) &&
+       store.getBytes(voiceKey,&profile,sizeof(profile))==sizeof(profile) && profile.matches(link))
+      mode=profile.mode;
+    store.end();
+  }
+  void setVoice(uint64_t choice){
+    if(!validMode(choice) || locked || closing || link.review || !link.current.paired() ||
+       turn || mail->hold || mail->startMic || Phone::snapshot().streaming)return;
+    VoiceProfile profile(link,VoiceMode(choice));
+    if(profile.mode!=mode){
+      Preferences store;
+      if(!store.begin(space,false)){phase=Phase::Storage;return;}
+      const bool ok=store.putBytes(voiceKey,&profile,sizeof(profile))==sizeof(profile);
+      store.end();
+      if(!ok){phase=Phase::Storage;return;}
+      mode=profile.mode;
+      MDiag::record(MDiag::NodeVoiceMode,int(mode));
+    }
+    voice=Voice::Idle;
   }
   void change(Route choice){
     if(choice==route)return;
@@ -246,6 +327,7 @@ struct Worker {
         abort();close();
         voice=Voice::Idle;
         phase=link.forget()?Phase::Empty:Phase::Storage;
+        if(phase==Phase::Empty)mode=VoiceMode::Legacy;
         {std::lock_guard<std::mutex> hold(mail->guard);
          sodium_memzero(mail->response,sizeof(mail->response));
          sodium_memzero(mail->question,sizeof(mail->question));}
@@ -254,6 +336,7 @@ struct Worker {
         if(link.waiting())return;
         close();idle();break;
       case Action::Abort:abort();break;
+      case Action::SetVoice:setVoice(code);break;
       default:return;
     }
     state();
@@ -263,10 +346,11 @@ struct Worker {
     if(!link.grant(ch,request,auth,millis(),problem)){
       link.failed(ch);phase=problem;state();return;
     }
+    if(ch==Channel::Node)loadVoice();
     phase=link.chatUp?Phase::Online:link.needsChat()||link.current.chat[0]?Phase::Connecting:Phase::NodeOnly;
     snprintf(packet,sizeof(packet),"{\"op\":\"accepted\",\"ticket\":%lu,\"rid\":%lu,\"chat\":%s,"
-      "\"available\":%s,\"setup\":%s}",(unsigned long)link.ticket,(unsigned long)request,
-      ch==Channel::Chat?"true":"false",link.current.chat[0]?"true":"false",link.needsChat()?"true":"false");
+      "\"available\":%s,\"setup\":%s,\"voice\":%u}",(unsigned long)link.ticket,(unsigned long)request,
+      ch==Channel::Chat?"true":"false",link.current.chat[0]?"true":"false",link.needsChat()?"true":"false",unsigned(mode));
     send(packet,epoch);
   }
   void receive(const cJSON *p){
@@ -296,6 +380,12 @@ struct Worker {
       state();return;
     }
     if(!link.ticket || number(p,"ticket")!=link.ticket)return;
+    if(is(p,"op","voice")){
+      const auto *previous=field(p,"previous");
+      if(link.chatUp && is(p,"id",link.device.id) && is(p,"url",link.current.url) &&
+         cJSON_IsNumber(previous) && previous->valuedouble==unsigned(mode))setVoice(number(p,"mode"));
+      state();return;
+    }
     const uint64_t request=number(p,"rid");
     if(request>UINT32_MAX)return;
     const auto ch=cJSON_IsTrue(field(p,"chat"))?Channel::Chat:Channel::Node;
@@ -380,11 +470,21 @@ struct Worker {
       return;
     }
     if(chat.closed())return;
-    auto answer=chat.read(link,millis(),scratch,sizeof(scratch),response,voiceTurn?&speech:nullptr);
+    auto answer=chat.read(link,millis(),scratch,sizeof(scratch),response,voiceTurn?&speech:nullptr,&realtime);
     if(voiceTurn && !voiceAllowed()){abort();return;}
+    if(voice==Voice::Sending && realtime.active && realtime.offset>=pcm.used)voice=Voice::Thinking;
     if(answer==Result::Ready){
       if(voiceTurn){
-        if(!clip || !chat.dictate(speech,*clip))finish(false);
+        if(mode==VoiceMode::Note){
+          const bool sent=chat.note(speech,pcm,[this](){
+            return voiceAllowed() && !elapsed(millis(),started,30000);
+          });
+          clearClip();
+          if(!sent)finish(false);
+          else {voice=Voice::Thinking;started=millis();}
+        }else if(mode==VoiceMode::Realtime){
+          if(!chat.realtime(realtime,pcm,mail->speak))finish(false);
+        }else if(!clip || !chat.dictate(speech,*clip))finish(false);
         return;
       }
       // Check the route and lock one last time, after the TLS handshake.
@@ -399,17 +499,19 @@ struct Worker {
       speech.reset();clearClip();
       if(!sent)finish(false);
     }else if(answer==Result::Answer){
-      if(voiceTurn && mail->speak && chat.speak(speech,response)){
+      if(voiceTurn && mode!=VoiceMode::Note && mode!=VoiceMode::Realtime && mail->speak && chat.speak(speech,response)){
         voice=Voice::Synthesizing;started=millis();
       }else finish(true);
     }else if(answer==Result::Play){
-      chat.stop();speech.reset();
+      chat.closeVoice(realtime);chat.stop();speech.reset();clearClip();
       if(Speaker::play()){voice=Voice::Playing;started=millis();}
       else{voice=Voice::TextReply;finish(true);}
     }else if(answer!=Result::Idle){
       if(voiceTurn && voice==Voice::Synthesizing){voice=Voice::TextReply;finish(true);return;}
       if(answer==Result::NoSpeech)voice=Voice::NoSpeech;
       if(answer==Result::NoTranscript)voice=Voice::NoTranscript;
+      if(voiceTurn && mode==VoiceMode::Note && answer==Result::Failed)voice=Voice::NoteError;
+      if(voiceTurn && mode==VoiceMode::Realtime && answer==Result::Failed)voice=Voice::TalkError;
       finish(false);
       if(answer==Result::Denied)phase=Phase::NodeOnly;
     }
@@ -494,6 +596,7 @@ void task(void *arg){
     rec.clear();
     store.end();
   }
+  if(work.link.current.node[0])work.loadVoice();
   for(;;){
     if(!closing)work.tick();
     else if(work.route!=Route::Offline){work.close();work.route=Route::Offline;}

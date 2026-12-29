@@ -1,6 +1,7 @@
 #pragma once
 #include "src/openclaw_link.h"
-#include "src/node.h"
+#include "src/watch_audio.h"
+#include "node_voice.h"
 #include "src/phone.h"
 #include "src/approval.h"
 #include "src/reminders.h"
@@ -9,6 +10,7 @@
 #include "wifi_request.h"
 
 static Layer assistant;
+static NodeScreen::VoicePicker assistantModes;
 static bool pressing, ptMode, assistantSettings, assistantWifi,pressBoot,bootLatched;
 enum class BootVoice:uint8_t { Off, Tap, Hold };
 static BootVoice bootVoice=BootVoice::Off;
@@ -37,6 +39,7 @@ static void claw_stop() {
   Mica::Node::cancelVoice();
   voiceRoute=VoiceRoute::None;
   voiceWifi.cancel();
+  assistantModes.close();
   assistantSettings=assistantWifi=false;
   answerView.close();
   Mica::answer.clear();
@@ -52,6 +55,7 @@ static void claw_enter() {
   Mica::answer.clear();
   WatchClaw::enter();
   ptMode=Mica::options().pushToTalk();
+  assistantModes.close();
   assistantSettings=assistantWifi=false;
   voiceWifi.cancel();
   WatchClaw::setPushMode(ptMode);
@@ -241,27 +245,33 @@ static void assistant_preference(uint8_t speech) {
   ptMode=value.pushToTalk();
   WatchClaw::setPushMode(ptMode);
 }
-namespace NodeScreen { static void show(); }
+namespace NodeScreen {
+  static void show();
+}
 static void assistant_preferences(Layer &l) {
   const bool mobile=Phone::snapshot().mode==Phone::Connected;
   l.label(t24,tr({"Reply","Respuesta","Resposta","Risposta"}),CX,51,DIM);
   auto choice=[&](int x,int y,bool on,const char *label) {
     l.button(x,y,148,55,label,on?tint():CARD_HI,on?0x10201C:TEXT);
   };
-  choice(153,107,!ui.textOnly(),tr({"Voice","Voz","Veu","Voce"}));
-  choice(313,107,ui.textOnly(),tr({"Text","Texto","Text","Testo"}));
   const auto node=Mica::Node::status();
+  if(node.active && node.paired && node.voiceMode==Mica::Node::VoiceMode::Note){
+    l.label(t24,tr({"Voice note · text only","Nota de voz · solo texto","Nota de veu · només text","Nota vocale · solo testo"}),CX,107,TEXT,1,326);
+  }else{
+    choice(153,107,!ui.textOnly(),tr({"Voice","Voz","Veu","Voce"}));
+    choice(313,107,ui.textOnly(),tr({"Text","Texto","Text","Testo"}));
+  }
   if(node.active && node.paired) {
-    l.label(t20,tr({"Wi-Fi · hold to talk","Wi-Fi · pulsa y habla","Wi-Fi · prem i parla","Wi-Fi · tieni premuto"}),CX,168,DIM);
-    l.button(CX,217,278,55,tr({"OpenClaw node","Nodo OpenClaw","Node OpenClaw","Nodo OpenClaw"}),CARD_HI,TEXT);
+    l.label(t20,tr({"OpenClaw voice mode","Modo de voz de OpenClaw","Mode de veu d’OpenClaw","Modalità voce OpenClaw"}),CX,168,DIM);
+    l.button(CX,217,278,55,NodeScreen::voiceLabel(node.voiceMode),0x1B3933,tint());
     l.button(CX,305,278,57,"Mica Pont · Wi-Fi",0x1B3933,tint());
   }else{
-  l.label(t20,tr({"Wi-Fi microphone","Micrófono Wi-Fi","Micròfon Wi-Fi","Microfono Wi-Fi"}),CX,168,DIM);
-  choice(153,217,!ptMode,tr({"Hands-free","Manos libres","Mans lliures","Mani libere"}));
-  choice(313,217,ptMode,tr({"Hold to talk","Pulsa y habla","Prem i parla","Tieni premuto"}));
-  const auto route=mobile?tr({"Switch to Wi-Fi","Pasar a Wi-Fi","Canvia a Wi-Fi","Passa al Wi-Fi"}):
-      tr({"Wi-Fi without phone","Wi-Fi sin móvil","Wi-Fi sense mòbil","Wi-Fi senza telefono"});
-  l.button(CX,305,278,57,route,0x1B3933,tint());
+    l.label(t20,tr({"Wi-Fi microphone","Micrófono Wi-Fi","Micròfon Wi-Fi","Microfono Wi-Fi"}),CX,168,DIM);
+    choice(153,217,!ptMode,tr({"Hands-free","Manos libres","Mans lliures","Mani libere"}));
+    choice(313,217,ptMode,tr({"Hold to talk","Pulsa y habla","Prem i parla","Tieni premuto"}));
+    const auto route=mobile?tr({"Switch to Wi-Fi","Pasar a Wi-Fi","Canvia a Wi-Fi","Passa al Wi-Fi"}):
+        tr({"Wi-Fi without phone","Wi-Fi sin móvil","Wi-Fi sense mòbil","Wi-Fi senza telefono"});
+    l.button(CX,305,278,57,route,0x1B3933,tint());
   }
   l.button(CX,386,195,53,tr({"Done","Listo","Fet","Fatto"}),CARD_HI,TEXT);
 }
@@ -289,10 +299,13 @@ static void claw_update(float dt) {
   }
   if (assistantWifi && !active() && s.state==Idle) assistantWifi=false;
   if (assistantSettings) {
-    if (tapped(153,107,148,61)) assistant_preference(ui.speech&2);
-    if (tapped(313,107,148,61)) assistant_preference(ui.speech|1);
+    if(assistantModes.visible){assistantModes.update(n);return;}
+    if(!n.active || !n.paired || n.voiceMode!=Mica::Node::VoiceMode::Note){
+      if (tapped(153,107,148,61)) assistant_preference(ui.speech&2);
+      if (tapped(313,107,148,61)) assistant_preference(ui.speech|1);
+    }
     if(n.active && n.paired) {
-      if(tapped(CX,217,278,61)){assistantSettings=false;NodeScreen::show();return;}
+      if(tapped(CX,217,278,61)){assistantModes.open(n);return;}
     }else{
       if (tapped(153,217,148,61)) assistant_preference(ui.speech&1);
       if (tapped(313,217,148,61)) assistant_preference(ui.speech|2);
@@ -376,7 +389,7 @@ static void claw_layout(const HaloView &v) {
   const bool mobile=assistant_mobile();
   const auto n=Mica::Node::status();
   const bool direct=!mobile && assistant_node(n);
-  const bool error=direct ? (!n.chat || (n.voice>=Voice::MicError && n.voice!=Voice::TextReply)) : !mobile && s.state>=WiFiError;
+  const bool error=direct ? (!n.chat || (n.voice>=Voice::MicError && n.voice<=Voice::TalkError && n.voice!=Voice::TextReply)) : !mobile && s.state>=WiFiError;
   const bool online=s.state==Listening || s.state==Thinking || s.state==Speaking;
   const bool hold=mobile || direct || (ptMode && online);
   const bool muted=online && s.muted;
@@ -396,10 +409,15 @@ static void claw_layout(const HaloView &v) {
   if (o.token) {offer_layout(l,o);l.finish();return;}
   if (answerView.active()) {answerView.layout(l);l.finish();return;}
   if (voiceWifi.active()) {voiceWifi.layout(l,paired());l.finish();return;}
-  if (assistantSettings) {assistant_preferences(l);l.finish();return;}
+  if (assistantSettings) {
+    if(assistantModes.visible)assistantModes.layout(l,n);
+    else assistant_preferences(l);
+    l.finish();return;
+  }
   char header[38];
   snprintf(header,sizeof(header),"%s · %s",mobile?(phone.local?"Pocket Wi-Fi":"Bluetooth"):"Wi-Fi",
-    ui.textOnly()?tr({"Text","Texto","Text","Testo"}):tr({"Voice","Voz","Veu","Voce"}));
+    (ui.textOnly() || ((mobile || direct) && n.active && n.voiceMode==Mica::Node::VoiceMode::Note))?
+      tr({"Text","Texto","Text","Testo"}):tr({"Voice","Voz","Veu","Voce"}));
   if (!busy && !phone.streaming) l.button(CX,46,218,43,header,CARD_HI,TEXT);
   else l.label(t24,header,CX,42,0xC7CCCC,.91f,202);
   const auto ms=halo_ms()/33*33;
@@ -422,10 +440,12 @@ static void claw_layout(const HaloView &v) {
       Mica::Speaking : voiceIn || pressing ? Mica::Listening : Mica::Idle;
   draw_spirit(l,CX,155,.63f,mood,accent,ms,signalLevel,0,expression);
   const char *state=claw_status(s.state);
-  if (mobile && voiceOut) state=claw_status(Speaking);
+  const char *preparing=tr({"Starting mic","Preparando micro","Preparant el micro","Avvio microfono"});
+  if (mobile && pressing && !voiceIn && !phone.status[0] && !waiting)state=preparing;
+  else if (mobile && voiceOut) state=claw_status(Speaking);
   else if (mobile && waiting) state=claw_status(Thinking);
   else if (mobile || (hold && s.state==Listening))
-    state=voiceIn || pressing ? tr({"Listening","Escuchando","Escoltant", "In ascolto"}):tr({"Hold Mica to talk","Mantén pulsada Mica","Mantén premuda la Mica", "Tieni premuta Mica"});
+    state=voiceIn || (!mobile && pressing) ? tr({"Listening","Escuchando","Escoltant", "In ascolto"}):tr({"Hold Mica to talk","Mantén pulsada Mica","Mantén premuda la Mica", "Tieni premuta Mica"});
   else if (muted) state=tr({"Microphone muted","Micrófono silenciado","Micròfon silenciat", "Microfono disattivato"});
   else if (!busy && s.state==Idle)
     state=ptMode?tr({"Push to talk","Pulsar para hablar","Prem per parlar", "Premi per parlare"}):tr({"Live conversation","Conversación en directo","Conversa en directe", "Conversazione dal vivo"});
@@ -447,14 +467,22 @@ static void claw_layout(const HaloView &v) {
       state=tr({"Check connection","Revisa la conexión","Revisa la connexió","Verifica la connessione"});
       hint=tr({"OpenClaw node settings","Ajustes del nodo OpenClaw","Ajustos del node OpenClaw","Impostazioni nodo OpenClaw"});
     }else switch(n.voice){
+      case Voice::Opening:state=preparing;break;
       case Voice::Recording:
         state=tr({"Listening","Escuchando","Escoltant","In ascolto"});
         hint=tr({"Release to send to OpenClaw","Suelta para enviar a OpenClaw","Deixa anar per enviar a OpenClaw","Rilascia per inviare a OpenClaw"});break;
       case Voice::Dictating:state=tr({"Transcribing","Transcribiendo","Transcrivint","Trascrizione"});break;
-      case Voice::Thinking:state=claw_status(Thinking);break;
+      case Voice::Sending:
+        state=tr({"Sending audio","Enviando audio","Enviant àudio","Invio audio"});
+        hint=NodeScreen::voiceLabel(n.voiceMode);break;
+      case Voice::Thinking:
+        state=claw_status(Thinking);
+        if(n.voiceMode==Mica::Node::VoiceMode::Note)
+          hint=tr({"Note sent · waiting for text","Nota enviada · esperando texto","Nota enviada · esperant text","Nota inviata · attendo testo"});
+        break;
       case Voice::Synthesizing:state=tr({"Preparing voice","Preparando la voz","Preparant la veu","Preparazione voce"});break;
       case Voice::Playing:state=claw_status(Speaking);break;
-      case Voice::MicError:state=claw_status(AudioError);break;
+      case Voice::MicError:state=claw_status(AudioError);hint=watch_mic_hint(n.micIssue);break;
       case Voice::NoSpeech:hint=tr({"Speak a little longer","Habla un poco más","Parla una mica més","Parla un po’ più a lungo"});break;
       case Voice::NoTranscript:
         state=claw_status(NoTranscript);
@@ -462,9 +490,21 @@ static void claw_layout(const HaloView &v) {
       case Voice::TextReply:
         hint=tr({"No voice · tap Read","Sin voz · toca Leer","Sense veu · toca Llegeix","Senza voce · tocca Leggi"});break;
       case Voice::Interrupted:state=claw_status(GatewayError);hint=claw_hint(TurnTimeout);break;
+      case Voice::NeedPhone:
+        state=tr({"Connect Pocket","Conecta Pocket","Connecta Pocket","Collega Pocket"});
+        hint=tr({"Or choose Voice note","O elige Nota de voz","O tria Nota de veu","O scegli Nota vocale"});break;
+      case Voice::NoteError:
+        state=tr({"No text reply","Sin respuesta escrita","Sense resposta escrita","Nessun testo"});
+        hint=tr({"Check voice notes on VPS","Revisa las notas de voz del VPS","Revisa les notes de veu del VPS","Verifica le note vocali sul VPS"});break;
+      case Voice::TalkError:
+        state=tr({"Check Realtime","Revisa Realtime","Revisa Realtime","Verifica Realtime"});
+        hint=tr({"Try Voice note","Prueba Nota de voz","Prova Nota de veu","Prova Nota vocale"});break;
       default:if(n.thinking)state=claw_status(Thinking);break;
     }
   }
+  if(n.active && n.chat && n.voiceMode!=Mica::Node::VoiceMode::Legacy &&
+     !busy && !pressing && ((mobile && !phone.status[0]) || (direct && n.voice==Voice::Idle)))
+    hint=NodeScreen::voiceLabel(n.voiceMode);
   if(mobile && !phone.streaming && !phone.answering && !phone.speaking && phone.voiceGate>Phone::VoiceGate::Ready){
     using Gate=Phone::VoiceGate;
     hint=tr({"Pocket · Assistant and voice","Pocket · Asistente y voz","Pocket · Assistent i veu","Pocket · Assistente e voce"});
@@ -474,9 +514,17 @@ static void claw_layout(const HaloView &v) {
       case Gate::Chat:
         state=tr({"Approve chat on VPS","Aprueba el chat en el VPS","Aprova el xat al VPS","Approva la chat sul VPS"});
         hint=tr({"Node linked. See Pocket.","Nodo vinculado. Mira Pocket.","Node vinculat. Mira Pocket.","Nodo collegato. Vedi Pocket."});break;
-      case Gate::Dictation:state=tr({"Set up dictation","Configura el dictado","Configura el dictat","Configura dettatura"});break;
+      case Gate::Dictation:
+        state=tr({"Set up dictation","Configura el dictado","Configura el dictat","Configura dettatura"});
+        if(n.active && n.chat)
+          hint=tr({"Tap title · try Voice note","Toca el título · Nota de voz","Toca el títol · Nota de veu","Tocca il titolo · Nota vocale"});
+        break;
       case Gate::Permission:state=tr({"Enable watch voice","Autoriza la voz del reloj","Autoritza la veu del rellotge","Autorizza voce orologio"});break;
       case Gate::Microphone:state=tr({"Allow phone mic","Autoriza el micro del móvil","Permet el micro del mòbil","Consenti il microfono"});break;
+      case Gate::OpenPocket:
+        state=tr({"Open Mica Pocket","Abre Mica Pocket","Obre Mica Pocket","Apri Mica Pocket"});
+        hint=tr({"This mode needs the app open","Este modo necesita la app abierta","Aquest mode necessita l’app oberta","Questo modo richiede l’app aperta"});
+        break;
       default:break;
     }
   }

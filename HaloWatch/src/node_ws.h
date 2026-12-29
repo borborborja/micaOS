@@ -50,12 +50,12 @@ class SecureSocket {
            esp_transport_connect(ws,endpoint.host,endpoint.port,9000)==0 &&
            esp_transport_ws_get_upgrade_request_status(ws)==101;
   }
-  bool send(char *text){
+  bool part(char *text,int n,bool first,bool last){
     // ESP-IDF masks and restores the caller's writable buffer in place.
-    const int n=strlen(text);
     return ws && n>0 && esp_transport_ws_send_raw(ws,ws_transport_opcodes_t(
-      WS_TRANSPORT_OPCODES_TEXT|WS_TRANSPORT_OPCODES_FIN),text,n,3000)==n;
+      (first?WS_TRANSPORT_OPCODES_TEXT:WS_TRANSPORT_OPCODES_CONT)|(last?WS_TRANSPORT_OPCODES_FIN:0)),text,n,3000)==n;
   }
+  bool send(char *text){return part(text,strlen(text),true,true);}
   int read(const char *&result){
     if(!ws || (used==capacity && !grow()))return -1;
     const int n=esp_transport_read(ws,data+used,capacity-used,remaining?1500:40);

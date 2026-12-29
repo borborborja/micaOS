@@ -47,7 +47,7 @@ final class PocketDiagnostics {
       case VOICE_START:return "Inici de veu rebut · "+pick(v&3,Main.languages)+" · "+(v>=4?"només text":"veu i text");
       case VOICE_CONFIG:return voice(v);
       case BLOCKED:return "Veu bloquejada · "+pick(v,"desconegut","cal obrir Pocket","inici de veu invàlid","gravació en curs al mòbil",
-        "veu del canell no autoritzada per a aquesta Mica","falta el permís de micròfon d’Android","torn cancel·lat");
+        "veu del canell no autoritzada per a aquesta Mica","falta el permís de micròfon d’Android","torn cancel·lat","mode de veu pendent o diferent");
       case FIRST_AUDIO:return "Primer paquet de veu descodificat";
       case BAD_FRAME:return "Paquet de veu rebutjat · "+pick(v,"desconegut","sense inici","més de 15 s","format o seqüència");
       case VOICE_MS:return "Àudio rebut · "+v+" ms";
@@ -63,6 +63,11 @@ final class PocketDiagnostics {
         "idioma incompatible","idioma no disponible","consulta de suport","descàrrega del model")+")");
       case ASR_DONE:return "Reconeixement local · "+pick(v,"sense text","text obtingut","error");
       case ASR_FALLBACK:return "Reintent amb àudio complet · "+pick(v,"desconegut","sense flux","flux incompatible","final prematur","cap resultat");
+      case SERVICE_VOICE:return "Veu en segon pla · "+NodeVoice.name(v);
+      case NODE_VOICE:return "Veu del node · "+NodeVoice.name(v);
+      case NOTE_SENT:return "Enviament de nota al xat · "+v+" ms";
+      case NOTE_ACCEPTED:return "OpenClaw ha acceptat la nota de veu";
+      case NOTE_RESULT:return "Resposta a la nota · "+pick(v,"sense text","text rebut","temps exhaurit");
       case DICTATE:return "Transcripció iniciada · "+(v==1?"OpenClaw al VPS":"Whisper al pont");
       case TRANSCRIPT:return "Transcripció rebuda";
       case DICTATE_ERROR:return "Error de transcripció · "+failure(v);

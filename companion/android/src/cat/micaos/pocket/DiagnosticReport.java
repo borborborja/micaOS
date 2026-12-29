@@ -23,12 +23,13 @@ final class DiagnosticReport {
   private static boolean granted(Main ui,String k){return ui.checkSelfPermission(k)==PackageManager.PERMISSION_GRANTED;}
   private static int mode(Main ui){
     Brain b=new Brain(ui.prefs);
-    return ui.link.node.dictationEnabled()?1:b.realtime()?3:b.relaySpeech()?2:0;
+    return ui.link.node.remoteVoice()?1:b.realtime()?3:b.relaySpeech()?2:0;
   }
   static void noteConfig(Main ui){
     int flags=(ui.link.authorized(Main.VOICE_PEER)?1:0)|(granted(ui,Manifest.permission.RECORD_AUDIO)?2:0)|
       (Capture.active?4:0)|(ui.prefs.getBoolean("read",true)?8:0)|(mode(ui)<<4)|(ui.prefs.getInt("provider",0)<<6);
     record(Step.VOICE_CONFIG,flags);
+    if(ui.link.node.active())record(Step.NODE_VOICE,ui.link.node.voiceMode());
     record(Step.VOICE_FLAGS,DebugLog.options(ui.prefs));
   }
   private static String authorization(Link link,String key){
@@ -58,6 +59,7 @@ final class DiagnosticReport {
       "Node · "+pick(l.node.diagnosticState(),"sense sessió","en pausa","connectant","registrat","xat preparat",
         "node aprovat, xat pendent d’aprovació","registrat sense xat, cal recuperar l’accés")+
       ", revisió pendent="+yes(l.node.confirming())+", associació="+authorization(l,ClawNode.PEER)+"\n"+
+      (l.node.active()?"Mode de veu OpenClaw · "+NodeVoice.name(l.node.voiceMode())+"\n":"")+
       "Opcions · "+PocketDiagnostics.options(DebugLog.options(p))+"\n"+
       "Veu del canell autoritzada="+authorization(l,Main.VOICE_PEER)+", permís de micròfon="+yes(granted(ui,Manifest.permission.RECORD_AUDIO))+
       ", necessari per al dictat local del canell="+yes(mode==0)+"\n"+
@@ -86,20 +88,23 @@ final class DiagnosticReport {
   // Observations, not a diagnosis. Do not equate delayed/missing data with
   // microphone failure. Show the most recent attempt separately for each side.
   static String voiceSummary(State s){
-    Row touch=null,start=null,mic=null,levels=null,packets=null,problem=null,phone=null,answer=null,init=null;
+    Row touch=null,start=null,mic=null,levels=null,packets=null,problem=null,phone=null,answer=null,init=null,input=null,mode=null;
     for(Row r:s.rows){
-      if(attempt(r)){touch=r;mic=levels=packets=problem=init=null;}
+      if(attempt(r)){touch=r;mic=levels=packets=problem=init=input=mode=null;}
       if(r.watch){
         if(r.id==25)mic=r;
         if(r.id==30)levels=r;
         if(r.id==31)packets=r;
         if(r.id==60 || r.id==63)init=r;
-        if(r.id==23||r.id==26||r.id==59||(r.id==35&&r.value>=6&&r.value<=8))problem=r;
+        if(r.id==64||r.id==65)input=r;
+        if(r.id==67)mode=r;
+        if(r.id==23||r.id==26||r.id==59||(r.id==35&&(r.value>=6&&r.value<=8||r.value>=10&&r.value<=13)))problem=r;
       }else{
         if(r.is(Step.VOICE_START)||(r.is(Step.BLOCKED)&&r.value==1)){start=r;phone=answer=null;}
         if(start!=null&&r.time-start.time<120000){
           if(r.is(Step.VOICE_MS)||r.is(Step.VOICE_MISSED))phone=r;
-          if(r.is(Step.BLOCKED)||r.is(Step.DECODE_FAILED)||r.is(Step.ASK_ERROR)||r.is(Step.DICTATE_ERROR)||
+          if(r.is(Step.NOTE_SENT)||r.is(Step.NOTE_ACCEPTED)||r.is(Step.NOTE_RESULT)||
+             r.is(Step.BLOCKED)||r.is(Step.DECODE_FAILED)||r.is(Step.ASK_ERROR)||r.is(Step.DICTATE_ERROR)||
              r.is(Step.NO_ENGINE)||r.is(Step.ANSWER)||r.is(Step.TRANSCRIPT)||(r.is(Step.VOICE_END)&&r.value!=0)||
              r.is(Step.ASR_ERROR)||r.is(Step.ASR_DONE)||r.is(Step.LOCAL))answer=r;
         }
@@ -108,7 +113,7 @@ final class DiagnosticReport {
     StringBuilder out=new StringBuilder("Últimes observacions de veu · hores UTC\n");
     if(touch==null&&mic==null&&problem==null)out.append("Mica · no consta cap intent en el tram recollit.\n");
     else{
-      for(Row r:new Row[]{touch,init,mic,levels,packets,problem})if(r!=null)out.append("Mica · ").append(stamp(r.time)).append(" · ").append(describe(r)).append('\n');
+      for(Row r:new Row[]{touch,mode,init,input,mic,levels,packets,problem})if(r!=null)out.append("Mica · ").append(stamp(r.time)).append(" · ").append(describe(r)).append('\n');
     }
     if(touch!=null && start!=null && touch.time-start.time>30000)
       out.append("Pocket · l’última captura rebuda és d’un intent anterior.\n");

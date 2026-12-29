@@ -23,6 +23,7 @@ static int reminder=-1;
 static bool offered=false;
 static uint32_t nodeEpoch;
 namespace Mica::Node {
+Status status(){return {};}
 bool receive(const void *p,size_t n,uint32_t epoch){
   if(n<3 || static_cast<const uint8_t*>(p)[1]!=128)return false;
   std::string payload(static_cast<const char*>(p)+2,n-2);

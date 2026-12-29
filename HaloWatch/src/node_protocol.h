@@ -229,10 +229,10 @@ inline bool assistant(const cJSON *event,const char *run){
   return *run && is(event,"type","event") && is(event,"event","chat") &&
     is(p,"runId",run) && is(p,"sessionKey",sessionKey);
 }
-inline void append(char *dst,size_t cap,const char *text){
+inline void append(char *dst,size_t cap,const char *text,bool separate=true){
   size_t off=strlen(dst),n=strlen(text);
   if(off+1>=cap || !n)return;
-  if(off)dst[off++]='\n';
+  if(off && separate)dst[off++]='\n';
   if(n>=cap-off){
     n=cap-off-1;
     while(n && (uint8_t(text[n])&0xc0)==0x80)--n;

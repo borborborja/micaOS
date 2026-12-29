@@ -6,7 +6,7 @@ namespace Phone {
 enum Mode { Off, Starting, Advertising, Connected, Busy, Error };
 // Ephemeral readiness hint from this BLE connection. Access to the
 // microphone and server is still checked independently at both ends.
-enum class VoiceGate:uint8_t { Legacy, Ready, Node, Chat, Dictation, Permission, Microphone, Recover };
+enum class VoiceGate:uint8_t { Legacy, Ready, Node, Chat, Dictation, Permission, Microphone, Recover, OpenPocket };
 struct Snapshot {
   Mode mode = Off;
   uint32_t pin = 0;

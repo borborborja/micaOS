@@ -978,7 +978,7 @@ public final class Main extends Activity {
   }
   private TalkAudio talkingHere;
   private boolean watchSilent;
-  boolean nativeSpeech(){return brain.relaySpeech() || brain.realtime() || link.node.dictationEnabled();}
+  boolean nativeSpeech(){return brain.relaySpeech() || brain.realtime() || link.node.remoteVoice();}
   private boolean watchSpeaker(){return !watchSilent && prefs.getBoolean("read",true);}
   private void talkCard(LinearLayout compose) {
     tag(compose,"OPENCLAW REALTIME",MINT);
@@ -1004,6 +1004,7 @@ public final class Main extends Activity {
   }
   private void realtime(byte[] captured,String language,boolean wrist){
     DebugLog.record(Step.REALTIME,wrist?1:0);
+    final boolean node=wrist&&link.node.active()&&link.node.voiceMode()==NodeVoice.REALTIME;
     final int ticket=revision;
     final TalkAudio local=talkingHere;
     final boolean sound=wrist?watchSpeaker():prefs.getBoolean("read",true);
@@ -1023,10 +1024,12 @@ public final class Main extends Activity {
           });
         }
         if(Thread.currentThread().isInterrupted())return;
-        PocketRelay.Reply result=brain.talk(samples,language,sound);
-        DebugLog.record(Step.ANSWER,PocketRelay.INDEX);
+        PocketRelay.Reply result=node?link.node.realtime(samples,sound):brain.talk(samples,language,sound);
+        DebugLog.record(Step.ANSWER,node?ClawNode.INDEX:PocketRelay.INDEX);
         runOnUiThread(()->{
-          if(ticket!=revision||isDestroyed()||!brain.realtime()||(wrist&&(!link.connected||!voiceAllowed()))){
+          if(ticket!=revision||isDestroyed()||
+             (node?!link.node.active()||link.node.voiceMode()!=NodeVoice.REALTIME:!brain.realtime())||
+             (wrist&&(!link.connected||!voiceAllowed()))){
             Arrays.fill(result.sound,(short)0);return;
           }
           String caption=result.question.isEmpty()?"Pregunta de veu":result.question;
@@ -1060,16 +1063,61 @@ public final class Main extends Activity {
           if(ticket!=revision||isDestroyed())return;
           sending=false;talkingHere=null;
           DebugLog.record(Step.ASK_ERROR,DebugLog.error(e));
-          String message=e instanceof PocketRelay.Failure?e.getMessage():e instanceof javax.net.ssl.SSLException?
+          String message=e instanceof PocketRelay.Failure||e instanceof ClawNode.Failure?e.getMessage():e instanceof javax.net.ssl.SSLException?
             "Comprova el certificat i l’hora.":e instanceof SecurityException?"Cal permís de micròfon.":
             "Sense resposta. Comprova OpenClaw abans de repetir l’acció.";
-          if(wrist&&link.connected)link.send("A"+message);
-          endSpeech(message);
+          if(node)voiceHelp("Revisa Realtime · Nota de veu",message,message);
+          else{
+            if(wrist&&link.connected)link.send("A"+message);
+            endSpeech(message);
+          }
           if(tab==1)show(1);
         });
       }finally{if(samples!=null)Arrays.fill(samples,(byte)0);}
     });
   }
+  private void sendVoiceNote(byte[] pcm,String language){
+    final int ticket=revision;
+    sending=true;
+    link.send("A"+NodeVoice.progress(language,false));
+    status("OpenClaw · Enviant nota de veu al xat…");
+    if(tab==1)show(1);
+    current=worker.submit(()->{
+      try{
+        if(Thread.currentThread().isInterrupted())return;
+        String text=link.node.note(pcm,()->{
+          if(ticket!=revision||isDestroyed()||!link.connected||!voiceAllowed()||!voice)return;
+          DebugLog.record(Step.NOTE_ACCEPTED);
+          link.send("A"+NodeVoice.progress(language,true));
+          status("OpenClaw ha rebut la nota. Esperant la resposta…");
+        });
+        DebugLog.record(Step.ANSWER,ClawNode.INDEX);
+        runOnUiThread(()->{
+          if(ticket!=revision||isDestroyed())return;
+          sending=false;
+          if(!link.connected||!voiceAllowed()||!link.node.active()||link.node.voiceMode()!=NodeVoice.NOTE){
+            endSpeech("Ha canviat la connexió. Revisa el xat abans de repetir la pregunta.");return;
+          }
+          receivedAt=SystemClock.uptimeMillis();
+          chat.add(new String[]{"Nota de veu · Mica",text});
+          if(chat.size()>24)chat.remove(0);
+          link.reply(Readable.plain(text));
+          endSpeech("Resposta rebuda en text");
+          if(tab==1)show(1);
+        });
+      }catch(Exception e){
+        runOnUiThread(()->{
+          if(ticket!=revision||isDestroyed())return;
+          sending=false;
+          DebugLog.record(Step.ASK_ERROR,DebugLog.error(e));
+          String message=e instanceof ClawNode.Failure?e.getMessage():"Revisa el xat abans de repetir l’ordre.";
+          voiceHelp("Revisa la nota a Pocket",message+" Comprova al VPS si el xat pot transcriure àudio o tria Dictat d’Android.",message);
+          if(tab==1)show(1);
+        });
+      }finally{Arrays.fill(pcm,(byte)0);}
+    });
+  }
+  private int watchMode;
   private boolean watchInput;
   void cancelSpeech(){
     if(watchInput||sending)DebugLog.record(Step.CANCEL,2);
@@ -1115,6 +1163,7 @@ public final class Main extends Activity {
       DebugLog.record(Step.BLOCKED,Capture.active?3:!link.authorized(VOICE_PEER)?4:5);return;
     }
     watchInput=true;
+    watchMode=link.node.active()?link.node.voiceMode():0;
     if(nativeSpeech())return;
     String selected=Arrays.asList(languages).contains(language)?language:language();
     speech.begin(selected,text->{
@@ -1123,6 +1172,10 @@ public final class Main extends Activity {
   }
   void listen(byte[] block){speech.audio(block);}
   void recognize(byte[] audio,String language,boolean reply){
+    if(reply&&watchInput&&watchMode!=(link.node.active()?link.node.voiceMode():0)){
+      Arrays.fill(audio,(byte)0);cancelSpeech();
+      link.send("AEl mode de veu ha canviat");link.send("D");return;
+    }
     if(reply && !watchInput && !Capture.active && voiceAllowed()){
       DebugLog.record(Step.BLOCKED,6);
       link.send("ATorn cancel·lat");link.send("D");return;
@@ -1148,7 +1201,10 @@ public final class Main extends Activity {
     if(!Arrays.asList(languages).contains(language))language=language();
     final String selected=language;
     DebugLog.record(Step.RECOGNIZE,Arrays.asList(languages).indexOf(selected));
-    if(reply&&brain.realtime()){
+    if(reply&&link.node.active()&&link.node.voiceMode()==NodeVoice.NOTE){
+      sendVoiceNote(audio,selected);return;
+    }
+    if(reply&&(brain.realtime()||link.node.active()&&link.node.voiceMode()==NodeVoice.REALTIME)){
       realtime(audio,selected,true);return;
     }
     final boolean useNode=link.node.dictationEnabled();
@@ -1685,12 +1741,13 @@ public final class Main extends Activity {
     voiceState=label(audio,voiceSetup.summary(),15,INK);
     if(brain.realtime()){
       label(audio,"OpenClaw Realtime processa la veu de cada pregunta. Al canell, deixa anar la mascota per enviar fins a 15 segons. La veu de resposta és la del proveïdor. Les notes llargues no s’hi envien.",15,MUTED);
-    }else if(index==PocketRelay.INDEX||index==ClawNode.INDEX){
-      boolean node=index==ClawNode.INDEX;
-      String speechKey=node?"nodeSpeech":"relaySpeech";
-      CheckBox relay=toggle(audio,node?"Transcriu la veu del canell amb OpenClaw":"Envia la veu del canell a Whisper del meu pont",speechKey,false);
-      label(audio,node?"Amb Pocket, activa-ho si Android no reconeix el dictat de la Mica. Enviaràs fins a 15 segons d’àudio al teu VPS i al servei de transcripció que hi tinguis configurat. Les notes llargues queden fora. Sense el mòbil, la Mica fa servir sempre el VPS per Wi-Fi.":
-        "En activar-ho, cada pregunta del canell envia fins a 15 segons d’àudio al teu ordinador. Pocket interpreta el text abans de consultar el model. Les notes llargues no s’hi envien.",14,MUTED);
+    }else if(index==ClawNode.INDEX){
+      button(audio,"Tria el mode de veu d’OpenClaw",MINT,voiceSetup::choose);
+      label(audio,"Nota de veu envia l’àudio al xat i sempre retorna text. Per sentir la resposta, tria Realtime o un mode de dictat.",14,MUTED);
+    }else if(index==PocketRelay.INDEX){
+      String speechKey="relaySpeech";
+      CheckBox relay=toggle(audio,"Envia la veu del canell a Whisper del meu pont",speechKey,false);
+      label(audio,"En activar-ho, cada pregunta del canell envia fins a 15 segons d’àudio al teu ordinador. Pocket interpreta el text abans de consultar el model. Les notes llargues no s’hi envien.",14,MUTED);
       relay.setOnCheckedChangeListener((v,on)->{
         cancelSpeech();prefs.edit().putBoolean(speechKey,on).apply();
         if(!on&&link.authorized(VOICE_PEER)&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){

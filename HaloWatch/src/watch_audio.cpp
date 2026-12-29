@@ -16,6 +16,12 @@ HaloI2c microphone;
 bool microphone_running;
 int32_t dc[2];
 
+void logHeap() {
+  const auto flags=MALLOC_CAP_8BIT|MALLOC_CAP_INTERNAL;
+  MDiag::record(MDiag::AudioHeap,heap_caps_get_free_size(flags));
+  MDiag::record(MDiag::AudioLargest,heap_caps_get_largest_free_block(flags));
+}
+
 int audio_fill(int16_t *output, int samples) {
   if (xSemaphoreTake(speaker_lock, 0) != pdTRUE) return 0;
   const HaloAudioFill fill = speaker_owner ? speaker_owner : music_fill;
@@ -48,6 +54,24 @@ bool start_microphone() {
   return true;
 }
 
+// In simplex the ADC gets BCLK/WS only once RX is running. Count clocked
+// frames instead of sleeping with the bus off or overflowing the DMA ring.
+// In duplex TX already supplies the clocks while the ADC settles.
+bool prime_input(bool duplex) {
+  int16_t scratch[2 * 128];
+  unsigned remaining=duplex?128:WATCH_AUDIO_RATE*80/1000;
+  const uint32_t start=millis();
+  while(remaining && millis()-start<225) {
+    const unsigned ask=remaining<128?remaining:128;
+    const int n=halo_audio_read(scratch,ask,40);
+    if(n==HALO_AUDIO_OVERRUN)continue;
+    if(n<0 || unsigned(n)>ask)return false;
+    if(!n){vTaskDelay(1);continue;}
+    remaining-=unsigned(n);
+  }
+  return remaining==0;
+}
+
 void power_down_microphone() {
   if (!microphone) return;
   halo_i2c_write(microphone, 0x47, 0xff);
@@ -60,8 +84,9 @@ void power_down_microphone() {
 }
 
 void watch_audio_setup() {
-  audio_lock = xSemaphoreCreateMutex();
-  speaker_lock = xSemaphoreCreateMutex();
+  static StaticSemaphore_t audioControl, speakerControl;
+  audio_lock = xSemaphoreCreateMutexStatic(&audioControl);
+  speaker_lock = xSemaphoreCreateMutexStatic(&speakerControl);
 }
 
 bool watch_audio_begin() {
@@ -69,10 +94,8 @@ bool watch_audio_begin() {
     MDiag::record(MDiag::AudioInit,int(HaloOutput::Init::Lock));return false;
   }
   xSemaphoreTake(audio_lock, portMAX_DELAY);
-  if (!audio_ready) {
-    const auto flags=MALLOC_CAP_8BIT|MALLOC_CAP_INTERNAL;
-    MDiag::record(MDiag::AudioHeap,heap_caps_get_free_size(flags));
-    MDiag::record(MDiag::AudioLargest,heap_caps_get_largest_free_block(flags));
+  if (!audio_ready && !microphone_running) {
+    logHeap();
     audio_ready = halo_audio_begin(audio_fill, WATCH_AUDIO_RATE, true);
     MDiag::record(MDiag::AudioInit,audio_ready?0:int(HaloOutput::lastInit.load()));
   }
@@ -104,35 +127,61 @@ void watch_audio_release(HaloAudioFill fill) {
   xSemaphoreGive(speaker_lock);
 }
 
-static bool acquire_microphone(bool recorder) {
-  if (!watch_audio_begin()){MDiag::record(MDiag::MicProblem,8);return false;}
+static bool acquire_microphone(bool recorder,WatchMicIssue &issue) {
+  if (!audio_lock){
+    issue=WatchMicIssue::Lock;
+    MDiag::record(MDiag::MicProblem,int(issue));return false;
+  }
   xSemaphoreTake(audio_lock, portMAX_DELAY);
   // Text-only assistant replies do not claim the speaker. They must still
   // respect a paused recording, whose microphone has been powered down.
   const auto job=recordings_state();
   const bool reserved=job==RecordingState::Starting || job==RecordingState::Recording || job==RecordingState::Saving;
-  if (microphone_running || reserved!=recorder) {
-    MDiag::record(MDiag::MicProblem,microphone_running?9:10);
+  auto fail=[&](WatchMicIssue reason){
+    issue=reason;
+    MDiag::record(MDiag::MicProblem,int(reason));
     xSemaphoreGive(audio_lock);
     return false;
-  }
+  };
+  if (microphone_running || reserved!=recorder)
+    return fail(microphone_running?WatchMicIssue::Busy:WatchMicIssue::Reserved);
   if (!microphone) microphone = halo_i2c(0x40);
-  if (microphone) {
-    if (start_microphone()) {
-      // The reference 0x30 startup timers each allow 32 ms at 24 kHz before accepting audio.
-      vTaskDelay(pdMS_TO_TICKS(80));
-      microphone_running = halo_audio_input(true);
-      if(!microphone_running)MDiag::record(MDiag::MicProblem,13);
-    }else MDiag::record(MDiag::MicProblem,12);
-    if (!microphone_running) power_down_microphone();
-  }else MDiag::record(MDiag::MicProblem,11);
+  if (!microphone) return fail(WatchMicIssue::Missing);
+  if (!audio_ready) {
+    logHeap();
+    if (!halo_capture_begin(WATCH_AUDIO_RATE)){
+      const auto err=HaloOutput::inputError.load();
+      MDiag::record(MDiag::MicDriver,err);
+      return fail(err==ESP_ERR_NO_MEM?WatchMicIssue::Memory:WatchMicIssue::Bus);
+    }
+  }
+  MDiag::record(MDiag::MicInput,audio_ready?1:2);
+  const bool configured=start_microphone();
+  if (configured) {
+    // The reference 0x30 startup timers each allow 32 ms at 24 kHz before accepting audio.
+    if(audio_ready)vTaskDelay(pdMS_TO_TICKS(80));
+    microphone_running=halo_audio_input(true);
+    if(!microphone_running)MDiag::record(MDiag::MicDriver,HaloOutput::inputError.load());
+    else if(!prime_input(audio_ready)){
+      halo_audio_input(false);
+      microphone_running=false;
+      MDiag::record(MDiag::MicDriver,ESP_ERR_TIMEOUT);
+    }
+  }
+  if (!microphone_running) {
+    power_down_microphone();
+    if(!audio_ready)halo_capture_end();
+    return fail(configured?WatchMicIssue::Start:WatchMicIssue::Registers);
+  }
+  issue=WatchMicIssue::None;
   dc[0] = dc[1] = 0;
   xSemaphoreGive(audio_lock);
-  return microphone_running;
+  return true;
 }
 
-bool watch_mic_start(){return acquire_microphone(false);}
-bool watch_note_mic_start(){return acquire_microphone(true);}
+bool watch_mic_start(WatchMicIssue &issue){return acquire_microphone(false,issue);}
+bool watch_mic_start(){WatchMicIssue issue;return watch_mic_start(issue);}
+bool watch_note_mic_start(){WatchMicIssue issue;return acquire_microphone(true,issue);}
 
 void watch_mic_stop() {
   if (!audio_lock) return;
@@ -140,6 +189,7 @@ void watch_mic_stop() {
   if (microphone_running) {
     halo_audio_input(false);
     power_down_microphone();
+    if(!audio_ready)halo_capture_end();
     microphone_running = false;
   }
   xSemaphoreGive(audio_lock);

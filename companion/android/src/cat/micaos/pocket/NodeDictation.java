@@ -64,7 +64,8 @@ final class NodeDictation {
       .put("method","talk.session."+method).put("params",params).toString());
   }
   void start()throws JSONException{
-    send("create",new JSONObject().put("mode","transcription").put("transport","gateway-relay").put("brain","none"));
+    send("create",new JSONObject().put("mode","transcription").put("sessionKey",NodeGateway.SESSION)
+      .put("transport","gateway-relay").put("brain","none"));
   }
   private void next()throws JSONException{
     if(!ready||sid.isEmpty()||!pending.isEmpty()||draining)return;

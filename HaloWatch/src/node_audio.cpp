@@ -128,6 +128,28 @@ bool prepare(const cJSON *audio){
   if(!ok || !samples || !samples->used){stop();return false;}
   return true;
 }
+bool live(const char *pcm){
+  if(playing || Mica::locked || Mica::closing)return false;
+  const size_t n=strnlen(pcm,64001);
+  if(!n || n>64000 || n%4)return false;
+  if(!samples){
+    void *block=ps_malloc(sizeof(Samples));
+    if(!block)return false;
+    samples=new(block) Samples;
+  }
+  // Truncate playback at the same limit as TTS, retaining the text.
+  const size_t available=2*(limit-samples->used);
+  if(available<2)return true;
+  const size_t encoded=min(n,available/6*8);
+  if(!encoded)return true;
+  size_t bytes=0;
+  auto *dst=reinterpret_cast<unsigned char *>(samples->mono+samples->used);
+  if(sodium_base642bin(dst,available,pcm,encoded,nullptr,&bytes,nullptr,sodium_base64_VARIANT_ORIGINAL) ||
+     !bytes || bytes%2){sodium_memzero(dst,min(available,encoded));return false;}
+  samples->used+=bytes/2;
+  return true;
+}
+bool prepared(){return samples && samples->used;}
 bool play(){
   playing=samples && !Mica::locked && !Mica::closing && watch_audio_claim(fill);
   if(!playing)stop();

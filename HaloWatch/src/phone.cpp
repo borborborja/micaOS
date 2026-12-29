@@ -23,6 +23,10 @@
 #include <Arduino.h>
 #include <esp_rom_crc.h>
 #include <freertos/stream_buffer.h>
+#if defined(ARDUINO_ARCH_ESP32) && CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM
+#include <freertos/idf_additions.h>
+#include <esp_heap_caps.h>
+#endif
 #include <nimble/nimble_port.h>
 #include <nimble/nimble_port_freertos.h>
 #include <host/ble_hs.h>
@@ -481,7 +485,7 @@ int dispatch(uint16_t handle,char *buf,uint16_t n) {
   if (buf[0]!='P' && memchr(data,0,n-1)) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
   switch (buf[0]) {
     case 'v':
-      if(!trusted || n!=2 || *data<'1' || *data>'7')return BLE_ATT_ERR_UNLIKELY;
+      if(!trusted || n!=2 || *data<'1' || *data>'8')return BLE_ATT_ERR_UNLIKELY;
       voiceGate=VoiceGate(*data-'0');
       break;
     case 'S': {
@@ -700,37 +704,54 @@ int play(int16_t *out,int n) {
   amplitude=level(out,count);
   return count;
 }
-void voice(void *) {
+void voice(void *external) {
   MDiag::Levels levels;
   unsigned sent=0;
   bool mic=false;
-  const bool spoken=!Mica::options().textOnly();
+  const auto node=Mica::Node::status();
+  const auto choice=node.pocket && node.active && node.chat ? node.voiceMode : Mica::Node::VoiceMode::Legacy;
+  const bool spoken=!Mica::options().textOnly() && choice!=Mica::Node::VoiceMode::Note;
+  if(node.active && node.pocket)MDiag::record(MDiag::NodeVoiceMode,int(choice));
   // The speaker is optional. Only a failed input should block a question.
   // Keep the 24 kHz input and 16 kHz encoder scratch out of internal RAM.
   struct Samples {int16_t stereo[960],mono[320];};
   auto *pcm=static_cast<Samples *>(ps_malloc(sizeof(Samples)));
-  const bool initialized=!cancelled && pcm && watch_audio_begin();
-  const bool claimed=initialized && spoken && watch_audio_claim(play);
+  const bool output=!cancelled && pcm && spoken && watch_audio_begin();
+  const bool claimed=output && watch_audio_claim(play);
   StaticStreamBuffer_t control;
   auto *buffer=claimed ? static_cast<uint8_t *>(ps_malloc(48000*3+1)) : nullptr;
   speaker=buffer ? xStreamBufferCreateStatic(48000*3+1,1,buffer,&control) : nullptr;
   const bool silent=!speaker;
-  if(initialized && spoken && silent)MDiag::record(MDiag::TextFallback,claimed?2:1);
+  if(!cancelled && spoken && silent)MDiag::record(MDiag::TextFallback,!output?3:claimed?2:1);
   char open[6];
-  snprintf(open,sizeof(open),"B%s%s",watch_language_code(),silent?"T":"");
-  bool ok=initialized && !cancelled && (mic=watch_mic_start()) && text(open);
+  if(choice==Mica::Node::VoiceMode::Legacy)snprintf(open,sizeof(open),"B%s%s",watch_language_code(),silent?"T":"");
+  else snprintf(open,sizeof(open),"B%s%c%c",watch_language_code(),silent?'T':'V','0'+int(choice));
+  WatchMicIssue issue=pcm?WatchMicIssue::None:WatchMicIssue::Memory;
+  bool ok=pcm && !cancelled && (mic=watch_mic_start(issue)) && text(open);
   MDiag::record(MDiag::MicStart,ok?1:0);
-  if(!ok)MDiag::record(MDiag::MicProblem,cancelled?1:!pcm?14:!initialized?8:!mic?4:5);
+  if(!ok && (cancelled || !pcm || mic))MDiag::record(MDiag::MicProblem,cancelled?1:!pcm?14:5);
   uint8_t seq=0;
   VoicePacket::Codec codec;
-  unsigned filled=0;
+  unsigned filled=0,overruns=0;
+  bool signal=false;
   const uint32_t start=millis();
+  uint32_t receivedAt=start;
   listeningAt=ok?start:0;
   while (ok && linked() && pressed && !cancelled && !Mica::locked && millis()-start<15000) {
     auto &stereo=pcm->stereo;
     auto &mono=pcm->mono;
     int n=watch_mic_read(stereo+2*filled,480-filled,80);
+    // BLE and Wi-Fi can briefly outlive the DMA ring. Never send a partial
+    // frame across a gap, and stop on persistent loss instead of hanging.
+    if(n==HALO_AUDIO_OVERRUN) {
+      filled=0;
+      MDiag::record(MDiag::MicOverrun,++overruns);
+      if(overruns<=2 && millis()-receivedAt<200)continue;
+    }
+    if(!n && millis()-receivedAt<200){delay(1);continue;}
     if(n<=0 || n>int(480-filled)){MDiag::record(MDiag::MicProblem,6);ok=false;break;}
+    receivedAt=millis();
+    signal=signal || watch_mic_signal(stereo+2*filled,n);
     levels.sample(stereo+2*filled,n);
     filled+=n;
     if (filled!=480) continue;
@@ -748,6 +769,10 @@ void voice(void *) {
   if(pcm){Mica::Portable::wipe(pcm,sizeof(Samples));free(pcm);}
   levels.finish();
   MDiag::record(MDiag::BlePackets,sent);
+  if(ok && sent>=13 && !signal && !endVoice && linked() && !cancelled && !Mica::locked){
+    issue=WatchMicIssue::NoSignal;
+    MDiag::record(MDiag::MicProblem,int(issue));ok=false;
+  }
   amplitude=0;
   if (ok && linked() && !Mica::locked && !cancelled && !endVoice) {
     expected=0;
@@ -760,7 +785,8 @@ void voice(void *) {
   } else if (linked() && !cancelled) text("Xvoice");
   MDiag::record(MDiag::BleEnd,!linked()?2:Mica::locked?3:cancelled?4:endVoice?5:!ok?6:1);
   pressed=false;
-  while (ok && audioReady && linked() && !Mica::locked && !pressed && !cancelled && !Mica::due(millis(),start+105000)) {
+  while (ok && audioReady && linked() && !Mica::locked && !pressed && !cancelled &&
+         (endVoice || (replyUntil && !Mica::due(millis(),replyUntil))) && !Mica::due(millis(),start+105000)) {
     portENTER_CRITICAL(&lock);
     const auto query=pendingFact;
     pendingFact={};
@@ -777,24 +803,41 @@ void voice(void *) {
     delay(20);
   }
   MDiag::record(MDiag::BleReply,!ok?6:!linked()?2:Mica::locked?3:cancelled?4:endVoice?1:pressed?5:7);
+  const bool timedOut=ok && !cancelled && !pressed && !endVoice && linked() && !Mica::locked;
   replyUntil=0;
   audioReady=false;
   Mica::approval.clear(true);
   while (writing) delay(1);
-  if ((cancelled || pressed) && linked()) text("I");
+  if ((cancelled || pressed || timedOut) && linked()) text("I");
   speaking=false;
   if (claimed) watch_audio_release(play);
   if (speaker) { vStreamBufferDelete(speaker); speaker=nullptr; }
   free(buffer);
-  if (!ok && !cancelled) {
-    if(!initialized)caption(tr({"Audio unavailable. Finish transfers and retry","Sin audio. Acaba las transferencias y reintenta",
-      "Sense àudio. Acaba les transferències i torna-hi","Audio non disponibile. Riprova dopo il trasferimento"}));
-    else if(!mic)caption(tr({"Cannot start mic","No se puede iniciar el micro","No s’ha pogut activar el micro","Microfono non disponibile"}));
+  if(timedOut)caption(tr({"No reply · check Pocket chat","Sin respuesta · mira el chat de Pocket",
+    "Sense resposta · mira el xat de Pocket","Nessuna risposta · guarda la chat"}));
+  else if (!ok && !cancelled) {
+    if(!mic || issue==WatchMicIssue::NoSignal)caption(watch_mic_hint(issue));
     else caption(tr({"Audio interrupted. Retry","Audio interrumpido. Reintenta","Àudio interromput. Torna-hi","Audio interrotto. Riprova"}));
   }
   amplitude=0;
   recording=false;
+#if defined(ARDUINO_ARCH_ESP32) && CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM
+  if(external){vTaskDeleteWithCaps(nullptr);return;}
+#else
+  (void)external;
+#endif
   vTaskDelete(nullptr);
+}
+
+bool launchVoice(){
+#if defined(ARDUINO_ARCH_ESP32) && CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM
+  // Leave the internal heap for I2S DMA. This worker only handles the
+  // live stream. Flash/NVS operations belong to the main and node tasks.
+  TaskHandle_t task=nullptr;
+  if(xTaskCreatePinnedToCoreWithCaps(voice,"ble_voice",8192,&recording,3,&task,0,
+                                    MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT)==pdPASS)return true;
+#endif
+  return xTaskCreatePinnedToCore(voice,"ble_voice",6144,nullptr,3,nullptr,0)==pdPASS;
 }
 }
 namespace Lan {
@@ -920,6 +963,25 @@ static void pollDiagnostics(){
     uint8_t diag[MDiag::maxBytes];
     auto n=MDiag::log.reply(diag,epoch);
     if(n && trusted && !revokePeer && send(diag,n,0,false,epoch) && n>MDiag::header)MDiag::log.lastRead=millis();
+  }
+}
+static void pollVoice() {
+  if(pressed && Studio::busy()){MDiag::record(MDiag::Rejected,7);pressed=false;}
+  pollDiagnostics();
+  if (pressed && !recording && !exporting && !Mica::locked) {
+    if (mtu(conn)<VoicePacket::bytes+3) { MDiag::record(MDiag::Rejected,8);caption("Bluetooth MTU < 168"); pressed=false; return; }
+    cancelled=false;
+    endVoice=false;
+    recording=true;
+    Mica::answer.clear();
+    caption("");
+    if (!launchVoice()) {
+      MDiag::record(MDiag::Rejected,9);
+      pressed=false;
+      recording=false;
+      caption(tr({"Low memory. Finish transfers","Falta memoria. Acaba las transferencias",
+        "Falta memòria. Acaba les transferències","Memoria insufficiente. Termina i trasferimenti"}));
+    }
   }
 }
 void poll() {
@@ -1092,22 +1154,6 @@ void poll() {
     snprintf(cmd,sizeof(cmd),"R%lu",(unsigned long)id);
     text(cmd);
   }
-  if(pressed && Studio::busy()){MDiag::record(MDiag::Rejected,7);pressed=false;}
-  pollDiagnostics();
-  if (pressed && !recording && !exporting && !Mica::locked) {
-    if (mtu(conn)<VoicePacket::bytes+3) { MDiag::record(MDiag::Rejected,8);caption("Bluetooth MTU < 168"); pressed=false; return; }
-    cancelled=false;
-    endVoice=false;
-    recording=true;
-    Mica::answer.clear();
-    caption("");
-    if (xTaskCreatePinnedToCore(voice,"ble_voice",6144,nullptr,3,nullptr,0)!=pdPASS) {
-      MDiag::record(MDiag::Rejected,9);
-      pressed=false;
-      recording=false;
-      caption(tr({"Low memory. Finish transfers","Falta memoria. Acaba las transferencias",
-        "Falta memòria. Acaba les transferències","Memoria insufficiente. Termina i trasferimenti"}));
-    }
-  }
+  pollVoice();
 }
 }

@@ -1,14 +1,14 @@
 # Còpies, restauració i actualitzacions de la Mica
 
-A [Mica Pocket per a Android](pocket.md) **0.9.0-rc15.12**, obre **Rellotge → Sistema** o **Ajustos**. Tria l’operació que vols fer.
+A [Mica Pocket per a Android](pocket.md) **0.9.0-rc15.13**, obre **Rellotge → Sistema** o **Ajustos**. Tria l’operació que vols fer.
 
 | Còpies i restauració | Actualització i formatatge |
 |---|---|
 | ![Tria una còpia o crea un JSON o ZIP](previews/pocket-copies.png) | ![Actualització sense cable, amb USB i opcions de formatatge](previews/pocket-actualitzacions.png) |
 
-**Si tens la beta 8, 9, 10 o 11 al rellotge**, tria **Actualització i formatatge → Actualitza per OTA → Comprova la versió inclosa**. Envia la beta 12 per Bluetooth i valida el codi a la Mica.
+**Si tens la beta 8, 9, 10, 11 o 12 al rellotge**, tria **Actualització i formatatge → Actualitza per OTA → Comprova la versió inclosa**. Envia la beta 13 per Bluetooth i valida el codi a la Mica.
 
-**Si tens la beta 7 o una versió anterior al rellotge**, primer cal [actualitzar una vegada amb USB](pocket.md#actualitza-amb-un-cable-des-dandroid). A **Actualització i formatatge → Actualitza per USB**, deixa seleccionat **Actualitza i conserva les dades**. Després comprova que a **Ajustos → Sistema** de la Mica hi diu **beta 12**. Això activa les còpies del rellotge i la recepció d’actualitzacions per Bluetooth. Ja pots copiar les dades de Pocket per separat abans de fer aquest pas.
+**Si tens la beta 7 o una versió anterior al rellotge**, primer cal [actualitzar una vegada amb USB](pocket.md#actualitza-amb-un-cable-des-dandroid). A **Actualització i formatatge → Actualitza per USB**, deixa seleccionat **Actualitza i conserva les dades**. Després comprova que a **Ajustos → Sistema** de la Mica hi diu **beta 13**. Això activa les còpies del rellotge i la recepció d’actualitzacions per Bluetooth. Ja pots copiar les dades de Pocket per separat abans de fer aquest pas.
 
 ## Desa o comparteix una còpia
 
@@ -45,7 +45,7 @@ Els valors marcats substitueixen els actuals. Els fitxers s’apliquen un a un. 
 
 ### OTA per Bluetooth des de Pocket
 
-Amb la beta 12, Pocket també pot utilitzar la [Wi-Fi local autoritzada](connexions.md#pocket-a-la-wi-fi-de-casa) per a les còpies i les properes actualitzacions. El nom del canal apareix als botons. Si utilitzes Wi-Fi, deixa la Mica endollada durant tota la transferència i mantén la mateixa xarxa. Les etiquetes de confiança i l’autorització del mòbil queden fora de les còpies.
+Des de la beta 12, Pocket també pot utilitzar la [Wi-Fi local autoritzada](connexions.md#pocket-a-la-wi-fi-de-casa) per a les còpies i les properes actualitzacions. El nom del canal apareix als botons. Si utilitzes Wi-Fi, deixa la Mica endollada durant tota la transferència i mantén la mateixa xarxa. Les etiquetes de confiança i l’autorització del mòbil queden fora de les còpies.
 
 1. Connecta la Mica per Bluetooth i desbloqueja-la. Tingues com a mínim un 35 % de bateria al rellotge o connecta-hi el carregador.
 2. Obre **Actualització i formatatge → Actualitza per OTA**. **Comprova la versió inclosa** verifica la beta de l’APK sense internet. **Cerca a internet** consulta la versió oficial de micaOS. **Tria un fitxer .mica** obre una publicació oficial signada. Pots verificar un paquet fins i tot sense el rellotge connectat.

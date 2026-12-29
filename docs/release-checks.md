@@ -1,5 +1,15 @@
 # Validació de micaOS
 
+## Pocket 0.9.0-rc15.13 · Parla amb el node OpenClaw
+
+[Tria com enviar la veu](openclaw-node.md#parla-des-del-canell) · [Localitza una fallada](diagnostic.md#si-prems-la-mascota-i-no-et-sent) · [Actualitza el rellotge](pocket-copies-ota.md#actualitza-sense-esborrar)
+
+- Hem actualitzat la beta 12 a la 13 en un emulador Android 16. Es conserven el paquet `cat.micaos.android`, el certificat i l’usuari d’Android. L’APK amb codi 28 té SHA-256 `4e5b03a972c10fc5608a24678f7d999e8ca5fffb556cdbd7248baec4af4ac2a2`. Pocket, Mica Web i el fitxer `.micabeta` contenen la mateixa imatge signada de 3.245.968 bytes amb SHA-256 `f6e68c9df01788756d611b7b5716dd639d4da02f9cfd9563680a165730ff630d`.
+- Les proves natives cobreixen la nota WAV de 15 segons, la divisió del missatge en fragments, la cancel·lació, la sessió Realtime, els esdeveniments d’una altra sessió, els duplicats i els rebuts que arriben després del final d’àudio. També comproven el micròfon sense altaveu, el silenci digital, la recuperació d’una pèrdua puntual de mostres i el temps límit de resposta.
+- A QEMU, `tests/qemu/node.py` atura el rellotge del bus I2S simulat, comprova que s’alliberi el micròfon i inicia una altra pregunta. Prova la captura sense sortida, la reproducció, el canvi de mode i la persistència després de reiniciar. El dictat local queda aturat quan falta el mòbil.
+- En un entorn aïllat amb OpenClaw 2026.12.23 hem enviat una frase de prova a través de Pocket i per la connexió directa de la Mica emulada. Whisper local ha transcrit el fitxer WAV i un model de prova ha retornat text al xat. També hem provat Realtime amb un proveïdor simulat, incloent-hi text i àudio, amb Pocket oberta i amb el servei de connexió en segon pla. Les proves no utilitzen el servidor ni les claus dels usuaris.
+- **Pendent en maquinari.** Amb la Waveshare 1.75C, prova una salutació curta en mode **Nota de veu**, una resposta parlada a **Realtime** i la repetició sense mòbil amb el teu proveïdor. Revisa el nivell del micròfon i la resposta amb el dispositiu físic.
+
 ## Pocket 0.9.0-rc15.12 · Wi-Fi de confiança mentre la Mica està endollada
 
 [Configura el mòbil i el rellotge](connexions.md#pocket-a-la-wi-fi-de-casa) · [Diagnòstic](diagnostic.md) · [Actualitzacions i còpies](pocket-copies-ota.md)

@@ -1,5 +1,5 @@
 #pragma once
-#include "src/node.h"
+#include "node_voice.h"
 #include "answer_view.h"
 
 namespace NodeScreen {
@@ -7,6 +7,7 @@ using Mica::Node::Phase;
 using Mica::Node::Action;
 using Mica::Node::Status;
 using Mica::Node::action;
+using Mica::Node::VoiceMode;
 static constexpr LocalText title={"OpenClaw node","Nodo OpenClaw","Node OpenClaw","Nodo OpenClaw"};
 static constexpr LocalText cancel={"Cancel","Cancelar","Cancel·la","Annulla"};
 static constexpr LocalText forget={"Unlink","Desvincula","Desvincula","Scollega"};
@@ -17,6 +18,7 @@ static AnswerView reader;
 static bool overlay;
 static int keyboard;
 static bool typing,removing,awaiting;
+static VoicePicker voicePicker;
 static char *draft,*result;
 static constexpr unsigned limit=192;
 static void enter(){
@@ -26,6 +28,7 @@ static void enter(){
   if(result)memset(result,0,1400);
   reader.close();
   keyboard=0;typing=removing=awaiting=false;
+  voicePicker.close();
 }
 static void openAnswer(){
   if(result && Mica::Node::answer(result,1400)){
@@ -40,7 +43,8 @@ static const char *status(const Status &s){
     case Phase::Paused:return tr({"Paused","En pausa","En pausa","In pausa"});
     case Phase::Connecting:return tr({"Connecting…","Conectando…","Connectant…","Connessione…"});
     case Phase::Approval:return tr({"Approve on the VPS","Aprueba en el VPS","Aprova al VPS","Approva sul VPS"});
-    case Phase::Online:return s.pocket?"Bluetooth · Pocket":"Wi-Fi · OpenClaw";
+    case Phase::Online:return !s.pocket?"Wi-Fi · OpenClaw":
+      Phone::snapshot().local?"Wi-Fi · Pocket":"Bluetooth · Pocket";
     case Phase::NodeOnly:return tr({"Node without chat","Nodo sin chat","Node sense xat","Nodo senza chat"});
     case Phase::Clock:return tr({"Sync time first","Sincroniza la hora","Sincronitza l’hora","Sincronizza l’ora"});
     case Phase::Certificate:return tr({"Check TLS and network","Revisa TLS y la red","Revisa TLS i la xarxa","Verifica TLS e rete"});
@@ -74,7 +78,7 @@ static void type(){
 }
 static void update(float){
   if(dp_locked || Mica::locked || Mica::closing){
-    reader.close();typing=awaiting=removing=false;
+    reader.close();typing=awaiting=removing=false;voicePicker.close();
     if(draft)memset(draft,0,limit+1);
     return;
   }
@@ -84,6 +88,7 @@ static void update(float){
   if(s.review)return;
   if(reader.active()){reader.update();return;}
   if(typing){type();return;}
+  if(voicePicker.visible){voicePicker.update(s);return;}
   if(removing){
     if(tapped(148,334,150,60))removing=false;
     else if(tapped(318,334,150,60)){removing=false;action(Action::Forget);}
@@ -94,14 +99,15 @@ static void update(float){
     if(tapped(CX,318,236,63))halo_nav_open(MOBILE);
     return;
   }
-  if(tapped(CX,216,315,60)){
+  if(tapped(CX,184,315,55)){
     if(s.thinking){action(Action::Abort);awaiting=false;}
     else if(s.chat && draft){keyboard=0;typing=true;}
     else action(s.active?Action::Retry:Action::Resume);
-  }else if(tapped(148,289,148,55)){
+  }else if(tapped(148,250,148,54)){
     if(s.reply)openAnswer();else halo_nav_open(ConnectionScreen::screen);
-  }else if(tapped(318,289,148,55))action(s.active?Action::Pause:Action::Resume);
-  else if(tapped(CX,364,230,54))removing=true;
+  }else if(tapped(318,250,148,54))action(s.active?Action::Pause:Action::Resume);
+  else if(tapped(CX,315,310,54))voicePicker.open(s);
+  else if(tapped(CX,380,215,52))removing=true;
 }
 static void confirmation(Layer &l,const Status &s,bool ready){
   const bool pair=s.review!=0;
@@ -156,11 +162,12 @@ static void layout(const HaloView &v){
   if(dp_locked || Mica::locked){l.finish();return;}
   const auto s=Mica::Node::status();
   if(s.review || removing)confirmation(l,s,!s.review);
+  else if(voicePicker.visible && s.paired)voicePicker.layout(l,s);
   else if(reader.active())reader.layout(l);
   else if(typing)TaskApp::drawKeyboard(l,draft,keyboard,limit,tr(write));
   else{
-    l.label(t_title,tr(title),CX,55,TEXT,1,260);
-    l.label(t24,status(s),CX,110,s.phase==Phase::Online?tint():TEXT,1,342);
+    l.label(t_title,tr(title),CX,49,TEXT,1,245);
+    l.label(t24,status(s),CX,s.paired?91:110,s.phase==Phase::Online?tint():TEXT,1,332);
     if(!s.paired){
       l.label(t24,"Pocket",CX,180,tint());
       l.label(t20,tr({"Settings · Assistant","Ajustes · Asistente","Ajustos · Assistent","Impostazioni · Assistente"}),CX,217,TEXT,1,333);
@@ -169,13 +176,15 @@ static void layout(const HaloView &v){
     }else{
       char line[120];
       snprintf(line,sizeof(line),"%s  ·  %s",s.host,s.fingerprint);
-      l.label(t20,line,CX,151,DIM,1,360);
+      l.label(t20,line,CX,130,DIM,1,360);
       auto resume=tr({"Resume","Reanuda","Reprèn","Riprendi"});
-      l.button(CX,216,315,60,s.thinking?tr(cancel):s.chat?tr(write):s.active?
+      l.button(CX,184,315,55,s.thinking?tr(cancel):s.chat?tr(write):s.active?
         tr({"Reconnect","Reconecta","Torna a connectar","Riconnetti"}):resume,tint());
-      l.button(148,289,148,55,s.reply?tr({"Reply","Respuesta","Resposta","Risposta"}):tr(ConnectionScreen::title),CARD_HI,TEXT);
-      l.button(318,289,148,55,s.active?tr({"Pause","Pausa","Pausa","Pausa"}):resume,CARD_HI,TEXT);
-      l.button(CX,364,230,54,tr(forget),CARD_HI,warn);
+      l.button(148,250,148,54,s.reply?tr({"Reply","Respuesta","Resposta","Risposta"}):tr(ConnectionScreen::title),CARD_HI,TEXT);
+      l.button(318,250,148,54,s.active?tr({"Pause","Pausa","Pausa","Pausa"}):resume,CARD_HI,TEXT);
+      snprintf(line,sizeof(line),"%s · %s",tr({"Voice","Voz","Veu","Voce"}),voiceLabel(s.voiceMode));
+      l.button(CX,315,310,54,line,0x1B3933,tint());
+      l.button(CX,380,215,52,tr(forget),CARD_HI,warn);
     }
   }
   l.finish();

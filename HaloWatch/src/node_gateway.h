@@ -1,6 +1,8 @@
 #pragma once
 #include "node_binding.h"
 #include "node_speech.h"
+#include "node_note.h"
+#include "node_realtime.h"
 #include "node_audio.h"
 
 namespace Mica::Node {
@@ -75,8 +77,23 @@ template<class Stream> class Gateway {
     uuid(run);
     return chatRequest(scratch,cap,run,text) && wire.send(scratch);
   }
+  template<class Allowed> bool note(Dictation &memory,PcmClip &clip,Allowed allowed){
+    if(!ready() || ch!=Channel::Chat || run[0])return false;
+    uuid(run);
+    const bool sent=sendNote(wire,run,clip,memory.chunk,sizeof(memory.chunk),allowed);
+    memory.reset();
+    if(!sent)stop();
+    return sent;
+  }
   bool dictate(Dictation &dictation,const Clip &clip){
     return ch==Channel::Chat && ready() && !*run && dictation.start(wire,clip);
+  }
+  bool realtime(Realtime &live,const PcmClip &clip,bool spoken){
+    return ch==Channel::Chat && ready() && !*run && live.start(wire,clip,spoken);
+  }
+  void closeVoice(Realtime &live){
+    if(live.active && ready())live.close(wire);
+    else live.reset();
   }
   bool speak(Dictation &dictation,const char *text){
     run[0]=0;
@@ -90,7 +107,8 @@ template<class Stream> class Gateway {
     wire.send(line);
     run[0]=0;
   }
-  Result read(Binding &binding,uint32_t now,char *scratch,size_t cap,char *reply,Dictation *speech=nullptr){
+  Result read(Binding &binding,uint32_t now,char *scratch,size_t cap,char *reply,Dictation *speech=nullptr,
+              Realtime *live=nullptr){
     if(closed())return Result::Dropped;
     const char *data=nullptr;
     int n=wire.read(data);
@@ -124,6 +142,13 @@ template<class Stream> class Gateway {
     if(ch==Channel::Node){
       if(is(msg,"type","event") && is(msg,"event","node.invoke.request") &&
          infoReply(scratch,cap,p,binding.device.id) && !wire.send(scratch))return Result::Dropped;
+    }else if(live && live->active && speech){
+      switch(live->receive(wire,msg,speech->chunk,sizeof(speech->chunk),reply)){
+        case Realtime::Progress::Text:return Result::Answer;
+        case Realtime::Progress::Play:return Result::Play;
+        case Realtime::Progress::Error:return Result::Failed;
+        default:break;
+      }
     }else if(speech && speech->state!=Dictation::Off){
       switch(speech->event(wire,msg)){
         case SpeechResult::Text:return Result::Transcript;
@@ -134,7 +159,8 @@ template<class Stream> class Gateway {
       }
     }else if(*run){
       if(is(msg,"type","res") && is(msg,"id","ask") &&
-         (!cJSON_IsTrue(field(msg,"ok")) || (field(p,"runId") && !is(p,"runId",run))))return Result::Failed;
+         (!cJSON_IsTrue(field(msg,"ok")) || is(p,"status","rejected") || is(p,"status","error") ||
+          (field(p,"runId") && !is(p,"runId",run))))return Result::Failed;
       if(assistant(msg,run)){
         if(is(p,"state","error") || is(p,"state","aborted"))return Result::Failed;
         if(is(p,"state","final"))

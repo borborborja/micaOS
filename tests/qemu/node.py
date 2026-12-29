@@ -6,6 +6,7 @@ import asyncio
 import base64
 import contextlib
 import hashlib
+import io
 import json
 import re
 import secrets
@@ -14,6 +15,7 @@ import struct
 import subprocess
 import tempfile
 import time
+import wave
 from pathlib import Path
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from websockets.asyncio.server import serve
@@ -48,6 +50,7 @@ class Gateway:
         self.recovery_code = None
         self.require_audio = True
         self.transcripts, self.spoken = 0, 0
+        self.notes, self.realtime = 0, 0
 
     async def talk(self, ws, request, samples):
         async def event(kind, **kwargs):
@@ -55,8 +58,39 @@ class Gateway:
             await ws.send(encode(dict(type="event", event="talk.event", payload=payload)))
         method, params = request["method"], request["params"]
         response = dict(type="res",id=request["id"],ok=True,payload={})
+        if params.get("mode")=="realtime" or params.get("sessionId")=="live-1":
+            async def live(kind, relay="events-1", **kwargs):
+                payload = dict(type=kind, relaySessionId=relay, **kwargs)
+                await ws.send(encode(dict(type="event",event="talk.event",payload=payload)))
+            if method=="talk.session.create":
+                assert params==dict(mode="realtime",transport="gateway-relay",brain="agent-consult",sessionKey=SESSION)
+                samples.clear()
+                await live("ready")
+                response["payload"]=dict(sessionId="live-1",relaySessionId="events-1",
+                    audio=dict(inputEncoding="pcm16",inputSampleRateHz=24000,outputEncoding="pcm16",outputSampleRateHz=24000))
+            elif method=="talk.session.appendAudio":
+                chunk=base64.b64decode(params["audioBase64"],validate=True)
+                assert 0<len(chunk)<=12000 and not len(chunk)%2
+                samples.extend(chunk)
+                if len(samples)>=57600 and not any(samples[-57600:]):
+                    assert 12000<=len(samples)-57600<=720000 and len(set(samples))>5
+                    self.realtime+=1
+                    await live("error",relay="someone-else")
+                    await live("clear")
+                    await live("transcript",role="user",text="do-not-resend",final=True)
+                    await live("transcript",role="assistant",text=ANSWER,final=True)
+                    await live("audio",audioBase64=base64.b64encode(b"\x34\x12"*9600).decode())
+                    await live("mark",markName="played")
+                    await live("audioDone")
+            elif method=="talk.session.acknowledgeMark":
+                assert params["markName"]=="played"
+            else:
+                assert method=="talk.session.close"
+            await ws.send(encode(response))
+            return
         if method=="talk.session.create":
-            assert params==dict(mode="transcription",transport="gateway-relay",brain="none")
+            assert params==dict(mode="transcription",transport="gateway-relay",brain="none",sessionKey=SESSION)
+            samples.clear()
             await event("ready")
             response["payload"]=dict(sessionId="talk-1",transcriptionSessionId="fixture-1",
                 audio=dict(inputEncoding="g711_ulaw",inputSampleRateHz=8000))
@@ -161,7 +195,19 @@ class Gateway:
                     continue
                 assert request["method"] == "chat.send" and role == "operator"
                 params = request["params"]
-                assert params["message"] == QUESTION and params["deliver"] is False
+                assert params["deliver"] is False
+                if "attachments" in params:
+                    assert params["message"]==""
+                    item,=params["attachments"]
+                    raw=base64.b64decode(item.pop("content"),validate=True)
+                    assert item==dict(type="file",mimeType="audio/wav",fileName="mica.wav")
+                    with wave.open(io.BytesIO(raw)) as sound:
+                        assert sound.getparams()[:3]==(1,2,16000)
+                        assert 4000<=sound.getnframes()<=240000
+                        assert len(set(sound.readframes(sound.getnframes())))>5
+                    self.notes+=1
+                else:
+                    assert params["message"] == QUESTION
                 assert params["sessionKey"] == SESSION
                 run = params["idempotencyKey"]
                 assert run not in self.turns
@@ -286,6 +332,34 @@ class Guest:
                     if msg["op"]==op and predicate(msg):
                         return msg
 
+async def pocket_audio(guest,mode,duplex=False):
+    """Exercise the real BLE worker, first without a DAC, then in duplex."""
+    await guest.command("voice-duplex" if duplex else "voice-press")
+    sound=[]
+    count=0
+    async with asyncio.timeout(12):
+        while True:
+            frame=await guest.frames.get()
+            if frame[:1]==b"#":continue
+            if frame[:1]==b"B":
+                assert re.fullmatch(b"B(ca|en|it|es)"+mode,frame),frame
+            elif frame[:1]==b"V":
+                assert len(frame)==165 and frame[1]==count%256 and len(set(frame[5:]))>3
+                count+=1
+                if duplex and count<=7:sound.append(b"P"+frame[1:])
+                if count==22:await guest.command("voice-release")
+            elif frame==b"F":
+                assert count>=22
+                break
+            else:raise AssertionError(frame[:1])
+    await guest.command("W"+b"Anode-ok".hex())
+    for data in sound:await guest.command("W"+data.hex())
+    await guest.command("W44")
+    await asyncio.sleep(.5)
+    await guest.command("voice-finished")
+    print("MICA POCKET AUDIO PASS · capture, ADPCM, release and reply",count,"duplex" if duplex else "no DAC",flush=True)
+
+
 async def pocket(guest, gateway, root, port, first=True):
     await guest.command("bond")
     if first:
@@ -329,6 +403,27 @@ async def pocket(guest, gateway, root, port, first=True):
             ok=await guest.receive("accepted")
             assert ok["chat"]==bool(i)
         await guest.watch(lambda row:row[:3]==["6","1","1"])
+        if first:
+            await guest.command("voice-stall")
+            async with asyncio.timeout(3):
+                while True:
+                    frame=await guest.frames.get()
+                    if frame[:1]!=b"#":
+                        assert frame==b"Xvoice",frame[:1]
+                        break
+            print("MICA POCKET AUDIO PASS · RX startup timeout released the microphone",flush=True)
+            await pocket_audio(guest,b"T")
+            await pocket_audio(guest,b"",True)
+        else:
+            await guest.send(op="voice",ticket=ticket,id=gateway.id,url=ORIGIN,previous="0",mode=4)
+            assert (await guest.receive("state"))["voice"]==0
+            await guest.send(op="voice",ticket=ticket,id=gateway.id,url=ORIGIN,previous=0,mode=1)
+            state=await guest.receive("state",lambda m:m["voice"]==1)
+            assert state["ticket"]==ticket
+            # A stale confirmation cannot overwrite a more recent selection.
+            await guest.send(op="voice",ticket=ticket,id=gateway.id,url=ORIGIN,previous=0,mode=4)
+            assert (await guest.receive("state"))["voice"]==1
+            await pocket_audio(guest,b"T1")
         await guest.command("ask")
         ask=await guest.receive("ask")
         assert ask["text"]==QUESTION
@@ -383,6 +478,34 @@ async def dictate(guest,gateway):
     assert len(gateway.turns)==before+1
 
 
+async def alternatives(guest,gateway):
+    before=len(gateway.turns)
+    notes,live,transcripts,spoken=gateway.notes,gateway.realtime,gateway.transcripts,gateway.spoken
+    await guest.command("is-mode-1")
+    for mode in (1,4,3):
+        if mode!=1:
+            await guest.command("mode-"+str(mode))
+            await asyncio.sleep(.4)
+            await guest.command("is-mode-"+str(mode))
+        await guest.command("voice")
+        if mode==3:
+            await guest.watch(lambda row:row[6]=="11" and row[3]=="0")
+            await guest.command("release")
+            break
+        await guest.watch(lambda row:row[6]=="1" and row[3]=="1")
+        await asyncio.sleep(1.05)
+        await guest.command("release")
+        row=await guest.watch(lambda row:row[3]=="0",75)
+        assert row[4]=="1" and row[6] in ("0","9"), row
+        await guest.command("answer")
+    assert gateway.notes==notes+1 and gateway.realtime==live+1
+    assert gateway.transcripts==transcripts and gateway.spoken==spoken and len(gateway.turns)==before+1
+    await guest.command("mode-2")
+    await asyncio.sleep(.4)
+    await guest.command("is-mode-2")
+    print("MICA VOICE PASS · persisted file mode, one WAV, Realtime and no Android audio upload",flush=True)
+
+
 async def diagnostics(guest):
     """The node captured voice without the phone. Retrieve it after bonding."""
     await guest.command("bond")
@@ -404,7 +527,7 @@ async def diagnostics(guest):
         beta=int(re.search(r"^BETA = (\d+)$",(ROOT/"tools/pocket_ota.py").read_text(),re.M)[1])
         assert data[20] in (0,beta) and data[24]==0
         for at,kind,value in struct.iter_unpack("<IBi",data[60:]):
-            assert (when-at)&0xffffffff<600000 and 1<=kind<=63
+            assert (when-at)&0xffffffff<600000 and 1<=kind<=67
             rows.append((kind,value))
         stream=current
         cursor+=count
@@ -453,6 +576,7 @@ async def run(root,gateway=None,mobile=pocket):
                             await guest.watch(lambda row:row[:3]==["6","0","1"] and row[5]=="1")
                         else:
                             await direct(guest,gateway)
+                            await alternatives(guest,gateway)
                             await dictate(guest,gateway)
                             await guest.command("forget")
                             await guest.watch(lambda r:r[0]=="0")
@@ -467,7 +591,7 @@ async def run(root,gateway=None,mobile=pocket):
                             safe=safe.replace(x,"<redacted>")
                         print(safe,flush=True)
                         raise
-    assert len(gateway.turns)==5, len(gateway.turns)
+    assert len(gateway.turns)==5+gateway.notes, len(gateway.turns)
     print("MICA NODE PASS · one identity, two roles, authenticated GATT, direct TLS, failback, cold boot, voice and unlink")
 
 

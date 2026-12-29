@@ -30,12 +30,54 @@ static bool IRAM_ATTR rx_overrun(i2s_chan_handle_t, i2s_event_data_t *, void *) 
   return false;
 }
 
-static bool prepare_input(const i2s_std_config_t &config) {
-  if (!rx) return true;
+static esp_err_t prepare_input(const i2s_std_config_t &config) {
+  if (!rx) return ESP_OK;
   i2s_event_callbacks_t callbacks = {};
   callbacks.on_recv_q_ovf = rx_overrun;
-  return i2s_channel_init_std_mode(rx, &config) == ESP_OK &&
-         i2s_channel_register_event_callback(rx, &callbacks, nullptr) == ESP_OK;
+  const auto err=i2s_channel_init_std_mode(rx, &config);
+  return err==ESP_OK ? i2s_channel_register_event_callback(rx, &callbacks, nullptr) : err;
+}
+
+static i2s_std_config_t audio_config(int hz,bool input,bool output) {
+  i2s_std_config_t sc = {};
+  sc.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG((uint32_t)hz);
+  sc.clk_cfg.mclk_multiple = input ? I2S_MCLK_MULTIPLE_512 : I2S_MCLK_MULTIPLE_256;
+  sc.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
+  sc.gpio_cfg.mclk = (gpio_num_t)HALO_PIN_MCLK, sc.gpio_cfg.bclk = (gpio_num_t)HALO_PIN_BCLK;
+  sc.gpio_cfg.ws = (gpio_num_t)HALO_PIN_LRCK;
+  sc.gpio_cfg.dout = output ? (gpio_num_t)HALO_PIN_DOUT : I2S_GPIO_UNUSED;
+  sc.gpio_cfg.din = input ? (gpio_num_t)HALO_PIN_DIN : I2S_GPIO_UNUSED;
+  return sc;
+}
+
+// The ES7210 input does not depend on the ES8311, the PA or the DAC task.
+// In simplex the RX channel drives MCLK, BCLK and WS itself. Release the
+// channel between turns so that music or spoken replies can start later.
+void halo_capture_end() {
+  if (!tx && rx && i2s_del_channel(rx)==ESP_OK) rx=nullptr;
+}
+bool halo_capture_begin(int hz) {
+  if (tx || rx) return false;
+  const auto sc=audio_config(hz,true,false);
+  i2s_chan_config_t config=I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+  config.dma_desc_num=HaloOutput::duplexBlocks;
+  config.dma_frame_num=FRAMES;
+  for (int attempt=0;attempt<2;++attempt) {
+    i2s_chan_handle_t capture=nullptr;
+    auto err=i2s_new_channel(&config,nullptr,&capture);
+    if (err==ESP_OK) {
+      rx=capture;
+      err=prepare_input(sc);
+    }
+    HaloOutput::inputError=err;
+    if (err==ESP_OK) return true;
+    halo_capture_end();
+    if (rx || err!=ESP_ERR_NO_MEM) break;
+    // A fragmented internal heap can still provide six 512-byte buffers.
+    config.dma_desc_num=6;
+    config.dma_frame_num=FRAMES/2;
+  }
+  return false;
 }
 
 static uint8_t vol_reg(int v) {  // 0..100 → регистр 0x32 (как es8311_voice_volume_set: 0 — тишина, 100 — +32 дБ)
@@ -116,6 +158,7 @@ static void audio_task(void *) {
 
 bool halo_audio_begin(HaloAudioFill fill, int sample_rate, bool duplex) {
   if (tx) return !duplex || (rx && fill == fill_cb && sample_rate == rate);
+  if (rx) return false;
   if (!es) es = halo_i2c(0x18);
   if (!es) {
     HaloOutput::lastInit=HaloOutput::Init::CodecMissing;
@@ -141,15 +184,9 @@ bool halo_audio_begin(HaloAudioFill fill, int sample_rate, bool duplex) {
     tx = rx = nullptr;
     return false;
   }
-  i2s_std_config_t sc = {};
-  sc.clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG((uint32_t)rate);
-  sc.clk_cfg.mclk_multiple = duplex ? I2S_MCLK_MULTIPLE_512 : I2S_MCLK_MULTIPLE_256;
-  sc.slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO);
-  sc.gpio_cfg.mclk = (gpio_num_t)HALO_PIN_MCLK, sc.gpio_cfg.bclk = (gpio_num_t)HALO_PIN_BCLK;
-  sc.gpio_cfg.ws = (gpio_num_t)HALO_PIN_LRCK, sc.gpio_cfg.dout = (gpio_num_t)HALO_PIN_DOUT;
-  sc.gpio_cfg.din = duplex ? (gpio_num_t)HALO_PIN_DIN : I2S_GPIO_UNUSED;
+  const auto sc=audio_config(rate,duplex,true);
   // The driver makes the second duplex channel a slave. TX must retain the clocks when RX is stopped.
-  const bool tx_running = i2s_channel_init_std_mode(tx, &sc) == ESP_OK && prepare_input(sc) &&
+  const bool tx_running = i2s_channel_init_std_mode(tx, &sc) == ESP_OK && prepare_input(sc)==ESP_OK &&
                           i2s_channel_enable(tx) == ESP_OK;
   const bool codec=tx_running && speaker_begin(duplex);
   if (!codec ||
@@ -169,7 +206,9 @@ bool halo_audio_begin(HaloAudioFill fill, int sample_rate, bool duplex) {
 
 bool halo_audio_input(bool enabled) {
   if (enabled) rx_seen_overruns = __atomic_load_n(&rx_overruns, __ATOMIC_RELAXED);
-  return rx && (enabled ? i2s_channel_enable(rx) : i2s_channel_disable(rx)) == ESP_OK;
+  const auto err=rx ? (enabled ? i2s_channel_enable(rx) : i2s_channel_disable(rx)) : ESP_ERR_INVALID_STATE;
+  HaloOutput::inputError=err;
+  return err==ESP_OK;
 }
 
 int halo_audio_read(int16_t *stereo, size_t frames, uint32_t timeout_ms) {

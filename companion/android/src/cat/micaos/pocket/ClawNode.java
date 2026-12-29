@@ -8,6 +8,7 @@ import org.json.*;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 // Runs on the Link main handler, including when WristService owns the BLE
@@ -26,6 +27,7 @@ final class ClawNode implements NodeGateway.Listener {
     String address();
     boolean send(byte[] data);
     void status(String text,boolean refresh);
+    default void voiceStatus(String text){status(text,false);}
   }
   static final class Failure extends Exception {Failure(String text){super(text);}}
   private final Handler main=new Handler(Looper.getMainLooper());
@@ -39,6 +41,58 @@ final class ClawNode implements NodeGateway.Listener {
   private boolean connecting,ready,registered,paused,probing,sending,atWatch;
   private NodeGateway node,chat;
   private Call turn;
+  // Only an authenticated, current watch can change the active voice mode.
+  // -1 is an older watch and 0 means no explicit setting on the watch yet.
+  private volatile int reportedMode=-1;
+  private int pendingMode;
+  boolean selectingVoice(){return pendingMode!=0;}
+  boolean voiceOnWatch(){return reportedMode>=0;}
+  boolean defaultVoice(){return reportedMode==0;}
+  int voiceMode(){
+    if(reportedMode>0)return reportedMode;
+    if(reportedMode<0){
+      int previous=prefs.getInt("nodePhoneVoice",0);
+      if(NodeVoice.valid(previous))return previous;
+    }
+    return prefs.getBoolean("nodeSpeech",false)?NodeVoice.DICTATION:NodeVoice.ANDROID;
+  }
+  boolean remoteVoice(){return active()&&voiceMode()!=NodeVoice.ANDROID;}
+  boolean acceptsVoice(int choice){
+    if(pendingMode!=0)return false;
+    return choice==0?(!active()||reportedMode<=0):chatReady()&&choice==reportedMode;
+  }
+  private void observeVoice(JSONObject p){
+    int mode=p.optInt("voice",-1);
+    if(mode!=0&&!NodeVoice.valid(mode))return;
+    boolean changed=reportedMode!=mode;
+    reportedMode=mode;
+    if(pendingMode!=0){
+      boolean accepted=pendingMode==mode;pendingMode=0;
+      ble.voiceStatus(accepted?"Mode desat a la Mica · "+NodeVoice.name(mode):
+        "La Mica no ha canviat de mode. Acaba el torn i torna-ho a provar.");
+    }else if(changed&&ready)ble.status("Veu de la Mica · "+NodeVoice.name(voiceMode()),false);
+  }
+  boolean chooseVoice(int choice){
+    if(!NodeVoice.valid(choice)||!chatReady()||turn!=null||pendingMode!=0)return false;
+    if(!voiceOnWatch()){
+      prefs.edit().putInt("nodePhoneVoice",choice).putBoolean("nodeSpeech",choice==NodeVoice.DICTATION).apply();
+      ble.voiceStatus("Mode de Pocket · "+NodeVoice.name(choice));return true;
+    }
+    if(reportedMode==choice)return true;
+    pendingMode=choice;
+    int now=generation;
+    if(!send(packet("voice","mode",choice,"previous",reportedMode,"id",device,"url",url,"ticket",ticket))){
+      pendingMode=0;return false;
+    }
+    main.postDelayed(()->{
+      if(now==generation&&pendingMode==choice){
+        pendingMode=0;
+        send(packet("info"));
+        ble.voiceStatus("Sense confirmació. Revisa el mode a la Mica.");
+      }
+    },6500);
+    return true;
+  }
   private NodeDictation.Result voiceResult;
   NodeDictation.Result lastVoiceCheck(){return voiceResult;}
   boolean checkingVoice(){return turn!=null&&turn.check;}
@@ -87,6 +141,7 @@ final class ClawNode implements NodeGateway.Listener {
     return ble.send(data);
   }
   private void stop(){
+    reportedMode=-1;pendingMode=0;
     pendingChat=missingChat=false;++retry;
     voiceResult=null;
     ++generation;connecting=registered=ready=probing=sending=atWatch=false;
@@ -108,6 +163,7 @@ final class ClawNode implements NodeGateway.Listener {
   void locked(){
     // A previously authenticated node may still reply to static device.info.
     // Tear down the operator session and do not obtain new grants while locked.
+    reportedMode=-1;pendingMode=0;
     boolean interrupted=confirming();
     pendingChat=missingChat=false;++retry;
     voiceResult=null;
@@ -177,7 +233,7 @@ final class ClawNode implements NodeGateway.Listener {
   private void select(String origin,String id){
     SharedPreferences.Editor e=prefs.edit();
     if(!active())e.putInt("otherProvider",prefs.getInt("provider",0));
-    if(!active()||!saved(origin,id))e.remove(Main.VOICE_PEER).remove("nodeSpeech").putBoolean("remember",false);
+    if(!active()||!saved(origin,id))e.remove(Main.VOICE_PEER).remove("nodeSpeech").remove("nodePhoneVoice").putBoolean("remember",false);
     e.putInt("provider",INDEX).putString(PEER,ble.address()).putString(URL,origin).putString(ID,id)
       .remove("nodePausePending").apply();
   }
@@ -201,7 +257,7 @@ final class ClawNode implements NodeGateway.Listener {
   void forgetLocal(){
     if(active())pause();
     stop();review=observed=seenId="";
-    SharedPreferences.Editor e=prefs.edit().remove(ID).remove(URL).remove(PEER).remove("nodePausePending").remove("nodeSpeech");
+    SharedPreferences.Editor e=prefs.edit().remove(ID).remove(URL).remove(PEER).remove("nodePausePending").remove("nodeSpeech").remove("nodePhoneVoice");
     // Disabling sends nothing to the previous provider without user action.
     if(active())e.putInt("provider",0).remove(Main.VOICE_PEER).putBoolean("remember",false);
     e.apply();
@@ -231,6 +287,7 @@ final class ClawNode implements NodeGateway.Listener {
       if("signed".equals(op))socket.signed(p.getJSONObject("request"));
       else if("accepted".equals(op)&&socket.chat==p.getBoolean("chat")){
         if(socket.chat){
+          observeVoice(p);
           pendingChat=missingChat=false;++retry;
           ready=true;connecting=false;failures=0;review="";
           DebugLog.record(DebugLog.Step.NODE,4);
@@ -323,7 +380,10 @@ final class ClawNode implements NodeGateway.Listener {
       }
       return;
     }
-    if(next==ticket&&origin.equals(url)&&id.equals(device))return;
+    if(next==ticket&&origin.equals(url)&&id.equals(device)){
+      if(ready&&saved(origin,id))observeVoice(p);
+      return;
+    }
     stop();
     url=origin;device=id;ticket=next;
     open(false);
@@ -416,12 +476,18 @@ final class ClawNode implements NodeGateway.Listener {
     final CountDownLatch complete=new CountDownLatch(1);
     volatile boolean cancelled;
     boolean check;
+    int mode,duration;
+    boolean spoken;
+    PocketRelay.Reply live;
+    Runnable accepted;
+    BooleanSupplier stillAllowed;
     byte[] clip;
     String result="",error="";
     Call(long wrist){watch=wrist;}
   }
   private void complete(Call work,String text,String problem){
-    if(work.clip!=null)java.util.Arrays.fill(work.clip,(byte)0);
+    work.accepted=null;work.stillAllowed=null;
+    if(work.clip!=null){java.util.Arrays.fill(work.clip,(byte)0);work.clip=null;}
     work.result=text;work.error=problem;
     if(work.watch!=0&&ticket!=0&&ble.available()){
       // Limit the watch copy by UTF-8 bytes and JSON escaping. Never send
@@ -443,18 +509,25 @@ final class ClawNode implements NodeGateway.Listener {
     if(work!=null)complete(work,text,problem);
   }
   private void start(Call work,String question){
-    if(work.cancelled){complete(work,"",INTERRUPTED);return;}
+    if(work.cancelled||(work.stillAllowed!=null&&!work.stillAllowed.getAsBoolean())){
+      complete(work,"",INTERRUPTED);return;
+    }
     if(!chatReady()){
       complete(work,"",status);return;
     }
     if(turn!=null){complete(work,"","Espera que acabi la consulta anterior.");return;}
     turn=work;
     try{
-      if(work.clip==null)chat.ask(work.id,question);
-      else if((work.check&&work.clip.length==0)||
-          (dictationEnabled()&&ble.address().equals(prefs.getString(Main.VOICE_PEER,""))))
-        chat.dictate(work.id,work.clip);
-      else{finish("","Autoritza la veu d’aquesta Mica a Ajustos.");return;}
+      if(work.check&&work.clip.length==0)chat.dictate(work.id,work.clip);
+      else if(work.mode==0)chat.ask(work.id,question);
+      else if(!ble.address().equals(prefs.getString(Main.VOICE_PEER,""))||work.mode!=voiceMode()||selectingVoice()){
+        finish("","Revisa el mode i el permís de veu d’aquesta Mica.");return;
+      }else if(work.mode==NodeVoice.NOTE){
+        chat.submit(work.id,question);
+        DebugLog.record(DebugLog.Step.NOTE_SENT,work.duration);
+      }else if(work.mode==NodeVoice.REALTIME)chat.realtime(work.id,work.clip,work.spoken);
+      else if(work.mode==NodeVoice.DICTATION)chat.dictate(work.id,work.clip);
+      else{finish("",INTERRUPTED);return;}
     }
     catch(Exception e){
       if(work.check)voiceResult=NodeDictation.Result.FAILED;
@@ -462,11 +535,14 @@ final class ClawNode implements NodeGateway.Listener {
     }
     main.postDelayed(()->{
       if(turn!=work)return;
-      if(work.clip!=null){
+      if(work.mode==NodeVoice.NOTE||work.mode==NodeVoice.REALTIME){
+        if(work.mode==NodeVoice.NOTE)DebugLog.record(DebugLog.Step.NOTE_RESULT,2);
+        abort(work);
+      }else if(work.clip!=null){
         chat.abort(work.id);
         answeredVoice(NodeDictation.Result.TIMEOUT,"");
       }else abort(work);
-    },work.check?20000:90000);
+    },work.check?20000:work.mode==NodeVoice.REALTIME?65000:work.mode==NodeVoice.NOTE?85000:90000);
   }
   // No microphone, voice permission or chat turn is used for this check.
   // It runs only on a user tap against the currently connected, saved node.
@@ -490,11 +566,26 @@ final class ClawNode implements NodeGateway.Listener {
     finish(text,check||result==NodeDictation.Result.TRANSCRIBED?"":result.hint);
     update(status);
   }
+  public void accepted(NodeGateway socket,String run){
+    if(socket!=chat||turn==null||turn.mode!=NodeVoice.NOTE||!turn.id.equals(run))return;
+    Runnable notify=turn.accepted;
+    turn.accepted=null;
+    if(notify!=null&&!turn.cancelled&&chatReady())notify.run();
+  }
   public void answer(NodeGateway socket,String run,String text,NodeDictation.Result voice){
     if(current(socket)&&turn!=null&&turn.id.equals(run)){
-      if(turn.clip!=null)answeredVoice(voice==null?NodeDictation.Result.FAILED:voice,text);
+      if(turn.mode==NodeVoice.NOTE){
+        DebugLog.record(DebugLog.Step.NOTE_RESULT,text.isEmpty()?0:1);
+        finish(text,text.isEmpty()?"Sense resposta de text. Revisa les notes de veu i la transcripció del VPS.":"");
+      }else if(turn.clip!=null)answeredVoice(voice==null?NodeDictation.Result.FAILED:voice,text);
       else finish(text,text.isEmpty()?INTERRUPTED:"");
     }
+  }
+  public void liveAnswer(NodeGateway socket,String run,PocketRelay.Reply reply,String problem){
+    if(current(socket)&&turn!=null&&turn.id.equals(run)&&turn.mode==NodeVoice.REALTIME){
+      turn.live=reply;
+      finish("",reply==null?problem:"");
+    }else if(reply!=null)java.util.Arrays.fill(reply.sound,(short)0);
   }
   private void abort(Call work){
     if(turn!=work)return;
@@ -507,21 +598,45 @@ final class ClawNode implements NodeGateway.Listener {
   }
   String ask(String question)throws Exception{
     if(question.trim().isEmpty()||question.getBytes(UTF_8).length>96000)throw new Failure("Redueix el text i torna-hi.");
-    return submit(question,null);
+    return submit(new Call(0),question).result;
   }
-  boolean dictationEnabled(){return active()&&prefs.getBoolean("nodeSpeech",false);}
+  boolean dictationEnabled(){return active()&&voiceMode()==NodeVoice.DICTATION;}
   String dictate(byte[] pcm)throws Exception{
     if(!dictationEnabled())throw new Failure("Activa la transcripció amb OpenClaw a Ajustos → Veu.");
-    return submit("",NodeDictation.encode(pcm));
-  }
-  private String submit(String question,byte[] audio)throws Exception{
     Call work=new Call(0);
-    work.clip=audio;
+    work.mode=NodeVoice.DICTATION;
+    work.clip=NodeDictation.encode(pcm);
+    return submit(work,"").result;
+  }
+  String note(byte[] pcm)throws Exception{return note(pcm,null);}
+  String note(byte[] pcm,Runnable accepted)throws Exception{
+    return note(pcm,accepted,null);
+  }
+  String note(byte[] pcm,Runnable accepted,BooleanSupplier stillAllowed)throws Exception{
+    Call work=new Call(0);
+    work.stillAllowed=stillAllowed;
+    work.accepted=accepted;
+    work.mode=NodeVoice.NOTE;
+    String frame=NodeVoice.note(work.id,pcm);
+    work.duration=pcm.length/32;
+    return submit(work,frame).result;
+  }
+  PocketRelay.Reply realtime(byte[] pcm,boolean spoken)throws Exception{
+    return realtime(pcm,spoken,null);
+  }
+  PocketRelay.Reply realtime(byte[] pcm,boolean spoken,BooleanSupplier stillAllowed)throws Exception{
+    Call work=new Call(0);
+    work.stillAllowed=stillAllowed;
+    work.mode=NodeVoice.REALTIME;work.spoken=spoken;
+    work.clip=NodeRealtime.encode(pcm);
+    return submit(work,"").live;
+  }
+  private Call submit(Call work,String question)throws Exception{
     main.post(()->start(work,question));
     try{
       if(!work.complete.await(94,TimeUnit.SECONDS))throw new Failure(INTERRUPTED);
       if(!work.error.isEmpty())throw new Failure(work.error);
-      return work.result;
+      return work;
     }finally{
       work.cancelled=true;
       main.post(()->abort(work));

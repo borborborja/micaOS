@@ -2,6 +2,9 @@
 // over a local socket. No client of the shipping firmware can set these flags.
 #include "wifi_station.h"
 namespace NodeLab {void downstream(const char *msg);int choose(bool);bool ready(uint32_t);}
+extern std::atomic<bool> simulateNoOutput;
+extern std::atomic<bool> simulateNoClock;
+bool simulatedMicEnabled();
 namespace Phone {
 static int labCommand(const char *msg){
   if(LabSerial::portable && !strcmp(msg,"bond")){
@@ -33,7 +36,31 @@ static int labCommand(const char *msg){
     if(!strcmp(msg,"allow"))return NodeLab::choose(true);
     if(!strcmp(msg,"decline"))return NodeLab::choose(false);
     if(!strcmp(msg,"ask"))return N::ask("node-fixture")?0:1;
+    if(!strcmp(msg,"voice-stall")){
+      simulateNoOutput=simulateNoClock=true;
+      talk(true);pollVoice();
+      const auto now=millis();
+      while(recording && millis()-now<1400)delay(10);
+      simulateNoClock=false;
+      const auto s=snapshot();
+      return !simulatedMicEnabled() && !s.streaming && !s.answering && strstr(s.status,"I2S")?0:1;
+    }
+    if(!strcmp(msg,"voice-press") || !strcmp(msg,"voice-duplex")){
+      simulateNoOutput=!strcmp(msg,"voice-press");
+      talk(true);pollVoice();return recording?0:1;
+    }
+    if(!strcmp(msg,"voice-release")){talk(false);return 0;}
+    if(!strcmp(msg,"voice-finished")){
+      const auto s=snapshot();
+      if(s.streaming || s.answering || strcmp(s.status,"node-ok"))return 1;
+      simulateNoOutput=false;return 0;
+    }
     if(!strcmp(msg,"voice"))return N::talk(true,true)?0:1;
+    if(!strncmp(msg,"mode-",5) && strlen(msg)==6){
+      N::action(N::Action::SetVoice,msg[5]-'0');return 0;
+    }
+    if(!strncmp(msg,"is-mode-",8) && strlen(msg)==9)
+      return unsigned(N::status().voiceMode)==unsigned(msg[8]-'0')?0:1;
     if(!strcmp(msg,"silent"))return N::talk(true,false)?0:1;
     if(!strcmp(msg,"release"))return N::talk(false,true)?0:1;
     if(!strcmp(msg,"cancel")){N::cancelVoice();return 0;}

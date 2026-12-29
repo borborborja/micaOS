@@ -30,7 +30,7 @@ La primera vegada, [instal·la micaOS per USB](guia.md). A partir d’aquí, tri
 
 ## Pocket a la Wi-Fi de casa
 
-Disponible amb [Mica Pocket 0.9.0-rc15.12](pocket.md) i el firmware **beta 12**. L’accés local ve desactivat. L’USB només ha de donar corrent al rellotge. Pots endollar-lo al carregador i utilitzar el mòbil sense cable.
+Disponible des de [Mica Pocket 0.9.0-rc15.12](pocket.md) i el firmware **beta 12**. L’accés local ve desactivat. L’USB només ha de donar corrent al rellotge. Pots endollar-lo al carregador i utilitzar el mòbil sense cable.
 
 1. Vincula la Mica a Pocket per **Bluetooth** i desbloqueja-la. A Android, obre **Rellotge → Wi-Fi amb USB**. També hi arribes tocant la icona de connexió de dalt.
 2. Activa **Mantén la Wi-Fi activa**, tria el mínim de bateria i prem **Autoritza i activa**. La primera vegada, el rellotge i el mòbil intercanvien les credencials per Bluetooth. El mínim inicial és del **50 %**. El pots ajustar del 0 al 100 % en passos de cinc punts. Al canell és a **Ajustos → Connexions → Wi-Fi amb USB**.

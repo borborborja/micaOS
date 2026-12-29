@@ -43,7 +43,7 @@ final class Link implements AgendaSync.Sink {
   boolean idleForSwitch(){
     return canYield() && !writing && outgoing.isEmpty() && calendarFrames.isEmpty() &&
         backup==null && stream==null && turn==null && studioFrame==null && rejected==null &&
-        !node.transferring() && (ui==null || ui.canChangeChannel());
+        !node.transferring() && !wrist.busy() && (ui==null || ui.canChangeChannel());
   }
   void localFrame(byte[] frame){if(connected && !watchLocked)enqueue(frame);}
   void cancelLocalFrames(){outgoing.removeIf(item->item[0]=='&');}
@@ -84,8 +84,10 @@ final class Link implements AgendaSync.Sink {
     ui=null;
     studioComplete(false);
     flushCalendar(false);
-    discard();turn=null;
+    discard();
+    if(!wrist.active()&&turn!=null){turn=null;voiceBlock="Obre Mica Pocket al mòbil";}
     if(!WristService.keeping(this))close("Desconnectada");
+    else wrist.refresh();
   }
   void disconnect(){
     DebugLog.record(Step.DISCONNECT);
@@ -335,6 +337,8 @@ final class Link implements AgendaSync.Sink {
   private int voiceFrames,peak;
   private boolean measure;
   private Voice codec;
+  private String voiceBlock="";
+  private final WristVoice wrist=new WristVoice(this);
   private String lang="ca",ext;
   private File pending;
   private FileOutputStream stream;
@@ -405,7 +409,10 @@ final class Link implements AgendaSync.Sink {
         drain();return true;
       }
       public void status(String text,boolean refresh){
-        if(ui!=null)ui.nodeStatus(text,refresh);
+        if(ui!=null)ui.nodeStatus(text,refresh);else wrist.refresh();
+      }
+      public void voiceStatus(String text){
+        if(ui!=null){ui.refreshVoiceState();ui.status(text);}else wrist.refresh();
       }
     });
   }
@@ -428,7 +435,7 @@ final class Link implements AgendaSync.Sink {
     diagnostics.stop();
     if(turn!=null)DebugLog.record(Step.VOICE_MISSED,turn.size()/32);
     generation++;copies.reset();
-    node.reset();
+    wrist.cancel();voiceBlock="";node.reset();
     reviewing=manualAttempt=allowBond=negotiating=false;pairingHint="";
     main.removeCallbacksAndMessages(null);
     if(connected && ui!=null)ui.cancelSpeech();
@@ -727,7 +734,7 @@ final class Link implements AgendaSync.Sink {
   private int reportedGate;
   void voiceGate(int gate){
     if(!connected || watchLocked || peer().isEmpty() || installed==null || installed.beta<11 ||
-       gate==reportedGate || gate<1 || gate>7 || outgoing.size()>64)return;
+       gate==reportedGate || gate<1 || gate>(installed.beta>=13?8:7) || outgoing.size()>64)return;
     outgoing.removeIf(d->d.length==2 && d[0]=='v');
     reportedGate=gate;
     send("v"+gate);
@@ -799,6 +806,9 @@ final class Link implements AgendaSync.Sink {
     if(pending!=null)pending.delete();
     pending=null;stream=null;
   }
+  private static boolean voiceFrame(byte[] d){
+    return d[0]=='P'||d[0]=='D'||d[0]=='A'||d[0]=='Q'||d[0]=='Z';
+  }
   private void receive(byte[] raw) {
     if(raw.length==0)return;
     if(raw[0]=='&'){lan.receive(raw);return;}
@@ -821,7 +831,7 @@ final class Link implements AgendaSync.Sink {
         if(advertised!=null&&connected&&!peer().isEmpty()){
           installed=advertised;
           if(installed.beta>=12 && !lan.supported)send("&?");
-          if(ui!=null)ui.linkChanged();
+          if(ui!=null)ui.linkChanged();else wrist.refresh();
         }
         return;
       }
@@ -839,7 +849,10 @@ final class Link implements AgendaSync.Sink {
           DebugLog.record(Step.LOCK,locked?1:0);
           diagnostics.refresh();
         }
-        if(locked){reportedGate=0;cancelBackup();notices.reset();outgoing.removeIf(item->item[0]=='#'||item[0]=='v');node.locked();}
+        if(locked){
+          reportedGate=0;cancelBackup();notices.reset();wrist.cancel();turn=null;voiceBlock="";
+          outgoing.removeIf(item->item[0]=='#'||item[0]=='v'||voiceFrame(item));node.locked();
+        }
         if(watchLocked)flushCalendar(false);
         if(ui!=null)ui.report(value);
         if(unlocked){clockProbe();send("^H");node.linked();notices.sync();if(ui!=null)ui.connectedPhone();}
@@ -863,24 +876,38 @@ final class Link implements AgendaSync.Sink {
       if(!fullCalendar){fullCalendar=true;if(ui!=null)ui.schedule.unlocked();}
       return;
     }
-    if(ui==null){
-      if(raw[0]=='B'){DebugLog.record(Step.BLOCKED,1);send("AObre Mica Pocket al mòbil");send("D");}
-      return;
-    }
+    if(watchLocked&&"BVF".indexOf(raw[0])>=0)return;
+    if(ui==null&&"BVFIX".indexOf(raw[0])<0)return;
     try {
       switch(raw[0]){
         case '@':if(ui.workshop!=null&&raw.length<=143)ui.workshop.line("@"+payload);break;
         case 'U':ui.wake.packet(payload);break;
         case 'C':if(payload.equals("?")&&!watchLocked)ui.schedule.unlocked();break;
         case 'B':
-          outgoing.removeIf(d->d[0]=='P'||d[0]=='D'||d[0]=='A'||d[0]=='Q'||d[0]=='Z');
-          if(!payload.matches("(ca|it|en|es)T?")){DebugLog.record(Step.BLOCKED,2);throw new IOException();}
+          outgoing.removeIf(Link::voiceFrame);
+          wrist.cancel();turn=null;failed=true;voiceBlock="";
+          // The watch accepts a reply only after F. Rejecting at B with
+          // an immediate A/D would leave it waiting for the whole timeout.
+          if(!payload.matches("(ca|it|en|es)(T|[TV][1-4])?")){
+            DebugLog.record(Step.BLOCKED,2);voiceBlock="Inici de veu invàlid";break;
+          }
+          int selected=payload.length()==4?payload.charAt(3)-'0':0;
+          if(!node.acceptsVoice(selected)){
+            DebugLog.record(Step.BLOCKED,7);
+            if(ui!=null)ui.cancelSpeech();
+            voiceBlock="Revisa el mode de veu a Pocket";break;
+          }
           lang=payload.substring(0,2);
+          boolean silent=payload.length()>=3&&payload.charAt(2)=='T';
+          if(ui==null&&!wrist.begin(selected,silent)){
+            DebugLog.record(Step.BLOCKED,1);voiceBlock="Obre Mica Pocket al mòbil";break;
+          }
           measure=DebugLog.enabled;peak=voiceFrames=0;
-          DebugLog.record(Step.VOICE_START,Arrays.asList(Main.languages).indexOf(lang)+(payload.length()==3?4:0));
-          ui.startListening(lang,payload.length()==3);
+          DebugLog.record(Step.VOICE_START,Arrays.asList(Main.languages).indexOf(lang)+(silent?4:0));
+          if(ui!=null)ui.startListening(lang,silent);
           turn=new ByteArrayOutputStream();codec=new Voice();failed=false;note("Escoltant…");break;
         case 'V':
+          if(!voiceBlock.isEmpty())break;
           ByteArrayOutputStream part=new ByteArrayOutputStream(640);
           if(failed||turn==null||turn.size()>=15*32000 || !codec.unpack(raw,part)){
             if(!failed)DebugLog.record(Step.BAD_FRAME,turn==null?1:turn.size()>=15*32000?2:3);
@@ -892,7 +919,7 @@ final class Link implements AgendaSync.Sink {
               for(int i=1;i<block.length;i+=2)
                 peak=Math.max(peak,Math.abs((block[i]<<8)|(block[i-1]&255)));
             }
-            turn.write(block);ui.listen(block);
+            turn.write(block);if(ui!=null&&!wrist.active())ui.listen(block);
           }
           break;
         case 'F':
@@ -902,8 +929,15 @@ final class Link implements AgendaSync.Sink {
             DebugLog.record(Step.VOICE_MS,turn.size()/32);
           }
           DebugLog.record(Step.VOICE_END,turn==null?1:failed?2:turn.size()<=3200?3:0);
-          if(!failed && turn!=null && turn.size()>3200)ui.recognize(turn.toByteArray(),lang,true);
-          else {ui.cancelSpeech();send("AXarxa inestable o àudio massa curt");send("D");}
+          if(!voiceBlock.isEmpty()){
+            send("A"+voiceBlock);send("D");voiceBlock="";
+          }else if(!failed && turn!=null && turn.size()>3200&&(wrist.active()||ui!=null)){
+            if(wrist.active())wrist.send(turn.toByteArray(),lang);
+            else ui.recognize(turn.toByteArray(),lang,true);
+          }else{
+            wrist.cancel();if(ui!=null)ui.cancelSpeech();
+            send(turn!=null&&!failed?"AMantén premuda la Mica mentre parles":"AÀudio interromput · revisa Pocket");send("D");
+          }
           turn=null;diagnostics.refresh();break;
         case 'L':ui.remoteNote(payload);break;
         case 'G':
@@ -933,10 +967,20 @@ final class Link implements AgendaSync.Sink {
         case 'K':ui.reading(payload);break;
         case 'I':
           DebugLog.record(Step.CANCEL,1);
-          outgoing.removeIf(d->d[0]=='P'||d[0]=='D'||d[0]=='A'||d[0]=='Q'||d[0]=='Z');
-          turn=null;ui.cancelSpeech();note("Conversa aturada");break;
+          outgoing.removeIf(Link::voiceFrame);
+          turn=null;voiceBlock="";wrist.cancel();if(ui!=null)ui.cancelSpeech();note("Conversa aturada");break;
         case 'X':
-          if(payload.equals("voice")){DebugLog.record(Step.VOICE_END,4);turn=null;ui.cancelSpeech();note("Error d’àudio a la Mica.");break;}
+          if(payload.equals("voice")){
+            // A mic failure can arrive before B. It must not cancel an
+            // unrelated chat question or speech request on the phone.
+            DebugLog.record(Step.VOICE_END,4);
+            if(turn!=null){
+              if(wrist.active())wrist.cancel();else if(ui!=null)ui.cancelSpeech();
+            }
+            turn=null;voiceBlock="";
+            note("Error d’àudio a la Mica.");break;
+          }
+          if(ui==null)break;
           throw new IOException();
       }
     }catch(IOException e){DebugLog.record(Step.TRANSFER,3);discard();note("Transferència interrompuda. Torna-ho a provar.");}

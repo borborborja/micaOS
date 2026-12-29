@@ -1,5 +1,6 @@
 #include "node_binding.h"
-#include "node_speech.h"
+#include "node_realtime.h"
+#include <vector>
 #include <cassert>
 #include <string>
 #include <iostream>
@@ -70,6 +71,87 @@ void speechTests(){
   assert(!safeShape("{\"name\":\"x\\u0000y\"}") && !safeShape("[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]"));
 }
 
+namespace Mica::Node::Speaker {
+void stop(){}
+bool live(const char *){return false;}
+bool prepared(){return false;}
+}
+void voiceTests(){
+  struct Wire {
+    std::string data;
+    int count=0;
+    bool complete=false;
+    bool part(const char *p,size_t n,bool first,bool last){
+      assert(!complete && first==(count==0) && n && n<=8005);
+      ++count;data.append(p,n);complete=last;
+      return true;
+    }
+    bool send(const char *p){data=p;++count;return true;}
+  };
+  std::vector<uint8_t> buf(PcmClip::bytes(true));
+  PcmClip clip;
+  clip.start(buf.data(),false);
+  int16_t block[962];
+  for(int i=0;i<962;++i)block[i]=int16_t(i*193);
+  char chunk[8500];
+  Wire wire;
+  auto allow=[](){return true;};
+  assert(!sendNote(wire,"run",clip,chunk,sizeof(chunk),allow));
+  for(int i=0;i<751;++i)clip.consume(block,481);
+  assert(clip.full() && clip.used==480044);
+  assert(!sendNote(wire,"a\"b",clip,chunk,sizeof(chunk),allow));
+  assert(!sendNote(wire,"run",clip,chunk,8000,allow));
+  assert(!wire.count);
+  assert(!sendNote(wire,"run",clip,chunk,sizeof(chunk),[&](){return wire.count<3;}));
+  assert(!wire.complete && wire.count==3 && sodium_is_zero((unsigned char *)chunk,sizeof(chunk)));
+  wire={};
+  assert(sendNote(wire,"run",clip,chunk,8006,allow));
+  assert(wire.complete && wire.count==82);
+  Json req(wire.data.c_str());
+  const auto *params=field(req.p,"params"),*files=field(params,"attachments");
+  assert(is(req.p,"method","chat.send") && is(params,"idempotencyKey","run") && is(params,"sessionKey",sessionKey));
+  assert(cJSON_IsFalse(field(params,"deliver")) && cJSON_GetArraySize(files)==1);
+  auto *file=cJSON_GetArrayItem(files,0);
+  assert(is(file,"type","file") && is(file,"mimeType","audio/wav") && is(file,"fileName","mica.wav"));
+  const char *content=value(file,"content");
+  std::vector<uint8_t> decoded(480044);
+  size_t used=0;
+  assert(!sodium_base642bin(decoded.data(),decoded.size(),content,strlen(content),nullptr,&used,nullptr,sodium_base64_VARIANT_ORIGINAL));
+  assert(used==clip.used && !memcmp(buf.data(),decoded.data(),used));
+  assert(!memcmp(buf.data(),"RIFF",4) && !memcmp(buf.data()+8,"WAVEfmt ",8));
+  assert(!memcmp(buf.data()+24,"\x80\x3e\0\0\0\x7d\0\0",8) && !memcmp(buf.data()+36,"data\0\x53\x07\0",8));
+  clip.clear();
+  assert(sodium_is_zero(buf.data(),buf.size()) && !clip.audibleLength());
+  clip.start(buf.data(),true);
+  for(int i=0;i<750;++i)clip.consume(block,480);
+  assert(clip.full() && clip.used==720000 && !clip.wav());
+  Realtime rt;
+  wire={};
+  char reply[MaxAnswer]={};
+  using P=Realtime::Progress;
+  auto take=[&](const char *s){
+    Json msg(s);assert(msg.p);
+    return rt.receive(wire,msg.p,chunk,sizeof(chunk),reply);
+  };
+  assert(rt.start(wire,clip,false));
+  assert(take(R"({"type":"event","event":"talk.event","payload":{"relaySessionId":"relay","type":"ready"}})")==P::More);
+  assert(take(R"({"type":"res","id":"live","ok":true,"payload":{"sessionId":"a","relaySessionId":"relay","audio":{"inputEncoding":"pcm16","outputEncoding":"pcm16","inputSampleRateHz":24000,"outputSampleRateHz":24000}}})")==P::More);
+  assert(rt.offset==6000 && wire.count==2);
+  assert(take(R"({"type":"res","id":"other","ok":true})")==P::More && rt.offset==6000);
+  assert(take(R"({"type":"event","event":"talk.event","payload":{"relaySessionId":"different","type":"audioDone"}})")==P::More);
+  assert(take(R"({"type":"event","event":"talk.event","payload":{"relaySessionId":"relay","role":"assistant","type":"transcript","text":"Un","talkEvent":{"seq":4}}})")==P::More);
+  assert(take(R"({"type":"event","event":"talk.event","payload":{"relaySessionId":"relay","role":"assistant","type":"transcript","text":"X","talkEvent":{"seq":4}}})")==P::More);
+  assert(take(R"({"type":"event","event":"talk.event","payload":{"relaySessionId":"relay","role":"assistant","type":"transcript","text":" dos","talkEvent":{"seq":5}}})")==P::More);
+  assert(take(R"({"type":"event","event":"talk.event","payload":{"relaySessionId":"relay","type":"mark","markName":"played"}})")==P::More);
+  assert(take(R"({"type":"event","event":"talk.event","payload":{"relaySessionId":"relay","type":"audioDone"}})")==P::More);
+  assert(take(R"({"type":"res","id":"live-1","ok":true})")==P::More && rt.offset==6000);
+  assert(take(R"({"type":"res","id":"mark-2","ok":true})")==P::Text);
+  assert(!strcmp(reply,"Un dos"));
+  rt.close(wire);
+  assert(!rt.active && wire.data.find("talk.session.close")!=std::string::npos);
+  clip.clear();assert(sodium_is_zero(buf.data(),buf.size()));
+}
+
 void sign(const Record &r,Channel ch,const char *setup){
   char out[MaxLine];
   Identity me;
@@ -108,6 +190,7 @@ int main(){
   assert(sodium_init()>=0);
   bindingTests();
   speechTests();
+  voiceTests();
   Endpoint url;
   assert(url.parse("wss://node.example.org") && url.port==443 && !strcmp(url.path,"/"));
   assert(url.parse("wss://gateway.example:18789/mica/") && url.port==18789 && !strcmp(url.host,"gateway.example"));

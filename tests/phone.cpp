@@ -372,9 +372,11 @@ void conversation(){
   assert(value(writes.back())=="I" && snapshot().status[0]==0 && !fill);
   puts("BLE · real capture worker, 25 frames, 200 ms prefill, speaker, private action acknowledgement, interruption OK");
 }
-void silent(bool occupied=false){
+void silent(bool occupied=false,bool noOutput=false){
   using namespace Phone;
-  writes.clear();Mica::settings.speech=occupied?0:1;speakerInUse=occupied;
+  writes.clear();Mica::settings.speech=occupied||noOutput?0:1;speakerInUse=occupied;
+  audioInitOk=!noOutput;
+  if(noOutput)inputFixture=[](int16_t *,size_t){inputFixture=nullptr;return HALO_AUDIO_OVERRUN;};
   talk(true);poll();
   assert(snapshot().streaming);
   bool answered=false;
@@ -390,7 +392,7 @@ void silent(bool occupied=false){
   runJob();onTick=nullptr;
   assert(answered && !snapshot().streaming && Mica::answer.ready() && !fill && !micOn);
   assert(!strcmp(snapshot().status,"Bon dia!"));
-  Mica::settings.speech=0;speakerInUse=false;
+  Mica::settings.speech=0;speakerInUse=false;audioInitOk=true;
   puts("BLE · text-only response with no output buffer or speaker claim OK");
 }
 void radio(){
@@ -476,7 +478,9 @@ void persistentPhone(){
   assert(value(writes[writes.size()-3])=="S40" && !Mica::Screen::coverToSleep);
   assert(!command("Sc1") && Mica::Screen::coverToSleep);
   poll();assert(value(writes[writes.size()-3])=="S41");
-  assert(command("v0") && command("v8") && command("v11") && !command("v7"));
+  assert(command("v0") && command("v9") && command("v11") && !command("v8"));
+  assert(snapshot().voiceGate==VoiceGate::OpenPocket);
+  assert(!command("v7"));
   assert(snapshot().voiceGate==VoiceGate::Recover);
   talk(true);poll();
   assert(!snapshot().streaming && !micOn);
@@ -485,11 +489,32 @@ void persistentPhone(){
   talk(true);poll();
   assert(!snapshot().streaming && !micOn);
   assert(!command("v1") && snapshot().voiceGate==VoiceGate::Ready);
-  audioInitOk=false;
-  talk(true);poll();assert(snapshot().streaming);
-  runJob();audioInitOk=true;
-  assert(!micOn && !fill && !snapshot().streaming && strstr(snapshot().status,"Sense àudio"));
-  puts("BLE · pending chat blocks capture, initialization failure is not a busy speaker OK");
+  silent(false,true);
+  for(auto issue:{WatchMicIssue::Missing,WatchMicIssue::Memory,WatchMicIssue::Bus}){
+    micIssue=issue;writes.clear();
+    talk(true);poll();assert(snapshot().streaming);
+    runJob();
+    assert(!micOn && !fill && !snapshot().streaming);
+    assert(strstr(snapshot().status,issue==WatchMicIssue::Missing?"ES7210":issue==WatchMicIssue::Memory?"memòria":"I2S"));
+    for(auto &b:writes)assert(b[0]!='B' && b[0]!='F');
+  }
+  micIssue=WatchMicIssue::None;
+  inputFixture=[](int16_t *dst,size_t frames){
+    std::fill_n(dst,2*frames,0);
+    micFrames+=frames;hostms+=frames/24;
+    if(micFrames>=480*25)Phone::talk(false);
+    return int(frames);
+  };
+  writes.clear();talk(true);poll();runJob();inputFixture=nullptr;
+  assert(!micOn && !fill && !snapshot().streaming && strstr(snapshot().status,"sense senyal"));
+  assert(value(writes.back())=="Xvoice");
+  for(auto &b:writes)assert(b[0]!='F');
+  writes.clear();talk(true);poll();
+  onTick=[](int n){if(n==20 && Phone::snapshot().answering)hostms+=90500;};
+  runJob();onTick=nullptr;
+  assert(!micOn && !fill && !snapshot().streaming && strstr(snapshot().status,"Sense resposta"));
+  assert(value(writes.back())=="I");
+  puts("BLE · chat permission, no DAC, recovered DMA overrun, silent input and specific mic errors OK");
   assert(command("Sc2") && command("Sc10") && !command("Sc0") && !Mica::Screen::coverToSleep);
   assert(command("Sr0"));
   Mica::Screen::sensorReady=true;

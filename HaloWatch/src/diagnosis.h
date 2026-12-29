@@ -24,7 +24,8 @@ enum Event : uint8_t {
   Settings=43, Battery=44, ConfigSpeech=45, NetworkOrder=46, MicEmpty=47, Gesture=48,
   VoiceFlags=49, VoiceReady=50, TouchZone=51, Screen=52, VoiceLevel=53,
   Playback=54, PlaybackPeak=55, OutputFrames=56, Cover=57, OutputFault=58,
-  VoiceGate=59, AudioInit=60, AudioHeap=61, AudioLargest=62, TextFallback=63
+  VoiceGate=59, AudioInit=60, AudioHeap=61, AudioLargest=62, TextFallback=63,
+  MicInput=64, MicDriver=65, MicOverrun=66, NodeVoiceMode=67
 };
 constexpr unsigned capacity=192, perReply=12, header=20, snapshotBytes=40;
 constexpr size_t maxBytes=header+snapshotBytes+perReply*9;

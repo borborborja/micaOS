@@ -91,6 +91,10 @@ bool halo_i2c_read(HaloI2c d, uint8_t reg, uint8_t *buf, int n);
 // I2S берёт ~6 КБ внутренней памяти
 typedef int (*HaloAudioFill)(int16_t *buf, int n);
 bool halo_audio_begin(HaloAudioFill fill, int sample_rate = 22050, bool duplex = false);
+// Short input-only sessions use their own master clock and DMA. The caller
+// serializes setup with halo_audio_begin and stops input before releasing it.
+bool halo_capture_begin(int sample_rate);
+void halo_capture_end();
 bool halo_audio_input(bool enabled);
 constexpr int HALO_AUDIO_OVERRUN = -2;  // DMA dropped captured audio before the consumer could read it
 int halo_audio_read(int16_t *stereo, size_t frames, uint32_t timeout_ms);

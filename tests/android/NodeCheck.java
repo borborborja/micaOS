@@ -32,10 +32,36 @@ final class NodeCheck {
   private static void deliver(ClawNode node,String text){
     byte[] data=("#\0"+text).getBytes(UTF_8);data[1]=(byte)128;node.receive(data);
   }
+  // In the connected-device service the watch is still recording at B.
+  // Wait for F to return a useful reason and terminate exactly one turn.
+  @SuppressWarnings("unchecked")
+  private static void rejectedVoice(Context app){
+    Link link=new Link(app);link.connected=true;
+    try{
+      java.lang.reflect.Method receive=Link.class.getDeclaredMethod("receive",byte[].class);
+      receive.setAccessible(true);
+      java.lang.reflect.Field queue=Link.class.getDeclaredField("outgoing");queue.setAccessible(true);
+      java.util.Deque<byte[]> out=(java.util.Deque<byte[]>)queue.get(link);
+      for(String header:new String[]{"BcaT","BesT1","BcaV0"}){
+        receive.invoke(link,header.getBytes(UTF_8));
+        receive.invoke(link,new byte[]{'V',0});
+        require(out.isEmpty(),"The watch cannot read a rejection while recording");
+        receive.invoke(link,new byte[]{'F'});
+        String text=new String(out.removeFirst(),UTF_8);
+        require(text.startsWith(header.equals("BcaT")?"AObre Mica":header.equals("BesT1")?"ARevisa el mode":"AInici")&&
+          out.removeFirst()[0]=='D'&&out.isEmpty(),"Blocked turn must end with A and D");
+      }
+      for(String frame:new String[]{"BcaT","I","BcaT","Xvoice"})receive.invoke(link,frame.getBytes(UTF_8));
+      link.watchLocked=true;
+      for(String frame:new String[]{"BcaT1","V","F"})receive.invoke(link,frame.getBytes(UTF_8));
+      require(out.isEmpty(),"No reply after cancel or lock");
+    }catch(ReflectiveOperationException error){throw new AssertionError(error);}
+  }
   static void enrollment(Instrumentation runner){
     SharedPreferences p=runner.getTargetContext().getSharedPreferences("temp-pair-check",Context.MODE_PRIVATE);
     p.edit().clear().commit();
     runner.runOnMainSync(()->{
+      rejectedVoice(runner.getTargetContext());
       final int[] offers={0};
       ClawNode n=new ClawNode(p,new ClawNode.Transport(){
         public boolean available(){return true;}
@@ -69,7 +95,68 @@ final class NodeCheck {
         "Missing transport-independent recovery instructions");
     });
   }
+  private static JSONObject live(String session,String tag,String kind)throws Exception{
+    return new JSONObject().put("type","event").put("event","talk.event")
+      .put("payload",new JSONObject().put("relaySessionId",session).put("type",kind)
+        .put("talkEvent",new JSONObject().put("id",tag)));
+  }
+  private static void realtime()throws Exception{
+    java.util.Deque<String> wire=new java.util.ArrayDeque<>();
+    NodeRealtime call=new NodeRealtime(wire::add,"test",new byte[12000],true);
+    call.start();
+    String id=new JSONObject(wire.removeFirst()).getString("id");
+    require(!call.receive(live("mine","first","ready"))&&wire.isEmpty(),"Early ready must wait for session ID");
+    JSONObject audio=new JSONObject().put("inputEncoding","pcm16").put("outputEncoding","pcm16")
+      .put("inputSampleRateHz",24000).put("outputSampleRateHz",24000);
+    JSONObject session=new JSONObject().put("sessionId","session").put("relaySessionId","mine").put("audio",audio);
+    require(!call.receive(new JSONObject().put("type","res").put("id",id).put("ok",true).put("payload",session)),
+      "Realtime negotiation");
+    JSONObject sent=new JSONObject(wire.removeFirst());
+    require("talk.session.appendAudio".equals(sent.getString("method")),"Start the requested turn once");
+    require(!call.receive(live("other","bad","error")),"Another relay must not interrupt this session");
+    JSONObject fragment=live("mine","a","transcript");
+    fragment.getJSONObject("payload").put("role","assistant").put("text","discard");
+    require(!call.receive(fragment)&&!call.receive(live("mine","b","clear")),"Clear partial reply");
+    fragment=live("mine","c","transcript");
+    fragment.getJSONObject("payload").put("role","assistant").put("text","Hola");
+    require(!call.receive(fragment),"First partial");
+    fragment=live("mine","d","transcript");
+    fragment.getJSONObject("payload").put("role","assistant").put("text","!");
+    require(!call.receive(fragment)&&!call.receive(fragment),"Ignore duplicate partial");
+    JSONObject mark=live("mine","e","mark");mark.getJSONObject("payload").put("markName","played");
+    require(!call.receive(mark),"Mark received");
+    String ack=new JSONObject(wire.removeFirst()).getString("id");
+    require(!call.receive(live("mine","f","audioDone")),"Finish after outstanding requests");
+    require(!call.receive(new JSONObject().put("type","res").put("id",ack).put("ok",true)),"Mark confirmed");
+    require(call.receive(new JSONObject().put("type","res").put("id",sent.getString("id")).put("ok",true))&&
+      "Hola!".equals(call.result().answer),"Partial transcript after last append");
+    call.clear();call.clear();
+    require("talk.session.close".equals(new JSONObject(wire.removeFirst()).getString("method"))&&wire.isEmpty(),
+      "One close per session");
+    call=new NodeRealtime(wire::add,"missing",new byte[12000],false);call.start();
+    id=new JSONObject(wire.removeFirst()).getString("id");
+    require(call.receive(new JSONObject().put("type","res").put("id",id).put("ok",false)
+      .put("error",new JSONObject().put("message","private-fixture")))&&call.result()==null&&
+      call.problem.contains("Nota de veu")&&!call.problem.contains("private-fixture"),"Offer a voice note without leaking server text");
+    call.clear();require(wire.isEmpty(),"Never retry automatically via another provider");
+  }
   static void basic()throws Exception{
+    realtime();
+    byte[] clip=new byte[480000];
+    for(int i=0;i<clip.length;i++)clip[i]=(byte)i;
+    JSONObject note=new JSONObject(NodeVoice.note("test",clip));
+    JSONObject params=note.getJSONObject("params"),file=params.getJSONArray("attachments").getJSONObject(0);
+    byte[] wave=Base64.decode(file.getString("content"),Base64.NO_WRAP);
+    require("chat.send".equals(note.getString("method"))&&"audio/wav".equals(file.getString("mimeType"))&&
+      "file".equals(file.getString("type"))&&params.getString("message").isEmpty()&&!params.getBoolean("deliver")&&
+      "agent:main:mica".equals(params.getString("sessionKey"))&&wave.length==480044&&
+      new String(wave,0,4,UTF_8).equals("RIFF")&&java.util.Arrays.equals(clip,java.util.Arrays.copyOfRange(wave,44,wave.length)),
+      "Full size PCM16 note on the chat socket");
+    try{NodeVoice.note("test",new byte[480002]);throw new AssertionError("Voice note over 15 s");}
+    catch(ClawNode.Failure expected){}
+    try{NodeRealtime.encode(new byte[9999]);throw new AssertionError("Odd PCM input");}
+    catch(ClawNode.Failure expected){}
+    require(NodeRealtime.encode(clip).length==720000+57600,"Live PCM 24 kHz with bounded VAD tail");
     JSONObject noProvider=new JSONObject().put("code","UNAVAILABLE")
       .put("message","Error: No realtime transcription provider registered · private-fixture");
     require(NodeDictation.Result.error(noProvider)==NodeDictation.Result.PROVIDER&&
@@ -115,6 +202,12 @@ final class NodeCheck {
       "{\"type\":\"thinking\",\"text\":\"internal\"},{\"type\":\"text\",\"text\":\"visible\"}]}"))),"Private reasoning");
   }
 
+  private static void choose(Instrumentation runner,ClawNode n,int mode)throws Exception{
+    runner.runOnMainSync(()->require(n.chooseVoice(mode),"Cannot select voice"));
+    for(int i=0;i<80&&n.voiceMode()!=mode;i++)Thread.sleep(100);
+    runner.runOnMainSync(()->require(n.voiceMode()==mode&&n.acceptsVoice(mode)&&!n.acceptsVoice(0)&&
+      !n.acceptsVoice(mode==1?2:1),"Watch and mobile mode disagree"));
+  }
   // Optional integration. The host forwards opaque test GATT frames to
   // Xtensa via UART, and a loopback TLS server uses a temporary test CA.
   // This class and trust configuration exist only in the instrumentation APK.
@@ -221,8 +314,23 @@ final class NodeCheck {
           p.edit().putString(Main.VOICE_PEER,"EE:11:22:33:44:55").apply();
           question=n.dictate(fixture);
           require(question.equals("node-fixture"),"Dictation for this device");
+          require(n.voiceOnWatch(),"No voice selector advertised");
+          choose(runner,n,NodeVoice.NOTE);
+          try{n.dictate(fixture);throw new AssertionError("Wrong audio mode");}catch(ClawNode.Failure expected){}
+          try{n.note(fixture,null,()->false);throw new AssertionError("Service stopped before submission");}
+          catch(ClawNode.Failure expected){}
+          require(n.note(fixture).equals("node-ok"),"Voice note should be sent once as a WAV");
+          choose(runner,n,NodeVoice.REALTIME);
+          try{n.realtime(fixture,true,()->false);throw new AssertionError("Stale Realtime turn");}
+          catch(ClawNode.Failure expected){}
+          PocketRelay.Reply result=n.realtime(fixture,true);
+          require(result.answer.equals("node-ok")&&result.sound.length==6400&&result.sound[0]==0x1234,
+            "Realtime transport and 24 kHz playback conversion");
+          choose(runner,n,NodeVoice.ANDROID);
+          try{n.note(fixture);throw new AssertionError("Local audio escaped");}catch(ClawNode.Failure expected){}
+          choose(runner,n,NodeVoice.NOTE);
           p.edit().remove("nodeSpeech").remove(Main.VOICE_PEER).apply();
-        }
+        }else require(n.voiceMode()==NodeVoice.NOTE&&n.voiceOnWatch(),"Remembered mode after reconnect");
         String answer=brain.ask(question,"",new JSONArray(),"ca");
         require(n.chatReady()&&answer.equals("node-ok"),"Wrong conversation or agent unavailable");
         runner.runOnMainSync(n::reset);
