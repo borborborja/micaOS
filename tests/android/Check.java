@@ -40,7 +40,7 @@ public class Check extends Instrumentation {
       for(String bad:new String[]{"H1001:","H2413:A","H1500:A","H0024:Llum","H1011:🎤","H1012:a\n", "H1002:ççççççççççççç"})
         check(Appearance.parse(bad)==null,"Invalid style accepted");
       review();recording();commands();CalendarCheck.fixtures();packets();opus();brain();
-      NodeCheck.basic();r.putString("node","MICA NODE QR PASS");
+      NodeCheck.basic();NodeCheck.enrollment(this);r.putString("node","MICA NODE QR PASS");
       new DiagnosticCheck(this).run();r.putString("diagnosis","MICA DIAGNOSTIC PASS");
       new BackupCheck(this).run();r.putString("backup","MICA BACKUP PASS");
       if(fixture){new CalendarCheck(this).run();new CalendarPageCheck(this).run();r.putString("calendar","MICA CALENDAR PASS");}

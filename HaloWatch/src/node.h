@@ -22,6 +22,7 @@ struct Status {
 void begin();
 void poll();
 bool receive(const void *p,size_t n,uint32_t epoch);
+bool reviewing();
 Status status();
 void action(Action what,uint32_t review=0);
 bool ask(const char *text);
@@ -33,6 +34,7 @@ void cancelVoice();
 inline void begin(){}
 inline void poll(){}
 inline bool receive(const void *,size_t,uint32_t){return false;}
+inline bool reviewing(){return false;}
 inline Status status(){return {};}
 inline void action(Action,uint32_t=0){}
 inline bool ask(const char *){return false;}

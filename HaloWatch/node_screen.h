@@ -14,7 +14,7 @@ static constexpr LocalText write={"Write","Escribe","Escriu","Scrivi"};
 static constexpr uint32_t warn=0xFFABA0;
 static Layer panel;
 static AnswerView reader;
-static uint32_t reviewed;
+static bool overlay;
 static int keyboard;
 static bool typing,removing,awaiting;
 static char *draft,*result;
@@ -24,7 +24,7 @@ static void enter(){
   if(!result)result=static_cast<char *>(ps_malloc(1400));
   if(draft)memset(draft,0,limit+1);
   if(result)memset(result,0,1400);
-  reader.close();reviewed=0;
+  reader.close();
   keyboard=0;typing=removing=awaiting=false;
 }
 static void openAnswer(){
@@ -76,17 +76,12 @@ static void update(float){
   if(dp_locked || Mica::locked || Mica::closing){
     reader.close();typing=awaiting=removing=false;
     if(draft)memset(draft,0,limit+1);
-    reviewed=0;return;
-  }
-  const auto s=Mica::Node::status();
-  if(s.review){
-    if(reviewed==s.review){
-      if(tapped(148,334,150,60))action(Action::Cancel,s.review);
-      else if(tapped(318,334,150,60))action(Action::Allow,s.review);
-    }
     return;
   }
-  reviewed=0;
+  const auto s=Mica::Node::status();
+  // The global confirmation owns all taps, even if a request arrived
+  // between the overlay check and this settings screen's update.
+  if(s.review)return;
   if(reader.active()){reader.update();return;}
   if(typing){type();return;}
   if(removing){
@@ -108,28 +103,60 @@ static void update(float){
   }else if(tapped(318,289,148,55))action(s.active?Action::Pause:Action::Resume);
   else if(tapped(CX,364,230,54))removing=true;
 }
+static void confirmation(Layer &l,const Status &s,bool ready){
+  const bool pair=s.review!=0;
+  l.label(t_title,pair?tr(title):tr(forget),CX,55,pair?TEXT:warn,1,245);
+  l.label(t20,pair?tr({"Verify server in Pocket","Comprueba el servidor en Pocket","Comprova el servidor a Pocket","Verifica il server in Pocket"}):
+      tr({"Remove local keys?","¿Borrar las claves locales?","Esborro les claus locals?","Eliminare le chiavi locali?"}),CX,98,DIM,1,330);
+  size_t n=strlen(s.host);
+  int parts=(int(n)+22)/23;
+  for(int i=0;i<parts;i++){
+    char line[24];snprintf(line,sizeof(line),"%.23s",s.host+i*23);
+    l.label(t24,line,CX,182+25*i-12*(parts-1),TEXT,1,351);
+  }
+  l.label(t20,pair?"Bluetooth  »  Wi-Fi":
+    tr({"Revoke on the VPS too","Revoca también en el VPS","Revoca també al VPS","Revoca anche sul VPS"}),CX,272,pair?tint():warn,1,337);
+  l.button(148,334,150,60,tr(cancel),CARD_HI,ready?TEXT:DIM);
+  l.button(318,334,150,60,pair?tr({"Pair","Vincula","Vincula","Associa"}):tr(forget),ready?(pair?tint():warn):CARD_HI,ready?0x10201C:DIM);
+}
+// Appears on the current unlocked screen, without changing its navigation.
+// Only a fresh touch that started on this exact, visible offer can accept it.
+static bool review(){
+  static uint32_t shown,first,lastFrame;
+  if(!Mica::Node::reviewing() || dp_locked || Mica::locked || Mica::closing){
+    if(shown){shown=0;halo_damage_all();}
+    return false;
+  }
+  const auto s=Mica::Node::status();
+  if(!s.review || !panel.begin({}))return false;
+  if(pw_mode!=PW_ACTIVE)pw_wake(HALO_WAKE_TIMER);
+  pw_active_us=esp_timer_get_time();
+  const uint32_t frame=Mica::frames.load();
+  if(s.review!=shown || frame-lastFrame!=1){
+    shown=s.review;first=halo_ms();
+    m_armed=-1;eb_armed=false;open_req=cmd_open=shortcutTarget=-1;
+    halo_damage_all();
+  }
+  lastFrame=frame;
+  const bool ready=halo_ms()-first>=450;
+  if(ready && Mica::due(halo_finger.t0,first+450)){
+    if(tapped(148,334,150,60))action(Action::Cancel,s.review);
+    else if(tapped(318,334,150,60))action(Action::Allow,s.review);
+  }
+  halo_finger.tap=false;
+  overlay=true;
+  panel.disc(CX,CX,234,0x081816);
+  confirmation(panel,s,ready);
+  panel.finish();
+  return true;
+}
 static void layout(const HaloView &v){
   auto &l=panel;
   if(!l.begin(v))return;
   if(dp_locked || Mica::locked){l.finish();return;}
   const auto s=Mica::Node::status();
-  if(s.review || removing){
-    const bool pair=s.review!=0;
-    reviewed=s.review;
-    l.label(t_title,pair?tr(title):tr(forget),CX,55,pair?TEXT:warn,1,245);
-    l.label(t20,pair?tr({"Verify server in Pocket","Comprueba el servidor en Pocket","Comprova el servidor a Pocket","Verifica il server in Pocket"}):
-        tr({"Remove local keys?","¿Borrar las claves locales?","Esborro les claus locals?","Eliminare le chiavi locali?"}),CX,98,DIM,1,330);
-    size_t n=strlen(s.host);
-    int parts=(int(n)+22)/23;
-    for(int i=0;i<parts;i++){
-      char line[24];snprintf(line,sizeof(line),"%.23s",s.host+i*23);
-      l.label(t24,line,CX,182+25*i-12*(parts-1),TEXT,1,351);
-    }
-    l.label(t20,pair?"Bluetooth  »  Wi-Fi":
-      tr({"Revoke on the VPS too","Revoca también en el VPS","Revoca també al VPS","Revoca anche sul VPS"}),CX,272,pair?tint():warn,1,337);
-    l.button(148,334,150,60,tr(cancel),CARD_HI,TEXT);
-    l.button(318,334,150,60,pair?tr({"Pair","Vincula","Vincula","Associa"}):tr(forget),pair?tint():warn);
-  }else if(reader.active())reader.layout(l);
+  if(s.review || removing)confirmation(l,s,!s.review);
+  else if(reader.active())reader.layout(l);
   else if(typing)TaskApp::drawKeyboard(l,draft,keyboard,limit,tr(write));
   else{
     l.label(t_title,tr(title),CX,55,TEXT,1,260);

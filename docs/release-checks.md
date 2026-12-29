@@ -1,13 +1,15 @@
 # Validació de micaOS
 
-## Pocket 0.9.0-rc15.10 · Mascotes, esferes i gestió web
+## Pocket 0.9.0-rc15.10 · Assistent, mascotes, esferes i gestió web
 
-[Taller](taller.md) · [Mica Web i punt d’accés](mica-web.md) · [Còpies i actualitzacions](pocket-copies-ota.md)
+[OpenClaw i veu](openclaw-node.md) · [Taller](taller.md) · [Mica Web i punt d’accés](mica-web.md) · [Còpies i actualitzacions](pocket-copies-ota.md)
 
-- Hem comprovat l’actualització des de la beta 9 en un emulador Android. La beta 10 conserva el paquet i el certificat. L’APK té SHA-256 `660b688bc00d2e1bf9f566bc1de409e35174260d090a444daad629b4b4bc52a5`. La imatge del firmware de 3.189.280 bytes té SHA-256 `c2120f00fdf695292f12446ad42b04365d05b9ecde4a64f6fee73e55c54a0b24`.
+- Hem comprovat l’actualització des de la beta 9 en un emulador Android. La beta 10 conserva el paquet i el certificat. L’APK té SHA-256 `7c1f318405a15e73bb7fc2b7bd765d76674c45d28df0c599acbbd8fed695f3f1`. La imatge del firmware de 3.189.968 bytes té SHA-256 `c2bce6226176f428a4a8e2e043df43a39d1b2d6fc9ff1c886386bc25b18e254b`.
 - En un ESP32-S3 emulat hem comprovat l’OTA amb el firmware signat de l’APK, l’arrencada, el retorn al firmware anterior després d’un tall de corrent i la restauració selectiva per USB i Bluetooth després de reiniciar.
 - Hem provat l’estil Suau des de la importació al WebView fins a la lectura de la mascota instal·lada per Bluetooth xifrat. També hem provat el format al punt d’accés, el permís al canell, la cancel·lació i els ZIP de la web a Pocket. Les proves dels dos formats cobreixen 57 i 73 fotogrames i fitxers malmesos.
 - Hem comparat píxel a píxel 2.128 fotogrames de les cinc esferes Aire abans i després d’optimitzar-ne el fons. En una prova local a l’ordinador, la mediana de temps de dibuix complet ha baixat de 4,49 a 1,20 ms i en moviment, de 3,95 a 1,32 ms. La prova no mesura la pantalla de la placa ni el consum de bateria.
+- L’ESP32-S3 emulat ha mostrat la petició des de la pantalla inicial, ha descartat el toc iniciat abans que aparegués i ha acceptat cancel·lar i repetir la vinculació. Hem comprovat que no s’obre la connexió al servidor abans de confirmar el domini.
+- Hem provat **Enganxa el codi → Envia al rellotge** dins de Pocket amb un perifèric Bluetooth simulat. Hem comprovat els missatges d’enviament, recepció i cancel·lació i que el diagnòstic omet el domini i el codi temporal. En una altra prova amb Pocket, QEMU i un servidor local, s’ha obert el xat i s’ha mantingut una sola identitat en passar de Bluetooth a Wi-Fi.
 - **Pendent en maquinari físic.** Crea una còpia i actualitza sense formatar. Importa el mateix full a Píxel i a Suau. Comprova els contorns, els gestos i el canvi d’esfera abans i després de reiniciar. Obre el punt d’accés, recupera els fitxers de la còpia i verifica la reconnexió a Pocket en tancar-lo. Per comparar el consum, mantén el mateix nivell de brillantor, les mateixes connexions i el mateix temps amb la pantalla encesa.
 
 ## Pocket 0.9.0-rc15.9 · Notificacions

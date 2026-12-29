@@ -4,7 +4,13 @@ Amb **Mica Pocket 0.9.0-rc15.10** i **micaOS beta 10** pots revisar els registre
 
 La secció **Notificacions** mostra si tens accés, quantes apps has seleccionat i quines opcions estan actives. El registre omet els noms de les apps, els missatges, les imatges i el text de les respostes.
 
+## Si no veus la petició de vinculació
+
+Activa el registre als dos dispositius abans d’[enviar el codi d’OpenClaw](openclaw-node.md). L’informe separa l’enviament, la recepció de la petició a la Mica, la confirmació al canell, la connexió al servidor i l’obertura del xat. Si s’interromp, busca **sense confirmació de recepció**, **cancel·lat al rellotge**, **bloqueig durant la vinculació** o **Bluetooth perdut durant la vinculació**. No comparteixis el codi ni el QR.
+
 ## Si prems la mascota i no et sent
+
+Prova primer **Pocket → Rellotge → Assistent i veu**. Revisa el proveïdor, el reconeixement de veu i el permís del rellotge. Pots consultar les [instruccions per a OpenClaw](openclaw-node.md#si-la-mica-no-recull-la-veu) sense haver d’exportar cap registre.
 
 1. A la Mica, obre **Ajustos → Diagnòstic** i toca **Activa el registre**.
 2. Al mòbil, obre **Pocket → Ajustos → Diagnòstic i registres** i activa **Recull registres**. Deixa Pocket obert durant la prova amb Bluetooth.
@@ -15,6 +21,8 @@ La secció **Notificacions** mostra si tens accés, quantes apps has seleccionat
 No cal tornar a vincular, reiniciar ni formatar la Mica per fer aquesta prova. El diagnòstic no encén el micròfon ni canvia els permisos de veu. La consulta segueix la ruta normal de l’assistent que tinguis configurat.
 
 ## Què indica l’informe
+
+Si hi ha **Àudio rebut** i **Veu bloquejada** en el mateix intent, la veu ha arribat al telèfon. Mira el motiu del bloqueig abans de canviar res del Bluetooth. Si diu **veu del canell no autoritzada**, tria primer l’assistent i després autoritza la Mica connectada. **Sense enviament** significa que les consultes no s’envien a cap agent extern.
 
 - El resum mostra els darrers indicis de veu de cada dispositiu. Compara les hores si hi ha més d’un intent.
 - Al rellotge hi veuràs on ha caigut el toc, la durada de la pulsació, la ruta escollida, l’inici de captura, els errors del micròfon, els nivells agregats dels canals i els paquets enviats.

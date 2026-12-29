@@ -71,11 +71,15 @@ public final class Main extends Activity {
   private MediaPlayer player;
   private TextView status,connection;
   private Button backupKeep,shareVoice;
+  private TextView voiceState;
   private AlertPanel alertsPage;
   private int backFromAlerts=-1;
   private Dashboard dashboard;
   private boolean keepAfterPair;
   private int optionPage;
+  final VoiceSetup voiceSetup=new VoiceSetup(this);
+  private int voiceFrom=-1;
+  private boolean selectNode,jumpOptions;
   private DiagnosticPanel diagnosticPanel;
   private boolean diagnosticView;
   boolean ttsReady(){return speech.ready();}
@@ -84,7 +88,11 @@ public final class Main extends Activity {
   private void updateSharing(){
     if(shareVoice!=null)shareVoice.setText(link.authorized(VOICE_PEER)?"Desactiva la veu del canell":
       prefs.contains(VOICE_PEER)?"Veu activa en una altra Mica · Retira":"Activa la veu en aquesta Mica");
-    alertStatus();
+    refreshVoiceState();alertStatus();
+  }
+  private void refreshVoiceState(){
+    voiceSetup.refresh();
+    if(voiceState!=null)voiceState.setText(voiceSetup.summary());
   }
   void alertStatus(){
     if(alertsPage!=null)alertsPage.refresh();
@@ -202,6 +210,8 @@ public final class Main extends Activity {
   }
   void linkChanged(){
     if(tearingDown||isDestroyed()||connection==null)return;
+    if(nodeProgress!=null&&(!link.connected||link.watchLocked))updateNodeProgress(link.node.status);
+    refreshVoiceState();
     String label=link.limited()?"Bloquejada":link.radioOff?"Bluetooth apagat":link.connected?(link.watchLocked?"Bloquejada":"Connectada"):
         link.waiting?"Reconnectant":link.busy()?"Connectant":"Sense connexió";
     connection.setText("●  "+label);
@@ -434,6 +444,7 @@ public final class Main extends Activity {
     brain=new Brain(prefs);speech=new Spoken(this);link=WristService.attach(this);brain.node=link.node;dashboard=new Dashboard(this);
     diagnosticPanel=new DiagnosticPanel(this,state);
     diagnosticView=state!=null&&state.getBoolean("diagnosticView");
+    if(state!=null)voiceFrom=state.getInt("voiceFrom",-1);
     if(state!=null)backFromAlerts=state.getInt("backFromAlerts",-1);
     IntentFilter cables=new IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED);
     cables.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
@@ -471,33 +482,50 @@ public final class Main extends Activity {
     getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{
       if(alertsPage!=null)closeAlerts();
       else if(diagnosticView)openDiagnostics(false);
+      else if(voiceFrom>=0){int from=voiceFrom;voiceFrom=-1;show(from);}
       else if(!details.isEmpty()){details="";stopPlayer();show(2);}
       else if(tab!=0)show(0);
       else moveTaskToBack(true);
     });
     setContentView(root);show(state==null?0:state.getInt("tab",0));refreshPet();linkChanged();
     if(link.connected){connectedPhone();link.send("H?");}
+    if(state!=null&&state.getBoolean("nodeProgress")&&link.node.confirming())showNodeProgress(link.node.pendingOrigin());
     if("mica-alarmes".equals(getIntent().getAction()))openWake();
   }
   @Override public void onSaveInstanceState(Bundle state){
     state.putBoolean("cableHere",cableHere);state.putBoolean("offerUsb",offerUsb);
     state.putInt("backFromAlerts",backFromAlerts);
+    state.putInt("voiceFrom",voiceFrom);
+    state.putBoolean("nodeProgress",nodeProgress!=null);
     state.putBoolean("diagnosticView",diagnosticView);diagnosticPanel.saveState(state);
     state.putInt("tab",tab);super.onSaveInstanceState(state);
   }
   void status(String s){
     if(isDestroyed()||tearingDown||status==null)return;
+    status.setOnClickListener(null);status.setClickable(false);
     status.setText(s);status.setTextColor(INK);timer.removeCallbacks(clearStatus);
     status.setVisibility(s.isEmpty()||s.equals("Cercant la Mica…")||s.equals("Esperant la Mica…")?View.GONE:View.VISIBLE);
     timer.postDelayed(clearStatus,6500);
   }
   private String language(){return languages[prefs.getInt("lang",0)];}
-  void openDiagnostics(boolean active){diagnosticView=active;show(3);}
+  void openDiagnostics(boolean active){voiceFrom=-1;diagnosticView=active;show(3);}
+  void openWatch(){show(0);}
+  void openChat(){show(1);}
+  void openVoiceSetup(){
+    if(voiceFrom<0)voiceFrom=tab;
+    diagnosticView=false;backFromAlerts=-1;status("");show(3);
+  }
+  void openAssistantOptions(int section,boolean node){
+    voiceFrom=-1;diagnosticView=false;backFromAlerts=-1;
+    optionPage=section;selectNode=node;jumpOptions=true;show(3);
+  }
+  void allowLocalMic(){authorize(new String[]{Manifest.permission.RECORD_AUDIO},()->{voiceSetup.checkEngine();updateSharing();});}
   private void show(int i){
     if(isDestroyed())return;
     diagnosticPanel.detach();
     if(alertsPage!=null){alertsPage.close();alertsPage=null;}
-    if(i!=3){diagnosticView=false;backFromAlerts=-1;}
+    voiceSetup.detach();shareVoice=null;voiceState=null;
+    if(i!=3){diagnosticView=false;backFromAlerts=-1;voiceFrom=-1;}
     searchId++;
     if(composer!=null){draft=composer.getText().toString();composer=null;}
     if(tab!=i){details="";stopPlayer();if(talkingHere!=null)cancelSpeech();}
@@ -506,7 +534,7 @@ public final class Main extends Activity {
       final boolean selected=j==tab;
       LinearLayout item=put(nav,group(LinearLayout.VERTICAL),1);
       item.setGravity(Gravity.CENTER);item.setPadding(0,dp(2),0,dp(3));
-      item.setOnClickListener(v->{details="";backFromAlerts=-1;show(j);});item.setSelected(selected);item.setFocusable(true);
+      item.setOnClickListener(v->{details="";backFromAlerts=-1;voiceFrom=-1;diagnosticView=false;show(j);});item.setSelected(selected);item.setFocusable(true);
       item.setContentDescription(tabs[j]);
       FrameLayout glyph=new FrameLayout(this);
       if(selected)glyph.setBackground(shape(0xff20433a,18));
@@ -518,7 +546,10 @@ public final class Main extends Activity {
     }
     if(i==0)dashboard.build(body);else if(i==4)agenda();else if(i==1)chat();else if(i==2)library();
     else if(backFromAlerts>=0){alertsPage=new AlertPanel(this,body);alertsPage.attach();}
-    else if(diagnosticView)diagnosticPanel.attach(body);else settings();
+    else if(diagnosticView)diagnosticPanel.attach(body);
+    else if(voiceFrom>=0)voiceSetup.attach(body);
+    else settings();
+    if(jumpOptions){jumpOptions=false;return;}
     scroll.post(()->{if(tab==1&&chat.size()>1)scroll.fullScroll(View.FOCUS_DOWN);else scroll.scrollTo(0,0);});
   }
   private void authorize(String[] perms,Runnable action){
@@ -872,7 +903,8 @@ public final class Main extends Activity {
   private void chat(){
     int index=prefs.getInt("provider",0);
     title("Parla amb la Mica",index==0?"Ordres locals actives. Prova «Afegeix llet a la llista de la compra».":index==ClawNode.INDEX?link.node.status:Brain.providers[index]+"   ·   "+prefs.getString("model",""));
-    if(index==0)button(body,"Configura l’assistent",MINT,()->show(3));
+    if(index==0)button(body,"Configura l’assistent",MINT,this::openVoiceSetup);
+    else button(body,"Assistent i veu",INK,this::openVoiceSetup);
     if(!chat.isEmpty()){
       button(body,"Esborra la conversa",INK,()->{cancelSpeech();chat.clear();show(1);});
       for(String[] pair:chat){
@@ -920,7 +952,7 @@ public final class Main extends Activity {
   }
   private TalkAudio talkingHere;
   private boolean watchSilent;
-  private boolean nativeSpeech(){return brain.relaySpeech() || brain.realtime() || link.node.dictationEnabled();}
+  boolean nativeSpeech(){return brain.relaySpeech() || brain.realtime() || link.node.dictationEnabled();}
   private boolean watchSpeaker(){return !watchSilent && prefs.getBoolean("read",true);}
   private void talkCard(LinearLayout compose) {
     tag(compose,"OPENCLAW REALTIME",MINT);
@@ -1031,10 +1063,19 @@ public final class Main extends Activity {
     if(link.connected&&voice)link.send("D");
     voice=false;
   }
+  private void voiceHelp(String hint,String help,String reason){
+    if(voice&&link.connected)link.voiceHelp(hint,help);
+    endSpeech(reason+"  ·  Toca per revisar-ho");
+    if(!tearingDown&&!isDestroyed()&&status!=null){
+      status.setTextColor(PEACH);status.setOnClickListener(v->openVoiceSetup());
+    }
+  }
   void speechError(){
     DebugLog.record(Step.DECODE_FAILED);
-    if(voice&&link.connected)link.send("AVeu local no disponible");
-    endSpeech("No s’ha reconegut la veu. Comprova l’idioma local i l’entrada d’àudio.");
+    voiceHelp("Revisa el dictat a Pocket",
+      "Pocket no ha reconegut la veu. A Rellotge, obre Assistent i veu. Revisa el dictat local i l’idioma."+
+      (link.node.active()?" Si el VPS té transcripció, pots activar el dictat amb OpenClaw.":""),
+      "No s’ha reconegut la veu. Revisa el dictat i l’idioma.");
   }
   private boolean voiceAllowed(){
     return link.authorized(VOICE_PEER) &&
@@ -1070,8 +1111,13 @@ public final class Main extends Activity {
       endSpeech("Atura primer la gravació.");return;
     }
     if(reply&&!voiceAllowed()){
-      DebugLog.record(Step.BLOCKED,!link.authorized(VOICE_PEER)?4:5);
-      link.send("AActiva la veu a l’app");endSpeech("Activa la veu del canell a Ajustos.");return;
+      boolean missing=!link.authorized(VOICE_PEER);
+      DebugLog.record(Step.BLOCKED,missing?4:5);
+      voiceHelp(missing?"Falta permís de veu":"Falta permís de micròfon",
+        "Pocket ha rebut la veu. Obre Pocket, Rellotge, Assistent i veu. "+
+        (missing?"Revisa l’assistent i el dictat. Activa la veu en aquesta Mica.":"Dona permís de micròfon a Pocket per al dictat local."),
+        missing?"Veu del rellotge sense autoritzar.":"Falta el permís de micròfon.");
+      return;
     }
     if(!Arrays.asList(languages).contains(language))language=language();
     final String selected=language;
@@ -1099,8 +1145,10 @@ public final class Main extends Activity {
           runOnUiThread(()->{
             if(ticket!=revision||isDestroyed()||!link.connected)return;
             DebugLog.record(Step.DICTATE_ERROR,DebugLog.error(e));
-            link.send(useNode?"ARevisa la veu del VPS":"ARevisa el pont a Pocket");
-            endSpeech(e instanceof PocketRelay.Failure||e instanceof ClawNode.Failure?e.getMessage():
+            voiceHelp(useNode?"Revisa la veu del VPS":"Revisa el pont a Pocket",
+              "Pocket no ha pogut transcriure la pregunta. A Rellotge, obre Assistent i veu. "+
+              (useNode?"Prova el xat escrit i revisa la transcripció al servidor OpenClaw.":"Comprova la connexió i el dictat a Mica Pont."),
+              e instanceof PocketRelay.Failure||e instanceof ClawNode.Failure?e.getMessage():
               useNode?"No s’ha pogut transcriure a OpenClaw.":"No s’ha pogut transcriure al pont.");
           });
         }finally{Arrays.fill(audio,(byte)0);}
@@ -1262,8 +1310,9 @@ public final class Main extends Activity {
     int index=prefs.getInt("provider",0);
     DebugLog.record(Step.ASK,index);
     if(index==0){
-      if(reply)link.send("AConfigura la IA a l’app");
-      endSpeech("Configura un assistent a Ajustos.");return;
+      voiceHelp("Falta triar un assistent",
+        "Només hi ha ordres locals. Obre Pocket, Rellotge, Assistent i veu. Tria un assistent i prova el xat escrit.",
+        "Tria un assistent per enviar preguntes.");return;
     }
     final int ticket=revision;
     sending=true;
@@ -1306,8 +1355,9 @@ public final class Main extends Activity {
           if(ticket!=revision||isDestroyed())return;
           sending=false;
           DebugLog.record(Step.ASK_ERROR,DebugLog.error(e));
-          if(reply&&link.connected)link.send("AComprova la IA al mòbil");
-          endSpeech(e instanceof ClawNode.Failure || e instanceof PocketRelay.Failure || (e instanceof IllegalArgumentException&&e.getMessage()!=null&&e.getMessage().startsWith("Resposta HTTP"))?
+          voiceHelp("Revisa l’assistent a Pocket",
+            "L’assistent no ha respost. Obre Pocket, Rellotge, Assistent i veu. Comprova la connexió i prova el xat escrit.",
+            e instanceof ClawNode.Failure || e instanceof PocketRelay.Failure || (e instanceof IllegalArgumentException&&e.getMessage()!=null&&e.getMessage().startsWith("Resposta HTTP"))?
             e.getMessage():"No hi ha resposta. Revisa la xarxa, el certificat i el model.");
           if(tab==1)show(1);
         });
@@ -1348,8 +1398,50 @@ public final class Main extends Activity {
   private static final int SCAN_NODE=68;
   private TextView nodeLabel;
   private Button stopSetup,useNode;
+  private AlertDialog nodeProgress;
+  private String nodeOrigin="";
+  private void updateNodeProgress(String text){
+    if(nodeProgress==null)return;
+    boolean done=link.node.chatReady()&&nodeOrigin.equals(link.node.display());
+    nodeProgress.setTitle(done?"Xat disponible":"Vincula la Mica a OpenClaw");
+    nodeProgress.setMessage(nodeOrigin+"\n\n"+(done?
+      "Prova primer un missatge de text. Després, tria on transcriure la veu i autoritza aquesta Mica.":text));
+    Button action=nodeProgress.getButton(AlertDialog.BUTTON_POSITIVE);
+    action.setText(done?"Prova el xat":"Tanca");
+    Button second=nodeProgress.getButton(AlertDialog.BUTTON_NEGATIVE);
+    second.setText(done?"Prepara la veu":"Cancel·la");
+    second.setVisibility(done||link.node.confirming()?View.VISIBLE:View.GONE);
+  }
+  private void showNodeProgress(String origin){
+    if(nodeProgress!=null||isDestroyed()||tearingDown)return;
+    nodeOrigin=origin;
+    nodeProgress=new AlertDialog.Builder(this).setTitle("Vincula la Mica a OpenClaw")
+      .setMessage(origin)
+      .setPositiveButton("Tanca",(d,w)->{
+        if(link.node.chatReady()&&origin.equals(link.node.display()))openChat();
+      })
+      .setNegativeButton("Cancel·la",(d,w)->{
+        if(link.node.chatReady()&&origin.equals(link.node.display()))openVoiceSetup();
+        else if(link.node.confirming())link.node.cancelPair();
+      }).create();
+    nodeProgress.setOnDismissListener(d->{if(nodeProgress==d){nodeProgress=null;nodeOrigin="";}});
+    nodeProgress.setCanceledOnTouchOutside(false);
+    nodeProgress.show();
+    TextView message=nodeProgress.findViewById(android.R.id.message);
+    if(message!=null)message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    updateNodeProgress(link.node.status);
+  }
+  private boolean canOfferNode(){
+    if(link.node.confirming()){showNodeProgress(link.node.pendingOrigin());return false;}
+    if(link.connected&&!link.watchLocked)return true;
+    String hint=link.connected?"Desbloqueja la Mica abans d’enviar el codi.":ClawNode.OFFLINE;
+    nodeStatus(hint,false);status(hint);return false;
+  }
   void nodeStatus(String text,boolean refresh){
     if(isDestroyed()||tearingDown)return;
+    updateNodeProgress(text);
+    refreshVoiceState();
+    if(tab==0&&dashboard!=null)dashboard.refresh();
     if(refresh){
       cancelSpeech();chat.clear();updateSharing();
       if(tab==1||tab==3)show(tab);
@@ -1364,17 +1456,22 @@ public final class Main extends Activity {
   private void offerNode(String raw){
     try{
       SetupCode setup=SetupCode.parse(raw,System.currentTimeMillis());
-      if(!link.connected||link.watchLocked){nodeStatus(ClawNode.OFFLINE,false);return;}
-      String message=setup.url+"\n\nComprova que és el teu VPS. El rellotge hi registrarà un sol node amb accés al xat. "+
-        "Les consultes passaran per Pocket amb Bluetooth i directament pel Wi-Fi de la Mica quan vagis sense mòbil.\n\n"+
-        "El servidor conserva la sessió. Pocket transporta els permisos del dispositiu mentre està connectat. "+
-        "Després de vincular-lo, hauràs d’autoritzar la veu del canell si la vols fer servir.";
-      dialog("Vincula aquest servidor?",message,"Revisa a la Mica",()->{cancelSpeech();link.node.pair(setup);});
+      if(!canOfferNode())return;
+      String message=setup.url+"\n\nComprova que és el teu VPS. Envia la petició amb la Mica desbloquejada. "+
+        "Comprova el domini i toca Vincula al rellotge. Si no apareix, obre Ajustos → Node OpenClaw a la Mica.\n\n"+
+        "Es registrarà un sol node amb xat. Pocket transporta els permisos per Bluetooth. Sense mòbil, "+
+        "la Mica farà servir el Wi-Fi. El servidor conserva la sessió. La veu s’autoritza a part.";
+      dialog("És el teu servidor?",message,"Envia al rellotge",()->{
+        if(!canOfferNode())return;
+        cancelSpeech();link.node.pair(setup);showNodeProgress(setup.url);
+      });
     }catch(IllegalArgumentException ex){nodeStatus(ex.getMessage(),false);status(ex.getMessage());}
   }
   private void pasteNode(){
+    if(!canOfferNode())return;
     LinearLayout p=group(LinearLayout.VERTICAL);p.setPadding(dp(22),0,dp(22),0);
     EditText e=input(p,"Codi temporal","",1);
+    e.setSaveEnabled(false);e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
     e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
     e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
     e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8192)});
@@ -1405,7 +1502,10 @@ public final class Main extends Activity {
         "Activa",()->node.activate(origin,id));
     });
     useNode.setVisibility(node.paired()||!node.recoverable().isEmpty()?View.VISIBLE:View.GONE);
-    if(node.active())button(p,"Obre el xat",INK,()->show(1));
+    if(node.active()){
+      button(p,"Obre el xat",INK,()->show(1));
+      button(p,"Prepara la veu del rellotge",MINT,this::openVoiceSetup);
+    }
     if(!link.connected)button(p,"Connecta per Bluetooth",MINT,()->show(0));
     label(p,"1  ·  Genera el QR al VPS",17,INK);
     TextView command=label(p,"openclaw qr --limited --url wss://el-teu-domini",14,MINT);
@@ -1413,12 +1513,16 @@ public final class Main extends Activity {
     label(p,"Substitueix el domini pel del teu servidor. Fes servir una adreça segura amb certificat vàlid.",14,MUTED);
     label(p,"2  ·  Amb la Mica desbloquejada",17,INK);
     button(p,"Escaneja el QR",node.paired()?INK:MINT,()->{
-      if(!link.connected||link.watchLocked){nodeStatus("Connecta la Mica i desbloqueja-la abans d’escanejar.",false);return;}
+      if(!canOfferNode())return;
       startActivityForResult(new Intent(this,ScanNode.class),SCAN_NODE);
     });
     button(p,"Enganxa el codi",INK,this::pasteNode);
     label(p,"3  ·  Confirma el servidor al rellotge",17,INK);
-    label(p,"A la Mica, obre Ajustos → Node OpenClaw. Si el VPS et demana permís, revisa «Mica» a openclaw devices list i aprova la petició.",14,MUTED);
+    label(p,"Toca Envia al rellotge. Quan Pocket indiqui que la Mica ho ha rebut, comprova el domini i toca Vincula al rellotge. "+
+      "Si no veus la petició, obre Ajustos → Node OpenClaw a la Mica, sota Wi-Fi.",14,MUTED);
+    label(p,"4  ·  Comprova l’accés al xat",17,INK);
+    label(p,"Si el VPS demana permís, revisa la petició de la Mica amb openclaw devices list i aprova-la. "+
+      "Quan vegis Xat disponible, prova un missatge i prepara la veu.",14,MUTED);
     label(p,"Quan vagis sense mòbil, la Mica necessita una xarxa Wi-Fi desada. Pots canviar la prioritat a Ajustos → Connexions del rellotge.",14,MUTED);
     button(p,"Actualització i formatatge",INK,this::openUpdates);
     if(node.paired())button(p,"Retira el node de Pocket",RED,()->
@@ -1427,7 +1531,8 @@ public final class Main extends Activity {
 
   private void assistant(LinearLayout ai){
     int index=prefs.getInt("provider",0);
-    Spinner provider=select(ai,Brain.providers,index);
+    Spinner provider=select(ai,Brain.providers,selectNode?ClawNode.INDEX:index);
+    selectNode=false;
     Button shortcut=button(ai,"Configura OpenClaw com a node",INK,()->provider.setSelection(ClawNode.INDEX));
     LinearLayout nativePanel=put(ai,group(LinearLayout.VERTICAL),4);
     nodeOptions(nativePanel);
@@ -1498,6 +1603,7 @@ public final class Main extends Activity {
       version+="  ·  "+getPackageManager().getPackageInfo(getPackageName(),0).versionName;
     }catch(PackageManager.NameNotFoundException ignored){}
     title("Ajustos del mòbil",version);
+    button(body,"Assistent i veu",INK,this::openVoiceSetup);
     button(body,"Còpies i restauració",INK,()->openBackups(false));
     button(body,"Actualització i formatatge",INK,this::openUpdates);
     button(body,"Notificacions del mòbil",INK,this::openAlerts);
@@ -1505,7 +1611,7 @@ public final class Main extends Activity {
     LinearLayout picker=row(body);
     String[] choices={"Assistent","Veu"};
     for(int k=0;k<choices.length;k++){
-      final int j=k;button(picker,choices[j],j==optionPage?MINT:INK,()->{optionPage=j;show(3);});
+      final int j=k;button(picker,choices[j],j==optionPage?MINT:INK,()->openAssistantOptions(j,false));
     }
     LinearLayout ai=card();
     tag(ai,"ASSISTENT",MINT);
@@ -1517,6 +1623,7 @@ public final class Main extends Activity {
     }
     LinearLayout audio=card();
     tag(audio,"VEU",VIOLET);
+    voiceState=label(audio,voiceSetup.summary(),15,INK);
     if(brain.realtime()){
       label(audio,"OpenClaw Realtime processa la veu de cada pregunta. Al canell, deixa anar la mascota per enviar fins a 15 segons. La veu de resposta és la del proveïdor. Les notes llargues no s’hi envien.",15,MUTED);
     }else if(index==PocketRelay.INDEX||index==ClawNode.INDEX){
@@ -1530,6 +1637,7 @@ public final class Main extends Activity {
         if(!on&&link.authorized(VOICE_PEER)&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
           prefs.edit().remove(VOICE_PEER).apply();updateSharing();
         }
+        refreshVoiceState();
       });
     }
     if(!brain.realtime())label(audio,"Per al dictat local, instal·la el reconeixement de veu i revisa el permís de micròfon. Per sentir les respostes amb Bluetooth, instal·la una veu d’Android.",14,MUTED);
@@ -1545,6 +1653,7 @@ public final class Main extends Activity {
     updateSharing();
     ai.setVisibility(optionPage==0?View.VISIBLE:View.GONE);
     audio.setVisibility(optionPage==1?View.VISIBLE:View.GONE);
+    if(jumpOptions)scroll.post(()->{if(picker.isAttachedToWindow())scroll.scrollTo(0,picker.getTop());});
   }
   void receivedBackup(){
     status("Còpia automàtica verificada a Notes");
@@ -1605,6 +1714,7 @@ public final class Main extends Activity {
   }
   @Override public void onStart(){
     super.onStart();
+    voiceSetup.checkEngine();refreshVoiceState();
     cableState();refreshPet();
     DebugLog.record(Step.FOREGROUND);
     diagnosticPanel.resume();
@@ -2008,6 +2118,7 @@ public final class Main extends Activity {
     timer.removeCallbacks(monitor);searchWorker.shutdownNow();
     wake.destroy();
     if(wakeDialog!=null)wakeDialog.dismiss();
+    if(nodeProgress!=null)nodeProgress.dismiss();
     dashboard.close();stopPlayer();schedule.destroy();calendar.destroy();cancelSpeech();
     link.detach(this);speech.destroy();timer.removeCallbacksAndMessages(null);worker.shutdownNow();
     super.onDestroy();

@@ -1,5 +1,6 @@
 // Android's GATT traffic enters the production callback via watch.h. The side
 // channel models screen taps and inspects synthetic cards. Never echo user data.
+#define MICA_NODE_TEST 1
 #include "watch.h"
 #include <iostream>
 #include <chrono>
@@ -14,6 +15,26 @@ namespace AW=Mica::WristAlerts;
 static std::vector<int16_t> microphone;
 static Mica::Chrono chronoWatch;
 static int reminder=-1;
+// Exercise the real BLE write/notification path of the Android paste dialog.
+// The full node and its on-screen actions run separately in the Xtensa guest.
+static bool offered=false;
+static uint32_t nodeEpoch;
+namespace Mica::Node {
+bool receive(const void *p,size_t n,uint32_t epoch){
+  if(n<3 || static_cast<const uint8_t*>(p)[1]!=128)return false;
+  std::string payload(static_cast<const char*>(p)+2,n-2);
+  nodeEpoch=epoch;
+  if(payload.find("\"op\":\"info\"")!=std::string::npos)return true;
+  if(payload.find("\"op\":\"pair\"")==std::string::npos ||
+     payload.find("temporary_fixture_123456789")==std::string::npos || offered)return false;
+  offered=true;return true;
+}
+}
+static bool nodeReply(const char *text){
+  Bytes packet={'#',128};
+  packet.insert(packet.end(),text,text+strlen(text));
+  return Phone::nodeSend(packet.data(),packet.size(),nodeEpoch);
+}
 static void alarms(){
   Mica::Wake::shared.tick(chronoWatch,reminder,Mica::settings,Mica::reminders,time(nullptr),hostms,hostms);
 }
@@ -77,6 +98,13 @@ static int commandLine(const std::string &message){
     }
     return status;
   }else if(message=="poll"){}
+  else if(message=="check-offer")return !offered;
+  else if(message=="node-show")return !offered||!nodeReply(R"({"op":"state","phase":"review","setup":true,"url":"wss://server.example.test/"})");
+  else if(message=="node-decline"){
+    if(!offered)return 1;
+    offered=false;
+    return !nodeReply(R"({"op":"cancelled"})")||!nodeReply(R"({"op":"state","phase":"empty"})");
+  }
   else if(message=="lock")Mica::locked=true;
   else if(message=="unlock")Mica::locked=false;
   else if(message=="diagnostics"){
@@ -124,7 +152,10 @@ static int commandLine(const std::string &message){
   else if(message.rfind("speak-",0)==0)return beginTurn(message.substr(6));
   else if(message=="check-blocked"){
     const auto s=Phone::snapshot();
-    return s.streaming||finished!=1||questions!=0||!same(s.status,"Activa la veu a l’app");
+    Mica::Answer::Text full;
+    return s.streaming||finished!=1||questions!=0||audioPackets||playerFrames||
+           !same(s.status,"Falta permís de veu")||!Mica::answer.copy(full)||
+           !strstr(full.value,"Assistent i veu")||!strstr(full.value,"Activa la veu en aquesta Mica");
   }
   else if(message=="check-web-blocked"){
     const auto s=Phone::snapshot();

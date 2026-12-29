@@ -33,7 +33,11 @@ class Binding {
   bool samePeer(const uint8_t peer[7]) const {return !memcmp(selected().peer,peer,7);}
   const Record &selected() const {return enrolling()?candidate:current;}
   const Record &shown() const {return review?candidate:current;}
-  bool expired(uint32_t now) const {return review && elapsed(now,offered,lifetime);}
+  // A review holds the unlocked display awake. Bound that window separately
+  // from the time the owner gets to approve an accepted request on the VPS.
+  bool expired(uint32_t now) const {
+    return review && (elapsed(now,offered,lifetime) || (waiting() && elapsed(now,offered,90000)));
+  }
   bool lost(uint32_t epoch) const {return review && epoch!=source;}
   void resetLink(){
     ticket=attempt=0;

@@ -556,6 +556,58 @@ final class NetsimCheck {
     for(int i=0;i<120&&!condition.getAsBoolean();i++)Thread.sleep(100);
     require(condition.getAsBoolean(),message);
   }
+  private android.widget.TextView button(String title){
+    for(android.view.View root:android.view.inspector.WindowInspector.getGlobalWindowViews()){
+      android.widget.TextView v=DiagnosticCheck.find(root,title);
+      if(v!=null&&v.isShown())return v;
+    }
+    throw new AssertionError("Dialog button missing: "+title);
+  }
+  private void nodeMessage(String state){
+    test.waitForIdleSync();
+    test.runOnMainSync(()->{
+      require(screen.link.node.status.equals(state),"Unexpected setup step");
+      android.view.View v=button("Tanca").getRootView();
+      android.widget.TextView message=v.findViewById(android.R.id.message);
+      String shown=message.getText().toString();
+      require(shown.contains("server.example.test")&&shown.contains(state)&&!shown.contains("temporary_fixture"),
+          "Pairing progress not visible or private");
+    });
+  }
+  private void enroll()throws Exception{
+    test.runOnMainSync(()->{
+      screen.openVoiceSetup();
+      button("Configura OpenClaw com a node").performClick();
+    });
+    test.waitForIdleSync();
+    test.runOnMainSync(()->button("Enganxa el codi").performClick());
+    test.waitForIdleSync();
+    test.runOnMainSync(()->{
+      android.widget.TextView next=button("Revisa el servidor");
+      for(android.view.View v:next.getRootView().getFocusables(android.view.View.FOCUS_FORWARD)){
+        if(v instanceof android.widget.EditText)((android.widget.EditText)v).setText(NodeCheck.fixture());
+      }
+      next.performClick();
+    });
+    test.waitForIdleSync();
+    test.runOnMainSync(()->button("Envia al rellotge").performClick());
+    check("offer");
+    nodeMessage(ClawNode.SENDING);
+    tap("node-show");
+    waitDiagnostics(()->ClawNode.REVIEW.equals(screen.link.node.status),"Missing GATT receipt");
+    nodeMessage(ClawNode.REVIEW);
+    tap("node-decline");
+    waitDiagnostics(()->ClawNode.CANCELLED.equals(screen.link.node.status),"Missing watch cancellation");
+    nodeMessage(ClawNode.CANCELLED);
+    test.runOnMainSync(()->{
+      button("Tanca").performClick();
+      require(!screen.link.node.paired()&&!screen.prefs.contains(Main.VOICE_PEER),"Cancellation enrolled a node");
+      String report=DiagnosticReport.make(screen);
+      require(!report.contains("server.example.test")&&!report.contains("temporary_fixture"),"Setup in report");
+      screen.openWatch();
+    });
+    stage("OpenClaw paste dialog · send, wrist receipt, decline, no credential in diagnostics");
+  }
   private void speech()throws Exception{
     test.runOnMainSync(()->{DebugLog.set(true);screen.link.diagnostics.refresh();});
     waitDiagnostics(DebugLog::watchOff,"Watch off did not reply");
@@ -564,6 +616,15 @@ final class NetsimCheck {
     test.runOnMainSync(()->screen.link.diagnostics.refresh());
     waitDiagnostics(()->DebugLog.wristSize()>18,"Missing second page of diagnostic events");
     tap("speak-blocked");check("blocked");stage("Spoken request blocked without device authorisation");
+    test.runOnMainSync(()->{
+      require(!screen.prefs.contains(Main.VOICE_PEER),"Speech attempt did not grant voice");
+      screen.openVoiceSetup();
+      android.view.View root=screen.getWindow().getDecorView();
+      require(DiagnosticCheck.find(root,"Activa la veu en aquesta Mica")!=null&&
+        DiagnosticCheck.find(root,"Configura OpenClaw com a node")!=null,"Blocked voice recovery choices");
+      screen.openWatch();
+      require(!screen.prefs.contains(Main.VOICE_PEER),"Guide did not grant voice");
+    });
     test.runOnMainSync(()->screen.link.diagnostics.refresh());
     waitDiagnostics(()->DebugLog.state().rows.stream().anyMatch(r->r.watch&&r.id==33),"Incomplete voice timeline");
     test.runOnMainSync(()->{
@@ -574,6 +635,7 @@ final class NetsimCheck {
       require(!report.contains(address)&&!report.contains("ha.example.test")&&!report.contains("fixture!"),"Unsafe report");
     });
     stage("Encrypted watch diagnostics joined to Android · disabled watch, silent microphone, blocked voice, 25 frames");
+    enroll();
     if(!Arrays.asList(test.getContext().getAssets().list("")).contains("invitation.json"))return;
     Brain brain=new Brain(screen.prefs);
     try{

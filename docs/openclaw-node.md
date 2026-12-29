@@ -5,7 +5,7 @@ Amb **Mica Pocket 0.9.0-rc15.10** per a Android i **micaOS 0.9.0-rc15 · beta 10
 ## Primera vinculació
 
 1. [Actualitza Pocket i la Mica](pocket.md). Amb la beta 8 o 9, tria [OTA per Bluetooth](pocket-copies-ota.md). Amb una versió anterior, tria **Actualitza per USB** i mantén **Actualitza i conserva les dades**. Comprova **beta 10** a **Ajustos → Sistema** del rellotge.
-2. Connecta la Mica per Bluetooth i desbloqueja-la. A Pocket, obre **Ajustos → Assistent → Configura OpenClaw com a node**.
+2. Connecta la Mica per Bluetooth i desbloqueja-la. A Pocket, obre **Rellotge → Assistent i veu → Configura OpenClaw com a node**. A la beta 9 hi arribes per **Ajustos → Assistent → Configura OpenClaw com a node**.
 3. Al servidor on funciona el teu OpenClaw, genera un QR temporal amb l’adreça pública del teu gateway. Substitueix el domini de l’exemple. Cal un certificat de confiança i accés WebSocket segur des del mòbil i des de la xarxa del rellotge.
 
 ```sh
@@ -13,10 +13,27 @@ openclaw qr --limited --url wss://openclaw.example.org
 ```
 
 4. A Pocket, prem **Escaneja el QR**. Si tens el terminal al mateix mòbil, afegeix `--setup-code-only` a l’ordre anterior i tria **Enganxa el codi**. Mantén el codi en privat. L’opció **Vincula el pont** és per a les invitacions de Mica Pont.
-5. Comprova l’adreça a Pocket i toca **Revisa a la Mica**. Al rellotge entra a **Ajustos → Node OpenClaw**, comprova el servidor i toca **Vincula**.
+5. Comprova l’adreça a Pocket i toca **Envia al rellotge**. Espera que Pocket digui **La Mica ha rebut la petició**. A la Mica desbloquejada veuràs el domini, **Cancel·la** i **Vincula**. Si coincideix amb el teu servidor, toca **Vincula**. La pantalla es manté activa fins a 90 segons per decidir. Si bloqueges el rellotge o talles la connexió, la petició es cancel·larà.
 6. Si OpenClaw demana aprovació, comprova la petició amb `openclaw devices list`. Revisa que correspongui a la teva Mica i aprova només l’identificador correcte amb `openclaw devices approve <requestId>`. El node i l’accés al xat fan servir la mateixa identitat. Si ha caducat el codi, genera’n un altre.
 
 Quan vegis **Xat disponible**, prova una pregunta a **Xat** de Pocket. Al rellotge també pots escriure des d’**Ajustos → Node OpenClaw → Escriu** i llegir la resposta.
+
+### Si Pocket et diu que revisis la Mica i no hi surt res
+
+Amb la **beta 9 del rellotge**, obre primer **Ajustos → Node OpenClaw** just a sota de **Wi-Fi**. Deixa aquesta pantalla oberta i el rellotge desbloquejat. A Pocket 9, **Revisa a la Mica** envia la petició. A Pocket 10, toca **Envia al rellotge**. Cal actualitzar també el firmware perquè s’obri la confirmació automàticament.
+
+| Què veus | Què pots fer |
+|---|---|
+| **Comença a Mica Pocket** | La Mica encara no mostra cap petició. Comprova que Pocket digui **Connectada** i envia el codi. |
+| El domini i **Vincula** | Compara el domini amb el de Pocket i confirma’l al rellotge. Si no coincideix, cancel·la. |
+| **Aprova al VPS** | Comprova la petició al servidor. Mantén el rellotge desbloquejat fins que s’obri el xat. |
+| **La Mica no ha confirmat la recepció** | Comprova si hi ha una petició pendent al rellotge, cancel·la-la i torna a enviar el codi. Si ha caducat, genera’n un altre. |
+
+No cal oblidar la Mica a Android ni formatar-la. Enviar el codi, acceptar el servidor i autoritzar la veu són tres passos diferents.
+
+| Obre Assistent i veu | Comprova els tres passos | Vincula el node del VPS |
+|---|---|---|
+| ![Accés al tauler de Pocket](previews/voice-home.png) | ![Passos abans de connectar la Mica](previews/voice-start.png) | ![Configuració del node amb QR o codi](previews/voice-node.png) |
 
 ## Parla des del canell
 
@@ -48,5 +65,11 @@ S’utilitzen els rols `node` i `operator` amb la mateixa identitat i només els
 Consulta la [guia del QR](https://docs.openclaw.ai/cli/qr), el [protocol de connexió](https://docs.openclaw.ai/gateway/protocol/handshake) i les [opcions de Talk](https://docs.openclaw.ai/nodes/talk). S’ha provat el protocol amb OpenClaw 2026.12.23 en un entorn aïllat, Android emulat i el firmware en QEMU.
 
 ## Si la Mica no recull la veu
+
+Obre **Rellotge → Assistent i veu**. Pocket comprova la configuració actual sense enviar cap pregunta. Si el rellotge diu **Falta permís de veu**, toca **Llegeix** per recuperar les instruccions.
+
+1. **Assistent.** Si veus **Sense enviament**, Pocket només resol ordres locals. Tria el proveïdor i prova el xat escrit. Si ja havies vinculat el node i el mòbil n’ha perdut la configuració, comprova si s’ofereix **Activa el node desat**. Revisa el domini i l’identificador abans d’acceptar.
+2. **Dictat.** Si el telèfon no ofereix reconeixement local, entra a **Ajustos de veu**. Amb el node actiu pots triar **Transcriu la veu del canell amb OpenClaw** si vols que el VPS i el servei de transcripció configurat rebin l’àudio. El xat de text pot funcionar encara que el servidor no tingui transcripció de Talk.
+3. **Permís del rellotge.** Connecta i desbloqueja la Mica. Amb l’assistent triat, toca **Activa la veu en aquesta Mica**. El permís de micròfon del mòbil i el permís per a aquest rellotge es gestionen per separat. Revisa’ls en canviar de proveïdor.
 
 Activa el [diagnòstic als dos dispositius](diagnostic.md), reprodueix el problema i marca l’error. L’informe indica si la pulsació ha arribat al micròfon, quina ruta ha fet servir i si hi ha hagut transcripció.

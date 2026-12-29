@@ -20,7 +20,7 @@ final class DiagnosticCheck {
   private <T> T ui(Callable<T> code)throws Exception{
     FutureTask<T> call=new FutureTask<>(code);test.runOnMainSync(call);return call.get(10,TimeUnit.SECONDS);
   }
-  private static TextView find(View v,String label){
+  static TextView find(View v,String label){
     if(v instanceof TextView && label.contentEquals(((TextView)v).getText()))return (TextView)v;
     if(v instanceof ViewGroup){
       ViewGroup g=(ViewGroup)v;
@@ -87,6 +87,27 @@ final class DiagnosticCheck {
     for(String k:keys)old.put(k,p.getString(k,null));
     int provider=p.getInt("provider",0);
     try{
+      // Reproduce a new Pocket profile with no provider and no consent.
+      // Opening the setup screen or selecting the node must not grant either.
+      ui(()->{
+        p.edit().putInt("provider",0).remove(Main.VOICE_PEER).apply();
+        m.openVoiceSetup();
+        View root=m.getWindow().getDecorView();
+        require(find(root,"1  ·  Assistent")!=null&&find(root,"2  ·  Dictat")!=null&&
+          find(root,"3  ·  Permís del rellotge")!=null,"Missing voice checklist");
+        require(find(root,"Activa la veu en aquesta Mica")==null,"Do not authorize an absent watch");
+        find(root,"Configura OpenClaw com a node").performClick();
+        return null;
+      });
+      test.waitForIdleSync();
+      ui(()->{
+        View root=m.getWindow().getDecorView();
+        require(find(root,"Escaneja el QR").isShown()&&find(root,"Enganxa el codi").isShown()&&
+          !find(root,"Vincula el pont").isShown(),"The shortcut must open node enrollment");
+        require(p.getInt("provider",-1)==0&&!p.contains(Main.VOICE_PEER),"Setup must not enroll or grant access");
+        m.openWatch();
+        return null;
+      });
       ui(()->{
         wipe();require(!enabled&&request(1)==null,"Opt in required");
         DebugLog.record(Step.MARK);require(phoneSize()==0,"Disabled logging");

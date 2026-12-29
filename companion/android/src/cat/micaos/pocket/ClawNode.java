@@ -16,6 +16,10 @@ final class ClawNode implements NodeGateway.Listener {
   static final int INDEX=7;
   static final String URL="nodeOrigin",ID="nodeDevice",PEER="nodePeer";
   static final String OFFLINE="Connecta la Mica per Bluetooth per fer servir el seu node.";
+  static final String SENDING="Enviant la petició a la Mica… Mantén el rellotge desbloquejat.";
+  static final String REVIEW="La Mica ha rebut la petició. Comprova que el domini coincideix i toca Vincula al rellotge.\n\n"+
+    "Si no veus els botons, obre Ajustos → Node OpenClaw a la Mica, sota Wi-Fi. Mantén la pantalla activa fins que acabis.";
+  static final String CANCELLED="Vinculació cancel·lada. Pots escanejar el QR o enganxar un altre codi.";
   private static final String INTERRUPTED="S’ha interromput el torn. Revisa OpenClaw abans de repetir l’ordre.";
   interface Transport {
     boolean available();
@@ -31,7 +35,7 @@ final class ClawNode implements NodeGateway.Listener {
   private String url="",device="",review="",observed="",seenId="";
   private long ticket,expires,endedTicket;
   private int generation,failures;
-  private boolean connecting,ready,registered,paused,probing;
+  private boolean connecting,ready,registered,paused,probing,sending,atWatch;
   private NodeGateway node,chat;
   private Call turn;
   String status=OFFLINE;
@@ -39,7 +43,9 @@ final class ClawNode implements NodeGateway.Listener {
   boolean paired(){return prefs.contains(URL)&&prefs.contains(ID);}
   int diagnosticState(){return ready?4:registered?3:connecting?2:paused?1:0;}
   boolean active(){return prefs.getInt("provider",0)==INDEX;}
+  boolean chatReady(){return active()&&ready&&chat!=null&&ble.available()&&saved(url,device);}
   boolean confirming(){return !review.isEmpty();}
+  String pendingOrigin(){return review;}
   String display(){return paired()?prefs.getString(URL,""):"";}
   private void update(String text){status=text;ble.status(text,false);}
   private void updatePage(String text){status=text;ble.status(text,true);}
@@ -62,7 +68,7 @@ final class ClawNode implements NodeGateway.Listener {
     return ble.send(data);
   }
   private void stop(){
-    ++generation;connecting=registered=ready=probing=false;
+    ++generation;connecting=registered=ready=probing=sending=atWatch=false;
     if(turn!=null)finish("",INTERRUPTED);
     if(chat!=null)chat.end();
     if(node!=null)node.end();
@@ -72,20 +78,33 @@ final class ClawNode implements NodeGateway.Listener {
     input.reset();
   }
   void reset(){
+    boolean interrupted=confirming();
     stop();review=url=device=seenId=observed="";expires=0;failures=0;
-    status=OFFLINE;endedTicket=0;
+    status=interrupted?"S’ha perdut el Bluetooth durant la vinculació. Torna a connectar la Mica i revisa el node.":OFFLINE;
+    if(interrupted)DebugLog.record(DebugLog.Step.NODE,22);
+    endedTicket=0;
   }
   void locked(){
     // A previously authenticated node may still reply to static device.info.
     // Tear down the operator session and do not obtain new grants while locked.
-    ++generation;ready=connecting=false;
+    boolean interrupted=confirming();
+    ++generation;ready=connecting=probing=sending=atWatch=false;
     if(turn!=null)finish("",INTERRUPTED);
     if(chat!=null)chat.end();
     chat=null;review="";input.reset();
-    update("Desbloqueja la Mica per continuar.");
+    if(interrupted)DebugLog.record(DebugLog.Step.NODE,21);
+    update(interrupted?"La Mica s’ha bloquejat durant la vinculació. Desbloqueja-la i torna a enviar el codi.":
+      "Desbloqueja la Mica per continuar.");
   }
   void rejected(){
+    boolean waiting=sending;
     stop();review="";
+    if(waiting){
+      DebugLog.record(DebugLog.Step.NODE,19);
+      update("La Mica no ha confirmat la recepció. Obre Ajustos → Node OpenClaw al rellotge. "+
+        "Si hi ha una petició pendent, cancel·la-la. Mantén la Mica desbloquejada i torna a enviar el codi.");
+      return;
+    }
     update("Desbloqueja la Mica. Si ja ho està, obre Actualització i formatatge a Pocket i comprova la versió.");
   }
   void linked(){
@@ -95,7 +114,7 @@ final class ClawNode implements NodeGateway.Listener {
   }
   void probe(){
     if(!ble.available()){update(OFFLINE);return;}
-    if(probing||connecting)return;
+    if(probing||connecting||atWatch)return;
     probing=true;
     int now=generation;
     boolean sent=send(packet("info"));
@@ -104,21 +123,25 @@ final class ClawNode implements NodeGateway.Listener {
   }
   void pair(SetupCode setup){
     if(!ble.available()){update(OFFLINE);return;}
+    if(confirming())return;
     long ttl=setup.until-System.currentTimeMillis();
     if(ttl<5000){update("Genera un altre codi al VPS. Aquest ja ha caducat.");return;}
     stop();
     review=setup.url;expires=setup.until;failures=0;
-    paused=false;probing=true;
+    paused=false;sending=probing=true;
     if(!send(packet("pair","url",review,"code",setup.code,"ttl",Math.min(ttl,600000)))){
-      probing=false;review="";update("Espera que acabi la transferència per Bluetooth i torna-hi.");return;
+      sending=probing=false;review="";update("Espera que acabi la transferència per Bluetooth i torna-hi.");return;
     }
-    update("Obre Ajustos → Node OpenClaw a la Mica. Comprova el servidor i toca Vincula.");
+    DebugLog.record(DebugLog.Step.NODE,18);
+    update(SENDING);
     int now=generation;
-    main.postDelayed(()->{if(generation==now&&probing)rejected();},7500);
+    // Ask for state again if a notification was lost. Never resend the code.
+    main.postDelayed(()->{if(generation==now&&sending)send(packet("info"));},3500);
+    main.postDelayed(()->{if(generation==now&&sending)rejected();},8500);
   }
   void cancelPair(){
     if(confirming())send(packet("cancel"));
-    review="";stop();update("S’ha cancel·lat la vinculació.");
+    review="";stop();update(CANCELLED);
   }
   void pause(){
     if(confirming())cancelPair();
@@ -169,7 +192,13 @@ final class ClawNode implements NodeGateway.Listener {
       JSONObject p=new JSONObject(line);
       String op=p.getString("op");
       if("state".equals(op)){state(p);return;}
-      if("busy".equals(op)){review="";probing=false;update("Acaba el torn o la vinculació pendent al rellotge.");return;}
+      if("cancelled".equals(op)){
+        DebugLog.record(DebugLog.Step.NODE,20);
+        stop();review="";update(CANCELLED);return;
+      }
+      if("busy".equals(op)){
+        stop();review="";update("Acaba el torn o cancel·la la petició pendent a Ajustos → Node OpenClaw del rellotge. Torna a enviar el codi.");return;
+      }
       if(ticket==0||ticket!=p.optLong("ticket"))return;
       long rid=p.optLong("rid");
       if("ask".equals(op)){wrist(rid,p.getString("text"));return;}
@@ -197,8 +226,11 @@ final class ClawNode implements NodeGateway.Listener {
     }catch(Exception|StackOverflowError e){stop();update("Resposta de la Mica incompleta. Torna a connectar.");}
   }
   private void state(JSONObject p)throws JSONException{
-    probing=false;
     String phase=p.getString("phase");
+    // A reply to a previous info probe may already be in the BLE queue.
+    // Only the requested server's setup can acknowledge this new offer.
+    if(sending && !p.optBoolean("setup") && !"error".equals(phase) && !"expired".equals(phase))return;
+    probing=false;
     if(DebugLog.enabled){
       int event=java.util.Arrays.asList("other","storage","error","expired","review","empty","paused","denied").indexOf(phase);
       if(event>=0)DebugLog.record(DebugLog.Step.NODE,10+event);
@@ -209,14 +241,27 @@ final class ClawNode implements NodeGateway.Listener {
     }
     if("expired".equals(phase)){stop();review="";update("Codi caducat. Genera’n un altre al VPS.");return;}
     if("review".equals(phase)){
-      update("Confirma el VPS al rellotge · Ajustos → Node OpenClaw → Vincula");return;
+      if(!confirming()||!review.equals(SetupCode.endpoint(p.getString("url")))){
+        stop();review="";
+        update("Hi ha una altra petició a la Mica. Cancel·la-la a Ajustos → Node OpenClaw i envia el codi de nou.");return;
+      }
+      sending=false;
+      if(!atWatch){
+        atWatch=true;update(REVIEW);
+        followReview(generation);
+      }
+      return;
     }
     if("empty".equals(phase)||p.optString("url").isEmpty()){
+      boolean cancelled=atWatch||CANCELLED.equals(status);
       stop();review=observed=seenId="";
-      update("Aquesta Mica encara no té cap node. Escaneja el QR del VPS.");return;
+      update(cancelled?CANCELLED:"Aquesta Mica encara no té cap node. Escaneja el QR o enganxa el codi del VPS.");return;
     }
     String origin=SetupCode.endpoint(p.getString("url")),id=p.getString("id");
     if(!id.matches("[0-9a-f]{64}"))return;
+    if((atWatch||sending) && !p.optBoolean("setup")){
+      stop();review="";observed=origin;seenId=id;update(CANCELLED);return;
+    }
     if(!p.optBoolean("setup")){observed=origin;seenId=id;}
     if("paused".equals(phase)){
       stop();paused=true;
@@ -228,6 +273,11 @@ final class ClawNode implements NodeGateway.Listener {
       stop();review="";update("OpenClaw ha rebutjat l’accés. Revisa el node o genera un altre codi --limited.");return;
     }
     boolean enrolling=review.equals(origin)&&p.optBoolean("setup")&&System.currentTimeMillis()<expires;
+    if(enrolling && (atWatch||sending)){
+      atWatch=sending=false;
+      DebugLog.record(DebugLog.Step.NODE,23);
+      update("Vinculació confirmada al rellotge. Contactant amb el VPS…");
+    }
     if(!enrolling&&(!saved(origin,id)||!active())){
       if(!recoverable().isEmpty())update("Node desat a la Mica. Comprova l’adreça i activa’l.");
       return;
@@ -249,6 +299,14 @@ final class ClawNode implements NodeGateway.Listener {
     stop();
     url=origin;device=id;ticket=next;
     open(false);
+  }
+  private void followReview(int now){
+    main.postDelayed(()->{
+      if(generation!=now||!atWatch||!ble.available())return;
+      if(System.currentTimeMillis()>=expires){cancelPair();update("Codi caducat. Genera’n un altre al VPS.");return;}
+      send(packet("info"));
+      followReview(now);
+    },6000);
   }
   private void requestRoute(){
     if(!ble.available()||(!review.equals(url)&&!(active()&&saved(url,device))))return;
@@ -343,7 +401,7 @@ final class ClawNode implements NodeGateway.Listener {
   }
   private void start(Call work,String question){
     if(work.cancelled){complete(work,"",INTERRUPTED);return;}
-    if(!ready||chat==null||!ble.available()||!active()||!saved(url,device)){
+    if(!chatReady()){
       complete(work,"",status);return;
     }
     if(turn!=null){complete(work,"","Espera que acabi la consulta anterior.");return;}

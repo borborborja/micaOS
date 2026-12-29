@@ -72,7 +72,9 @@ final class PocketDiagnostics {
       case SPEECH_END:return "Torn acabat · final enviat a la Mica="+yes(v==1);
       case NODE:return "Node OpenClaw · "+pick(v,"inactiu","obrint el node","obrint el xat","registrat","xat preparat","pendent d’aprovació",
         "accés denegat","protocol incompatible","connexió perduda","desconegut","un altre mòbil","memòria","error","codi caducat",
-        "pendent de revisió","buit","en pausa","rebutjat");
+        "petició rebuda a la Mica","buit","en pausa","rebutjat","enviant la petició a la Mica",
+        "sense confirmació de recepció","cancel·lat al rellotge","bloqueig durant la vinculació",
+        "Bluetooth perdut durant la vinculació","confirmat al rellotge");
       case USB:return "USB · "+pick(v,"actualització","format","instal·lació nova","escriptura verificada");
       case USB_FAILURE:return "Error USB al "+v+" %";
       case STUDIO:return "Taller · operació "+v;

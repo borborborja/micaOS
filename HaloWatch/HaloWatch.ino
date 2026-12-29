@@ -391,6 +391,7 @@ static void update(float dt) {
   if(MDiag::log.enabled)DiagnosisScreen::screenState();
   if(FormatScreen::usb){++Mica::frames;FormatScreen::progressFrame(dt);return;}
   wakeOverlay=false;
+  NodeScreen::overlay=false;
   Workshop::overlay=false;
   Privacy::overlay=false;
   PowerMenu::overlay=false;
@@ -452,7 +453,7 @@ static void update(float dt) {
       if (ringing) { bell_layout();return; }
     } else { bell_layout(); return; }
   }
-  if (!dp_locked && (Workshop::portableReview() || wake_review() || Workshop::review()))return;
+  if (!dp_locked && (Workshop::portableReview() || wake_review() || Workshop::review() || NodeScreen::review()))return;
   player_tick(dt);      // музыка и анимации плеера — играет и при закрытом экране
   recording_indicator.kind = HI_CIRCLE;
   recording_indicator.x = CX + 76;
@@ -483,6 +484,7 @@ static void draw() {  // оба ядра, каждое — свою часть �
   if (Privacy::overlay) { Privacy::draw();return; }
   if (ringing || wakeOverlay) { bellLayer.draw(); return; }
   if (Workshop::overlay) { Workshop::confirmation.draw();return; }
+  if (NodeScreen::overlay) { NodeScreen::draw();return; }
   if (pw_mode==PW_RECORD) { recordingSleep.draw(); return; }
   if (pw_mode == PW_AOD) {
     power_draw();

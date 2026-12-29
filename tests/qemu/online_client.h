@@ -28,14 +28,20 @@ static bool scenario(){
   if(step<0 || Mica::frames<5)return true;
   const auto v=U::view();
   if(v.phase==Phase::Downloading || v.phase==Phase::Checking)return true;
+  // Read otadata once per transition. During startup and the staged wait
+  // the loop runs many times per frame. Mapping and unmapping flash on
+  // every iteration can stall both guest cores inside the flash lock.
+  if(step==0){
+    Studio::Catalog idx;
+    Studio::catalog(idx);
+    if(!idx.available || recordings_state()!=RecordingState::Idle)return true;
+  }
+  if(step==17 && millis()-waitAt<1700)return true;
   const auto *app=esp_ota_get_running_partition();
   ONLINE_CHECK(app && !strcmp(app->label,"app0") && app==esp_ota_get_boot_partition());
   const auto check=[](){U::request(false);};
   switch(step){
     case 0:{
-      Studio::Catalog idx;
-      Studio::catalog(idx);
-      if(!idx.available || recordings_state()!=RecordingState::Idle)return true;
       if(Mica::network().ssid[0]){
         ONLINE_CHECK(!Mica::otaPending && !strcmp(Mica::network().ssid,"Isolated"));
         esp_rom_printf("MICA OTA NET rollback retains settings\n");
@@ -86,7 +92,6 @@ static bool scenario(){
       ONLINE_CHECK(v.phase==Phase::Staged && v.progress==100);
       waitAt=millis();break;
     case 17:
-      if(millis()-waitAt<1700)return true;
       ONLINE_CHECK(v.phase==Phase::Staged);
       esp_rom_printf("MICA OTA NET approve %s size=%u\n",v.digest,unsigned(v.bytes));
       U::restart();break;

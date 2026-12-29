@@ -26,6 +26,47 @@ final class NodeCheck {
     try{SetupCode.parse(raw,System.currentTimeMillis());throw new AssertionError("Invalid setup input was accepted");}
     catch(IllegalArgumentException expected){}
   }
+  static String fixture(){
+    return wrap("{\"url\":\"wss://server.example.test/\",\"bootstrapToken\":\"temporary_fixture_123456789\"}");
+  }
+  private static void deliver(ClawNode node,String text){
+    byte[] data=("#\0"+text).getBytes(UTF_8);data[1]=(byte)128;node.receive(data);
+  }
+  static void enrollment(Instrumentation runner){
+    SharedPreferences p=runner.getTargetContext().getSharedPreferences("temp-pair-check",Context.MODE_PRIVATE);
+    p.edit().clear().commit();
+    runner.runOnMainSync(()->{
+      final int[] offers={0};
+      ClawNode n=new ClawNode(p,new ClawNode.Transport(){
+        public boolean available(){return true;}
+        public String address(){return "EE:11:22:33:44:55";}
+        public boolean send(byte[] data){
+          if(new String(data,UTF_8).contains("\"pair\""))offers[0]++;
+          return true;
+        }
+        public void status(String text,boolean refresh){
+          require(!text.contains("temporary_fixture"),"Setup code in a status");
+        }
+      });
+      SetupCode setup=SetupCode.parse(fixture(),System.currentTimeMillis());
+      String empty="{\"op\":\"state\",\"phase\":\"empty\"}";
+      String ack="{\"op\":\"state\",\"phase\":\"review\",\"setup\":true,\"url\":\"wss://server.example.test/\"}";
+      n.probe();n.pair(setup);deliver(n,empty);
+      require(n.status.equals(ClawNode.SENDING)&&n.confirming(),"An older probe answered the offer");
+      n.pair(setup);require(offers[0]==1,"Code resent during pairing");
+      deliver(n,ack);require(n.status.equals(ClawNode.REVIEW)&&!n.paired(),"No receipt or premature pairing");
+      deliver(n,empty);require(n.status.equals(ClawNode.CANCELLED)&&!n.confirming(),"Legacy cancellation");
+      n.pair(setup);deliver(n,ack);deliver(n,"{\"op\":\"cancelled\"}");deliver(n,empty);
+      require(!n.confirming()&&n.status.equals(ClawNode.CANCELLED),"Lost cancellation");
+      n.pair(setup);deliver(n,ack.replace("server.example","other.example"));
+      require(!n.confirming()&&!n.status.equals(ClawNode.REVIEW),"Wrong server acknowledged");
+      n.pair(setup);n.rejected();require(!n.confirming()&&n.status.contains("no ha confirmat"),"No receipt");
+      n.pair(setup);deliver(n,ack);n.locked();
+      require(!n.confirming()&&n.status.contains("bloquejat"),"Lock did not interrupt");
+      n.pair(setup);n.reset();
+      require(!n.confirming()&&n.status.contains("Bluetooth")&&p.getAll().isEmpty(),"Persisted aborted pairing");
+    });
+  }
   static void basic()throws Exception{
     require(NodeDictation.mulaw(0)==255&&NodeDictation.mulaw(-32768)==0&&NodeDictation.mulaw(32767)==128,"Speech encoding");
     try{NodeDictation.encode(new byte[480004]);throw new AssertionError("Voice limit");}
@@ -81,7 +122,7 @@ final class NodeCheck {
       trust.init(store);
       SSLContext client=SSLContext.getInstance("TLS");client.init(null,trust.getTrustManagers(),null);
       SSLContext.setDefault(client);
-      CountDownLatch ready=new CountDownLatch(1);
+      CountDownLatch ready=new CountDownLatch(1),ack=new CountDownLatch(1);
       BlockingQueue<byte[]> queue=new LinkedBlockingQueue<>();
       ClawNode n=new ClawNode(p,new ClawNode.Transport(){
         public boolean available(){return true;}
@@ -96,6 +137,7 @@ final class NodeCheck {
           return true;
         }
         public void status(String text,boolean refresh){
+          if(text.equals(ClawNode.REVIEW))ack.countDown();
           if(text.contains("Xat disponible"))ready.countDown();
         }
       });
@@ -119,7 +161,11 @@ final class NodeCheck {
       try{
         if(first){
           SetupCode parsed=SetupCode.parse(setup,System.currentTimeMillis());
-          runner.runOnMainSync(()->n.pair(parsed));
+          runner.runOnMainSync(()->{
+            n.pair(parsed);
+            require(n.status.equals(ClawNode.SENDING)&&!n.paired(),"Premature receipt");
+          });
+          require(ack.await(9,TimeUnit.SECONDS),"No confirmed wrist receipt. "+n.status);
         }else runner.runOnMainSync(n::linked);
         require(ready.await(32,TimeUnit.SECONDS),"No chat. "+n.status);
         require(p.getInt("provider",0)==ClawNode.INDEX&&n.paired(),"Not saved");
@@ -139,7 +185,7 @@ final class NodeCheck {
           p.edit().remove("nodeSpeech").remove(Main.VOICE_PEER).apply();
         }
         String answer=brain.ask(question,"",new JSONArray(),"ca");
-        require(answer.equals("node-ok"),"Wrong conversation");
+        require(n.chatReady()&&answer.equals("node-ok"),"Wrong conversation or agent unavailable");
         runner.runOnMainSync(n::reset);
         p.edit().commit();
         if(!first)p.edit().clear().commit();

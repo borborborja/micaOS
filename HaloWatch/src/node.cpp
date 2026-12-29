@@ -25,7 +25,7 @@ struct Mail {
   Fragments frames;
   Line incoming[queueSize];
   std::atomic<uint8_t> in{0},out{0};
-  std::atomic<bool> wanted{false};
+  std::atomic<bool> wanted{false},reviewing{false};
   std::atomic<bool> hold{false},speak{false},startMic{false},cancelMic{false};
   std::mutex guard;
   Status screen;
@@ -132,6 +132,7 @@ struct Worker {
     s.thinking|=*mail->question || mail->startMic;
     s.reply=mail->response[0];
     mail->screen=s;
+    mail->reviewing=s.review!=0;
   }
   void clearClip(){
     if(clip){sodium_memzero(clip,sizeof(Clip));free(clip);clip=nullptr;}
@@ -231,7 +232,8 @@ struct Worker {
         }
         break;
       case Action::Cancel:
-        if(!link.review || code!=link.review)return;
+        if(!link.waiting() || code!=link.review)return;
+        send("{\"op\":\"cancelled\"}",epoch);
         link.drop();idle();break;
       case Action::Pause:
       case Action::Resume:
@@ -537,6 +539,7 @@ bool receive(const void *p,size_t n,uint32_t epoch){
   mail->wanted=true;
   return true;
 }
+bool reviewing(){return mail && mail->reviewing.load();}
 Status status(){
   if(!mail){Status s;s.phase=Phase::Fault;return s;}
   std::lock_guard<std::mutex> hold(mail->guard);

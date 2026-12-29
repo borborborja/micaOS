@@ -99,7 +99,7 @@ El taller fa la conversió localment. La mascota que es veu pixelada està compl
 
 #### Format de les mascotes suaus
 
-Un `.micapet` MPX2 manté els índexs dels 57 o 73 gestos de MPX1. Després de la signatura, els bytes 4–6 indiquen el nombre de fotogrames, el caràcter i la longitud UTF-8 del nom. El byte 7 conté la unitat de la graella, 12 per a 144 × 156 i 8 per a 96 × 104. El nom ocupa els bytes 8–31 amb farciment de zeros. La paleta de 64 triples RGB arriba fins al byte 223. L’índex zero es reserva per a la transparència.
+Un `.micapet` MPX2 manté els índexs dels 57 o 73 fotogrames de MPX1. Després de la signatura, els bytes 4–6 indiquen el nombre de fotogrames, el caràcter i la longitud UTF-8 del nom. El byte 7 conté la unitat de la graella, 12 per a 144 × 156 i 8 per a 96 × 104. El nom ocupa els bytes 8–31 amb farciment de zeros. La paleta de 64 triples RGB arriba fins al byte 223. L’índex zero es reserva per a la transparència.
 
 A partir del byte 224 hi ha una longitud de dos bytes en ordre de menys a més pes per fotograma, seguida de les dades dels fotogrames en ordre. Cada cel·la és independent. Els codis 0–127 introdueixen entre 1 i 128 índexs literals. Els codis 128–191 repeteixen l’índex següent i els codis 192–255 copien des d’una distància anterior de dos bytes dins la mateixa cel·la. En tots dos casos, els sis bits baixos més tres indiquen la quantitat. Cada índex visible té sis bits de color i dos de cobertura. El valor zero és transparent.
 

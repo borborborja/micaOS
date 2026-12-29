@@ -1,7 +1,7 @@
 // Included from the QEMU-only copy of phone.cpp. The BLE host is emulated
 // over a local socket. No client of the shipping firmware can set these flags.
 #include "wifi_station.h"
-namespace NodeLab {void downstream(const char *msg);}
+namespace NodeLab {void downstream(const char *msg);int choose(bool);bool ready(uint32_t);}
 namespace Phone {
 static int labCommand(const char *msg){
   if(LabSerial::portable && !strcmp(msg,"bond")){
@@ -30,11 +30,8 @@ static int labCommand(const char *msg){
     if(!strcmp(msg,"unlock")){Mica::locked=false;return 0;}
     if(!strcmp(msg,"diag-start")){MDiag::log.set(true);MDiag::record(MDiag::Mark);return 0;}
     if(!strcmp(msg,"diag-stop")){MDiag::log.set(false);return 0;}
-    if(!strcmp(msg,"allow")){
-      auto s=N::status();
-      if(!s.review)return 1;
-      N::action(N::Action::Allow,s.review);return 0;
-    }
+    if(!strcmp(msg,"allow"))return NodeLab::choose(true);
+    if(!strcmp(msg,"decline"))return NodeLab::choose(false);
     if(!strcmp(msg,"ask"))return N::ask("node-fixture")?0:1;
     if(!strcmp(msg,"voice"))return N::talk(true,true)?0:1;
     if(!strcmp(msg,"silent"))return N::talk(true,false)?0:1;
@@ -44,7 +41,8 @@ static int labCommand(const char *msg){
     if(!strcmp(msg,"status")){
       auto s=N::status();
       LabSerial::printf("R%u %d %d %d %d %d %u %s\n",unsigned(s.phase),
-        s.pocket,s.chat,s.thinking,s.reply,int(Mica::Connections::associated.load()),unsigned(s.voice),s.fingerprint);
+        s.pocket,s.chat,s.thinking,s.reply,int(Mica::Connections::associated.load()),unsigned(s.voice),
+        s.review?(NodeLab::ready(s.review)?"visible":"pending"):s.fingerprint);
       return 0;
     }
     if(!strcmp(msg,"answer")){

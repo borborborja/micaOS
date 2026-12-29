@@ -255,7 +255,14 @@ async def pocket(guest, gateway, root, port, first=True):
     if first:
         await guest.send(op="pair",url=ORIGIN,code=gateway.code,ttl=360000)
         await guest.receive("state",lambda m:m["phase"]=="review")
-        await guest.watch(lambda row:row[0]=="1")
+        await guest.watch(lambda row:row[0]=="1" and row[-1]=="visible")
+        await guest.command("decline")
+        await guest.receive("cancelled")
+        await guest.watch(lambda row:row[0]=="0")
+        assert not gateway.roles
+        await guest.send(op="pair",url=ORIGIN,code=gateway.code,ttl=360000)
+        await guest.receive("state",lambda m:m["phase"]=="review")
+        await guest.watch(lambda row:row[0]=="1" and row[-1]=="visible")
         assert not gateway.roles
         await guest.command("allow")
     else:

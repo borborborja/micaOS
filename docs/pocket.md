@@ -227,9 +227,11 @@ Autoritza la previsió del lloc configurat a la Mica. Es fan servir les coordena
 
 ## Veu i conversa
 
-**OpenClaw en un VPS.** A Android, obre **Ajustos → Assistent → Configura OpenClaw com a node**. Escaneja el QR temporal del servidor i confirma el nom del servidor a **Ajustos → Node OpenClaw** del rellotge. La [guia de vinculació](openclaw-node.md) explica com fer-ho amb un sol node per Bluetooth i Wi-Fi, quan activar la veu i com comprovar que funciona sense el mòbil. El botó **Vincula el pont** serveix per al sistema Mica Pont amb una invitació en fitxer.
+A **Rellotge → Assistent i veu** veuràs per separat el proveïdor, el sistema de dictat i l’autorització d’aquesta Mica. Prova primer una pregunta escrita i, quan funcioni, mantén premuda la mascota al rellotge. Si es bloqueja un torn per manca d’autorització, toca **Llegeix** al canell o toca el missatge a Pocket.
 
-Tria l’idioma de dictat. Instal·la el reconeixement de veu local i una veu per a aquest idioma si el sistema en disposa. Accepta micròfon i reconeixement de veu quan s’indiqui. Alguns telèfons no tenen un motor local capaç de llegir àudio extern. En aquest cas fes servir el xat escrit o el [pont amb Whisper](openclaw.md).
+**OpenClaw en un VPS.** A Android, obre **Rellotge → Assistent i veu → Configura OpenClaw com a node**. Escaneja el QR temporal o enganxa el codi i toca **Envia al rellotge**. Quan la Mica mostri el domini, comprova’l i toca **Vincula**. Si tens el firmware beta 9, obre primer **Ajustos → Node OpenClaw** al rellotge. La [guia de vinculació](openclaw-node.md) explica com fer-ho amb un sol node per Bluetooth i Wi-Fi, quan activar la veu i com comprovar que funciona sense el mòbil. El botó **Vincula el pont** serveix per al sistema Mica Pont amb una invitació en fitxer.
+
+Tria l’idioma de dictat. Instal·la el reconeixement de veu local i una veu per a aquest idioma si el sistema en disposa. Accepta micròfon i reconeixement de veu quan s’indiqui. Si Android no admet àudio extern, obre **Ajustos → Veu**. Pots activar **Transcriu la veu del canell amb OpenClaw** si el teu node té accés al servei de transcripció, utilitzar el [pont amb Whisper](openclaw.md) o continuar amb el xat escrit.
 
 A **Ajustos**, escull el proveïdor, el model i, quan calgui, la URL i la clau. Les credencials es guarden al dispositiu. Per a Apple Intelligence cal un equip i un idioma compatibles amb el model local i la funció activada. Si tries OpenClaw per HTTPS, necessites l’API de conversa activada i protegida en una xarxa privada. La clau de la passarel·la té permisos amplis. Per limitar permisos i revocar el dispositiu de forma independent, és preferible vincular la Mica com a node o utilitzar l’enllaç d’agent del pont.
 

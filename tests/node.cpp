@@ -21,6 +21,15 @@ void bindingTests(){
   assert(link.expired(now+15000));
   assert(!link.approve(link.review,1,now+15000));
   link.drop();
+  assert(link.offer(host,code,300000,owner,1,now));
+  assert(!link.expired(now+89999) && link.expired(now+90000));
+  assert(!link.approve(link.review,1,now+90000));
+  link.drop();
+  assert(link.offer(host,code,300000,owner,1,now));
+  assert(link.approve(link.review,1,now+89999));
+  assert(!link.expired(now+130000) && link.expired(now+300000));
+  link.drop();
+  link.current.clear();
   assert(link.offer(host,code,60000,owner,2,now));
   failWrite=true;
   assert(!link.approve(link.review,2,now));

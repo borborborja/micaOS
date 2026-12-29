@@ -648,6 +648,12 @@ final class Link implements AgendaSync.Sink {
     for(String packet:Voice.answer(text))send(packet);
     send("A"+Alerts.clean(text,110));
   }
+  // Keep the actionable instructions under Llegeix. An explanation from
+  // Pocket is not a successful assistant reply in the diagnostic timeline.
+  void voiceHelp(String hint,String instructions){
+    for(String packet:Voice.answer(instructions))send(packet);
+    send("A"+hint);
+  }
   void speak(short[] samples,String words){
     if(!connected)return;
     DebugLog.record(Step.REPLY,1);

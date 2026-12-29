@@ -28,7 +28,7 @@ async def android(guest, gateway, root, port, first=True):
                 await writer.drain()
 
         async def approve():
-            await guest.watch(lambda row:row[0]=="1")
+            await guest.watch(lambda row:row[0]=="1" and row[-1]=="visible")
             assert not gateway.roles
             await guest.command("allow")
 

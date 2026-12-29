@@ -61,7 +61,7 @@ final class Dashboard {
     l.addView(new PocketArt(m,NEXT,MUTED),dp(19),dp(19));
   }
   private String key(){
-    return AlertPanel.caption(link)+"|"+(link.installed==null?"":link.installed.title())+"|"+link.summary()+"|"+link.pairingHint+"|"+link.pairingError+"|"+(link.appearance==null?"":link.appearance.packet())+"|"+WristService.keeping(link)+"|"+
+    return m.voiceSetup.summary()+"|"+AlertPanel.caption(link)+"|"+(link.installed==null?"":link.installed.title())+"|"+link.summary()+"|"+link.pairingHint+"|"+link.pairingError+"|"+(link.appearance==null?"":link.appearance.packet())+"|"+WristService.keeping(link)+"|"+
       (link.settings==null?"":link.settings.permanent+link.settings.standby()+link.settings.lockLabel())+"|"+m.wakeTitle()+"|"+m.offerCopy()+"|"+m.cableHere;
   }
   void refresh(){
@@ -127,6 +127,7 @@ final class Dashboard {
       m.button(buttons,"Tria un fitxer",MINT,()->m.openBackups(true));
     }
     action(body,BELL,SKY,"Notificacions del mòbil",AlertPanel.caption(link),m::openAlerts);
+    action(body,CHAT,MINT,"Assistent i veu",m.voiceSetup.summary(),m::openVoiceSetup);
     title(body,"Contingut");
     action(body,APPS,MINT,"Catàleg","Instal·la des de repositoris o fitxers",()->m.openWorkshop("store"));
     action(body,FACE,VIOLET,"Taller","Crea i edita mascotes, esferes i apps",()->m.openWorkshop("pets"));
