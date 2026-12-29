@@ -66,6 +66,7 @@ test("local panel handles PIN, settings, marks, a download, deletion and staged 
     await page.locator("#pin").fill("029143");
     await page.locator("#login button").click();
     await page.locator("#panel").waitFor({state:"visible"});
+    await page.click('#pkNav [data-tab="settings"]');
     assert.equal(await page.locator("#pin").inputValue(),"");
     assert.equal(await page.locator('[name="alarm"]').inputValue(),"06:24");
     assert.equal(await page.locator('[name="lang"]').inputValue(),"Català");
@@ -91,7 +92,8 @@ test("local panel handles PIN, settings, marks, a download, deletion and staged 
     await page.getByText("Suprimeix").first().click();assert.ok(!visited.includes("/note/7/delete"));
     page.once("dialog", d=>d.accept());await page.getByText("Suprimeix").first().click();
     await page.getByText("OGG",{exact:true}).waitFor({state:"hidden"});
-    await page.locator('[data-tab="system"]').click();
+    await page.click('#pkNav [data-tab="start"]');
+    await page.click('[data-action="update"]');
     await page.locator("#package").setInputFiles({name,mimeType:"application/octet-stream",buffer:update});
     await page.locator("#update").click();
     await page.locator("#digest").getByText(/Compara/).waitFor();
@@ -136,6 +138,7 @@ test("phone on an offline AP can pick a network and listen, loses its data on ti
   const signIn=async()=>{
     await page.fill("#pin","029143");await page.click("#login button");await page.locator("#panel").waitFor();
     assert.equal(await page.locator("#battery").textContent(),"Bateria 81 %");
+    await page.click('#pkNav [data-tab="settings"]');
   };
   const clean=async()=>{
     await page.locator("#login").waitFor();

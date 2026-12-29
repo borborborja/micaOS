@@ -98,6 +98,7 @@ bool setLocalClock(const LocalClock &clock);
 bool ensureClock(unsigned timeoutMs);
 bool applyConfig(cJSON *json);
 bool readConfig(const char *body,size_t length);
+bool readPanelConfig(const char *body,size_t length);
 Forecast weather();
 void publishWeather(const Forecast &data);
 void pushCard(const Card &card, bool agenda);

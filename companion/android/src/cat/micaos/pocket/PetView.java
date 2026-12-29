@@ -8,12 +8,13 @@ import android.view.*;
 import java.util.function.IntSupplier;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** Native home and chat companion. Only one 36×39 frame is expanded. */
+/** Native home and chat companion. Only the visible frame is expanded. */
 final class PetView extends View {
   private final byte[] pet;
   private final IntSupplier mode;
-  private final Bitmap image=Bitmap.createBitmap(36,39,Bitmap.Config.ARGB_8888);
-  private final int[] palette=new int[16],pixels=new int[36*39];
+  private final Bitmap image;
+  private final int[] palette,pixels;
+  private final byte[] indices;
   private final Rect rect=new Rect();
   private final Paint brush=new Paint(0);
   private final int rate;
@@ -24,11 +25,17 @@ final class PetView extends View {
   PetView(Context context,byte[] data,IntSupplier state){
     super(context);
     pet=data;mode=state;rate=new int[]{100,80,135,92}[pet[5]];
-    for(int i=1;i<16;i++){
-      int p=32+3*i;
-      palette[i]=Color.rgb(pet[p]&255,pet[p+1]&255,pet[p+2]&255);
+    boolean smooth=PetFormat.smooth(pet);
+    int unit=PetFormat.unit(pet);
+    image=Bitmap.createBitmap(12*unit,13*unit,Bitmap.Config.ARGB_8888);
+    pixels=new int[156*unit*unit];
+    indices=smooth?new byte[pixels.length]:null;
+    palette=new int[smooth?256:16];
+    for(int i=1;i<palette.length;i++){
+      int p=32+3*(i&63),alpha=smooth?Math.round(((i>>6)+1)*255/4f):255;
+      palette[i]=Color.argb(alpha,pet[p]&255,pet[p+1]&255,pet[p+2]&255);
     }
-    brush.setFilterBitmap(false);
+    brush.setFilterBitmap(smooth);
     setFocusable(true);setClickable(true);
     setContentDescription(name(pet)+" · Toca per saltar");
   }
@@ -72,15 +79,11 @@ final class PetView extends View {
     long now=SystemClock.uptimeMillis();
     int index=frame(now,!enabled);
     if(index!=previous){
-      int start=80+702*index;
-      for(int i=0;i<702;i++){
-        int b=pet[start+i]&255;
-        pixels[i*2]=palette[b>>4];pixels[i*2+1]=palette[b&15];
-      }
-      image.setPixels(pixels,0,36,0,0,36,39);previous=index;
+      PetFormat.draw(pet,index,indices,palette,pixels);
+      image.setPixels(pixels,0,image.getWidth(),0,0,image.getWidth(),image.getHeight());previous=index;
     }
     float scale=Math.min(getWidth()/36f,getHeight()/39f);
-    if(scale>=3)scale=(float)Math.floor(scale);
+    if(scale>=3&&!PetFormat.smooth(pet))scale=(float)Math.floor(scale);
     int w=Math.round(scale*36),h=Math.round(scale*39);
     int x=(getWidth()-w)/2,y=(getHeight()-h)/2;
     rect.set(x,y,x+w,y+h);

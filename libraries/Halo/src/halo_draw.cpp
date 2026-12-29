@@ -826,6 +826,90 @@ static inline void img_put(uint16_t *p, uint16_t src, int a, int A) {  // a — 
   *p = __builtin_bswap16((min(R, 31) << 11) | (min(G, 63) << 5) | min(B, 31));
 }
 
+// Nearest-neighbour layers with one or two sampling grids form rectangles
+// of identical pixels. Keep the same fractional origin, 16.16 x step and
+// per-layer rounding as halo_image, including the first partially visible
+// texel when an image extends past the screen.
+void HaloBackdrop::prepare(const HaloItem *const *items,unsigned n) {
+  count=0;
+  if(n<3 || n>limit)return;
+  const HaloItem *grids[2]{};
+  const auto *image=items[0]->image;
+  if(!image || image->w<=0 || image->h<=0 || image->w>255 || image->h>255)return;
+  stride=(image->w+1)/2;
+  for(unsigned i=0;i<n;++i){
+    const auto &it=*items[i];
+    const auto *im=it.image;
+    if(!it.shown || it.kind!=HI_IMAGE || !im || !im->indexed || !im->px ||
+        im->w!=image->w || im->h!=image->h || it.scale<2.f || it.scale!=items[0]->scale)return;
+    unsigned grid=0;
+    while(grid<2 && grids[grid] && (it.x!=grids[grid]->x || it.y!=grids[grid]->y))++grid;
+    if(grid==2)return;
+    grids[grid]=&it;
+    layers[i]={im->px,im->indexed,int(halo_clamp01(it.alpha)*256+.5f),uint8_t(grid)};
+  }
+  const float scale=items[0]->scale;
+  const float inv=1/scale;
+  const int step=int(65536.f*inv+.5f);
+  for(unsigned k=0;k<2;++k){
+    const auto &it=*grids[grids[k]?k:0];
+    const float x=it.x-image->w*scale/2,y=it.y-image->h*scale/2;
+    const int xa=max(0,ceil_i(x-.5f)),xb=min(HALO_W,ceil_i(x+image->w*scale-.5f));
+    const int ya=max(0,ceil_i(y-.5f)),yb=min(HALO_H,ceil_i(y+image->h*scale-.5f));
+    const int u0=halo_floor((xa+.5f-x)*inv*65536.f);
+    for(int col=0;col<HALO_W;++col){
+      const int i=(u0+(col-xa)*step)>>16;
+      columns[col].sample[k]=col>=xa && col<xb && i>=0 && i<image->w?i:255;
+    }
+    for(int row=0;row<HALO_H;++row){
+      const int j=halo_floor((row+.5f-y)*inv);
+      rows[row].sample[k]=row>=ya && row<yb && j>=0 && j<image->h?j:255;
+    }
+  }
+  auto link=[](Run *axis,int len){
+    axis[len-1].end=len;
+    for(int i=len-2;i>=0;--i){
+      const auto &a=axis[i+1];
+      axis[i].end=axis[i].sample[0]==a.sample[0] && axis[i].sample[1]==a.sample[1]?a.end:i+1;
+    }
+  };
+  link(columns,HALO_W);link(rows,HALO_H);
+  count=n;
+}
+
+void HaloBackdrop::draw()const {
+  const int right=hb.x1+1,bottom=hb.y+hb.rows;
+  if(hb.x0>=right || !count)return;
+  const unsigned total=count;
+  Layer local[limit];
+  memcpy(local,layers,total*sizeof(Layer));
+  for(int y=hb.y;y<bottom;){
+    const auto row=rows[y];
+    const int end=min(int(row.end),bottom);
+    const uint8_t *src[limit];
+    for(unsigned i=0;i<total;++i){
+      const int j=row.sample[local[i].grid];
+      src[i]=j==255?nullptr:local[i].pixels+j*stride;
+    }
+    uint16_t *out=halo_row(y);
+    for(int x=hb.x0;x<right;){
+      const auto col=columns[x];
+      uint16_t color=0;
+      for(unsigned i=0;i<total;++i){
+        const int u=col.sample[local[i].grid];
+        if(u==255 || !src[i])continue;
+        const auto k=nib(src[i],u);
+        if(k)img_put(&color,local[i].palette[k],15,local[i].alpha);
+      }
+      const int stop=min(int(col.end),right);
+      do{out[x++]=color;}while(x<stop);
+    }
+    for(int r=y+1;r<end;++r)
+      memcpy(halo_row(r)+hb.x0,out+hb.x0,(right-hb.x0)*sizeof(uint16_t));
+    y=end;
+  }
+}
+
 void HALO_HOT halo_image(const HaloImage &im, float x, float y, float alpha, float scale) {
   if (alpha <= 0 || !halo_hits(x - 1, y - 1, x + im.w * scale + 1, y + im.h * scale + 1)) return;
   const int A = (int)(halo_clamp01(alpha) * 256 + 0.5f), stride = (im.w + 1) / 2;

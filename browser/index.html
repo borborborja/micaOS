@@ -12,7 +12,7 @@
 <body>
 <!--ICONS-->
 <header>
- <div class="brand"><svg><use href="#mark"/></svg><strong>mica<span>OS</span></strong><i></i><b>Web</b></div>
+ <div class="brand"><svg><use href="#mark"/></svg><strong>Mica Web</strong></div>
  <div id="topStatus"><span class="dot"></span><span id="connected">Obrint…</span></div>
  <button id="connectDevice" data-tab="ble" class="deviceButton"><svg><use href="#i-ble"/></svg><span id="bleLink">Connecta</span></button>
  <button class="profileButton" data-tab="profile"><svg><use href="#i-lock"/></svg><span id="profileLink">Desa el perfil</span></button>
@@ -23,6 +23,7 @@
  <div id="toolbox">
 <!--NAV-->
   <div id="pages">
+   <button id="pkBack" class="pk-back" type="button" data-tab="start" hidden><svg><use href="#i-left"/></svg>Torna al rellotge</button>
    <div id="transports" class="choice" role="group" aria-label="Connexió amb el dispositiu" hidden>
     <button data-tab="ble" id="bleTab" aria-label="Bluetooth"><svg><use href="#i-ble"/></svg><span>Bluetooth</span></button>
     <button data-tab="transfer"><svg><use href="#i-usb"/></svg>USB</button>
@@ -30,13 +31,18 @@
     <button data-tab="pocket"><svg><use href="#i-phone"/></svg>Pocket</button>
    </div>
    <section data-page="start">
+    <!--PK_BOARD-->
+    <div id="virtualDesk">
     <!--OVERVIEW-->
+    <button class="full" id="pkHouse" data-tab="home"><svg><use href="#i-home"/></svg>Casa i càmeres</button>
     <details class="guide"><summary>Com funciona la Mica?</summary>
      <p>Aquí s’executen les pantalles, els gestos i les apps de micaOS compilats a WebAssembly. El micròfon i l’àudio són els del Mac. Les connexions que obris amb OpenClaw i Casa passen pel pont local.</p>
      <p>La bateria, els sensors, les ràdios i els botons físics són simulats. El punt d’accés i la vinculació amb el telèfon requereixen la placa. Les notes són locals i es perden en tancar la pestanya. Baixa-les en WAV per conservar-les. Deixa aquesta pestanya oberta i visible per provar les notificacions.</p>
      <p>Arrossega el dit o el ratolí pels costats de l’esfera. Llisca avall per a les dreceres i amunt per a les apps o les notificacions. Amb la pantalla seleccionada també pots fer servir les fletxes. Mantén premut PWR per desbloquejar.</p>
     </details>
+    </div>
    </section>
+   <!--MANAGER-->
    <section data-page="paper" hidden>
     <div class="row between"><button data-tab="start" class="flat"><svg><use href="#i-left"/></svg>Inici</button><span class="mono" id="paperTag"></span></div>
     <h2 id="paperTitle">Nota de veu</h2>
@@ -94,7 +100,12 @@
    </section>
    <section data-page="voice" hidden>
     <div class="kicker"><i></i> Assistent</div>
-    <h2>Veu i OpenClaw</h2>
+    <h2>Xat i assistent</h2>
+    <div class="summary" id="nodeGuide">
+     <b>Node OpenClaw</b>
+     <p>Vincula’l des de Pocket amb el codi d’un sol ús. La Mica conserva la identitat i pot utilitzar el mòbil per Bluetooth o una xarxa Wi-Fi coneguda.</p>
+     <p id="webNodeNote">Per conversar, obre l’assistent al rellotge o el xat de Pocket.</p>
+    </div>
     <div id="offlineBridge" class="summary" hidden>
       <b>Enllaça un pont que ja tens</b>
       <p>Tria el fitxer privat del rellotge i marca «Enllaç amb el pont» en enviar el perfil per USB o Bluetooth.</p>
@@ -197,8 +208,7 @@
     <button id="abortHouse" class="danger" hidden>Cancel·la l’enviament</button>
    </section>
    <section data-page="studio" hidden>
-    <div class="kicker lilac"><i></i> Taller</div>
-    <h2>Esferes, apps i mascotes</h2>
+    <h2 id="studioHeading">Taller</h2>
     <div class="choice" id="destinations" role="group" aria-label="Destí del Taller">
      <button id="toVirtual" aria-pressed="true"><svg><use href="#i-watch"/></svg>Virtual</button>
      <button id="toWrist" aria-pressed="false"><svg><use href="#i-ble"/></svg>Rellotge físic</button>
@@ -207,23 +217,30 @@
     <div id="studio"></div>
    </section>
 <section data-page="settings" hidden>
-    <div class="kicker yellow"><i></i> Ajustos</div><h2>Fes-la teva</h2>
+    <h2 id="settingsHeading">Ajustos</h2>
+    <div class="pk-stack" id="webSettingsLinks"></div>
+    <div class="summary" id="preferenceTarget">
+      <b>Perfil del rellotge virtual</b>
+      <p>Prova els canvis a la vista prèvia. Per passar-los al canell, envia el perfil per Bluetooth o USB.</p>
+      <button type="button" id="settingsDevice" class="full">Ajustos de la Mica física</button>
+      <button type="button" class="flat full" id="settingsPanel" data-tab="access" hidden>Obre el panell Wi-Fi</button>
+    </div>
     <fieldset id="preferences">
-     <div class="pair"><label>Nom<input id="name" maxlength="24" autocomplete="off"></label>
+     <div class="pair" data-area="appearance"><label>Nom<input id="name" maxlength="24" autocomplete="off"></label>
      <label>Idioma<select id="lang"><option>English</option><option>Castellano</option><option>Català</option><option>Italiano</option></select></label></div>
-     <div class="pair"><label>Esfera<select id="face"><option>Mica</option><option>Halo</option><option>Agulles</option><option>Matriu</option></select></label>
-     <label>Personatge<select id="pixel"><option>Halo</option><option>Píxel</option></select></label></div>
-     <div class="colors" id="colors" role="group" aria-label="Color de la Mica"></div>
-     <label>Hora local<select id="zone"><option>Barcelona · Madrid · Roma</option><option>UTC</option><option>Londres</option><option>Nova York</option><option>Los Angeles</option><option>Tòquio</option><option>Sydney</option><option>Chicago</option></select></label>
-     <div class="pair"><label class="check"><input id="daily" type="checkbox">Alarma diària</label><label>Hora de l’alarma<input id="alarm" type="time" required></label></div>
-     <details id="buttonOptions">
+     <div class="pair" data-area="appearance"><label>Esfera<select id="face"><option>Mica</option><option>Halo</option><option>Agulles</option><option>Matriu</option></select></label>
+     <label>Personatge<select id="pixel"><option>Halo</option><option value="Píxel">Píxel o mascota</option></select></label></div>
+     <div class="colors" data-area="appearance" id="colors" role="group" aria-label="Color de la Mica"></div>
+     <label data-area="alarm">Hora local<select id="zone"><option>Barcelona · Madrid · Roma</option><option>UTC</option><option>Londres</option><option>Nova York</option><option>Los Angeles</option><option>Tòquio</option><option>Sydney</option><option>Chicago</option></select></label>
+     <div class="pair" data-area="alarm"><label class="check"><input id="daily" type="checkbox">Alarma diària</label><label>Hora de l’alarma<input id="alarm" type="time" required></label></div>
+     <details id="buttonOptions" data-area="buttons">
       <summary>Botó BOOT · dreceres</summary>
       <div class="pair"><label>Dos clics<select id="shortcut"></select></label>
       <label>Tres clics<select id="triple"></select></label></div>
       <label>Pulsació llarga · 0,95 s<select id="hold"></select></label>
       <p class="small">Ordre de veu amb el telèfon o el Mac connectat. Amb dos o tres clics, parla i torna a clicar per enviar. Amb una pulsació llarga, deixa anar el botó per enviar. Sense telèfon, la Mica et demanarà confirmar el Wi-Fi configurat.</p>
      </details>
-     <details>
+     <details id="displayOptions" data-area="display">
       <summary>Pantalla i so</summary>
       <label>Gestos de l’esfera<select id="swipes">
        <option>↓ Dreceres · ↑ Apps</option>
@@ -243,7 +260,7 @@
       <label class="check"><input id="ptt" type="checkbox">Mantén premut per parlar per Wi-Fi al rellotge</label>
       <p class="small">Al navegador sempre controles quan comença i s’acaba cada pregunta.</p>
      </details>
-     <details id="wifiOptions">
+     <details id="wifiOptions" data-area="wifi">
       <summary>Wi-Fi del rellotge</summary>
       <button type="button" class="full" data-go="49">Prova la Wi-Fi al rellotge virtual</button>
       <p id="wifiGuide">Prepara fins a cinc xarxes de 2,4 GHz al perfil. El simulador utilitza internet del Mac. Les xarxes del rellotge virtual són de mostra.</p>
@@ -257,7 +274,7 @@
       <p class="small">Per utilitzar internet del mòbil sense Pocket, activa-hi el punt d’accés Wi-Fi de 2,4 GHz. Afegeix-lo com una xarxa més.</p>
       <p class="small">Aplica els ajustos al perfil i tria les xarxes quan l’enviïs a la placa. Per modificar les que ja hi ha al rellotge, obre <button class="inline" data-tab="ble">Connecta</button>.</p>
      </details>
-     <details>
+     <details id="weatherOptions" data-area="weather">
       <summary>Previsió del temps a la placa</summary>
       <label class="check"><input id="weather" type="checkbox">Permet que la placa enviï les coordenades a Open-Meteo</label>
       <label>Municipi<input id="city" maxlength="24" autocomplete="off"></label>
@@ -267,6 +284,7 @@
      <p class="feedback" role="status" id="settingsInfo" hidden></p>
      <button id="apply" class="primary full">Aplica al rellotge virtual</button>
      <button id="discard" class="flat full">Desfés els canvis pendents</button>
+     <button id="showVirtualSettings" class="flat full" data-tab="settings" hidden>Tots els ajustos del perfil</button>
     </fieldset>
    </section>
    <section data-page="profile" hidden>
@@ -296,6 +314,7 @@
      <p>Al canell obre <b>Apps → Panell web</b>. Escaneja el primer QR amb el mòbil o tria la xarxa indicada i escriu-ne la clau. Accepta mantenir la connexió encara que no tingui internet.</p>
      <b>2 · Obre el panell en aquest navegador</b>
      <p>Toca el QR del rellotge. Escaneja el segon QR o escriu <b>http://192.168.4.1/</b> a la barra d’adreces. Introdueix les sis xifres que et mostra la Mica.</p>
+     <a class="button full" id="openAP" target="_blank" rel="noopener noreferrer" href="http://192.168.4.1/">Ja soc a la xarxa de la Mica · Obre el panell ↗</a>
      <b>3 · Dona-li accés a internet</b>
      <p>Ves a <b>Ajustos → Wi-Fi i internet</b>. Cerca xarxes, afegeix-ne fins a cinc i ordena-les. Prem <b>Desa els ajustos</b> i <b>Tanca la xarxa</b>.</p>
     </div>
@@ -310,7 +329,7 @@
     <p class="lead">Porta el calendari del mòbil, les notificacions i les alarmes compartides al canell. Pots parlar amb OpenClaw a través del telèfon.</p>
     <div class="summary">
      <b>1 · Instal·la Pocket al telèfon</b>
-     <p>A Android, obre <b>Pocket/Mica-candidate.apk</b> del paquet complet. A l’iPhone, aquesta versió requereix compilar i signar el projecte MicaPocket amb Xcode.</p>
+     <p id="pocketInstall">A Android, obre <b>Pocket/Mica-candidate.apk</b> del paquet complet. A l’iPhone, aquesta versió requereix compilar i signar el projecte MicaPocket amb Xcode.</p>
      <b>2 · Vincula el rellotge</b>
      <p>Desconnecta la Mica del navegador i tanca el panell Wi-Fi. Al canell, toca <b>Bluetooth → Connecta</b>. Obre Pocket, tria la Mica i confirma el codi.</p>
      <b>3 · Tria què comparteixes</b>
@@ -326,9 +345,10 @@
       <b>1 · Prepara la Mica</b>
       <p>Desbloqueja el rellotge, obre Bluetooth i toca «Connecta». Desconnecta Pocket si ja està connectat.</p>
       <b>2 · Vincula-la des del navegador</b>
-      <p>Tria «micaOS» al selector. Si el Mac demana el PIN, introdueix-hi les sis xifres que mostra el rellotge. Comprova que és la teva Mica.</p>
+      <p>Tria «micaOS» al selector. Si et demana el PIN, introdueix-hi les sis xifres que mostra el rellotge. Comprova que és la teva Mica.</p>
       <p class="small" id="pendingWrist" hidden>Tens canvis de l’inici pendents. Torna a connectar la mateixa Mica i toca «Ordena l’inici». <button class="inline" id="discardWrist">Descarta l’esborrany</button></p>
       <button id="connectBLE" class="primary full"><svg><use href="#i-ble"/></svg>Connecta per Bluetooth</button>
+      <button id="previousUpdate" data-tab="update" class="full" hidden>Actualitza la beta anterior</button>
      </div>
      <p class="small">Utilitza Chrome i dona-li permís de Bluetooth. Si és el primer cop que engegues la placa, <button class="inline" data-tab="transfer">instal·la-hi micaOS per USB</button>.</p>
     </div>
@@ -338,6 +358,10 @@
       <p id="bleInfo"></p><p id="bleMeta" class="small"></p>
       <div class="row"><button id="bleArrange" class="primary"><svg><use href="#i-tiles"/></svg>Ordena l’inici</button><button id="bleStudio">Taller</button><button id="bleKeys">Botó BOOT</button><button id="refreshBLE">Actualitza</button></div>
      </div>
+     <div id="bleKeepBox">
+      <label class="check"><input id="keepWeb" type="checkbox" autocomplete="off"><span><b>Mantén la connexió</b><small id="keepHint"></small></span></label>
+     </div>
+     <div class="row"><button id="blePrefs" data-tab="watchPrefs">Ajustos del rellotge</button><button id="bleBackup" data-tab="backup">Còpies i restauració</button></div>
      <button id="bleWifi" class="full">Gestiona les xarxes Wi-Fi</button>
      <p class="small">L’esfera del navegador continua sent virtual. Per confirmar els canvis al rellotge físic, toca la pantalla del canell.</p>
      <div id="bleAssist">

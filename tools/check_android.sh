@@ -30,6 +30,10 @@ c++ -std=c++17 -IHaloWatch/src tests/voice.cpp -o "$temp/check"
 "$temp/check" "$temp/assets/voice.sample"
 cp build/test.ogg "$temp/assets/test.ogg"
 cp tests/intents.tsv tests/drafts.tsv tests/coat.js "$temp/assets/"
+node tests/smooth.cjs "$temp/assets/Sol.micapet"
+if [[ -n "${MICA_TEST_WEB_BACKUPS:-}" ]]; then
+  cp "$MICA_TEST_WEB_BACKUPS"/from-web.{json,zip} "$MICA_TEST_WEB_BACKUPS"/from-{Sol,Xispa}.zip "$temp/assets/"
+fi
 if [[ -n "${MICA_TEST_POCKET:-}" ]]; then
   cp "$MICA_TEST_POCKET"/{invitation.json,wrong.json,spoken.pcm} "$temp/assets"
 fi

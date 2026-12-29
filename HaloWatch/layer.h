@@ -81,8 +81,13 @@ public:
       pose=new(ptr) PixelPose{};
     }
     if(!Studio::pose(pose->frame,mood,tone,ms,direction,preview))return false;
-    for(unsigned i=0;i<16;++i)pose->palette[i]=halo_565(pose->frame.color[i]);
-    pose->im.stamp=pose->frame.key;
+    if(auto *p=pose->frame.detail.get()){
+      pose->im={p->width,p->height,p->rgb,p->alpha,p->bounds,nullptr,pose->frame.key};
+      scale*=float(Pet::width)/p->width;
+    }else{
+      for(unsigned i=0;i<16;++i)pose->palette[i]=halo_565(pose->frame.color[i]);
+      pose->im={Pet::width,Pet::height,pose->palette,nullptr,nullptr,pose->frame.pixels,pose->frame.key};
+    }
     image(x,y,pose->im,scale);
     return true;
   }

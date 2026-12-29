@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>micaOS · Panell local</title>
+<meta name="color-scheme" content="dark"><link rel="icon" href="data:,">
+<title>Mica Web · Punt d’accés</title>
 <meta name="referrer" content="no-referrer">
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:24px 18px 100px;max-width:620px;background:#0d1010;color:#f6f7f3;font:16px/1.45 system-ui,sans-serif;color-scheme:dark}
@@ -39,24 +40,110 @@ summary{cursor:pointer;color:#a6e2d0}
 #health div:last-of-type{border-bottom:0}#health dd.issue{color:#ffb6ac}
 #networkTip:not(:empty){border-left:3px solid #92f1cb;padding-left:9px}
 @media(min-width:420px){.subsections .alt{flex:1;white-space:nowrap}}
+/*PK_STYLE*/
+/*PANEL_CSS*/
 </style></head>
-<body>
-<header><strong>micaOS</strong><small id="build">Panell local</small></header>
-<form id="login"><h1>Hola, soc la Mica.</h1><p>Escriu el codi que veus a la pantalla del dispositiu. Mantén aquesta xarxa connectada encara que no tingui internet.</p>
-<article><label>PIN de sis xifres<input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autofocus autocomplete="one-time-code"></label><button>Entra</button></article></form>
+<body class="access-point">
+<!--ICONS-->
+<header class="ap-bar">
+  <div class="ap-name"><svg aria-hidden="true"><use href="#mark"/></svg>Mica Web</div>
+  <span id="build" class="pk-chip">Punt d’accés</span>
+</header>
+<form id="login">
+ <div class="pk-hero">
+   <div class="pk-identity">
+    <span class="pk-chip">Wi-Fi local</span>
+    <h1>Connecta la Mica</h1>
+    <p>Escriu el codi que veus al rellotge.</p>
+   </div>
+   <!--LOGIN_ART-->
+ </div>
+ <article><label for="pin">PIN de sis xifres</label>
+ <input id="pin" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autofocus autocomplete="one-time-code" placeholder="······" aria-describedby="pinHelp">
+ <button class="pk-primary">Entra</button>
+ <p id="pinHelp" class="pk-hint">Trobaràs el codi a <b>Apps → Panell web</b>. Mantén aquesta xarxa connectada encara que el mòbil indiqui que no té internet.</p></article>
+ <p class="pk-hint">Aquesta connexió és temporal. El PIN del panell és diferent del codi de bloqueig.</p>
+</form>
 <main hidden id="panel">
-<div id="sessionBar"><div><h1 id="device"></h1><div id="levels"><span id="battery"></span><small id="expiry"></small></div></div>
-<button id="finish" class="alt">Tanca la xarxa</button></div>
-<nav><button data-tab="profile" class="active">Ajustos</button><button data-tab="studio">Taller</button><button data-tab="notes">Notes</button><button data-tab="system">Sistema</button></nav>
-<section id="studio" hidden></section>
-<form id="profile" autocomplete="off">
-<div class="jump"><button type="button" class="alt" data-jump="wifiCard">Wi-Fi i internet</button>
-<button type="button" class="alt" data-jump="displayCard">Pantalla</button>
-<button type="button" class="alt" data-jump="clockCard">Alarma</button>
-<button type="button" class="alt" data-jump="weatherCard">Temps</button>
-<button type="button" class="alt" data-jump="voiceCard">Veu</button></div>
-<p class="small">Ara controles la Mica per una xarxa local temporal. La connexió a internet del rellotge s’activarà quan surtis del panell, si cal.</p>
-<article id="displayCard"><h2>Personalització</h2>
+ <div id="sessionBar">
+  <div><b id="device"></b><div id="levels"><span id="battery"></span><small id="expiry"></small></div></div>
+  <button id="finish" class="alt">Tanca la xarxa</button>
+ </div>
+ <!--PK_NAV-->
+ <section id="start" data-ap><!--PK_BOARD--></section>
+ <div id="apTitle" hidden>
+   <button id="pkBack" type="button"><svg aria-hidden="true"><use href="#i-left"/></svg>Torna al rellotge</button>
+   <h1 id="apHeading" tabindex="-1"></h1>
+ </div>
+ <section id="studio" data-ap hidden></section>
+ <section id="agenda" class="pk-view" data-ap hidden>
+  <div class="pk-card">
+   <h3>Cites del rellotge</h3><p id="agendaSummary"></p>
+   <button class="pk-secondary" data-link="alarm">Hora i alarmes</button>
+  </div>
+  <form id="apEvents" class="pk-card" autocomplete="off">
+   <h3>Prepara l’agenda</h3>
+   <p>Tria un calendari .ics o crea cites puntuals. Es processen aquí, sense enviar el fitxer a cap servidor. Per a les recurrències, fes servir Pocket.</p>
+   <label>Obre un .ics<input type="file" id="apICS" accept=".ics,text/calendar"></label>
+   <label>Títol<input required id="apEventName" maxlength="59" placeholder="Reunió"></label>
+   <label>Inici <span id="eventZone"></span><input required type="datetime-local" id="apEventTime"></label>
+   <div class="row"><label>Durada<select id="apEventDuration">
+     <option value="15">15 min</option><option value="30">30 min</option><option value="60" selected>1 h</option><option value="120">2 h</option>
+   </select></label><label>Lloc, opcional<input id="apPlace" maxlength="65"></label></div>
+   <button class="pk-secondary">Afegeix a la llista</button>
+  </form>
+  <div class="pk-card" id="agendaReview" hidden>
+   <h3 id="agendaCount"></h3><div id="agendaRows"></div>
+   <label>Avís abans de les cites amb hora<select id="apLead">
+    <option value="0">Sense avís</option><option value="5">5 minuts</option><option value="10" selected>10 minuts</option><option value="15">15 minuts</option><option value="30">30 minuts</option>
+   </select></label>
+   <label><input id="apPlaces" type="checkbox">Inclou els llocs</label>
+   <p>Es reemplacen les cites del rellotge. La propera sincronització de Pocket les pot tornar a substituir.</p>
+   <button class="pk-primary" id="sendEvents">Envia a la Mica</button>
+  </div>
+  <button class="pk-danger" id="clearEvents" hidden>Retira l’agenda del rellotge</button>
+ </section>
+ <section id="notifications" class="pk-view" data-ap hidden>
+   <div class="pk-card"><h2>Comparteix-les amb Android</h2>
+   <p>Android dona a Pocket el permís per llegir les notificacions. El navegador no pot llegir les d’altres apps.</p>
+   <ol><li>Tanca aquesta xarxa i obre <b>Bluetooth</b> a la Mica.</li>
+   <li>A Pocket, entra a <b>Rellotge → Notificacions del mòbil</b>. Tria les apps i dona accés a les notificacions.</li>
+   <li>Prem <b>Envia les notificacions a aquesta Mica</b> i envia’n una de prova.</li></ol>
+   <p>Amb «Sempre connectada» es manté l’enllaç en segon pla. A la Mica, activa <b>Bluetooth → Sempre actiu</b> si vols mantenir-lo quan es bloquegi.</p>
+   <button type="button" class="pk-secondary" data-link="display">Revisa «No molestis»</button></div>
+ </section>
+ <section id="backup" class="pk-view" data-ap hidden>
+   <div id="apFiles" class="pk-card" hidden>
+     <h3>Còpia amb fitxers</h3>
+     <p>Inclou les gravacions, la música, les apps, les esferes i la mascota del rellotge. El ZIP no es xifra. Guarda’l en un lloc de confiança.</p>
+     <p>Confirma el codi al canell. Mantén aquesta pàgina oberta fins que acabi.</p>
+     <p id="apBackupProgress" role="status" hidden></p>
+     <button id="apStopCopy" class="pk-danger" hidden>Atura la transferència</button>
+   </div>
+   <div id="panelCopy"></div>
+   <div class="pk-card"><h2>Notes i fitxers</h2>
+    <p>Baixa les gravacions i les marques o desa-les automàticament a un servidor WebDAV. Per fer una còpia xifrada amb contrasenya, utilitza Pocket per USB o Bluetooth.</p>
+    <button class="pk-secondary" data-link="notes">Obre les notes</button>
+    <button class="pk-secondary" data-workshop="backup">Còpies automàtiques</button>
+   </div>
+ </section>
+ <section id="lock" class="pk-view" data-ap hidden>
+   <div class="pk-card"><h2 id="lockState">Protegeix la Mica</h2><p id="lockTime"></p>
+    <p>Al canell obre <b>Ajustos → Bloqueig</b>. Tria un PIN de sis xifres o uneix almenys quatre punts per crear un patró.</p>
+    <p>A <b>Bloqueja en repòs</b> pots demanar el codi de seguida o després de 5, 10, 15, 20 o 30 minuts. Si bloqueges el rellotge a mà o el reinicies, el demana de seguida.</p>
+    <button class="pk-secondary" data-link="display">Pantalla i repòs</button>
+   </div>
+ </section>
+ <form id="profile" data-ap hidden autocomplete="off">
+ <div id="allSettings" hidden>
+   <div class="jump"><button type="button" class="alt" data-jump="wifiCard">Wi-Fi</button>
+    <button type="button" class="alt" data-jump="displayCard">Pantalla</button>
+    <button type="button" class="alt" data-jump="clockCard">Alarma</button>
+    <button type="button" class="alt" data-jump="weatherCard">Temps</button>
+    <button type="button" class="alt" data-jump="voiceCard">Assistent</button></div>
+   <div class="pk-view pk-stack" id="settingsLinks"></div>
+ </div>
+<article id="appearanceCard"><h2>Esfera i aparença</h2>
 <div class="row"><label>Nom<input name="name" required maxlength="24"></label>
 <label>Idioma<select name="lang"><option>English</option><option>Castellano</option><option>Català</option><option>Italiano</option></select></label></div>
 <div class="row"><label>Esfera<select name="face"><option>Mica</option><option>Halo</option><option>Agulles</option><option>Matriu</option></select></label>
@@ -65,7 +152,9 @@ summary{cursor:pointer;color:#a6e2d0}
 <button class="alt" type="button" data-workshop="apps">Apps i Casa</button>
 <button class="alt" type="button" data-workshop="menu">Menú</button>
 <button class="alt" type="button" data-workshop="pets">Mascotes</button></div>
-<label>Personatge<select name="pixel"><option>Halo</option><option>Píxel</option></select></label>
+<label>Personatge<select name="pixel"><option>Halo</option><option value="Píxel">Píxel o mascota</option></select></label>
+</article>
+<article id="buttonsCard"><h2>Botons i apagada</h2>
 <label>Gestos de l’esfera<select name="swipes">
        <option>↓ Dreceres · ↑ Apps</option>
        <option>↓ Dreceres · ↑ Notificacions</option>
@@ -76,22 +165,34 @@ summary{cursor:pointer;color:#a6e2d0}
       <label>Tres clics<select name="triple"></select></label></div>
 <label>Pulsació llarga · 0,95 s<select name="hold"></select></label>
       <p class="small">Ordre de veu amb el telèfon o el Mac connectat. Amb dos o tres clics, parla i torna a clicar per enviar. Amb una pulsació llarga, deixa anar el botó per enviar. Sense telèfon, la Mica et demanarà confirmar el Wi-Fi configurat.</p>
+<p class="small">Prem BOOT per despertar-la. Mantén premuts BOOT i PWR alhora fins que vegis el menú. Deixa’ls anar i llisca per apagar.</p>
+</article>
+<article id="displayCard"><h2>Pantalla i repòs</h2>
 <div class="row"><label>Brillantor · <span id="light"></span><input type="range" min="0" max="8" value="7" name="brightness"></label>
 <label>Volum · <span id="sound"></span><input type="range" min="0" max="100" name="volume"></label></div>
 <label><input name="dnd" type="checkbox">No molestis</label><label><input name="economy" type="checkbox">Estalvi de bateria</label>
-<label><input name="aod" type="checkbox">Pantalla sempre activa</label>
+<label><input name="aod" type="checkbox">Mostra l’hora en repòs</label>
+<p id="idleHelp" class="small"></p>
+<label id="raiseLine" hidden><input name="raise" type="checkbox">Aixeca el canell per activar la pantalla</label>
+<small id="raiseNote"></small>
 <div class="row"><label>Llanterna<select name="lightTone"><option>Blanca</option><option>Càlida</option><option>Vermella</option></select></label>
 <label>Intensitat · <span id="lamp"></span><input type="range" min="1" max="3" name="lightLevel" value="3"></label></div>
 <div class="row"><label>Atenua al cap de<select name="idle"><option>10 s</option><option>15 s</option><option>30 s</option><option>1 min</option><option>2 min</option></select></label>
 <label>Apaga després de<select name="dark"><option>Mai</option><option>1 min</option><option>5 min</option><option>15 min</option><option>1 h</option></select></label></div>
 </article>
-<article id="clockCard"><h2>Hora i alarma</h2>
+<article id="clockCard"><h2>Hora i alarmes</h2>
+<button type="button" class="alt" data-link="agenda">Obre l’agenda</button>
+<p class="small">Per veure les cites del mòbil, tria els calendaris a <b>Agenda</b> de Pocket i sincronitza’ls per Bluetooth quan tanquis el panell.</p>
 <label>Zona horària<select name="zone"><option>Barcelona · Madrid · Roma</option><option>UTC</option><option>Londres</option><option>Nova York</option><option>Los Angeles</option><option>Tòquio</option><option>Sydney</option><option>Chicago</option></select></label>
 <div class="row"><label><input type="checkbox" name="daily">Alarma diària</label><label>Hora<input name="alarm" type="time" required></label></div>
 <label>So de l’alarma<select name="alarmSound"><option>Campana</option><option>Albada</option><option>Pols</option><option>Només pantalla</option></select></label>
 <small>En desar, el dispositiu agafa l’hora d’aquest navegador.</small></article>
 <article id="wifiCard">
-<h2>Wi-Fi i internet</h2>
+<h2>Wi-Fi i punt d’accés</h2>
+<label id="orderLine" hidden>Prioritat de connexió<select name="order">
+ <option>Quan calgui</option><option>Bluetooth → Wi-Fi</option><option>Wi-Fi → Bluetooth</option>
+</select></label>
+<p id="orderNote" class="small"></p>
 <p id="wifi"></p>
 <div id="knownNetworks"></div>
 <label><input id="change" type="checkbox">Afegeix una xarxa o canvia’n la clau</label>
@@ -114,34 +215,56 @@ summary{cursor:pointer;color:#a6e2d0}
 <label>Longitud<input name="lon" type="number" step="0.0001" min="-180" max="180"></label></div>
 </article>
 <article id="voiceCard"><h2>Assistent de veu</h2><p id="linked"></p>
+<p id="nodeState"></p>
+<p>Per xatejar, tanca el punt d’accés i obre l’assistent al rellotge o la pestanya <b>Xat</b> de Pocket. La Mica recupera l’accés a internet quan s’acaba aquesta sessió.</p>
+<details><summary>OpenClaw com a node</summary>
+<p>A Pocket, obre <b>Ajustos → Assistent → Configura OpenClaw com a node</b>. Llegeix el QR temporal del servidor i confirma’l al rellotge. La mateixa Mica es pot connectar a través del mòbil o per Wi-Fi.</p>
+<p>El fitxer del pont només cal si fas servir Mica Pont. No hi enganxis la clau del servidor.</p></details>
 <label>Resposta i mode Wi-Fi<select name="speech"><option>Veu · conversa contínua</option><option>Text · conversa contínua</option><option>Veu · prem per parlar</option><option>Text · prem per parlar</option></select></label>
 <p>Amb Bluetooth, mantén premuda la mascota per parlar. Sense el mòbil pots fer servir el pont per Wi-Fi. Consumeix més bateria mentre parles. La ràdio s’apagarà en penjar.</p>
 <label>Importa el fitxer del pont de micaOS<input id="bridge" type="file" accept=".json,application/json"></label>
 <label><input id="forget" type="checkbox">Desvincula el pont</label>
 <small>Selecciona mica-private.json. Conté la credencial del rellotge. Guarda el fitxer en un lloc segur.</small></article>
-<button id="save">Desa els ajustos</button></form>
-<section id="notes" hidden><article><h2>Notes de veu</h2><p id="space"></p>
+<p class="pk-hint" id="saveHint" hidden>Hi ha canvis pendents. Es desaran junts al rellotge.</p>
+<button id="save" class="pk-primary">Desa els ajustos</button></form>
+<section id="notes" data-ap hidden><article><h2>Notes de veu</h2><p id="space"></p>
 <button type="button" class="alt" data-workshop="backup">Còpies automàtiques</button>
 <p>Configura WebDAV aquí. Per copiar a Android, obre Mica Pocket al mòbil.</p>
 <div id="progress" hidden><div class="transfer"><span id="bytes"></span><button id="cancel" class="alt">Cancel·la</button></div><progress id="meter"></progress></div>
 <div id="player" hidden><div class="tools"><b id="track"></b><button id="stop" class="alt">Tanca l’àudio</button></div>
 <audio id="audio" controls preload="metadata"></audio><div id="marks"></div></div>
 <div id="list"></div></article><p>Ogg és el format més ràpid per a notes llargues. Les marques indiquen mil·lisegons des de l’inici. Per transcriure en local, importa el fitxer a Mica Pocket o al pont.</p></section>
-<section id="system" hidden><article><h2>Estat de la Mica</h2>
-<dl id="health"></dl></article>
+<section id="system" data-ap hidden><article><h2>Estat de la Mica</h2>
+<dl id="health"></dl>
+<button id="saveReport" class="pk-secondary">Desa l’informe</button>
+<p class="small">Inclou l’estat tècnic i, si has activat <b>Diagnòstic</b> al rellotge, els últims esdeveniments. No inclou àudios, missatges ni contrasenyes. Per combinar-lo amb el registre d’Android, utilitza Pocket.</p></article>
 <article><h2>Accés i privacitat</h2>
-<p>Per activar o canviar el codi de bloqueig, obre <b>Ajustos → PIN de pantalla</b> al canell. El PIN de sis xifres per entrar aquí caduca amb la sessió.</p>
+<p>Per activar o canviar el codi de bloqueig, obre <b>Ajustos → Bloqueig</b> al canell. El PIN de sis xifres per entrar aquí caduca amb la sessió.</p>
 <details><summary>Com torno a utilitzar el telèfon?</summary>
 <p>Prem <b>Tanca la xarxa</b>. Obre <b>Bluetooth → Connecta</b> al rellotge i tria la Mica a Pocket. Des del telèfon podràs escollir els calendaris i les notificacions que comparteixes.</p>
 <p>Per compartir internet en absència de Pocket, desa el punt d’accés del telèfon a <b>Ajustos → Wi-Fi i internet</b>.</p></details>
-</article><article><h2>Actualització per Wi-Fi</h2>
+</article>
+<button type="button" class="pk-secondary" data-link="update">Actualització i formatatge</button>
+</section>
+<section id="updatePage" data-ap hidden>
+<article><h2>Actualitza per Wi-Fi</h2>
+<p id="updateVersion"></p>
 <p>Connecta el cable d’alimentació i tria el fitxer .mica. El rellotge en verificarà la signatura i la versió. Compara l’inici de l’empremta SHA-256 a la pantalla abans de confirmar.</p>
-<label>Firmware<input id="package" type="file" accept=".mica"></label>
+<label>Firmware<input id="package" type="file" accept=".mica,.micabeta"></label>
+<p id="apBetaPackage" hidden>També pots triar un fitxer .micabeta signat de la mateixa sèrie i més recent que la teva beta.</p>
 <button id="update">Transfereix</button><output id="digest"></output>
-</article><p>En acabar, prem «Tanca la xarxa» o tanca el panell al dispositiu. La connexió caduca al cap de cinc minuts sense activitat.</p></section>
+</article>
+<article><h2>Altres maneres d’actualitzar</h2>
+<p>Amb internet al rellotge, obre <b>Ajustos → Sistema → Actualitzacions</b>. Des d’Android, utilitza <b>Rellotge → Actualització i formatatge</b> per enviar la beta de Pocket per Bluetooth o USB.</p></article>
+<article><h2>Formatatge</h2>
+<p>Esborra les dades i els vincles de la Mica. Desa abans una còpia.</p>
+<button type="button" class="pk-secondary" data-link="backup">Còpies i restauració</button>
+<details><summary>Com puc formatar la Mica?</summary><p>Tanca la xarxa i obre <b>Ajustos → Sistema → Formata</b> al rellotge. Revisa les dades que es perdran i confirma al canell. També pots fer una instal·lació neta per USB des de Pocket.</p></details></article>
+<p>En acabar, prem «Tanca la xarxa» o tanca el panell al dispositiu. La connexió caduca al cap de cinc minuts sense activitat.</p></section>
 </main><output id="status" role="status"></output>
 <script>
 /*TALLER*/
+/*PK_SCRIPT*/
 'use strict';
 const $=id=>document.getElementById(id), form=$('profile'), field=k=>form.elements.namedItem(k);
 let pin='', info, active, preview='', current=0, generation=0, deadline=0, lastProbe=0, checking=false, flashMessage, stalled;
@@ -174,6 +297,7 @@ function enterWorkshop(which){
   };
   studio=makeWorkshop($("studio"),{
     online:true,tab:which||"pets",wide:true,backup:true,send:exchange,read:async()=>(await exchange()).split("\n"),wait:300,
+    catalogue:panelRepo,web:{name:"Mica Web",offline:true,section:studioSection},
     busy(flag){$("finish").disabled=flag;for(const b of document.querySelectorAll("nav button"))b.disabled=flag},
     approval:()=>$("studio").scrollIntoView({block:"start"}),
     async changed(){
@@ -189,29 +313,16 @@ function enterWorkshop(which){
         if(select)f.selectedIndex=fresh[key];else f.value=fresh[key];
       }
       info=fresh;
-      $("device").textContent=fresh.name;
+      syncBoard();
       notes();
     }
   });
 }
 addEventListener("beforeunload",event=>{
-  if(info&&(studio?.dirtyBackup||studio?.dirtyTasks)){
+  if(info&&(formDirty||apAgenda.dirty||studio?.dirtyHome||studio?.dirtyBackup||studio?.dirtyTasks)){
     event.preventDefault();event.returnValue="";
   }
 });
-function panelTab(name,which){
-  if(info && (active || studio?.busy))return;
-  if(info && name!=="studio" && (studio?.dirtyBackup || studio?.dirtyTasks) &&
-      !confirm("Descarta els canvis que encara no has desat al rellotge?"))return;
-  for(const b of document.querySelectorAll('nav button')){
-    const chosen=b.dataset.tab===name;
-    b.classList.toggle('active',chosen);b.setAttribute('aria-pressed',chosen);$(b.dataset.tab).hidden=!chosen;
-  }
-  if(name!=='notes')audio.pause();
-  if(name==='studio')enterWorkshop(which);else studio?.visible(false);
-  if(name==='system'&&info)systemHealth();
-  show('')
-}
 function systemHealth(){
   const health=$('health');
   health.replaceChildren();
@@ -220,12 +331,15 @@ function systemHealth(){
     title.textContent=name;text.textContent=value;text.classList.toggle("issue",bad);
     row.append(title,text);health.append(row);
   };
-  add('Versió',info.version+(info.sample?' · mostra':''));
+  add('Versió',buildName()+(info.sample?' · mostra':''));
   if(info.battery>=0)add('Bateria',info.battery+' %',info.battery<15);
   if(typeof info.clockOK==='boolean')add('Hora',info.clockOK?'Configurada':'Pendent',!info.clockOK);
-  if(typeof info.screenPin==='boolean')add('PIN de pantalla',info.screenPin?'Activat':'Desactivat');
+  if(typeof info.screenPin==='boolean')add('Bloqueig de pantalla',info.screenPin?'Activat':'Desactivat');
   if(info.wireless)add('Wi-Fi',info.wireless.rows.length+' de 5 · '+(info.wireless.enabled?'automàtica':'en pausa'));
   add('Pont de veu',info.paired?'Vinculat':'Sense vincular');
+  if(typeof info.node==='boolean')add('Node OpenClaw',info.node?'Vinculat':'Sense vincular');
+  if(typeof info.diagnosis==='boolean')add('Registre del rellotge',info.diagnosis?'Activat':'Desactivat');
+  if(typeof info.sensor==='boolean')add('Sensor de moviment',info.sensor?'Disponible':'No detectat',!info.sensor);
   if(typeof info.storageOK==='boolean')add('Emmagatzematge',info.storageOK?'Disponible':'Cal revisar-lo',!info.storageOK);
   const size=n=>(n/1048576).toLocaleString('ca',{maximumFractionDigits:1})+' MiB';
   if(info.flashBytes)add('Flaix',size(info.flashBytes));
@@ -244,7 +358,7 @@ const known=MicaWireless.list($('knownNetworks'),{
     $('networkTip').textContent='Escriu la nova clau. Si no la canvies, la Mica conservarà la que ja té.';
   },
   changed(){
-    $('networkTip').textContent='Canvis pendents. Prem «Desa els ajustos».';
+    markForm();$('networkTip').textContent='Canvis pendents. Prem «Desa els ajustos».';
   },
   removed(row){
     if(field('ssid').value===row.ssid){resetScanner();field('ssid').value=field('password').value=''}
@@ -277,11 +391,11 @@ function resetScanner(){
 function clearPanel(message){
   studio?.close();studio=null;for(const b of document.querySelectorAll("nav button"))b.disabled=false;
   ++generation;clearTimeout(stalled);active?.abort();active=null;checking=false;pin='';info=null;deadline=0;
-  stop();for(const url of urls)URL.revokeObjectURL(url);urls.clear();
+  clearBoard();stop();for(const url of urls)URL.revokeObjectURL(url);urls.clear();
   $('panel').hidden=true;$('login').hidden=false;form.reset();$('login').reset();$('package').value='';
   $('health').replaceChildren();$('list').replaceChildren();resetScanner();known.restore(null);$('networkTip').textContent='';field('ssid').value=field('password').value='';
   for(const id of ['device','digest','battery','expiry','space','wifi','linked','bytes','sound','light','lamp'])$(id).textContent='';
-  $('build').textContent='Panell local';$('progress').hidden=true;panelTab('profile');
+  $('build').textContent='Panell local';$('progress').hidden=true;panelTab('start');
   $('finish').disabled=false;show(message||'');window.scrollTo(0,0)
 }
 function watchdog(ms=20000){
@@ -291,11 +405,15 @@ function watchdog(ms=20000){
     if(active && mine===generation)clearPanel('Sense resposta de la Mica. Revisa la xarxa i torna a obrir el panell.');
   },ms)
 }
-async function run(button,task){
-  if(!button || button.disabled || active)return;
+async function run(button,task,propagate=false){
+  if(!button || button.disabled || active || (info && studio?.busy)){
+    if(propagate)throw Error('Acaba primer l’operació en curs.');
+    return;
+  }
   const mine=++generation;
   button.disabled=true;active=new AbortController();watchdog();$('finish').disabled=true;show('');
   try{await task()}catch(e){
+    if(propagate)throw e;
     if(mine===generation)show(e.name==='AbortError'?'Transferència cancel·lada.':e.message||'S’ha perdut la connexió',true)
   }finally{
     button.disabled=false;
@@ -331,10 +449,13 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastProbe
 window.addEventListener('pagehide',()=>clearPanel(''));
 async function api(path,body){
   const mine=generation;
-  if(info && !(await sameSession()))throw Error('La sessió ha caducat.');
+  const archive=path==='/backup';
+  if(info && !archive && !(await sameSession()))throw Error('La sessió ha caducat.');
   if(mine!==generation || !active || active.signal.aborted)throw new DOMException('Cancel·lat','AbortError');
-  watchdog(path==='/update'?180000:20000);
-  const res=await request(path,{'X-Mica-PIN':pin},body,active.signal);
+  watchdog(path==='/update'?180000:archive?40000:20000);
+  const headers={'X-Mica-PIN':pin};
+  if(archive)headers['X-Mica-Session']=info.session;
+  const res=await request(path,headers,body,active.signal);
   if(mine!==generation)throw Error('Sessió tancada');
   if(!res.ok){
     if(res.status===403 && info)clearPanel('Cal tornar a entrar amb el PIN de la Mica.');
@@ -431,7 +552,7 @@ function levels(){
 }
 for(const k of ['brightness','volume','lightLevel'])field(k).oninput=levels;
 function load(){
-  $('device').textContent=info.name;$('build').textContent='v'+info.version;
+  syncBoard();
   $('battery').textContent=info.battery>=0?'Bateria '+info.battery+' %':'';
   known.restore(info.wireless?MicaWireless.check(info.wireless):null);
   $('networkTip').textContent='';$('enrol').hidden=!info.wireless;
@@ -448,7 +569,7 @@ function load(){
   }
   if(info.wireless)field('ssid').value=field('password').value='';
   MicaButtons.show(field,info,info.apps,info.faces);
-  $('expiry').textContent='Caduca en 5:00';resetScanner();levels();
+  $('expiry').textContent='Caduca en 5:00';resetScanner();levels();savedForm();
   notes();$('login').hidden=true;$('panel').hidden=false
 }
 $('change').onchange=()=>{
@@ -476,14 +597,14 @@ $('login').onsubmit=e=>{e.preventDefault();run(e.submitter||$('login').querySele
   pin=$('pin').value;$('pin').value='';
   try{
     const profile=await(await api('/state')).json();
-    if(mine===generation){info=profile;load()}
+    if(mine===generation){info=profile;load();panelTab('start')}
   }finally{if(!info)pin=''}
 })};
-for(const tab of document.querySelectorAll('nav button'))tab.onclick=()=>{if(!active)panelTab(tab.dataset.tab)};
+for(const tab of document.querySelectorAll('#pkNav button'))tab.onclick=()=>panelTab(tab.dataset.tab);
 form.onsubmit=e=>{e.preventDefault();run($('save'),async()=>{
   const data={utc:Math.floor(Date.now()/1000)};
   for(const f of form.elements){
-    const k=f.name;if(!k||((k==='ssid'||k==='password')&&!$('change').checked))continue;
+    const k=f.name;if(!k||(k==='raise'||k==='order')&&!(k in info)||((k==='ssid'||k==='password')&&!$('change').checked))continue;
     if(f.type==='checkbox')data[k]=Number(f.checked);
     else if(f.tagName==='SELECT')data[k]=f.selectedIndex;
     else if(k==='alarm')data[k]=f.valueAsNumber/60000;
@@ -525,16 +646,19 @@ form.onsubmit=e=>{e.preventDefault();run($('save'),async()=>{
   info=await(await api('/state')).json();load();show('Ajustos desats. Ja pots tancar la xarxa.')
 })};
 $('update').onclick=e=>run(e.target,async()=>{
-  const file=$('package').files[0];if(!file||!file.name.endsWith('.mica'))throw Error('Selecciona el paquet .mica');
+  const file=$('package').files[0];if(!file||!file.name.endsWith('.mica')&&!(info.beta&&file.name.endsWith('.micabeta')))throw Error('Selecciona un paquet de micaOS.');
   if(file.size<=132 || file.size>0x480000+132)throw Error('Mida de firmware incorrecta.');
   const header=new Uint8Array(await file.slice(0,132).arrayBuffer());
   const view=new DataView(header.buffer),title=new TextDecoder('ascii');
-  if(title.decode(header.slice(0,12))!=='MICA-S3-175C' || view.getUint32(12,true)!==file.size-132 ||
-     title.decode(header.slice(48,52))!=='SIG2')throw Error('Selecciona una actualització signada per a la 1.75C.');
+  const name=title.decode(header.slice(0,12));
+  const beta=info.beta&&file.name.endsWith('.micabeta')&&name==='MPKT-S3-175C'&&view.getUint32(48,true)>info.beta;
+  const release=file.name.endsWith('.mica')&&name==='MICA-S3-175C'&&title.decode(header.slice(48,52))==='SIG2';
+  if(!(beta||release)||view.getUint32(12,true)!==file.size-132)throw Error('Selecciona una actualització signada per a la 1.75C.');
   const expected=Array.from(header.slice(16,24),x=>x.toString(16).padStart(2,'0')).join('');
   show('Transferint el firmware…');$('digest').textContent='';
   const digest=await(await api('/update',file)).text();show('');
   if(digest!==expected)throw Error('Les empremtes no coincideixen. Cancel·la al rellotge.');
   $('digest').textContent='Compara '+digest+' amb la petjada publicada i confirma al dispositiu.'
 });
+/*PANEL_JS*/
 </script></body></html>

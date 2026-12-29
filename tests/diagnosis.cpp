@@ -9,6 +9,8 @@ int main(){
   uint8_t input[14]={'%',1},out[D::maxBytes]={},s[D::snapshotBytes]={7};
   assert(!j.enabled && !j.rows && !j.size());
   D::record(D::Mark);assert(!j.size());
+  uint8_t report[D::reportBytes]={};
+  assert(!j.report(report,sizeof(report)));
   assert(!j.request(input,sizeof(input),4));
   D::put32(input+2,0xfedcba98);
   assert(!j.request(input,13,4)&&!j.request(input,14,0));
@@ -20,6 +22,11 @@ int main(){
   s[2]=4;s[3]=3;s[7]=3;s[17]=72;
   j.update(s);
   unsigned initial=j.size();assert(initial>12);
+  assert(!j.report(nullptr,sizeof(report))&&!j.report(report,sizeof(report)-1));
+  assert(j.report(report,sizeof(report))==D::header+D::snapshotBytes+initial*9);
+  assert(report[0]=='%' && report[1]==1 && !D::read32(report+2) && !D::read32(report+6));
+  assert(report[18]==1 && report[19]==initial && !memcmp(report+D::header,s,sizeof(s)));
+  assert(j.pending && j.size()==initial);
   for(unsigned i=0;i<30;i++)j.update(s);
   assert(j.size()==initial);
   assert(j.reply(out,4)==168 && !j.pending && out[18]==3 && out[19]==12);

@@ -24,36 +24,39 @@ inline unsigned read16(const uint8_t *p){return unsigned(p[0])|(unsigned(p[1])<<
 inline uint32_t read32(const uint8_t *p){return read16(p)|(uint32_t(read16(p+2))<<16);}
 inline void write32(uint8_t *p,uint32_t n){write16(p,n);write16(p+2,n>>16);}
 inline bool validSize(unsigned slot,unsigned n) {
-  if(slot==petSlot)return n==Pet::smallBytes || n==Pet::maxBytes;
+  if(slot==petSlot)return Pet::packetSize(n);
   return slot==menuSlot?n==2:(slot<Mini::slots || isFace(slot)) && n && n<=Scene::maxBytes;
 }
 enum Read { Missing, Ok, Invalid, Retry };
 struct Record {
   Buffer body;
-  uint16_t size=0;
+  uint32_t size=0;
   uint32_t crc=0;
   Mini::State saved;
 };
 inline void pack(uint8_t (&h)[extended],unsigned slot,const uint8_t *body,unsigned n,const Mini::State &state) {
   const bool app=slot<Mini::slots && Scene::packed(body,n);
-  memcpy(h,app?"MW2":"MW1",3);h[3]=uint8_t(slot);
+  const bool large=slot==petSlot && n>65535;
+  memcpy(h,large?"MW3":app?"MW2":"MW1",3);h[3]=uint8_t(slot);
   write16(h+4,n);
   for(unsigned i=0;i<3;i++)write16(h+6+2*i,state.reg[i]);
   h[12]=state.page;
+  if(large)write32(h+4,n); // Pets never use VM registers.
   if(app)for(unsigned i=3;i<8;i++)write16(h+16+2*(i-3),state.reg[i]);
   const unsigned length=prefix(h);
   write32(h+length-8,checksum(body,n));
   write32(h+length-4,checksum(h,length-4));
 }
 inline bool unpack(Record &out,unsigned slot,const uint8_t (&h)[extended],size_t size) {
-  out.size=uint16_t(read16(h+4));
+  const bool large=slot==petSlot && !memcmp(h,"MW3",3);
+  out.size=large?read32(h+4):read16(h+4);
   const unsigned length=prefix(h);
-  if((memcmp(h,"MW1",3) && (slot>=Mini::slots || memcmp(h,"MW2",3))) ||
+  if((large?out.size<=65535:(memcmp(h,"MW1",3) && (slot>=Mini::slots || memcmp(h,"MW2",3)))) ||
      h[3]!=slot || read32(h+length-4)!=checksum(h,length-4) ||
      !validSize(slot,out.size) || size!=length+out.size)return false;
   if(length==extended)for(unsigned i=3;i<8;i++)out.saved.reg[i]=uint16_t(read16(h+16+2*(i-3)));
   out.crc=read32(h+length-8);
-  for(unsigned i=0;i<3;i++)out.saved.reg[i]=uint16_t(read16(h+6+2*i));
+  if(!large)for(unsigned i=0;i<3;i++)out.saved.reg[i]=uint16_t(read16(h+6+2*i));
   out.saved.page=h[12];
   return true;
 }

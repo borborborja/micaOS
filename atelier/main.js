@@ -145,6 +145,8 @@ function makeWorkshop(host,service) {
   /*casa*/
   /*tasks*/
   /*pixels*/
+  const {detailHeader,detailLimit,detailed,petSize,mpxInfo,drawDetail}=MicaPet;
+  /*detail*/
   /*import*/
   /*creator*/
   /*paint*/
@@ -194,7 +196,10 @@ function makeWorkshop(host,service) {
       if(!removed && current && typeof line==="string" && line.startsWith("@"+current.id) && line.length<=143 && current.inbox.length<28)
         current.inbox.push(line);
     },
-    connect,changeTab,
+    connect,changeTab(which){
+      changeTab(which);
+      if(service.web&&which===tab&&which==="store"&&!busy)store?.openList();
+    },
     home(){
       if(removed || busy || !active || !device?.ready)return;
       changeTab("apps");

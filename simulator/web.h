@@ -112,7 +112,7 @@ API(webStill) void webStill(uint32_t id){
 API(webFeed) int webFeed(uint32_t id,unsigned n){
   using namespace Casa;
   using namespace Casa::Web;
-  if(!current(id) || !stream || stream->ended() || n>sizeof(Live::bytes))return -16;
+  if(!current(id) || !stream || stream->ended() || n>65536)return -16;
   if(jpeg.step==Video::Framer::End)jpeg.reset();
   for(unsigned i=0;i<n;++i)switch(jpeg.feed(Live::bytes[i])){
     case Video::Part::Large:return -10;

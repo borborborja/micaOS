@@ -179,6 +179,7 @@ function setupPainter(){
   $("paintPrev").onclick=()=>advance(-1);
   $("paintNext").onclick=()=>advance(1);
   $("paintTab").onclick=()=>{
+    if(detailed(atlas))return;
     try{bytes=currentFile()}catch(e){report(e.message,true);$("petName").focus();return}
     stopAnimation();report("");painting=true;
     index=0;cursor=stroke=null;undo=[];redo=[];

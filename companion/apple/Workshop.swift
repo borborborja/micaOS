@@ -21,14 +21,66 @@ struct PetFile:Transferable {
         if name.hasSuffix(".micaapp") {return .micaApp}
         return .micaPet
     }
+    static let jsonLimit=1_048_576+8192
+    // A packet has an independent dictionary for each pose. Validate the
+    // source ranges before expanding anything into the current frame.
+    private static func detail(_ data:Data,_ frame:Int)->[UInt8]? {
+        guard data.count>=224,frame>=0,frame<Int(data[4]),data[4]==57 || data[4]==73,
+              data[7]==8 || data[7]==12 else {return nil}
+        var at=224+2*Int(data[4])
+        guard at<=data.count else {return nil}
+        func length(_ f:Int)->Int {Int(data[224+2*f])+256*Int(data[225+2*f])}
+        for i in 0..<frame {at+=length(i)}
+        let end=at+length(frame),unit=Int(data[7])
+        guard end<=data.count,frame+1<Int(data[4]) || end==data.count else {return nil}
+        var out=[UInt8](repeating:0,count:156*unit*unit)
+        var n=0
+        while at<end {
+            let tag=Int(data[at]);at+=1
+            let len=tag<128 ? tag+1 : (tag&63)+3
+            guard len<=out.count-n else {return nil}
+            if tag<128 {
+                guard len<=end-at else {return nil}
+                for j in 0..<len {out[n+j]=data[at+j]}
+                at+=len
+            }else if tag<192 {
+                guard at<end else {return nil}
+                let value=data[at];at+=1
+                for j in 0..<len {out[n+j]=value}
+            }else{
+                guard end-at>=2 else {return nil}
+                let distance=Int(data[at])+256*Int(data[at+1]);at+=2
+                guard distance>0,distance<=n else {return nil}
+                for j in 0..<len {out[n+j]=out[n+j-distance]}
+            }
+            n+=len
+        }
+        return n==out.count ? out:nil
+    }
     static func validate(_ encoded:String,id:String)throws->Data {
         let invalid=PocketError("Aquesta mascota no és vàlida.")
-        guard encoded.utf8.count<=69000,let data=Data(base64Encoded:encoded),
-              data.count==40094 || data.count==51326,data.prefix(4)==Data("MPX1".utf8),
-              Int(data[4])*702+80==data.count,data[5]<4,(1...24).contains(data[6]),data[7]==0 else {throw invalid}
+        guard encoded.utf8.count<=1_048_576,let data=Data(base64Encoded:encoded),
+              (17666...786432).contains(data.count),data.prefix(3)==Data("MPX".utf8),
+              data[4]==57 || data[4]==73,data[5]<4,(1...24).contains(data[6]),
+              data[(8+Int(data[6]))..<32].allSatisfy({$0==0}),
+              let name=String(data:data[8..<(8+Int(data[6]))],encoding:.utf8),
+              !name.contains("|"),name==name.trimmingCharacters(in:.whitespacesAndNewlines) else {throw invalid}
         var crc=CRC32()
         crc.update(data)
         guard crc.hex==id else {throw invalid}
+        if data[3]==50 {
+            for f in 0..<Int(data[4]) {
+                guard let pixels=detail(data,f) else {throw invalid}
+                var ink=0
+                for p in pixels where p != 0 {
+                    if (p&63)==0 {throw invalid}
+                    ink+=1
+                }
+                guard ink>=8,ink<pixels.count else {throw invalid}
+            }
+        }else{
+            guard data[3]==49,data[7]==0,Int(data[4])*702+80==data.count else {throw invalid}
+        }
         return data
     }
 }
@@ -50,7 +102,7 @@ actor PetShelf {
         guard identifier(id) else {throw invalid}
         let url=root.appendingPathComponent(id)
         let info=try url.resourceValues(forKeys:[.fileSizeKey,.isRegularFileKey])
-        guard info.isRegularFile==true,let count=info.fileSize,count<=75000 else {throw invalid}
+        guard info.isRegularFile==true,let count=info.fileSize,count<=PetFile.jsonLimit else {throw invalid}
         let raw=try Data(contentsOf:url)
         guard let value=try JSONSerialization.jsonObject(with:raw) as? [String:Any],
               let body=value["payload"] as? String else {throw invalid}
@@ -109,32 +161,37 @@ actor PetShelf {
         let bytes=try PetFile.validate(body,id:id)
         if match != nil,try read(id).bytes != bytes {throw invalid}
         let raw=try JSONSerialization.data(withJSONObject:value,options:.withoutEscapingSlashes)
-        guard raw.count<=75000 else {throw invalid}
+        guard raw.count<=PetFile.jsonLimit else {throw invalid}
         try store(raw,at:url)
         return ok
     }
 }
 
-// Decode just the current MPX1 pose. The same saved file drives both devices.
+// Decode just the current pose. The same saved file drives both devices.
 extension PetFile {
     func image(_ frame:Int)->CGImage? {
-        guard bytes.count>=80,frame>=0,frame<Int(bytes[4]),80+702*(frame+1)<=bytes.count else {return nil}
-        var rgba=[UInt8](repeating:0,count:36*39*4)
-        let offset=80+frame*702
-        bytes.withUnsafeBytes { src in
-            let raw=src.bindMemory(to:UInt8.self)
-            for i in 0..<1404 {
-                let both=raw[offset+i/2]
-                let index=Int(i%2==0 ? both>>4:both&15)
-                if index==0 {continue}
-                let p=32+index*3
-                rgba[i*4]=raw[p];rgba[i*4+1]=raw[p+1];rgba[i*4+2]=raw[p+2];rgba[i*4+3]=255
+        guard bytes.count>=80,frame>=0,frame<Int(bytes[4]) else {return nil}
+        let smooth=bytes[3]==50,unit=smooth ? Int(bytes[7]):3
+        let width=12*unit,height=13*unit
+        let pixels=smooth ? Self.detail(bytes,frame):nil
+        guard smooth ? pixels != nil : 80+702*(frame+1)<=bytes.count else {return nil}
+        var rgba=[UInt8](repeating:0,count:width*height*4)
+        for i in 0..<(width*height) {
+            let index:Int,alpha:Int
+            if let pixels {
+                index=Int(pixels[i]&63);alpha=(255*(Int(pixels[i]>>6)+1)+2)/4
+            }else{
+                let both=bytes[80+frame*702+i/2]
+                index=Int(i%2==0 ? both>>4:both&15);alpha=255
             }
+            if index==0 {continue}
+            for k in 0..<3 {rgba[4*i+k]=UInt8((Int(bytes[32+index*3+k])*alpha+127)/255)}
+            rgba[4*i+3]=UInt8(alpha)
         }
         guard let provider=CGDataProvider(data:Data(rgba) as CFData) else {return nil}
-        return CGImage(width:36,height:39,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:144,
+        return CGImage(width:width,height:height,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:width*4,
                        space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedLast.rawValue),
-                       provider:provider,decode:nil,shouldInterpolate:false,intent:.defaultIntent)
+                       provider:provider,decode:nil,shouldInterpolate:smooth,intent:.defaultIntent)
     }
     static func sector(_ p:CGPoint,_ size:CGSize)->Int? {
         let x=p.x-size.width/2,y=p.y-size.height/2
@@ -166,7 +223,7 @@ struct PocketPortrait:View {
     @ViewBuilder private func image(_ now:Date)->some View {
         let f=pet.frame(now,jump:jump,look:look ?? hover,mode:mode,reduced:reduced)
         if let pose=pet.image(f) {
-            Image(decorative:pose,scale:1).interpolation(.none).resizable().scaledToFit()
+            Image(decorative:pose,scale:1).interpolation(pet.bytes[3]==50 ? .high:.none).resizable().scaledToFit()
         }
     }
     var body:some View {
@@ -328,10 +385,11 @@ struct PocketPortrait:View {
     }
     func userContentController(_ handler:WKUserContentController,didReceive message:WKScriptMessage) {
         guard message.name=="studio",message.frameInfo.isMainFrame,browser != nil,
-              message.webView===browser,opened,let raw=message.body as? String,raw.utf8.count<=90000 else {return}
+              message.webView===browser,opened,let raw=message.body as? String,raw.utf8.count<=PetFile.jsonLimit+1024 else {return}
         let packet=Data(raw.utf8)
         guard let item=try? JSONSerialization.jsonObject(with:packet) as? [String:Any],
-              let key=item["key"] as? Int,key>0,let action=item["action"] as? String else {return}
+              let key=item["key"] as? Int,key>0,let action=item["action"] as? String,
+              packet.count<=90000 || action=="library" || action=="export" else {return}
         do {
             switch action {
             case "ready":

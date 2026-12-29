@@ -1,5 +1,5 @@
 #pragma once
-#include "model.h"
+#include "pet.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -18,7 +18,8 @@ struct Item {
   Type kind;
   char id[13],title[25],subtitle[31],digest[65];
   uint32_t crc;
-  uint16_t revision,bytes;
+  uint16_t revision;
+  uint32_t bytes;
   uint8_t tint;
   char op()const{return kind==Type::Face?'F':kind==Type::Pet?'P':'A';}
 };
@@ -112,11 +113,11 @@ inline bool row(char *line,Item &item){
   if(strlen(f[1])>12||f[1][0]<'a'||f[1][0]>'z')return false;
   for(const char *p=f[1]+1;*p;++p)if(!digit(*p)&&*p!='_'&&(*p<'a'||*p>'z'))return false;
   unsigned v,n;
-  if(!number(f[2],65535,v)||!number(f[3],pet?51326:12288,n)||(pet&&n!=40094&&n!=51326)||
+  if(!number(f[2],65535,v)||!number(f[3],pet?Pet::maxBytes:12288,n)||(pet&&!Pet::packetSize(n))||
      !isHex(f[4],8)||!isHex(f[5],64)||strlen(f[6])!=1||*f[6]<'0'||*f[6]>'4'||
      !words(f[7],pet?24:22)||(*f[8]&&!words(f[8],30))||
      (strcmp(f[9],"-")&&!isHex(f[9],16))||(strcmp(f[10],"-")&&!isHex(f[10],64)))return false;
-  item.revision=uint16_t(v);item.bytes=uint16_t(n);item.tint=uint8_t(*f[6]-'0');
+  item.revision=uint16_t(v);item.bytes=n;item.tint=uint8_t(*f[6]-'0');
   item.crc=0;
   for(char *p=f[4];*p;++p)item.crc=(item.crc<<4)|unsigned(digit(*p)?*p-'0':*p-'a'+10);
   strcpy(item.id,f[1]);strcpy(item.title,f[7]);strcpy(item.subtitle,f[8]);strcpy(item.digest,f[5]);

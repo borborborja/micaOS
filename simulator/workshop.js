@@ -23,12 +23,13 @@ function studioTransport(g,panel=false){
   }
   function post(bytes){
     if(bytes[1]!==43)return send(bytes);
-    send(bytes.slice(0,23));
+    const digits=bytes.length>65535+23?6:4,head=19+digits,step=162-digits;
+    send(bytes.slice(0,head));
     const key=dec.decode(bytes.slice(2,10));
-    for(let i=23;i<bytes.length;i+=158) {
-      const prefix=encoder.encode("@:"+key+(i-23).toString(16).padStart(4,"0"));
-      const n=Math.min(158,bytes.length-i),chunk=new Uint8Array(14+n);
-      chunk.set(prefix);chunk.set(bytes.slice(i,i+n),14);send(chunk);
+    for(let i=head;i<bytes.length;i+=step) {
+      const prefix=encoder.encode("@:"+key+(i-head).toString(16).padStart(digits,"0"));
+      const n=Math.min(step,bytes.length-i),chunk=new Uint8Array(prefix.length+n);
+      chunk.set(prefix);chunk.set(bytes.slice(i,i+n),prefix.length);send(chunk);
     }
     send(encoder.encode("@="+key));
   }

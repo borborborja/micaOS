@@ -25,12 +25,14 @@ def render():
     # Use the shipped portal document, intercept only its transport and disable
     # the hardware-specific file inputs. Form serialization stays identical.
     panel=portal().replace(" autofocus","")
+    markup,marker,scripts=panel.partition("<script>")
     for key in ('type="file"','name="password"'):
-        panel=panel.replace(key, key+' disabled')
+        markup=markup.replace(key, key+' disabled')
+    panel=markup+marker+scripts
     panel=panel.replace('name="ssid"','name="ssid" placeholder="Xarxa fictícia"')
     panel=panel.replace(' type="password" autocomplete="new-password"',' type="text" placeholder="Desactivada a la mostra" autocomplete="off"')
-    panel=panel.replace("Mantén aquesta xarxa connectada encara que no tingui internet.","El PIN només serveix per a la simulació.")
-    panel=panel.replace('Wi-Fi i internet</h2>','Wi-Fi i internet</h2><p>Prova-ho amb un nom inventat. No introdueixis dades privades.</p>')
+    panel=panel.replace("Mantén aquesta xarxa connectada encara que el mòbil indiqui que no té internet.","El PIN només serveix per a la simulació.")
+    panel=panel.replace('Wi-Fi i punt d’accés</h2>','Wi-Fi i punt d’accés</h2><p>Prova-ho amb un nom inventat. No introdueixis dades privades.</p>')
     panel=panel.replace("Assistent de veu</h2>","Assistent de veu</h2><p>La importació de claus està desactivada a la mostra.</p>")
     panel=panel.replace("Notes de veu</h2>","Notes de veu</h2><p>La descàrrega és un arpegi de 0,6 s amb dues marques de mostra.</p>")
     panel=panel.replace("Transfereix</button>","Simula l’actualització</button>")

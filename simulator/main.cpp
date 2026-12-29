@@ -232,7 +232,7 @@ void poll(){
 
 #include "portal.h"
 
-namespace Live { static uint8_t bytes[65536]; }
+namespace Live { static uint8_t bytes[Pet::maxBytes+Studio::Files::header]; }
 API(webBuffer) uint8_t *webBuffer(){return Live::bytes;}
 // A portable design carries bodies, never trusted slot IDs, record headers,
 // the previous app state or credentials. Create local records before mounting.

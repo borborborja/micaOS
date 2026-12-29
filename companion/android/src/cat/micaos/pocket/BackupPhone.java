@@ -148,7 +148,7 @@ final class BackupPhone {
     return Repositories.parse(url,Arrays.copyOfRange(data,end+1,data.length)).getString("name");
   }
   static JSONObject pet(Entry item)throws Exception{
-    JSONObject obj=new JSONObject(new String(read(item.file,75000),UTF_8));
+    JSONObject obj=new JSONObject(new String(read(item.file,PetFormat.JSON_LIMIT),UTF_8));
     PetShelf.pet(item.leaf().substring(0,8),obj.getString("payload"));
     return obj;
   }

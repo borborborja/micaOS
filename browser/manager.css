@@ -1,0 +1,98 @@
+/* The shell and local AP share the Pocket board. Keep the WASM watch
+   usable in the editor even when the phone is held vertically. */
+:root{--paper:var(--pk-bg);--panel:var(--pk-surface);--ink:var(--pk-ink);--mute:var(--pk-dim);--mint:var(--pk-mint)}
+body{background:var(--paper);font-family:system-ui,-apple-system,Roboto,Arial,sans-serif}
+body>header{height:74px}
+.brand strong{font-size:22px;letter-spacing:-.7px;font-weight:650;white-space:nowrap}
+.brand svg{height:42px;width:42px;padding:8px;background:#152927;border-radius:14px}
+#desk{grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);padding-top:24px;gap:4%}
+#toolbox{overflow:visible;background:none;box-shadow:none;border:0;border-radius:0;min-width:0}
+#pages{padding:0}
+#toolbox #pkNav{margin:0 auto 15px}
+#pkNav button{min-height:54px}
+#pkBack{margin-block:0 12px;border-radius:16px}
+#pages>[data-page]:not([data-page=start],.pk-view){background:var(--panel);padding:clamp(16px,2.1vw,26px);border-radius:24px}
+#pages>[data-page=studio]{padding:0!important;background:none!important}
+#pages h2{font-size:clamp(22px,2vw,27px);line-height:1.15;font-weight:665;letter-spacing:-.04em}
+#pkBoard .pk-group h2{font-size:20px;margin-block:21px 5px;line-height:1.27}
+#pkMeta{font-size:13px;font-variant-numeric:tabular-nums;color:#c1d9d5;margin-top:8px}
+#bleKeepBox{border-radius:18px;background:var(--pk-surface);padding:14px 16px}
+#bleKeepBox .check{margin:0;align-items:center;gap:14px}
+#bleKeepBox span{display:grid;gap:4px;line-height:1.35}
+#bleKeepBox b{font-size:16px;color:var(--ink)}
+#bleKeepBox small{font-size:13px;color:var(--mute)}
+#bleKeepBox input{accent-color:var(--mint);width:22px;height:22px;flex-shrink:0}
+#openAP{margin:7px 0 16px}
+#pkActions #transports{background:none;border:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#pkActions #transports button{flex-direction:column;min-width:0;padding:9px 0;background:#304844;border-radius:16px;font-size:13px;color:var(--ink);gap:5px}
+#pkActions #transports #bleTab{background:var(--mint);color:#082720}
+#pkActions #transports button:hover{filter:brightness(1.13)}
+#pkActions #transports button svg{width:21px;height:21px}
+#transports button{overflow-wrap:anywhere}
+#transports{scroll-margin:20px}
+#pkBoard h1{font-size:clamp(26px,3vw,34px);line-height:1.12}
+#pkBoard svg.pk-watch{width:100%;height:auto;fill:initial;stroke:none}
+#virtualDesk{padding:20px 0 0;margin-top:27px;border-top:1px solid var(--line)}
+#virtualDesk>.kicker{margin:0 0 8px}
+#virtualDesk>.guide{margin:17px 0}
+#pkHouse{margin-top:9px}
+#desk .view-watch{display:none}
+#stage #previewTag{display:none}
+#stage .stageLine{display:flex;gap:9px;justify-content:space-between}
+.previewTitle{color:var(--mint);font-size:14px;font-weight:600;letter-spacing:-.025em;white-space:nowrap}
+#webSettingsLinks{display:grid;gap:8px;margin:12px 0}
+#webSettingsLinks .pk-secondary{width:100%}
+#preferenceTarget{margin-block:17px}
+#webHealth{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-block:12px}
+#webHealth dt{color:var(--mute)}
+#webHealth dd{margin:0;text-align:right;font-size:14px;overflow-wrap:anywhere}
+.pk-links{display:grid;gap:9px;margin-top:14px}
+.pk-view>h2,#pages h2#studioHeading{margin:22px 0}
+.pk-view li+li{margin-top:12px}
+.pk-view li{font-size:15px;line-height:1.45;color:var(--mute)}
+#studio,#watchOptions,.watch-settings,.watch-settings fieldset{min-width:0;max-width:100%}
+.watch-settings fieldset{display:grid;gap:12px;border:0}
+.watch-settings output{float:right;color:var(--mint)}
+.watch-settings label.check{justify-content:flex-start}
+.watch-settings label.check input{min-height:21px}
+.watch-settings .pk-card{margin-top:12px}
+#savePhysical{position:sticky;bottom:15px;z-index:3;box-shadow:0 3px 22px #0005}
+#linkNotice:not([hidden]),#webReport:not([hidden]){display:block;color:var(--mint);background:#193631;border-radius:15px;padding:14px;overflow-wrap:anywhere}
+#linkNotice.danger:not([hidden]),#webReport.bad:not([hidden]){background:#44292c;color:#ffcbc0}
+#linkNotice{position:sticky;top:10px;z-index:4}
+#pages>[data-page=backup] .pk-checks input{width:21px;padding:0;flex:none}
+@media(min-width:881px){
+ #pkBoard .pk-hero{grid-template-columns:minmax(0,1fr) clamp(106px,28%,157px);padding-inline:22px}
+ #pkNav{position:sticky;top:10px;z-index:5;box-shadow:0 0 0 8px var(--paper)}
+ html{scroll-padding-top:97px}
+ #linkNotice{top:92px}
+}
+@media(max-width:880px){
+ #desk{padding-top:12px}
+ #toolbox #pkNav{margin:0}
+ #desk .view-watch{display:flex;width:100%;margin-top:8px}
+ #stage>.view-watch{max-width:350px;margin-bottom:16px}
+ body[data-web=start] #desk{display:flex;flex-direction:column-reverse}
+ body[data-web=start] #toolbox,body[data-web=start] #stage{width:100%}
+ #savePhysical{bottom:calc(82px + env(safe-area-inset-bottom))}
+ #pkBoard h1{font-size:clamp(23px,6.6vw,29px)}
+ #pages>[data-page=settings]{padding-inline:14px}
+ #desk #transports:not(#pkActions #transports){display:grid;grid-template-columns:1fr 1fr}
+}
+@media(max-width:560px){
+ header,.problem,#desk{width:calc(100% - 32px)}
+ body>header{height:64px}
+ .brand strong{font-size:19px}
+ .brand svg{margin-right:7px;height:34px;width:34px;padding:6px}
+ #pkActions #transports{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #pkActions #transports button{flex-direction:row;padding:10px 3px;min-height:45px}
+ #pkActions #transports button svg{width:18px;height:18px}
+ #stage .mono{font-size:10px;letter-spacing:.04em}
+ .previewTitle{font-size:12px}
+}
+@media(max-width:370px){
+ header,.problem,#desk{width:calc(100% - 22px)}
+ #pkActions #transports button{font-size:12px}
+ .brand strong{font-size:17px}
+ #stage .mono{font-size:9px}
+}

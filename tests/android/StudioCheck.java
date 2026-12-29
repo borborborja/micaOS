@@ -116,7 +116,27 @@ final class StudioCheck {
       "const input=$('petSheetFile');input.files=t.files;input.dispatchEvent(new Event('change'))})})()");
     until("$('recipe').textContent==='ChatGPT Pets' && $('size').textContent.includes('73 fotogrames') && !$('pets').inert");
     require("true".equals(js("$('petName').value==='Estel' && !$('pose').lastElementChild.disabled")),"ChatGPT sheet");
+    js("$('smoothPet').click()");
+    until("$('smoothPet').getAttribute('aria-pressed')==='true' && $('styleInfo').textContent.includes('144 × 156') && !$('pets').inert");
+    js("$('pixelPet').click()");
+    until("$('pixelPet').getAttribute('aria-pressed')==='true' && $('styleInfo').textContent.includes('36 × 39') && !$('pets').inert");
     js("$('ideaTab').click()");
+  }
+  void smoothPet()throws Exception{
+    ByteArrayOutputStream body=new ByteArrayOutputStream();
+    try(InputStream in=test.getContext().getAssets().open("Sol.micapet")){BackupArchive.pipe(in,body,PetFormat.LIMIT);}
+    byte[] data=body.toByteArray();
+    String payload=Base64.getEncoder().encodeToString(data);
+    require(data.length>65535&&Arrays.equals(data,PetShelf.pet(crc(data),payload)),"MPX2 file");
+    byte[] damaged=data.clone();damaged[376]=0;
+    require(!PetFormat.valid(damaged,0)&&!PetFormat.valid(Arrays.copyOf(data,data.length-1),0),"MPX2 invalid reference and missing tail");
+    test.runOnMainSync(()->{
+      PetView view=new PetView(activity,data,()->2);
+      view.layout(0,0,144,156);
+      android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(144,156,android.graphics.Bitmap.Config.ARGB_8888);
+      view.draw(new android.graphics.Canvas(image));
+      require(image.getPixel(0,0)==0xffff0000&&(image.getPixel(1,0)>>>24)==191&&image.getPixel(0,155)==0,"MPX2 rendered alpha");
+    });
   }
   void photo()throws Exception{
     String example;
@@ -263,7 +283,7 @@ final class StudioCheck {
       test.runOnMainSync(activity::openWorkshop);
       until("!$('quickPin').disabled && $('savedCount').textContent==='"+before.length()+" / 8'");
       until("$('adopt').disabled && $('browse').hidden && !$('catalog').children.length && $('appsTab').hidden && !$('designsTab').hidden && !window.Pocket");
-      petSheet();
+      petSheet();smoothPet();
       js("($('prompt').value='Un mussol blau amb ulleres i un mocador groc que es digui NiuTest',$('create').click())");
       until("$('species').value==='mussol' && $('eyes').value==='ulleres' && $('petName').value==='NiuTest'");
       js("$('keep').click()");

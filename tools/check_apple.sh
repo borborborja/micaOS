@@ -32,6 +32,7 @@ build/apple/check "$@"
 python3 tools/diary.py build/apple/Calendari.html
 python3 tools/atelier.py build/apple/Taller.html
 python3 tests/apple/workshop_inputs.py
+node tests/smooth.cjs build/apple/Sol.micapet
 "${swift[@]}" "${common[@]}" tests/apple/CalendarCheck.swift -o build/apple/calendar-check
 build/apple/calendar-check
 "${swift[@]}" "${common[@]}" "$src"/{Seed,Workshop}.swift tests/apple/StudioCheck.swift -o build/apple/studio

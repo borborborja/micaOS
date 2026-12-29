@@ -1,6 +1,6 @@
 # Catàleg d’esferes, mascotes i apps
 
-[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **0.9.0-rc15.9**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
+[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **0.9.0-rc15.10**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
 
 ## Des del mòbil
 
@@ -64,4 +64,4 @@ tipus|id|versió|bytes|crc32|sha256|color|títol|subtítol|icona|sha256_miniatur
 
 La segona línia descriu els camps de cada entrada. El tipus és `face`, `pet` o `app`. L’identificador té fins a 12 caràcters, comença amb una lletra minúscula i admet minúscules ASCII, dígits i guió baix. La versió és un enter d’1 a 65535 i el color va de 0 a 4. Fes servir una versió superior quan actualitzis una app o una esfera amb el mateix identificador. Els resums, el CRC i la icona s’escriuen en hexadecimal minúscul. Si no hi ha icona o imatge, posa-hi `-`.
 
-Els fitxers són `data/<sha256>.bin` i, opcionalment, `data/<sha256_miniatura>.png`. El generador compila les fonts MICA2. El rellotge valida el fitxer abans de demanar confirmació. Els límits d’entrada són 12 KiB per a MICA2, 2 KiB per a MICA1 i 40 094 o 51 326 bytes per a MPX1. Una adreça admet fins a 192 caràcters i el domini, fins a 80. Utilitza una ruta simple sense consultes, fragments, credencials ni espais.
+Els fitxers són `data/<sha256>.bin` i, opcionalment, `data/<sha256_miniatura>.png`. El generador compila les fonts MICA2. El rellotge valida el fitxer abans de demanar confirmació. Els límits d’entrada són 12 KiB per a MICA2, 2 KiB per a MICA1 i 40 094 o 51 326 bytes per a MPX1 i fins a 768 KiB per a MPX2. Per a les mascotes [d’estil suau](taller.md#importa-una-mascota-de-chatgpt-pets) cal la beta 10 al rellotge. Una adreça admet fins a 192 caràcters i el domini, fins a 80. Utilitza una ruta simple sense consultes, fragments, credencials ni espais.

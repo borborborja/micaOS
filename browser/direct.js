@@ -10,10 +10,15 @@ function dropStagedLink(){
 function prepareDirect(){
   const inside=$("embeddedControl")!==null;
   const liveSite=document.querySelector('meta[name="mica-site"]');
-  const target=inside?location.pathname:liveSite?"index.html":location.pathname.endsWith("/Pont/Mica-Web.html")?"../Installa-micaOS.html":"Installa-micaOS.html";
+  const target=inside?location.pathname:liveSite?"index.html":$("fwIncluded")?"https://borborborja.github.io/micaOS/":
+    location.pathname.endsWith("/Pont/Mica-Web.html")?"../Installa-micaOS.html":"Installa-micaOS.html";
   const installer=$("installer");
   $("openUpdate").href=target+"#actualitza";
   installer.href=target;installer.removeAttribute("target");installer.textContent="Torna a l’instal·lador";
+  if($("fwIncluded")){
+    installer.target="_blank";installer.textContent="Instal·lador general ↗";
+    $("openUpdate").textContent="Actualitzacions de la versió general ↗";
+  }
   if(inside){
     installer.onclick=e=>{
       e.preventDefault();

@@ -36,7 +36,10 @@ def run(sim):
             # Exercise the actual catalogue and the byte-exact Pocket exports.
             apps=sorted(p for p in (ROOT/"apps").glob("*.micaapp") if p.stem not in ("casa", "pomodoro", "tasques"))
             assert len(apps)==8 and apps[0].name=="aigua.micaapp"
-            contents=[app.read_bytes() for app in apps]
+            sample=Path(work)/"Sol.micapet"
+            subprocess.run(["node",ROOT/"tests/smooth.cjs",sample],check=True)
+            contents=[sample.read_bytes(),*(app.read_bytes() for app in apps)]
+            assert 65535<len(contents[0])<=768*1024
             for name,crc in (("Troc",0x972bc072),("Xispa",0x31594954)):
                 pet=(ROOT/"mascotes"/f"{name}.micapet").read_bytes()
                 assert len(pet)==51326 and zlib.crc32(pet)==crc
@@ -67,7 +70,8 @@ def run(sim):
                 assert 0x3c000000<address<0x3e000000
                 vm.request("pmemsave",val=address,size=2*466*466*2,filename=str(frames))
                 subprocess.run(["node",ROOT / "installer/qr-check.mjs",frames,QEMU],check=True)
-                for check in ("PIN lockout", "known networks, revision, privacy, alarm sound and torch OK", "profile OK", "24 full rows through PIN panel", "Opus transfer", "app v2, state and pet installed", "8 apps, 2 Android pets", "4 MICA2 faces and shortcuts", "home pages verified over HTTP", "signature rejected",
+                for check in ("PIN lockout", "priority, motion, diagnostics and atomic calendar OK", "MPX2 via AP OK",
+                              "known networks, revision, privacy, alarm sound and torch OK", "profile OK", "24 full rows through PIN panel", "Opus transfer", "app v2, state and pet installed", "8 apps, 2 Android pets", "4 MICA2 faces and shortcuts", "home pages verified over HTTP", "signature rejected",
                               f"review {fingerprint}", "cancellation kept app0"):
                     assert check in vm.trace(),check
                 release_symbols=symbols(BUILD / "firmware")

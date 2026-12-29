@@ -109,6 +109,11 @@ struct Checked {
   uint16_t hidden=0;
   bool list=false,focus=false,config=false;
 };
+static Files::Read checkPet(const uint8_t *raw,unsigned n,uint32_t crc,Pet::Info &info){
+  auto scratch=n>=4 && raw[3]=='2'?parser<Pet::Scratch>():nullptr;
+  if(n>=4 && raw[3]=='2' && !scratch)return Files::Retry;
+  return Pet::read(raw,n,crc,info,scratch.get())?Files::Ok:Files::Invalid;
+}
 Files::Read inspect(unsigned slot,const Files::Record &record,Checked &out){
   auto *raw=record.body.get();
   const auto n=record.size;
@@ -116,7 +121,7 @@ Files::Read inspect(unsigned slot,const Files::Record &record,Checked &out){
     out.hidden=uint16_t(Files::read16(raw));
     return (out.hidden&~Mini::hideable)?Files::Invalid:Files::Ok;
   }
-  if(slot==petSlot)return Pet::read(raw,n,record.crc,out.pet)?Files::Ok:Files::Invalid;
+  if(slot==petSlot)return checkPet(raw,n,record.crc,out.pet);
   if(isFace(slot) || Scene::packed(raw,n)){
     auto scene=parser<Scene::Program>();
     if(!scene)return Files::Retry;
@@ -573,7 +578,7 @@ const char *prepare(Transfer &t) {
   auto &ticket=t.ticket;
   ticket.token=t.token;ticket.crc=t.crc;
   ticket.local=t.link==Link::Catalogue;
-  ticket.bytes=uint16_t(t.size);
+  ticket.bytes=t.size;
   if(t.op=='-' || t.op=='S') {
     ticket.slot=uint8_t(t.slot);
     ticket.face=isFace(t.slot);
@@ -609,7 +614,9 @@ const char *prepare(Transfer &t) {
   if(checksum(t.data.get(),t.size)!=t.crc)return "!crc";
   if(t.op=='H')return prepareHome(t);
   if(t.op=='P') {
-    if(!Pet::read(t.data.get(),t.size,t.crc,t.pet) || strchr(t.pet.name,'|'))return "!format";
+    const auto checked=checkPet(t.data.get(),t.size,t.crc,t.pet);
+    if(checked==Files::Retry)return "!ram";
+    if(checked!=Files::Ok || strchr(t.pet.name,'|'))return "!format";
     if(ticket.local && strcmp(t.pet.name,t.expectedTitle))return "!format";
     if(idx.pet.bytes && idx.pet.crc==t.crc)return "!same";
     ticket.kind=Kind::Adopt;ticket.slot=petSlot;t.slot=petSlot;
@@ -837,7 +844,8 @@ bool submit(const Mica::Catalogue::Item &item,const uint8_t *bytes,size_t size,u
 }
 
 // @, verb, eight hex nonce digits, then verb-specific fields. Only a
-// continuation carries binary data, starting after its four-digit offset.
+// continuation carries binary data. Only a pet larger than 65535 bytes
+// uses six hex digits for both its declared length and every offset.
 bool input(Link source,const void *frame,size_t bytes) {
   if(!desk || !frame || bytes<10 || bytes>chunkSize+14 || Mica::locked || Mica::closing)return false;
   const auto *p=static_cast<const char *>(frame);
@@ -860,9 +868,10 @@ bool input(Link source,const void *frame,size_t bytes) {
       if(bytes!=10 || t.position!=t.size)return false;
       t.phase=Ready;
     } else {
-      if(bytes<=14 || !hex(p+10,4,offset) || offset!=t.position || bytes-14>t.size-t.position)return false;
-      memcpy(t.data.get()+t.position,p+14,bytes-14);
-      t.position+=unsigned(bytes-14);
+      const unsigned prefix=t.size>65535?16:14;
+      if(bytes<=prefix || !hex(p+10,prefix-10,offset) || offset!=t.position || bytes-prefix>t.size-t.position)return false;
+      memcpy(t.data.get()+t.position,p+prefix,bytes-prefix);
+      t.position+=unsigned(bytes-prefix);
     }
     t.time=now;
     return true;
@@ -885,7 +894,9 @@ bool input(Link source,const void *frame,size_t bytes) {
     t.hidden=mask;
   } else if(op=='+') {
     uint32_t size;
-    if(bytes!=23 || !hex(p+11,4,size) || !size || !hex(p+15,8,t.crc))return false;
+    const bool large=bytes==25 && p[10]=='P';
+    if((!large && bytes!=23) || !hex(p+11,large?6:4,size) || !size ||
+       large!=(size>65535) || !hex(p+(large?17:15),8,t.crc))return false;
     if(p[10]=='A' || p[10]=='F') {if(size>Scene::maxBytes)return false;}
     else if(p[10]=='P'){if(!Files::validSize(petSlot,size))return false;}
     else if(p[10]=='L'){if(size<15 || size>14+Mica::HomeOrder::limit)return false;}
@@ -1247,6 +1258,10 @@ void close() {
   Parser previous(desk->app);desk->app=nullptr;
   if(desk->graphic){desk->graphic->~Program();free(desk->graphic);desk->graphic=nullptr;}
 }
+bool smoothPet(){
+  Guard hold(mutex);
+  return desk && desk->index.available && desk->index.pet.unit;
+}
 bool pose(Pet::Pose &out,Mica::Mood mood,Mica::Tone tone,uint32_t ms,int direction,bool preview) {
   if(!desk)return false;
   Guard hold(mutex);
@@ -1256,8 +1271,12 @@ bool pose(Pet::Pose &out,Mica::Mood mood,Mica::Tone tone,uint32_t ms,int directi
   if(!info.bytes)return false;
   const auto *raw=preview?t.data.get():desk->pet.get();
   if(!raw)return false;
-  Pet::copy(out,info,raw,Pet::frame(info,mood,tone,ms,direction));
-  return true;
+  if(info.unit && !out.detail){
+    auto *mem=ps_malloc(sizeof(Pet::Plane));
+    if(!mem)return false;
+    out.detail.reset(new(mem) Pet::Plane{});
+  }
+  return Pet::copy(out,info,raw,Pet::frame(info,mood,tone,ms,direction));
 }
 #ifndef ARDUINO_ARCH_ESP32
 namespace Fixture {

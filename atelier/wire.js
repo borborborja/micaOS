@@ -44,7 +44,7 @@ function inventory(lines) {
       slots.add(f[1]);
       list.push({slot:+f[1],id:f[2],revision:+f[3],size:+f[4],crc:f[5],title:f[6],tint:+f[7],graphic,active:face&&f[8]==="1"});
     } else if(f[0]==="P" && !custom && f.length===5 && /^(57|73)$/.test(f[3]) &&
-              +f[1]===80+702*(+f[3]) && /^[a-f0-9]{8}$/.test(f[2]) && label(f[4],24))
+              /^[1-9]\d{0,5}$/.test(f[1]) && petSize(+f[1],+f[3]) && /^[a-f0-9]{8}$/.test(f[2]) && label(f[4],24))
       custom={slot:8,size:+f[1],crc:f[2],frames:+f[3],title:f[4]};
     else throw err();
   }
@@ -108,14 +108,15 @@ async function requestStudio(op,detail="",bytes=null) {
   try {
     if(bytes) {
       const digest=crc(bytes);
-      const header=enc.encode("@+"+id+op+hex(bytes.length,4)+digest);
+      const digits=op==="P"&&bytes.length>65535?6:4,chunk=162-digits;
+      const header=enc.encode("@+"+id+op+hex(bytes.length,digits)+digest);
       report("Enviant "+(op==="R"?"el repositori":op==="P"?"la mascota":op==="F"?"l’esfera":op==="H"?"Casa":op==="W"?"les xarxes":op==="T"?"les tasques":op==="Y"?"els ajustos de còpia":op==="B"?"els ajustos":op==="L"?"l’inici":"l’app")+"…",false,0);
       if(service.wide)await sender(concat(header,bytes));
       else {
         await sender(header);
-        for(let i=0;i<bytes.length;i+=158) {
-          const part=bytes.subarray(i,i+158);
-          await sender(concat(enc.encode("@:"+id+hex(i,4)),part));
+        for(let i=0;i<bytes.length;i+=chunk) {
+          const part=bytes.subarray(i,i+chunk);
+          await sender(concat(enc.encode("@:"+id+hex(i,digits)),part));
           const n=i+part.length;
           report("Enviant · "+Math.round(n*100/bytes.length)+" %",false,n/bytes.length);
         }

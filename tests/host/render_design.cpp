@@ -21,6 +21,7 @@ void halo_damage_f(float x0,float y0,float x1,float y1){
 void halo_damage_all(){halo_damage(0,0,HALO_W-1,HALO_H-1);}
 
 static Design::Surface surface{};
+static HaloBackdrop background{};
 static uint16_t partial[HALO_W*HALO_H];
 static unsigned comparisons;
 static void check(const char *id,int page,int frame){
@@ -28,7 +29,9 @@ static void check(const char *id,int page,int frame){
   for(int b=0;b<HALO_BANDS;++b){
     const int first=b*HALO_ROWS,rows=min(HALO_ROWS,HALO_H-first);
     hb={screen+first*HALO_W,first,rows,0,HALO_W-1,0,HALO_W};
-    surface.draw();
+    // Independent reference: draw each original layer even when the
+    // production renderer can combine the entire image stack.
+    for(unsigned j=0;j<surface.count;++j)surface.art[j].draw(surface.lines);
     const int x=leftEdge[b],end=rightEdge[b],width=end-x+1;
     if(width<=0)continue;
     // The device draws into a trimmed buffer and splits across two cores.
@@ -54,8 +57,11 @@ static void check(const char *id,int page,int frame){
 int main(){
   using namespace Scene;
   setup();
+  surface.background=&background;
   unsigned version=0;
-  for(const char *id:{"face-meridia","face-marea","face-refugi","face-radar","app-pot","app-ritme","app-llanterna","stress"}){
+  for(const char *id:{"face-meridia","face-marea","face-refugi","face-radar","app-pot","app-ritme","app-llanterna","stress",
+                      "face-aire_bosc","face-aire_brasa","face-aire_iris","face-aire_litoral","face-aire_orbita"}){
+    const bool layered=!strncmp(id,"face-aire_",10);
     std::ifstream in(std::string("build/designs/")+id+".mic2",std::ios::binary);
     assert(in.good());
     std::vector<uint8_t> bytes(std::istreambuf_iterator<char>(in),{});
@@ -83,9 +89,14 @@ int main(){
         else if(!p.face){state.reg[0]=frame*175;state.reg[1]=frame%8+1;}
         HaloView view;
         if(frame>=60)view={float(71-frame),float(frame-60),.77f+.014f*(frame-60),.63f,true};
+        if(layered && !dim && frame>=24 && frame<60){
+          const float t=(frame-24)/36.f;
+          view={-194.4f+367.f*t,70.3f-101.f*t,.56f+t*.47f,.25f+t*.75f,false};
+        }
         resetDamage();
         const auto color=frame<51?0x33DDCCu:0xEE88FFu;
         assert(surface.layout(p,page,state,d,view,color,version));
+        if(layered)assert(background.count==(!dim&&!view.over?6:0));
         check(id,page,frame);
         resetDamage();
         const auto count=surface.evaluations;
@@ -95,6 +106,6 @@ int main(){
       }
     }
   }
-  printf("MICA2 · %u frames match complete redraws, identical frames idle · surface %zu bytes\n",
-         comparisons,sizeof(surface));
+  printf("MICA2 · %u frames match complete redraws, identical frames idle · surface %zu, backdrop %zu bytes\n",
+         comparisons,sizeof(surface),sizeof(background));
 }

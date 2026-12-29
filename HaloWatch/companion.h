@@ -347,7 +347,8 @@ static void options_layout(const HaloView &v) {
     case 6:value=ui.dnd?yes:no;break;
     case 7:value=ui.economy?yes:no;break;
     case 8:value=tr({"Shortcuts","Atajos","Dreceres","Scorciatoie"});break;
-    case 9:value=ui.pixel?tr({"Pixel","Píxel","Píxel","Pixel"}):"Halo";break;
+    case 9:value=!ui.pixel?"Halo":Studio::smoothPet()?tr({"Smooth","Suave","Suau","Morbido"}):
+      tr({"Pixel","Píxel","Píxel","Pixel"});break;
   }
   l.label(t_title,tr(optLabels[optionPage]),CX,108,TEXT,1,327);
   l.pill(CX,232,400,111,0x202426);

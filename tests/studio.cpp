@@ -43,13 +43,14 @@ static string readApp(const string &name) {
   return string(std::istreambuf_iterator<char>(file),{});
 }
 static string announce(const string &data,char kind='A') {
-  return string("@+deadbeef")+kind+hex(unsigned(data.size()),4)+hex(checksum(data.data(),data.size()));
+  return string("@+deadbeef")+kind+hex(unsigned(data.size()),data.size()>65535?6:4)+hex(checksum(data.data(),data.size()));
 }
 static void transfer(const string &data,char kind='A',bool altered=false) {
   assert(send(announce(data,kind)));
   assert(!send("@?deadbeef") && !send("@=deadbeef") && !send("@:deadbeef0001x"));
-  for(unsigned i=0;i<data.size();i+=chunkSize) {
-    auto packet="@:deadbeef"+hex(i,4)+data.substr(i,chunkSize);
+  const unsigned digits=data.size()>65535?6:4,chunk=chunkSize+4-digits;
+  for(unsigned i=0;i<data.size();i+=chunk) {
+    auto packet="@:deadbeef"+hex(i,digits)+data.substr(i,chunk);
     if(altered && !i)packet.back()^=4;
     assert(send(packet) && !send(packet));
     assert(next().empty());
@@ -72,6 +73,73 @@ static void approve(const string &expected="+",bool yes=true) {
 }
 static Catalog all(){Catalog c;catalog(c);return c;}
 static string drop(int slot,uint32_t crc){return "@-deadbeef"+std::to_string(slot)+hex(crc);}
+static string smoothAtlas(unsigned frames,unsigned unit){
+  string atlas(Pet::detailHeader+2*frames,'\0');
+  atlas.replace(0,4,"MPX2");atlas[4]=char(frames);atlas[6]=3;atlas[7]=char(unit);
+  atlas.replace(8,3,"Sol");atlas[35]=char(255);atlas[39]=char(255);
+  for(unsigned f=0;f<frames;++f){
+    // Opaque red, three lower coverages, overlapping repeats, transparent
+    // background. Deliberately exceed 64 KiB with literal colour blocks.
+    string cell("\x03\xc1\x81\x41\x01\xc1\x04\x00",8);
+    for(unsigned i=0;i<10;++i){
+      cell+=char(127);cell+=string(128,char(193+((f+i)&1)));
+    }
+    unsigned left=156*unit*unit-1288;
+    while(left){
+      unsigned count=std::min(66u,left);
+      if(count<3)cell+=char(count-1),cell+=string(count,0);
+      else cell+=char(128+count-3),cell+=char(0);
+      left-=count;
+    }
+    atlas[Pet::detailHeader+2*f]=char(cell.size());
+    atlas[Pet::detailHeader+2*f+1]=char(cell.size()>>8);
+    atlas+=cell;
+  }
+  return atlas;
+}
+static void checkSmooth(uint32_t old){
+  for(unsigned unit:{8u,12u}){
+    auto data=smoothAtlas(unit==8?57:73,unit);
+    assert(data.size()>65535 && data.size()<Pet::maxBytes);
+    const unsigned start=Pet::detailHeader+2*data[4];
+    Pet::Scratch scratch;
+    Pet::Info info;
+    auto valid=[&](const string &s){
+      return Pet::read(reinterpret_cast<const uint8_t *>(s.data()),s.size(),1,info,&scratch);
+    };
+    assert(valid(data) && !valid(data+"x") && !valid(data.substr(0,data.size()-1)));
+    for(unsigned off:{7u,Pet::detailHeader+1,start+6}){
+      auto corrupt=data;
+      corrupt[off]=0;
+      assert(!valid(corrupt));
+    }
+    auto corrupt=data;corrupt[start+1]=64;assert(!valid(corrupt));
+    assert(!send("@+deadbeefP0c000100000000") && !send("@+deadbeefA01000000000000"));
+    assert(send(announce(data,'P')));
+    assert(!send("@:deadbeef0000X") && send("@:deadbeef000000X"));
+    hostms+=15001;assert(next()=="!timeout" && all().pet.crc==old);
+    transfer(data,'P',true);assert(next()=="!crc" && all().pet.crc==old);
+    transfer(corrupt,'P');assert(next()=="!format" && all().pet.crc==old);
+    transfer(data,'P');approve("!declined",false);assert(all().pet.crc==old);
+    transfer(data,'P');auto ticket=request();
+    assert(ticket.bytes==data.size() && all().pet.crc==old);
+    Pet::Pose out;
+    assert(pose(out,Mica::Thinking,Mica::Tone::Calm,0,-1,true) && out.detail);
+    auto *plane=out.detail.get();
+    assert(plane->width==12*unit && plane->height==13*unit && plane->index==45);
+    assert(plane->rgb[0]==0xf8 && plane->alpha[0]==0xfb && plane->alpha[1]==0x84 &&
+           plane->rgb[4]==0xf8 && plane->bounds[0]==0 && plane->bounds[1]==plane->width-1 &&
+           plane->bounds[plane->height*2-2]>plane->bounds[plane->height*2-1]);
+    assert(decide(ticket.token,true) && next()=="+");Fixture::reboot();
+    assert(all().pet.bytes==data.size() && all().pet.crc==ticket.crc && !all().damaged);
+    assert(pose(out,Mica::Idle,Mica::Tone::Calm,0,15) && out.detail.get()==plane &&
+           plane->index==(unit==8?0:72) && plane->rgb[8]==0xf8);
+    assert(pose(out,Mica::Idle,Mica::Tone::Calm,245,-1) && plane->index==1 && plane->rgb[8]==0xe007);
+    old=ticket.crc;
+  }
+  assert(send(drop(petSlot,old)));approve();
+  std::cout<<"MPX2 57/73 poses, alpha, six-digit BLE offsets, timeout, CRC, consent and MW3 persistence OK\n";
+}
 static string layout() {
   assert(send("@Kdeadbeef4") && !busy() && !send("@?deadbeef"));
   const string line=next();
@@ -625,7 +693,7 @@ int main() {
   assert(open(3) && show(view,0) && !strcmp(view.value,"Inspira"));
   hostms+=4000;assert(show(view) && !strcmp(view.value,"Expira"));
   hostms+=6000;assert(show(view) && !strcmp(view.value,"Molt bé"));close();poll();
-  string atlas(Pet::maxBytes,'\0');
+  string atlas(Pet::pixelBytes,'\0');
   atlas.replace(0,4,"MPX1");atlas[4]=73;atlas[6]=3;atlas.replace(8,3,"Gat");
   transfer(atlas,'P');assert(next()=="!format");
   for(int n=0;n<73;n++)memset(atlas.data()+80+Pet::stride*n,0x21,15);
@@ -647,7 +715,7 @@ int main() {
   assert(send("@?deadbeef") && next().find("H|415|")==0);
   for(unsigned i=0;i<8;i++)assert(next().find("A|"+std::to_string(i)+"|")==0);
   assert(next().find("P|51326|")==0 && next()=="=");
-  assert(send(drop(petSlot,petCRC)));approve();assert(!strcmp(Mica::prefs.name,"Mica") && !all().pet.bytes);
+  checkSmooth(petCRC);assert(!strcmp(Mica::prefs.name,"Mica") && !all().pet.bytes);
   Fixture::damage(4);Fixture::reboot();
   assert(!open(4) && (all().damaged==16));
   for(unsigned i=0;i<8;i++) {assert(send(drop(i,all().apps[i].crc)));approve();}

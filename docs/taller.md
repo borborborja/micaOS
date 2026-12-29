@@ -60,7 +60,7 @@ El generador ofereix catorze cossos i variacions de les peces. Per fer una forma
 
 1. Connecta [Mica Pocket per Bluetooth](pocket.md) o obre el **Taller** del panell Wi-Fi. Selecciona la mascota i prem **Envia al rellotge**. Mantén l’app o el navegador en primer pla.
 2. Espera que aparegui la previsualització a la pantalla rodona. Compara el nom i les vuit xifres hexadecimals. Si coincideixen, toca **Adopta** abans de 45 segons. Si prefereixes la mascota que ja tenies, toca **Cancel·la**.
-3. Quan el taller confirmi la lectura del canvi, torna a l’esfera **Mica**. L’adopció posa el nom de la mascota al rellotge i activa l’estil píxel. Ara pots desconnectar. El rellotge escull el gest quan l’acarones, quan escolta i quan et respon.
+3. Quan el taller confirmi la lectura del canvi, torna a l’esfera **Mica**. L’adopció posa el nom de la mascota al rellotge i activa el personatge amb l’estil del fitxer. Ara pots desconnectar. El rellotge escull el gest quan l’acarones, quan escolta i quan et respon.
 4. Per tornar al personatge inicial, prem **Restaura** al costat de la mascota del rellotge i confirma-ho al canell. El nom torna a ser Mica si encara era el de la mascota retirada.
 
 ![Aprovació al canell amb el nom i el codi corresponent](previews/troc-approve.png)
@@ -75,8 +75,9 @@ A **Importa → Tria un fitxer**, obre [la Xispa](../mascotes/Xispa.micapet), [e
 
 1. Desa el full complet d’animacions de la teva mascota en PNG o WebP estàtic amb fons transparent. A Android, obre **Rellotge → Catàleg → Mascotes → Importa de ChatGPT Pets**. També pots obrir **Taller → Mascotes → Mascota de ChatGPT** o **Importa**.
 2. Tria el full a **Baixades**. La conversió es fa al dispositiu. Si has triat **Des d’una foto** i el taller reconeix un full complet, importa els moviments directament.
-3. Revisa **En repòs**, **Saluda**, **Salta** i les altres animacions. Si el full té onze files, prova també **Mira al voltant**. Escriu el nom i toca **Desa a la col·lecció** o **Exporta .micapet** per conservar una còpia.
-4. Connecta la Mica per Bluetooth, toca **Envia al rellotge** i confirma el canvi al canell. El rellotge pot tenir una mascota personalitzada activa. Conserva una còpia de l’anterior si vols recuperar-la.
+3. Sota la imatge, toca **Píxel** o **Suau**. Pots comparar els estils i la mida sense triar de nou el fitxer. També pots seleccionar l’estil a **Importa** abans d’obrir el full.
+4. Revisa **En repòs**, **Saluda**, **Salta** i les altres animacions. Si el full té onze files, prova també **Mira al voltant**. Escriu el nom i toca **Desa a la col·lecció** o **Exporta .micapet** per conservar una còpia.
+5. Connecta la Mica per Bluetooth, toca **Envia al rellotge** i confirma el canvi al canell. El rellotge pot tenir una mascota personalitzada activa. Conserva una còpia de l’anterior si vols recuperar-la.
 
 El full ha de tenir vuit columnes i nou o onze files. El taller admet fins a 20 MiB i còpies redimensionades proporcionalment de 384 a 3.072 píxels d’amplada. Per conservar els detalls, utilitza preferentment l’original amb cel·les de 192 × 208 píxels.
 
@@ -85,7 +86,24 @@ El full ha de tenir vuit columnes i nou o onze files. El taller admet fins a 20 
 | 1.536 × 1.872 | Nou files de 6, 8, 8, 4, 5, 8, 6, 6 i 6 fotogrames. En total, 57. |
 | 1.536 × 2.288 | Les nou files anteriors i dues files completes amb setze direccions de mirada. En total, 73. |
 
-Les cel·les sense ús, a la dreta de cada fila, han de ser completament transparents. Una captura de pantalla o un retrat solt no conté els moviments. La conversió local ajusta cada fotograma a 36 × 39 píxels, amb quinze colors i transparència. Es poden perdre detalls fins. Conserva l’original i revisa la previsualització.
+Les cel·les sense ús, a la dreta de cada fila, han de ser completament transparents. Una captura de pantalla o un retrat solt no conté els moviments. Conserva el fitxer original per tornar-lo a importar amb més detall.
+
+| Estil | Imatge per fotograma | Quan convé |
+|---|---|---|
+| **Píxel** | 36 × 39, quinze colors i transparència | És l’opció inicial. Ocupa poc, s’envia de pressa i pots editar la graella amb **Dibuixa**. |
+| **Suau** | Fins a 144 × 156, 63 colors i transparència gradual | Conserva més detall als ulls i als contorns. Pots editar els colors. Necessita [la beta 10 o posterior](pocket-copies-ota.md) al rellotge. |
+
+El botó **Exporta .micapet** i la col·lecció guarden l’estil que veus. Un fitxer antic en píxel ja ha perdut els detalls de la font. Si només tens aquest fitxer, podràs continuar fent-lo servir. Si conserves el PNG o WebP de ChatGPT Pets, torna’l a importar i toca **Suau**.
+
+El taller fa la conversió localment. La mascota que es veu pixelada està completament carregada. L’estil suau porta més dades i l’enviament per Bluetooth pot trigar més. Per a fitxers grans també pots obrir el **Taller** des del [punt d’accés de la Mica](mica-web.md).
+
+#### Format de les mascotes suaus
+
+Un `.micapet` MPX2 manté els índexs dels 57 o 73 gestos de MPX1. Després de la signatura, els bytes 4–6 indiquen el nombre de fotogrames, el caràcter i la longitud UTF-8 del nom. El byte 7 conté la unitat de la graella, 12 per a 144 × 156 i 8 per a 96 × 104. El nom ocupa els bytes 8–31 amb farciment de zeros. La paleta de 64 triples RGB arriba fins al byte 223. L’índex zero es reserva per a la transparència.
+
+A partir del byte 224 hi ha una longitud de dos bytes en ordre de menys a més pes per fotograma, seguida de les dades dels fotogrames en ordre. Cada cel·la és independent. Els codis 0–127 introdueixen entre 1 i 128 índexs literals. Els codis 128–191 repeteixen l’índex següent i els codis 192–255 copien des d’una distància anterior de dos bytes dins la mateixa cel·la. En tots dos casos, els sis bits baixos més tres indiquen la quantitat. Cada índex visible té sis bits de color i dos de cobertura. El valor zero és transparent.
+
+El taller baixa a 96 × 104 quan la primera conversió supera 768 KiB. Per sobre de 65.535 bytes, el protocol del taller utilitza sis dígits hexadecimals per a la mida i els desplaçaments i el registre `MW3` de la plaça 8 en desa la mida en quatre bytes. Les altres places mantenen els límits anteriors.
 
 ![Diferents posicions de la guineu del taller](previews/foxx.png)
 
@@ -122,7 +140,7 @@ Les quatre esferes MICA2 d’exemple sumen **2.717 bytes** compilats. Les tres a
 
 El visor de Casa utilitza aproximadament 740 KiB de PSRAM per als dos fotogrames i la descodificació JPEG quan obres la càmera. Els allibera quan es tanquen el visor i la connexió.
 
-Una mascota ocupa 40.094 o 51.326 bytes. El sistema de fitxers utilitza blocs i metadades, de manera que la diferència d’espai lliure pot ser superior o inferior a la mida dels fitxers. Les notes de veu comparteixen aquest espai. Convé exportar les notes abans de fer lloc.
+Una mascota en píxel ocupa 40.094 o 51.326 bytes. Una de suau pot ocupar fins a 768 KiB. La mida exacta apareix al Taller abans d’enviar-la. El sistema de fitxers utilitza blocs i metadades, de manera que la diferència d’espai lliure pot ser superior o inferior a la mida dels fitxers. Les notes de veu comparteixen aquest espai. Convé exportar les notes abans de fer lloc.
 
 El firmware conserva el motor de les miniaplicacions, les funcions del sistema i el catàleg que serveix el panell web. Quan en retires una, alliberes el fitxer instal·lat, l’estat i la memòria de treball corresponent. Les dues ranures de firmware, la partició de música i l’espai per a notes tenen límits independents. Consulta les [mesures d’emulació](release-checks.md).
 

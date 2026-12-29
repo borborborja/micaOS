@@ -131,9 +131,13 @@ async function createAI(){
 function drawPose(canvas,bytes,index) {
   const target=canvas.getContext("2d");
   const tmp=drawing;
-  const context=tmp.getContext("2d"),im=context.createImageData(36,39);
+  const smooth=detailed(bytes),unit=smooth?bytes[7]:3;
+  if(tmp.width!==unit*12){tmp.width=unit*12;tmp.height=unit*13}
+  const context=tmp.getContext("2d"),im=context.createImageData(tmp.width,tmp.height);
+  index=Math.max(0,Math.min(index,bytes[4]-1));
   const start=80+Math.max(0,Math.min(index,bytes[4]-1))*702;
-  for(let i=0;i<1404;i++){
+  if(smooth)drawDetail(im,bytes,index);
+  else for(let i=0;i<1404;i++){
     const packed=bytes[start+(i>>1)],color=i%2?packed&15:packed>>4;
     if(color){
       im.data[4*i]=bytes[32+color*3];im.data[4*i+1]=bytes[33+color*3];
@@ -141,7 +145,8 @@ function drawPose(canvas,bytes,index) {
     }
   }
   context.putImageData(im,0,0);
-  target.clearRect(0,0,canvas.width,canvas.height);target.imageSmoothingEnabled=false;
+  target.clearRect(0,0,canvas.width,canvas.height);target.imageSmoothingEnabled=smooth;
+  canvas.style.imageRendering=smooth?"auto":"pixelated";
   target.drawImage(tmp,0,0,canvas.width,canvas.height);
 }
 function stopAnimation(){cancelAnimationFrame(animated);animated=0}
@@ -205,10 +210,36 @@ function revealDesign() {
   if(service.reveal)service.reveal();
   else $("pets").scrollIntoView({block:"start",behavior:"auto"});
 }
-let petSheet=false;
+let petSheet=null;
+function describeFinish(){
+  const smooth=detailed(atlas),unit=smooth?atlas[7]:3;
+  $("petFinish").hidden=!importMode;
+  $("petStyles").hidden=!petSheet;
+  $("pixelPet").setAttribute("aria-pressed",!smooth);
+  $("smoothPet").setAttribute("aria-pressed",smooth);
+  $("paintTab").hidden=smooth;
+  $("styleInfo").textContent=(smooth?"Suau":"Píxel")+" · "+unit*12+" × "+unit*13+" · "+format(atlas.length)+
+    (smooth?" · Més detall. L’enviament triga més i cal la beta 10 o posterior al rellotge.":
+    petSheet?" · Petit i ràpid d’enviar.":" · Per obtenir més detall, importa el PNG o WebP original.");
+}
+async function switchFinish(smooth){
+  if(!petSheet||smooth===detailed(atlas))return;
+  const sheet=petSheet,name=$("petName").value,nature=$("nature").value;
+  report(smooth?"Preparant la versió suau…":"Preparant la versió píxel…");
+  const next=sheet[smooth?"smooth":"pixel"]||await fromAtlas(sheet.source,false,smooth?12:3);
+  if(removed||sheet!==petSheet)return;
+  // Keep the edits to both versions while comparing. Release the original
+  // sheet as soon as the second conversion has finished.
+  sheet[detailed(atlas)?"smooth":"pixel"]=atlas;
+  applyFile(next,sheet);
+  sheet.source=null;
+  $("petName").value=name;$("nature").value=nature;
+  $("importStyle").value=smooth?"smooth":"pixel";
+  updateSpec();report("");
+}
 function updateSpec() {
   if(!atlas)return;
-  titlePet();
+  titlePet();describeFinish();
   $("size").textContent=atlas[4]+" fotogrames · "+format(atlas.length);
   $("recipe").textContent=importMode?(petSheet?"ChatGPT Pets":"Full importat"):choices.species.find(x=>x[0]===config.species)[1]+" · "+$("nature").selectedOptions[0].text;
   $("pose").lastElementChild.disabled=atlas[4]===57;
@@ -223,23 +254,24 @@ function editView(value){
   }
   $("parts").hidden=importMode;
   $("coatBadge").hidden=!config.coat;
-  $("recolor").hidden=!importMode;
+  $("palettePanel").hidden=!importMode;
   $("bodyColor").parentElement.parentElement.hidden=importMode;
 }
 function changeDesign(recipe) {
   const checked=validateRecipe(recipe);
-  importMode=false;config={...checked};delete config.name;
+  petSheet=null;importMode=false;config={...checked};delete config.name;
   for(const key of Object.keys(defaults))$(key).value=config[key];
   if(checked.name)$("petName").value=checked.name;
   atlas=generate(config);editView(editing);updateSpec();
 }
-function applyFile(bytes,sheet=false){
+function applyFile(bytes,sheet=null){
   const info=mpxInfo(bytes);
   petSheet=sheet;
   importMode=true;atlas=bytes.slice();$("petName").value=info.name;
   $("nature").value=info.nature;
   const palette=$("recolor");palette.replaceChildren();
-  for(let i=1;i<=15;i++){
+  $("palettePanel").open=!detailed(bytes);
+  for(let i=1;i<=(detailed(bytes)?63:15);i++){
     const color=el("input");color.type="color";color.setAttribute("aria-label","Color "+i);
     color.value=webColor(bytes.slice(32+3*i,35+3*i));
     color.oninput=()=>{atlas.set(rgb(color.value),32+3*i);updateSpec()};
@@ -407,6 +439,8 @@ function setupCreator(){
     catch(e){report(e.message,true);$("petName").focus()}
   };
   $("petImport").onclick=()=>$("petFile").click();
+  $("pixelPet").onclick=()=>petTask(()=>switchFinish(false));
+  $("smoothPet").onclick=()=>petTask(()=>switchFinish(true));
   $("fromChatGPT").onclick=$("importChatGPT").onclick=()=>$("petSheetFile").click();
   $("petSheetFile").onchange=$("petFile").onchange=e=>{
     const file=e.target.files[0];e.target.value="";

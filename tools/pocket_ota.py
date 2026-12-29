@@ -1,7 +1,7 @@
 """Opt-in signature for the beta firmware carried in Mica Pocket.
 
 The release key and .mica format are unchanged. Only explicitly opted-in
-test watches accept this separate board/domain and only via Pocket.
+test watches accept this separate board/domain via Pocket or Mica Web.
 """
 import base64
 import hashlib
@@ -18,7 +18,7 @@ PUBLIC = Path(__file__).with_name("ota-pocket.spki")
 PRIVATE = ota.ROOT / "private-mica" / "pocket-ota.pem"
 PROOF = ota.OUT / "pocket.header"
 MAGIC = b"MPKT-S3-175C"
-BETA = 9
+BETA = 10
 
 
 def public_key():

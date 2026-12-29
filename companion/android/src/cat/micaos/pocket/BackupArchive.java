@@ -47,12 +47,13 @@ final class BackupArchive {
       throw new Problem("No hi ha prou espai lliure al mòbil per preparar la còpia.");
   }
   static int limit(String name)throws IOException{
+    if(name.equals("mica/slot-08.mw"))return PetFormat.LIMIT+24;
     if(name.matches("mica/slot-(0[0-9]|1[0-3])\\.mw"))return 51400;
     if(name.matches("mica/R[0-9]{3,10}\\.(mca|pcm)"))return 0xfe0000;
     if(name.equals("mica/music.hwm"))return 0x700000;
     if(name.matches("pocket/notes/[0-9]{1,18}\\.(ogg|wav)"))return 1024<<20;
     if(name.matches("pocket/notes/[0-9]{1,18}\\.(ogg|wav)\\.(marks|origin|name|summary|tags|txt)"))return 8<<20;
-    if(name.matches("pocket/pets/[0-9a-f]{8}\\.json"))return 75000;
+    if(name.matches("pocket/pets/[0-9a-f]{8}\\.json"))return PetFormat.JSON_LIMIT;
     if(name.matches("pocket/repos/[0-9a-f]{64}\\.repo"))return Repositories.INDEX_LIMIT+193;
     throw new Problem("La còpia conté un nom o un tipus de fitxer no admès.");
   }

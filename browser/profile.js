@@ -23,7 +23,7 @@ function checkedPets(pets){
   if(!pets||typeof pets.items!=="object"||!pets.items||Object.keys(pets.items).length>8)throw invalid();
   const items={};
   for(const [id,p] of Object.entries(pets.items)){
-    if(!/^[a-f0-9]{8}$/.test(id)||typeof p?.payload!=="string"||p.payload.length>70000)throw invalid();
+    if(!/^[a-f0-9]{8}$/.test(id)||typeof p?.payload!=="string"||p.payload.length>1048576)throw invalid();
     const raw=decode(p.payload);mpxInfo(raw);
     if(crc(raw)!==id)throw invalid();
     items[id]={payload:p.payload,recipe:p.recipe?checkRecipe(p.recipe):null};
@@ -41,13 +41,13 @@ async function validated(data,overlays=new Map()){
   const guest=await createSimulator(program,localTime(0));
   for(const [slot,raw] of data.files.entries()){
     if(raw==="")continue;
-    if(typeof raw!=="string"||raw.length>70000)throw bad();
+    if(typeof raw!=="string"||raw.length>(slot===8?1048576+32:70000))throw bad();
     const file=decode(raw);
-    scratch(guest).set(file);
+    scratch(guest,slot).set(file);
     if(!guest.webLoad(slot,file.length))throw bad();
   }
   for(const [slot,bytes] of overlays){
-    scratch(guest).set(bytes);
+    scratch(guest,slot).set(bytes);
     if(!guest.webPackage(slot,bytes.length))throw bad();
   }
   if(!guest.webMount())throw bad();
@@ -253,7 +253,7 @@ function setupProfiles(){
     const file=$("archive").files[0];
     if(!file)return;
     try{
-      if(file.size>1600000)throw Error("Fitxer massa gran.");
+      if(file.size>archiveLimit)throw Error("Fitxer massa gran.");
       const content=await file.text();
       if(!content.startsWith("MWEB1."))throw Error("Selecciona un perfil xifrat .micaweb.");
       wipePass();importing=content;profileView();feedback("profileReport");$("phrase").focus();

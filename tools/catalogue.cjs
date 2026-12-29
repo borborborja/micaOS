@@ -6,6 +6,7 @@ const fs=require("node:fs"),path=require("node:path"),zlib=require("node:zlib");
 const {createHash}=require("node:crypto");
 const {execFileSync}=require("node:child_process");
 const sdk=require("../sdk/mica.js");
+const pet=require("../sdk/pet.js");
 const root=path.join(__dirname,"..");
 const hash=data=>createHash("sha256").update(data).digest("hex");
 const crc=data=>zlib.crc32(data).toString(16).padStart(8,"0");
@@ -21,18 +22,12 @@ function builtins(){
     files("apps",".micaapp"),files("designs/apps",".micaapp"));
 }
 function describe(file){
-  check(fs.statSync(file).size<=65536,"Fitxer massa gran");
-  const bytes=fs.readFileSync(file),ext=path.extname(file);
+  const ext=path.extname(file);
+  check(fs.statSync(file).size<=(ext===".micapet"?pet.detailLimit:65536),"Fitxer massa gran");
+  const bytes=fs.readFileSync(file);
   if(ext===".micapet"){
-    check(bytes.subarray(0,4).toString()==="MPX1" && [57,73].includes(bytes[4]) &&
-      bytes.length===80+bytes[4]*702 && bytes[5]<=3 && bytes[6]>=1 && bytes[6]<=24 &&
-      !bytes[7] && !bytes.subarray(8+bytes[6],32).some(Boolean),"MPX1 invàlid");
-    for(let i=80;i<bytes.length;i+=702){
-      let occupied=0;
-      for(const value of bytes.subarray(i,i+702))occupied+=Number(!!(value&15))+Number(!!(value>>4));
-      check(occupied>=8&&occupied<1404,"Fotograma invàlid");
-    }
-    const title=new TextDecoder("utf-8",{fatal:true}).decode(bytes.subarray(8,8+bytes[6]));
+    check(["MPX1","MPX2"].includes(bytes.subarray(0,4).toString()),"MPX1 o MPX2 invàlid");
+    const {name:title}=pet.mpxInfo(bytes);
     return {kind:"pet",id:"pet_"+crc(bytes),revision:1,bytes,title,
       subtitle:bytes[4]+" fotogrames",tint:bytes[5],icon:"-",pet:true};
   }
@@ -70,8 +65,10 @@ async function renderer(wasm){
       for(let y=0;y<height;y++)for(let x=0;x<width;x++)
         if((x-232.5)**2+(y-232.5)**2>233**2)frame.writeUInt32BE(0,(y*width+x)*4);
     }else if(item.pet){
-      width=36;height=39;frame=Buffer.alloc(width*height*4);
-      for(let i=0;i<width*height;i++){
+      const unit=pet.detailed(b)?b[7]:3;
+      width=12*unit;height=13*unit;frame=Buffer.alloc(width*height*4);
+      if(pet.detailed(b))pet.drawDetail({width,height,data:frame},b,0);
+      else for(let i=0;i<width*height;i++){
         const color=(b[80+(i>>1)]>>(i%2?0:4))&15;
         if(color){b.copy(frame,4*i,32+3*color,35+3*color);frame[4*i+3]=255}
       }
@@ -95,7 +92,7 @@ async function build(name,dest,inputs,previewDir=null,wasm=null){
       check(label(title,kind==="pet"?24:22) && (!subtitle||label(subtitle,30)),"Títol o descripció no vàlids");
       check(revision>=1 && revision<=65535 && Number.isInteger(revision) &&
         Number.isInteger(tint) && tint>=0 && tint<=4 && /^(?:[a-f0-9]{16}|-)$/.test(icon),"Metadades no vàlides");
-      check(bytes.length>0 && bytes.length<=(kind==="pet"?51326:12288),"El paquet supera el límit");
+      check(bytes.length>0 && bytes.length<=(kind==="pet"?pet.detailLimit:12288),"El paquet supera el límit");
       const sha=hash(bytes);
       assets.set(sha+".bin",bytes);
       let pic=render?.(p);

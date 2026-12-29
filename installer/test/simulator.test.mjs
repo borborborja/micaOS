@@ -1,3 +1,4 @@
+import {panelTab} from "../fixtures/panel.mjs";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright-core";
@@ -188,6 +189,7 @@ test("temporary network and portal share settings and notes with the WASM watch 
   await frame.locator("#pin").fill(pin);
   await frame.locator("#login button").click();
   await frame.locator("#panel").waitFor();
+  await panelTab(page,"settings");
   assert.ok(await frame.locator("#bridge").isDisabled());
   assert.ok(await frame.locator("[name=password]").isDisabled());
   await frame.locator("[name=name]").fill("Corall");
@@ -203,7 +205,8 @@ test("temporary network and portal share settings and notes with the WASM watch 
   page.once("dialog",d=>d.accept());
   await frame.locator(".note .danger").click();
   await frame.locator(".note").waitFor({state:"detached"});
-  await frame.locator("[data-tab=system]").click();
+  await panelTab(page,"start");
+  await frame.locator("[data-action=update]").click();
   assert.ok(await frame.locator("#package").isDisabled());
   await frame.locator("#update").click();await stage(4);
   await finger(148,337,true);await stage(3);
@@ -353,6 +356,7 @@ test("finish on the phone closes the temporary hotspot and the watch can switch 
   const frame=page.frameLocator("#preview");
   await frame.locator("#pin").fill((await canvas.getAttribute("aria-label")).match(/\d{6}/)[0]);
   await frame.locator("#login button").click();
+  await panelTab(page,"settings");
   await frame.locator("#scan").click();
   await frame.locator("#networks").selectOption({index:1});
   await frame.locator("#save").click();await frame.getByText(/Ajustos desats/).waitFor();
@@ -424,6 +428,7 @@ test("AP roundtrip: reorder, pause, edit light and alarm, forget and verify with
   const f=page.frameLocator("#preview");
   await f.locator("#pin").fill((await canvas.getAttribute("aria-label")).match(/\d{6}/)[0]);
   await f.locator("#login button").click();
+  await panelTab(page,"settings");
   await f.locator("[data-jump=wifiCard]").click();
   const box=f.locator("#knownNetworks");
   const names=()=>box.locator(".wnName b").allTextContents();
@@ -452,16 +457,17 @@ test("AP roundtrip: reorder, pause, edit light and alarm, forget and verify with
   await box.locator("input").check();
   await f.locator("#save").click();await f.getByText(/Ajustos desats/).waitFor();
   assert.deepEqual(await names(),["Casa de mostra","Mòbil"]);
-  await f.locator("nav [data-tab=system]").click();
+  await panelTab(page,"start");
+  await f.locator("[data-action=diagnosis]").click();
   const status=await f.locator("#health").innerText();
   assert.match(status,/2 de 5 · automàtica/);
   assert.match(status,/Gravació disponible/);
   assert(!/undefined|NaN|Casa de mostra|Mòbil/.test(status));
-  await f.locator("nav [data-tab=profile]").click();
+  await panelTab(page,"settings");
   for(const tab of ["arrange","apps","menu","pets"]){
     await f.locator('[data-workshop="'+tab+'"]').click();
     await f.locator("#studio #"+tab+'Tab[aria-pressed="true"]').waitFor({state:"visible",timeout:8000});
-    await f.locator("nav [data-tab=profile]").click();
+    await panelTab(page,"settings");
   }
   await page.click("#quit");await go(49);
   await page.waitForFunction(()=>document.querySelector("#screen").dataset.wifiCount==="2");

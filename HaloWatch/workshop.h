@@ -212,7 +212,7 @@ static bool portableReview(){
   const bool keys=offer.flags&credentials;
   const uint32_t color=keys || offer.write?0xFFBB82:0x91E6D0;
   if(!approved)l.arc(CX,CX,226,5,0,HALO_PI*2.f*(1.f-min(reviewMs,uint32_t(millis()-offer.stamp))/float(reviewMs)),color,.84f);
-  l.label(t24,offer.cable?"USB":"Bluetooth",CX,58,color,1,289);
+  l.label(t24,offer.panel()?"Wi-Fi":offer.cable?"USB":"Bluetooth",CX,58,color,1,289);
   if(offer.revision){
     char name[32],version[54],digest[40];
     Mica::Online::format(offer.revision,name,sizeof(name));

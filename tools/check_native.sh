@@ -56,7 +56,7 @@ ffmpeg -v error -y -f lavfi -i 'testsrc2=s=640x480:r=1' -frames:v 1 -c:v mjpeg -
 build/camera-test build/camera-test.jpeg
 node tools/lamp.cjs build/host-include
 node sdk/schema.cjs --check
-node sdk/mica.cjs build build/designs designs/faces/*.micaface designs/apps/*.micaapp
+node sdk/mica.cjs build build/designs designs/faces/*.micaface designs/apps/*.micaapp extras/aire/*.micaface
 node tests/design.cjs
 node tests/catalogue.cjs
 node --test tests/calendar_parser.cjs

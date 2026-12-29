@@ -4,8 +4,8 @@
 const gattID=last=>"818fc000-7191-4918-b703-491a2a69010"+last;
 let radio=null,physicalStudio=false,wristDraft=null;
 const btBusy=()=>!!radio&&(radio.working||!!radio.plan);
-const missingBLE="Utilitza Chrome al Mac amb el Bluetooth activat i el permís del sistema.";
-const physicalTip=dev=>"Destí físic · "+dev.appearance.name+". Confirma els canvis al canell. El perfil del Mac conserva els dissenys que desis.";
+const missingBLE="Utilitza un navegador amb Web Bluetooth, activa el Bluetooth i dona-li permís al sistema.";
+const physicalTip=dev=>"Destí físic · "+dev.appearance.name+". Confirma els canvis al canell. El perfil local conserva els dissenys que desis.";
 function connectedBLE(dev){
   if(dev!==radio||!dev.device?.gatt.connected)throw Error("La Mica s’ha desconnectat.");
 }
@@ -25,10 +25,11 @@ function describeBLE(error){
   if(error.name==="AbortError")return "S’ha cancel·lat l’operació.";
   if(error.name==="NetworkError"||error.name==="InvalidStateError"||error.name==="NotSupportedError")
     return "No hi ha resposta de la Mica. Desbloqueja-la, revisa l’aparellament i la versió de micaOS.";
-  return error.message||"Revisa el Bluetooth del Mac i del rellotge.";
+  return error.message||"Revisa el Bluetooth del dispositiu i del rellotge.";
 }
 function nextIdle(dev){
   clearTimeout(dev.idle);
+  if(dev.keep)return;
   dev.idle=setTimeout(()=>{
     if(radio!==dev)return;
     if(dev.working||dev.plan||physicalStudio&&studio?.busy){nextIdle(dev);return}
@@ -37,6 +38,8 @@ function nextIdle(dev){
 }
 async function writeGATT(dev,bytes,pairing=false){
   connectedBLE(dev);
+  if(dev.upgradeOnly&&(bytes[0]!==126||!"VU?DFX".includes(String.fromCharCode(bytes[1]))))
+    throw Error("Aquesta connexió només permet actualitzar el firmware.");
   if(!bytes.length||bytes.length>172||dev.writing)throw Error("El canal Bluetooth està ocupat o el paquet és massa llarg.");
   if(!dev.verified&&!pairing&&(!dev.checking||bytes[0]!==64||bytes[1]!==73))throw Error("Cal comprovar la Mica abans d’enviar dades.");
   dev.writing=true;nextIdle(dev);
@@ -52,6 +55,10 @@ function receivedBLE(dev,event){
   const data=event.target.value;
   if(!data||data.byteLength>174||data.byteLength<1)return;
   const tag=data.getUint8(0);
+  if(tag===126||tag===37){
+    if(dev.verified&&dev.reply)dev.reply(new Uint8Array(data.buffer,data.byteOffset,data.byteLength));
+    return;
+  }
   if(tag===67 && data.byteLength===4 && data.getUint8(1)===58 && data.getUint16(2)===0x3936){
     dev.calendar=true;return;
   }
@@ -93,6 +100,7 @@ async function sendClock(dev){
   await writeGATT(dev,enc.encode("T"+Math.floor(Date.now()/1000)));
 }
 function displayBLE(dev){
+  refreshManager();
   $("bleName").textContent=dev.appearance.name;
   if(physicalStudio)$("studioTip").textContent=physicalTip(dev);
   $("bleLink").textContent="Enllaçat";$("connectDevice").title=dev.appearance.name+" · Bluetooth";
@@ -102,16 +110,21 @@ function displayBLE(dev){
   $("bleMeta").textContent=[state.wifi==="1"?"Wi-Fi desat":"Sense Wi-Fi",state.ai==="1"?"Pont vinculat":"Sense pont",
     state.clock==="1"?"Hora configurada":"Falta l’hora"].join(" · ");
 }
-async function readDeviceInfo(dev){
+async function readDeviceInfo(dev,upgrade=false){
   const lines=await dev.client.request("I");
   const parts=lines[0]?.split("|")||[];
   const [kind,proto,version,wifi,ai,clock,power,digest]=parts;
   if(lines.length!==1||parts.length!==8||kind!=="I"||proto!=="1"||![wifi,ai,clock].every(v=>/^[01]$/.test(v))||
-     !/^(?:-1|[0-9]{1,2}|100)$/.test(power)||!BOARD_HASH||version!==$("version").textContent||digest!==BOARD_HASH){
-    const reason="El firmware no coincideix amb aquesta edició. Obre Mica Web de la mateixa versió o actualitza la Mica per Wi-Fi o USB.";
+     !/^(?:-1|[0-9]{1,2}|100)$/.test(power)||!BOARD_HASH||version!==$("version").textContent||
+     digest!==BOARD_HASH&&!(upgrade&&MicaUpgrade.previous(digest))){
+    const previous=!!digest&&MicaUpgrade.previous(digest);
+    show("previousUpdate",previous);
+    const reason=previous?"Tens una beta anterior. Obre «Actualització i formatatge» per actualitzar-la per Bluetooth o USB.":
+      "El firmware no coincideix amb aquesta edició. Obre Mica Web de la mateixa versió o actualitza la Mica per Wi-Fi o USB.";
     if(dev.verified)disconnectBLE(dev,reason);
     throw Error(reason);
   }
+  dev.upgradeOnly=digest!==BOARD_HASH;
   dev.info={version,wifi,ai,clock,battery:+power,slot:digest};
   return dev.info;
 }
@@ -135,7 +148,7 @@ function controlsBLE(){
   if(!working)show("bt-progress",false);
   homeDestination();
   if(!ready){$("bleLink").textContent="Connecta";$("connectDevice").title="Bluetooth o USB"}
-  micUI();
+  micUI();refreshManager();
 }
 function clearPlanBLE(dev){
   clearTimeout(dev.expires);
@@ -148,6 +161,7 @@ function disconnectBLE(dev=radio,reason=""){
   if(!dev||radio!==dev)return;
   const wasWrist=physicalStudio,wasSending=dev.plan&&dev.working||wasWrist&&studio?.busy;
   radio=null;watchFiles.stop(dev);$("watchFiles").open=false;disableWrist();dev.client?.cancel();clearTimeout(dev.idle);
+  clearDeviceState(dev);refreshManager();
   clearPlanBLE(dev);dev.stop=true;
   if(wasWrist){
     const draft=studio?.homeDraft;
@@ -176,10 +190,11 @@ function bleService(dev){
     wait:35
   };
 }
-async function connectBLE(){
+async function connectBLE(upgrade=false){
   if(radio||usb||houseBusy||profileBusy||call||notes.busy()||media||studio?.busy||voiceBusy)throw Error("Acaba les connexions o canvis en curs.");
   if(!navigator.bluetooth?.requestDevice||!BOARD_HASH)throw Error(missingBLE);
   const dev=radio={ble:true,working:true,verified:false,completed:[],inbox:[],seen:0};
+  show("previousUpdate",false);
   controlsBLE();
   feedback("bleReport","Tria micaOS i revisa el PIN al rellotge.");
   try{
@@ -196,7 +211,7 @@ async function connectBLE(){
     dev.receive=e=>receivedBLE(dev,e);
     dev.reader.addEventListener("characteristicvaluechanged",dev.receive);
     await timedBLE(dev,dev.reader.startNotifications(),60000);
-    feedback("bleReport","Autoritza l’aparellament al Mac i comprova les sis xifres de l’esfera.");
+    feedback("bleReport","Autoritza l’aparellament i comprova les sis xifres de l’esfera.");
     // The first encrypted write allows the OS to present its pairing dialog.
     await queryAppearance(dev);
     dev.client=studioClient(bleService(dev),(msg,bad,value)=>{
@@ -207,7 +222,11 @@ async function connectBLE(){
     });
     dev.checking=true;
     feedback("bleReport","Comprovant la versió de micaOS…");
-    await readDeviceInfo(dev);connectedBLE(dev);
+    await readDeviceInfo(dev,upgrade);connectedBLE(dev);
+    if(dev.upgradeOnly){
+      dev.checking=false;dev.verified=true;dev.working=false;
+      return;
+    }
     if(wristDraft && wristDraft.peer!==dev.device.id){
       if(!confirm("Has triat una altra Mica. Vols descartar l’esborrany de l’inici de la Mica anterior i continuar?")){
         disconnectBLE(dev,"Has conservat l’esborrany.");return;
@@ -216,6 +235,7 @@ async function connectBLE(){
     }
     dev.checking=false;dev.verified=true;dev.working=false;
     displayBLE(dev);controlsBLE();transferOptions("bt-");
+    if(notebookIntent&&tab==="ble"){notebookIntent=false;queueMicrotask(fromWrist)}
     feedback("bleReport","Connexió establerta. La versió i l’empremta del firmware coincideixen amb les de Mica Web.");
   }catch(e){
     disconnectBLE(dev);

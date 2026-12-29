@@ -142,6 +142,17 @@ import WebKit
         catch {print("Workshop failed ·",error);exit(1)}
     }
     static func check()async throws {
+        let smooth=try Data(contentsOf:URL(fileURLWithPath:"build/apple/Sol.micapet"))
+        var checksum=CRC32()
+        checksum.update(smooth)
+        let verified=try PetFile.validate(smooth.base64EncodedString(),id:checksum.hex)
+        let high=PetFile(name:"Sol",bytes:verified)
+        precondition(high.image(0)?.width==144 && high.image(72)?.height==156 && high.image(73)==nil)
+        var bad=smooth
+        bad[376]=0
+        var changed=CRC32()
+        changed.update(bad)
+        precondition((try? PetFile.validate(bad.base64EncodedString(),id:changed.hex))==nil)
         NSApplication.shared.setActivationPolicy(.prohibited)
         NSApplication.shared.appearance=NSAppearance(named:.darkAqua)
         let path=FileManager.default.currentDirectoryPath

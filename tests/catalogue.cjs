@@ -4,6 +4,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
 const crypto=require("node:crypto");
 const {build,builtins,crc}=require("../tools/catalogue.cjs");
+const smooth=require("./smooth.cjs");
 const hash=b=>crypto.createHash("sha256").update(b).digest("hex");
 const root=path.join(__dirname,".."),catalogue=path.join(root,"catalogue");
 const read=name=>fs.readFileSync(path.join(root,name),"utf8");
@@ -50,6 +51,17 @@ async function check(temp){
   await assert.rejects(build("Extra",out,[]),/64/);
   await assert.rejects(build("Extra",out,Array(65).fill(files[0])),/64/);
   const bad=path.join(temp,"bad.micapet");
+  for(const pet of [smooth(),smooth(57,8)]){
+    fs.writeFileSync(bad,pet);
+    const result=await build("Sol",out,[bad]);
+    assert.match(result.index,new RegExp("pet\\|pet_"+crc(pet)+"\\|1\\|"+pet.length+"\\|"));
+    const first=224+pet[4]*2;
+    for(const offset of [7,225,first+6]){
+      const damaged=Buffer.from(pet);damaged[offset]=0;
+      fs.writeFileSync(bad,damaged);
+      await assert.rejects(build("Extra",out,[bad]),/malmesa/);
+    }
+  }
   fs.writeFileSync(bad,Buffer.alloc(51326));
   await assert.rejects(build("Extra",out,[bad]),/MPX1/);
   fs.writeFileSync(path.join(thumbs,"face-aire_litoral.png"),"no image");

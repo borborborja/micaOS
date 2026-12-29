@@ -24,7 +24,8 @@ struct Ticket {
   Kind kind{};
   uint8_t slot=0;
   bool face=false,graphic=false,seconds=false,local=false;
-  uint16_t bytes=0,revision=0;
+  uint32_t bytes=0;
+  uint16_t revision=0;
   uint32_t token=0,stamp=0,crc=0;
   char host[81]{};
   uint16_t port=0;
@@ -88,6 +89,7 @@ bool useFace(Mica::Options &options,unsigned dial);
 unsigned nextFace(unsigned dial,int direction);
 int findApp(const char *id);
 void close();
+bool smoothPet();
 bool pose(Pet::Pose &out,Mica::Mood mood,Mica::Tone tone,uint32_t ms,int direction,bool preview=false);
 #ifndef ARDUINO_ARCH_ESP32
 namespace Fixture {

@@ -188,13 +188,15 @@ final class Workshop {
     return index>0&&index<Brain.providers.length?index:0;
   }
   private void handle(String raw){
-    if(raw==null||raw.length()>90000||closed)return;
+    if(raw==null||raw.length()>PetFormat.JSON_LIMIT+1024||closed)return;
     int id;
     JSONObject message;
     try{message=new JSONObject(raw);id=message.getInt("key");if(id<=0)return;}
     catch(JSONException e){return;}
     try{
-      switch(message.getString("action")){
+      String action=message.getString("action");
+      if(raw.length()>90000&&!action.equals("library")&&!action.equals("export"))throw new IOException();
+      switch(action){
         case "ready":
           previousPeer=peer=ui.link.peer();
           ok(id,new JSONObject().put("connected",ui.link.connected).put("tab",initialTab).put("catalogue",true).put("androidBackup",true)

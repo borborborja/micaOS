@@ -62,6 +62,10 @@ export async function laboratory(fn,{before,mac,standalone,flags=[],model,timeou
     await page.waitForFunction(()=>document.querySelector("#screen").dataset.state||!document.querySelector("#issue").hidden||false);
     assert.equal(await page.textContent("#issue"),"");
     const tab=async id=>{
+      if(id==="studio"||id==="home"){
+        await page.locator("#pkNav [data-tab=start]").click();
+        return page.locator(id==="studio"?"[data-action=workshop]":"#pkHouse").click();
+      }
       if(id==="transfer"){
         await page.locator("#connectDevice").click();
         return page.locator('#transports [data-tab="transfer"]').click();

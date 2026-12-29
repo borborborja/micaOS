@@ -153,6 +153,7 @@ struct Picture {
   }
 };
 struct Surface {
+  HaloBackdrop *background=nullptr;
   Draw art[Scene::layers];
   Stroke lines[120+Scene::layers];
   Picture images[Scene::maxImages],companion;
@@ -166,9 +167,10 @@ struct Surface {
   void loadPet() {
     if(hasPet)return;
     hasPet=true;
-    if(Studio::pose(pet,Mica::Idle,Mica::Tone::Calm,0,-1))
-      companion.set(Pet::width,Pet::height,pet.pixels,pet.color,pet.key);
-    else {
+    if(Studio::pose(pet,Mica::Idle,Mica::Tone::Calm,0,-1)){
+      if(auto *p=pet.detail.get())companion.image={p->width,p->height,p->rgb,p->alpha,p->bounds,nullptr,pet.key};
+      else companion.set(Pet::width,Pet::height,pet.pixels,pet.color,pet.key);
+    }else {
       // Static fallback, same nominal footprint as an installed companion.
       constexpr uint16_t space[]={0x0000,0x0420,0x0240,0x1ff8,0x3ffc,0x7ffe,0x6666,0x6666,
                                   0x7ffe,0x7e7e,0x7bde,0x3ffc,0x1ff8,0x1998,0x0000,0x0000};
@@ -278,6 +280,7 @@ struct Surface {
           i.image=skyIcons[unsigned(data.value[Condition])%4];
         }else{
           loadPet();i.image=&companion.image;
+          i.scale*=float(Pet::width)/i.image->w;
         }
         i.scale=fminf(i.scale,932.f/max(i.image->w,i.image->h));
         break;
@@ -315,10 +318,26 @@ struct Surface {
     for(unsigned j=0;j<screen.count;++j)prepare(art[j],p,data,v,dim);
     for(unsigned j=screen.count;j<count;++j){art[j].it.alpha=0;halo_item_commit(art[j].it);}
     count=screen.count;
+    if(background){
+      // Only a watch face is first on a black screen. An overlay or an
+      // application can have other artwork underneath, so keep its order.
+      const HaloItem *stack[HaloBackdrop::limit];
+      unsigned prefix=0;
+      if(p.face&&!dim&&!v.over){
+        while(prefix<count && prefix<HaloBackdrop::limit && art[prefix].node.kind==Scene::Image){
+          stack[prefix]=&art[prefix].it;
+          ++prefix;
+        }
+      }
+      background->prepare(stack,prefix);
+    }
     return true;
   }
   void draw()const{
-    if(ready)for(unsigned j=0;j<count;++j)art[j].draw(lines);
+    if(!ready)return;
+    const unsigned start=background?background->count:0;
+    if(start)background->draw();
+    for(unsigned j=start;j<count;++j)art[j].draw(lines);
   }
 };
 
@@ -333,6 +352,7 @@ struct Dial {
   uint8_t bytes[Scene::maxBytes];
   Scene::Program program;
   Surface surface;
+  HaloBackdrop background;
   unsigned face=0;
   uint32_t version=0;
   bool valid=false;
@@ -349,6 +369,7 @@ struct Dial {
     const unsigned index=dim?1:0;
     if(!valid || program.pageCount<=index)return false;
     const auto data=inputs(program,dim,nullptr,program.pages[index].mask);
+    surface.background=&background;
     return surface.layout(program,index,program.initial,data,v,tint(),revision);
   }
 };

@@ -10,15 +10,14 @@ import java.util.Locale;
 import java.util.zip.CRC32;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** At most eight 4-bit animations and their optional, editable design. */
+/** At most eight validated animations and their optional, editable design. */
 final class PetShelf {
   final File dir;
   PetShelf(Context context){dir=new File(context.getNoBackupFilesDir(),"mascotes");}
   static byte[] pet(String id,String payload)throws IOException {
-    if(!id.matches("[0-9a-f]{8}")||payload.length()>69000)throw new IOException();
+    if(!id.matches("[0-9a-f]{8}")||payload.length()>PetFormat.LIMIT/3*4)throw new IOException();
     byte[] b=Base64.decode(payload,Base64.NO_WRAP);
-    if((b.length!=40094 && b.length!=51326)||b[0]!='M'||b[1]!='P'||b[2]!='X'||b[3]!='1'||
-       80+702*b[4]!=b.length||b[5]<0||b[5]>3||b[6]<1||b[6]>24||b[7]!=0)throw new IOException();
+    if(!PetFormat.valid(b,0))throw new IOException();
     CRC32 crc=new CRC32();crc.update(b);
     if(!String.format(Locale.ROOT,"%08x",crc.getValue()).equals(id))throw new IOException();
     return b;
@@ -48,7 +47,7 @@ final class PetShelf {
   private JSONObject read(String id)throws Exception{
     if(!id.matches("[0-9a-f]{8}"))throw new IOException();
     File file=new File(dir,id);
-    if(!file.isFile()||file.length()>75000)throw new IOException();
+    if(!file.isFile()||file.length()>PetFormat.JSON_LIMIT)throw new IOException();
     return new JSONObject(new String(new AtomicFile(file).readFully(),UTF_8));
   }
   byte[] selected(){
@@ -99,7 +98,7 @@ final class PetShelf {
       JSONObject value=message.getJSONObject("value");
       pet(id,value.getString("payload"));
       byte[] bytes=value.toString().getBytes(UTF_8);
-      if(bytes.length>75000||(!file.exists()&&files.length>=8))throw new IOException();
+      if(bytes.length>PetFormat.JSON_LIMIT||(!file.exists()&&files.length>=8))throw new IOException();
       if(file.exists()&&!value.getString("payload").equals(read(id).getString("payload")))throw new IOException();
       write(slot,bytes);
       return true;

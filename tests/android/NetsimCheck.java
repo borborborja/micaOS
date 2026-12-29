@@ -378,10 +378,36 @@ final class NetsimCheck {
   }
 
 
+  private void smooth(StudioCheck studio)throws Exception{
+    ByteArrayOutputStream body=new ByteArrayOutputStream();
+    try(InputStream in=test.getContext().getAssets().open("Sol.micapet")){BackupArchive.pipe(in,body,PetFormat.LIMIT);}
+    byte[] data=body.toByteArray();
+    java.util.zip.CRC32 crc=new java.util.zip.CRC32();crc.update(data);
+    String digest=String.format(Locale.ROOT,"%08x",crc.getValue());
+    String payload=Base64.getEncoder().encodeToString(data);
+    studio.js("(window.petFixture='',true)");
+    for(int i=0;i<payload.length();i+=32000)
+      studio.js("(window.petFixture+='"+payload.substring(i,Math.min(i+32000,payload.length()))+"',true)");
+    studio.js("(()=>{const t=new DataTransfer(),p=$('petFile');"+
+      "t.items.add(new File([Uint8Array.from(atob(window.petFixture),x=>x.charCodeAt(0))],'Sol.micapet'));"+
+      "delete window.petFixture;p.files=t.files;p.dispatchEvent(new Event('change'));return true})()");
+    studio.until("$('petName').value==='Sol' && $('styleInfo').textContent.includes('Suau') && !$('pets').inert");
+    // Saving also exercises the large WebView message and atomic phone file.
+    studio.js("$('keep').click()");
+    studio.until("$('shelf').textContent.includes('Sol') && !$('pets').inert");
+    PetShelf store=new PetShelf(app);
+    org.json.JSONObject request=new org.json.JSONObject().put("op","read").put("id",digest);
+    require(((org.json.JSONObject)store.run(request)).getString("payload").equals(payload),"MPX2 phone payload");
+    studio.js("$('quickSend').click()");
+    await("review","3-"+digest,130);decide("3-"+digest,true);
+    studio.until("$('status').textContent.includes('ja viu') && !$('pets').inert && $('petOnWatch').textContent.includes('"+digest+"')");
+    stage("Verified MPX2 through WebView, phone library, encrypted GATT and watch readback");
+  }
   private void workshop()throws Exception{
     test.runOnMainSync(screen::openWorkshop);
     StudioCheck studio=new StudioCheck(test,screen);
     studio.until("!$('adopt').disabled && !$('pets').inert && $('samples').children.length===3",220);
+    smooth(studio);
     studio.js("[...$('samples').children].find(x=>x.textContent.includes('Troc')).querySelector('button').click()");
     studio.until("$('petName').value==='Troc' && !$('quickSend').disabled");
     studio.js("$('quickSend').click()");

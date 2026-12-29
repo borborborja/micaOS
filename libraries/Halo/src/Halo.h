@@ -364,6 +364,20 @@ struct HaloItem {
 };
 void halo_item_commit(HaloItem &it);
 void halo_item_draw(const HaloItem &it);
+
+// A stack of enlarged, indexed background images on a cleared canvas.
+// The UI builds the sample runs once per transform. Both render cores can
+// then paint their clipped region without a framebuffer or shared writes.
+struct HaloBackdrop {
+  static constexpr unsigned limit=8;
+  struct Run { uint8_t sample[2];uint16_t end; };
+  struct Layer { const uint16_t *palette;const uint8_t *pixels;int alpha;uint8_t grid; };
+  Run columns[HALO_W],rows[HALO_H];
+  Layer layers[limit];
+  unsigned count=0,stride=0;
+  void prepare(const HaloItem *const *items,unsigned n);
+  void draw()const;
+};
 extern const HaloItem halo_black;  // «чёрный экран» для HaloItem.on
 
 // ---------- Страницы вбок с точками внизу (как в галерее WearKit) ----------

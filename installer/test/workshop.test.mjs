@@ -1,7 +1,10 @@
+import {panelTab} from "../fixtures/panel.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright-core";
+import smooth from "../../tests/smooth.cjs";
+import Pet from "../../sdk/pet.js";
 
 const url = new URL("../../build/Prova-micaOS.html",import.meta.url);
 let browser;
@@ -35,8 +38,10 @@ async function workshop(t,tab="mascotes",width=1280) {
     await doc.locator("#pin").fill(pin);
     await doc.locator("#login button").click();
     await doc.locator("#panel").waitFor();
+    await panelTab(page,"settings");
     await doc.locator("[name=name]").fill("Canvi pendent");
-    await doc.locator("[data-tab=studio]").click();
+    await panelTab(page,"start");
+    await doc.locator("[data-action=workshop]").click();
   }
   const host=doc.locator(inPanel?"#studio":"#tryStudio");
   const get=selector=>host.locator(selector),click=selector=>get(selector).click();
@@ -56,13 +61,14 @@ async function workshop(t,tab="mascotes",width=1280) {
   };
   return {page,doc,screen,get,click,status,ready,tap,approve,host};
 }
-async function exportPet(page,click){
+async function exportPet(page,click,format="MPX1"){
   const [file]=await Promise.all([page.waitForEvent("download"),click("#exportPet")]);
   assert.equal(await file.failure(),null);
   const bytes=await readFile(await file.path());
   assert.equal(file.suggestedFilename(),"mica-"+crc(bytes)+".micapet");
-  assert.equal(bytes.subarray(0,4).toString(),"MPX1");
-  assert.equal(bytes.length,80+bytes[4]*702);
+  assert.equal(bytes.subarray(0,4).toString(),format);
+  if(format==="MPX1")assert.equal(bytes.length,80+bytes[4]*702);
+  else assert.equal(Pet.mpxInfo(bytes).count,bytes[4]);
   return bytes;
 }
 test("create offline, name, edit, save, reject, adopt and restore an animated companion",async t=>{
@@ -200,7 +206,8 @@ test("the PIN-protected AP and the simulator use the same firmware inventory and
   await approve();await status(/viu al rellotge/);
   assert.match(await get("#petOnWatch").textContent(),/Salt/);
   assert.equal(await doc.locator("#device").textContent(),"Salt");
-  await click("#arrangeTab");
+  await panelTab(page,"start");
+  await doc.locator("[data-action=arrange]").click();
   await get("#arrangeEditor").waitFor();
   await click("#arrangeAdd");await click("#arrangeWidgets");await click('.deckChoice[data-code="R"]');
   await click("#arrangeFaces");await click('.deckChoice[data-code="9"]');await click("#arrangeAdd");
@@ -212,12 +219,13 @@ test("the PIN-protected AP and the simulator use the same firmware inventory and
   await click("#arrangeSync");await approve();await status(/Inici sincronitzat/);
   await click("#sync");await get("#arrange:not([inert])").waitFor();
   assert.equal(await get(".deckRow").evaluateAll(rows=>rows.map(r=>r.dataset.code).join("")),"R0129");
-  await doc.locator("[data-tab=profile]").click();
+  await panelTab(page,"settings");
   assert.equal(await doc.locator("[name=name]").inputValue(),"Canvi pendent");
   assert.equal(await doc.locator("[name=face]").evaluate(e=>e.selectedIndex),9);
-  await doc.locator("[data-tab=studio]").click();
-  await get("#sync:enabled").waitFor();await click("#appsTab");
-  await click("#catalog .row:first-child button");await approve();await status(/App instal·lada/);
+  await panelTab(page,"start");
+  await doc.locator("[data-action=catalogue]").click();
+  await click("#shop-app");await get(".shopCard").filter({hasText:"Gots d’aigua"}).click();
+  await click("#shopInstall");await approve();await status(/App instal·lada/);
   await page.locator("#quit").click();
   await page.locator("#tryApps").click();
   await page.locator("#tryStudio #installed .row").waitFor();
@@ -274,6 +282,19 @@ test("local conversion of v1 PNG and v2 WebP sheets preserves grid boundaries an
   assert.equal(await get("#recipe").textContent(),"ChatGPT Pets");
   const first=await exportPet(page,click);
   assert.equal(first[4],73);
+  await get("#petName").fill("Lluna");
+  await get("#nature").selectOption("2");
+  await click("#smoothPet");
+  await get("#styleInfo").filter({hasText:/Suau · 144 × 156/}).waitFor();
+  assert(await get("#paintTab").isHidden());
+  assert.equal(await get("#portrait").evaluate(c=>c.style.imageRendering),"auto");
+  const high=await exportPet(page,click,"MPX2");
+  assert.equal(high[5],2);assert.equal(Pet.mpxInfo(high).name,"Lluna");
+  assert.equal(high[7],12);
+  await click("#pixelPet");
+  assert(await get("#paintTab").isVisible());
+  await get("#petName").fill("Estel");await get("#nature").selectOption("0");
+  assert.deepEqual(await exportPet(page,click),first);
   await get("#coatFile").setInputFiles(scaled);
   await status(/ChatGPT Pets · 73 fotogrames/);
   assert.ok(await get("#coatLab").isHidden());
@@ -287,6 +308,9 @@ test("local conversion of v1 PNG and v2 WebP sheets preserves grid boundaries an
   assert.ok(await get('#pose option[value="9"]').isDisabled());
   const v1=await exportPet(page,click);assert.equal(v1.length,40094);
   assert.equal(v1[4],57);
+  await click("#smoothPet");
+  assert.equal((await exportPet(page,click,"MPX2"))[4],57);
+  await click("#pixelPet");
   await click("#fileTab");await get("#petFile").setInputFiles(await generate(11,"webp"));
   await status(/Importació completada/);
   assert.ok(await get('#pose option[value="9"]').isEnabled());
@@ -294,6 +318,22 @@ test("local conversion of v1 PNG and v2 WebP sheets preserves grid boundaries an
   assert.equal(v2[4],73);
   await click("#quickSend");await approve();await status(/viu al rellotge/);
   assert.match(await get("#petOnWatch").textContent(),new RegExp("Estel.*"+crc(v2)));
+});
+
+for(const tab of ["mascotes","panell"])test("MPX2 · send and remove a large smooth pet through "+tab,async t=>{
+  const {get,click,status,approve}=await workshop(t,tab,392);
+  const bytes=smooth();
+  const choose=buffer=>get("#petFile").setInputFiles({name:"Sol.micapet",mimeType:"application/octet-stream",buffer});
+  await click("#fileTab");await choose(bytes);
+  await status(/Importació completada/);
+  assert(await get("#petStyles").isHidden());assert(await get("#paintTab").isHidden());
+  assert.match(await get("#styleInfo").innerText(),/Suau · 144 × 156/);
+  await click("#quickSend");await approve();await status(/viu al rellotge/);
+  assert.match(await get("#petOnWatch").textContent(),new RegExp("Sol.*"+crc(bytes)));
+  const bad=Buffer.from(bytes);bad[376]=0;
+  await choose(bad);await status(/malmesa/);
+  assert.equal(await get("#petName").inputValue(),"Sol");
+  await click("#petOnWatch .danger");await approve();await status(/recuperat/);
 });
 
 test("cancel the watch prompt and return to a readable catalogue",async t=>{
@@ -525,9 +565,12 @@ test("Casa · install, pin, verify consent, read, cancel, change, leave, unpin a
 
 test("Casa · setup from the authenticated AP on a narrow phone, revoke from the simulator",async t=>{
   const {page,get,doc,click,status,approve}=await workshop(t,"panell",390);
-  await click("#appsTab");
-  await get("#catalog .row").filter({hasText:"Home Assistant"}).locator("button").click();
-  await approve();await status(/Casa instal·lada/);
+  await panelTab(page,"start");
+  await doc.locator("[data-action=catalogue]").click();
+  await click("#shop-app");await get(".shopCard").filter({hasText:"Casa"}).click();
+  await click("#shopInstall");await approve();await status(/Casa instal·lada/);
+  await panelTab(page,"start");
+  await doc.locator("[data-action=apps]").click();
   await get("#installed").getByRole("button",{name:/Configura/}).click();
   await get("#homeEditor").waitFor();
   for(let n=4;n<6;n++) {
@@ -546,7 +589,7 @@ test("Casa · setup from the authenticated AP on a narrow phone, revoke from the
   await casa.dragTo(get('.deckRow[data-code="0"]'),{targetPosition:{x:85,y:8}});
   await get('.deckRow:first-child[data-code="H"]').waitFor();
   await click("#arrangeSync");await approve();await status(/Inici sincronitzat i verificat/);
-  await doc.locator("[data-tab=profile]").click();
+  await panelTab(page,"settings");
   assert.equal(await doc.locator("[name=name]").inputValue(),"Canvi pendent");
   assert.equal(await doc.locator("[name=face]").evaluate(e=>e.selectedIndex),0);
   await page.locator("#quit").click();await page.locator("#tryApps").click();
@@ -612,11 +655,21 @@ test("Casa · direct camera demo, fresh frames, fit and fill, stop, snapshots, e
   assert.equal(await stamp(),0);
 });
 for(const panel of [false,true])test("Optional Pomodoro and Tasques · "+(panel?"PIN panel":"offline demo")+", install, separate widgets and local edits",async t=>{
-  const {get,click,status,approve,screen,page,host}=await workshop(t,panel?"panell":"tasques",panel?382:1280);
+  const {get,click,status,approve,screen,page,host,doc}=await workshop(t,panel?"panell":"tasques",panel?382:1280);
+  const route=async key=>{
+    await panelTab(page,"start");
+    await doc.locator("[data-action="+key+"]").click();
+  };
+  if(panel)await route("apps");
   await click("#appsTab");
   const install=async title=>{
-    await click('[aria-label="Instal·la · '+title+'"]');
+    if(panel){
+      await route("catalogue");await click("#shop-app");
+      await get(".shopCard").filter({hasText:title}).click();
+      await click("#shopInstall");
+    }else await click('[aria-label="Instal·la · '+title+'"]');
     await approve();await status(/App instal·lada/);
+    if(panel)await route("apps");
   };
   if(!panel)assert.equal(await get("#catalog .row").first().locator("b").textContent(),"Tasques");
   await click("#arrangeTab");await click("#arrangeAdd");await click("#arrangeWidgets");

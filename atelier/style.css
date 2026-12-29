@@ -80,6 +80,13 @@ progress{width:100%;height:7px;display:block;accent-color:var(--teal);margin-top
 #stage:before{content:"";background:radial-gradient(circle,#9edbc955 .7px,transparent 1px) center/14px 14px;position:absolute;inset:0;z-index:-1;mask-image:linear-gradient(to bottom,#000,transparent 82%)}
 .scene:before{position:absolute;background:#091918bb;width:107px;border-radius:50%;height:12px;left:50%;transform:translateX(-50%);bottom:10%;content:"";z-index:-1}
 #portrait{display:block;image-rendering:pixelated;width:auto;max-width:60%;height:auto;max-height:228px;aspect-ratio:36/39;touch-action:pan-y}
+#petFinish{margin:10px 0 14px}
+#petStyles{display:flex;padding:4px;gap:4px;background:var(--bg);border-radius:16px}
+#petStyles button{flex:1;min-height:42px;border-radius:12px;background:transparent;color:inherit}
+#petStyles button[aria-pressed=true]{background:var(--teal);color:#08211e}
+#styleInfo{margin:8px 4px;line-height:1.45;text-align:center;text-wrap:pretty}
+#palettePanel summary{padding:10px 3px;cursor:pointer}
+#importStyle{margin-bottom:10px}
 .arrow{font-size:28px;line-height:1;background:#0d191c66;border-color:#b9d1d52b;color:var(--ink);height:44px;width:44px;padding:0 0 4px;display:grid;place-items:center}
 .controls{padding:2px 12px 12px;gap:7px}
 .controls>*{background:#0d191c88;color:#daf7ee;border-color:#354749;font-weight:550;border-radius:22px;font-size:14px;min-height:40px}

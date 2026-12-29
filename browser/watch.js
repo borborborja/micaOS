@@ -1,7 +1,6 @@
 // The watch and USB installer share these settings. Only the SSID and its
 // key live outside the simulated radio, so the watch cannot change Mac Wi-Fi.
-const zones=["Europe/Madrid","UTC","Europe/London","America/New_York","America/Los_Angeles","Asia/Tokyo","Australia/Sydney","America/Chicago"].map(timeZone=>
-  new Intl.DateTimeFormat("en-GB",{timeZone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}));
+const zones=MicaOnce.zones;
 const localTime=zone=>{
   if(!zones[zone])throw Error("La zona horària és incorrecta.");
   const d=Object.fromEntries(zones[zone].formatToParts(new Date()).map(x=>[x.type,+x.value]));
@@ -135,7 +134,7 @@ async function petLibrary(op,id,item){
 function switchStudio(physical){
   if(studio?.busy||physicalStudio===physical)return;
   if(!confirm("Canvia el destí del Taller? Es tancarà l’editor. Conserva els dissenys abans de canviar."))return;
-  openStudio(studio?.tab==="arrange"?"arrange":"apps",physical);
+  openStudio(studio?.tab||"apps",physical);
 }
 function openStudio(sub,physical=false){
   if(physical&&!radio?.verified){showTab("ble");return}
@@ -154,7 +153,7 @@ function openStudio(sub,physical=false){
     const dev=radio;
     const homeDraft=wristDraft?.peer===dev.device.id?wristDraft?.draft:null;
     wristDraft=null;
-    studio=makeWorkshop($("studio"),{...taskBridge,
+    studio=makeWorkshop($("studio"),{...taskBridge,...webShop(true),
       homeDraft,backup:true,
       tab:sub||"apps",preview:g,dock:MicaStage.attach,online:true,library:petLibrary,keys:true,firmware:dev.info.version,...bleService(dev),
       networkChanged(state){if(radio===dev){dev.info.wifi=String(+(state.enabled&&state.rows.length>0));displayBLE(dev)}},
@@ -165,7 +164,7 @@ function openStudio(sub,physical=false){
     });
     return;
   }
-  studio=makeWorkshop($("studio"),{...taskBridge,
+  studio=makeWorkshop($("studio"),{...taskBridge,...webShop(false),
     tab:sub||"apps",preview:g,dock:MicaStage.attach,online:true,live:true,library:petLibrary,
     send:source.send,read:source.read,wait:50,
     open(slot){go(11+slot);bringWatch()},

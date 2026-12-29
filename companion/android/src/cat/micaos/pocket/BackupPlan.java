@@ -122,16 +122,17 @@ final class BackupPlan {
   }
   private static String slot(Entry e,boolean encrypted)throws Exception{
     int slot=Integer.parseInt(e.leaf().substring(5,7));
-    byte[] b=read(e.file,51400);
-    if(b.length<26||b[0]!='M'||b[1]!='W'||b[3]!=slot||!(b[2]=='1'||b[2]=='2'&&slot<8))throw invalid();
-    int at=b[2]=='2'?36:24,n=(b[4]&255)+256*(b[5]&255);
+    byte[] b=read(e.file,slot==8?PetFormat.LIMIT+24:51400);
+    if(b.length<26||b[0]!='M'||b[1]!='W'||b[3]!=slot||!(b[2]=='1'||b[2]=='2'&&slot<8||b[2]=='3'&&slot==8))throw invalid();
+    int at=b[2]=='2'?36:24,n=b[2]=='3'?get(b,4):(b[4]&255)+256*(b[5]&255);
+    if(b[2]=='3'&&n<=65535)throw invalid();
     if(n<1||b.length!=at+n||get(b,at-8)!=crc(b,at,n)||get(b,at-4)!=crc(b,0,at-4))throw invalid();
     if(slot==9){if(n!=2)throw invalid();return "Menú d’apps";}
     if(n<5)throw invalid();
     String magic=new String(b,at,4,UTF_8);
     if(slot==8){
-      if(!magic.equals("MPX1")||n!=40094&&n!=51326||b[6]<1||b[6]>24)throw invalid();
-      return "Mascota · "+new String(b,at+8,b[6],UTF_8);
+      if(!PetFormat.valid(b,at))throw invalid();
+      return "Mascota · "+new String(b,at+8,b[at+6],UTF_8);
     }
     if(n>12288||slot>9&&!magic.equals("MIC2"))throw invalid();
     if(magic.equals("MHA1")){

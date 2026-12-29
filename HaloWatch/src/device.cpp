@@ -587,6 +587,21 @@ bool readConfig(const char *body,size_t length) {
   return ok;
 }
 
+// Keep the panel's extra controls separate from the generic USB/Studio
+// profile. Changing priority never opens pairing or changes the screen lock.
+bool readPanelConfig(const char *body,size_t length) {
+  auto *json=parseConfig(body,length);
+  long raise=0,order=0;
+  const bool ok=json && intField(json,"raise",0,1,raise) &&
+      intField(json,"order",0,2,order) && applyConfig(json);
+  if(ok){
+    if(cJSON_HasObjectItem(json,"raise"))Screen::raiseToWake=raise!=0;
+    if(cJSON_HasObjectItem(json,"order"))Connections::order=Connections::decode(uint8_t(order));
+  }
+  clearConfig(json);
+  return ok;
+}
+
 // Only the authenticated GATT characteristic can enter this Studio path.
 // Device info contains only a Wi-Fi flag. Names are a separate operation
 // behind wrist consent. Neither response exposes keys or locations.

@@ -46,7 +46,39 @@ final class BackupCheck {
     if(children!=null)for(File f:children)remove(f);
     root.delete();
   }
+  private void fromWeb()throws Exception{
+    android.content.res.AssetManager assets=test.getContext().getAssets();
+    if(!Arrays.asList(assets.list("")).contains("from-web.zip"))return;
+    for(String suffix:new String[]{"json","zip"}){
+      BackupArchive data=archive();File input=data.temp();
+      try(InputStream in=assets.open("from-web."+suffix);OutputStream out=new FileOutputStream(input)){
+        BackupArchive.pipe(in,out,1<<20);
+      }
+      data.open(input,null,progress);
+      BackupPlan plan=new BackupPlan(data);
+      require(plan.choices.size()>4&&data.pocket.length()==0&&!data.encrypted&&
+        data.watch.has("brightness")&&!data.watch.has("lockMinutes")&&!data.watch.has("wifi0"),"Web profile");
+      if(suffix.equals("zip")){
+        require(data.full&&data.files.size()==2&&data.files.get("mica/R001.pcm").size==6412&&
+          data.files.get("mica/slot-09.mw").size==26&&data.watch.getString("city").equals("Puigcerdà"),"Web ZIP");
+      }else require(!data.full&&data.files.isEmpty(),"Web JSON");
+    }
+    for(String name:new String[]{"Xispa","Sol"}){
+      BackupArchive data=archive();File input=data.temp();
+      try(InputStream in=assets.open("from-"+name+".zip");OutputStream out=new FileOutputStream(input)){
+        BackupArchive.pipe(in,out,1<<20);
+      }
+      data.open(input,null,progress);
+      boolean found=false;
+      for(BackupPlan.Choice item:new BackupPlan(data).choices)
+        if(item.mica&&item.title.equals("Mascota · "+name))found=true;
+      require(found,"Web ZIP pet "+name);
+    }
+    android.os.Bundle result=new android.os.Bundle();
+    result.putString("stream","Mica Web JSON, ZIP, MPX1 and MPX2 verified by Pocket\n");test.sendStatus(0,result);
+  }
   private void roundtrip()throws Exception{
+    fromWeb();
     require(BackupSerial.encode(new byte[BackupWire.HEADER+BackupWire.USB_WRITE]).length<=512,"CDC queue");
     require(UpdateWire.announcement("3900015.7").pocketAvailable()&&
       !UpdateWire.announcement("3900015."+UsbFirmware.BETA).pocketAvailable()&&

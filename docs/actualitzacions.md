@@ -15,6 +15,12 @@ La RC15 és la **primera candidata del canal públic de micaOS**. Les RC13 i RC1
 
 Obre **Rellotge → Actualització i formatatge**. Des de la beta 8 del rellotge pots enviar la versió inclosa a l’APK o una publicació oficial per Bluetooth. Per activar aquesta funció a la beta 7 o anterior, actualitza una vegada per USB conservant les dades. [Còpies, OTA, USB i formatatge](pocket-copies-ota.md).
 
+## Des de Mica Web
+
+El [gestor de la beta 10](mica-web.md) permet enviar el paquet inclòs per Bluetooth o USB a les betes 8 i 9. Obre **Rellotge → Actualització i formatatge**, selecciona la versió inclosa i comprova l’enllaç. Accepta únicament si coincideix el codi del canell. L’actualització es conserva separada del formatatge.
+
+El panell Wi-Fi antic només reconeix paquets oficials. A partir de la beta 10, el panell de la versió de prova també admet un fitxer signat del canal Pocket amb extensió `.micabeta` i revisió posterior. No cal canviar el nom del fitxer.
+
 ## Des del rellotge
 
 1. A **Ajustos → Wi-Fi** desa una [xarxa de 2,4 GHz](connexions.md) amb internet. El punt d’accés d’un telèfon també serveix. Comprova l’hora. Connecta l’USB o tingues almenys un **35 % de bateria**. Acaba les gravacions i les transferències.

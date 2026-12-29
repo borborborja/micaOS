@@ -63,7 +63,7 @@ restore.onclick=async()=>{
   info.hidden=false;info.classList.remove("bad");info.textContent="Comprovant la còpia al navegador…";
   try{
     if(!crypto.subtle)throw Error("Obre la pàgina descarregada en un navegador compatible amb Web Crypto.");
-    if(file.size>1600000)throw Error("La còpia és massa gran.");
+    if(file.size>archiveLimit)throw Error("La còpia és massa gran.");
     if(!ready())throw Error("Desbloqueja la Mica i acaba els canvis pendents.");
     const password=first.value;forget();
     const {data}=await decrypt(await file.text(),password);
@@ -75,7 +75,7 @@ restore.onclick=async()=>{
     if(job!==revision)return;
     for(const [slot,bytes] of files.entries()){
       if(!bytes)continue;
-      scratch(candidate).set(bytes);
+      scratch(candidate,slot).set(bytes);
       if(!candidate.webPackage(slot,bytes.length))throw invalidDesign();
     }
     if(!candidate.webMount())throw invalidDesign();

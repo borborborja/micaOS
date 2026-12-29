@@ -82,7 +82,7 @@ function updateDesignActions(){
   const full=!item&&list.length>=(face?4:8);
   const installed=same&&(!face||item.active);
   save.disabled=!!layerEditor?.blocked;
-  if(store){
+  if(store&&!service.web){
     target.disabled=save.disabled;
     target.textContent="Revisa al catàleg";
     target.onclick=()=>{if(design&&!layerEditor?.blocked)store.enter(design)};

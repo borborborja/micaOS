@@ -38,7 +38,7 @@ struct Store {
   Code open(const Request &r){
     const auto radio=Mica::radio.load();
     if(locked || closing || otaPending)return Locked;
-    if((radio!=Radio::Off && radio!=Radio::Phone && radio!=Radio::Sync) ||
+    if((r.panel()?radio!=Radio::Portal:radio!=Radio::Off && radio!=Radio::Phone && radio!=Radio::Sync) ||
        Catalogue::running() || VoiceBackup::running() || !Studio::portableReady())return Busy;
     if((r.flags&files) && recordings_state()!=RecordingState::Idle)return Busy;
     request=r;cursor=index=0;
@@ -224,12 +224,13 @@ struct Store {
         if(code!=Ok)release();
         return code;
       }
-      if(length>Pet::maxBytes+Studio::Files::extended)return Invalid;
       for(slot=0;slot<Studio::storageSlots;++slot){
         char name[16];snprintf(name,sizeof(name),"slot-%02u.mw",slot);
         if(!strcmp(item.name,name))break;
       }
-      if(slot>=Studio::storageSlots)return Invalid;
+      if(slot>=Studio::storageSlots ||
+          length>(slot==Studio::petSlot?Pet::maxBytes+Studio::Files::header:
+                  Scene::maxBytes+Studio::Files::extended))return Invalid;
       kind=Kind::Record;
     }
     content=allocate(length+1);
@@ -303,7 +304,7 @@ struct Store {
 struct Worker {
   Session<Store> stream;
   Console console;
-  uint8_t input[usb]{},output[usb]{};
+  uint8_t input[panelFrame]{},output[panelFrame]{};
   uint8_t encoded[4*((usb+2)/3)+1]{};
 };
 Worker *task=nullptr;
@@ -313,6 +314,19 @@ struct Inbox {
   uint32_t epoch=0;
   unsigned size=0;
 } inbox;
+// HTTP runs on a separate task. Keep filesystem access, decisions and
+// session changes on the watch loop. Only one local request can be pending.
+struct PanelBox {
+  enum State {Idle,Queued,Running,Done} state=Idle;
+  uint32_t ticket=0;
+  unsigned count=0;
+  uint8_t data[panelFrame]{};
+  void reset(){
+    ++ticket;state=Idle;wipe(data,count);count=0;
+  }
+};
+PanelBox *box=nullptr;
+std::atomic<uint32_t> panelEpoch{0};
 Request review{};
 bool allowed=false;
 int vote=0;
@@ -327,6 +341,7 @@ bool allocateTask(){
 }
 bool available(const Request &r){
   if(locked || closing || otaPending)return false;
+  if(r.panel())return Mica::radio==Radio::Portal&&r.epoch==panelEpoch.load();
   if(r.cable || !r.id)return true;
   uint8_t peer[7];
   return Phone::nodePeer(peer)==r.epoch;
@@ -378,6 +393,65 @@ void handle(const uint8_t *input,unsigned size,bool cable,uint32_t epoch){
   }else if(n)Phone::nodeSend(out,n,epoch);
   wipe(out,n);
 }
+void pollPanel(){
+  const uint32_t epoch=panelEpoch.load();
+  if(!epoch)return;
+  unsigned n;
+  uint32_t ticket;
+  {
+    std::lock_guard<std::mutex> hold(guard);
+    if(epoch!=panelEpoch || !box || box->state!=PanelBox::Queued)return;
+    if(!allocateTask()){box->reset();return;}
+    ticket=box->ticket;n=box->count;box->state=PanelBox::Running;
+    memcpy(task->input,box->data,n);wipe(box->data,n);box->count=0;
+  }
+  auto &stream=task->stream;
+  unsigned reply=0;
+  if(epoch==panelEpoch && Mica::radio==Radio::Portal && !locked && !closing && !otaPending &&
+     !stream.store.upgrade.restartAt)
+    reply=stream.process(task->input,n,true,epoch,millis(),task->output);
+  wipe(task->input,n);publish();
+  std::lock_guard<std::mutex> hold(guard);
+  if(ticket==box->ticket && epoch==panelEpoch){
+    memcpy(box->data,task->output,reply);
+    box->count=reply;box->state=PanelBox::Done;
+  }
+  wipe(task->output,reply);
+}
+}
+void panelSession(uint32_t epoch){
+  std::lock_guard<std::mutex> hold(guard);
+  panelEpoch=epoch;
+  if(box)box->reset();
+}
+unsigned panelExchange(uint8_t *frame,unsigned length){
+  const uint32_t epoch=panelEpoch.load();
+  if(!epoch||!frame||length<header||length>panelBlock+header||frame[0]!='~')return 0;
+  uint32_t ticket;
+  {
+    std::lock_guard<std::mutex> hold(guard);
+    if(epoch!=panelEpoch)return 0;
+    if(!box){
+      void *p=ps_malloc(sizeof(PanelBox));
+      if(!p)return 0;
+      box=new(p)PanelBox{};
+    }
+    if(box->state!=PanelBox::Idle)return 0;
+    ticket=++box->ticket;
+    memcpy(box->data,frame,length);box->count=length;box->state=PanelBox::Queued;
+  }
+  const auto start=millis();
+  for(;;){
+    delay(2);
+    std::lock_guard<std::mutex> hold(guard);
+    if(epoch!=panelEpoch || box->ticket!=ticket)return 0;
+    if(box->state==PanelBox::Done){
+      const unsigned n=box->count;
+      memcpy(frame,box->data,n);box->reset();
+      return n;
+    }
+    if(locked||closing||millis()-start>=35000){box->reset();return 0;}
+  }
 }
 bool busy(){return active;}
 bool announcement(char *text,size_t cap){
@@ -412,6 +486,7 @@ void poll(){
     task->console.expire(millis());
     if(task->stream.owner.id)advance();
   }
+  pollPanel();
   unsigned n;
   uint32_t epoch;
   {

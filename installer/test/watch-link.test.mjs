@@ -1,0 +1,188 @@
+// Real browser UI and isolated Web Bluetooth chooser, with an in-memory
+// USB port for framing. No host peripherals, cloud services or real files.
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {crc32} from "node:zlib";
+import {chromium} from "playwright-core";
+import {central} from "../fixtures/gatt.mjs";
+
+const app=new URL("../../build/Mica-Web.html",import.meta.url);
+const source=await readFile(app,"utf8");
+const digest=source.match(/const BOARD_HASH="([a-f0-9]*)"/)[1];
+const word=n=>{const b=Buffer.alloc(4);b.writeUInt32LE(n);return b};
+async function setup(t,cable){
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--enable-blink-features=WebBluetooth']});
+  const p=await browser.newPage({viewport:{width:375,height:812}});
+  const errors=[];p.setDefaultTimeout(7500);
+  p.on("pageerror",err=>errors.push(err.message));
+  p.on("request",r=>{if(/^https?:/.test(r.url()))errors.push(r.url().slice(0,40))});
+  t.after(async()=>{await browser.close();assert.deepEqual(errors,[])});
+  const board={hash:digest,history:[],flags:[],saved:{},refuse:false};
+  const item=JSON.stringify({name:"Rellotge",raise:1,aod:1,idle:1,dark:0,volume:62,brightness:5,
+    lang:2,zone:1,speech:2,city:"",lockMinutes:30,ssid:"excluded",wifi0:{password:"excluded"}});
+  let files,mode,writing,seq,received,id;
+  function packet(bytes){
+    if(bytes[0]===37){
+      const response=Buffer.alloc(69);
+      bytes.copy(response,0,0,6);response.writeUInt32LE(17,6);
+      response[18]=1;response[19]=1;response[64]=26;response.writeInt32LE(-1,65);return response;
+    }
+    const op=String.fromCharCode(bytes[1]),payload=bytes.subarray(10);
+    const reply=(status=0,data=Buffer.alloc(0))=>Buffer.concat([bytes.subarray(0,10),Buffer.of(status),data]);
+    if(bytes[0]!==126||bytes.length>(cable?266:172))errors.push("Invalid frame");
+    board.history.push(op);
+    if(op==="V")return reply(0,Buffer.concat([word(900015),word(9),Buffer.of(1)]));
+    if(op==="G"||op==="P"){
+      mode=op;seq=0;id=bytes.readUInt32LE(2);board.flags.push(payload[0]);
+    }
+    if(id!==bytes.readUInt32LE(2)||bytes.readUInt32LE(6)!==seq++)errors.push("Session mismatch "+op);
+    switch(op){
+      case "G":
+        files=[["settings.json",Buffer.from(item)]];
+        if(payload[0]===1)files.push(["R001.pcm",Buffer.alloc(360,22)]);
+        return reply(1);
+      case "P":return reply(1);
+      case "?":return reply(board.refuse?2:0);
+      case "I":
+        if(!files.length)return reply(6);
+        received=Buffer.alloc(0);
+        return reply(0,Buffer.concat([word(files[0][1].length),Buffer.from(files[0][0])]));
+      case "R":{
+        const part=files[0][1].subarray(received.length,received.length+(cable?1024:160));
+        received=Buffer.concat([received,part]);return reply(0,part);
+      }
+      case "W":writing=payload;received=Buffer.alloc(0);return reply();
+      case "D":received=Buffer.concat([received,payload]);return reply();
+      case "F":
+        if(mode==="G")files.shift();
+        else{
+          if(received.length!==writing.readUInt32LE(0)||crc32(received)!==writing.readUInt32LE(4))errors.push("Bad write");
+          board.saved[writing.subarray(8).toString()]=received;
+        }
+        return reply(0,word(crc32(received)));
+      case "E":case "X":return reply();
+      default:errors.push("Unexpected "+op);return reply(5);
+    }
+  }
+  if(cable){
+    await p.exposeFunction("serial",async(q,v)=>{
+      if(q==="mica status")return "MICA "+v+" ready clock=1 wifi=0 ai=0 lock=0 battery=-1 flash=33554432 ram=8388608 rec=1 ota=0 nvs=1 radio=0";
+      if(q==="mica image")return "MICA IMAGE "+board.hash;
+      if(q==="mica w")return "MICA WEB 1";
+      if(!q.startsWith("mica b")){errors.push(q);return "MICA ERR unknown"}
+      const data=Buffer.concat(q.split("\n").map(line=>Buffer.from(line.slice(9),"base64")));
+      return "MICA BK "+packet(data).toString("base64");
+    });
+    await p.addInitScript(()=>{
+      let port;
+      Object.defineProperty(navigator,"serial",{value:{async requestPort(){
+        if(!port||window.swap)port={
+          async setSignals(){},async close(){},
+          async open(){
+            let stream;
+            this.readable=new ReadableStream({start(c){stream=c}});
+            this.writable=new WritableStream({async write(bytes){
+              const reply=await window.serial(new TextDecoder().decode(bytes).trim(),document.getElementById("build").textContent);
+              const data=new TextEncoder().encode(reply+"\r\n");
+              stream.enqueue(data.slice(0,8));stream.enqueue(data.slice(8));
+            }});
+          }
+        };
+        return port;
+      }}});
+    });
+  }else{
+    board.gatt=await central(p,async(op,bytes)=>{
+      if(op!=="write")return 0;
+      const command=bytes.toString();
+      if(command==="H?")await board.gatt.notify(Buffer.from("H1002:Rellotge"));
+      else if(/^@I[a-f0-9]{8}$/.test(command)){
+        const key="@"+command.slice(2);
+        await board.gatt.notify(Buffer.from(key+"I|1|"+board.version+"|1|0|1|67|"+board.hash));
+        await board.gatt.notify(Buffer.from(key+"="));
+      }else await board.gatt.notify(packet(bytes));
+      return 0;
+    });
+  }
+  await p.goto(app.href);
+  await p.locator("body.direct #transports").waitFor();
+  board.version=await p.locator("#version").textContent();
+  const action=async key=>{await p.click("#pkNav [data-tab=start]");await p.click("[data-action="+key+"]")};
+  const read=id=>p.click("#"+id+" ."+(cable?"linkUSB":"linkBLE"));
+  return {p,board,action,read};
+}
+async function download(p,id){
+  const pending=p.waitForEvent("download");
+  await p.click("#"+id);return readFile(await (await pending).path());
+}
+for(const cable of [true,false])test((cable?"USB":"Bluetooth")+" · wrist permissions, real destination, selective restore and disconnect",
+  {skip:!digest&&"Compile the watch first"},async t=>{
+  const {p,action,board,read}=await setup(t,cable);
+  await action("backup");
+  await p.check("#grabFiles");await read("readFromWatch");
+  await p.locator("#copyZIP").waitFor();
+  assert.deepEqual(board.flags,[1]);assert.equal(await p.locator("#copyJSON").count(),1);
+  const json=JSON.parse(await download(p,"copyJSON"));
+  assert.equal(json.watch.name,"Rellotge");assert.doesNotMatch(JSON.stringify(json),/excluded|lockMinutes/);
+  const zip=await download(p,"copyZIP");
+  await p.setInputFiles("#copyFile",{name:"Mica.zip",mimeType:"application/zip",buffer:zip});
+  await p.check('#copyReview input[value="R001.pcm"]');
+  assert.equal(await p.locator("#copyReview input:checked").count(),1);
+  p.once("dialog",d=>d.accept());await p.click("#copyApply");
+  await p.getByText("Ajustos restaurats al rellotge.",{exact:true}).waitFor();
+  assert.deepEqual(board.flags,[1,1]);
+  assert.deepEqual(board.saved,{"R001.pcm":Buffer.alloc(360,22)});
+  await action("display");
+  if(cable)await p.click("#settingsDevice");
+  await read("watchSettingsLinks");
+  await p.locator('#watchOptions input[name="raise"]').uncheck();
+  assert.equal(await p.locator('#watchOptions input[name="city"]').count(),0);
+  p.once("dialog",d=>d.accept());await p.click("#savePhysical");
+  await p.locator("#linkNotice").filter({hasText:"Ajustos confirmats"}).waitFor();
+  assert.deepEqual(JSON.parse(board.saved["settings.json"]),{raise:0});
+  assert.deepEqual(board.flags,[1,1,0,0]);
+  board.refuse=true;
+  await p.check('#watchOptions input[name="raise"]');
+  p.once("dialog",d=>d.accept());await p.click("#savePhysical");
+  await p.locator("#linkNotice").filter({hasText:"rebutjat"}).waitFor();
+  assert.deepEqual(JSON.parse(board.saved["settings.json"]),{raise:0});
+  if(cable){
+    await p.evaluate(()=>{window.swap=true});
+    p.once("dialog",d=>d.accept());await p.click("#savePhysical");
+    await p.locator("#linkNotice").filter({hasText:"El port ha canviat"}).waitFor();
+    assert.equal(board.flags.length,5);
+  }else{
+    await p.locator("#watchOptions button").filter({hasText:"Desfés"}).click();
+    await p.click("#pkNav [data-tab=start]");
+    await p.check("#keepWeb");
+    await p.click("#bleTab");assert(await p.isChecked("#keepWeb"));
+    await action("diagnosis");
+    const report=JSON.parse(await download(p,"webLogs"));
+    assert.equal(report.log.events[0].event,"Error de micròfon");assert.equal(report.log.events[0].value,-1);
+    board.refuse=false;
+    await action("backup");await read("readFromWatch");
+    await p.getByText("Mica física · Rellotge",{exact:true}).waitFor();
+    await board.gatt.drop();
+    await p.locator("#linkNotice").filter({hasText:"perdut"}).waitFor();
+    assert.equal(await p.locator("#copyJSON").count(),0);
+    assert(!await p.isChecked("#keepWeb"));
+  }
+  assert.equal(await p.locator('#name').inputValue(),"Mica");
+});
+const pocket=source.includes('"pocket": "MFkw');
+for(const cable of [true,false])test((cable?"USB":"Bluetooth")+" · previous signed Pocket build is only accepted for updates",
+  {skip:!pocket&&"Requires the Pocket channel"},async t=>{
+  const {p,board,action}=await setup(t,cable);
+  board.hash="20bedc44aad5878acb72c7c5e60b9b26420c06c1a9044ad37e198c0a47e6be76";
+  await action("update");
+  await p.click(cable?"#fwUSB":"#fwBLE");
+  await p.locator("#fwTransfer").filter({hasText:"beta 9"}).waitFor();
+  assert.deepEqual(board.history,["V"]);
+  if(!cable)await p.locator("#fwBLE").filter({hasText:"Connecta"}).waitFor();
+  if(cable){
+    await action("backup");await p.click("#readFromWatch .linkUSB");
+    await p.locator("#linkNotice").filter({hasText:"no coincideix"}).waitFor();
+    assert.deepEqual(board.history,["V"]);
+  }
+});

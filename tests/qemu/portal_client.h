@@ -6,6 +6,8 @@
 #include <esp_ota_ops.h>
 #include <esp_heap_caps.h>
 #include "src/note_format.h"
+#include "src/diagnosis.h"
+#include "src/portable.h"
 
 extern uint16_t *panelForTesting;
 uint16_t *testQRFrames;
@@ -48,7 +50,7 @@ static esp_err_t event(esp_http_client_event_t *ev) {
 // Use the stock Espressif HTTP client and a fresh socket for every exchange.
 // Everything stays on the loopback interface of the emulated ESP32-S3.
 static int call(const char *path,const char *body=nullptr,const char *pin="042155",
-                const char *origin="http://192.168.4.1",int upgrade=0,int binary=0) {
+                const char *origin="http://192.168.4.1",int upgrade=0,int binary=0,const char *session=nullptr) {
   advertised=received=0;
   esp_http_client_config_t config{};
   config.host="127.0.0.1";config.port=80;config.path=path;
@@ -61,6 +63,7 @@ static int call(const char *path,const char *body=nullptr,const char *pin="04215
   if(!client)return -1;
   esp_http_client_set_header(client,"Host",host);
   if(pin)esp_http_client_set_header(client,"X-Mica-PIN",pin);
+  if(session)esp_http_client_set_header(client,"X-Mica-Session",session);
   if(origin)esp_http_client_set_header(client,"Origin",origin);
   if(body || upgrade)esp_http_client_set_method(client,HTTP_METHOD_POST);
   int write=upgrade?int(size):binary?binary:body?int(strlen(body)):0;
@@ -144,12 +147,73 @@ static bool studioResult(const char *text){
   Studio::poll();
   return call("/studio")==200 && strstr(data,text);
 }
+// The HTTP client must not block Portable::poll on the loop task.
+static bool archiveProbe(uint8_t *input){
+  using namespace Mica::Portable;
+  if(call("/session")!=200||received!=16)return false;
+  char tag[17]{};memcpy(tag,data,16);
+  input[0]='~';input[1]='G';put(input+2,3001);put(input+6,0);input[header]=files;
+  const char *wire=reinterpret_cast<char *>(input);
+  if(call("/backup",wire,"042155","http://192.168.4.1",0,header+1,"old")!=409)return false;
+  auto *reply=reinterpret_cast<const uint8_t *>(data);
+  auto send=[&](char op,unsigned seq,unsigned payload,Code code){
+    input[1]=op;put(input+6,seq);
+    auto http=call("/backup",wire,"042155","http://192.168.4.1",0,header+payload,tag);
+    bool ok=http==200 && received>=int(prefix) && !memcmp(input,reply,header) && reply[header]==code;
+    if(!ok)esp_rom_printf("MICA WEB backup %c http=%d got=%d wanted=%d\n",op,http,int(reply[header]),int(code));
+    return ok;
+  };
+  input[header]=files|credentials;
+  if(!send('G',0,1,Denied)||!send('U',0,proofBytes,Denied)||!send('V',0,0,Denied))return false;
+  input[header]=files;
+  if(!send('G',0,1,Wait))return false;
+  Request r;bool approved;
+  if(!prompt(r,approved)||approved||!r.panel()||r.write||r.flags!=files)return false;
+  decide(r,false);
+  if(!send('?',1,0,Denied))return false;
+  put(input+2,3002);
+  if(!send('G',0,1,Wait)||!prompt(r,approved)||approved||call("/state")!=409)return false;
+  decide(r,true);
+  if(!send('?',1,0,Ok)||!send('I',2,0,Ok)||memcmp(data+prefix+4,"settings.json",13))return false;
+  if(!send('R',3,0,Ok)||received<100||strstr(data+prefix,"testing only"))return false;
+  if(!send('F',4,0,Ok)||!send('I',5,0,Ok)||!send('R',6,0,Ok)||received<=int(prefix))return false;
+  const auto crc=update(0,reply+prefix,received-prefix);
+  if(!send('R',6,0,Ok)||crc!=update(0,reply+prefix,received-prefix)||!send('X',7,0,Ok))return false;
+  put(input+2,3003);input[header]=files;
+  if(!send('P',0,1,Wait)||!prompt(r,approved)||approved||!r.write)return false;
+  decide(r,true);
+  if(!send('?',1,0,Ok))return false;
+  put(input+header,12);put(input+header+4,0);memcpy(input+header+8,"settings.json",13);
+  if(!send('W',2,21,Denied))return false;
+  put(input+2,3004);input[header]=files;
+  if(!send('P',0,1,Wait)||!prompt(r,approved)||approved)return false;
+  decide(r,true);
+  if(!send('?',1,0,Ok))return false;
+  put(input+header,panelBlock);put(input+header+4,0);memcpy(input+header+8,"R050.pcm",8);
+  if(!send('W',2,16,Ok))return false;
+  memset(input+header,97,panelBlock);
+  if(!send('D',3,panelBlock,Ok)||!send('X',4,0,Ok))return false;
+  return !LittleFS.exists("/R050.pcm")&&!LittleFS.exists("/.restore")&&call("/state")==200;
+}
+static bool archivePanel(){
+  static std::atomic<int> result{0};
+  result=0;
+  if(xTaskCreate([](void *){
+    auto *frame=static_cast<uint8_t *>(ps_calloc(1,Mica::Portable::panelFrame));
+    const bool ok=frame&&archiveProbe(frame);
+    free(frame);result=ok?1:-1;vTaskDelete(nullptr);
+  },"zip_panel",12288,nullptr,2,nullptr)!=pdPASS)return false;
+  while(!result){Mica::Portable::poll();delay(4);}
+  if(result==1)esp_rom_printf("MICA WEB archive consent, denial, private rejection, replay and cancellation OK\n");
+  return result==1;
+}
 static bool studioChange(char type,const uint8_t *raw,unsigned n) {
-  auto *p=static_cast<char *>(ps_malloc(23+n));
+  const int head=n>65535?25:23;
+  auto *p=static_cast<char *>(ps_malloc(head+n));
   if(!p)return false;
-  snprintf(p,24,"@+25430564%c%04x%08x",type,n,unsigned(Studio::checksum(raw,n)));
-  memcpy(p+23,raw,n);
-  auto code=call("/studio",p,"042155","http://192.168.4.1",0,n+23);
+  snprintf(p,head+1,"@+25430564%c%0*x%08x",type,head-19,n,unsigned(Studio::checksum(raw,n)));
+  memcpy(p+head,raw,n);
+  auto code=call("/studio",p,"042155","http://192.168.4.1",0,n+head);
   free(p);
   if(type=='T')return code==200 && studioResult("@25430564J|") && strstr(data,"@25430564=");
   Studio::Ticket offer;
@@ -205,6 +269,22 @@ static bool installStudio() {
   if(call("/studio","@?a1234123")!=200 || !studioResult("@a1234123H|0|"))return false;
   if(call("/studio","@M11223344080")!=200 || !studioResult("@11223344+"))return false;
   bool ok=true;
+  {
+    uint32_t n=0;
+    if(esp_partition_read(mu_part,offset,&n,4)!=ESP_OK || n<=65535 || n>Pet::maxBytes)return false;
+    auto *item=static_cast<uint8_t *>(ps_malloc(n));
+    if(!item)return false;
+    ok=esp_partition_read(mu_part,offset+4,item,n)==ESP_OK && studioChange('P',item,n);
+    free(item);
+    Studio::Catalog idx;Studio::catalog(idx);
+    Pet::Pose out;
+    if(!ok || idx.pet.bytes!=n || strcmp(idx.pet.name,"Sol") ||
+       !Studio::pose(out,Mica::Thinking,Mica::Tone::Calm,0,-1) || !out.detail ||
+       out.detail->index!=45 || out.detail->width!=144 || out.detail->alpha[0]!=0xfb ||
+       out.detail->rgb[0]!=0xf8 || !heap_caps_check_integrity_all(true))return false;
+    offset+=4+n;
+    esp_rom_printf("MICA WEB MPX2 via AP OK · %u bytes, PSRAM %u\n",n,ESP.getFreePsram());
+  }
   for(unsigned i=0;i<Mini::slots+2+Scene::faces && ok;++i) {
     uint32_t n=0;
     if(esp_partition_read(mu_part,offset,&n,4)!=ESP_OK || n<1 || n>Pet::maxBytes)return false;
@@ -381,6 +461,23 @@ static bool scenario(){
       WEB_CHECK(call("/networks","")==200 && strstr(data,"Escola · convidats"));
       WEB_CHECK(call("/settings",R"({"name":"Prèssec","brightness":3,"swipes":2,"ssid":"Casa de prova","password":"testing only","lang":3,"color":1,"utc":1800090000})")==200);
       WEB_CHECK(call("/state")==200 && strstr(data,"Prèssec") && strstr(data,"Casa de prova") && !strstr(data,"testing only") && !strstr(data,"042155"));
+      WEB_CHECK(call("/settings",R"({"order":3,"raise":0})")==400);
+      WEB_CHECK(call("/settings",R"({"order":2,"raise":4})")==400);
+      WEB_CHECK(call("/settings",R"({"order":1,"raise":0})")==200);
+      WEB_CHECK(call("/state")==200 && strstr(data,"\"order\":1") && strstr(data,"\"raise\":0") && strstr(data,"\"sensor\":"));
+      WEB_CHECK(call("/settings",R"({"order":0,"raise":1})")==200);
+      WEB_CHECK(call("/diagnostics")==409);
+      Mica::Diag::log.set(true);
+      {uint8_t info[Mica::Diag::snapshotBytes]={7};
+       Mica::Diag::log.update(info);Mica::Diag::record(Mica::Diag::Mark);}
+      WEB_CHECK(call("/diagnostics")==200 && received>=69 && *data=='%' && data[1]==1);
+      Mica::Diag::log.set(false);
+      WEB_CHECK(call("/agenda","C*9,1,5,1800090000,1800190000,0\nE+9,0,1800093600,1800095400,0\tCita de prova\tOlot\nC=9")==200);
+      WEB_CHECK(call("/agenda","C*1,1,0,1800090000,1800190000,0\nC=1")==400);
+      WEB_CHECK(call("/agenda","C*2,1,5,1800090000,1800190000,0\nE+2,0,1800093600,1800095400,0\tAltres\t\nC=2\nC")==400);
+      WEB_CHECK(call("/state")==200 && strstr(data,"\"agenda\":1") && !strstr(data,"Cita de prova"));
+      WEB_CHECK(call("/agenda","C")==200 && call("/state")==200 && strstr(data,"\"agenda\":0"));
+      esp_rom_printf("MICA WEB priority, motion, diagnostics and atomic calendar OK\n");
       WEB_CHECK(strstr(data,"\"swipes\":2") && Mica::options().swipes==Mica::AlertsApps);
       WEB_CHECK(Mica::options().color==1 && Mica::brightness==3 && !strcmp(Mica::network().password,"testing only"));
       WEB_CHECK(call("/settings",R"({"ssid":"","password":""})")==200);
@@ -411,6 +508,7 @@ static bool scenario(){
       WEB_CHECK(call("/note/3/delete","")==200 && recordings_count()==2 && !recordings_find(3).id);
       ++stage;break;
     case 9:
+      WEB_CHECK(archivePanel());
       WEB_CHECK(installStudio());
       WEB_CHECK(call("/update",nullptr,"042155","http://192.168.4.1",-1)==400 && Mica::portal().phase==Phase::Ready);
       esp_rom_printf("MICA WEB signature rejected before payload\n");

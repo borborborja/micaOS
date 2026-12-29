@@ -1,3 +1,4 @@
+import {panelTab} from "../fixtures/panel.mjs";
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {readFile} from "node:fs/promises";
@@ -417,16 +418,18 @@ test("AP portal · preserve pending shortcut, list a new app and save three gest
   await doc.locator("#pin").fill(pin);
   await doc.locator("#login button").click();
   await doc.locator("#panel").waitFor();
+  await panelTab(page,"settings");
   const field=s=>doc.locator("[name="+s+"]");
   await field("hold").selectOption("4");
   await field("swipes").selectOption({index:2});
-  await doc.locator("[data-tab=studio]").click();
+  await panelTab(page,"start");
+  await doc.locator("[data-action=workshop]").click();
   await host.locator("#designsTab").click();
   assert.equal(await host.locator("#backupRemote").evaluate(node=>node.shadowRoot),null);
   await host.locator("[data-design=pot]").click();
   assert(!(await host.locator("#designDisplay").isVisible()));
   await host.locator("#designInstall").click();await confirmWatch(page,host);
-  await doc.locator("[data-tab=profile]").click();
+  await panelTab(page,"settings");
   assert.equal(await field("hold").inputValue(),"4");
   assert.equal(await field("swipes").evaluate(e=>e.selectedIndex),2);
   await field("shortcut").selectOption("app.pot");await field("triple").selectOption("12");
@@ -437,11 +440,11 @@ test("AP portal · preserve pending shortcut, list a new app and save three gest
     assert.equal(await field(key).inputValue(),value);
   // The simulator must not offer to take a real user's WebDAV password.
   await doc.locator("[data-tab=notes]").click();
-  await doc.locator("[data-workshop=backup]").click();
+  await doc.locator("#notes [data-workshop=backup]").click();
   const copies=host.locator("#backupRemote");
   await copies.locator("#notice.bad").filter({hasText:/Mica física/}).waitFor();
   assert(await copies.locator("#editPanel").isHidden());
-  await doc.locator("[data-tab=profile]").click();
+  await panelTab(page,"settings");
   await doc.locator("#profile #save").waitFor();
 });
 

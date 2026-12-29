@@ -1,8 +1,8 @@
-// Android only. Distinct entry points share Studio's transport and editors.
-// Keep the standalone AP, simulator and other platforms self-contained.
+// Pocket, Mica Web and the access point share the same review and inventory.
+if(service.catalogue){
 $("browse").hidden=true;
-$("wifiTab").hidden=$("backupTab").hidden=true;
-if(service.tab!=="store"){
+if(!service.web)$("wifiTab").hidden=$("backupTab").hidden=true;
+if(!service.web&&service.tab!=="store"){
   const creating=["pets","designs"].includes(service.tab);
   const configuring=["apps","menu","arrange"].includes(service.tab);
   const segment=root.querySelector(".seg");
@@ -17,7 +17,6 @@ if(service.tab!=="store"){
 }
 // Reuse Studio's complete transfer, review and readback path.
 // No repository strings enter markup, URLs in the WebView, or script sources.
-if(service.catalogue){
   store=(function(){
     const studio=root.querySelector(".studio");
     const style=el("style","",/*STORE_CSS*/"");
@@ -31,7 +30,8 @@ if(service.catalogue){
     let kind="face",screen="browse",repo=null,sources=[],selection=null,query="",pendingURL="",previous=0;
     let saving=false,started=false,token=0,danger=null,waiting=null;
     const thumbs=new Map();
-    const api=service.catalogue;
+    const api=service.catalogue,client=service.web?.name||"Pocket";
+    let fromShop=false;
     const activeScreen=()=>!removed&&active&&tab==="store";
     function tell(value,bad=false){
       message.hidden=!value;message.textContent=value||"";message.classList.toggle("problem",bad);
@@ -69,6 +69,7 @@ if(service.catalogue){
     }
     const back=action("‹  Torna al catàleg",()=>{
       if(busy||matching||painting)return;
+      fromShop=false;
       changeTab("store");render();window.scrollTo(0,0);
     },"link","backToPets");
     $("pets").prepend(back);
@@ -129,7 +130,8 @@ if(service.catalogue){
         if(!thumbs.has(key)){
           waiting=api("preview",{url,digest}).then(data=>{
             if(thumbs.size>=32)thumbs.delete(thumbs.keys().next().value);
-            thumbs.set(key,"data:image/png;base64,"+data);
+            const type=service.web&&data.startsWith("UklGR")?"webp":"png";
+            thumbs.set(key,"data:image/"+type+";base64,"+data);
           }).catch(()=>{}).finally(()=>{waiting=null});
           await waiting;
         }
@@ -177,16 +179,17 @@ if(service.catalogue){
       if(!file||saving||busy||!activeScreen())return;
       let item,valid=false;
       await operate("Llegint el fitxer…",async()=>{
-        if(!file.size||file.size>20*1024*1024)throw Error("Tria un paquet de fins a 64 KiB o un full de mascota de fins a 20 MiB.");
+        if(!file.size||file.size>20*1024*1024)throw Error("Tria una app o una esfera de fins a 64 KiB, una mascota de fins a 768 KiB o un full de fins a 20 MiB.");
         const data=new Uint8Array(await file.arrayBuffer());
         if(dimensions(data).length||data[0]===77&&data[1]===80){
           const sheet=!!dimensions(data).length;
-          const bytes=sheet?await fromAtlas(data,false):data;
+          const bytes=sheet?await fromAtlas(data,false,$("importStyle").value==="smooth"?12:3):data;
           const info=mpxInfo(bytes);
           const stem=trimName(file.name.replace(/\.[^.]+$/,""));
           const title=sheet&&label(stem,24)&&!/chatgpt/i.test(stem)?stem:info.name;
           const local=title===info.name?bytes:named(bytes,title,info.nature);
           item={title,kind:"pet",tint:0,subtitle:info.count+" fotogrames",size:local.length,crc:crc(local),local};
+          if(sheet)item.sheet={source:data};
         }else{
           if(data.length>MicaDesign.maxSource)throw Error("L’app o l’esfera pot ocupar fins a 64 KiB.");
           const source=MicaDesign.packed(data)?null:text.decode(data);
@@ -204,7 +207,7 @@ if(service.catalogue){
       choose.prepend(el("span","plus","＋"));
       const here=action("Instal·lats",()=>navigate("installed"),"ghost","shopInstalled");
       top.append(choose,here);place.append(top);
-      const local=textButton("Instal·la des d’un fitxer","Apps, esferes i mascotes del mòbil",()=>picker.click());
+      const local=textButton("Instal·la des d’un fitxer",service.web?"Apps, esferes i mascotes del dispositiu":"Apps, esferes i mascotes del mòbil",()=>picker.click());
       local.id="shopLocal";place.append(local);
       if(!repo){place.append(el("p","tip","Obrint el catàleg…"));return;}
       const tabs=el("div","shopTabs");tabs.setAttribute("role","group");tabs.setAttribute("aria-label","Tipus de contingut");
@@ -215,12 +218,12 @@ if(service.catalogue){
       const source=el("div","shopLine");
       const pick=action(repo.name+" ⌄",()=>navigate("repos"),"link","shopSource");
       pick.setAttribute("aria-label","Tria el repositori · "+repo.name);
-      source.append(pick,el("small","",repo.builtin?"Inclòs a Pocket":new URL(repo.url).host));
+      source.append(pick,el("small","",repo.builtin?(service.web?"Inclòs":"Inclòs a Pocket"):new URL(repo.url).host));
       place.append(tabs,source);
       if(kind==="pet"&&!origin){
         const local=textButton("Importa de ChatGPT Pets","PNG o WebP · Tria el full d’animacions",()=>{
           if(busy||saving)return;
-          changeTab("pets");
+          fromShop=true;changeTab("pets");
           if(tab!=="pets")return;
           editView("file");window.scrollTo(0,0);
           $("petSheetFile").click();
@@ -326,10 +329,27 @@ if(service.catalogue){
       focus.append(art(item),el("h2","",item.title),el("p","",item.subtitle));
       focus.append(el("small","",(item.revision?"v"+item.revision+"  ·  ":"")+format(item.size)+"  ·  "+(item.creation?"Taller":item.local?"Fitxer local":repo.name)));
       place.append(focus);
+      if(item.kind==="pet"&&item.local){
+        const smooth=detailed(item.local);
+        if(item.sheet){
+          const toggle=action(smooth?"Veure en píxel":"Veure en suau",()=>operate("Preparant la mascota…",async()=>{
+            const sheet=item.sheet;
+            const bytes=sheet[smooth?"pixel":"smooth"]||named(await fromAtlas(sheet.source,false,smooth?3:12),item.title,"0");
+            if(!activeScreen()||selection!==item)return;
+            sheet[smooth?"smooth":"pixel"]=item.local;sheet.source=null;
+            Object.assign(item,{local:bytes,crc:crc(bytes),size:bytes.length});
+            tell("");render();
+          }),"ghost wide","shopPetStyle");
+          place.append(toggle);
+        }
+        place.append(el("p","tip",smooth?
+          "Suau · Més detall. L’enviament triga més i cal la beta 10 o posterior al rellotge.":
+          "Píxel · Ocupa menys i s’envia més de pressa."));
+      }
       if(item.creation){
         place.append(el("p","tip","Pots tornar al Taller per continuar editant el projecte."));
       }else if(item.local){
-        place.append(el("p","tip","Fitxer del mòbil · "+item.crc+". Instal·la’l només si en coneixes l’origen."));
+        place.append(el("p","tip","Fitxer local · "+item.crc+". Instal·la’l només si en coneixes l’origen."));
         place.append(action("Tria un altre fitxer",()=>picker.click(),"link","shopOther"));
       }else if(!repo.builtin)place.append(el("p","tip","Origen extern · "+new URL(repo.url).host));
       if(!device?.ready){
@@ -375,7 +395,27 @@ if(service.catalogue){
       field.value=pendingURL;add.disabled=!pendingURL.trim();
       field.oninput=()=>{pendingURL=field.value;add.disabled=!pendingURL.trim()};
       field.onkeydown=e=>{if(e.key==="Enter"&&!add.disabled)add.click()};
-      form.append(name,field,add,el("small","","Només HTTPS. El servidor ve les peticions d’índex, miniatures i paquets. Afegeix només fonts de confiança."));
+      if(service.web?.offline){
+        const title=el("input");title.id="repoName";title.maxLength=36;
+        title.autocomplete="off";title.placeholder="Nom del repositori";
+        const caption=el("label","","Nom al rellotge");caption.htmlFor=title.id;
+        add.textContent="Envia l’adreça a la Mica";
+        add.onclick=()=>{
+          if(!device?.ready||!online||busy||saving){tell("Connecta la Mica per enviar-li l’adreça.",true);return}
+          try{
+            const url=MicaRepositories.address(field.value),alias=title.value.trim();
+            if(!MicaRepositories.valid(alias,36))throw Error("Tria un nom curt per al repositori.");
+            transact("R","",enc.encode("R1|"+alias+"|"+url));
+          }catch(e){tell(e.message,true)}
+        };
+        field.onkeydown=e=>{if(e.key==="Enter"&&!add.disabled)add.click()};
+        form.append(name,field,caption,title,add,el("small","",
+          "La Mica llegirà el repositori quan obris Apps → Catàleg amb connexió a internet. Confirma l’adreça al canell. El catàleg inclòs funciona sense internet."));
+        if(service.web.virtual)form.replaceChildren(el("p","tip","Connecta una Mica per Bluetooth per afegir-hi un repositori per URL. També pots instal·lar des d’un fitxer."));
+      }else{
+        form.append(name,field,add,el("small","","Només HTTPS. El servidor veu les peticions d’índex, miniatures i paquets. Afegeix només fonts de confiança."));
+        if(service.web)form.append(el("small","","El navegador conserva les fonts afegides durant aquesta sessió. Per guardar-ne una al rellotge, envia-li l’adreça."));
+      }
       place.append(form);
       for(const source of sources){
         const {url,builtin}=source;
@@ -393,21 +433,21 @@ if(service.catalogue){
           }
           render();tell("Índex actualitzat · "+fresh.items.length+" elements.");
         }),"ghost"));
-        tools.append(action(builtin?"Còpia inclosa":"Treu de Pocket",()=>{danger=source;render();$("repoDelete").scrollIntoView({block:"nearest"})},builtin?"link":"danger"));
-        box.append(tools);
-        if(!builtin&&device?.ready){
+        tools.append(action(builtin?"Còpia inclosa":"Treu de "+client,()=>{danger=source;render();$("repoDelete").scrollIntoView({block:"nearest"})},builtin?"link":"danger"));
+        if(!service.web?.offline)box.append(tools);
+        if(!builtin&&device?.ready&&!service.web?.virtual){
           box.append(action("Envia l’adreça a la Mica",()=>transact("R","",enc.encode("R1|"+source.name+"|"+url)),"ghost wide"),
              el("small","","Amb USB beta 5, confirma al rellotge per consultar-lo sense mòbil."));
         }
         if(danger===source){
           const note=el("div","shopConfirm");
-          note.append(el("p","",builtin?"Torna al catàleg inclòs a Pocket?":"Vols treure aquesta font de Pocket? El contingut instal·lat i els repositoris de la Mica es conserven."));
+          note.append(el("p","",builtin?"Torna al catàleg inclòs?":"Vols treure aquesta font de "+client+"? El contingut instal·lat i els repositoris de la Mica es conserven."));
           const buttons=el("div","shopLine");
           buttons.append(action("Cancel·la",()=>{danger=null;render()},"link"),
             action(builtin?"Restaura":"Treu",()=>operate("Desant…",async()=>{
               sources=await api(builtin?"reset":"remove",{url});
               if(repo?.url===url){repo=await api("open");kind="face";query="";}
-              danger=null;render();tell(builtin?"Catàleg restaurat.":"Repositori retirat de Pocket.");
+              danger=null;render();tell(builtin?"Catàleg restaurat.":"Repositori retirat de "+client+".");
             }),"danger","repoDelete"));
           note.append(buttons);box.append(note);
         }
@@ -425,13 +465,29 @@ if(service.catalogue){
     }
     let shopping=false;
     async function refresh(){
-      const inside=tab==="store"||service.tab==="store";
+      if(service.web){
+        if(tab!=="pets")fromShop=false;
+        const visible=["pets","designs"].includes(tab)?["pets","designs"]:
+          ["apps","menu","arrange"].includes(tab)?["apps","menu","arrange"]:[];
+        root.querySelector(".seg").hidden=!visible.length;
+        for(const name of workshopTabs)$(name+"Tab").hidden=!visible.includes(name);
+        $("designsTab").textContent="Esferes i apps";
+        $("designImport").textContent="Obre per editar";
+        service.web.section(tab);
+      }
+      const inside=tab==="store"||(service.web?fromShop:service.tab==="store");
       if(inside!==shopping){
         shopping=inside;studio.classList.toggle("shopping",inside);
         if(service.tab!=="store")api("section",{catalogue:inside}).catch(()=>{});
       }
       back.hidden=!inside;
-      if(!activeScreen())return;
+      if(!activeScreen()){
+        if(service.web&&!inside){
+          ++token;queue=[];place.replaceChildren();danger=null;
+          origin="";leave.hidden=true;selection=null;screen="browse";
+        }
+        return;
+      }
       danger=null;
       if(started){render();return;}
       started=true;
@@ -440,6 +496,11 @@ if(service.catalogue){
         sources=await api("list");await openRepo(null,true);
       }catch(e){started=false;tell(e.message,true)}
     }
-    return {refresh,enter};
+    function openList(){
+      if(removed||busy||saving||tab!=="store")return;
+      origin="";leave.hidden=true;query="";danger=null;selection=null;
+      screen="browse";tell("");render();
+    }
+    return {refresh,enter,openList};
   })();
 }

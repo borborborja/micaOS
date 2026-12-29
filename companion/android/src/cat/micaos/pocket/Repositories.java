@@ -71,7 +71,7 @@ final class Repositories {
       title.matches("[\\x20-\\x7eÀÁÈÉÌÍÏÒÓÙÚÜÇÑàáèéìíïòóùúüçñ’¡¿–—−°«»…·]+");
   }
   private static int number(String value,int limit)throws Problem{
-    if(!value.matches("[1-9][0-9]{0,4}")||Integer.parseInt(value)>limit)throw new Problem(INVALID);
+    if(!value.matches("[1-9][0-9]{0,5}")||Integer.parseInt(value)>limit)throw new Problem(INVALID);
     return Integer.parseInt(value);
   }
   static JSONObject parse(String url,byte[] buf)throws Problem{
@@ -94,8 +94,8 @@ final class Repositories {
           !x[4].matches("[a-f0-9]{8}")||!x[5].matches("[a-f0-9]{64}")||!x[6].matches("[0-4]")||
           !label(x[7],pet?24:22)||(!x[8].isEmpty()&&!label(x[8],30))||
           !x[9].matches("-|[a-f0-9]{16}")||!x[10].matches("-|[a-f0-9]{64}"))throw new Problem(INVALID);
-        int size=number(x[3],pet?51326:12288);
-        if(pet&&size!=40094&&size!=51326)throw new Problem(INVALID);
+        int size=number(x[3],pet?PetFormat.LIMIT:12288);
+        if(pet&&size<PetFormat.MIN)throw new Problem(INVALID);
         items.put(new JSONObject().put("kind",x[0]).put("id",x[1]).put("revision",number(x[2],65535))
           .put("size",size).put("crc",x[4]).put("digest",x[5]).put("tint",Integer.parseInt(x[6]))
           .put("title",x[7]).put("subtitle",x[8]).put("icon",x[9]).put("preview",x[10]));

@@ -20,8 +20,8 @@ import transcription
 from web_calendar import calendar_request
 from web_home import Controls, Home, HomeError
 
-VAULT_LIMIT=1600000
-ENVELOPE=re.compile(r"MWEB1\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{24,1572864}")
+VAULT_LIMIT=14*1024*1024
+ENVELOPE=re.compile(r"MWEB1\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{24,14680017}")
 IDENT=re.compile(r"[a-f0-9]{32}")
 
 

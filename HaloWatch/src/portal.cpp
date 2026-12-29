@@ -1,6 +1,14 @@
 #include "device.h"
 #include "wake.h"
 #include "screen_code.h"
+#include "screen_sleep.h"
+#include "node.h"
+#include "diagnosis.h"
+#include "agenda_wire.h"
+#include "portable.h"
+#if defined(MICA_POCKET_CHANNEL)
+#include <pocket_beta.h>
+#endif
 #include "ota_stream.h"
 #include "recordings.h"
 #include "studio.h"
@@ -89,10 +97,22 @@ esp_err_t details(httpd_req_t *r) {
   auto *json = cJSON_CreateObject();
   const Options o = options();
   cJSON_AddStringToObject(json,"version",version);
+#if defined(MICA_POCKET_CHANNEL)
+  cJSON_AddNumberToObject(json,"beta",PocketBeta::version);
+#endif
   cJSON_AddStringToObject(json,"session",sessionTag);
+  cJSON_AddBoolToObject(json,"archive",true);
   cJSON_AddNumberToObject(json,"brightness",brightness.load());
   cJSON_AddNumberToObject(json,"battery",batteryPercent());
   cJSON_AddBoolToObject(json,"screenPin",Screen::gate.enabled());
+  cJSON_AddNumberToObject(json,"lockMinutes",Screen::lockMinutes.load());
+  cJSON_AddNumberToObject(json,"order",unsigned(Connections::order.load()));
+  cJSON_AddBoolToObject(json,"sensor",Screen::sensorReady.load());
+  cJSON_AddNumberToObject(json,"raise",int(Screen::raiseToWake.load()));
+  cJSON_AddBoolToObject(json,"node",Node::status().paired);
+  cJSON_AddBoolToObject(json,"diagnosis",Diag::log.enabled.load());
+  cJSON_AddStringToObject(json,"pages",o.home.pages);
+  cJSON_AddNumberToObject(json,"agenda",Diary::info().count);
   cJSON_AddBoolToObject(json,"storageOK",!storageError.load());
   cJSON_AddBoolToObject(json,"clockOK",validTime(time(nullptr)));
   cJSON_AddNumberToObject(json,"flashBytes",ESP.getFlashChipSize());
@@ -170,6 +190,19 @@ esp_err_t details(httpd_req_t *r) {
 
 // A .mica file is a signed envelope plus the unmodified app image. A physical tap
 // after comparing the displayed digest is required to select the new boot slot.
+bool checkPackage(const uint8_t *header,size_t total){
+#ifdef MICA_POCKET_CHANNEL
+  // This domain is only accepted by opt-in Pocket firmware, never by a
+  // stable installation. The same anti-rollback rules apply as over BLE.
+  if(!memcmp(header,"MPKT-S3-175C",12)){
+    const auto bytes=Update::little(header+12);
+    return bytes>=256 && bytes<=0x480000 && total==bytes+Update::headerLength &&
+      Update::little(header+52)==Trust::minimum && Update::little(header+48)>PocketBeta::version &&
+      Update::verifySignature(header,PocketBeta::publicKey);
+  }
+#endif
+  return Update::authenticate(header,total);
+}
 esp_err_t update(httpd_req_t *r) {
   const auto bat = halo_battery();
   const auto *partition = esp_ota_get_next_update_partition(nullptr);
@@ -180,7 +213,7 @@ esp_err_t update(httpd_req_t *r) {
   if (!partition || r->content_len <= sizeof(header) || r->content_len > partition->size + sizeof(header) ||
       !receive(r,header,sizeof(header)))
     return fail(r,"400 Bad Request","Paquet incompatible");
-  if (!Update::authenticate(header,r->content_len))
+  if (!checkPackage(header,r->content_len))
     return fail(r,"400 Bad Request","Revisa la signatura, el dispositiu i la versió");
   auto p = portal();
   p.phase = PortalInfo::Writing;
@@ -217,21 +250,22 @@ esp_err_t workshop(httpd_req_t *r) {
     }
     return httpd_resp_send_chunk(r,nullptr,0);
   }
-  if(r->content_len<10 || r->content_len>23+Pet::maxBytes)
+  if(r->content_len<10 || r->content_len>25+Pet::maxBytes)
     return fail(r,"413 Payload Too Large","Mida incorrecta");
   char frame[14+Studio::chunkSize];
   if(!receive(r,frame,10) || frame[0]!='@' || !strchr("?DKMSNJQ+-X",frame[1]) || !frame[1])
     return fail(r,"400 Bad Request","Petició incorrecta");
   const auto remaining=r->content_len-10;
   if(frame[1]=='+') {
-    if(remaining<=13 || !receive(r,frame+10,13) || !Studio::input(source,frame,23))
+    const size_t extra=remaining>65535+13?2:0,head=13+extra;
+    if(remaining<=head || !receive(r,frame+10,head) || !Studio::input(source,frame,10+head))
       return fail(r,"409 Conflict","Comprova la Mica i la mida del fitxer");
     bool valid=true;
     frame[1]=':';
-    for(size_t pos=0;valid && pos<remaining-13;) {
-      const auto n=min(Studio::chunkSize,size_t(remaining-13-pos));
-      snprintf(frame+10,5,"%04x",unsigned(pos));
-      valid=receive(r,frame+14,n) && allowed() && Studio::input(source,frame,14+n);
+    for(size_t pos=0;valid && pos<remaining-head;) {
+      const auto n=min(Studio::chunkSize-extra,size_t(remaining-head-pos));
+      snprintf(frame+10,5+extra,extra?"%06x":"%04x",unsigned(pos));
+      valid=receive(r,frame+14+extra,n) && allowed() && Studio::input(source,frame,14+extra+n);
       pos+=n;
     }
     Casa::wipe(frame+10,sizeof(frame)-10);
@@ -247,6 +281,37 @@ esp_err_t workshop(httpd_req_t *r) {
   return httpd_resp_sendstr(r,"OK");
 }
 
+// An authenticated local calendar is one atomic snapshot. Only the extended
+// calendar frames are accepted here. No other phone commands are dispatched.
+bool replaceCalendar(char *body,size_t length){
+  if(!allowed() || !length || memchr(body,0,length) || memchr(body,'\r',length))return false;
+  if(length==1 && *body=='C'){clearCards(true);return true;}
+  AgendaBatch batch;
+  auto receiveBatch=[&](){
+    auto *line=body,*end=body+length;
+    for(unsigned n=0;n<Diary::limit+2 && line<end;++n){
+      auto *next=strchr(line,'\n');
+      if(next)*next++=0;
+      const auto bytes=strlen(line);
+      if(bytes<3 || bytes>172)return false;
+      if(!n){
+        if(!next || strncmp(line,"C*",2) || !batch.begin(line+2,true) || !batch.total)return false;
+      }else if(!next){
+        return !strncmp(line,"C=",2) && allowed() && batch.control(line+1);
+      }else if(strncmp(line,"E+",2) || !batch.append(line+2))return false;
+      line=next;
+    }
+    return false;
+  };
+  const bool ok=receiveBatch();
+  batch.discard();
+  free(batch.rows);
+  // On success publish swapped in the new book. The previous staging
+  // allocation now belongs to us, never the active calendar.
+  free(batch.pending);
+  return ok;
+}
+
 esp_err_t request(httpd_req_t *r) {
   char host[48];
   if (!allowed() || httpd_req_get_hdr_value_str(r,"Host",host,sizeof(host))!=ESP_OK ||
@@ -258,7 +323,7 @@ esp_err_t request(httpd_req_t *r) {
   if (r->method==HTTP_GET && !strcmp(r->uri,"/")) {
     httpd_resp_set_type(r,"text/html; charset=utf-8");
     httpd_resp_set_hdr(r,"Content-Encoding","gzip");
-    httpd_resp_set_hdr(r,"Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+    httpd_resp_set_hdr(r,"Content-Security-Policy","default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data: blob:; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     return httpd_resp_send(r,reinterpret_cast<const char *>(portal_html),sizeof(portal_html));
   }
   // A probe never extends the session or carries a PIN. It lets a suspended
@@ -288,15 +353,53 @@ esp_err_t request(httpd_req_t *r) {
     portalClose();
     return sent;
   }
+  if (r->method==HTTP_POST && !strcmp(r->uri,"/backup")) {
+    char tag[17]{};
+    if(httpd_req_get_hdr_value_str(r,"X-Mica-Session",tag,sizeof(tag))!=ESP_OK || strcmp(tag,sessionTag))
+      return fail(r,"409 Conflict","La sessió ha canviat");
+    if(r->content_len<Portable::header || r->content_len>Portable::panelBlock+Portable::header)
+      return fail(r,"400 Bad Request","Mida de paquet incorrecta");
+    if(Studio::busy())return fail(r,"409 Conflict","Acaba primer el canvi del taller");
+    auto *frame=static_cast<uint8_t *>(ps_malloc(Portable::panelFrame));
+    if(!frame)return fail(r,"503 Service Unavailable","No hi ha prou memòria lliure");
+    const unsigned n=receive(r,frame,r->content_len) && allowed()?Portable::panelExchange(frame,r->content_len):0;
+    httpd_resp_set_type(r,"application/octet-stream");
+    const auto sent=n && allowed()?httpd_resp_send(r,reinterpret_cast<const char *>(frame),n):
+      fail(r,"409 Conflict","La còpia s’ha interromput");
+    Casa::wipe(frame,Portable::panelFrame);
+    free(frame);
+    return sent;
+  }
+  if (Portable::busy())return fail(r,"409 Conflict","Acaba primer la còpia del rellotge");
   if (!strcmp(r->uri,"/studio"))return workshop(r);
   if (Studio::busy() && r->method==HTTP_POST)return fail(r,"409 Conflict","Acaba primer el canvi del taller");
   if (r->method==HTTP_POST && !strcmp(r->uri,"/networks")) return networks(r);
   if (r->method==HTTP_GET && !strcmp(r->uri,"/state")) return details(r);
+  if (r->method==HTTP_POST && !strcmp(r->uri,"/agenda")) {
+    const auto length=r->content_len;
+    if(!length || length>(Diary::limit+2)*173)
+      return fail(r,"413 Payload Too Large","Mida d’agenda incorrecta");
+    auto *body=static_cast<char *>(ps_calloc(1,length+1));
+    const bool ok=body && receive(r,body,length) && replaceCalendar(body,length);
+    if(body)Casa::wipe(body,length);
+    free(body);
+    if(!ok)return fail(r,"400 Bad Request","L’agenda no s’ha pogut desar. Revisa les cites i l’hora.");
+    return httpd_resp_sendstr(r,"OK");
+  }
+  if (r->method==HTTP_GET && !strcmp(r->uri,"/diagnostics")) {
+    auto *buf=static_cast<uint8_t *>(ps_malloc(Diag::reportBytes));
+    const auto n=Diag::log.report(buf,Diag::reportBytes);
+    httpd_resp_set_type(r,"application/octet-stream");
+    const auto result=n && allowed()?httpd_resp_send(r,reinterpret_cast<char *>(buf),n):
+      fail(r,"409 Conflict","Activa el diagnòstic al rellotge i torna-ho a provar.");
+    free(buf);
+    return result;
+  }
   if (r->method==HTTP_POST && !strcmp(r->uri,"/update")) return update(r);
   if (r->method==HTTP_POST && !strcmp(r->uri,"/settings")) {
     if (!r->content_len || r->content_len>4096) return fail(r,"413 Payload Too Large","Mida incorrecta");
     auto *body = static_cast<char *>(ps_calloc(1,r->content_len+1));
-    const bool ok = body && receive(r,body,r->content_len) && allowed() && readConfig(body,r->content_len);
+    const bool ok = body && receive(r,body,r->content_len) && allowed() && readPanelConfig(body,r->content_len);
     if(body)Casa::wipe(body,r->content_len);
     free(body);
     if(!ok)return fail(r,"400 Bad Request","Revisa la configuració, la llista de xarxes i l’espai disponible.");
@@ -363,12 +466,14 @@ bool start() {
     if (httpd_register_uri_handler(server,&u)!=ESP_OK) return false;
   }
   attempts = 0;
+  Portable::panelSession(esp_random()|1u);
   p.phase = PortalInfo::Ready;
   activity = millis();
   publish(p);
   return true;
 }
 void closeServer(bool failed) {
+  Portable::panelSession(0);
   if (server) httpd_stop(server);
   server = nullptr;
   Studio::cancel(Studio::Link::Panel);
@@ -390,7 +495,7 @@ PortalInfo portal() {
   return copy;
 }
 void portalOpen() { wanted = true; }
-void portalClose() { wanted = false; Studio::cancel(Studio::Link::Panel); }
+void portalClose() { wanted = false; Portable::panelSession(0); Studio::cancel(Studio::Link::Panel); }
 void portalConfirm(bool ok) {
   if (portal().phase!=PortalInfo::Review || !allowed() || (ok && millis()-activity<450)) return;
   int pending=0;

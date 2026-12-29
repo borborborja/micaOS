@@ -5,10 +5,10 @@ import json
 from pathlib import Path
 if __package__:
     from . import diary
-    from .atelier import ROOT, read, workshop, task_dav
+    from .atelier import ROOT, read, workshop, task_dav, desk
 else:
     import diary
-    from atelier import ROOT, read, workshop, task_dav
+    from atelier import ROOT, read, workshop, task_dav, desk
 
 SRC=ROOT/"browser"
 BUILD=ROOT/"build"
@@ -29,7 +29,7 @@ def shared():
         segment((ROOT/"installer/app.js").read_text(),"async function readKey(","function diagnostics(").replace("encoder.encode","enc.encode"),
         segment(main,"  const text=new TextDecoder","  let tab="),
         segment(casa,"const canChange","function credentials"),
-        segment(read("import.js"),"function mpxInfo(","function named("),
+        "const {mpxInfo,petSize}=MicaPet;",
         "const checkRecipe=(()=>{",
         segment(read("pixels.js"),"const species=","const offsets="),
         segment(read("creator.js"),"function validateRecipe(","async function createAI"),
@@ -70,8 +70,12 @@ def shell(doc, *, offline=False):
     styles = [interface("style.css"), diary.read("style.css"), interface("layers.css").split("#layerInspector{",1)[0]]
     if offline:
         styles.append((ROOT/"simulator/style.css").read_text())
+    else:
+        overview = overview.replace("<h1>La teva Mica<span>.</span></h1>", "<h2>Rellotge virtual</h2>")
+        doc = doc.replace("<!--MANAGER-->", interface("manage.html"))
+        styles.extend(("/*PK_STYLE*/", interface("manager.css")))
     for name,value in (("CALENDAR",diary.read("layout.html")),("ICONS",interface("icons.html")),("STAGE",stage),
-                       ("NAV",interface("nav.html")),("OVERVIEW",overview)):
+                       ("NAV",interface("nav.html") if offline else "<!--PK_NAV-->"),("OVERVIEW",overview)):
         token = "<!--" + name + "-->"
         assert doc.count(token) == 1
         doc = doc.replace(token,value)
@@ -80,14 +84,24 @@ def shell(doc, *, offline=False):
 
 def render():
     ino=BUILD/"firmware/HaloWatch.ino.bin"
-    image=hashlib.sha256(ino.read_bytes()).hexdigest() if ino.is_file() else ""
+    raw=ino.read_bytes() if ino.is_file() else b""
+    image=hashlib.sha256(raw).hexdigest() if raw else ""
+    keys={}
+    for channel in ("release","pocket"):
+        key=(ROOT/"tools"/("ota-"+channel+".spki")).read_text(encoding="ascii").strip()
+        if channel=="release" and (BUILD/"mica/ota-public.pem").exists():
+            lines=(BUILD/"mica/ota-public.pem").read_text(encoding="ascii").splitlines()
+            key="".join(line for line in lines if not line.startswith("-"))
+        der=base64.b64decode(key,validate=True)
+        if len(der)==91 and der in raw:
+            keys[channel]=key
     client="\n".join((SRC/(f+".js")).read_text() for f in (
-        "common","direct","portable","watch","voice","question","notes","paper","audio-import","agenda","home","profile","design-import","transfer","bluetooth","watch-files","wrist","start"))
+        "common","direct","portable","watch","voice","question","notes","paper","audio-import","agenda","home","profile","design-import","transfer","bluetooth","watch-files","wrist","portable-wire","watch-archive","watch-link","upgrade","manager","start"))
     client=client.replace("/*MIC_WORKLET*/",json.dumps((SRC/"microphone.js").read_text()))
     controls=segment((ROOT/"simulator/app.js").read_text(),"  let finger=null;","  function personalize(")
     client=client.replace("/*WATCH_INPUT*/",controls.replace('document.addEventListener("keydown"', 'canvas.addEventListener("keydown"'))
-    code="\n".join(('"use strict";',interface("stage.js"),diary.script(),workshop(visual=True),task_dav(),(ROOT/"simulator/runtime.js").read_text(),
-                     "(async()=>{",shared(),f'const BOARD_HASH="{image}";',client,
+    code="\n".join(('"use strict";',"/*PK_SCRIPT*/",interface("stage.js"),diary.script(),workshop(visual=True,market=True),task_dav(),(ROOT/"simulator/runtime.js").read_text(),
+                     "(async()=>{",shared(),f'const BOARD_HASH="{image}";',f'const UPDATE_KEYS={json.dumps(keys)};',client,
                      '})().catch(err=>{const box=document.getElementById("issue");box.hidden=false;'
                      'box.textContent=err.message || "No s’ha pogut obrir el rellotge.";});'))
     assert "</script" not in code.lower()
@@ -98,7 +112,7 @@ def render():
     ):
         assert doc.count(mark)==1
         doc=doc.replace(mark,content)
-    return doc
+    return desk(doc, embedded=False)
 
 
 def create():
@@ -107,5 +121,34 @@ def create():
     print(f"{out.name} ({out.stat().st_size} bytes)")
 
 
+def pocket_bundle():
+    """Optional standalone beta file. It cannot change the stable site,
+    generate signatures, or package a different image from the one in Pocket."""
+    import html
+    import pocket_ota
+    from package_installer import firmware_version
+    version=firmware_version()
+    image=(BUILD/"firmware/HaloWatch.ino.bin").read_bytes()
+    header=pocket_ota.PROOF.read_bytes()
+    pocket_ota.check(image, version, header)
+    revision=f"{version}.{pocket_ota.BETA}"
+    package=BUILD/f"micaOS-{revision}.micabeta"
+    out=BUILD/f"Mica-Web-{revision}.html"
+    data=header+image
+    tag=(f'<script type="application/octet-stream" id="fwIncluded" data-beta="{pocket_ota.BETA}" '
+         f'data-name="{html.escape(package.name)}">'+base64.b64encode(data).decode("ascii")+'</script>')
+    doc=render()
+    assert doc.count("</head>")==1 and f'const BOARD_HASH="{hashlib.sha256(image).hexdigest()}"' in doc
+    out.write_text(doc.replace("</head>",tag+"</head>"),encoding="utf-8")
+    package.write_bytes(data)
+    print(f"{out.name} ({out.stat().st_size} bytes) · {package.name}")
+
+
 if __name__=="__main__":
-    create()
+    import argparse
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--pocket",action="store_true",help="bundle the already signed beta OTA in a separate web download")
+    if cli.parse_args().pocket:
+        pocket_bundle()
+    else:
+        create()

@@ -1,0 +1,122 @@
+<section class="pk-view" data-page="notifications" hidden>
+  <h2>Notificacions del mòbil</h2>
+  <div class="pk-card">
+    <h3>Tria quines vols rebre</h3>
+    <p>Les notificacions arriben per Bluetooth des d’Android. La web no té accés a les aplicacions del telèfon.</p>
+    <ol>
+      <li>Desconnecta la Mica del navegador i vincula-la amb Pocket.</li>
+      <li>Ves a <b>Rellotge → Notificacions del mòbil</b> i autoritza’n l’accés.</li>
+      <li>Selecciona les apps, les imatges i si vols que, quan les descartis, també desapareguin del mòbil.</li>
+    </ol>
+    <button class="pk-secondary" data-tab="pocket">Connexió amb Pocket</button>
+  </div>
+  <div class="pk-card"><h3>Al rellotge</h3>
+    <p>Obre <b>Notificacions</b> des de l’esfera. Pots respondre quan l’app ho permet.</p>
+    <button class="pk-secondary" data-go="44">Mostra-ho al rellotge virtual</button>
+  </div>
+</section>
+<section class="pk-view" data-page="notes" hidden>
+  <h2>Notes</h2>
+  <div class="pk-card">
+    <h3>Notes de la Mica</h3>
+    <p>Obre les gravacions i les marques del canell. Per a notes llargues també pots baixar l’àudio Ogg amb el panell Wi-Fi.</p>
+    <button class="pk-primary" id="webNotes">Llegeix per Bluetooth</button>
+    <button class="pk-secondary" data-tab="access">Utilitza el punt d’accés</button>
+  </div>
+  <div class="pk-card">
+    <h3>Al navegador</h3>
+    <p>Obre una gravació Ogg o WAV per escoltar-la, consultar-ne les marques i preparar una nota.</p>
+    <button class="pk-secondary" id="webOpenAudio">Obre un àudio</button>
+    <button class="pk-secondary" data-go="1">Gravadora virtual</button>
+  </div>
+</section>
+<section class="pk-view" data-page="update" hidden>
+  <h2>Actualització i formatatge</h2>
+  <div class="pk-card">
+    <h3 id="webBuild">Versió de micaOS</h3>
+    <p id="webBuildNote"></p>
+    <button class="pk-secondary" data-tab="backup">Fes una còpia abans d’actualitzar</button>
+  </div>
+  <div class="pk-card">
+    <h3>Actualitza sense cable</h3>
+    <p>Al punt d’accés, obre <b>Actualització i formatatge</b>, tria el paquet signat i compara el codi amb el de la pantalla. La Mica et demanarà confirmació.</p>
+    <button class="pk-primary" data-tab="access">Obre el panell Wi-Fi</button>
+    <p>Per a les versions de prova incloses a Pocket, al mòbil ves a <b>Actualització i formatatge → Actualitza per OTA</b>.</p>
+  </div>
+  <div class="pk-card" id="bleUpdate">
+    <h3>Envia un paquet signat</h3>
+    <div id="fwBundle" hidden>
+      <p>La web inclou el mateix firmware que Pocket. Si tens la beta 8 o posterior, el pots enviar directament. Per a versions anteriors, actualitza primer per USB amb Pocket.</p>
+      <button class="pk-primary" id="fwUse">Tria la versió inclosa</button>
+      <button class="pk-secondary" id="fwSave">Desa el paquet per al punt d’accés</button>
+    </div>
+    <p id="fileKinds">Tria el fitxer .mica per a la Waveshare 1.75C. Es comprovaran la signatura, la versió i l’empremta abans d’enviar-lo.</p>
+    <label>Paquet de micaOS<input type="file" id="fwFile" accept=".mica"></label>
+    <p id="fwReview" class="pk-hint" hidden></p>
+    <button class="pk-primary" id="fwBLE">Comprova per Bluetooth</button>
+    <button class="pk-secondary" id="fwUSB">Comprova per USB</button>
+    <p id="fwTransfer" role="status" hidden></p>
+    <button class="pk-danger" id="fwCancel" hidden>Atura l’enviament</button>
+  </div>
+  <div class="pk-card" id="installerCard">
+    <h3>Actualitza per USB</h3>
+    <p>Connecta el cable de dades. Desconnecta la Mica del navegador abans d’obrir l’instal·lador i tria l’opció que conserva les dades.</p>
+    <a class="button full" id="webInstaller" rel="noopener" target="_blank">Obre l’instal·lador USB</a>
+    <p id="webInstallNote" class="pk-hint" hidden></p>
+  </div>
+  <div class="pk-card">
+    <h3>Formatatge</h3>
+    <p>Esborra les dades, les xarxes i la vinculació. Per evitar que es faci per error, confirma-ho a <b>Ajustos → Formata</b> al canell o amb el cable i Pocket.</p>
+  </div>
+</section>
+<section class="pk-view" data-page="backup" hidden>
+  <h2>Còpies i restauració</h2>
+  <div class="pk-card" id="backupDevice">
+    <h3>Rellotge físic</h3>
+    <p>Llegeix els ajustos amb el permís del canell. Després podràs desar-los o restaurar els que triïs.</p>
+    <label class="check"><input type="checkbox" id="grabFiles"> Inclou els fitxers del rellotge (ZIP)</label>
+    <p class="pk-hint" id="filesHint" hidden>Inclou gravacions, música, apps, esferes i mascota. El ZIP no es xifra. Si tens molts fitxers, recomanem el cable USB.</p>
+    <div class="pk-links" id="readFromWatch"></div>
+    <button class="pk-secondary" id="stopCopy" hidden>Atura la transferència</button>
+  </div>
+  <div id="webCopy"></div>
+  <div class="pk-card">
+    <h3>Perfil del navegador</h3>
+    <p>El fitxer .micaweb xifrat conserva el perfil virtual, les xarxes i els dissenys. No inclou les gravacions del canell.</p>
+    <button class="pk-secondary" data-tab="profile">Desa o obre un perfil xifrat</button>
+    <button class="pk-secondary" id="webBackupAuto">Còpies automàtiques d’àudio</button>
+    <button class="pk-secondary" data-tab="notes">Notes i fitxers</button>
+  </div>
+</section>
+<section class="pk-view" data-page="watchPrefs" hidden>
+  <h2 id="physicalTitle">Ajustos del rellotge</h2>
+  <div class="pk-card">
+    <h3>Mica física</h3><p>Tria la connexió i confirma el codi al canell. Els canvis s’envien només quan toques «Desa a la Mica» i els autoritzes al rellotge.</p>
+    <div class="pk-links" id="watchSettingsLinks"></div>
+  </div>
+  <div id="watchOptions"></div>
+</section>
+<section class="pk-view" data-page="diagnosis" hidden>
+  <h2>Diagnòstic</h2>
+  <div class="pk-card"><h3>Estat de la Mica</h3>
+    <dl id="webHealth"></dl>
+    <button class="pk-primary" id="webLogs">Desa l’informe del rellotge</button>
+    <p id="webReport" class="pk-hint" role="status"></p>
+    <p>Activa <b>Diagnòstic</b> a la Mica abans de reproduir el problema. El registre no inclou veus, textos ni claus. Amb Pocket pots combinar-lo amb el del mòbil.</p>
+    <button class="pk-secondary" data-tab="access">Informe des del punt d’accés</button>
+  </div>
+  <div class="pk-card">
+    <h3>La Mica no se sincronitza?</h3>
+    <p>Comprova la placa amb un cable de dades. Pots tornar a posar l’hora sense reinstal·lar micaOS.</p>
+    <button class="pk-secondary" data-tab="transfer">Revisa la connexió USB</button>
+  </div>
+</section>
+<section class="pk-view" data-page="lock" hidden>
+  <h2>Bloqueig de pantalla</h2>
+  <div class="pk-card">
+    <h3>PIN o patró</h3>
+    <p>Obre <b>Ajustos → Bloqueig</b> al canell per triar un PIN o dibuixar un patró. Decideix si vols bloquejar immediatament o al cap de 5, 10, 15, 20 o 30 minuts.</p>
+    <p>El codi de bloqueig es queda a la Mica. És diferent del PIN del panell o del Bluetooth.</p>
+    <button id="webScreen" class="pk-secondary">Pantalla i repòs</button>
+  </div>
+</section>

@@ -26,6 +26,7 @@ enum Event : uint8_t {
 };
 constexpr unsigned capacity=192, perReply=12, header=20, snapshotBytes=40;
 constexpr size_t maxBytes=header+snapshotBytes+perReply*9;
+constexpr size_t reportBytes=header+snapshotBytes+capacity*9;
 static_assert(maxBytes<=172);
 struct Entry { uint32_t at; int32_t value; Event type; };
 struct Query { uint32_t nonce=0, stream=0, after=0, epoch=0, at=0; };
@@ -87,6 +88,25 @@ struct Journal {
     if(!enabled)return 0;
     std::lock_guard<std::mutex> hold(guard);
     return stream;
+  }
+  // One bounded, non-consuming read for the authenticated local panel.
+  // Same schema as a BLE reply, no radio query, nonce or stream identifier.
+  size_t report(uint8_t *out,size_t cap)const{
+    if(!out || cap<reportBytes)return 0;
+    std::lock_guard<std::mutex> hold(guard);
+    if(!enabled || !valid)return 0;
+    memset(out,0,header);
+    out[0]='%';out[1]=1;put32(out+10,millis());
+    const auto start=count>capacity?count-capacity:0;
+    put32(out+14,start);
+    out[18]=1;out[19]=uint8_t(count-start);
+    memcpy(out+header,status,snapshotBytes);
+    auto p=out+header+snapshotBytes;
+    for(unsigned i=start;i<count;++i,p+=9){
+      const auto &row=rows[i%capacity];
+      put32(p,row.at);p[4]=row.type;put32(p+5,uint32_t(row.value));
+    }
+    return size_t(p-out);
   }
   void update(const uint8_t (&info)[snapshotBytes]){
     std::lock_guard<std::mutex> hold(guard);

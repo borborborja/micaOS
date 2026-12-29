@@ -216,7 +216,7 @@ Totes les propietats numèriques del dibuix accepten un nombre o una expressió 
 | `text` | `text` | `font` inicial `sans`, `size` inicial 24, `width` inicial 400 i `align` inicial `center`. Una sola línia. |
 | `image` | `source` | `scale` inicial 1. Nom d’una imatge de `images`, dibuixada pel centre. |
 | `weather` | Cap | `scale` inicial 1. Icona nativa de la previsió local. Desapareix si no hi ha dades vàlides. |
-| `pet` | Cap | `scale` inicial 1. Postura estàtica de la mascota adoptada, de 36 × 39. Si en falta una, es dibuixa un personatge amb l’accent actual. |
+| `pet` | Cap | `scale` inicial 1. Postura estàtica de la mascota adoptada. Manté la mida visual de 36 × 39 unitats també amb les imatges suaus MPX2. Si en falta una, es dibuixa un personatge amb l’accent actual. |
 
 `stroke` arriba fins a 64 píxels, o 8 en repòs. `sweep` va de 0 a 360. L’escala de les imatges està limitada a 32 i a un màxim de 932 píxels al costat llarg. Una escala inferior a 0,05 amaga la imatge. La mida nominal del text arriba a 220 píxels o 82 en repòs. L’amplada màxima és 466. El motor redueix l’escala si cal per encabir la línia.
 

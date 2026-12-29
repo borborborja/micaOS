@@ -4,6 +4,8 @@
 namespace Mica::Portable {
 #if defined(ARDUINO_ARCH_ESP32)
 bool submit(const void *p,size_t n,uint32_t epoch);
+void panelSession(uint32_t epoch);
+unsigned panelExchange(uint8_t *frame,unsigned length);
 void console(const char *arg);
 void poll();
 bool busy();

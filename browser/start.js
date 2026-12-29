@@ -1,6 +1,7 @@
 function updateOverview(){
   const h=currentHome();
-  document.querySelector('nav [data-tab="home"]').title=h?h.tiles.length+" entitats · "+h.tiles.filter(t=>cameraTile(t.id)).length+" càmeres":"Home Assistant i càmeres";
+  $("pkHouse").title=h?h.tiles.length+" entitats · "+h.tiles.filter(t=>cameraTile(t.id)).length+" càmeres":"Home Assistant i càmeres";
+  refreshManager();
   const n=Array.from({length:8},(_,i)=>record(g,i)).filter(Boolean).length;
   $("helloPet").textContent=record(g,8)?settings().name+" · "+n+" apps":"Crea la teva mascota píxel";
 }
@@ -17,6 +18,7 @@ function showTab(next,sub,physical=physicalStudio){
      !confirm("Descarta els canvis de Wi-Fi que encara no has desat a la Mica?"))return;
   if(next==="studio" && physical!==physicalStudio && studio?.dirtyHome &&
      !confirm("Descarta els canvis de l’inici i canvia de rellotge?"))return;
+  if(!mayLeaveDevice(next,sub))return;
   if(tab==="ble"&&next!=="ble"){disableWrist();watchFiles.changedTab()}
   if(tab==="studio"&&next!=="studio")studio?.visible(false);
   if(tab==="paper"&&next!=="paper")paper.close();
@@ -31,6 +33,7 @@ function showTab(next,sub,physical=physicalStudio){
     if(b.dataset.tab===next||b.dataset.tab==="start"&&["agenda","paper"].includes(next)||b.id==="connectDevice"&&connecting)b.setAttribute("aria-current","page");
     else b.removeAttribute("aria-current");
   }
+  managerPage(next,sub);
   if(tab==="studio")openStudio(sub,physical);
   if(tab==="home")displayHouse();
   if(tab==="profile")profileView();
@@ -62,6 +65,7 @@ installGuest(guest);showState(state);setupBluetooth();profileLabel();
 if(vaultInfo.error)feedback("profileReport",vaultInfo.error,true);
 if(direct)prepareDirect();
 for(const button of all("[data-tab]"))button.onclick=()=>showTab(button.dataset.tab,button.dataset.sub);
+setupManager();
 $("prepareNetworks").onclick=()=>{
   showTab("settings");
   if(tab!=="settings")return;
@@ -75,7 +79,7 @@ $("arrangeHome").onclick=()=>{
 if(location.hash==="#calendari"){showTab("agenda");go(48)}
 else if(location.hash==="#wifi"){showTab("settings");$("wifiOptions").open=true;go(49)}
 else if(location.hash==="#ordena")showTab("studio","arrange",false);
-else if(direct){showTab(location.hash==="#usb"||!navigator.bluetooth&&navigator.serial?"transfer":"ble");window.scrollTo({top:0})}
+else if(direct&&["#usb","#bluetooth"].includes(location.hash)){showTab(location.hash==="#usb"?"transfer":"ble");window.scrollTo({top:0})}
 else {showTab("start");window.scrollTo({top:0})}
 window.addEventListener("pagehide",()=>{suspend();disconnectBLE();if(usb)closeUSB()});
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});

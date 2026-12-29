@@ -39,10 +39,13 @@ async function derive(phrase,salt){
       material,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
   }finally{secret.fill(0)}
 }
+// Eight saved animations and the active watch file can each reach 768 KiB
+// before the two base64 encodings. Keep a bound on the entire profile too.
+const archiveLimit=14*1024*1024;
 async function sealArchive(key,salt,payload){
   const iv=crypto.getRandomValues(new Uint8Array(12)),body=enc.encode(JSON.stringify(payload));
   try{
-    if(body.length>1179600)throw Error("El perfil és massa gran. Exporta alguna mascota per fer lloc.");
+    if(body.length>10*1024*1024)throw Error("El perfil és massa gran. Exporta alguna mascota per fer lloc.");
     const sealed=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:descriptor,tagLength:128},key,body);
     return ["MWEB1",salt,b64url(iv),b64url(new Uint8Array(sealed))].join(".");
   }finally{body.fill(0)}
@@ -52,7 +55,7 @@ async function sealArchive(key,salt,payload){
 // Ignore test alarms, weather coordinates, networks, messages and audio.
 const designKeys=["name","pixel","color","face","lang","swipes","pages",...MicaButtons.keys,...MicaButtons.ids];
 
-const scratch=(guest=g)=>new Uint8Array(guest.memory.buffer,guest.webBuffer(),65536);
+const scratch=(guest=g,slot=-1)=>new Uint8Array(guest.memory.buffer,guest.webBuffer(),slot===8?768*1024+24:65536);
 function putText(guest,ptr,cap,value){
   const bytes=enc.encode(value);
   if(bytes.length>=cap||bytes.includes(0))throw Error("Aquest camp és massa llarg.");
@@ -80,8 +83,8 @@ function putSettings(guest,o,epoch=localTime(o.zone)){
   guest.webAwake?.();
 }
 async function decrypt(content,pass){
-  if(typeof content!=="string"||content.length>1600000||
-    !/^MWEB1\.[a-zA-Z0-9_-]{22}\.[a-zA-Z0-9_-]{16}\.[a-zA-Z0-9_-]{24,1572864}$/.test(content))
+  if(typeof content!=="string"||content.length>archiveLimit||
+    !/^MWEB1\.[a-zA-Z0-9_-]{22}\.[a-zA-Z0-9_-]{16}\.[a-zA-Z0-9_-]{24,}$/.test(content))
     throw Error("Tria una còpia .micaweb vàlida.");
   const [,salt,nonce,body]=content.split(".");
   const key=await derive(pass,salt);
@@ -102,9 +105,9 @@ function readDesign(data){
   const design=MicaButtons.checked(Object.fromEntries(designKeys.filter(k=>Object.hasOwn(source,k)).map(k=>[k,source[k]])));
   if(Object.hasOwn(design,"pages")&&(!MicaButtons.validPages(design.pages) ||
       design.pages&&!design.pages.includes(String(design.face))))throw invalidDesign();
-  const files=data.files.map(packed=>{
+  const files=data.files.map((packed,slot)=>{
     if(packed==="")return null;
-    if(typeof packed!=="string"||packed.length>70000)throw invalidDesign();
+    if(typeof packed!=="string"||packed.length>(slot===8?1048576:70000))throw invalidDesign();
     const bytes=decode(packed);
     if(!bytes.length||isHome(bytes)||isTasks(bytes)||isTimer(bytes)||base64(bytes)!==packed)throw invalidDesign();
     return bytes;

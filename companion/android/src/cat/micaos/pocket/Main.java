@@ -295,7 +295,7 @@ public final class Main extends Activity {
     tag(p,"NOM",MINT);
     EditText name=input(p,"Ex. Mica",current.name,1);
     tag(p,"PERSONATGE",MINT);
-    Spinner style=select(p,new String[]{"Halo","Píxel"},current.pixel);
+    Spinner style=select(p,new String[]{"Halo","Píxel o mascota"},current.pixel);
     tag(p,"COLOR",MINT);
     Spinner color=select(p,new String[]{"Menta","Préssec","Cel","Corall","Lila"},current.color);
     tag(p,"ESFERA",MINT);
