@@ -42,14 +42,14 @@ Per alliberar espai, activa les [còpies automàtiques d’àudio](docs/copies-a
 |---|---|
 | Mica Web per USB o Bluetooth | Configura la Mica, envia-hi apps i esferes o administra les xarxes des del navegador. |
 | Panell web del rellotge | Obre **Apps → Panell web**, escaneja els dos QR i entra amb el PIN. El punt d’accés és local i funciona sense compte. |
-| Mica Pocket al telèfon | Rep calendaris, alarmes, previsió, veu i avisos per Bluetooth segons els permisos disponibles. |
+| Mica Pocket al telèfon | Rep calendaris, alarmes, previsió, veu i notificacions per Bluetooth segons els permisos disponibles. |
 | El mateix rellotge | Obre **Ajustos → Wi-Fi**, cerca xarxes i desa’n fins a cinc. Pots fer servir el punt d’accés del mòbil sense Pocket. |
 
 [Guia de connexions i internet](docs/connexions.md) · [Prova el Wi-Fi de mostra](https://borborborja.github.io/micaOS/Prova-micaOS.html#wifi)
 
 ## Prova la Mica abans que arribi la placa
 
-Al Mac amb Apple Silicon i macOS 14 o posterior, **obre Mica Web.app**. A **Inici**, tens la propera cita, les notes, les dreceres i els avisos. A **Veu**, connecta el teu OpenClaw i prova el micròfon del Mac. **Casa** obre les entitats i càmeres de Home Assistant. Al **Taller** pots instal·lar apps, crear una esfera i adoptar una mascota. Alterna entre **Rellotge** i **Disseny** a la mateixa pantalla. A **Ajustos** personalitza els gestos i el botó.
+Al Mac amb Apple Silicon i macOS 14 o posterior, **obre Mica Web.app**. A **Inici**, tens la propera cita, les notes, les dreceres i les notificacions. A **Veu**, connecta el teu OpenClaw i prova el micròfon del Mac. **Casa** obre les entitats i càmeres de Home Assistant. Al **Taller** pots instal·lar apps, crear una esfera i adoptar una mascota. Alterna entre **Rellotge** i **Disseny** a la mateixa pantalla. A **Ajustos** personalitza els gestos i el botó.
 
 Amb **Desa el perfil** recuperes la personalització un altre dia. Quan arribi la placa, instal·la-hi el firmware per USB. Prem **Connecta**, tria Bluetooth o USB i revisa què vols copiar-hi. El Taller permet canviar entre la Mica virtual i el dispositiu físic connectat per Bluetooth. [Guia de Mica Web i alternatives per a altres ordinadors](docs/mica-web.md).
 
@@ -80,13 +80,15 @@ Mantén el dit quiet **un segon** sobre l’esfera o el giny, toca els punts inf
 
 [Prova l’editor del rellotge](https://borborborja.github.io/micaOS/Prova-micaOS.html#inici) · [Sis esferes integrades, quatre llocs per als teus dissenys i deu ginys](docs/gestos.md)
 
-## Dreceres, avisos i llanterna
+## Dreceres, notificacions i llanterna
 
-Des de qualsevol esfera, **llisca cap avall** per obrir el [panell de dreceres](https://borborborja.github.io/micaOS/Prova-micaOS.html#dreceres). Des d’aquí pots encendre la [llanterna](https://borborborja.github.io/micaOS/Prova-micaOS.html#llanterna), regular la brillantor, activar el silenci o l’estalvi i accedir a les tres accions del botó BOOT. Toca la campana per [llegir els avisos](https://borborborja.github.io/micaOS/Prova-micaOS.html#avisos).
+Des de qualsevol esfera, **llisca cap avall** per obrir el [panell de dreceres](https://borborborja.github.io/micaOS/Prova-micaOS.html#dreceres). Des d’aquí pots encendre la [llanterna](https://borborborja.github.io/micaOS/Prova-micaOS.html#llanterna), regular la brillantor, activar el silenci o l’estalvi i accedir a les tres accions del botó BOOT. Toca [Notificacions](https://borborborja.github.io/micaOS/Prova-micaOS.html#notificacions).
 
-![Panell, llista d’avisos, lectura i dreceres de BOOT](docs/previews/panells.png)
+| Dreceres | Notificacions | Missatge | Resposta |
+|---|---|---|---|
+| ![Dreceres de la Mica](docs/previews/notificacions-dreceres.png) | ![Llista de notificacions](docs/previews/panells.png) | ![Missatge de prova](docs/previews/notificacions-detall.png) | ![Respostes al canell](docs/previews/notificacions-respon.png) |
 
-Per defecte, lliscar amunt obre **Apps**. A **Gestos de l’esfera** pots assignar els avisos al gest cap amunt o cap avall. La llanterna integrada deixa lliures les vuit places d’app. Pots [editar-ne el programa](designs/apps/llanterna.micaapp) i instal·lar la teva pròpia versió. [Guia de gestos i llanterna](docs/gestos.md).
+Per defecte, lliscar amunt obre **Apps**. A **Gestos de l’esfera** pots assignar les notificacions al gest cap amunt o cap avall. La llanterna integrada deixa lliures les vuit places d’app. Pots [editar-ne el programa](designs/apps/llanterna.micaapp) i instal·lar la teva pròpia versió. [Guia de gestos i llanterna](docs/gestos.md).
 
 ## Calendari
 
@@ -126,7 +128,7 @@ Per actualitzar per Wi-Fi pots utilitzar `micaOS-0.9.0-rc15.mica` des del panell
 
 ## Amb el telèfon o sense?
 
-**Amb el telèfon**, [Mica Pocket](docs/pocket.md) manté l’enllaç Bluetooth. En triar els calendaris i les aplicacions, pots veure fins a 96 cites de 90 dies a **Calendari**, consultar el resum de 24 hores a **Avui**, rebre avisos i parlar des del canell.
+**Amb el telèfon**, [Mica Pocket](docs/pocket.md) manté l’enllaç Bluetooth. En triar els calendaris i les aplicacions, pots veure fins a 96 cites de 90 dies a **Calendari**, consultar el resum de 24 hores a **Avui**, rebre [notificacions](docs/notificacions.md) i parlar des del canell.
 
 **Per configurar el rellotge amb el mòbil sense instal·lar cap app**, escaneja el primer QR per entrar a la xarxa temporal de la Mica i el segon per obrir `http://192.168.4.1/`. Utilitza el PIN de la pantalla. La xarxa es tanca després de cinc minuts sense activitat.
 
@@ -166,7 +168,7 @@ Instal·la **Casa** des de Pocket o des del panell. Tria **Configura → Afegeix
 | Conversar en local | Al pont, obre Ollama i selecciona un model instal·lat. També hi ha Apple Intelligence en sistemes i idiomes compatibles. |
 | Fer servir el telèfon fora de casa | Instal·la **Mica Pocket**, vincula’l per Bluetooth i autoritza el dictat del canell. El paquet conté l’APK d’Android i l’aplicació de macOS. Els projectes d’iPhone i Apple Watch necessiten Xcode i la teva signatura. |
 
-El pont també admet OpenAI, Anthropic, OpenRouter i servidors compatibles. Els proveïdors externs poden cobrar per l’ús. L’ESP32 no executa el model de conversa. El rellotge, els gestos, les reaccions del personatge, les notes, els avisos locals, els rellotges, la música i el joc funcionen sense compte.
+El pont també admet OpenAI, Anthropic, OpenRouter i servidors compatibles. Els proveïdors externs poden cobrar per l’ús. L’ESP32 no executa el model de conversa. El rellotge, els gestos, les reaccions del personatge, les notes, les notificacions locals, els rellotges, la música i el joc funcionen sense compte.
 
 **[Configura el pont i OpenClaw](docs/openclaw.md)** · **[Enllaça Mica Pocket](docs/pocket.md)** · **[Dades i privacitat](docs/privacitat.md)**
 

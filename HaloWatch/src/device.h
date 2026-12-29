@@ -36,6 +36,10 @@ struct Card {
   bool allDay = false;
   uint8_t lead = 0;
   bool announced = false;
+  // For mirrored notifications uid is a short-lived handle and action is
+  // the source app name. Apple, incoming calls and agenda use their own paths.
+  uint8_t android = 0;
+  static constexpr uint8_t recovered=8;
 };
 constexpr unsigned cardCapacity = 10;
 bool replaceAgenda(const Card *list, unsigned count,Diary::Book **batch=nullptr);
@@ -99,9 +103,20 @@ void publishWeather(const Forecast &data);
 void pushCard(const Card &card, bool agenda);
 void clearCards(bool agenda);
 void removeAppleCard(uint32_t uid);
+void removeAndroidCard(uint32_t uid);
+inline void trimAndroid(Card *list,unsigned &n,uint32_t uid){
+  if(!list)return;
+  unsigned keep=0;
+  for(unsigned i=0;i<n;++i){
+    if(list[i].android && (!uid || list[i].uid==uid))continue;
+    if(i!=keep)list[keep]=list[i];
+    ++keep;
+  }
+  while(n>keep)list[--n]={};
+}
 void withdrawCall(uint32_t nonce);
-// Only remove the alert the user actually opened. Never infer a call
-// action from a stale row or write a dismissal back to the phone.
+// Only remove the local alert the user actually opened. Sync is separate
+// and requires the handle advertised by the authorized phone.
 inline bool removeAlert(Card *list,unsigned &n,uint32_t serial,uint32_t now) {
   if(!serial || !list)return false;
   for(unsigned i=0;i<n;++i)if(list[i].serial==serial){

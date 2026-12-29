@@ -151,9 +151,21 @@ final class Link implements AgendaSync.Sink {
   }
   static boolean allowed(String peer,String approved){return !peer.isEmpty() && peer.equals(approved);}
   boolean authorized(String option){return allowed(peer(),prefs.getString(option,""));}
+  void dropPhoto(){
+    outgoing.removeIf(d->d.length>=2&&d[0]==':'&&(d[1]=='i'||d[1]=='I'));
+  }
+  void dropAlerts(){outgoing.removeIf(d->d[0]=='N'||(d[0]=='R'&&d.length>1&&d[1]!='-')||d[0]==':');}
+  void alertStatus(){if(ui!=null)ui.alertStatus();}
+  void alertFrame(byte[] frame){
+    if(!connected||watchLocked||!authorized(Alerts.PEER)||frame.length<2||frame.length>172||frame[0]!=':')return;
+    enqueue(frame);
+  }
   void clearAlerts() {
-    outgoing.removeIf(d->d[0]=='N'||d[0]=='R');
-    if(connected){outgoing.addFirst(new byte[]{'N','-'});drain();}
+    notices.reset();
+    if(connected){
+      outgoing.addFirst(notices.capable()?new byte[]{':','C'}:new byte[]{'N','-'});
+      drain();
+    }
   }
   private static boolean calendarFrame(byte[] d){return d.length>1&&(d[0]=='C'||(d[0]=='E'&&d[1]=='+'));}
   public void flushCalendar(boolean clear){
@@ -263,6 +275,7 @@ final class Link implements AgendaSync.Sink {
   final AutoCopies copies;
   final ClawNode node;
   final DiagnosticSync diagnostics;
+  final AlertMirror notices=new AlertMirror(this);
   private BackupBle backup;
   UpdateWire.Version installed;
   boolean offerRestore;
@@ -334,6 +347,7 @@ final class Link implements AgendaSync.Sink {
   }
   private void reset(String reason){
     cancelBackup();
+    notices.disconnect();
     diagnostics.stop();
     if(turn!=null)DebugLog.record(Step.VOICE_MISSED,turn.size()/32);
     generation++;copies.reset();
@@ -493,6 +507,14 @@ final class Link implements AgendaSync.Sink {
       current(g,()->{
         writing=false;
         byte[] sent=currentWrite;currentWrite=null;
+        if(sent!=null&&sent[0]==':'){
+          boolean ok=status==BluetoothGatt.GATT_SUCCESS;
+          notices.written(sent,ok);
+          if(!ok&&sent.length==2&&sent[1]=='C'&&!watchLocked){
+            close("No s’han pogut retirar les notificacions. S’ha tancat l’enllaç.");return;
+          }
+          drain();return;
+        }
         if(sent!=null&&sent[0]=='~'){
           if(backup!=null&&status!=BluetoothGatt.GATT_SUCCESS)backup.rejected(sent);
           drain();return;
@@ -537,7 +559,7 @@ final class Link implements AgendaSync.Sink {
           }
           if(sent!=null && calendarFrame(sent)){calendarTimeout.run();drain();return;}
           if(sent!=null && (sent[0]=='N'||sent[0]=='R')){
-            if(sent[0]=='N' && sent.length==2){close("S’han retirat els avisos i s’ha tancat l’enllaç.");return;}
+            if(sent[0]=='N' && sent.length==2){close("S’han retirat les notificacions i s’ha tancat l’enllaç.");return;}
             drain();return;
           }
           if(rejected!=null)calendarTimeout.run();
@@ -668,6 +690,7 @@ final class Link implements AgendaSync.Sink {
   }
   private void receive(byte[] raw) {
     if(raw.length==0)return;
+    if(raw[0]==':'){notices.receive(raw);return;}
     if(raw[0]=='~'){if(backup!=null)backup.receive(raw);return;}
     if(raw[0]=='%'){diagnostics.receive(raw);return;}
     if(raw[0]=='#'){node.receive(raw);return;}
@@ -700,10 +723,10 @@ final class Link implements AgendaSync.Sink {
           DebugLog.record(Step.LOCK,locked?1:0);
           diagnostics.refresh();
         }
-        if(locked){cancelBackup();outgoing.removeIf(item->item[0]=='#');node.locked();}
+        if(locked){cancelBackup();notices.reset();outgoing.removeIf(item->item[0]=='#');node.locked();}
         if(watchLocked)flushCalendar(false);
         if(ui!=null)ui.report(value);
-        if(unlocked){clockProbe();send("^H");node.linked();if(ui!=null)ui.connectedPhone();}
+        if(unlocked){clockProbe();send("^H");node.linked();notices.sync();if(ui!=null)ui.connectedPhone();}
         WristService.refresh(this);
       }
       return;
@@ -714,7 +737,12 @@ final class Link implements AgendaSync.Sink {
       return;
     }
     if(raw[0]=='R'){Alerts.reject(payload);return;}
-    if(raw.length==2&&raw[0]=='C'&&raw[1]=='?')diagnostics.refresh();
+    if(raw.length==2&&raw[0]=='C'&&raw[1]=='?'){
+      diagnostics.refresh();
+      // The ordinary bond never publishes settings while locked. C? is
+      // its unlock signal. Permanent mode gets the S1 report just after it.
+      if(!watchLocked)notices.sync();
+    }
     if(raw[0]=='C' && payload.equals(":96")){
       if(!fullCalendar){fullCalendar=true;if(ui!=null)ui.schedule.unlocked();}
       return;

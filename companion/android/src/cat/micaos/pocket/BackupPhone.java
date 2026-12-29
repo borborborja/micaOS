@@ -12,7 +12,12 @@ import static cat.micaos.pocket.BackupArchive.*;
 /** Deliberately excludes Bluetooth identities, Android permissions, tokens
  * tied to one device, notification/agenda grants and private node keys. */
 final class BackupPhone {
-  static final String[] FLAGS={"read","nodeSpeech","relaySpeech","remember","details","calls",AgendaSync.PLACE};
+  static final String[] FLAGS={"read","nodeSpeech","relaySpeech","remember","details","calls",AgendaSync.PLACE,
+      AlertMirror.PICTURES,AlertMirror.ANSWER,AlertMirror.DELETE};
+  static boolean notificationSetting(String name){
+    return name.equals("allowed")||name.equals("details")||name.equals("calls")||
+      name.equals(AlertMirror.ANSWER)||name.equals(AlertMirror.PICTURES)||name.equals(AlertMirror.DELETE);
+  }
   static final String[] LISTS={"shopping","reminders","diary","memory"};
   private final Context app;
   private final SharedPreferences prefs;
@@ -223,9 +228,12 @@ final class BackupPhone {
       change.remove(Main.VOICE_PEER);
       if(!p.has("remember")&&(p.has("assistant")||p.has("relay")||p.has("memory")))change.putBoolean("remember",false);
     }
-    if(p.has("allowed")||p.has("details")||p.has("calls"))change.remove(Alerts.PEER);
+    boolean notificationSettings=false;
+    for(Iterator<String> it=p.keys();it.hasNext();)if(notificationSetting(it.next()))notificationSettings=true;
+    if(notificationSettings)change.remove(Alerts.PEER);
     if(!calendars.isEmpty()||p.has(AgendaSync.PLACE))change.remove(AgendaSync.AUTO);
     if(!change.commit())throw new IOException();
+    if(notificationSettings)Alerts.restored(prefs);
     importCalendars(calendars);
     if(p.has("activePet"))new PetShelf(app).run(new JSONObject().put("op","select").put("id",p.getString("activePet")));
   }

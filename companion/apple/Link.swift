@@ -93,7 +93,7 @@ struct AlertChoices:Codable,Equatable {
     private var retryAlerts=false
     private func syncAlerts() {
         retryAlerts=false
-        guard connected else {alertStatus=alerts.enabled ? "Connecta la Mica autoritzada." : "Avisos desactivats.";return}
+        guard connected else {alertStatus=alerts.enabled ? "Connecta la Mica autoritzada." : "Notificacions desactivades.";return}
         let commands=alerts.commands(for:peer)
         // Retire old requests before replacing the allowlist. Revoke first,
         // even with pending audio, an unfinished sync or a locked display.
@@ -101,12 +101,12 @@ struct AlertChoices:Codable,Equatable {
         let allowed=alerts.allows(peer)
         if allowed && (limit<102 || outgoing.count+commands.count>48) {
             outgoing.insert(Data("Y-".utf8),at:0);next()
-            alertStatus="S’han aturat els avisos. Reconnecta la Mica i torna-hi."
+            alertStatus="S’han aturat les notificacions. Reconnecta la Mica i torna-hi."
             return
         }
         outgoing.insert(contentsOf:commands.map{Data($0.utf8)},at:0);next()
-        alertStatus=allowed ? "Permet compartir els avisos del sistema amb la Mica." :
-            alerts.enabled ? "Avisos autoritzats en un altre rellotge." : "Avisos desactivats."
+        alertStatus=allowed ? "Permet compartir les notificacions del sistema amb la Mica." :
+            alerts.enabled ? "Notificacions autoritzades en un altre rellotge." : "Notificacions desactivades."
     }
     private(set) var watchSilent=false
     var startInput:((String)->Void)?
@@ -300,11 +300,11 @@ struct AlertChoices:Codable,Equatable {
             if waitedForAuth {disconnect("Desbloqueja la Mica i comprova l’enllaç Bluetooth.");return}
             if let frame,frame.first==89 {
                 guard frame != Data("Y-".utf8),frame != Data("Y0".utf8) else {
-                    disconnect("S’han retirat els avisos i s’ha tancat l’enllaç.");return
+                    disconnect("S’han retirat les notificacions i s’ha tancat l’enllaç.");return
                 }
                 outgoing.removeAll{$0.first==89}
                 retryAlerts=alerts.allows(peer)
-                alertStatus="Desbloqueja la Mica per aplicar els avisos."
+                alertStatus="Desbloqueja la Mica per aplicar les notificacions."
                 next();return
             }
             if let frame,Self.calendarFrame(frame){finishCalendar(false);next();return}
@@ -468,8 +468,8 @@ struct AlertChoices:Codable,Equatable {
     func receiveAlert(_ text:String,from peer:UUID?) {
         guard alerts.allows(peer) else {return}
         switch text {
-        case "=":alertStatus="Avisos actius per a les aplicacions triades."
-        case "!":alertStatus="Revisa el permís per compartir avisos als ajustos de Bluetooth de l’iPhone."
+        case "=":alertStatus="Notificacions actives per a les aplicacions triades."
+        case "!":alertStatus="Revisa el permís per compartir notificacions als ajustos de Bluetooth de l’iPhone."
         case "?":alertStatus="L’acció de la trucada no està disponible."
         default:
             let identifier=String(text.dropFirst())

@@ -164,7 +164,7 @@ function pocketDemo(g,el,go,canvas){
     code.value="";report("Enllaç simulat. Tria els calendaris i prem Sincronitza.");
   };
   el("restartPhone").onclick=()=>action(3);
-  el("byePhone").onclick=()=>{action(2);report("S’han retirat les cites i els avisos del rellotge.")};
+  el("byePhone").onclick=()=>{action(2);report("S’han retirat les cites i les notificacions del rellotge.")};
   el("backHome").onclick=()=>{action(0);go(20)};
   el("sync").onclick=sync;
   for(const name of ["work","home","auto","location","lead"]){
@@ -217,7 +217,7 @@ function pocketDemo(g,el,go,canvas){
     form.hidden=mode!==2 || locked;
     el("phoneStatus").textContent=locked?"Bloquejat":mode===3?"Enllaç actiu":mode===2?"Vinculació":"Sense connexió";
     el("pairHint").textContent=locked?"Prem BOOT una vegada per desbloquejar el rellotge.":
-      mode===3?"Prova les alarmes, l’agenda i els avisos. El simulador no accedeix al teu telèfon.":
+      mode===3?"Prova les alarmes, l’agenda i les notificacions. El simulador no accedeix al teu telèfon.":
       mode===2?"Escriu aquí el PIN del rellotge com si fossis al mòbil. Aquesta vinculació només dura dins del simulador.":
       "Torna a vincular la Mica o surt de la prova. Les cites de mostra s’han esborrat del rellotge.";
     if(mode===3 && wasLocked && !locked && el("auto").checked)sync();

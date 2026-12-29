@@ -67,7 +67,11 @@ final class DiagnosticReport {
       "Permisos · cerca BLE="+yes(granted(ui,Manifest.permission.BLUETOOTH_SCAN))+", connexió BLE="+yes(granted(ui,Manifest.permission.BLUETOOTH_CONNECT))+
       ", notificacions="+yes(granted(ui,Manifest.permission.POST_NOTIFICATIONS))+", calendari="+yes(granted(ui,Manifest.permission.READ_CALENDAR))+
       ", excepció d’estalvi de bateria="+battery+"\n"+
-      "Autoritzacions · agenda automàtica="+authorization(l,AgendaSync.AUTO)+", avisos="+authorization(l,Alerts.PEER)+
+      "Notificacions · accés concedit="+yes(WakeMirror.allowed(ui))+", servei actiu="+yes(Alerts.listener()!=null)+
+      ", apps triades="+p.getStringSet("allowed",Collections.emptySet()).size()+", accions compatibles="+yes(l.notices.capable())+
+      ", text="+yes(p.getBoolean("details",false))+", imatges="+yes(p.getBoolean(AlertMirror.PICTURES,false))+
+      ", resposta="+yes(p.getBoolean(AlertMirror.ANSWER,false))+", esborrat="+yes(p.getBoolean(AlertMirror.DELETE,false))+"\n"+
+      "Autoritzacions · agenda automàtica="+authorization(l,AgendaSync.AUTO)+", notificacions="+authorization(l,Alerts.PEER)+
       ", despertador="+authorization(l,WakeAlarms.PEER)+", instal·lació USB en curs="+yes(UsbService.busy())+"\n";
   }
   static String describe(Row r){return r.watch?WatchDiagnostics.describe(r.id,r.value):PocketDiagnostics.describe(r);}

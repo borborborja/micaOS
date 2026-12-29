@@ -33,8 +33,8 @@
     <!--OVERVIEW-->
     <details class="guide"><summary>Com funciona la Mica?</summary>
      <p>Aquí s’executen les pantalles, els gestos i les apps de micaOS compilats a WebAssembly. El micròfon i l’àudio són els del Mac. Les connexions que obris amb OpenClaw i Casa passen pel pont local.</p>
-     <p>La bateria, els sensors, les ràdios i els botons físics són simulats. El punt d’accés i la vinculació amb el telèfon requereixen la placa. Les notes són locals i es perden en tancar la pestanya. Baixa-les en WAV per conservar-les. Deixa aquesta pestanya oberta i visible per provar els avisos.</p>
-     <p>Arrossega el dit o el ratolí pels costats de l’esfera. Llisca avall per a les dreceres i amunt per a les apps o els avisos. Amb la pantalla seleccionada també pots fer servir les fletxes. Mantén premut PWR per desbloquejar.</p>
+     <p>La bateria, els sensors, les ràdios i els botons físics són simulats. El punt d’accés i la vinculació amb el telèfon requereixen la placa. Les notes són locals i es perden en tancar la pestanya. Baixa-les en WAV per conservar-les. Deixa aquesta pestanya oberta i visible per provar les notificacions.</p>
+     <p>Arrossega el dit o el ratolí pels costats de l’esfera. Llisca avall per a les dreceres i amunt per a les apps o les notificacions. Amb la pantalla seleccionada també pots fer servir les fletxes. Mantén premut PWR per desbloquejar.</p>
     </details>
    </section>
    <section data-page="paper" hidden>
@@ -227,8 +227,8 @@
       <summary>Pantalla i so</summary>
       <label>Gestos de l’esfera<select id="swipes">
        <option>↓ Dreceres · ↑ Apps</option>
-       <option>↓ Dreceres · ↑ Avisos</option>
-       <option>↓ Avisos · ↑ Apps</option>
+       <option>↓ Dreceres · ↑ Notificacions</option>
+       <option>↓ Notificacions · ↑ Apps</option>
       </select></label>
       <div class="pair"><label>Brillantor <output id="bright"></output><input type="range" min="0" max="8" id="brightness"></label>
        <label>Volum <output id="volumeText"></output><input type="range" min="0" max="100" id="volume"></label></div>
@@ -307,7 +307,7 @@
    </section>
    <section data-page="pocket" hidden>
     <div class="kicker blue"><i></i> Per al dia a dia</div><h2>Mica Pocket</h2>
-    <p class="lead">Porta el calendari del mòbil, els avisos i les alarmes compartides al canell. Pots parlar amb OpenClaw a través del telèfon.</p>
+    <p class="lead">Porta el calendari del mòbil, les notificacions i les alarmes compartides al canell. Pots parlar amb OpenClaw a través del telèfon.</p>
     <div class="summary">
      <b>1 · Instal·la Pocket al telèfon</b>
      <p>A Android, obre <b>Pocket/Mica-candidate.apk</b> del paquet complet. A l’iPhone, aquesta versió requereix compilar i signar el projecte MicaPocket amb Xcode.</p>

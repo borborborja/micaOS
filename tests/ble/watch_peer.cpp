@@ -8,6 +8,9 @@
 using Clock=std::chrono::steady_clock;
 static auto epoch=Clock::now();
 static unsigned notices=0,batches=0,questions=0,finished=0,playerFrames=0,audioPackets=0;
+static unsigned beforeRevoke;
+static Mica::Card chat,other;
+namespace AW=Mica::WristAlerts;
 static std::vector<int16_t> microphone;
 static Mica::Chrono chronoWatch;
 static int reminder=-1;
@@ -63,7 +66,7 @@ static int commandLine(const std::string &message){
     Bytes bytes;
     for(unsigned b=5;b+1<message.size();b+=2)bytes.push_back(std::stoi(message.substr(b,2),nullptr,16));
     int status=push(bytes);
-    if(bytes[0]=='N' && bytes.size()>2)++notices;
+    if(!status && bytes.size()>2 && (bytes[0]=='N' || (bytes[0]==':' && bytes[1]=='N')))++notices;
     if(bytes[0]=='K' && !status)++questions;
     if(bytes[0]=='D' && !status)++finished;
     if(bytes[0]=='P' && !status)++audioPackets;
@@ -170,9 +173,35 @@ static int commandLine(const std::string &message){
   else if(message=="check-drop")return Phone::linked()||Mica::size||Mica::calendarStore.info(0).count||Mica::last.utc||Phone::snapshot().access;
   else if(message=="check-clean")return Mica::size||Mica::last.utc;
   else if(message=="check-quiet")return notices!=0;
-  else if(message=="check-redacted")return !(notices==1 && same(Mica::last.title,"com.android.shell") && same(Mica::last.body,"Avís nou"));
+  else if(message=="check-redacted")return !(notices==1 && Mica::last.android==AW::mirrored &&
+    same(Mica::last.title,Mica::last.action) && !same(Mica::last.title,"MicaTest") && same(Mica::last.body,"Notificació nova"));
   else if(message=="check-alert")return !(notices==2 && same(Mica::last.title,"MicaTest") && same(Mica::last.body,"Poma"));
-  else if(message=="check-revoked")return notices!=2||Mica::last.utc||Mica::size||Mica::calendarStore.info(0).count;
+  else if(message=="check-rich")return !(Mica::last.android==(AW::mirrored|AW::dismiss|AW::reply|AW::image) &&
+    same(Mica::last.title,"Laia") && same(Mica::last.body,"Missatge sintètic") && Mica::last.uid!=chat.uid);
+  else if(message=="rememberchat")chat=Mica::last;
+  else if(message=="check-restoredchat")return !(Mica::last.android==(AW::mirrored|AW::dismiss|AW::reply|AW::image|Mica::Card::recovered) &&
+    same(Mica::last.title,"Laia") && Mica::last.uid!=chat.uid);
+  else if(message=="check-other")return !(Mica::last.android==(AW::mirrored|AW::dismiss) && same(Mica::last.title,"Pau"));
+  else if(message=="rememberother")other=Mica::last;
+  else if(message=="check-fixed")return !(Mica::last.android==AW::mirrored && same(Mica::last.title,"Despertador"));
+  else if(message=="check-passive")return !(Mica::last.android==AW::mirrored && !Mica::last.call && same(Mica::last.title,"Trucada"));
+  else if(message=="check-unposted")return Mica::last.utc!=0;
+  else if(message=="picture")return !AW::channel.view(chat);
+  else if(message=="check-photo"){
+    unsigned progress;
+    AW::Picture photo{};
+    if(AW::channel.read(progress,&photo)!=AW::Ready || progress!=100 || photo.w!=128 || photo.h!=64)return 1;
+    for(unsigned i=0;i<photo.w*photo.h;i++)if(photo.data[i]!=0x00f8)return 1;
+  }else if(message=="answer")return !AW::channel.answer(chat,"Gràcies!");
+  else if(message=="dismissold")return !AW::channel.clear(&chat.uid,1);
+  else if(message=="dismissboth"){
+    const uint32_t ids[]={chat.uid,other.uid};
+    return !AW::channel.clear(ids,2);
+  }else if(message=="check-ack" || message=="check-gone"){
+    unsigned progress;
+    return AW::channel.read(progress)!=(message=="check-ack"?AW::Ok:AW::Gone);
+  }else if(message=="snapshotcount")beforeRevoke=notices;
+  else if(message=="check-revoked")return notices!=beforeRevoke||Mica::last.utc||Mica::size||Mica::calendarStore.info(0).count;
   else if(message=="check-calendar"){
     auto *diary=Mica::calendarStore.book;
     return !(diary && diary->span.count==2 && !diary->span.partial && same(diary->events[1].title,"Cap de setmana") &&

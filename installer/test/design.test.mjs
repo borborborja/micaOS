@@ -691,13 +691,33 @@ test("Llanterna · sleep and wake cannot relight a beam unintentionally",async()
   }
 });
 
+test("Notificacions · preview a picture, review a reply and clear only the simulated inbox",async t=>{
+  const page=await offline(t,"notificacions",365);
+  const canvas=page.locator("#screen");
+  const wait=async n=>{await page.locator('#screen[data-panel="'+n+'"]').waitFor();await page.waitForTimeout(510)};
+  const tap=(x,y)=>canvasTap(page,canvas,x,y);
+  await wait(3);await tap(233,209);await wait(4);
+  await tap(315,289);await wait(9);
+  await tap(233,390);await wait(4);
+  await tap(151,289);await wait(6);
+  await tap(147,294);await wait(8);
+  await tap(310,358);await wait(10);
+  assert.match(await page.locator("#hint").innerText(),/simulada/);
+  await tap(233,337);await wait(3);
+  await tap(315,112);await wait(5);
+  await tap(233,310);await wait(10);
+  await tap(233,337);await wait(3);
+  await tap(233,112);await wait(1);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+});
+
 test("Panells · offline phone layout, swipe preferences and direct access to the beam",async t=>{
   const page=await offline(t,"avisos",390);
   const canvas=page.locator("#screen");
   const wait=async n=>{await page.locator('#screen[data-panel="'+n+'"]').waitFor();await page.waitForTimeout(720)};
   const tap=(x,y)=>canvasTap(page,canvas,x,y);
   await wait(3);await tap(233,209);await wait(4);
-  await tap(311,364);await wait(3);await tap(233,112);await wait(1);
+  await tap(311,364);await wait(3);await tap(149,112);await wait(1);
   await tap(233,286);await wait(2);await tap(233,392);await wait(1);
   await tap(105,187);await page.locator('#screen[data-app="8"]').waitFor();
   await page.waitForTimeout(950);
@@ -741,7 +761,7 @@ test("Panells · change layout from Settings and keep previous notifications in 
   swipe(430,132);assert(g.state()&256);
   swipe(355,42);assert.equal(g.panelPage(),3);
   assert.equal(g.alertCount(),1);
-  tap(233,112);tap(233,187);assert.equal(prefs()[13],0);
+  tap(149,112);tap(233,187);assert.equal(prefs()[13],0);
   g.action(32);tick(150);assert.equal(g.alertCount(),2);
 });
 

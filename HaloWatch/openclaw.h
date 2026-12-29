@@ -183,7 +183,7 @@ static void offer_layout(Layer &l,const Mica::Offer &o) {
     disable?tr({"Daily alarm","Alarma diaria","Alarma diària","Sveglia giornaliera"}):
     o.kind=='S'?tr({"Shopping list","Lista de la compra","Llista de la compra","Lista della spesa"}):
     o.kind=='R'?tr({"No alarm","Sin alarma","Sense alarma","Senza sveglia"}):
-    o.kind=='B'?tr({"Reminder","Aviso","Avís","Avviso"}):
+    o.kind=='B'?tr({"Reminder","Recordatorio","Recordatori","Promemoria"}):
     o.kind=='D'?tr({"Diary","Diario","Diari","Diario"}):
     o.kind=='M'?tr({"Memory","Memoria","Memòria","Memoria"}):
     o.kind=='E'?tr({"New event","Nueva cita","Cita nova","Nuovo evento"}):

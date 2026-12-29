@@ -138,7 +138,7 @@ API(pocketAction) bool pocketAction(int command,int value){
     Mica::Card c{};
     c.utc=uint32_t(hostTime);c.call=call?alertSerial+1:0;
     strlcpy(c.title,value?(call?"Pol":"Júlia"):(call?"Telèfon":"Missatges"),sizeof(c.title));
-    strlcpy(c.body,call?"Trucada entrant":value?"Ens trobem al parc a les sis?":"Avís nou",sizeof(c.body));
+    strlcpy(c.body,call?"Trucada entrant":value?"Ens trobem al parc a les sis?":"Notificació nova",sizeof(c.body));
     Mica::pushCard(c,false);
     jump=-1;shortcutTarget=-1;
     halo_nav_to_face(true);
@@ -148,8 +148,45 @@ API(pocketAction) bool pocketAction(int command,int value){
   }
   return false;
 }
+#ifndef MICA_WEB
+// Only the offline demo can act as a simulated phone. Never export the
+// reply, even to the surrounding page. Exercise the real CRC/packet reader.
+static void simulatedNotification(){
+  namespace WA=Mica::WristAlerts;
+  auto &channel=WA::channel;
+  channel.session(!dp_locked && Phone::sample.mode==Phone::Connected?1:0);
+  WA::Packet item;
+  if(!channel.take(item))return;
+  const uint32_t token=WA::get(item.bytes+2);
+  const auto op=item.bytes[1];
+  WA::wipe(item.bytes,item.n);
+  if(op=='P'){
+    const auto &picture=img_wsun;
+    const auto *pixels=reinterpret_cast<const uint8_t *>(picture.px);
+    const unsigned size=2*picture.w*picture.h;
+    uint8_t packet[WA::wireBytes]={':','I'};
+    WA::put(packet+2,token);packet[6]=picture.w;packet[7]=picture.h;
+    WA::put(packet+8,Mica::Portable::update(0,pixels,size));
+    if(!channel.receive(packet,12,1))return;
+    packet[1]='i';
+    for(unsigned offset=0;offset<size;){
+      const auto n=min(size-offset,WA::wireBytes-8);
+      packet[6]=uint8_t(offset);packet[7]=uint8_t(offset>>8);
+      memcpy(packet+8,pixels+offset,n);
+      if(!channel.receive(packet,8+n,1))break;
+      offset+=n;
+    }
+  }else if(op=='D'||op=='R'){
+    uint8_t ack[]={':','A',0,0,0,0,op,WA::Ok};
+    WA::put(ack+2,token);channel.receive(ack,sizeof(ack),1);
+  }
+}
+#endif
 static void pocketTick(){
   using namespace Demo;
+#ifndef MICA_WEB
+  simulatedNotification();
+#endif
   if(Phone::sample.mode==Phone::Advertising && Mica::due(millis(),expires))Phone::enable(false);
   // The QR panel is still leaving when its Bluetooth shortcut starts pairing.
   if(webShown && (webSwitch!=WebSwitch::Idle || Phone::sample.mode!=Phone::Advertising))pocket=false;

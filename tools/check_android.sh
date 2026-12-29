@@ -42,7 +42,8 @@ openssl pkcs8 -topk8 -nocrypt -in cal.pem -outform DER -out assets/test.der
 extra=$(python3 "$base/tools/android_libs.py")
 javac --release 8 -encoding UTF-8 -classpath "$platform:$http:$extra" -d classes "$src"/*.java
 javac --release 8 -encoding UTF-8 -classpath "$platform:classes:$extra" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/CalendarPageCheck.java" "$base/tests/android/StudioCheck.java" "$base/tests/android/NetsimCheck.java" "$base/tests/android/DemoClock.java" "$base/tests/android/UsbInstallCheck.java" "$base/tests/android/NodeCheck.java" "$base/tests/android/DiagnosticCheck.java" "$base/tests/android/BackupCheck.java"
-javac --release 8 -encoding UTF-8 -cp classes -d classes "$base/tests/android/WakeCheck.java" "$base/tests/android/InboxCheck.java"
+javac --release 8 -encoding UTF-8 -cp classes -d classes "$base/tests/android/WakeCheck.java" "$base/tests/android/InboxCheck.java" "$base/tests/android/AlertWireCheck.java"
+java -cp classes cat.micaos.pocket.AlertWireCheck
 java -cp classes cat.micaos.pocket.WakeCheck
 java -cp classes cat.micaos.pocket.InboxCheck assets/test.ogg
 jar cf test.jar -C test .

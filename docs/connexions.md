@@ -9,7 +9,7 @@ La primera vegada, [instal·la micaOS per USB](guia.md). A partir d’aquí, tri
 | Gestionar-lo des de l’ordinador | **Installa-micaOS.html → Gestiona la Mica → Connecta** | Tria USB o Bluetooth. Envia un perfil, ajustos, apps, esferes, ginys i xarxes. Per editar el Taller directament al dispositiu, tria Bluetooth. |
 | Configurar-lo amb qualsevol mòbil | **Apps → Panell web** a la Mica | Connecta’t a la xarxa temporal amb el QR i el PIN. El navegador parla amb el rellotge. Pots cercar Wi-Fi, configurar-lo, gestionar fitxers i actualitzar-lo. |
 | [Actualitzar per Wi-Fi](actualitzacions.md) | **Ajustos → Sistema → Actualitzacions** | A partir de la RC14 pots cercar una versió signada i instal·lar-la directament. Des de la RC13 passa el `.mica` pel panell local. |
-| Rebre cites i avisos durant el dia | **Mica Pocket** al telèfon | Amb Bluetooth i els permisos que concedeixis, sincronitza calendaris, avisos, alarmes compartides, hora i previsió. També hi ha veu i Taller. |
+| Rebre cites i notificacions durant el dia | **Mica Pocket** al telèfon | Amb Bluetooth i els permisos que concedeixis, sincronitza calendaris, notificacions, alarmes compartides, hora i previsió. També hi ha veu i Taller. |
 | [Copiar gravacions automàticament](copies-audio.md) | **Pocket Android → Notes → Còpies d’àudio** o **Panell web → Notes** | Escull el mòbil i/o WebDAV. La Mica puja a WebDAV per Wi-Fi sense necessitat de tenir el mòbil a prop. |
 | Fer servir Wi-Fi sense el telèfon | **Ajustos → Wi-Fi** a la Mica | Cerca, desa i comprova les xarxes. La Mica les utilitza quan les necessita. |
 | Provar els teus serveis al Mac | **Mica Web.app** | Prova el micròfon, OpenClaw, les càmeres i els calendaris remots. Desa el perfil i passa’l a la placa quan vulguis. |
@@ -77,7 +77,7 @@ Prem **Llegeix les xarxes** i autoritza la consulta a la Mica. Pots ordenar, afe
 2. A **Ajustos → Wi-Fi i internet** marca **Afegeix una xarxa o canvia’n la clau**. Fes servir **Cerca xarxes** o escriu-ne el nom. Prem **Afegeix a la llista** i ajusta l’ordre.
 3. Prem **Desa els ajustos** i **Tanca la xarxa**. Només s’hi pot connectar un client. La sessió es tanca després de cinc minuts sense activitat.
 
-El panell inclou idioma, nom, aspecte, gestos, botó, pantalla, volum, estalvi, llanterna, fus, alarma i so, Wi-Fi, temps i veu. Al **Taller** hi ha l’inici, les apps, les esferes, les mascotes, el menú i Casa. A **Sistema** trobaràs el diagnòstic, informació d’accés i l’actualització. Les notes tenen la seva pestanya. Per privacitat, el PIN de bloqueig es defineix al canell i els permisos d’avisos, calendaris i alarmes del mòbil es concedeixen al telèfon.
+El panell inclou idioma, nom, aspecte, gestos, botó, pantalla, volum, estalvi, llanterna, fus, alarma i so, Wi-Fi, temps i veu. Al **Taller** hi ha l’inici, les apps, les esferes, les mascotes, el menú i Casa. A **Sistema** trobaràs el diagnòstic, informació d’accés i l’actualització. Les notes tenen la seva pestanya. Per privacitat, el PIN de bloqueig es defineix al canell i els permisos de notificacions, calendaris i alarmes del mòbil es concedeixen al telèfon.
 
 ### De la prova al rellotge
 
@@ -88,6 +88,6 @@ El gestor de l’instal·lador treballa localment. Per conservar el perfil, desc
 ## Quan alguna cosa falla
 
 - **No trobo la xarxa**. Comprova la banda de 2,4 GHz. Utilitza una xarxa personal amb clau de 8 a 63 bytes o una clau de 64 dígits hexadecimals. El nom pot ocupar fins a 32 bytes. Els portals d’hotel que demanen obrir una pàgina i les xarxes d’empresa amb autenticació individual no estan integrats.
-- **El rellotge indica Bluetooth**. Consulta l’ordre actiu a **Ajustos → Connexions**. Les accions que necessiten Wi-Fi poden demanar permís per interrompre’l. Mentre el Bluetooth estigui aturat, els avisos i els canvis del telèfon hauran d’esperar.
+- **El rellotge indica Bluetooth**. Consulta l’ordre actiu a **Ajustos → Connexions**. Les accions que necessiten Wi-Fi poden demanar permís per interrompre’l. Mentre el Bluetooth estigui aturat, les notificacions i els canvis del telèfon hauran d’esperar.
 - **Internet funciona però Casa o la veu fallen**. Una adreça privada de casa pot ser inaccessible des del punt d’accés del mòbil. El pont d’OpenClaw ha d’estar en marxa i ser accessible. Casa per HTTP queda limitada a la xarxa autoritzada com a primera i a la subxarxa local. Fes servir HTTPS sempre que puguis. [Guia de Casa](casa.md) · [Guia de veu](openclaw.md).
 - **Vinc d’una versió anterior**. La Mica recupera l’única xarxa que ja hi havia. Després de modificar la llista, el format nou necessita la RC12 o posterior. Conserva una còpia privada de la flaix abans d’actualitzar. [Privacitat i còpies](privacitat.md).

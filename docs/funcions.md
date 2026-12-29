@@ -26,7 +26,7 @@ Funcions de referència a [On its own](https://nuv1.com/on-its-own/), [Character
 | [Pomodoro](pomodoro-tasques.md) | App opcional i giny per a blocs de concentració i pauses, amb durades, so i nombre de rondes configurables. |
 | [Tasques](pomodoro-tasques.md) | App opcional amb 24 tasques locals, venciments, prioritat i giny. Sincronització manual amb una col·lecció CalDAV que admeti VTODO. |
 | [Esferes i apps MICA2](mica2.md) | Quatre esferes personalitzades addicionals. Apps amb pantalles, variables guardades i accions tàctils. Set plantilles, editor visual web, compilador local i format obert. |
-| [Dreceres i avisos](gestos.md) | Tres distribucions de gestos verticals. Accés a Apps, ajustos, silenci, estalvi, brillantor i accions de BOOT. Llista de deu avisos, lectura, descart individual i rebuig de trucades autoritzades. |
+| [Dreceres i notificacions](gestos.md) | Tres distribucions de gestos verticals. Accés a Apps, ajustos, silenci, estalvi, brillantor i accions de BOOT. Llista de deu notificacions, lectura, eliminació individual o conjunta i rebuig de trucades autoritzades. |
 | [Llanterna](gestos.md) | Llum blanca, càlida o vermella en tres intensitats, controls ocultables i pausa automàtica. Versió integrada i plantilla editable. |
 | [Botó BOOT](boto.md) | Assignació independent de dos clics, tres clics i pulsació llarga. Obre una app pel seu identificador, canvia d’esfera o inicia un torn de veu, entre altres opcions. |
 | Personalització | Nom, cinc colors, estil de personatge, català, castellà, anglès i italià, brillantor, volum, espera, sempre activa, apagada, estalvi i silenci. |
@@ -61,7 +61,7 @@ Funcions de referència a [The app](https://nuv1.com/app/) i [AI and privacy](ht
 | Accés des del mòbil | Invitació privada per accedir al pont amb certificat verificat. Dictat opcional de les preguntes del canell al pont i conversa amb l’agent. |
 | Notes i consultes | Gravació també al telèfon, importació Bluetooth o fitxer, transcripció local, marques, edició, etiquetes, cerca local per veu en notes autoritzades, resum per parts i consultes sobre fins a quatre notes amb referències. |
 | [Calendari](calendari.md) | Vistes de mes, setmana, dia i llista. Calendaris del sistema a Pocket, subscripcions de lectura iCal i CalDAV, i fitxers .ics a Mica Web. Fins a 96 cites de 90 dies al canell. |
-| Avui i avisos | Fins a deu cites de les pròximes 24 hores amb selecció de calendaris, lloc opcional, actualització automàtica, avís previ de 5, 10, 15 o 30 minuts i consulta de veu. Previsió, selecció d’aplicacions, control del text visible i rebuig de trucades quan el sistema ho permet. Android utilitza el servei d’avisos i iOS utilitza ANCS. |
+| Avui i notificacions | Fins a deu cites de les pròximes 24 hores amb selecció de calendaris, lloc opcional, actualització automàtica, avís previ de 5, 10, 15 o 30 minuts i consulta de veu. Previsió, selecció d’aplicacions, control del text visible i rebuig de trucades quan el sistema ho permet. Android permet [respondre, veure imatges i retirar notificacions](notificacions.md) en apps compatibles. iOS utilitza ANCS. |
 | Còpies i configuració | Eines obertes de navegador i terminal. Còpia i restauració completa, comprovació d’escriptura i diagnòstic de placa. |
 
 ## Al navegador

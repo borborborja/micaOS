@@ -79,7 +79,7 @@
         <h2>Connecta la Mica<span>.</span></h2>
         <p>Prova la vinculació amb un telèfon o el punt d’accés del rellotge amb dades d’exemple.</p>
         <div class="paths">
-          <button data-route="42"><span class="art mint"><svg><use href="#i-phone"/></svg></span><span><b>Mica Pocket</b><small>Agenda, alarmes i avisos de mostra</small></span><svg><use href="#i-next"/></svg></button>
+          <button data-route="42"><span class="art mint"><svg><use href="#i-phone"/></svg></span><span><b>Mica Pocket</b><small>Agenda, alarmes i notificacions de mostra</small></span><svg><use href="#i-next"/></svg></button>
           <button data-route="49"><span class="art blue"><svg><use href="#i-wifi"/></svg></span><span><b>Wi-Fi i internet</b><small>Cerca i ordena xarxes de mostra</small></span><svg><use href="#i-next"/></svg></button>
           <button data-route="6"><span class="art blue"><svg><use href="#i-watch"/></svg></span><span><b>Panell web</b><small>Prova el punt d’accés amb PIN</small></span><svg><use href="#i-next"/></svg></button>
         </div>
@@ -93,6 +93,7 @@
         <p>Prova una situació directament al rellotge.</p>
         <div class="examples" aria-label="Situacions de prova">
           <button type="button" data-route="32">Missatge</button>
+          <button type="button" data-route="50">Notificació amb imatge</button>
           <button type="button" data-route="45">Llanterna</button>
           <button type="button" data-route="31">Aixeca el canell</button>
           <button type="button" data-route="33">Repòs</button>
@@ -117,8 +118,8 @@
         </div>
         <label>Gestos de l’esfera<select id="swipes">
        <option>↓ Dreceres · ↑ Apps</option>
-       <option>↓ Dreceres · ↑ Avisos</option>
-       <option>↓ Avisos · ↑ Apps</option>
+       <option>↓ Dreceres · ↑ Notificacions</option>
+       <option>↓ Notificacions · ↑ Apps</option>
       </select></label>
         <div class="colors" aria-label="Color">
           <button type="button" aria-label="Menta" style="--tone:#8bebcc"></button>
@@ -187,7 +188,7 @@
           <label><input type="checkbox" id="auto">Sincronització automàtica</label>
           <div class="actions-row"><label><input type="checkbox" id="lead">Avisa’m 10 min abans</label><button id="advanceCue" type="button" class="ghost" hidden>Avança a l’avís</button></div>
           <div class="actions-row"><button id="sync">Sincronitza</button><button id="move" class="ghost">Mou la reunió</button></div>
-          <div class="strap"><h2>Avisos</h2><label><input type="checkbox" id="details">Mostra el text</label></div>
+          <div class="strap"><h2>Notificacions</h2><label><input type="checkbox" id="details">Mostra el text</label></div>
           <div class="actions-row"><button class="ghost" id="sendText">Missatge</button><button class="ghost" id="sendCall">Trucada</button></div>
         </div>
         <button type="button" class="ghost" id="phoneStudio" hidden>Apps i mascotes</button>

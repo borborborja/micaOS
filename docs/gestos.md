@@ -1,4 +1,4 @@
-# Inici, dreceres, avisos i llanterna
+# Inici, dreceres, notificacions i llanterna
 
 ## Ordena l’inici des del mòbil o el navegador
 
@@ -58,7 +58,7 @@ Hi caben fins a **20 pàgines** en l’ordre que triïs. De fàbrica veus **Mica
 |---|---|
 | Avui | La cita en curs o la propera, si en tens. Toca **Avui** per consultar el resum de 24 hores o [**Calendari**](calendari.md) per canviar de dia. |
 | Temps | La previsió disponible. |
-| Avisos | El nombre d’avisos i el títol del més recent. **No molestis** amaga la previsualització. |
+| Notificacions | El nombre de notificacions i el títol de la més recent. **No molestis** amaga la previsualització. |
 | Notes de veu | El recompte de notes i l’espai de gravació disponible. |
 | Rellotges | El temporitzador en marxa o en pausa, l’alarma diària o la durada preparada. **Obre** et porta al control que hi veus. |
 | Bateria | El nivell i l’estat de càrrega. |
@@ -73,21 +73,23 @@ Si fins ara obries Casa lliscant cap a l’esquerra des de qualsevol esfera, es 
 
 ## Obre les dreceres
 
-Desperta la Mica i desbloqueja-la. Des de qualsevol esfera, **llisca cap avall** per veure els accessos ràpids. A dalt hi tens l’hora, la bateria i el recompte d’avisos. A baix hi ha el control de brillantor. Per tornar a l’esfera, llisca cap amunt des de la vora inferior.
+Desperta la Mica i desbloqueja-la. Des de qualsevol esfera, **llisca cap avall** per veure els accessos ràpids. A dalt hi tens l’hora, la bateria i el recompte de notificacions. A baix hi ha el control de brillantor. Per tornar a l’esfera, llisca cap amunt des de la vora inferior.
 
-![Accessos ràpids, llista d’avisos, lectura d’un missatge i dreceres BOOT al simulador](previews/panells.png)
+| Dreceres | Notificacions | Missatge | Resposta |
+|---|---|---|---|
+| ![Dreceres de la Mica](previews/notificacions-dreceres.png) | ![Llista de notificacions](previews/panells.png) | ![Missatge de prova](previews/notificacions-detall.png) | ![Respostes al canell](previews/notificacions-respon.png) |
 
-[Obre les dreceres](https://borborborja.github.io/micaOS/Prova-micaOS.html#dreceres) · [Llegeix avisos de mostra](https://borborborja.github.io/micaOS/Prova-micaOS.html#avisos) · [Encén la llanterna](https://borborborja.github.io/micaOS/Prova-micaOS.html#llanterna)
+[Obre les dreceres](https://borborborja.github.io/micaOS/Prova-micaOS.html#dreceres) · [Llegeix notificacions de mostra](https://borborborja.github.io/micaOS/Prova-micaOS.html#notificacions) · [Encén la llanterna](https://borborborja.github.io/micaOS/Prova-micaOS.html#llanterna)
 
 ## Tria què obre cada gest
 
 | Distribució | De dalt a baix ↓ | De baix a dalt ↑ |
 |---|---|---|
 | Mica, de fàbrica | Dreceres | Apps |
-| Com al Pixel Watch | Dreceres | Avisos |
-| Avisos primer | Avisos | Apps |
+| Com al Pixel Watch | Dreceres | Notificacions |
+| Notificacions primer | Notificacions | Apps |
 
-Amb la segona distribució, toca **Apps** al panell de dreceres per obrir el menú. Amb la tercera, toca **Dreceres** a la capçalera dels avisos. Els gestos laterals recorren les esferes i els ginys en l’ordre de l’inici.
+Amb la segona distribució, toca **Apps** al panell de dreceres per obrir el menú. Amb la tercera, toca **Dreceres** a la capçalera de les notificacions. Els gestos laterals recorren les esferes i els ginys en l’ordre de l’inici.
 
 - **Al rellotge**, obre **Ajustos → Personalitza**. Des de la primera pàgina, arrossega des del centre cap a la dreta per anar a **Gestos de l’esfera**. Tria la combinació amb els botons **−** i **+**. Es desa automàticament.
 - **A Mica Web sense connexió**, obre **Ajustos → Gestos de l’esfera**. També pots prémer les fletxes del teclat amb el rellotge seleccionat. **Desa el perfil** et permet importar la tria al Mac.
@@ -99,10 +101,10 @@ Amb la segona distribució, toca **Apps** al panell de dreceres per obrir el men
 
 | Control | Què fa |
 |---|---|
-| Avisos | Obre la llista de notificacions. El nombre indica quantes hi ha desades al rellotge, incloses les que ja has llegit. |
+| Notificacions | Obre la llista de notificacions. El nombre indica quantes hi ha desades al rellotge, incloses les que ja has llegit. |
 | Botó vermell | Obre el [menú d’apagada](boto.md#menú-dapagada). Des de la Mica desbloquejada també hi pots obrir Bluetooth o bloquejar la pantalla. |
 | Llanterna | Obre l’app de llum amb el darrer color i nivell que has triat. |
-| Silenci | Activa o desactiva **No molestis**. Mentre és actiu, els nous avisos del telèfon no s’afegeixen a la llista. Els anteriors es conserven. Les alarmes i el temporitzador continuen funcionant. |
+| Silenci | Activa o desactiva **No molestis**. Mentre és actiu, les noves notificacions del telèfon no s’afegeixen a la llista. Les anteriors es conserven. Les alarmes i el temporitzador continuen funcionant. |
 | Estalvi | Activa o desactiva l’estalvi de bateria. Redueix l’animació, ajusta l’espera a deu segons i posa en pausa la pantalla sempre activa i el gest d’aixecar el canell. |
 | Apps | Obre el menú personalitzat. |
 | Dreceres | Mostra les tres accions que has assignat al [botó BOOT](boto.md). També hi arribes lliscant cap a l’esquerra des del panell. Toca una fila per executar-la. |
@@ -111,15 +113,16 @@ Amb la segona distribució, toca **Apps** al panell de dreceres per obrir el men
 
 Per exemple, assigna **Llanterna** a dos clics, **Casa** a tres i **Ordre de veu** a la pulsació llarga. Si toques l’ordre de veu a la pantalla, espera que s’activi l’escolta, parla i prem BOOT un cop per enviar. Si mantens premut el botó físic, deixa’l anar per enviar. Es mantenen els permisos i les confirmacions de connexió.
 
-## Llegeix els avisos del mòbil
+## Llegeix les notificacions del mòbil
 
-Amb el telèfon vinculat, activa només les fonts que vulguis compartir a [Mica Pocket](pocket.md). La Mica conserva fins a deu avisos a la memòria temporal, amb el més recent al principi. També hi poden aparèixer els recordatoris de les cites. Es buiden quan es bloqueja el rellotge o es tanca l’enllaç.
+Amb el telèfon vinculat, activa només les apps que vulguis compartir a [Mica Pocket](notificacions.md). La Mica conserva fins a deu notificacions a la memòria temporal, amb la més recent al principi. També hi poden aparèixer els recordatoris de les cites.
 
-1. Obre **Avisos** i desplaça la llista arrossegant pel centre de la pantalla.
+1. Obre **Notificacions** i desplaça la llista arrossegant pel centre de la pantalla.
 2. Toca una targeta per veure el text que ha enviat el mòbil. Si té més d’una pàgina, toca el text o llisca de costat.
-3. **Torna** recupera la llista. **Treu** elimina només la còpia seleccionada del rellotge. Una trucada activa amb permís de rebuig ofereix **Rebutja**. Aquesta acció sí que es demana al telèfon.
+3. Amb Android i la beta 9, **Respon** permet escriure o triar una resposta ràpida i **Imatge** demana una miniatura. Cal que Pocket i l’app d’origen permetin l’acció.
+4. **Treu** elimina la còpia seleccionada i **Esborra-ho tot** buida la llista. Si has activat l’esborrat a Android, tria **Només a la Mica** o **Mica i mòbil**. Una trucada activa amb permís de rebuig ofereix **Rebutja**.
 
-A [Mica Web sense connexió](https://borborborja.github.io/micaOS/Prova-micaOS.html#avisos), afegeix avisos amb **Mostres → Missatge**. A l’app del Mac pots provar els avisos de **Inici → Calendari**. El rellotge virtual no llegeix les notificacions del Mac ni del mòbil.
+Al [simulador web](https://borborborja.github.io/micaOS/Prova-micaOS.html#notificacions), tria **Mostres → Notificació amb imatge** i obre la targeta de la Júlia. Pots provar la miniatura i la resposta. El rellotge virtual no llegeix les notificacions del Mac ni del mòbil. Les respostes de prova no s’envien a ningú.
 
 ## Fes servir la llanterna
 

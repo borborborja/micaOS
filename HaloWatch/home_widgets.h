@@ -99,7 +99,7 @@ static void widgetLayout(Layer &l){
         snprintf(value,sizeof(value),"%u",count);number=true;
         const auto latest=Mica::card(0,false);
         strlcpy(detail,latest.title,sizeof(detail));
-      }else headline=tr({"No notifications","Sin avisos","Cap avís","Nessuna notifica"});
+      }else headline=tr({"No notifications","Sin notificaciones","Cap notificació","Nessuna notifica"});
       break;
     }
     case 'L': {

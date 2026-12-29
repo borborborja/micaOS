@@ -1,6 +1,6 @@
 # Mica Pocket
 
-Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, triar quins avisos vols veure i consultar el dia. També pots gravar i preguntar directament a l’aplicació, encara que no tinguis la placa. La interfície de Pocket és en català. L’idioma de la veu i del rellotge es pot canviar.
+Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, triar quines notificacions vols veure i consultar el dia. També pots gravar i preguntar directament a l’aplicació, encara que no tinguis la placa. La interfície de Pocket és en català. L’idioma de la veu i del rellotge es pot canviar.
 
 | Android | Notes | Gravació |
 |---|---|---|
@@ -8,7 +8,7 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 
 ## Instal·la l’aplicació
 
-- **Android 13 o posterior.** Instal·la la beta **Mica Pocket 0.9.0-rc15.8** des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android) o amb [el mateix APK signat](https://github.com/borborborja/micaOS/releases/download/pocket-v0.9.0-rc15.8/Mica-Pocket-0.9.0-rc15.8.apk). El mateix paquet inclou el gestor de còpies, les connexions i el firmware per USB i OTA. Si utilitzes la RC15 anterior, llegeix primer les instruccions de migració.
+- **Android 13 o posterior.** Instal·la la beta **Mica Pocket 0.9.0-rc15.9** des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android) o amb [el mateix APK signat](https://github.com/borborborja/micaOS/releases/download/pocket-v0.9.0-rc15.9/Mica-Pocket-0.9.0-rc15.9.apk). El mateix paquet inclou el [gestor de notificacions](notificacions.md), les còpies i el firmware per USB i OTA. Si utilitzes la RC15 anterior, llegeix primer les instruccions de migració.
 - **macOS 14 o posterior, Intel o Apple Silicon.** Descomprimeix [Pocket per a macOS](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-Pocket-macOS.zip) i mou **Mica Pocket** a Aplicacions. La candidata té signatura local i no està notaritzada. Verifica la procedència i l’empremta del paquet. Si la teva política de seguretat exigeix una aplicació notaritzada, pots [compilar-la localment](desenvolupament.md). Mantén l’aplicació oberta per utilitzar l’enllaç.
 - **iPhone amb iOS 17 o posterior.** Descarrega el [codi de la RC15](https://github.com/borborborja/micaOS/releases/tag/micaOS-v0.9.0-rc15). En un Mac amb Xcode 26, obre `companion/apple/MicaPocket.xcodeproj`. A **Project → Build Settings** canvia `MICA_APP_ID` per un identificador teu. Tria el teu equip a **Signing & Capabilities** dels dos objectius, **MicaPocket** i **MicaWrist**. Si no utilitzes HealthKit o el teu equip no el pot signar, posa `MICA_HEALTH=NO` al projecte. Selecciona l’esquema MicaPocket, l’iPhone autoritzat i **Product → Run**. Els dos projectes necessiten signatura de desenvolupament. No hi ha cap IPA ni distribució a TestFlight. L’entorn de preparació no disposava dels SDK d’iOS i watchOS.
 
@@ -16,7 +16,7 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 
 ### Comprova la versió d’Android
 
-Obre **Ajustos** al mòbil. A la part superior hi ha de dir **Mica Pocket · 0.9.0-rc15.8**. Si ja tens una beta de la 0.9.0-rc15.1 a la 0.9.0-rc15.7, actualitza-la directament. Conservaràs les dades del mòbil. Si F-Droid no ofereix la beta d’entrada, actualitza el catàleg **Borja · Apps**, obre la fitxa de Mica Pocket i selecciona **Versions → 0.9.0-rc15.8**.
+Obre **Ajustos** al mòbil. A la part superior hi ha de dir **Mica Pocket · 0.9.0-rc15.9**. Si ja tens una beta de la 0.9.0-rc15.1 a la 0.9.0-rc15.8, actualitza-la directament. Conservaràs les dades del mòbil. Si F-Droid no ofereix la beta d’entrada, actualitza el catàleg **Borja · Apps**, obre la fitxa de Mica Pocket i selecciona **Versions → 0.9.0-rc15.9**.
 
 Si et falla la veu o la connexió, obre **Ajustos → Diagnòstic i registres**. Pots [recollir els registres del mòbil i el rellotge en un sol fitxer](diagnostic.md).
 
@@ -28,7 +28,7 @@ La clau de la RC15 d’Android es va generar en un altre equip. Aquesta edició 
 
 A **Rellotge**, sota **Sistema**, trobaràs les dues eines. **Còpies i restauració** crea perfils JSON o còpies completes, permet xifrar-les i obre el diàleg de compartir d’Android. Quan recuperis una còpia pots triar els ajustos i els fitxers un a un.
 
-**Actualització i formatatge** reuneix l’OTA per Bluetooth, les indicacions per Wi-Fi, l’actualització per cable i el formatatge. Si tens la beta 7 o una versió anterior a la Mica, fes servir el cable una vegada per habilitar l’OTA de Pocket i les còpies del rellotge. [Guia pas a pas](pocket-copies-ota.md).
+**Actualització i formatatge** reuneix l’OTA per Bluetooth, les indicacions per Wi-Fi, l’actualització per cable i el formatatge. Amb la beta 8 del rellotge, tria **Actualitza per OTA → Comprova la versió inclosa → Envia per Bluetooth**. Si tens la beta 7 o una versió anterior a la Mica, fes servir el cable una vegada per habilitar l’OTA de Pocket i les còpies del rellotge. [Guia pas a pas](pocket-copies-ota.md).
 
 ## Actualitza amb un cable des d’Android
 
@@ -36,8 +36,8 @@ Aquesta beta és per a la **Waveshare ESP32-S3 Touch AMOLED 1.75C de 32 MB**. El
 
 1. Acaba les gravacions i les transferències. Carrega el mòbil i el rellotge. Conserva una còpia dels fitxers importants.
 2. Connecta la placa amb un **cable USB de dades**. El telèfon ha de fer d’amfitrió USB. Activa OTG si el mòbil ho demana.
-3. Obre **Rellotge → Actualització i formatatge → Actualitza per USB**. El firmware **micaOS 0.9.0-rc15 · beta 8** està inclòs a l’APK i funciona sense internet ni Bluetooth.
-4. Si vols actualitzar i mantenir les dades, deixa seleccionat **Actualitza i conserva les dades**. Toca **Comprova el cable**, accepta l’accés USB i confirma amb **Instal·la**. Espera que arrenqui el rellotge i deixa’l engegat almenys 15 segons. A **Ajustos → Sistema** veuràs **beta 8**.
+3. Obre **Rellotge → Actualització i formatatge → Actualitza per USB**. El firmware **micaOS 0.9.0-rc15 · beta 9** està inclòs a l’APK i funciona sense internet ni Bluetooth.
+4. Si vols actualitzar i mantenir les dades, deixa seleccionat **Actualitza i conserva les dades**. Toca **Comprova el cable**, accepta l’accés USB i confirma amb **Instal·la**. Espera que arrenqui el rellotge i deixa’l engegat almenys 15 segons. A **Ajustos → Sistema** veuràs **beta 9**.
 5. Si el port no apareix, comprova el cable i el mode OTG. Amb la placa apagada, mantén premut **BOOT** mentre connectes el cable. Deixa anar BOOT quan aparegui el port i torna-ho a provar.
 
 El mòbil verifica el model de xip, la capacitat, el carregador i les particions. Escriu a la partició d’aplicació inactiva i compara el resultat abans de seleccionar-la per a l’arrencada. Si el primer inici falla, el carregador pot recuperar la versió anterior.
@@ -50,7 +50,7 @@ El mòbil verifica el model de xip, la capacitat, el carregador i les particions
 
 ### Des del rellotge
 
-Amb la **beta 8** instal·lada, ves al final d’**Ajustos → Formata**. Acaba les gravacions i les transferències. Connecta l’USB o carrega la bateria almenys fins al 35 %. Toca **Continua** o verifica el PIN o patró actual. Mantén premut **Mantén 3 s** fins que la barra s’ompli. Si deixes anar el dit abans, encara pots cancel·lar. El rellotge conserva el sistema instal·lat.
+Amb la **beta 9** instal·lada, ves al final d’**Ajustos → Formata**. Acaba les gravacions i les transferències. Connecta l’USB o carrega la bateria almenys fins al 35 %. Toca **Continua** o verifica el PIN o patró actual. Mantén premut **Mantén 3 s** fins que la barra s’ompli. Si deixes anar el dit abans, encara pots cancel·lar. El rellotge conserva el sistema instal·lat.
 
 | Avís | Confirmació | Progrés |
 |---|---|---|
@@ -80,7 +80,7 @@ Després del format, torna a configurar la Mica i vincula-la si vols utilitzar B
 
 ## Activa la pantalla i tria quan es bloqueja
 
-Amb la **beta 8**, prem **BOOT** una vegada per activar la Mica. Si ja està bloquejada hi veuràs el PIN o el patró. Si no tens codi, s’obre directament.
+Amb la **beta 9**, prem **BOOT** una vegada per activar la Mica. Si ja està bloquejada hi veuràs el PIN o el patró. Si no tens codi, s’obre directament.
 
 | Pantalla | Espera abans del codi | Apagada |
 |---|---|---|
@@ -115,7 +115,7 @@ El Taller de [Mica Web](mica-web.md) comparteix l’editor i els paquets amb Poc
 
 ## Prioritat de connexions
 
-Amb la **beta 8** al rellotge, obre **Ajustos → Connexions** i tria **Bluetooth » Wi-Fi** per donar preferència al mòbil. L’ordre es desa al rellotge. Si vols que Android reprengui l’enllaç amb Pocket en segon pla, activa **Sempre connectada** a Pocket. Per configurar el rellotge bloquejat també cal acceptar **Sempre actiu** al canell. [Ordre invers, consum i límits de cada servei](connexions.md#tria-la-prioritat-al-rellotge).
+Amb la **beta 9** al rellotge, obre **Ajustos → Connexions** i tria **Bluetooth » Wi-Fi** per donar preferència al mòbil. L’ordre es desa al rellotge. Si vols que Android reprengui l’enllaç amb Pocket en segon pla, activa **Sempre connectada** a Pocket. Per configurar el rellotge bloquejat també cal acceptar **Sempre actiu** al canell. [Ordre invers, consum i límits de cada servei](connexions.md#tria-la-prioritat-al-rellotge).
 
 ## Xarxes Wi-Fi
 
@@ -135,7 +135,7 @@ Pocket comprova l’ordre que ha desat el rellotge. Si edites també des del can
 
 A Android, ves a **Rellotge → Catàleg**. Pots explorar nou esferes, tres mascotes i catorze apps. Per obrir una app, una esfera o una mascota del mòbil, toca **Instal·la des d’un fitxer**. Connecta la Mica per Bluetooth per enviar-hi contingut. Obre **Instal·lats** per activar una altra esfera o desinstal·lar un element.
 
-Amb la beta 8, al rellotge tens **Apps → Catàleg → Explora per Wi-Fi**. Pots instal·lar-hi contingut sense el mòbil. **Catàleg → Instal·lats** també permet desinstal·lar sense connexió. Revisa i confirma cada canvi a la Mica.
+Amb la beta 9, al rellotge tens **Apps → Catàleg → Explora per Wi-Fi**. Pots instal·lar-hi contingut sense el mòbil. **Catàleg → Instal·lats** també permet desinstal·lar sense connexió. Revisa i confirma cada canvi a la Mica.
 
 Consulta [com afegir o publicar un repositori](cataleg.md).
 
@@ -212,12 +212,12 @@ Acceptar la proposta al canell crea un esborrany a Pocket. Revisa’l al mòbil 
 
 ### Notificacions i connexió en segon pla
 
-A la Mica, llisca avall des de l’esfera i toca **Avisos**. Per accedir-hi directament, tria **Inici, ginys i menú → Menú → Gestos de l’esfera** a Pocket. També hi pots assignar **Llanterna** a una de les dreceres de BOOT. Desa i confirma el codi al canell. [Gestos, lectura i descart individual](gestos.md).
+A la Mica, llisca avall des de l’esfera i toca **Notificacions**. Per accedir-hi directament, tria **Inici, ginys i menú → Menú → Gestos de l’esfera** a Pocket. [Guia de gestos](gestos.md).
 
-- **Android.** A **Ajustos → Tria aplicacions**, marca les fonts que et convingui compartir. Prem **Envia els avisos a aquesta Mica** i concedeix l’accés a les notificacions als ajustos del sistema. És un permís ampli. Pocket limita què transmet segons la teva selecció. Pots protegir el text i autoritzar el rebuig de trucades quan l’app d’origen ofereix l’acció. Si vols apagar la pantalla del mòbil, prem **Mantén l’enllaç en segon pla**. La notificació permanent permet desconnectar. El servei pot consumir més bateria.
-- **iPhone.** Permet compartir les notificacions del sistema als ajustos de Bluetooth de l’iPhone. A Pocket, tria les aplicacions, activa **Comparteix amb aquesta Mica** i escull si vols previsualitzacions i rebuig de trucades. El rellotge demana els avisos a iOS per ANCS. Per rebutjar una trucada cal que iOS ofereixi l’acció. En segon pla, iOS decideix quan activa l’app. Cal comprovar-ho en un iPhone real.
+- **Android.** Obre **Rellotge → Notificacions del mòbil → Tria aplicacions** i desa la selecció. Dona accés a Android i prem **Envia les notificacions a aquesta Mica**. Amb la beta 9 al canell pots activar el text, veure imatges, respondre, retirar una notificació o esborrar-les totes. Per mantenir l’enllaç en segon pla activa **Sempre connectada**. [Configuració i límits de les notificacions](notificacions.md).
+- **iPhone.** Permet compartir les notificacions del sistema als ajustos de Bluetooth de l’iPhone. A Pocket, tria les aplicacions, activa **Comparteix amb aquesta Mica** i escull si vols previsualitzacions i rebuig de trucades. El rellotge demana les notificacions a iOS per ANCS. Per rebutjar una trucada cal que iOS ofereixi l’acció. En segon pla, iOS decideix quan activa l’app. Cal comprovar-ho en un iPhone real.
 - **macOS.** El client admet veu, notes, agenda i personalització. No reenvia les notificacions de les altres aplicacions.
-- **Una Mica diferent.** Revisa els permisos de calendari automàtic, avisos i veu quan canviïs de dispositiu. Cada autorització identifica el rellotge que tens connectat.
+- **Una Mica diferent.** Revisa els permisos de calendari automàtic, notificacions i veu quan canviïs de dispositiu. Cada autorització identifica el rellotge que tens connectat.
 
 ### Temps
 

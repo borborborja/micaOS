@@ -142,7 +142,7 @@ void publish() {
   message.uid=current.uid;
   strlcpy(message.title,reply.title[0]?reply.title:reply.app,sizeof(message.title));
   if (reply.body[0]) strlcpy(message.body,reply.body,sizeof(message.body));
-  else if (!reply.title[0]) strlcpy(message.body,tr({"New notification","Nueva notificación","Avís nou","Nuova notifica"}),sizeof(message.body));
+  else if (!reply.title[0]) strlcpy(message.body,tr({"New notification","Nueva notificación","Notificació nova","Nuova notifica"}),sizeof(message.body));
   if (current.call && access.calls && reply.action[0]) {
     call.issue(current.uid,esp_random(),millis());
     message.call=call.code;

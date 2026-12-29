@@ -8,7 +8,7 @@ final class WatchSettings {
   final int delay;
   static final String[] IDLE={"10 s","15 s","30 s","1 min","2 min"};
   static final String[] DARK={"Mai","1 min","5 min","15 min","1 h"};
-  static final String[] GESTURES={"Dreceres i apps","Dreceres i avisos","Avisos i apps"};
+  static final String[] GESTURES={"Dreceres i apps","Dreceres i notificacions","Notificacions i apps"};
   static final String[] DELAYS={"Immediat","5 min","10 min","15 min","20 min","30 min"};
   private WatchSettings(String s,String sleep){
     hasSleep=sleep!=null && sleep.matches("S2[01]{2}[0-5-]");

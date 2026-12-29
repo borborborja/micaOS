@@ -12,7 +12,7 @@ Cinc esferes MICA2 independents per a la pantalla rodona de 466 × 466. Cada fit
 
 ## Instal·lació des del catàleg
 
-A Mica Pocket 0.9.0-rc15.8, obre **Rellotge → Catàleg → Esferes**, tria una de les cinc esferes i toca **Instal·la i activa**. Confirma el canvi a la Mica. Amb USB beta 5 també pots obrir **Apps → Catàleg → Explora per Wi-Fi → Esferes** al rellotge sense el mòbil.
+A Mica Pocket 0.9.0-rc15.9, obre **Rellotge → Catàleg → Esferes**, tria una de les cinc esferes i toca **Instal·la i activa**. Confirma el canvi a la Mica. Amb USB beta 5 també pots obrir **Apps → Catàleg → Explora per Wi-Fi → Esferes** al rellotge sense el mòbil.
 
 Per activar-ne una altra o desinstal·lar-la, obre **Catàleg → Instal·lats** al mòbil o al rellotge. Consulta la [guia del catàleg](../../docs/cataleg.md).
 

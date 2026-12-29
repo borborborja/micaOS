@@ -121,11 +121,17 @@
       route=home.mode?47:20;label=home.label;tip=home.tip;
     } else if(panel){
       route=panel<3?43:44;
-      label=["","Dreceres","Dreceres BOOT","Avisos","Avís"][panel];
+      label=["","Dreceres","Dreceres BOOT","Notificacions","Notificació","Esborra","Respon","Escriu","Confirma","Imatge","Simulació"][panel];
       tip=["","Toca el botó vermell per obrir el menú d’apagada o ajusta la brillantor.",
         "Toca una fila per executar la drecera. Per canviar-la, obre Botó BOOT a Fes-la teva.",
-        "Prem Missatge per simular un avís. Toca una targeta per llegir-la. Llisca des de la vora inferior per sortir.",
-        "Treu elimina només la còpia del rellotge. Toca Torna per veure la llista."][panel];
+        "Toca una targeta per llegir-la. Llisca des de la vora inferior per sortir.",
+        "Toca Respon o Imatge si hi ha aquestes opcions. Les notificacions són de prova.",
+        "Pots treure notificacions de mostra. El simulador no té accés al mòbil.",
+        "Tria una frase o escriu una resposta de prova.",
+        "Escriu i toca la tecla de confirmació per revisar el text.",
+        "Envia simula una resposta. El text no surt del rellotge virtual.",
+        "Aquesta miniatura és de mostra. Toca Torna per llegir el missatge.",
+        "Acció simulada. No s’ha enviat res a cap telèfon."][panel];
     } else if(scene>=0){
       route=45;label="Llanterna";
       tip=["Tria el color i la intensitat. Els controls s’amaguen al cap de cinc segons.",
@@ -154,7 +160,7 @@
       route=48;label="Calendari · "+["Mes","Setmana","Dia","Llista","Cita"][g.calendarView()];
       tip="Toca un dia o una cita. Llisca de costat per canviar de període i toca la data de dalt per tornar a avui.";
     } else if(today>=0) {
-      route=2;label=today===0?"Avui":today<=g.dayCount()?"Agenda":"Avís";
+      route=2;label=today===0?"Avui":today<=g.dayCount()?"Agenda":"Notificació";
       tip=today===0?"Toca la cita per obrir-la o fes lliscar el dit per les targetes.":
         today<=g.dayCount()?"Nota de reunió obre la gravadora sense iniciar cap gravació.":"Treu només elimina aquest avís del rellotge.";
     } else if(state&2048) {
@@ -168,7 +174,7 @@
       route=20;
       label=clocks[face];
       tip="Mantén premuda l’esfera per editar l’inici. "+
-        (swipes===2?"Llisca avall per veure els avisos.":"Llisca avall per obrir les dreceres.");
+        (swipes===2?"Llisca avall per veure les notificacions.":"Llisca avall per obrir les dreceres.");
     } else if(state&512) {
       route=21;
       label="Aplicacions";
@@ -207,9 +213,9 @@
   function visit(route){
     go(route);
     const status=el("sampleEvent");
-    status.hidden=route!==32;
-    if(route===32)status.textContent=g.state()&4096?"Desbloqueja la Mica per rebre el missatge.":
-      g.demoQuiet()?"No molestis és actiu. Desactiva’l a Dreceres per rebre el missatge.":"Missatge rebut. Toca la notificació o obre Avisos.";
+    status.hidden=route!==32&&route!==50;
+    if(!status.hidden)status.textContent=g.state()&4096?"Desbloqueja la Mica per rebre el missatge.":
+      g.demoQuiet()?"No molestis és actiu. Desactiva’l a Dreceres per rebre el missatge.":"Missatge rebut. Toca la notificació o obre Notificacions.";
     if(![42,6].includes(route) && matchMedia("(max-width:880px)").matches)
       el("stage").scrollIntoView({block:"start"});
   }
@@ -419,7 +425,7 @@
   if(location.hash==="#inici")go(47);
   if(location.hash==="#ordena")el("arrangeHome").click();
   if(location.hash==="#dreceres")go(43);
-  if(location.hash==="#avisos"){for(let n=0;n<3;n++)go(32);go(44)}
+  if(location.hash==="#notificacions"||location.hash==="#avisos"){go(32);go(32);go(location.hash==="#avisos"?32:50);go(44)}
   if(location.hash==="#llanterna")go(45);
   if(location.hash==="#camera")go(11);
   if(["#pets","#mascotes"].includes(location.hash))el("tryPets").click();

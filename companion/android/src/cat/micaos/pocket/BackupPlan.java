@@ -160,8 +160,11 @@ final class BackupPlan {
       case "nodeSpeech":return "Transcripció amb OpenClaw";
       case "relaySpeech":return "Transcripció amb Mica Pont";
       case "calls":return "Trucades";
-      case "details":return "Mostra el contingut dels avisos";
-      case "allowed":return "Aplicacions amb avisos";
+      case AlertMirror.PICTURES:return "Veure imatges de les notificacions";
+      case AlertMirror.ANSWER:return "Respondre des del rellotge";
+      case AlertMirror.DELETE:return "Esborrar notificacions també al mòbil";
+      case "details":return "Mostra el contingut de les notificacions";
+      case "allowed":return "Aplicacions amb notificacions";
       case AgendaSync.LEAD:return "Avís abans de cada cita";
       case AgendaSync.PLACE:return "Inclou el lloc de les cites";
       case "activePet":return "Mascota activa a Pocket";
@@ -205,7 +208,7 @@ final class BackupPlan {
       if(labels.containsKey(name)||name.matches("doubleApp|tripleApp|holdApp"))continue;
       boolean wifi=name.startsWith("wifi"),bell=name.startsWith("bell");
       String detail=watchObject(w,name,a.encrypted);
-      Choice c=new Choice(true,wifi,"Mica · xarxes, repositoris i avisos",
+      Choice c=new Choice(true,wifi,"Mica · xarxes, repositoris i recordatoris",
           wifi?"Xarxa Wi-Fi":bell?"Recordatori":"Repositori",detail);
       if(bell&&w.getJSONObject(name).getLong("utc")*1000L<=System.currentTimeMillis())continue;
       c.keys.add(name);choices.add(c);
@@ -219,7 +222,7 @@ final class BackupPlan {
       boolean sensitive=key.startsWith("calendar")||key.equals("relay")||key.equals("apiKey");
       Choice c=new Choice(false,sensitive,Arrays.asList(BackupPhone.LISTS).contains(key)?
         "Pocket · llistes i diari":"Pocket · ajustos",phoneTitle(key),phoneValue(p,key));
-      if(key.equals("remember")||key.equals("calls")||key.equals("details")||key.endsWith("Speech"))c.selected=false;
+      if(key.equals("remember")||BackupPhone.notificationSetting(key)&&!key.equals("allowed")||key.endsWith("Speech"))c.selected=false;
       c.keys.add(key);choices.add(c);
     }
     Map<String,List<Entry>> groups=new LinkedHashMap<>();

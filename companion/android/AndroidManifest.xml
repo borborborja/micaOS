@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cat.micaos.android" android:versionCode="23" android:versionName="0.9.0-rc15.8">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cat.micaos.android" android:versionCode="24" android:versionName="0.9.0-rc15.9">
   <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
   <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
   <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
@@ -53,7 +53,7 @@
       </intent-filter>
     </receiver>
     <service android:name="cat.micaos.pocket.Capture" android:foregroundServiceType="microphone" android:exported="false"/>
-    <service android:name="cat.micaos.pocket.Alerts" android:label="Mica · Avisos seleccionats" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="false">
+    <service android:name="cat.micaos.pocket.Alerts" android:label="Mica Pocket · Notificacions" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="false">
       <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
     </service>
   </application>

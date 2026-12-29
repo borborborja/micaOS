@@ -794,6 +794,11 @@ void removeAppleCard(uint32_t uid) {
   }
   portEXIT_CRITICAL(&guard);
 }
+void removeAndroidCard(uint32_t uid){
+  portENTER_CRITICAL(&guard);
+  trimAndroid(feed[0],counts[0],uid);
+  portEXIT_CRITICAL(&guard);
+}
 void withdrawCall(uint32_t nonce) {
   if (!nonce) return;
   portENTER_CRITICAL(&guard);

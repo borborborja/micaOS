@@ -537,6 +537,69 @@ int main() {
   assert(!notice.serial);
   Mica::settings.dnd=false;
   Mica::alert={};
+  {
+    namespace WA=Mica::WristAlerts;
+    auto &channel=WA::channel;
+    WA::Packet packet;
+    auto tap=[](const char *where){gesture("tap",where,27);};
+    channel.session(33);
+    Mica::alert={"Laia","Ens trobem al parc a les sis? T’envio la foto del punt de trobada.",1797678000,0,0,millis()};
+    Mica::alert.serial=4;Mica::alert.uid=90;Mica::alert.android=WA::mirrored|Mica::Card::recovered;
+    tick(10);assert(!notice.serial && Mica::cardCount(false)==1);
+    Mica::alert.serial=5;Mica::alert.android=WA::mirrored|WA::dismiss|WA::reply|WA::image;
+    strcpy(Mica::alert.action,"Missatges");tick(30);
+    assert(notice.serial==5);
+    gesture("tap","233 361");assert(Panels::page==Panels::Detail);
+    captureScreen("android-detail",draw);
+    tap("315 289");assert(Panels::page==Panels::Photograph && channel.take(packet) && packet.bytes[1]=='P');
+    tap("233 389");assert(Panels::page==Panels::Detail && channel.take(packet) && packet.bytes[1]=='X');
+    tap("315 289");assert(channel.take(packet) && packet.bytes[1]=='P');
+    // Test the production RGB565 renderer and the lifetime of the thumbnail.
+    uint8_t rgb[16*8*2],head[]={':','I',90,0,0,0,16,8,0,0,0,0};
+    for(unsigned i=0;i<16*8;i++){
+      const auto color=i%16<8?0xf800:0x001f;
+      rgb[2*i]=color>>8;rgb[2*i+1]=uint8_t(color);
+    }
+    WA::put(head+8,Mica::Portable::update(0,rgb,sizeof(rgb)));
+    assert(channel.receive(head,sizeof(head),33));
+    for(unsigned part=0;part<2;part++){
+      uint8_t block[136]={':','i',90,0,0,0,uint8_t(part*128),0};
+      memcpy(block+8,rgb+part*128,128);
+      assert(channel.receive(block,sizeof(block),33));tick(7);
+    }
+    captureScreen("android-rgb",draw);
+    assert(screen[218*466+150]==halo_565(0xff0000) && screen[218*466+310]==halo_565(0x0000ff));
+    tap("233 389");assert(Panels::page==Panels::Detail && !Panels::art->photo->w && !Panels::art->photo->data[0]);
+    tap("151 289");assert(Panels::page==Panels::Respond);
+    captureScreen("android-respond",draw);
+    tap("233 141");assert(Panels::page==Panels::Compose);
+    tap("88 135");tap("146 135");assert(strlen(Panels::art->draft)==2);
+    tap("233 397");assert(strlen(Panels::art->draft)==1);
+    tap("321 397");assert(Panels::page==Panels::Review && !channel.take(packet));
+    tap("149 358");assert(Panels::page==Panels::Respond);
+    tap("319 294");assert(Panels::page==Panels::Review && !channel.take(packet));
+    captureScreen("android-confirm",draw);
+    tap("310 358");assert(Panels::page==Panels::Result && channel.take(packet) && packet.bytes[1]=='R');
+    assert(packet.n>6 && !Panels::art->draft[0]);
+    uint8_t ok[]={':','A',90,0,0,0,'R',WA::Ok};
+    assert(channel.receive(ok,sizeof(ok),33));tick(10);
+    tap("233 337");assert(Panels::page==Panels::Inbox);
+    captureScreen("android-inbox",draw);
+    tap("149 112");assert(Panels::page==Panels::Quick);
+    captureScreen("android-quick",draw);
+    tap("194 97");assert(Panels::page==Panels::Inbox);
+    tap("315 112");assert(Panels::page==Panels::Clear && Panels::art->remoteCount==1);
+    captureScreen("android-clear",draw);
+    tap("233 383");assert(Panels::page==Panels::Inbox && !channel.take(packet));
+    tap("315 112");tap("233 310");
+    assert(Panels::page==Panels::Result && channel.take(packet) && packet.bytes[1]=='D' && packet.n==6);
+    ok[6]='D';
+    assert(channel.receive(ok,sizeof(ok),33));tick(10);
+    assert(!Mica::alert.serial);
+    tap("233 337");gesture("swipe","up edge");
+    assert(halo_nav_on_face());channel.session(0);
+    puts("Mirrored notification, picture request, reply review and scoped clear confirmation OK");
+  }
   Mica::radio=Mica::Radio::Off;
   hostSide=HALO_PWR_CLICK; tick(12);
   hostSide=HALO_PWR_CLICK; tick(64);

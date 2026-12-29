@@ -221,7 +221,7 @@ static void run_key(unsigned index,bool physical=true) {
       ui.dnd=!ui.dnd;
       Mica::change(ui);
       key_message(ui.dnd ? tr({"Do not disturb","No molestar","No molestis","Non disturbare"}) :
-         tr({"Alerts on","Avisos activos","Avisos activats","Avvisi attivi"}));
+         tr({"Notifications on","Notificaciones activas","Notificacions actives","Notifiche attive"}));
       return;
     case B::Economy:
       ui.economy=!ui.economy;
@@ -308,6 +308,8 @@ static void notice_tick(bool canShow) {
   }
   if (!current.serial || int32_t(current.serial-lastNotice)<=0) return;
   lastNotice=current.serial;
+  // Rebuilding the inbox after unlock must not wake the display again.
+  if(current.android&Mica::Card::recovered)return;
   if (millis()-current.received>=2200) return;
   if (pw_mode!=PW_ACTIVE) pw_wake(HALO_WAKE_TIMER);
   pw_active_us=esp_timer_get_time();

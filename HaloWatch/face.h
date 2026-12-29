@@ -95,6 +95,7 @@ static bool setup_needed() {
          (Mica::radio==Mica::Radio::Off ||
           (Mica::radio==Mica::Radio::Phone && Phone::snapshot().mode==Phone::Advertising));
 }
+namespace Panels { static void openNotice(uint32_t serial,bool fromFace); }
 static void face_update(float dt) {
   const auto &f=halo_finger;
   static bool stroked;
@@ -136,6 +137,8 @@ static void face_update(float dt) {
     if (notice.serial!=current.serial || !Mica::due(f.t0,noticeShownAt+350)) return;
     if (notice.call) {
       if (current.call==notice.call) Phone::decline(current.call);
+    } else if(current.android){
+      Panels::openNotice(current.serial,true);
     } else {
       noticeJump=notice.serial;
       launch_from_face(ENTRY_TODAY);

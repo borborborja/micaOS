@@ -200,9 +200,9 @@ function view(state){
   }else if(home.mode || home.widget){
     title=home.label;tip=home.tip;
   }else if(panel){
-    title=["","Dreceres","Dreceres BOOT","Avisos","Avís"][panel];
+    title=["","Dreceres","Dreceres BOOT","Notificacions","Notificació","Esborra les notificacions"][panel]||"Notificacions";
     tip=panel<3?"Toca una opció. Per tornar a l’esfera, llisca cap amunt des de la vora inferior.":
-      "Els avisos del mòbil arriben al rellotge físic amb Mica Pocket. Llisca des de la vora inferior per sortir.";
+      "Les notificacions del mòbil arriben al rellotge físic amb Mica Pocket. Llisca des de la vora inferior per sortir.";
   }else if(page===8){
     title="Llanterna";tip="Toca la llum per veure els controls. Llisca des de baix per sortir.";
   }else if(tile>=0){
@@ -225,8 +225,8 @@ function view(state){
     tip="Toca un dia o una cita. Llisca de costat per canviar de període i toca la data de dalt per tornar a avui.";
   }else if(g.dayPage()>=0){
     const day=g.dayPage();
-    title=day===0?"Avui":day<=g.dayCount()?"Agenda":"Avís";
-    tip=day===0?"Toca la targeta o llisca per les cites i els avisos. Des d’Inici pots editar l’agenda.":
+    title=day===0?"Avui":day<=g.dayCount()?"Agenda":"Notificació";
+    tip=day===0?"Toca la targeta o llisca per les cites i les notificacions. Des d’Inici pots editar l’agenda.":
       day<=g.dayCount()?"Toca Nota de reunió per preparar la gravadora. Tu decideixes quan començar.":
       "Treu elimina només aquest avís de la Mica.";
   }else if(state&2048){
@@ -245,7 +245,7 @@ function view(state){
     const face=g.dial();
     title="Esfera · "+(MicaButtons.clockNames[face]||MicaButtons.catalog(g,source.string).faces[face-4]||"Mica");
     tip="Mantén premuda l’esfera per editar l’inici. "+
-      (swipes===2?"Llisca avall per veure els avisos.":"Llisca avall per obrir les dreceres.");
+      (swipes===2?"Llisca avall per veure les notificacions.":"Llisca avall per obrir les dreceres.");
   }else if(state&512){title="Aplicacions";tip="Desplaça el menú amunt o avall i toca una aplicació."}
   $("view").textContent=title;$("hint").textContent=tip;
   canvas.dataset.calendar=String(g.calendarView());canvas.dataset.date=String(g.calendarDay());

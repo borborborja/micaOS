@@ -1,6 +1,6 @@
 // A draft belongs to one open Workshop connection. No storage, secrets or
 // network settings are needed to change the order of the home carousel.
-const tileNames={D:"Avui",W:"Temps",A:"Avisos",L:"Notes de veu",R:"Rellotges",B:"Bateria",V:"Assistent",H:"Casa",P:"Pomodoro",T:"Tasques"};
+const tileNames={D:"Avui",W:"Temps",A:"Notificacions",L:"Notes de veu",R:"Rellotges",B:"Bateria",V:"Assistent",H:"Casa",P:"Pomodoro",T:"Tasques"};
 const widgetApp={P:"pomodoro",T:"tasques"};
 const tileAvailable=c=>!widgetApp[c] || device?.items.some(a=>a.id===widgetApp[c]);
 const deckClock=code=>/^\d$/.test(code);

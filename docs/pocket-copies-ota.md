@@ -1,12 +1,14 @@
 # Còpies, restauració i actualitzacions de la Mica
 
-A [Mica Pocket per a Android](pocket.md) **0.9.0-rc15.8**, obre **Rellotge → Sistema** o **Ajustos**. Tria l’operació que vols fer.
+A [Mica Pocket per a Android](pocket.md) **0.9.0-rc15.9**, obre **Rellotge → Sistema** o **Ajustos**. Tria l’operació que vols fer.
 
 | Còpies i restauració | Actualització i formatatge |
 |---|---|
 | ![Tria una còpia o crea un JSON o ZIP](previews/pocket-copies.png) | ![Actualització sense cable, amb USB i opcions de formatatge](previews/pocket-actualitzacions.png) |
 
-**Si tens la beta 7 o una versió anterior al rellotge**, primer cal [actualitzar una vegada amb USB](pocket.md#actualitza-amb-un-cable-des-dandroid). A **Actualització i formatatge → Actualitza per USB**, deixa seleccionat **Actualitza i conserva les dades**. Després comprova que a **Ajustos → Sistema** de la Mica hi diu **beta 8**. Això activa les còpies del rellotge i la recepció d’actualitzacions per Bluetooth. Ja pots copiar les dades de Pocket per separat abans de fer aquest pas.
+**Si tens la beta 8 al rellotge**, tria **Actualització i formatatge → Actualitza per OTA → Comprova la versió inclosa**. Envia la beta 9 per Bluetooth i valida el codi a la Mica.
+
+**Si tens la beta 7 o una versió anterior al rellotge**, primer cal [actualitzar una vegada amb USB](pocket.md#actualitza-amb-un-cable-des-dandroid). A **Actualització i formatatge → Actualitza per USB**, deixa seleccionat **Actualitza i conserva les dades**. Després comprova que a **Ajustos → Sistema** de la Mica hi diu **beta 9**. Això activa les còpies del rellotge i la recepció d’actualitzacions per Bluetooth. Ja pots copiar les dades de Pocket per separat abans de fer aquest pas.
 
 ## Desa o comparteix una còpia
 
@@ -21,7 +23,7 @@ A [Mica Pocket per a Android](pocket.md) **0.9.0-rc15.8**, obre **Rellotge → S
 
 | Opció | Dades que es poden recuperar |
 |---|---|
-| Configuració | Ajustos del rellotge com l’idioma, pantalla, volum, retard del bloqueig, dreceres, inici, ordre de connexió, repositoris i recordatoris vigents. Preferències de Pocket com l’idioma, avisos i configuració compatible de l’assistent. |
+| Configuració | Ajustos del rellotge com l’idioma, pantalla, volum, retard del bloqueig, dreceres, inici, ordre de connexió, repositoris i recordatoris vigents. Preferències de Pocket com l’idioma, les preferències de [notificacions](notificacions.md) i la configuració compatible de l’assistent. |
 | Completa | També les apps i el seu estat portable, esferes, mascota, menú, gravacions i biblioteca musical compatible del rellotge. De Pocket inclou llistes, memòria, notes d’àudio amb els seus adjunts, col·lecció de mascotes i repositoris afegits. |
 | Claus i xarxes | Només en un fitxer protegit. Pot incloure les xarxes Wi-Fi amb les claus, les credencials de l’assistent o del pont de Pocket i les subscripcions privades de calendari. El perfil de Casa requereix també una còpia completa de la Mica. |
 

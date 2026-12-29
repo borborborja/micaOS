@@ -265,7 +265,7 @@ static void clocks_update(float) {
           clockPage=4;ReminderView::reset();
           for(unsigned i=0;i<Mica::reminders.count();++i)
             if(Mica::reminders.read(Mica::reminders.find(i)).utc==at)ReminderView::selected=int(i);
-        } else tell_clock(tr({"Check alerts","Revisa los avisos","Revisa els avisos","Controlla avvisi"}));
+        } else tell_clock(tr({"Check reminders","Revisa los recordatorios","Revisa els recordatoris","Controlla promemoria"}));
       }
       return;
     }

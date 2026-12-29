@@ -20,7 +20,7 @@
 
 ## Un rellotge, cinc pestanyes
 
-- **Inici** mostra la cita en curs o la propera, les notes, les dreceres i els avisos.
+- **Inici** mostra la cita en curs o la propera, les notes, les dreceres i les notificacions.
 - **Veu** connecta OpenClaw i et permet obrir un àudio que ja tinguis.
 - **Casa** reuneix Home Assistant, els ginys i les càmeres.
 - **Taller** és on crees apps, esferes i mascotes. Indica si estàs treballant amb el rellotge virtual o el físic.
@@ -32,7 +32,7 @@ Arrossega el dit o el ratolí de costat per canviar d’esfera. També pots util
 
 A **Ajustos**, tria el nom, el personatge, l’esfera, la zona horària, el so i l’alarma diària. Prem **Aplica al rellotge virtual**. A **Taller → Virtual** pots [instal·lar i retirar apps o crear una mascota](taller.md). Revisa el codi i accepta el canvi a l’esfera. La col·lecció de dissenys es conserva amb el perfil.
 
-El navegador executa les pantalles, els gestos i les miniapps de micaOS compilats a WebAssembly. El Mac aporta la xarxa, el micròfon, el so i l’hora. La bateria, els sensors, la pantalla física, les ràdios i els botons són simulats. La recepció d’avisos del mòbil i el punt d’accés real requereixen la placa. Deixa la pestanya visible per provar els avisos. Per despertar-te, utilitza una alarma ja verificada.
+El navegador executa les pantalles, els gestos i les miniapps de micaOS compilats a WebAssembly. El Mac aporta la xarxa, el micròfon, el so i l’hora. La bateria, els sensors, la pantalla física, les ràdios i els botons són simulats. La recepció de notificacions del mòbil i el punt d’accés real requereixen la placa. Deixa la pestanya visible per provar els avisos. Per despertar-te, utilitza una alarma ja verificada.
 
 ## Ordena les pàgines de l’inici
 
@@ -48,7 +48,7 @@ Si encara prepares el rellotge virtual, sincronitza l’inici virtual i desa el 
 
 ## Crea una esfera o una app
 
-Llisca avall sobre l’esfera o toca **Inici → Dreceres** per obrir la llanterna, regular la brillantor o provar les tres dreceres del botó. **Inici → Avisos** obre la safata. A **Ajustos → Pantalla i so → Gestos de l’esfera** pots canviar què passa quan llisques amunt o avall. [Guia dels accessos ràpids](gestos.md).
+Llisca avall sobre l’esfera o toca **Inici → Dreceres** per obrir la llanterna, regular la brillantor o provar les tres dreceres del botó. **Inici → Notificacions** obre la safata. A **Ajustos → Pantalla i so → Gestos de l’esfera** pots canviar què passa quan llisques amunt o avall. [Guia dels accessos ràpids](gestos.md).
 
 Prem **Inici → Esferes i apps** o **Taller → Crea**. Els controls **Rellotge** i **Disseny** alternen entre l’esfera en ús i el que edites a la mateixa pantalla. Si cal confirmar una instal·lació, veuràs el codi al rellotge. Prova les set plantilles, edita la paleta i tria **Edita les capes** per situar cada peça amb el ratolí o el dit.
 

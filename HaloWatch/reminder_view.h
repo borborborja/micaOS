@@ -37,10 +37,10 @@ static void layout(Layer &l) {
   if (!count || unsigned(selected)>=count) reset();
   const auto r=list.read(list.find(selected));
   const auto accent=tint();
-  l.label(t24,tr({"Reminders","Avisos","Avisos","Avvisi"}),CX,58,accent);
+  l.label(t24,tr({"Reminders","Recordatorios","Recordatoris","Promemoria"}),CX,58,accent);
   if (!count) {
     l.label(ic24,"\uf0f3",CX,143,DIM,1.8f);
-    l.label(t24,tr({"No alerts","Sin avisos","Cap avís","Nessun avviso"}),CX,206,TEXT);
+    l.label(t24,tr({"No reminders","Sin recordatorios","Cap recordatori","Nessun promemoria"}),CX,206,TEXT);
     l.lines(tr({"Ask me to remind you in five minutes.","Dime «Recuérdame en cinco minutos…».",
              "Digues «Recorda’m d’aquí a cinc minuts…».","Prova «Ricordami tra cinque minuti…»."}),263,3,308,DIM,t20);
   } else {
@@ -68,7 +68,7 @@ static void layout(Layer &l) {
 static void bell(Layer &l) {
   const auto r=Mica::reminders.read(active);
   l.label(ic24,"\uf0f3",CX,62,tint(),1.35f+.1f*sinf(halo_ms()*.008f));
-  l.label(t24,r.alarm()?tr({"Alarm","Alarma","Alarma","Sveglia"}):tr({"Reminder","Aviso","Avís","Avviso"}),CX,109,tint());
+  l.label(t24,r.alarm()?tr({"Alarm","Alarma","Alarma","Sveglia"}):tr({"Reminder","Recordatorio","Recordatori","Promemoria"}),CX,109,tint());
   if (!dp_locked && !Mica::locked) {
     if(r.alarm())l.label(n48,faceTime,CX,196,TEXT,1.18f);
     else l.fullText(r.label,197,TEXT);

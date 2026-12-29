@@ -627,6 +627,44 @@ final class NetsimCheck {
     test.runOnMainSync(()->screen.prefs.edit().putBoolean("details",true).apply());
     shell(post+"public Poma");check("alert");
     stage("Blocked sender filtered, generic notice and full notice verified");
+    String fixture="cat.micaos.pocket.test";
+    String broadcast="am broadcast -n "+fixture+"/cat.micaos.pocket.DemoClock -a ";
+    ui.grantRuntimePermission(fixture,"android.permission.POST_NOTIFICATIONS");
+    shell(broadcast+"cleanup");
+    test.runOnMainSync(()->{
+      screen.prefs.edit().putStringSet("allowed",Collections.singleton(fixture))
+        .putBoolean(AlertMirror.PICTURES,true).putBoolean(AlertMirror.ANSWER,true).putBoolean(AlertMirror.DELETE,true).apply();
+      screen.link.notices.sync();
+    });
+    shell(broadcast+"chat");check("rich");tap("rememberchat");
+    tap("picture");check("photo");stage("Android BigPicture scaled, requested over BLE and checked pixel by pixel");
+    tap("answer");check("ack");chatState(broadcast,1);
+    tap("answer");check("gone");
+    shell(broadcast+"chat");check("rich");
+    tap("dismissold");check("gone");chatState(broadcast,1);
+    tap("rememberchat");
+    tap("lock");
+    require("no".equals(probe("answer")),"Locked watch cannot reply");
+    tap("unlock");check("restoredchat");
+    tap("answer");check("gone");tap("rememberchat");chatState(broadcast,1);
+    shell(broadcast+"another");check("other");tap("rememberother");
+    shell(broadcast+"alarmnotice");check("fixed");chatState(broadcast,7);
+    tap("dismissboth");check("ack");chatState(broadcast,4);
+    shell(broadcast+"callnotice");check("passive");
+    shell(broadcast+"cleanup");check("unposted");
+    stage("Only one direct reply, lock and stale post protected, two notifications dismissed and protected alarm retained");
+    tap("snapshotcount");
+  }
+  private void chatState(String broadcast,int mask)throws Exception{
+    for(int attempt=0;attempt<25;attempt++){
+      try(InputStream p=new ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(broadcast+"chatstate"))){
+        ByteArrayOutputStream text=new ByteArrayOutputStream();
+        int ch;while((ch=p.read())!=-1)text.write(ch);
+        if(text.toString("UTF-8").contains("posted="+mask+",received=1"))return;
+      }
+      Thread.sleep(100);
+    }
+    throw new AssertionError("Unexpected synthetic notifications or reply count, expected "+mask);
   }
 
   private void calendar(CalendarCheck source)throws Exception{

@@ -41,7 +41,7 @@ const MicaStage=(()=>{
   let dateKey="",lastCount=-1,dayKey="",dayGuest;
   const decode=new TextDecoder();
   const word=(g,address,n)=>decode.decode(new Uint8Array(g.memory.buffer,address,n)).split("\0")[0];
-  const widgetTitles={D:"Avui",W:"Temps",A:"Avisos",L:"Notes de veu",R:"Rellotges",B:"Bateria",V:"Assistent",H:"Casa",P:"Pomodoro",T:"Tasques"};
+  const widgetTitles={D:"Avui",W:"Temps",A:"Notificacions",L:"Notes de veu",R:"Rellotges",B:"Bateria",V:"Assistent",H:"Casa",P:"Pomodoro",T:"Tasques"};
   const editorTitles=["","Edita l’inici","Mou la pàgina","Afegeix una esfera","Afegeix un giny"];
   const tips=["","Tria una pàgina amb les fletxes. Treu l’amaga de l’inici. Prem Desa per aplicar els canvis.",
     "Prem Abans o Després per moure la pàgina. Toca Fet i després Desa.",
@@ -77,7 +77,7 @@ const MicaStage=(()=>{
     const update=(id,value)=>{if(byId(id).textContent!==value)byId(id).textContent=value};
     update("nowTitle",locked?"Mica bloquejada":title||"El meu dia");
     update("nowText",locked?"Desbloqueja-la al rellotge":hint||
-      (g.webNoteStart?"Hora, agenda i avisos":"Hora, temps i properes cites"));
+      (g.webNoteStart?"Hora, agenda i notificacions":"Hora, temps i properes cites"));
     const icon=type===1?"#i-date":type?"#i-bell":"#i-sun";
     if(byId("nowIcon").getAttribute("href")!==icon)byId("nowIcon").setAttribute("href",icon);
     if(byId("manageAgenda"))byId("manageAgenda").disabled=locked;

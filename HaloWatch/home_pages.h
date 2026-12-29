@@ -20,7 +20,7 @@ struct Tile {
 static constexpr Tile tiles[]={
   {'D',{"Today","Hoy","Avui","Oggi"},"",0xCDB2FF},
   {'W',{"Weather","Tiempo","Temps","Meteo"},"\uf185",0xFFD785},
-  {'A',{"Notifications","Avisos","Avisos","Notifiche"},"\uf0f3",0xADC8FF},
+  {'A',{"Notifications","Notificaciones","Notificacions","Notifiche"},"\uf0f3",0xADC8FF},
   {'L',{"Voice notes","Notas de voz","Notes de veu","Note vocali"},"",0xFFABA0},
   {'R',{"Clocks","Relojes","Rellotges","Orologi"},"",0xFFCB87},
   {'B',{"Battery","Batería","Bateria","Batteria"},"\uf240",0x86E8BD},

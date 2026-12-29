@@ -66,7 +66,7 @@ Per exemple, a **Ajustos → Botó BOOT** pots triar l’app **El pot** amb dos 
 
 El rellotge crea un **punt d’accés Wi-Fi propi**. Pots configurar-lo a casa, al carrer o amb un telèfon sense targeta SIM. No cal instal·lar cap aplicació. Aquesta xarxa només dona accés a la Mica.
 
-1. Obre **Apps → Panell web**. Si tens el telèfon vinculat, confirma que vols passar de Bluetooth a Wi-Fi. S’atura la sincronització de l’agenda i els avisos mentre fas servir el panell.
+1. Obre **Apps → Panell web**. Si tens el telèfon vinculat, confirma que vols passar de Bluetooth a Wi-Fi. S’atura la sincronització de l’agenda i les notificacions mentre fas servir el panell.
 2. Escaneja el primer QR. Tria quedar-te a la xarxa `micaOS-…` encara que el mòbil t’avisi que no té internet. La contrasenya és nova a cada sessió. Només s’hi admet un client.
 3. Al rellotge, toca el QR o llisca. Escaneja el segon QR o escriu `http://192.168.4.1/` al navegador mentre continuïs en aquesta xarxa. Introdueix el **PIN del panell**. No hi facis servir el PIN de bloqueig ni el codi Bluetooth. El cinquè intent incorrecte tanca la xarxa.
 
@@ -75,7 +75,7 @@ El rellotge crea un **punt d’accés Wi-Fi propi**. Pots configurar-lo a casa, 
 4. A **Ajustos** canvia el nom, el color, l’esfera, la brillantor o el volum. A **Wi-Fi i internet** marca **Afegeix una xarxa o canvia’n la clau**. Prem **Cerca xarxes** i tria la de 2,4 GHz o escriu-ne el nom. Introdueix la contrasenya, prem **Afegeix a la llista**, ordena les xarxes i desa els ajustos. Les claus de les xarxes existents es conserven al rellotge. També pots importar `mica-private.json` del [pont de veu](openclaw.md).
 5. Obre **Taller** per ordenar l’inici, crear una mascota, instal·lar una miniaplicació o canviar les dreceres del menú. [Guia del taller](taller.md). Revisa i confirma al rellotge les instal·lacions, actualitzacions i eliminacions.
 6. A **Notes**, escolta una gravació, salta a una marca, descarrega’n una còpia o suprimeix-la. A **Sistema**, envia un paquet signat per actualitzar el firmware. L’aprovació de la instal·lació es fa a la pantalla de la Mica.
-7. Prem **Tanca la xarxa**. També es tanca en sortir de la pantalla del rellotge, quan es bloqueja o després de cinc minuts sense activitat. Si has desat la Wi-Fi, deixa que la Mica comprovi si s’hi pot connectar. Si falla, comprova el nom, la contrasenya i la banda del router. Torna a activar Bluetooth si vols rebre els avisos del telèfon.
+7. Prem **Tanca la xarxa**. També es tanca en sortir de la pantalla del rellotge, quan es bloqueja o després de cinc minuts sense activitat. Si has desat la Wi-Fi, deixa que la Mica comprovi si s’hi pot connectar. Si falla, comprova el nom, la contrasenya i la banda del router. Torna a activar Bluetooth si vols rebre les notificacions del telèfon.
 
 ![Simulació dels ajustos de la Mica amb el navegador del telèfon](previews/demo-portal.png)
 
@@ -97,8 +97,8 @@ El tauler **Mica Pont** que s’obre a l’ordinador configura la veu, el model,
 | Tocar una esfera d’autor | Cada disseny defineix les zones tàctils. Al Taller obre la plantilla i prova els tocs abans d’instal·lar-la. |
 | Tocar el micròfon de l’esfera Mica | Amb la veu connectada, inicia una pregunta. Espera l’indicador d’escolta, parla i torna a tocar per enviar. [Modes de veu i OpenClaw](openclaw.md). |
 | Tocar el nom a l’esfera Mica | Obre l’assistent i permet consultar la conversa abans de parlar. |
-| Lliscar avall des de l’esfera | Obre les [dreceres](gestos.md). Toca la campana per llegir els avisos o la llanterna per fer llum. |
-| Lliscar amunt des de l’esfera | De fàbrica, obre **Apps**. A **Ajustos → Personalitza → Gestos de l’esfera** pots triar que els avisos s’obrin lliscant amunt o avall. |
+| Lliscar avall des de l’esfera | Obre les [dreceres](gestos.md). Toca **Notificacions** per llegir els missatges o la llanterna per fer llum. |
+| Lliscar amunt des de l’esfera | De fàbrica, obre **Apps**. A **Ajustos → Personalitza → Gestos de l’esfera** pots triar que les notificacions s’obrin lliscant amunt o avall. |
 | Arrossegar des de la vora esquerra cap a la dreta | Torna enrere. |
 | Lliscar des de la vora inferior cap amunt | Torna a l’esfera. |
 | BOOT una vegada | Apaga la pantalla. En una conversa, el botó té una funció específica d’àudio. |
@@ -156,15 +156,15 @@ A [Mica Web](mica-web.md) pots transcriure localment, corregir el text i triar s
 
 Si la gravadora mostra **Espai no disponible**, fes una còpia de la placa. El sistema només inicialitza automàticament una partició verge. La inicialització manual, amb doble confirmació, esborra els enregistraments d’aquella partició.
 
-## 6. Avisos, temps i Òrbita
+## 6. Notificacions, temps i Òrbita
 
-- [Avisos del telèfon](gestos.md). A la llista, toca una targeta per llegir-la. **Treu** elimina només aquella còpia del canell. El rebuig d’una trucada requereix el permís del telèfon. [Configura les fonts a Pocket](pocket.md).
+- [Notificacions del mòbil](notificacions.md). A Pocket, obre **Rellotge → Notificacions del mòbil** i tria les aplicacions. Al canell, toca una targeta per llegir-la. Amb permisos, pots respondre, veure imatges, treure una notificació o esborrar-les totes. El rebuig de trucades es configura a part.
 - [Llanterna](https://borborborja.github.io/micaOS/Prova-micaOS.html#llanterna). Toca un color i regula la intensitat amb **−** i **+**. Els controls s’amaguen al cap de cinc segons. Toca la pantalla per recuperar-los. **Apaga** posa la llum en pausa.
 
 - **Rellotges** té cinc pàgines. A la primera, toca la freqüència per alternar **Diària** i **Un cop**. Ajusta l’hora amb **± h** i **± m**. Toca **Activa** per a la diària o **Afegeix** per a una de puntual. **So** permet escoltar Campana, Albada o Pols, ajustar el volum general o triar només pantalla. L’alarma mostra **Atura** i **+ 5 min**, també amb el bloqueig actiu. Es pot [sincronitzar amb Pocket](pocket.md). El temporitzador de fins a tres hores es pot aturar i reprendre. El cronòmetre permet parcials. La quarta pàgina ajusta la data i l’hora. La cinquena permet consultar i esborrar els avisos de veu i les alarmes puntuals.
 - Prova «Recorda’m d’aquí a cinc minuts treure el pastís del forn». Comprova el text i la durada i toca **Desa**. El rellotge admet sis avisos d’entre un minut i 24 hores. Pots ajornar-ne un cinc minuts. Els avisos persisteixen en reiniciar. Si falta l’hora, esperen a recuperar-la. El cronòmetre i el temporitzador són volàtils. Amb el dispositiu apagat no hi ha alertes.
 - L’avís amb hora pot sonar sense xarxa. **No molestis** el silencia. Les alarmes i el temporitzador són independents d’aquesta preferència. Prova «Desperta’m a dos quarts de nou» per al pròxim cop que siguin les 08.30 o «Desperta’m cada dia a les 6.45» per canviar l’alarma diària. Comprova l’hora abans de confirmar. Durant una gravació l’avís és visual. La pantalla bloquejada n’oculta el contingut.
-- **Temps** mostra quatre hores de previsió si has activat Open-Meteo amb el municipi i les coordenades. Sense dades vigents indica que falta actualitzar. **Avui** inclou l’agenda i els avisos que hagis autoritzat al mòbil. Amb [Mica Pocket](pocket.md) pots fer aparèixer un avís visual abans de cada cita amb hora. Toca’l per obrir l’agenda.
+- **Temps** mostra quatre hores de previsió si has activat Open-Meteo amb el municipi i les coordenades. Sense dades vigents indica que falta actualitzar. **Avui** inclou l’agenda i les notificacions que hagis autoritzat al mòbil. Amb [Mica Pocket](pocket.md) pots fer aparèixer un avís visual abans de cada cita amb hora. Toca’l per obrir l’agenda.
 - **Òrbita** té un mode d’entrenament. Amb dues plaques, desconnecta el Bluetooth i tanca el panell i la conversa. A totes dues toca **Cerca un rellotge**. Comprova que coincideixen les sis xifres abans de compartir el nom. Un cop acceptada la trobada, toca la Mica per saludar o tria jugar. Mou el dit amunt i avall. Guanya qui arriba a dos punts.
 
 ## 7. Actualitza i recupera

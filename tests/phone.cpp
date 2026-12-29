@@ -24,6 +24,68 @@ void start(){
   assert(command("H1531:Corall") && Mica::settings.color==4 && !strcmp(watch_language_code(),"ca"));
   puts("BLE · authenticated link, lock gate, clock, profile echo and invalid fields OK");
 }
+void wristAlerts(){
+  using namespace Phone;
+  namespace WA=Mica::WristAlerts;
+  auto &channel=WA::channel;
+  auto &card=Mica::last;
+  assert(trusted && linked());
+  bool version=false;
+  for(auto &b:writes)version|=value(b)==":H1";
+  assert(version);
+  Bytes packet={':','N',91,0,0,0,0,0,0,0,7,3,4,'A','p','p','P','a','u','!','H','o','l','a'};
+  WA::put(packet.data()+6,1780000000);
+  Mica::locked=true;assert(push(packet));Mica::locked=false;
+  trusted=false;assert(push(packet));trusted=true;
+  negotiated=176;assert(push(packet));negotiated=247;
+  auto bad=packet;bad[12]=13;assert(push(bad));
+  bad=packet;bad[10]=16;assert(push(bad));
+  bad=packet;bad[16]=0;assert(push(bad));
+  bad=packet;bad.back()=0xf0;assert(push(bad));
+  assert(!push(packet) && card.uid==91 && card.android==(WA::mirrored|7) &&
+         !strcmp(card.title,"Pau!") && !strcmp(card.action,"App") && !strcmp(card.body,"Hola"));
+  unsigned progress=0;
+  assert(!channel.answer(card,"") && !channel.answer(card,"\n") &&
+         !channel.answer(card,std::string(WA::limit+1,'a').c_str()));
+  writes.clear();
+  assert(channel.answer(card,"Gràcies!") && !channel.answer(card,"Sí"));
+  Bytes ack={':','A',91,0,0,0,'R',WA::Ok};
+  assert(push(ack));poll();
+  assert(writes.size()==1 && writes[0][1]=='R' && WA::get(writes[0].data()+2)==91 &&
+         value(writes[0]).substr(6)=="Gràcies!");
+  assert(!push(ack) && channel.read(progress)==WA::Ok && push(ack));
+  uint32_t ids[]={91,91};assert(!channel.clear(ids,2));
+  ids[1]=27;
+  assert(channel.clear(ids,2));poll();
+  assert(writes.back().size()==10 && writes.back()[1]=='D' && WA::get(writes.back().data()+6)==27 && push(ack));
+  ack[6]='D';ack[7]=WA::Partial;assert(!push(ack) && channel.read(progress)==WA::Partial);
+  Bytes head={':','I',91,0,0,0,2,1,0,0,0,0},data={':','i',91,0,0,0,0,0,0xf8,0,7,0xe0};
+  assert(channel.view(card));poll();
+  head[6]=129;assert(push(head));head[6]=2;
+  assert(push(data) && !push(head) && push(head) && push(data) && channel.read(progress)==WA::Failed);
+  WA::put(head.data()+8, Mica::Portable::update(0,data.data()+8,4));
+  assert(channel.view(card));poll();
+  assert(!push(head));data[6]=1;assert(push(data));data[6]=0;
+  data[2]=15;assert(push(data));data[2]=91;
+  WA::Picture thumbnail{};
+  assert(!push(data) && channel.read(progress,&thumbnail)==WA::Ready && progress==100 &&
+         thumbnail.w==2 && thumbnail.h==1 && !memcmp(thumbnail.data,data.data()+8,4));
+  assert(channel.view(card));poll();channel.close();poll();assert(writes.back()[1]=='X' && push(head));
+  assert(channel.answer(card,"D’acord"));
+  writes.clear();Mica::locked=true;poll();Mica::locked=false;poll();
+  for(auto &item:writes)assert(item[0]!=':');
+  assert(channel.read(progress)==WA::Idle && push(ack));
+  assert(!push({':','X',22,0,0,0}) && card.uid==91);
+  assert(!push({':','X',91,0,0,0}) && !card.android);
+  Mica::Card rows[4]{};
+  unsigned n=4;
+  rows[0].android=rows[2].android=WA::mirrored;rows[0].uid=rows[1].uid=91;
+  rows[1].apple=true;rows[3].call=42;
+  Mica::trimAndroid(rows,n,91);assert(n==3 && rows[0].apple && rows[1].android && rows[2].call==42);
+  Mica::trimAndroid(rows,n,0);assert(n==2 && rows[0].apple && rows[1].call==42 && !rows[2].call);
+  assert(!push(packet));Mica::locked=true;assert(!command(":C") && !card.android);Mica::locked=false;
+  puts("BLE · authenticated notifications, scoped deletion, replies, photo integrity and lock cancellation OK");
+}
 void diagnostics(){
   using namespace Phone;
   assert(trusted && linked());
@@ -481,5 +543,5 @@ int main(){
   Bytes clip((std::istreambuf_iterator<char>(ogg)),std::istreambuf_iterator<char>());
   assert(!clip.empty());
   for(int i=0;i<10;i++)recordingData.insert(recordingData.end(),clip.begin(),clip.end());
-  start();diagnostics();modules();cards();calendar();transfers();conversation();silent();rebootPhone();automaticReturn();persistentPhone();unpair();radio();
+  start();wristAlerts();diagnostics();modules();cards();calendar();transfers();conversation();silent();rebootPhone();automaticReturn();persistentPhone();unpair();radio();
 }

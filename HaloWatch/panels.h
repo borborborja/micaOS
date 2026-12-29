@@ -1,11 +1,13 @@
 #pragma once
+#include "src/wrist_alerts.h"
 // The quick panel and inbox share one overlay. Opening a shortcut always
 // goes through the normal navigation, consent and power paths.
 namespace Panels {
-enum Page : uint8_t { Closed, Quick, Keys, Inbox, Detail };
+enum Page : uint8_t { Closed, Quick, Keys, Inbox, Detail, Clear, Respond, Compose, Review, Photograph, Result };
+namespace WA=Mica::WristAlerts;
 enum Icon : uint8_t { Light, Quiet, Economy, Apps, Bindings, Settings };
 static constexpr LocalText title={"Quick settings","Atajos","Dreceres","Comandi"};
-static constexpr LocalText alerts={"Notifications","Avisos","Avisos","Notifiche"};
+static constexpr LocalText alerts={"Notifications","Notificaciones","Notificacions","Notifiche"};
 static constexpr LocalText keyTitle={"BOOT shortcuts","Atajos BOOT","Dreceres BOOT","Comandi BOOT"};
 static constexpr LocalText labels[]={
   ButtonSettings::lightTitle,{"Quiet","Silencio","Silenci","Silenzio"},
@@ -15,12 +17,19 @@ static constexpr uint32_t colors[]={0xFFE18F,0xCDB2FF,0x85EBC2,0xADC8FF,0xFFAF99
 struct Art {
   HaloList list;
   uint32_t rows[Mica::cardCapacity]{};
+  uint32_t remove[Mica::cardCapacity]{},remote[Mica::cardCapacity]{};
+  unsigned localCount=0,remoteCount=0,keyboard=0;
+  char draft[WA::limit+1]{};
+  WA::Picture *photo=nullptr;
+  HaloImage image{};
 };
 static Art *art;
 static Layer layer;
 static Page page=Closed,requested=Quick;
 static unsigned count,part,parts;
 static uint32_t topSerial,selected,pressed,shownCall,pressedCall;
+static uint32_t opening,since;
+static bool bulk,replying;
 static bool live;
 static int handle,track;
 // Use the same antialiased glyphs, coloured discs and dark ink as Settings.
@@ -56,12 +65,17 @@ static void resetList(){
   pressed=0;
 }
 static void show(Page next){
+  if(page==Photograph || page==Result)WA::channel.close();
+  if(art){
+    if(art->photo && art->photo->w){WA::wipe(art->photo->data,sizeof(art->photo->data));art->photo->w=0;}
+    WA::wipe(art->draft,sizeof(art->draft));
+  }
   page=next;selected=pressed=shownCall=pressedCall=0;part=0;parts=1;
   if(next==Inbox)resetList();
   if(next==Keys)ButtonSettings::enter();
   halo_damage_all();
 }
-static void enter(){live=true;show(requested);}
+static void enter(){live=true;show(requested);if(requested==Detail)selected=opening;opening=0;}
 static void leave(){live=false;show(Closed);}
 static void status(){
   char line[48];
@@ -72,13 +86,15 @@ static void status(){
 }
 static void quickLayout(){
   status();
-  char text[48];
   const unsigned n=Mica::cardCount(false);
-  snprintf(text,sizeof(text),"%s · %u",tr(alerts),n);
   const uint32_t on=tint(),fg=n?0x10201C:TEXT;
-  layer.pill(195,97,210,60,n?on:0x202929);
-  layer.label(ic24,"\uf0f3",122,97,n?fg:on);
-  layer.label(t24,text,216,97,fg,1,143);
+  layer.pill(190,97,228,60,n?on:0x202929);
+  if(n){
+    char amount[12];snprintf(amount,sizeof(amount),"%u",n);
+    layer.disc(106,97,19,fg);
+    layer.label(t20,amount,106,97,on,1,29);
+  }else layer.label(ic24,"\uf0f3",106,97,on);
+  layer.label(t20,tr(alerts),211,97,fg,1,159);
   layer.disc(344,97,30,0x381F26);
   layer.arc(344,99,13,4,.65f,HALO_PI*2-.65f,0xFFB4AB);
   layer.pill(344,88,4,15,0xFFB4AB);
@@ -109,7 +125,7 @@ static void quickUpdate(){
     return;
   }
   if(tapped(344,97,64,64)){PowerMenu::requested=true;return;}
-  if(tapped(195,97,214,66)){show(Inbox);return;}
+  if(tapped(190,97,228,66)){show(Inbox);return;}
   if(tapped(CX,382,280,72)){
     if(f.x<156 || f.x>310)dp_set(dp_value+(f.x<CX?-1:1));
     else dp_set(int(lroundf((f.x-169)/16.f)));
@@ -159,6 +175,7 @@ static Mica::Card bySerial(uint32_t serial) {
   }
   return {};
 }
+static void confirmClear(bool all);
 static void inboxUpdate(float dt){
   auto &list=art->list;
   const auto &f=halo_finger;
@@ -175,7 +192,8 @@ static void inboxUpdate(float dt){
     pressed=row>0 && unsigned(row)<=count && fabsf(f.x0-CX)<188*list.fx[row].s?art->rows[row-1]:0;
   }
   if(!f.tap || f.owner)return;
-  if(tapped(CX,list.fx[0].top+76,244,64)){show(Quick);return;}
+  if(count && tapped(315,list.fx[0].top+76,154,60)){confirmClear(true);return;}
+  if(tapped(count?149:CX,list.fx[0].top+76,count?150:244,60)){show(Quick);return;}
   if(!count && tapped(CX,348,230,66)){shortcut(ENTRY_PHONE);return;}
   const int row=halo_list_hit(list,f.y);
   if(!pressed || row<1 || unsigned(row)>count || pressed!=art->rows[row-1] ||
@@ -197,12 +215,15 @@ static void inboxLayout(const HaloView &v){
   char header[54];
   snprintf(header,sizeof(header),"%s · %u",tr(alerts),count);
   layer.label(t_title,header,CX,y+14,TEXT,1,248);
-  layer.button(CX,y+76,232,55,tr(title),0x1C3031,tint());
+  if(count){
+    layer.button(149,y+76,147,55,tr(title),0x1C3031,tint());
+    layer.button(315,y+76,154,55,tr({"Clear all","Borra todo","Esborra-ho tot","Rimuovi tutto"}),0x442729,0xFFB7B0);
+  }else layer.button(CX,y+76,232,55,tr(title),0x1C3031,tint());
   if(!count){
     layer.disc(CX,211,32,tint());
     layer.label(ic24,"\uf0f3",CX,211,0x1B1B1F,1.15f);
     layer.label(t24,ui.dnd?tr({"Do not disturb","No molestar","No molestis","Non disturbare"}):
-       tr({"No notifications","No hay avisos","Cap avís","Nessuna notifica"}),CX,272,TEXT,1,350);
+       tr({"No notifications","Sin notificaciones","Cap notificació","Nessuna notifica"}),CX,272,TEXT,1,350);
     layer.button(CX,348,220,60,"Bluetooth",0x1C2529,0xADC8FF);
     return;
   }
@@ -233,6 +254,7 @@ static void inboxLayout(const HaloView &v){
     layer.arc(CX,CX,224,5,start,start+length,tint());
   }
 }
+#include "alert_actions.h"
 static void detailUpdate(){
   const auto c=bySerial(selected);
   if(!c.serial){show(Inbox);return;}
@@ -243,36 +265,44 @@ static void detailUpdate(){
   if(tapped(311,364,154,68)){
     if(pressedCall!=c.call || shownCall!=c.call)return;
     if(c.call)Phone::decline(c.call);
+    else if(c.android&WA::dismiss){confirmClear(false);return;}
     else Mica::dismissAlert(selected);
     show(Inbox);
     return;
   }
-  if(tapped(CX,241,338,169) && parts>1)part=(part+1)%parts;
+  const bool answer=c.android&WA::reply,picture=c.android&WA::image;
+  if(answer && tapped(picture?151:CX,289,picture?149:232,58)){startResponse(c);return;}
+  if(picture && tapped(answer?315:CX,289,answer?149:232,58)){startPhoto(c);return;}
+  if(tapped(CX,answer||picture?199:241,338,answer||picture?115:169) && parts>1)part=(part+1)%parts;
 }
 static void detailLayout(){
   const auto c=bySerial(selected);
   if(!c.serial)return;
   shownCall=c.call;
   char time[24];timeText(c,time,true);
-  layer.label(t20,time,CX,56,tint(),1,233);
-  layer.label(t_title,c.title,CX,118,TEXT,1,345);
-  // Four lines per page. Long alerts stay readable without invoking the
-  // call action. The index applies to the selected serial, never its row.
+  if(c.android)layer.label(t20,c.action,CX,44,tint(),1,226);
+  layer.label(t20,time,CX,c.android?73:56,c.android?DIM:tint(),1,233);
+  layer.label(t_title,c.title,CX,c.android?113:118,TEXT,1,345);
+  // Keep the text pager, quick actions and call target disjoint.
+  const bool answer=c.android&WA::reply,picture=c.android&WA::image;
+  const unsigned lines=answer || picture?3:4;
   char line[162]={};
   const char *body=c.body;
   unsigned row=0;
   while(*body){
     const auto *next=Layer::wrap(body,336,t24,line);
     if(next==body)break;
-    if(row/4==part)layer.label(t24,line,CX,175+31*(row%4),0xD5DDDE,1,342);
+    if(row/lines==part)layer.label(t24,line,CX,(c.android?155:175)+31*(row%lines),0xD5DDDE,1,342);
     ++row;body=next;
   }
-  parts=max(1u,(row+3)/4);
+  parts=max(1u,(row+lines-1)/lines);
   if(parts>1){
     char label[35];
     snprintf(label,sizeof(label),"%u / %u   >",part+1,parts);
-    layer.label(t20,label,CX,310,tint());
+    layer.label(t20,label,CX,lines==3?246:c.android?285:310,tint());
   }
+  if(answer)layer.button(picture?151:CX,289,picture?149:232,56,tr(answerLabel),tint());
+  if(picture)layer.button(answer?315:CX,289,answer?149:232,56,tr(photoLabel),0x1C3031,tint());
   layer.button(155,364,130,62,tr({"Back","Volver","Torna","Indietro"}),0x1C2529,TEXT);
   const char *action=c.call?tr({"Decline","Rechazar","Rebutja","Rifiuta"}):
      tr({"Dismiss","Quitar","Treu","Rimuovi"});
@@ -285,6 +315,7 @@ static void update(float dt){
   else if(page==Keys)keysUpdate();
   else if(page==Inbox)inboxUpdate(dt);
   else if(page==Detail)detailUpdate();
+  else if(page>=Clear)actionUpdate();
   if(f.drag_start && !f.owner && (f.horiz || page!=Inbox))halo_finger_claim(&handle);
   if(!f.released || f.owner!=&handle)return;
   if(!f.horiz && fabsf(f.y-f.y0)>65){halo_nav_back();return;}
@@ -293,7 +324,10 @@ static void update(float dt){
     if(f.x<f.x0 && parts>1)part=(part+1)%parts;
     else if(f.x>f.x0 && part)--part;
     else show(Inbox);
-  }else if(page==Quick){
+  }else if(page==Review && parts>1 && f.x<f.x0)part=(part+1)%parts;
+  else if(page==Review && part && f.x>f.x0)--part;
+  else if(page>=Clear)previous();
+  else if(page==Quick){
     if(f.x<f.x0)show(Keys);
     else halo_nav_back();
   }else show(Quick);
@@ -306,6 +340,7 @@ static void layout(const HaloView &v){
       case Keys:keysLayout();break;
       case Inbox:inboxLayout(v);break;
       case Detail:detailLayout();break;
+      case Clear:case Respond:case Compose:case Review:case Photograph:case Result:actionLayout();break;
       default:break;
     }
   }
@@ -319,6 +354,12 @@ static void open(Page which,bool down,bool drag){
      Mica::otaPending || Studio::busy())return;
   requested=which;
   halo_nav_face_panel(screen,down,drag);
+}
+static void openNotice(uint32_t serial,bool fromFace){
+  if(!serial || dp_locked || pw_mode!=PW_ACTIVE || ringing || !bySerial(serial).android)return;
+  opening=serial;
+  if(fromFace)open(Detail,false,false);
+  else {requested=Detail;halo_nav_open(screen);}
 }
 static void pull(){
   const auto &f=halo_finger;

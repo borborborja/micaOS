@@ -70,7 +70,9 @@ public final class Main extends Activity {
   private Spoken speech;
   private MediaPlayer player;
   private TextView status,connection;
-  private Button backupKeep,shareAlerts,shareVoice;
+  private Button backupKeep,shareVoice;
+  private AlertPanel alertsPage;
+  private int backFromAlerts=-1;
   private Dashboard dashboard;
   private boolean keepAfterPair;
   private int optionPage;
@@ -82,10 +84,15 @@ public final class Main extends Activity {
   private void updateSharing(){
     if(shareVoice!=null)shareVoice.setText(link.authorized(VOICE_PEER)?"Desactiva la veu del canell":
       prefs.contains(VOICE_PEER)?"Veu activa en una altra Mica · Retira":"Activa la veu en aquesta Mica");
-    if(shareAlerts!=null)shareAlerts.setText(link.authorized(Alerts.PEER)?"Retira els avisos del canell":
-      prefs.contains(Alerts.PEER)?"Avisos autoritzats · Retira":"Envia els avisos a aquesta Mica");
+    alertStatus();
   }
-  private void shareWithWatch(boolean audio) {
+  void alertStatus(){
+    if(alertsPage!=null)alertsPage.refresh();
+    if(tab==0&&dashboard!=null)dashboard.refresh();
+  }
+  void openAlerts(){backFromAlerts=tab;diagnosticView=false;show(3);}
+  void closeAlerts(){int target=backFromAlerts;backFromAlerts=-1;show(target==3?3:0);}
+  void shareWithWatch(boolean audio) {
     String key=audio?VOICE_PEER:Alerts.PEER;
     if(prefs.contains(key)){
       prefs.edit().remove(key).apply();
@@ -101,8 +108,8 @@ public final class Main extends Activity {
     Runnable grant=()->{
       if(!peer.equals(link.peer())){status("Ha canviat l’enllaç. Torna-ho a provar.");return;}
       prefs.edit().putString(key,peer).apply();updateSharing();
-      if(audio)DebugLog.record(Step.VOICE_UI,1);
-      status(audio?"Veu autoritzada en aquesta Mica.":"Avisos autoritzats. Revisa l’accés d’Android.");
+      if(audio)DebugLog.record(Step.VOICE_UI,1);else link.notices.sync();
+      status(audio?"Veu autoritzada en aquesta Mica.":"Notificacions autoritzades per a aquesta Mica.");
     };
     if(audio&&!nativeSpeech())authorize(new String[]{Manifest.permission.RECORD_AUDIO},grant);
     else grant.run();
@@ -200,6 +207,7 @@ public final class Main extends Activity {
     connection.setText("●  "+label);
     connection.setTextColor(link.connected||link.limited()?MINT:link.busy()?PEACH:MUTED);
     connection.setBackground(shape(link.connected?0xff17312b:CARD,30));
+    if(alertsPage!=null)alertsPage.refresh();
     if(tab==0 && dashboard!=null)dashboard.refresh();
   }
   void refreshDashboard(){
@@ -426,6 +434,7 @@ public final class Main extends Activity {
     brain=new Brain(prefs);speech=new Spoken(this);link=WristService.attach(this);brain.node=link.node;dashboard=new Dashboard(this);
     diagnosticPanel=new DiagnosticPanel(this,state);
     diagnosticView=state!=null&&state.getBoolean("diagnosticView");
+    if(state!=null)backFromAlerts=state.getInt("backFromAlerts",-1);
     IntentFilter cables=new IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED);
     cables.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
     registerReceiver(cableEvents,cables,RECEIVER_EXPORTED);
@@ -460,7 +469,8 @@ public final class Main extends Activity {
     nav=put(root,group(LinearLayout.HORIZONTAL),0);nav.setPadding(dp(5),dp(8),dp(5),dp(7));
     nav.setBackgroundColor(DARK);
     getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{
-      if(diagnosticView)openDiagnostics(false);
+      if(alertsPage!=null)closeAlerts();
+      else if(diagnosticView)openDiagnostics(false);
       else if(!details.isEmpty()){details="";stopPlayer();show(2);}
       else if(tab!=0)show(0);
       else moveTaskToBack(true);
@@ -471,6 +481,7 @@ public final class Main extends Activity {
   }
   @Override public void onSaveInstanceState(Bundle state){
     state.putBoolean("cableHere",cableHere);state.putBoolean("offerUsb",offerUsb);
+    state.putInt("backFromAlerts",backFromAlerts);
     state.putBoolean("diagnosticView",diagnosticView);diagnosticPanel.saveState(state);
     state.putInt("tab",tab);super.onSaveInstanceState(state);
   }
@@ -485,7 +496,8 @@ public final class Main extends Activity {
   private void show(int i){
     if(isDestroyed())return;
     diagnosticPanel.detach();
-    if(i!=3)diagnosticView=false;
+    if(alertsPage!=null){alertsPage.close();alertsPage=null;}
+    if(i!=3){diagnosticView=false;backFromAlerts=-1;}
     searchId++;
     if(composer!=null){draft=composer.getText().toString();composer=null;}
     if(tab!=i){details="";stopPlayer();if(talkingHere!=null)cancelSpeech();}
@@ -494,7 +506,7 @@ public final class Main extends Activity {
       final boolean selected=j==tab;
       LinearLayout item=put(nav,group(LinearLayout.VERTICAL),1);
       item.setGravity(Gravity.CENTER);item.setPadding(0,dp(2),0,dp(3));
-      item.setOnClickListener(v->{details="";show(j);});item.setSelected(selected);item.setFocusable(true);
+      item.setOnClickListener(v->{details="";backFromAlerts=-1;show(j);});item.setSelected(selected);item.setFocusable(true);
       item.setContentDescription(tabs[j]);
       FrameLayout glyph=new FrameLayout(this);
       if(selected)glyph.setBackground(shape(0xff20433a,18));
@@ -505,6 +517,7 @@ public final class Main extends Activity {
       ((LinearLayout.LayoutParams)text.getLayoutParams()).topMargin=dp(2);
     }
     if(i==0)dashboard.build(body);else if(i==4)agenda();else if(i==1)chat();else if(i==2)library();
+    else if(backFromAlerts>=0){alertsPage=new AlertPanel(this,body);alertsPage.attach();}
     else if(diagnosticView)diagnosticPanel.attach(body);else settings();
     scroll.post(()->{if(tab==1&&chat.size()>1)scroll.fullScroll(View.FOCUS_DOWN);else scroll.scrollTo(0,0);});
   }
@@ -798,8 +811,8 @@ public final class Main extends Activity {
   }
   private void shareClock(){
     if(!WakeMirror.allowed(this)){
-      dialog("Accés als avisos d’Android",
-        "Android permet llegir totes les notificacions. Per a les alarmes, Pocket només necessita identificar l’avís de l’app que triïs i l’acció d’aturar-lo. Activa l’accés i torna aquí per triar l’app.",
+      dialog("Accés a les notificacions d’Android",
+        "Android permet llegir totes les notificacions. Per a les alarmes, Pocket només necessita identificar la notificació de l’app que triïs i l’acció d’aturar l’alarma. Activa l’accés i torna aquí per triar l’app.",
         "Obre els permisos",()->{
           try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
           catch(ActivityNotFoundException e){status("Obre l’accés a les notificacions als ajustos d’Android.");}
@@ -1487,9 +1500,10 @@ public final class Main extends Activity {
     title("Ajustos del mòbil",version);
     button(body,"Còpies i restauració",INK,()->openBackups(false));
     button(body,"Actualització i formatatge",INK,this::openUpdates);
+    button(body,"Notificacions del mòbil",INK,this::openAlerts);
     button(body,DebugLog.enabled?"Diagnòstic i registres · Actiu":"Diagnòstic i registres",DebugLog.enabled?MINT:INK,()->openDiagnostics(true));
     LinearLayout picker=row(body);
-    String[] choices={"Assistent","Veu","Avisos"};
+    String[] choices={"Assistent","Veu"};
     for(int k=0;k<choices.length;k++){
       final int j=k;button(picker,choices[j],j==optionPage?MINT:INK,()->{optionPage=j;show(3);});
     }
@@ -1528,50 +1542,9 @@ public final class Main extends Activity {
     shareVoice=button(audio,"Activa la veu",INK,()->shareWithWatch(true));
     toggle(audio,"Resposta parlada i escrita","read",true);
     label(audio,"Desactiva-ho per rebre només text. Si al rellotge tries Text, la resposta sempre serà silenciosa.",14,MUTED);
-    LinearLayout alerts=card();
-    tag(alerts,"AVISOS",PEACH);
-    label(alerts,"Tria les aplicacions, autoritza aquest rellotge i dona accés a Pocket a les notificacions d’Android. La resta de rellotges no rebran els avisos.",14,MUTED);
-    button(alerts,"Tria aplicacions · "+prefs.getStringSet("allowed",Collections.emptySet()).size(),INK,this::chooseApps);
-    for(String key:new String[]{"details","calls"}){
-      CheckBox option=toggle(alerts,key.equals("details")?"Mostra el contingut dels avisos":"Permet rebutjar trucades compatibles",key,false);
-      option.setOnCheckedChangeListener((view,active)->{
-        prefs.edit().putBoolean(key,active).apply();
-        if(!active&&link.authorized(Alerts.PEER))Alerts.revoke(link);
-      });
-    }
-    shareAlerts=button(alerts,"Envia els avisos",INK,()->shareWithWatch(false));
     updateSharing();
-    button(alerts,"Accés a les notificacions",INK,()->{
-      try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
-      catch(ActivityNotFoundException e){status("Obre els permisos especials d’Android.");}
-    });
     ai.setVisibility(optionPage==0?View.VISIBLE:View.GONE);
     audio.setVisibility(optionPage==1?View.VISIBLE:View.GONE);
-    alerts.setVisibility(optionPage==2?View.VISIBLE:View.GONE);
-  }
-  private void chooseApps(){
-    Intent app=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-    PackageManager pm=getPackageManager();
-    TreeMap<String,String> labels=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-    for(ResolveInfo info:pm.queryIntentActivities(app,0)){
-      String pkg=info.activityInfo.packageName;
-      if(!pkg.equals(getPackageName()))labels.put(info.loadLabel(pm)+"\n"+pkg,pkg);
-    }
-    String[] choices=labels.keySet().toArray(new String[0]),pkgs=labels.values().toArray(new String[0]);
-    boolean[] chosen=new boolean[pkgs.length];
-    Set<String> selected=new HashSet<>(prefs.getStringSet("allowed",Collections.emptySet()));
-    for(int i=0;i<chosen.length;i++)chosen[i]=selected.contains(pkgs[i]);
-    new AlertDialog.Builder(this).setTitle("Envia només els avisos de…")
-      .setMultiChoiceItems(choices,chosen,(d,i,value)->chosen[i]=value)
-      .setNegativeButton("Cancel·la",null).setPositiveButton("Desa",(d,w)->{
-        selected.clear();
-        for(int i=0;i<chosen.length;i++)if(chosen[i])selected.add(pkgs[i]);
-        SharedPreferences.Editor change=prefs.edit().putStringSet("allowed",selected);
-        if(link.authorized(Alerts.PEER))Alerts.revoke(link);
-        if(selected.isEmpty())change.remove(Alerts.PEER);
-        change.apply();
-        Alerts.bind(link);show(3);
-      }).show();
   }
   void receivedBackup(){
     status("Còpia automàtica verificada a Notes");
@@ -1638,7 +1611,7 @@ public final class Main extends Activity {
     WristService.resume(link);link.resumeLast();
     schedule.resume();
     if(wake.paired())WakeAlarms.schedule(this);
-    Alerts.checkAccess(link);
+    Alerts.checkAccess(link);alertStatus();
     if(!Capture.active && startingUntil==0){
       File[] incomplete=notes.listFiles((d,n)->n.matches("[0-9]+\\.take"));
       if(incomplete!=null)for(File f:incomplete)try{
@@ -2027,6 +2000,7 @@ public final class Main extends Activity {
     });
   }
   @Override public void onDestroy(){
+    if(alertsPage!=null)alertsPage.close();
     tearingDown=true;
     unregisterReceiver(cableEvents);
     diagnosticPanel.destroy();

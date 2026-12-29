@@ -752,12 +752,12 @@ private struct PhoneAlerts:View {
         })
     }
     var body:some View {
-        SectionPanel("Avisos de l’iPhone","En activar-los, la Mica consulta l’identificador de l’app. Només sol·licita el text de les apps triades quan n’actives la previsualització. Els avisos no passen per la IA.") {
+        SectionPanel("Notificacions de l’iPhone","En activar-les, la Mica consulta l’identificador de l’app. Només sol·licita el text de les apps triades quan n’actives la previsualització. Les notificacions no passen per la IA.") {
             Toggle("Comparteix amb aquesta Mica",isOn:Binding(
                 get:{watch.alerts.allows(watch.peer)},set:{watch.alerts.allow($0 ? watch.peer:nil)}
             )).disabled(watch.peer==nil)
             if watch.alerts.enabled && !watch.alerts.allows(watch.peer) {
-                Text("Els avisos estan reservats al rellotge autoritzat. En activar un altre rellotge, deixaràs de compartir-los amb l’anterior.").foregroundStyle(Paint.muted).font(.callout)
+                Text("Les notificacions estan reservades al rellotge autoritzat. En activar un altre rellotge, deixaràs de compartir-les amb l’anterior.").foregroundStyle(Paint.muted).font(.callout)
                 Button("Retira l’autorització"){watch.alerts.allow(nil)}.buttonStyle(.plain).foregroundStyle(Paint.warm)
             }
             if watch.alerts.allows(watch.peer) {
@@ -769,11 +769,11 @@ private struct PhoneAlerts:View {
                         Text(["com.apple.MobileSMS":"Missatges","com.apple.mobilephone":"Telèfon","com.apple.mobilemail":"Mail"][app] ?? app).font(.callout)
                     }.disabled(!watch.alerts.apps.contains(app) && watch.alerts.apps.count>=16)
                 }
-                Text("Les altres apps apareixeran en rebre el primer avís. També pots afegir-ne l’identificador ara.").font(.caption).foregroundStyle(Paint.muted)
+                Text("Les altres apps apareixeran en rebre la primera notificació. També pots afegir-ne l’identificador ara.").font(.caption).foregroundStyle(Paint.muted)
                 TextField("com.exemple.app",text:$bundle).entry().autocorrectionDisabled()
                 Button("Afegeix l’aplicació"){watch.alerts.apps.insert(bundle);bundle=""}
                     .buttonStyle(PocketButton(bright:false)).disabled(!AlertChoices.valid(bundle) || watch.alerts.apps.count>=16)
-                Button("Torna a connectar els avisos"){watch.updateAlerts()}.buttonStyle(.plain).foregroundStyle(Paint.mint)
+                Button("Torna a connectar les notificacions"){watch.updateAlerts()}.buttonStyle(.plain).foregroundStyle(Paint.mint)
             }
             if !watch.alertStatus.isEmpty {Text(watch.alertStatus).font(.callout).foregroundStyle(Paint.muted)}
         }.toggleStyle(.switch).onChange(of:watch.alerts) { _,_ in watch.updateAlerts() }

@@ -48,10 +48,15 @@ DOCS = {
     "mica-web": "Mica Web",
     "openclaw": "Veu i OpenClaw",
     "pocket": "Mica Pocket",
+    "notificacions": "Notificacions del mòbil",
+    "pocket-copies-ota": "Còpies i actualitzacions",
+    "diagnostic": "Diagnòstic de Pocket",
+    "openclaw-node": "Node d’OpenClaw",
+    "cataleg": "Catàleg",
     "calendari": "Calendari",
     "pomodoro-tasques": "Pomodoro i Tasques",
     "copies-audio": "Còpies d’àudio",
-    "gestos": "Inici, dreceres i avisos",
+    "gestos": "Inici, dreceres i notificacions",
     "boto": "Botó BOOT",
     "taller": "Apps i mascotes",
     "mica2": "Dissenya amb MICA2",
@@ -157,7 +162,7 @@ def manuals(folder, info, commit, apk, with_model, archive, *, sdk=False):
             article = article.replace(site+'latest.mica"', f'href="../micaOS-{info["version"]}.mica"')
         article = re.sub(r'href="([a-z0-9-]+)\.md(#[a-z0-9-]+)?"', r'href="\1.html\2"', article)
         article = article.replace("<table>", '<div class="tab"><table>').replace("</table>", "</table></div>")
-        images.update(re.findall(r'src="(previews/[\w-]+\.png)"', article))
+        images.update(re.findall(r'(?:src|href)="(previews/[\w-]+\.png)"', article))
         links = []
         if sdk:
             # Keep contextual references to the full product as ordinary

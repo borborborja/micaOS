@@ -323,14 +323,14 @@ public final class BackupActivity extends DevicePage {
         for(Choice c:plan.choices)if(c.selected){
           if(!c.entries.isEmpty()&&c.entries.get(0).name.equals("mica/music.hwm"))music=true;
           if(!c.mica)for(String key:c.keys)
-            if(key.startsWith("calendar")||Arrays.asList("assistant","apiKey","relay","remember","memory",
-              "relaySpeech","nodeSpeech","allowed","calls","details",AgendaSync.PLACE).contains(key))permissions=true;
+            if(key.startsWith("calendar")||BackupPhone.notificationSetting(key)||Arrays.asList("assistant","apiKey","relay","remember","memory",
+              "relaySpeech","nodeSpeech",AgendaSync.PLACE).contains(key))permissions=true;
         }
         drop();screen=Screen.DONE;page("Restauració completada");
         LinearLayout box=card();heading(box,applied==0?"Tot al dia":applied==1?"S’ha desat un element":"S’han desat "+applied+" elements",PocketArt.HOME,MINT);
         if(kept>0)label(box,kept==1?"Un element ja hi era.":kept+" elements ja hi eren.",15,MUTED);
         if(mica&&link!=null&&link.connected)link.send("H?");
-        if(permissions)label(box,"Revisa els permisos de veu, avisos i agenda abans de compartir dades amb la Mica.",15,MUTED);
+        if(permissions)label(box,"Revisa els permisos de veu, notificacions i agenda abans de compartir dades amb la Mica.",15,MUTED);
         if(music)label(box,"Reinicia la Mica per carregar la biblioteca de música.",15,PEACH);
         button(body,"Torna a Pocket",MINT,this::finish);
       };

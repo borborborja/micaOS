@@ -57,6 +57,10 @@ void clearCards(bool calendar){
   if(calendar){calendarStore.publish(nullptr);size=0;for(auto &row:synced)row={};}
 }
 void pushCard(const Card &card,bool calendar){(calendar?agenda:last)=card;}
+void removeAndroidCard(uint32_t uid){
+  unsigned count=last.android?1:0;
+  trimAndroid(&last,count,uid);
+}
 void withdrawCall(uint32_t id){withdrawn=id;if(last.call==id)last={};}
 bool setClock(time_t when){if(!validTime(when))return false;clockSet=when;return true;}
 void publishWeather(const Forecast &value){recent=value;}

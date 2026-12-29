@@ -49,7 +49,7 @@ final class BackupCheck {
   private void roundtrip()throws Exception{
     require(BackupSerial.encode(new byte[BackupWire.HEADER+BackupWire.USB_WRITE]).length<=512,"CDC queue");
     require(UpdateWire.announcement("3900015.7").pocketAvailable()&&
-      !UpdateWire.announcement("3900015.8").pocketAvailable()&&
+      !UpdateWire.announcement("3900015."+UsbFirmware.BETA).pocketAvailable()&&
       !UpdateWire.announcement("3900015.0").pocketAvailable()&&UpdateWire.announcement("3900015.-1")==null,
       "OTA availability");
     Fixture c=new Fixture(target,BackupFile.work(target));
@@ -57,6 +57,7 @@ final class BackupCheck {
     File note=new File(c.base,"notes/1798000000100.ogg"),side=new File(note+".txt");
     try{
       p.edit().clear().putInt("lang",2).putBoolean("read",false).putString("paired","isolated-device")
+        .putString(Alerts.PEER,"not-portable").putBoolean(AlertMirror.DELETE,true)
         .putString("shopping","Llet i pa").putString("voicePeer","not-portable").putString("debugSecret","hidden").commit();
       c.getSharedPreferences(CalendarPage.STORE,0).edit().clear().commit();
       new Brain(p).save(1,"https://fixture.invalid/v1/chat/completions","openclaw:main","synthetic-key");
@@ -69,6 +70,11 @@ final class BackupCheck {
         require(!text.contains(word),"Private data in profile");
       BackupArchive imported=archive();imported.open(json,null,progress);
       BackupPlan selection=new BackupPlan(imported);
+      require(imported.pocket.getBoolean(AlertMirror.DELETE)&&!imported.pocket.has(Alerts.PEER),"No notification grant in backup");
+      for(BackupPlan.Choice item:selection.choices)if(item.keys.contains(AlertMirror.DELETE))
+        require(!item.selected,"Notification actions must be opt-in");
+      phone.preferences(new JSONObject().put(AlertMirror.DELETE,false));
+      require(!p.contains(Alerts.PEER)&&!p.getBoolean(AlertMirror.DELETE,true),"Reset authority after changing notifications");
       for(BackupPlan.Choice item:selection.choices)item.selected=item.keys.contains("lang")&&!item.mica;
       require(!selection.watch()&&selection.count()==1,"Selection");
       p.edit().putInt("provider",ClawNode.INDEX).putInt("otherProvider",1).commit();

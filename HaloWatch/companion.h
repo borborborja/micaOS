@@ -59,6 +59,7 @@ static void today_update(float) {
     }
     const auto item=Mica::card(todayPage-1-events,false);
     if (!visibleSerial || item.serial!=visibleSerial || touchedSerial!=visibleSerial || item.call!=visibleCall)return;
+    if(item.android){Panels::openNotice(item.serial,false);return;}
     if (item.call) Phone::decline(item.call);
     else Mica::dismissAlert(item.serial);
     visibleCall=visibleSerial=0;todayPage=0;
@@ -94,7 +95,7 @@ static void today_layout(const HaloView &v) {
       l.lines(dayItem.name(),294,1,297,TEXT);
     }else{
       l.label(t24,tr({"No events","Sin citas","Cap cita","Nessun evento"}),CX,254,TEXT);
-      l.label(t20,notes?tr({"View alerts","Ver avisos","Mostra els avisos","Vedi notifiche"}):
+      l.label(t20,notes?tr({"View notifications","Ver notificaciones","Mostra les notificacions","Vedi notifiche"}):
 #ifdef MICA_WEB
               tr({"Add on the web","Añade una cita en la web","Afegeix una cita al web","Aggiungi sul web"}),
 #else
@@ -102,13 +103,13 @@ static void today_layout(const HaloView &v) {
 #endif
               CX,294,tint(),1,300);
     }
-    snprintf(text,sizeof(text),tr({"Notifications · %u","Avisos · %u","Avisos · %u","Notifiche · %u"}),notes);
+    snprintf(text,sizeof(text),tr({"Notifications · %u","Notificaciones · %u","Notificacions · %u","Notifiche · %u"}),notes);
     if(notes)l.pill(CX,378,223,56,CARD_HI);
     l.label(t24,text,CX,378,notes?tint():DIM,1,210);
   } else {
     bool agenda=unsigned(todayPage)<=events;
     const auto c=Mica::card(todayPage-1-(agenda?0:events),agenda);
-    l.label(t24,(agenda||c.lead)?tr({"Agenda","Agenda","Agenda", "Agenda"}):tr({"Notifications","Avisos","Avisos", "Notifiche"}),CX,63,tint());
+    l.label(t24,(agenda||c.lead)?tr({"Agenda","Agenda","Agenda", "Agenda"}):tr({"Notifications","Notificaciones","Notificacions", "Notifiche"}),CX,63,tint());
     if (Mica::validTime(c.utc)) {
       time_t t=c.utc;
       tm local{};
@@ -135,7 +136,8 @@ static void today_layout(const HaloView &v) {
       const auto label=recorder_busy()?tr({"Notes","Notas","Notes","Note"}):
           tr({"Meeting note","Nota de reunión","Nota de reunió","Nota riunione"});
       l.button(CX,366,239,58,label,tint());
-    } else l.button(CX,366,218,58,c.call ? (c.action[0] ? c.action : tr({"Decline","Rechazar","Rebutja","Rifiuta"})) :
+    } else if(c.android)l.button(CX,366,218,58,tr({"View notification","Ver notificación","Obre la notificació","Apri notifica"}),tint());
+    else l.button(CX,366,218,58,c.call ? (c.action[0] ? c.action : tr({"Decline","Rechazar","Rebutja","Rifiuta"})) :
                    tr({"Dismiss","Quitar","Treu","Rimuovi"}),0x4C2528,0xFFBDB9);
   }
   if (count<=9) l.dots(count,todayPage,421,tint());
@@ -278,11 +280,11 @@ static const HaloScreen MOBILE = {phone_enter,phone_update,phone_layout,phone_dr
 #include "shortcuts.h"
 static constexpr LocalText swipeTitle={"Dial gestures","Gestos de esfera","Gestos de l’esfera","Gesti quadrante"};
 static const char *swipeDownLabel(){
-  return ui.swipes==Mica::AlertsApps ? tr({"Alerts","Avisos","Avisos","Notifiche"}) :
+  return ui.swipes==Mica::AlertsApps ? tr({"Notifications","Notificaciones","Notificacions","Notifiche"}) :
     tr({"Quick settings","Atajos","Dreceres","Comandi"});
 }
 static const char *swipeUpLabel(){
-  return ui.swipes==Mica::QuickAlerts ? tr({"Alerts","Avisos","Avisos","Notifiche"}) : tr(GALLERY_TITLE);
+  return ui.swipes==Mica::QuickAlerts ? tr({"Notifications","Notificaciones","Notificacions","Notifiche"}) : tr(GALLERY_TITLE);
 }
 static void swipeLabels(Layer &l,float y,uint32_t color){
   char text[64];

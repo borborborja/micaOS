@@ -1,6 +1,7 @@
 #include "phone.h"
 #include "diagnosis.h"
 #include "portable.h"
+#include "wrist_alerts.h"
 #include "node.h"
 #include "backup.h"
 #include "wake.h"
@@ -360,6 +361,27 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
   uint16_t n=0;
   if (ctx->op!=BLE_GATT_ACCESS_OP_WRITE_CHR || ble_hs_mbuf_to_flat(ctx->om,buf,sizeof(buf)-1,&n) || !n)
     return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+  if(buf[0]==':'){
+    const uint32_t epoch=session.load();
+    if(!trusted || revokePeer || Mica::closing || ble_att_mtu(handle)<177 || n<2 || n>172)
+      return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
+    const auto *p=reinterpret_cast<uint8_t *>(buf);
+    auto &alerts=Mica::WristAlerts::channel;
+    if((n==2 && p[1]=='C') || (n==6 && p[1]=='X' && Mica::Portable::get(p+2))){
+      const auto id=n==6?Mica::Portable::get(p+2):0;
+      alerts.remove(id);Mica::removeAndroidCard(id);
+      return 0;
+    }
+    if(Mica::locked || !epoch)return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
+    if(p[1]=='N'){
+      Mica::Card notice;
+      if(!Mica::WristAlerts::decode(p,n,notice))return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+      Mica::removeAndroidCard(notice.uid);
+      Mica::pushCard(notice,false);
+      return 0;
+    }
+    return alerts.receive(p,n,epoch)?0:BLE_ATT_ERR_UNLIKELY;
+  }
   if(buf[0]=='~'){
     if(Mica::locked || !trusted || revokePeer || ble_att_mtu(handle)<177 || Mica::closing)
       return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
@@ -799,6 +821,8 @@ static void pollDiagnostics(){
 }
 void poll() {
   pollPeer();
+  auto &alerts=Mica::WristAlerts::channel;
+  alerts.session(linked() && trusted && !Mica::locked && !revokePeer && !Mica::closing?session.load():0);
   const bool automatic=Mica::Connections::automatic();
   static bool wasAutomatic=false;
   static uint32_t retry;
@@ -913,6 +937,7 @@ void poll() {
       char packet[31];
       // An authenticated profile refresh advertises the installed serial.
       // No automatic download, permission request or flash transaction.
+      if(!locked && trusted && !revokePeer)send(":H1",3,140,false,epoch);
       if(!locked && trusted && !revokePeer && Mica::Portable::announcement(packet,sizeof(packet))){
         send(packet,strlen(packet),140,false,epoch);
       }
@@ -941,6 +966,11 @@ void poll() {
       Mica::sync=Mica::Sync::Forecast;
       if (!text(packet)) {forecastNonce=0;Mica::sync=Mica::Sync::WeatherFailed;}
     }
+  }
+  Mica::WristAlerts::Packet action;
+  if(alerts.take(action)){
+    if(!nodeSend(action.bytes,action.n,action.epoch))alerts.failed(action);
+    Mica::Portable::wipe(action.bytes,action.n);
   }
   const uint32_t id=rejecting.exchange(0);
   Ancs::poll(id&0x80000000u ? id : 0);

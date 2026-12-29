@@ -66,7 +66,7 @@ static constexpr LocalText CALENDAR_TITLE{"Calendar","Calendario","Calendari","C
 static const Entry ENTRIES[] = {
     {{"Assistant", "Asistente", "Assistent", "Assistente"}, {"voice and OpenClaw", "voz y OpenClaw", "veu i OpenClaw", "voce e OpenClaw"}, "\uf130", 0x8BEBCC},
     {{"Recorder", "Grabadora", "Gravadora", "Registratore"}, {"notes and markers", "notas y marcas", "notes i marques", "note e marcatori"}, "\uf001", 0xFFABA0},
-    {{"Today", "Hoy", "Avui", "Oggi"}, {"agenda and alerts", "agenda y avisos", "agenda i avisos", "agenda e avvisi"}, "\uf054", 0xCDB2FF},
+    {{"Today", "Hoy", "Avui", "Oggi"}, {"agenda and notifications", "agenda y notificaciones", "agenda i notificacions", "agenda e notifiche"}, "\uf054", 0xCDB2FF},
     {{"Clocks", "Relojes", "Rellotges", "Orologi"}, {"alarm and timer", "alarma y temporizador", "alarma i temporitzador", "sveglia e timer"}, "\uf0f3", 0xFDD663},
     {{"Weather", "Tiempo", "Temps", "Meteo"}, {"hourly forecast", "previsión por horas", "previsió per hores", "previsioni orarie"}, "\uf185", 0xFFB36C},
     {{"Bluetooth", "Bluetooth", "Bluetooth", "Bluetooth"}, {"connect a phone", "conecta el móvil", "connecta el mòbil", "collega il telefono"}, "\uf0c1", 0xA8C7FA},

@@ -452,10 +452,15 @@ API(action) void action(int page) {
   pw_active_us=esp_timer_get_time();
   if(pw_mode!=PW_ACTIVE)pw_wake(HALO_WAKE_TIMER);
   #ifndef MICA_WEB
-  if(page==32 && !webShown){
+  if((page==32 || page==50) && !webShown){
     Phone::simulateLink(true);
     Mica::Card message{};
-    switch(Demo::alertSerial%3){
+    if(page==50){
+      message={"Júlia","Avui farà sol! Vols que ens trobem al parc a les sis?"};
+      strlcpy(message.action,"Missatges · Prova",sizeof(message.action));
+      message.uid=Demo::alertSerial+1;
+      message.android=Panels::WA::mirrored|Panels::WA::dismiss|Panels::WA::reply|Panels::WA::image;
+    }else switch(Demo::alertSerial%3){
       case 0:message={"Júlia","Ens trobem al parc a les sis?"};break;
       case 1:message={"Biblioteca","Pots recollir el llibre fins divendres."};break;
       default:message={"Andreu","He deixat les claus a l’entrada."};break;
