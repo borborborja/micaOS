@@ -209,15 +209,37 @@ public final class Main extends Activity {
     if(link.connected)link.offerRestore=false;
     refreshDashboard();
   }
+  private int channelMark=-1;
+  boolean canChangeChannel(){
+    return !watchInput && !sending && !voice && talkingHere==null && styleSent==null && editor==null &&
+        workshop==null && (dashboard==null || !dashboard.editing());
+  }
   void linkChanged(){
     if(tearingDown||isDestroyed()||connection==null)return;
     if(nodeProgress!=null&&(!link.connected||link.watchLocked))updateNodeProgress(link.node.status);
     refreshVoiceState();
-    String label=link.limited()?"Bloquejada":link.radioOff?"Bluetooth apagat":link.connected?(link.watchLocked?"Bloquejada":"Connectada"):
-        link.waiting?"Reconnectant":link.busy()?"Connectant":"Sense connexió";
-    connection.setText("●  "+label);
+    boolean linked=link.connected||link.limited();
+    String label=linked?(link.watchLocked||link.limited()?"Bloquejada":"Connectada"):
+        link.radioOff&&!link.lan.automatic()?"Bluetooth apagat":link.waiting?"Reconnectant":link.busy()?"Connectant":"Sense connexió";
+    int mark=linked?(link.wifi()?PocketArt.WIFI:PocketArt.BT):-1;
+    if(channelMark!=mark){
+      channelMark=mark;
+      android.graphics.drawable.Drawable icon=null;
+      if(linked){
+        int size=dp(18);
+        Bitmap bitmap=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
+        PocketArt art=new PocketArt(this,mark,MINT);
+        art.layout(0,0,size,size);art.draw(new Canvas(bitmap));
+        icon=new android.graphics.drawable.BitmapDrawable(getResources(),bitmap);
+        icon.setBounds(0,0,size,size);
+      }
+      connection.setCompoundDrawablesRelative(icon,null,null,null);
+    }
+    connection.setText(linked?label:"●  "+label);
+    connection.setContentDescription(linked?label+" per "+link.channel():label);
     connection.setTextColor(link.connected||link.limited()?MINT:link.busy()?PEACH:MUTED);
-    connection.setBackground(shape(link.connected?0xff17312b:CARD,30));
+    connection.setBackground(shape(linked?0xff17312b:CARD,30));
+    dashboard.dockChanged();
     if(alertsPage!=null)alertsPage.refresh();
     if(tab==0 && dashboard!=null)dashboard.refresh();
   }
@@ -470,6 +492,8 @@ public final class Main extends Activity {
     ((LinearLayout.LayoutParams)brand.getLayoutParams()).leftMargin=dp(10);
     brand.setLetterSpacing(-.02f);
     connection=new TextView(this);connection.setTextSize(12);connection.setPadding(dp(10),dp(7),dp(10),dp(7));
+    connection.setGravity(Gravity.CENTER);connection.setCompoundDrawablePadding(dp(4));
+    connection.setOnClickListener(v->dashboard.dock());
     connection.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     mast.addView(connection,-2,-2);
     status=label(root,"",14,INK);
@@ -677,7 +701,7 @@ public final class Main extends Activity {
       });
     }
     button(today,"Prepara una nova cita",INK,()->editDate(null));
-    button(today,allowWeather?"Atura la previsió per Bluetooth":"Temps amb Open-Meteo",INK,()->{
+    button(today,allowWeather?"Atura la previsió per "+link.channel():"Temps amb Open-Meteo",INK,()->{
       if(!link.connected){status("Primer connecta el rellotge.");return;}
       if(allowWeather){
         allowWeather=false;weatherGeneration++;link.send("W-");show(4);
@@ -777,7 +801,7 @@ public final class Main extends Activity {
     }
     if(!wake.paired()) {
       label(p,"Comparteix amb la Mica les alarmes que creïs aquí o al rellotge. Les de l’app Rellotge d’Android continuen al seu lloc.",16,INK);
-      label(p,"Per aturar-les alhora, mantén l’enllaç Bluetooth. Si es desconnecten, cada dispositiu conserva la seva còpia.",14,MUTED);
+      label(p,"Per aturar-les alhora, mantén l’enllaç amb Pocket. Si es desconnecten, cada dispositiu conserva la seva còpia.",14,MUTED);
       if(!wake.waiting)button(p,"Vincula les alarmes",MINT,()->{
         if(!link.connected){status("Primer connecta el rellotge.");return;}
         authorize(new String[]{Manifest.permission.POST_NOTIFICATIONS},wake::pair);
@@ -1473,7 +1497,7 @@ public final class Main extends Activity {
       }
       String message=setup.url+"\n\nComprova que és el teu VPS. Envia la petició amb la Mica desbloquejada. "+
         "Comprova el domini i toca Vincula al rellotge. Si no apareix, obre Ajustos → Node OpenClaw a la Mica.\n\n"+
-        "Es registrarà un sol node amb xat. Pocket transporta els permisos per Bluetooth. Sense mòbil, "+
+        "Es registrarà un sol node amb xat. Pocket fa servir l’enllaç amb el rellotge. Sense mòbil, "+
         "la Mica farà servir el Wi-Fi. El servidor conserva la sessió. La veu s’autoritza a part.";
       dialog("És el teu servidor?",message,"Envia al rellotge",()->{
         if(!canOfferNode())return;
@@ -1665,7 +1689,7 @@ public final class Main extends Activity {
       boolean node=index==ClawNode.INDEX;
       String speechKey=node?"nodeSpeech":"relaySpeech";
       CheckBox relay=toggle(audio,node?"Transcriu la veu del canell amb OpenClaw":"Envia la veu del canell a Whisper del meu pont",speechKey,false);
-      label(audio,node?"Amb Bluetooth, activa-ho si Android no reconeix el dictat de la Mica. Enviaràs fins a 15 segons d’àudio al teu VPS i al servei de transcripció que hi tinguis configurat. Les notes llargues queden fora. Sense el mòbil, la Mica fa servir sempre el VPS per Wi-Fi.":
+      label(audio,node?"Amb Pocket, activa-ho si Android no reconeix el dictat de la Mica. Enviaràs fins a 15 segons d’àudio al teu VPS i al servei de transcripció que hi tinguis configurat. Les notes llargues queden fora. Sense el mòbil, la Mica fa servir sempre el VPS per Wi-Fi.":
         "En activar-ho, cada pregunta del canell envia fins a 15 segons d’àudio al teu ordinador. Pocket interpreta el text abans de consultar el model. Les notes llargues no s’hi envien.",14,MUTED);
       relay.setOnCheckedChangeListener((v,on)->{
         cancelSpeech();prefs.edit().putBoolean(speechKey,on).apply();
@@ -1675,7 +1699,7 @@ public final class Main extends Activity {
         refreshVoiceState();
       });
     }
-    if(!brain.realtime())label(audio,"Per al dictat local, instal·la el reconeixement de veu i revisa el permís de micròfon. Per sentir les respostes amb Bluetooth, instal·la una veu d’Android.",14,MUTED);
+    if(!brain.realtime())label(audio,"Per al dictat local, instal·la el reconeixement de veu i revisa el permís de micròfon. Per sentir les respostes amb Pocket, instal·la una veu d’Android.",14,MUTED);
     Spinner language=select(audio,languageNames,prefs.getInt("lang",0));
     language.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
       public void onNothingSelected(AdapterView<?> parent){}
@@ -1823,7 +1847,7 @@ public final class Main extends Activity {
     button(sync,"Còpies d’àudio",MINT,()->openWorkshop("backup"));
     if(link.connected)backupKeep=button(sync,WristService.keeping(link)?"Atura el segon pla":"Mantén l’enllaç en segon pla",INK,this::background);
     tag(sync,"IMPORTACIÓ MANUAL",MINT);
-    label(sync,"A Bluetooth, toca Comparteix les notes. L’accés es tanca al cap de deu minuts. Per a fitxers llargs utilitza el panell web.",15,MUTED);
+    label(sync,"Al rellotge, obre "+(link.wifi()?"Pocket · Wi-Fi":"Bluetooth")+" i toca Comparteix les notes. L’accés es tanca al cap de deu minuts. Per a fitxers llargs utilitza el panell web.",15,MUTED);
     button(sync,"Cerca notes al canell",MINT,()->{remote.clear();link.send("L");});
     for(String[] r:remote){
       String name=categories[Integer.parseInt(r[2])]+" · "+Long.parseLong(r[1])/24000+" s · #"+r[0];
@@ -2146,7 +2170,7 @@ public final class Main extends Activity {
     wake.destroy();
     if(wakeDialog!=null)wakeDialog.dismiss();
     if(nodeProgress!=null)nodeProgress.dismiss();
-    dashboard.close();stopPlayer();schedule.destroy();calendar.destroy();cancelSpeech();
+    dashboard.close();dashboard.closeDock();stopPlayer();schedule.destroy();calendar.destroy();cancelSpeech();
     link.detach(this);speech.destroy();timer.removeCallbacksAndMessages(null);worker.shutdownNow();
     super.onDestroy();
   }

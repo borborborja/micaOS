@@ -22,7 +22,12 @@ static constexpr LocalText open={"Open network","Red abierta","Xarxa oberta","Re
 static constexpr LocalText portal={"Web panel","Panel web","Panell web","Pannello web"};
 static constexpr uint32_t base=0x202929,light=0xC5D3D7,warn=0xFFABA0;
 enum Page : uint8_t { Closed, Overview, Saved, Entry, Delete, Confirm, Searching, Found, Name, Secret,
-                      Unsecured, Writing, Result, Trouble, ChooseSecurity };
+                      Unsecured, Writing, Result, Trouble, ChooseSecurity, Trust };
+static const char *trustName(unsigned value){
+  if(value==Net::Home)return tr({"Home","Casa","Casa","Casa"});
+  if(value==Net::Trusted)return tr({"Trusted","De confianza","De confiança","Affidabile"});
+  return tr({"Internet only","Solo internet","Només internet","Solo internet"});
+}
 static Page page=Closed;
 static Net::View view;
 static Mica::Wifi draft;
@@ -59,7 +64,7 @@ static void fail(const char *text){
 static void busy(){
   fail(tr({"Busy. Try again.","Ocupado. Vuelve a probar.","Ocupat. Torna-ho a provar.","Occupato. Riprova."}));
 }
-static void save(int preferred=-1,int remove=-1,bool toggle=false,bool insert=false){
+static void save(int preferred=-1,int remove=-1,bool toggle=false,bool insert=false,bool labels=false){
   if(receipt.load()>0 || Mica::locked || Mica::closing || Studio::busy()){busy();return;}
   int order[Net::limit+1];
   unsigned n=0;
@@ -71,7 +76,7 @@ static void save(int preferred=-1,int remove=-1,bool toggle=false,bool insert=fa
              "Ja hi ha cinc xarxes. Oblida’n una primer.","Ci sono cinque reti. Dimenticane una."}));return;
   }
   const bool enabled=toggle?!view.enabled:insert || preferred>=0 || view.enabled;
-  const auto len=Net::encode(message,view,order,n,enabled,insert?&draft:nullptr);
+  const auto len=Net::encode(message,view,order,n,enabled,insert?&draft:nullptr,labels);
   resetInput();
   if(!len){Net::wipe(message,sizeof(message));busy();return;}
   page=Writing;afterSave=insert || preferred>=0;
@@ -194,12 +199,22 @@ static void update(float){
     return;
   }
   if(page==Entry){
-    if(tapped(CX,181,292,57))save(pick);
+    if(view.names[pick].secured && tapped(CX,116,270,48))page=Trust;
+    else if(tapped(CX,181,292,57))save(pick);
     else if(tapped(CX,249,292,57)){
       resetInput();strcpy(draft.ssid,view.names[pick].ssid);
       page=Secret;
     }else if(tapped(CX,317,269,58))page=Delete;
     else if(tapped(CX,389,163,58)){sheet=pick/3;page=Saved;}
+    return;
+  }
+  if(page==Trust){
+    for(int i=0;i<3;i++)if(tapped(CX,145+65*i,306,55)){
+      view.names[pick].trust=uint8_t(2-i);
+      save(-1,-1,false,false,true);
+      return;
+    }
+    if(tapped(CX,395,179,51))page=Entry;
     return;
   }
   if(page==Delete || page==Unsecured){
@@ -257,6 +272,7 @@ static const char *status(const Net::View &v){
   if(v.state==Net::Link::Trying)return tr({"Connecting…","Conectando…","Connectant…","Connessione…"});
   if(!v.count)return tr({"No saved network","Sin red guardada","Cap xarxa desada","Nessuna rete salvata"});
   if(!v.enabled)return tr({"Paused","En pausa","En pausa","In pausa"});
+  if(Mica::radio==Mica::Radio::Phone && Phone::snapshot().local)return "Wi-Fi · Pocket";
   if(Mica::radio==Mica::Radio::Phone)return Phone::snapshot().mode==Phone::Connected?
     tr({"Using Bluetooth","Por Bluetooth","Per Bluetooth","Via Bluetooth"}):
     tr({"Bluetooth on","Bluetooth activo","Bluetooth actiu","Bluetooth attivo"});
@@ -325,6 +341,7 @@ static void layout(const HaloView &v){
         l.pill(92+j*8,y+10-h/2,5,h,ap.signal>=-88+j*15?color:0x4B5B5B);
       }
       const char *detail=!knownList && view.find(name)>=0?tr({"Saved","Guardada","Desada","Salvata"}):
+        knownList && view.names[slot].trust?trustName(view.names[slot].trust):
         knownList && !slot?tr({"Preferred","Preferida","Preferida","Preferita"}):
         secured?tr({"Protected","Protegida","Protegida","Protetta"}):tr(open);
       l.label(t24,name,CX+8,y-10,TEXT,.91f,230);
@@ -334,9 +351,25 @@ static void layout(const HaloView &v){
     if(pages()>1)l.dots(pages(),sheet,322,color);
     l.button(CX,354,246,49,knownList?tr(add):tr(manual),color);
     l.label(t20,tr(back),CX,410,light);
+  }else if(page==Trust){
+    l.label(t24,view.names[pick].ssid,CX,54,TEXT,1,259);
+    l.label(t20,tr({"Local access","Acceso local","Accés local","Accesso locale"}),CX,93,color);
+    for(int i=0;i<3;i++){
+      const auto active=view.names[pick].trust==2-i;
+      l.button(CX,145+65*i,306,55,trustName(2-i),active?color:base,active?0x10201C:TEXT);
+    }
+    l.lines(tr({"Only Home and Trusted allow Pocket on Wi-Fi.",
+                "Solo Casa y De confianza permiten Pocket por Wi-Fi.",
+                "Només Casa i De confiança permeten Pocket per Wi-Fi.",
+                "Solo Casa e Affidabile consentono Pocket via Wi-Fi."}),325,2,312,DIM,t20);
+    l.button(CX,395,179,51,tr(back),base,TEXT);
   }else if(page==Entry){
-    l.label(t24,view.names[pick].ssid,CX,81,TEXT,1,280);
-    l.label(t20,view.names[pick].secured?tr({"Protected","Protegida","Protegida","Protetta"}):tr(open),CX,119,DIM);
+    l.label(t24,view.names[pick].ssid,CX,62,TEXT,1,275);
+    if(view.names[pick].secured){
+      l.pill(CX,116,270,48,base);
+      l.label(t20,trustName(view.names[pick].trust),CX-9,116,color,1,211);
+      l.label(ic24,"\uf054",339,116,color,.67f);
+    }else l.label(t20,tr(open),CX,119,DIM);
     l.button(CX,181,292,57,pick?tr(first):tr(test),color);
     l.button(CX,249,292,57,tr({"New password","Nueva contraseña","Clau nova","Nuova password"}),base,TEXT);
     l.button(CX,317,269,58,tr(forget),base,warn);

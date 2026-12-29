@@ -440,6 +440,10 @@ test("AP roundtrip: reorder, pause, edit light and alarm, forget and verify with
   await f.locator("#enrol").click();
   await f.locator("[name=ssid]").fill("Mòbil");
   await f.locator("#enrol").click();
+  const access=box.getByLabel("Accés local de Casa de mostra");
+  assert.equal(await access.inputValue(),"0");
+  assert.equal(await box.getByLabel("Accés local de Mòbil").count(),0);
+  await access.selectOption({label:"Casa"});
   await button("Puja Casa de mostra");
   await box.locator("input").uncheck();
   await f.locator("[name=alarmSound]").selectOption({index:2});
@@ -447,6 +451,8 @@ test("AP roundtrip: reorder, pause, edit light and alarm, forget and verify with
   await f.locator("[name=lightLevel]").fill("2");
   await f.locator(".saveWifi").click();await f.getByText(/Ajustos desats/).waitFor();
   assert.deepEqual(await names(),["Casa de mostra",first,"Mòbil"]);
+  assert.equal(await access.inputValue(),"2");
+  await access.selectOption({label:"De confiança"});
   assert.match(await box.locator(".wnName").first().innerText(),/Protegida/);
   assert(!await box.locator("input").isChecked());
   assert.equal(await f.locator("[name=alarmSound]").evaluate(el=>el.selectedIndex),2);
@@ -457,6 +463,7 @@ test("AP roundtrip: reorder, pause, edit light and alarm, forget and verify with
   await box.locator("input").check();
   await f.locator("#save").click();await f.getByText(/Ajustos desats/).waitFor();
   assert.deepEqual(await names(),["Casa de mostra","Mòbil"]);
+  assert.equal(await access.inputValue(),"1");
   await panelTab(page,"start");
   await f.locator("[data-action=diagnosis]").click();
   const status=await f.locator("#health").innerText();

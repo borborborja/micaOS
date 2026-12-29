@@ -483,7 +483,7 @@ const usbSettings={
       if(!dev.port)await usbSession(dev);
       await boardStatus(dev);
       dev.abortable=true;show("leaveWifiUSB",true);
-      const result=await dev.client.request(op,"",bytes);
+      const result=await dev.client.request(op,op==="N"?"2":"",bytes);
       feedback("usbWifiFeedback","");
       return result;
     }catch(e){

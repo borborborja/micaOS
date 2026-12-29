@@ -3,8 +3,15 @@
 # other devices. The Bluetooth controller is Android's local netsim simulator.
 set -euo pipefail
 umask 077
+export MICA_TEST_LAN=0
+lanflags=()
+if [[ $# -eq 1 && "$1" == "--lan" ]]; then
+  export MICA_TEST_LAN=1
+  lanflags=(-DMICA_LAN_TEST -pthread -lmbedtls -lmbedx509)
+  shift
+fi
 if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--local" ) ]]; then
-  echo "Usage: tools/check_android_ble.sh [--local]" >&2
+  echo "Usage: tools/check_android_ble.sh [--local|--lan]" >&2
   exit 2
 fi
 cd "$(dirname "$0")/.."
@@ -84,7 +91,7 @@ if [[ $# -eq 0 ]]; then
   c++ -std=c++17 -Wall -Wextra -Werror -O2 -fsanitize=undefined -fno-sanitize-recover=all \
     -Itests/ble -Itests/host -IHaloWatch/src tests/ble/watch_peer.cpp HaloWatch/src/studio.cpp \
     -DMICA_BACKUP_TEST -Ibuild/mbedtls-3.6.6/include -Lbuild/mbed-host/library HaloWatch/src/backup.cpp \
-    -lmbedcrypto -lz -o "$ANDROID_AVD_HOME/watch"
+    ${lanflags[@]+"${lanflags[@]}"} -lmbedcrypto -lz -o "$ANDROID_AVD_HOME/watch"
 fi
 for ((i=0;i<120;i++)); do
   if ! kill -0 "$emulator_pid" 2>/dev/null; then tail -20 "$ANDROID_AVD_HOME/log"; exit 1; fi
@@ -107,6 +114,9 @@ for ((i=0;i<120;i++)); do
       fi
       sleep 1
     done
+    if [[ "$MICA_TEST_LAN" == 1 ]]; then
+      adb -s "$serial" emu redir add udp:41484:41482 | grep -q '^OK'
+    fi
     if [[ $# -eq 1 ]]; then
       MICA_NETSIM="" MICA_TEST_CALENDAR=1 MICA_TEST_WRIST=1 tools/check_android.sh "$serial"
     else

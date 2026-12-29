@@ -108,14 +108,14 @@ function makeWorkshop(host,service) {
   }
   const wifiPanel=MicaWireless.remote($("wifiRemote"),{
     async request(op,bytes){
-      if(!online)throw Error("Connecta la Mica a Bluetooth i torna a obrir les xarxes.");
+      if(!online)throw Error("Connecta la Mica i torna a obrir les xarxes.");
       if(busy||!active||removed)throw Error("Acaba primer la transferència i torna-hi.");
       if(!device?.demo && pairedVersion && /^0\.9\.0-rc(?:[0-9]|1[01])$/.test(pairedVersion))
         throw Error("Actualitza micaOS a la RC12 per gestionar les xarxes.");
       setBusy(true);
       try{
         if(arrangeCheck)await arrangeCheck;
-        const result=await requestStudio(op,"",bytes);
+        const result=await requestStudio(op,op==="N"&&service.networkLabels?"2":"",bytes);
         if(op==="W")service.networkChanged?.(result);
         return result;
       }finally{setBusy(false);report("")}

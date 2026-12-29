@@ -28,6 +28,6 @@ else
   tools/firmware.sh
 fi
 tools/firmware.sh --test-qemu
-for test in smoke scenario screen portal rollback factory routes; do
+for test in smoke scenario screen portal rollback factory routes pocket_lan; do
   python3 "tests/qemu/$test.py" | tee "$root/$test.log"
 done

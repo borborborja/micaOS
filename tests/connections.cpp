@@ -5,6 +5,27 @@
 using namespace Mica::Connections;
 
 int main(){
+  Dock charging;
+  assert(!charging.sample(true,true,true,100));
+  assert(charging.station(Order::Bluetooth)==Order::Bluetooth);
+  charging.setting=Dock::on|50;
+  assert(!charging.sample(true,true,true,49));
+  assert(charging.sample(true,true,true,50));
+  assert(charging.station(Order::Manual)==Order::Wifi);
+  assert(charging.station(Order::Bluetooth)==Order::Wifi);
+  assert(charging.sample(true,true,true,100));
+  assert(!charging.sample(true,false,true,100));
+  assert(charging.station(Order::Manual)==Order::Manual);
+  assert(!charging.sample(false,true,true,80));
+  assert(!charging.sample(true,true,false,80));
+  assert(!charging.sample(true,true,true,101));
+  charging.setting=Dock::on;
+  assert(!charging.sample(true,true,true,-1));
+  assert(charging.sample(true,true,true,0));
+  charging.setting=Dock::on|100;
+  assert(!charging.sample(true,true,true,99));
+  assert(charging.sample(true,true,true,100));
+  assert(!Dock::valid(255) && !Dock::valid(101) && Dock::valid(228));
   assert(decode(0)==Order::Manual && decode(1)==Order::Bluetooth && decode(2)==Order::Wifi);
   for(int n=3;n<256;n++)assert(decode(n)==Order::Manual);
   Policy p;

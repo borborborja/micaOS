@@ -2,6 +2,9 @@
 // channel models screen taps and inspects synthetic cards. Never echo user data.
 #define MICA_NODE_TEST 1
 #include "watch.h"
+#ifdef MICA_LAN_TEST
+#include "lan_peer.h"
+#endif
 #include <iostream>
 #include <chrono>
 #include <cctype>
@@ -98,6 +101,28 @@ static int commandLine(const std::string &message){
     }
     return status;
   }else if(message=="poll"){}
+#ifdef MICA_LAN_TEST
+  else if(message=="plug"){
+    auto &list=Mica::Wireless::laboratory;
+    assert(list.prefer({"Prova","test-only-secret"}));
+    auto &station=Mica::Wireless::fixtureStatus;
+    station=list.view();station.last=1;station.state=Mica::Wireless::Link::Connected;
+    Mica::Connections::associated=true;
+    Mica::Connections::order=Mica::Connections::Order::Wifi;
+    issueOnly=false;
+    Mica::Connections::dock.sample(true,true,true,50);
+  }
+  else if(message=="home")Mica::Wireless::laboratory.trust[0]=Mica::Wireless::Home;
+  else if(message=="untrust")Mica::Wireless::laboratory.trust[0]=Mica::Wireless::Internet;
+  else if(message=="full"){powerSample.percent=100;Mica::Connections::dock.sample(true,true,true,100);}
+  else if(message=="unplug"){powerSample.usb=false;Mica::Connections::dock.sample(true,false,true,100);}
+  else if(message=="ble-first")Mica::Connections::order=Mica::Connections::Order::Bluetooth;
+  else if(message=="wifi-first")Mica::Connections::order=Mica::Connections::Order::Wifi;
+  else if(message=="check-local")return !Phone::snapshot().local;
+  else if(message=="check-ble")return Phone::snapshot().local || Phone::snapshot().mode!=Phone::Connected;
+  else if(message=="check-grant")return !Mica::Connections::dock.authorized;
+  else if(message=="check-private")return Mica::Connections::dock.ready || Phone::Lan::runtime.load()->ch.run;
+#endif
   else if(message=="check-offer")return !offered;
   else if(message=="node-show")return !offered||!nodeReply(R"({"op":"state","phase":"review","setup":true,"url":"wss://server.example.test/"})");
   else if(message=="node-decline"){
@@ -289,6 +314,12 @@ static int sample(int16_t *stereo,size_t frames){
   return int(frames);
 }
 int main(){
+#ifdef MICA_LAN_TEST
+  signal(SIGPIPE,SIG_IGN);
+  Phone::Lan::Socket socket;
+  assert(socket.open(0x7f000001,SOCK_STREAM,Phone::Lan::port));
+  LocalFixture::PeerServer server;
+#endif
   assert(four("Són quatre.")&&four("4")&&!four("14")&&!four("quadre"));
   setenv("TZ","UTC0",1);tzset();Mica::settings.zone=1;
   inputFixture=sample;
@@ -343,6 +374,12 @@ int main(){
     tickClock();
     int status=commandLine(message);
     alarms();Studio::poll();Phone::poll();VoiceBackup::poll();
+#ifdef MICA_LAN_TEST
+    if(auto *r=Phone::Lan::runtime.load()){
+      if(!r->ch.run)server.stop();
+      else if(!server.worker.joinable() && r->job==Phone::Lan::Serving)server.start(socket,true);
+    }
+#endif
     if(scheduled)runJob();
     respond(status);
   }

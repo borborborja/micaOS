@@ -237,7 +237,7 @@ static void phone_layout(const HaloView &v) {
     l.finish();
     return;
   }
-  l.label(t_title,"Bluetooth",CX,62,TEXT);
+  l.label(t_title,s.local?"Pocket · Wi-Fi":"Bluetooth",CX,62,TEXT);
   if (s.mode==Phone::Connected) {
     l.label(t20,s.saveFailed?tr({"Could not save","Error al guardar","Error en desar","Errore salvataggio"}):
         tr({"Phone connected","Móvil conectado","Mòbil connectat","Telefono connesso"}),CX,109,s.saveFailed?0xFFABA0:tint());

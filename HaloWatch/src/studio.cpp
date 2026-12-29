@@ -386,7 +386,8 @@ static const char *layoutChange(Transfer &t,bool apply){
 // No credential or digest of a saved credential crosses this boundary.
 void networkReply(Transfer &t,const Mica::Wireless::View &v){
   t.sent=0;t.lines=v.count+2;
-  snprintf(t.replies[0],replySize,"@%08lxN|1|%08lx|%u|%u|%u|%u",(unsigned long)t.token,
+  const bool labels=t.op=='N'?t.keyVersion=='2':t.data.get() && t.data.get()[1]==2;
+  snprintf(t.replies[0],replySize,"@%08lxN|%c|%08lx|%u|%u|%u|%u",(unsigned long)t.token,labels?'2':'1',
     (unsigned long)v.revision,unsigned(v.enabled),unsigned(v.last),unsigned(v.state),unsigned(v.count));
   for(unsigned i=0;i<v.count;++i){
     const auto &name=v.names[i];
@@ -396,6 +397,7 @@ void networkReply(Transfer &t,const Mica::Wireless::View &v){
     const char *digits="0123456789abcdef";
     auto *out=line+prefix;
     while(*p){*out++=digits[*p>>4];*out++=digits[*p&15];++p;}
+    if(labels){*out++='|';*out++=char('0'+name.trust);}
     *out=0;
   }
   snprintf(t.replies[v.count+1],replySize,"@%08lx=",(unsigned long)t.token);
@@ -418,6 +420,7 @@ const char *networks(Transfer &t,bool commit){
   else{
     offer.kind=Kind::NetworkEdit;offer.crc=t.crc;offer.bytes=t.size;
     offer.entities=next.count;offer.parts=next.enabled?1:0;
+    for(unsigned i=0;i<next.count;i++)if(next.names[i].trust)offer.trustedNetworks++;
     if(next.count)strcpy(offer.host,next.names[0].ssid);
     const auto old=Mica::Wireless::read();
     for(unsigned i=0;i<old.count;i++)if(next.find(old.names[i].ssid)<0)offer.controls++;
@@ -881,7 +884,10 @@ bool input(Link source,const void *frame,size_t bytes) {
     // Keep @K<nonce> and its v1 response byte-for-byte compatible with RC7.
     if(bytes!=10 && !(bytes==11 && p[10]>='2' && p[10]<='4'))return false;
     t.keyVersion=bytes==11?p[10]:'1';
-  } else if(op=='?' || op=='D' || op=='I' || op=='N' || op=='J' || op=='Q') {
+  } else if(op=='N'){
+    if(bytes!=10 && !(bytes==11 && p[10]=='2'))return false;
+    t.keyVersion=bytes==11?'2':'1';
+  } else if(op=='?' || op=='D' || op=='I' || op=='J' || op=='Q') {
     if(bytes!=10 || (op=='I' && (source!=Link::Phone || !profile.info)))return false;
   } else if(op=='-' || op=='S') {
     if(bytes!=19)return false;

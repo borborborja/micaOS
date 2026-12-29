@@ -129,7 +129,7 @@ abstract class DevicePage extends Activity {
     for(boolean usb:new boolean[]{false,true}){
       RadioButton b=new RadioButton(this);b.setId(View.generateViewId());b.setSaveEnabled(false);
       b.setText(usb?"USB"+(usbConnected(this)?" · Cable detectat":" · Cable de dades"):
-        "Bluetooth"+(bt?" · Connectada":link!=null&&link.watchLocked?" · Desbloqueja la Mica":" · Sense connexió"));
+        (link!=null && (link.connected || link.limited())?link.channel():"Bluetooth o Wi-Fi")+(bt?" · Connectada":link!=null&&link.watchLocked?" · Desbloqueja la Mica":" · Sense connexió"));
       b.setTextSize(15);b.setTextColor(INK);b.setButtonTintList(ColorStateList.valueOf(MINT));b.setMinHeight(dp(48));
       modes.addView(b,new RadioGroup.LayoutParams(-1,-2));if(usb==cable)modes.check(b.getId());
       b.setOnCheckedChangeListener((v,on)->{if(on)cable=usb;});
@@ -142,7 +142,7 @@ abstract class DevicePage extends Activity {
     if(UsbService.busy()){error("Espera que acabi la instal·lació USB.");return;}
     if(!cable){
       if(link==null||!link.connected||link.watchLocked||link.limited())
-        error("Connecta la Mica per Bluetooth i desbloqueja-la, o tria USB.");
+        error("Connecta la Mica a Pocket i desbloqueja-la, o tria USB.");
       else next.run();
       return;
     }

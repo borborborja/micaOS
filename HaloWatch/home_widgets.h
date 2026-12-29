@@ -140,7 +140,7 @@ static void widgetLayout(Layer &l){
     }
     case 'V':
       headline="OpenClaw";
-      snprintf(detail,sizeof(detail),"%s · %s",Phone::snapshot().mode==Phone::Connected?"Bluetooth":"Wi-Fi",
+      snprintf(detail,sizeof(detail),"%s · %s",Phone::snapshot().mode==Phone::Connected && !Phone::snapshot().local?"Bluetooth":"Wi-Fi",
         ui.textOnly()?tr({"Text","Texto","Text","Testo"}):tr({"Voice","Voz","Veu","Voce"}));
       break;
     case 'H':

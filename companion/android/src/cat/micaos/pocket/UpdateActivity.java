@@ -50,7 +50,7 @@ public final class UpdateActivity extends DevicePage {
     LinearLayout box=card();
     heading(box,"Sense cable · OTA",PocketArt.BT,MINT);
     if(current!=null&&signed&&current.pocketAvailable())label(box,"Beta "+BETA+" disponible a Pocket",16,MINT);
-    label(box,"Envia una actualització signada per Bluetooth. La Mica conserva les dades.",15,MUTED);
+    label(box,"Envia una actualització signada des de Pocket. La Mica conserva les dades.",15,MUTED);
     button(box,"Actualitza per OTA",MINT,this::ota);
     button(box,"Per Wi-Fi des del rellotge",INK,this::wifi);
     box=card();
@@ -86,9 +86,9 @@ public final class UpdateActivity extends DevicePage {
   private void ota(){
     screen=Screen.OTA;page("Actualització OTA");
     LinearLayout box=card();
-    heading(box,"Bluetooth",PocketArt.BT,MINT);
+    heading(box,linked()?link.channel():"Bluetooth o Wi-Fi",linked()&&link.wifi()?PocketArt.WIFI:PocketArt.BT,MINT);
     label(box,linked()?"Mica connectada. Comprova la versió abans d’enviar res.":
-      "Pots verificar un paquet ara. Per comparar-lo i enviar-lo, connecta la Mica per Bluetooth i desbloqueja-la.",15,MUTED);
+      "Pots verificar un paquet ara. Per comparar-lo i enviar-lo, connecta la Mica a Pocket i desbloqueja-la.",15,MUTED);
     if(!linked())button(box,"Torna a Rellotge",INK,this::finish);
     if(signed)button(box,"Comprova la versió inclosa",MINT,()->check(Source.POCKET,null));
     label(box,"Per estrenar l’OTA amb una Mica anterior, actualitza-la una vegada per USB i conserva les dades.",14,MUTED);
@@ -175,7 +175,7 @@ public final class UpdateActivity extends DevicePage {
     label(box,origin+" · "+update.version.title(),16,INK);
     label(box,"Signatura verificada · SHA-256 "+update.shortHash,14,MUTED);
     if(installed==null){
-      label(box,"Falta comparar-lo amb la versió del rellotge. Connecta la Mica per Bluetooth i torna a comprovar-ho. Amb la beta 7 o anterior cal actualitzar per USB una vegada.",15,MUTED);
+      label(box,"Falta comparar-lo amb la versió del rellotge. Connecta la Mica a Pocket i torna a comprovar-ho. Amb la beta 7 o anterior cal actualitzar per USB una vegada.",15,MUTED);
       button(box,"Torna a Rellotge",MINT,this::finish);
       button(body,"Actualitza per USB",INK,()->usb(false));
       return;
@@ -190,7 +190,7 @@ public final class UpdateActivity extends DevicePage {
       button(body,"Torna-ho a comprovar",INK,this::ota);return;
     }
     label(box,"Mantén Pocket obert i la Mica a prop. Pot trigar uns minuts. Compara el codi i confirma a la Mica l’enviament i, després, el reinici.",15,INK);
-    button(box,"Envia per Bluetooth",MINT,()->{
+    button(box,"Envia per "+(link==null?"Pocket":link.channel()),MINT,()->{
       if(!linked()||owner.isEmpty()||!owner.equals(link.peer())){failed("L’enllaç ha canviat. Torna a comprovar la Mica.");return;}
       permit(true,()->run("Actualitzant per OTA",()->{
         try(BackupWire wire=new BackupWire(port(),this::progress)){update.send(wire,installed);}
@@ -201,7 +201,7 @@ public final class UpdateActivity extends DevicePage {
   }
   private void done(UpdateWire.Version version){
     page("Reinici autoritzat");
-    label(card(),"La Mica ha verificat "+version.title()+". Quan aparegui l’esfera, reconnecta-la per Bluetooth i comprova la versió.",16,MINT);
+    label(card(),"La Mica ha verificat "+version.title()+". Quan aparegui l’esfera, reconnecta-la a Pocket i comprova la versió.",16,MINT);
     button(body,"Torna a Rellotge",MINT,this::finish);
   }
   @Override void failed(String reason){

@@ -28,6 +28,30 @@ La primera vegada, [instal·la micaOS per USB](guia.md). A partir d’aquí, tri
 
 **Es pot compartir internet per Bluetooth?** L’[ESP32-S3 admet Bluetooth Low Energy](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/bt-architecture/overview.html) i [Wi-Fi de 2,4 GHz](https://docs.espressif.com/projects/esp-hardware-design-guidelines/en/latest/esp32s3/product-overview.html). El perfil clàssic PAN que utilitza la [compartició Bluetooth d’Android](https://android.googlesource.com/platform/packages/modules/Connectivity/+/refs/heads/main/Tethering/src/com/android/networkstack/tethering/Tethering.java) queda fora de les capacitats del xip. Pocket i Mica Web poden fer peticions concretes i passar el resultat per Bluetooth. Connectar el cable USB o emparellar el rellotge per si sol tampoc li dona internet.
 
+## Pocket a la Wi-Fi de casa
+
+Disponible amb [Mica Pocket 0.9.0-rc15.12](pocket.md) i el firmware **beta 12**. L’accés local ve desactivat. L’USB només ha de donar corrent al rellotge. Pots endollar-lo al carregador i utilitzar el mòbil sense cable.
+
+1. Vincula la Mica a Pocket per **Bluetooth** i desbloqueja-la. A Android, obre **Rellotge → Wi-Fi amb USB**. També hi arribes tocant la icona de connexió de dalt.
+2. Activa **Mantén la Wi-Fi activa**, tria el mínim de bateria i prem **Autoritza i activa**. La primera vegada, el rellotge i el mòbil intercanvien les credencials per Bluetooth. El mínim inicial és del **50 %**. El pots ajustar del 0 al 100 % en passos de cinc punts. Al canell és a **Ajustos → Connexions → Wi-Fi amb USB**.
+3. Entra a **Xarxes de la Mica → Llegeix les xarxes** i autoritza la consulta al canell. A la xarxa protegida que vulguis, obre **Accés local**, tria **Casa** o **De confiança** i toca **Desa a la Mica**. Comprova el codi i accepta el canvi al rellotge.
+4. Si ho prefereixes, posa l’etiqueta directament a **Ajustos → Wi-Fi → Xarxes conegudes**. Toca la xarxa i després **Només internet**. També pots canviar l’etiqueta des del punt d’accés de la Mica o amb el gestor de la mateixa versió de Mica Web.
+5. Connecta el mòbil a la mateixa xarxa local. A **Ajustos → Connexions**, tria **Wi-Fi » Bluetooth** si vols passar a la Wi-Fi encara que tinguis el mòbil al costat. Amb **Bluetooth » Wi-Fi**, Pocket manté el Bluetooth mentre funcioni, pot passar a la Wi-Fi si el perd i torna al Bluetooth quan el detecta. Amb **Quan calgui**, la Wi-Fi té preferència mentre compleixis les condicions d’alimentació.
+
+| Connexions | Bateria mínima | Permís per xarxa |
+|---|---|---|
+| ![Tria de prioritat amb el botó Wi-Fi amb USB](previews/connections-ca.png) | ![Wi-Fi amb USB activada a partir del 50 %](previews/dock-ca.png) | ![Selector de Casa, De confiança i Només internet](previews/wifi-trust-ca.png) |
+
+**Casa** i **De confiança** donen el mateix permís. **Preferida** indica quina xarxa prova primer el rellotge. Les xarxes que ja tenies desades, les que recuperes d’un perfil i les que canvies de clau comencen amb **Només internet**. Les obertes sempre mantenen aquesta opció. La Mica només anuncia el servei de Pocket a les xarxes autoritzades. Pocket escolta els anuncis i verifica el rellotge abans de deixar el Bluetooth. No cal introduir cap adreça IP ni obrir ports al router.
+
+**Exemple amb el 50 %.** Amb un 49 % el rellotge segueix la prioritat habitual. Endollat i amb un 50 % o més, manté la Wi-Fi activa encara que s’apagui la pantalla o s’aturi la càrrega al 100 %. Si el desendolles o baixa del mínim, es tanca l’accés local i es recupera la prioritat anterior. Si poses en pausa **Usa el Wi-Fi**, es respecta la pausa.
+
+**Comprova la icona** al costat de **Connectada** o **Bloquejada**. Indica el canal que Pocket està utilitzant. Tens els mateixos controls i les mateixes confirmacions. Si vols mantenir-los amb el mòbil en segon pla, activa **Sempre connectada**. Canviar la pantalla, l’esfera o el volum amb el rellotge bloquejat requereix **Sempre actiu** al canell. Les operacions protegides continuen demanant el desbloqueig.
+
+**Per retirar l’accés**, torna a **Només internet** a la xarxa corresponent. Si era la xarxa en ús, l’enllaç local es tancarà. Per retirar el permís del mòbil de totes les xarxes, utilitza **Wi-Fi amb USB → Retira l’accés local**. Es conserven les xarxes i la vinculació Bluetooth.
+
+**Si es queda amb Bluetooth**, obre **Wi-Fi amb USB** i revisa el nivell, l’etiqueta de la xarxa activa i la prioritat. Les xarxes de convidats poden aïllar els dispositius. Deixa que acabi qualsevol transferència abans de canviar de canal. Si cal, recull el [diagnòstic](diagnostic.md) amb el rellotge connectat.
+
 ## Tria la prioritat al rellotge
 
 Amb el firmware **USB beta 3** o posterior de [Mica Pocket](pocket.md), obre **Ajustos → Connexions**. A dalt veuràs l’enllaç actiu i, si escau, el nom de la xarxa. Els botons de baix obren Bluetooth i les xarxes desades. El rellotge conserva la tria quan l’apagues.
@@ -38,11 +62,9 @@ Amb el firmware **USB beta 3** o posterior de [Mica Pocket](pocket.md), obre **A
 | **Wi-Fi » Bluetooth** | La Mica prioritza una xarxa coneguda. Si no n’hi ha cap a l’abast, utilitza el mòbil vinculat. Pot conservar Bluetooth per a funcions del mòbil, com les notificacions. |
 | **Quan calgui** | És la tria inicial. La Wi-Fi s’activa per a les operacions que la necessiten i s’apaga en acabar. Estalvia bateria. |
 
-![Ordre de connexions i accés a les xarxes](previews/connections-ca.png)
+Amb **Wi-Fi amb USB** activat i el nivell assolit, el rellotge conserva la Wi-Fi encara que el Bluetooth tingui prioritat. Els dos ordres automàtics mantenen la connexió fins i tot amb la pantalla apagada i gasten més bateria. Si no hi ha cap xarxa disponible, la Mica espacia els intents fins a cinc minuts. Pots aturar-los amb **Ajustos → Wi-Fi → Usa el Wi-Fi** sense esborrar la llista. Si desconnectes el mòbil al rellotge, cal tornar a activar Bluetooth. Per rebre la connexió amb Pocket en segon pla, activa **Sempre connectada** al telèfon.
 
-Els dos ordres automàtics mantenen la connexió fins i tot amb la pantalla apagada i gasten més bateria. Si no hi ha cap xarxa disponible, la Mica espacia els intents fins a cinc minuts. Pots aturar-los amb **Ajustos → Wi-Fi → Usa el Wi-Fi** sense esborrar la llista. Si desconnectes el mòbil al rellotge, cal tornar a activar Bluetooth. Per rebre la connexió amb Pocket en segon pla, activa **Sempre connectada** al telèfon.
-
-En parlar per Bluetooth, Pocket processa la petició. Per parlar per Wi-Fi sense el telèfon cal configurar [Mica Pont](pocket.md). Si només has configurat Pocket i hi ha Bluetooth, la veu continua al mòbil. Les notes es graven al rellotge i requereixen autorització per transferir-les al mòbil. Per a [còpies per Wi-Fi](copies-audio.md) cal WebDAV. Canviar de prioritat no inicia el micròfon, no autoritza còpies i no trasllada una conversa en curs entre serveis.
+Quan Pocket està enllaçat per Bluetooth o per la Wi-Fi local, pot processar la petició. Per parlar per Wi-Fi sense el telèfon cal configurar [Mica Pont](pocket.md). Si només has configurat Pocket i hi ha Bluetooth, la veu continua al mòbil. Les notes es graven al rellotge i requereixen autorització per transferir-les al mòbil. Per a [còpies per Wi-Fi](copies-audio.md) cal WebDAV. Canviar de prioritat no inicia el micròfon, no autoritza còpies i no trasllada una conversa en curs entre serveis.
 
 ## Desa fins a cinc xarxes al canell
 
@@ -65,7 +87,7 @@ Obre **Installa-micaOS.html** amb Chrome o Edge per a ordinador i prem **Ja tens
 
 - **USB**. Connecta un cable de dades, deixa la Mica engegada i desbloquejada i allibera el port sèrie. Desactiva Bluetooth i tanca el panell. Obre **Connecta → USB → Gestiona les xarxes Wi-Fi per USB**.
 - **Bluetooth**. Desconnecta Pocket si l’estàs utilitzant. Obre **Bluetooth → Mostra el PIN Bluetooth** al canell, autoritza la connexió al navegador i prem **Gestiona les xarxes Wi-Fi**. Si el navegador no pot establir l’enllaç, utilitza USB o el panell.
-- **Pocket**. Enllaça la Mica i toca **Rellotge → Wi-Fi i punt d’accés → Xarxes de la Mica per Bluetooth**. S’obre el mateix editor al Taller. Android [limita l’accés a les xarxes desades](https://developer.android.com/reference/android/net/wifi/WifiManager#getConfiguredNetworks()) i [protegeix les claus](https://developer.android.com/reference/android/net/wifi/WifiConfiguration#preSharedKey). Escriu la clau quan afegeixis cada xarxa.
+- **Pocket**. Enllaça la Mica i toca **Rellotge → Wi-Fi i punt d’accés → Xarxes de la Mica**. S’obre el mateix editor al Taller. Android [limita l’accés a les xarxes desades](https://developer.android.com/reference/android/net/wifi/WifiManager#getConfiguredNetworks()) i [protegeix les claus](https://developer.android.com/reference/android/net/wifi/WifiConfiguration#preSharedKey). Escriu la clau quan afegeixis cada xarxa.
 
 Prem **Llegeix les xarxes** i autoritza la consulta a la Mica. Pots ordenar, afegir, canviar claus, oblidar o posar en pausa la connexió automàtica. Prem **Desa a la Mica** i confirma al rellotge. Les contrasenyes desades no surten del dispositiu. Si algú ha canviat la llista mentrestant, torna a llegir-la. En desconnectar, l’editor es buida.
 

@@ -398,7 +398,7 @@ static void claw_layout(const HaloView &v) {
   if (voiceWifi.active()) {voiceWifi.layout(l,paired());l.finish();return;}
   if (assistantSettings) {assistant_preferences(l);l.finish();return;}
   char header[38];
-  snprintf(header,sizeof(header),"%s · %s",mobile?"Bluetooth":"Wi-Fi",
+  snprintf(header,sizeof(header),"%s · %s",mobile?(phone.local?"Pocket Wi-Fi":"Bluetooth"):"Wi-Fi",
     ui.textOnly()?tr({"Text","Texto","Text","Testo"}):tr({"Voice","Voz","Veu","Voce"}));
   if (!busy && !phone.streaming) l.button(CX,46,218,43,header,CARD_HI,TEXT);
   else l.label(t24,header,CX,42,0xC7CCCC,.91f,202);
@@ -436,7 +436,7 @@ static void claw_layout(const HaloView &v) {
   }
   const char *hint=claw_hint(s.state);
   if (mobile) hint=phone.status[0] || phone.streaming ? phone.status:
-    tr({"Tap Bluetooth for reply or Wi-Fi","Toca Bluetooth para configurar","Toca Bluetooth per triar la resposta o el Wi-Fi","Tocca Bluetooth per configurare"});
+    tr({"Tap the header for voice or text","Toca el título para voz o texto","Toca el títol per triar veu o text","Tocca il titolo per voce o testo"});
   else if (online && s.excerpt[0]) hint=s.excerpt;
   else if (online && !hold) hint=tr({"Tap Mica to mute or interrupt","Toca para silenciar o interrumpir","Toca per silenciar o interrompre", "Tocca per silenziare o interrompere"});
   else if (!busy && s.state==Idle) hint=tr({"Tap Wi-Fi for voice or text","Toca Wi-Fi para voz o texto","Toca Wi-Fi per triar veu o text","Tocca Wi-Fi per voce o testo"});

@@ -47,6 +47,7 @@ body = phone.read_text()
 flat = "ble_hs_mbuf_to_flat(ctx->om,buf,sizeof(buf)-1,&n)"
 assert body.count(flat)==1 and body.count("auto handle=conn.load();")==1
 body = body.replace(flat, "(LabSerial::gatt?LabSerial::packet(buf,&n):"+flat+")")
+assert body.count("ble_att_mtu(handle)") == 1
 body = body.replace("ble_att_mtu(handle)", "(LabSerial::gatt?185:ble_att_mtu(handle))")
 body = body.replace("auto handle=conn.load();", "auto handle=conn.load(); if(LabSerial::gatt)return LabSerial::notify(p,n);")
 shutil.copyfile(HERE / "lab_gatt.h",phone.with_name("lab_gatt.h"))

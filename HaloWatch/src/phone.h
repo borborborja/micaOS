@@ -10,7 +10,7 @@ enum class VoiceGate:uint8_t { Legacy, Ready, Node, Chat, Dictation, Permission,
 struct Snapshot {
   Mode mode = Off;
   uint32_t pin = 0;
-  bool streaming = false, transferring = false;
+  bool streaming = false, transferring = false, local = false;
   bool access = false, permanent = false, resuming = false, saveFailed = false, forgetting = false;
   uint32_t session = 0;
   uint16_t level = 0;

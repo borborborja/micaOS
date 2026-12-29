@@ -64,7 +64,9 @@ final class NodeCheck {
       n.pair(setup);deliver(n,ack);n.locked();
       require(!n.confirming()&&n.status.contains("bloquejat"),"Lock did not interrupt");
       n.pair(setup);n.reset();
-      require(!n.confirming()&&n.status.contains("Bluetooth")&&p.getAll().isEmpty(),"Persisted aborted pairing");
+      require(!n.confirming()&&p.getAll().isEmpty(),"Persisted aborted pairing");
+      require(n.status.contains("perdut l’enllaç")&&n.status.contains("Torna a connectar"),
+        "Missing transport-independent recovery instructions");
     });
   }
   static void basic()throws Exception{

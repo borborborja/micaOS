@@ -62,9 +62,15 @@ final class DiagnosticReport {
       "Veu del canell autoritzada="+authorization(l,Main.VOICE_PEER)+", permís de micròfon="+yes(granted(ui,Manifest.permission.RECORD_AUDIO))+
       ", necessari per al dictat local del canell="+yes(mode==0)+"\n"+
       "Reconeixedor local disponible="+engine+", síntesi inicialitzada="+yes(ui.ttsReady())+", gravadora activa="+yes(Capture.active)+"\n"+
-      "Bluetooth · connectat="+yes(l.connected)+", limitat="+yes(l.limited())+", bloqueig conegut="+yes(l.watchLocked)+
+      (l.connected||l.limited()?l.channel():"Enllaç")+" · connectat="+yes(l.connected)+", limitat="+yes(l.limited())+", bloqueig conegut="+yes(l.watchLocked)+
       ", cerca o reconnexió="+yes(l.busy())+", esperant="+yes(l.waiting)+", permanent="+yes(l.permanent())+
       ", servei en segon pla="+yes(WristService.keeping(l))+"\n"+
+      "Wi-Fi amb USB · mòbil autoritzat="+yes(l.lan.allowed())+(l.lan.supported?
+        ", activada="+yes(l.lan.enabled)+", llindar="+l.lan.level+" %, xarxes de confiança="+l.lan.trustedCount+
+        ", USB="+yes((l.lan.flags&128)!=0)+", nivell assolit="+yes((l.lan.flags&1)!=0)+
+        ", xarxa actual autoritzada="+yes(l.lan.zone!=0)+", servei preparat="+yes((l.lan.flags&4)!=0)+
+        ", Bluetooth primer="+yes(!l.lan.first()):", sense lectura actual del rellotge")+
+      ", enllaç local actiu="+yes(l.wifi())+"\n"+
       "Permisos · cerca BLE="+yes(granted(ui,Manifest.permission.BLUETOOTH_SCAN))+", connexió BLE="+yes(granted(ui,Manifest.permission.BLUETOOTH_CONNECT))+
       ", notificacions="+yes(granted(ui,Manifest.permission.POST_NOTIFICATIONS))+", calendari="+yes(granted(ui,Manifest.permission.READ_CALENDAR))+
       ", excepció d’estalvi de bateria="+battery+"\n"+
@@ -126,7 +132,7 @@ final class DiagnosticReport {
       .append("\nMICA · última configuració recollida\n");
     if(state.config==null)out.append("Cap registre de la Mica disponible. Aquest informe només conté dades de Pocket.\n");
     else out.append(WatchDiagnostics.config(state.config,state.remoteTime));
-    out.append("\nCRONOLOGIA · UTC · hora de la Mica estimada a partir de la recepció per Bluetooth\n")
+    out.append("\nCRONOLOGIA · UTC · hora de la Mica estimada a partir de la recepció a Pocket\n")
       .append("Esdeveniments fora del límit local · Pocket ").append(state.droppedPhone).append(", Mica ").append(state.droppedWatch).append("\n");
     for(Row r:state.rows)out.append(stamp(r.time)).append(r.watch?"  Mica    ":"  Pocket  ").append(describe(r)).append('\n');
     return out.toString();

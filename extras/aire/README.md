@@ -14,7 +14,7 @@ Cinc esferes MICA2 independents per a la pantalla rodona de 466 × 466. Cada fit
 
 La **beta 10** de micaOS redueix la feina de dibuixar els fons en lliscar. El canvi és al motor del rellotge. Si ja hi tens una esfera Aire, [actualitza el firmware](../../docs/pocket-copies-ota.md) i conserva l’esfera instal·lada.
 
-A Mica Pocket 0.9.0-rc15.11, obre **Rellotge → Catàleg → Esferes**, tria una de les cinc esferes i toca **Instal·la i activa**. Confirma el canvi a la Mica. Amb USB beta 5 també pots obrir **Apps → Catàleg → Explora per Wi-Fi → Esferes** al rellotge sense el mòbil.
+A Mica Pocket 0.9.0-rc15.12, obre **Rellotge → Catàleg → Esferes**, tria una de les cinc esferes i toca **Instal·la i activa**. Confirma el canvi a la Mica. Amb USB beta 5 també pots obrir **Apps → Catàleg → Explora per Wi-Fi → Esferes** al rellotge sense el mòbil.
 
 Per activar-ne una altra o desinstal·lar-la, obre **Catàleg → Instal·lats** al mòbil o al rellotge. Consulta la [guia del catàleg](../../docs/cataleg.md).
 

@@ -8,6 +8,8 @@
 .wn .wnRow .wnName,.wn .wnRow .wnName:hover{flex:1;display:grid;gap:4px;justify-content:stretch;grid-template-columns:minmax(0,1fr);padding:4px;background:none;color:inherit;word-break:normal;overflow-wrap:anywhere;white-space:pre-wrap;text-align:left}
 .wn .wnName b,.wn .wnName small{display:block;color:inherit;line-height:1.36;min-width:0;font-size:15px;direction:ltr;unicode-bidi:isolate}
 .wn .wnName small{font-size:12px;color:var(--wn-text);font-weight:500;white-space:normal}
+.wn .wnTrust{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:-6px 0 6px;padding:2px 3px 8px;color:var(--wn-text);font:inherit;font-size:13px;border-bottom:1px solid #ffffff14}
+.wn .wnTrust select{width:auto;max-width:100%;margin:0;padding:7px 10px;min-height:44px;background:var(--wn-bg);color:var(--wn-mint);border-radius:13px;font-size:14px}
 .wn .wnRow .wnIcon,.wn .wnRow .wnIcon:hover{width:41px;height:44px;font-size:21px;padding:0}
 .wn .wnRed,.wn .wnRow .wnRed,.wn .wnRemove .wnRed{color:#ffb5ab}
 .wn .wnCheck input[type=checkbox]{appearance:none;box-sizing:border-box;cursor:pointer;position:relative;margin:0;padding:0;width:46px;min-height:0;height:28px;flex:none;border:0;border-radius:20px;background:#50605e}

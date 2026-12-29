@@ -9,7 +9,7 @@ import android.content.pm.PackageManager;
 import android.os.IBinder;
 import java.util.UUID;
 
-/** Owns a GATT session independently of the visible activity. A sticky
+/** Owns the phone transport independently of the visible activity. A sticky
  * restart can rejoin only the device the user explicitly opted into. */
 public final class WristService extends Service {
   private static final String CHANNEL="mica-companion";

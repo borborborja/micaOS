@@ -1,10 +1,20 @@
 # Validació de micaOS
 
+## Pocket 0.9.0-rc15.12 · Wi-Fi de confiança mentre la Mica està endollada
+
+[Configura el mòbil i el rellotge](connexions.md#pocket-a-la-wi-fi-de-casa) · [Diagnòstic](diagnostic.md) · [Actualitzacions i còpies](pocket-copies-ota.md)
+
+- Hem actualitzat la beta 11 en un emulador Android sense canviar el paquet, el certificat ni l’usuari d’Android. L’APK té SHA-256 `a80c81240c7f47f2bbebc18bc93e2375f140dd3187072575c648d6d2210fee98`. Pocket, Mica Web i el fitxer `.micabeta` contenen la mateixa imatge signada de 3.229.792 bytes amb SHA-256 `33fbd2449606679caaaac87ce3e85e412889a7b4058b7a6d9b3de7151a382bb1`.
+- Amb `tools/check_android_ble.sh --lan` hem vinculat el mòbil per Bluetooth una vegada, hem marcat **Casa** des de Pocket i hem canviat l’etiqueta a **De confiança** per Wi-Fi. El banc de proves combina un emulador Android amb el Bluetooth de Netsim, el codi del rellotge i una xarxa local de laboratori. Hem comprovat la icona del canal, el canvi de bateria mínima, els controls d’aparença, el bloqueig, el retorn al Bluetooth i la retirada de l’autorització.
+- Les proves natives cobreixen el canvi de versió de les xarxes desades, les claus noves, les xarxes obertes, els perfils restaurats, la pèrdua de confiança i la falta de lectura de la bateria. Comprovem el llindar just per sota, al mínim, al 100 % amb USB i després de desendollar. Amb mbedTLS comprovem els certificats dels dos extrems, els anuncis de descoberta i els límits dels missatges.
+- Amb `tests/qemu/pocket_lan.py` en un ESP32-S3 emulat hem generat la identitat al rellotge, hem guardat l’autorització i un llindar del 55 % i hem desactivat la funció després de reiniciar. Les proves de navegador cobreixen el canvi de confiança al panell i la compatibilitat de Mica Web amb les imatges de les betes 8 a 11.
+- **Pendent en maquinari.** Prova una xarxa de casa de 2,4 GHz amb el mòbil i la Waveshare 1.75C. Comprova la transició amb el rellotge bloquejat i el mòbil en segon pla. Verifica el 100 % endollat, la desconnexió del cable, la retirada del permís de xarxa i el retorn al Bluetooth en un router que aïlli els clients. Les proves de laboratori no mesuren el consum real.
+
 ## Pocket 0.9.0-rc15.11 · Recuperació del xat, àudio i càrrega
 
 [OpenClaw i veu](openclaw-node.md) · [Gestos i bateria](gestos.md) · [Diagnòstic](diagnostic.md) · [Actualitzacions i còpies](pocket-copies-ota.md)
 
-- L’actualització des de la beta 10 conserva el paquet, el certificat i l’usuari d’Android a l’emulador. L’APK té SHA-256 `083ec8880c3c8e6768be2f3d3bdcec52bd59aa762e8d47dc8f2e57cbba5ceb9b`. La imatge del firmware de 3.203.463 bytes té SHA-256 `9e4999391fa9a5715d603bcc8ab458c1b26561272038af6d3dfcab3bc1a1d527`.
+- L’actualització des de la beta 10 conserva el paquet, el certificat i l’usuari d’Android a l’emulador. L’APK té SHA-256 `083ec8880c3c8e6768be2f3d3bdcec52bd59aa762e8d47dc8f2e57cbba5ceb9b`. La imatge del firmware de 3.203.712 bytes té SHA-256 `9e4999391fa9a5715d603bcc8ab458c1b26561272038af6d3dfcab3bc1a1d527`.
 - En un ESP32-S3 emulat hem provat l’OTA signada inclosa a l’APK, l’arrencada, el retorn a la versió anterior en interrompre la validació i la restauració selectiva per USB i Bluetooth després de reiniciar.
 - Hem provat Pocket en Android emulat amb QEMU i un servidor local d’OpenClaw 2026.12.23. Hem aprovat per separat el node i el xat i hem verificat que la prova del dictat detecta l’absència d’un proveïdor sense enviar àudio. També hem recuperat el xat amb un codi nou mantenint la identitat. Les proves de transcripció reeixida utilitzen un servidor simulat.
 - Per Bluetooth simulat hem provat una consulta amb veu autoritzada i el bloqueig sense permís. A QEMU hem comprovat l’escriptura d’àudio, l’error de sortida, el volum a zero i el reintent. A Android hem verificat el progrés, la pausa i el desplaçament en notes Ogg i WAV.

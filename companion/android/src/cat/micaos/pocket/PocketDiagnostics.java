@@ -23,6 +23,10 @@ final class PocketDiagnostics {
       case FOREGROUND:return "Pocket visible";
       case BACKGROUND:return "Pocket en segon pla";
       case LINK_START:return "Cerca Bluetooth iniciada";
+      case LAN_STATE:return "Wi-Fi local · "+pick(v,"sense xarxa al mòbil","sense anunci de la Mica",
+          "no s’ha obert la connexió","no s’ha pogut verificar l’enllaç","sessió interrompuda",
+          "permís de xarxa no disponible","canvi de canal ajornat");
+      case CHANNEL:return v==2?"Enllaç amb la Mica per Wi-Fi local":"Enllaç amb la Mica per Bluetooth";
       case SCAN_FAILED:return "Error de cerca BLE · "+v;
       case PAIR:return "Vinculació iniciada · vincle Android previ="+yes(v==1);
       case PAIR_FAILED:return "Vinculació interrompuda";

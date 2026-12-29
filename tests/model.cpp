@@ -409,6 +409,55 @@ static void panel() {
   assert(!fits(R"({"name":"A\u0000B"})") && !fits(R"({"x":{"y":{"z":1}}})"));
   assert(!fits(R"({"n": [1]})") && !fits("}") && !fits("{") && !fits("\"") && !configShape("{}\0",3));
 }
+static void trust(){
+  namespace Net=Mica::Wireless;
+  Net::Table original,next;
+  assert(original.prefer({"Oficina","test-abc"}) && original.prefer({"Casa","test-def"}));
+  assert(original.prefer({"Oberta",""}));
+  original.schema=Net::previousFormat;
+  original.trust[1]=Net::Home;
+  assert(original.migrate() && original.good() && original.trust[1]==Net::Internet);
+  const int slots[]={0,1,2};
+  uint8_t bytes[Net::maximum]{};
+  auto edited=original.view();
+  edited.names[1].trust=Net::Home;edited.names[2].trust=Net::Trusted;
+  auto n=Net::encode(bytes,edited,slots,3,true,nullptr,true);
+  assert(bytes[1]==2 && !Net::decode(bytes,n,original,next));
+  assert(next.trust[0]==Net::Internet && next.trust[1]==Net::Home && next.trust[2]==Net::Trusted);
+  auto state=next.view();state.last=2;assert(!state.trusted());
+  state.state=Net::Link::Connected;assert(state.trusted());
+  state.last=1;assert(!state.trusted());state.last=3;assert(state.trusted());
+  state.enabled=false;assert(!state.trusted());
+  auto saved=next;
+  // No trust by merge, malformed flag or open network.
+  bytes[2]=1;assert(Net::decode(bytes,n,original,next));bytes[2]=0;
+  bytes[Net::header]|=64;assert(Net::decode(bytes,n,original,next));
+  bytes[Net::header]|=128;assert(Net::decode(bytes,n,original,next));
+  // An older Pocket may reorder existing entries. Labels follow the saved
+  // credential, never its position or a new row using the same SSID.
+  const int legacy[]={2,0,1};
+  n=Net::encode(bytes,saved.view(),legacy,3,true);
+  assert(bytes[1]==1 && !Net::decode(bytes,n,saved,next));
+  assert(next.trust[0]==Net::Trusted && !next.trust[1] && next.trust[2]==Net::Home);
+  auto live=saved.view();live.last=2;live.state=Net::Link::Connected;
+  auto retained=next.view();next.retain(retained,saved,live);
+  assert(retained.last==3 && retained.trusted());
+  auto editedTable=next;editedTable.trust[2]=Net::Internet;
+  retained=editedTable.view();editedTable.retain(retained,saved,live);
+  assert(retained.state==Net::Link::Connected && !retained.trusted());
+  assert(editedTable.prefer({"Casa","new-password"}));
+  retained=editedTable.view();editedTable.retain(retained,saved,live);
+  assert(retained.state==Net::Link::Idle && !retained.last);
+  next.enabled=false;retained=next.view();next.retain(retained,saved,live);
+  assert(retained.state==Net::Link::Idle && !retained.last);
+  next.enabled=true;
+  next.remove(1);
+  assert(next.good() && next.trust[1]==Net::Home && !next.trust[2]);
+  assert(next.prefer({"Casa","test-changed"}) && !next.trust[0] && next.trust[1]==Net::Trusted);
+  next.remove(1);assert(next.prefer({"Oficina","test-abc"}) && !next.trust[0]);
+  assert(original.prefer({"Casa","test-def"}) && !original.trust[0]);
+  puts("Local access · opt-in only, legacy migration and reordering, no trust on open/replaced networks OK");
+}
 static void wireless(){
   using namespace Mica;
   using namespace Mica::Wireless;
@@ -459,6 +508,6 @@ static void wireless(){
   puts("Five Wi-Fi networks, priority and fallback, no credential echo, stale edits, migration and damaged frames OK");
 }
 int main() {
-  wireless();panel();clocks();spirit();game();alerts();transactions();
+  trust();wireless();panel();clocks();spirit();game();alerts();transactions();
   puts("Time, alarm, countdown, stopwatch, settings, mood, sync retry, X25519, consent, loss and rematch OK");
 }

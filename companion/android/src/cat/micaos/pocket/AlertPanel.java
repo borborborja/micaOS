@@ -31,7 +31,7 @@ final class AlertPanel {
     int n=link.prefs.getStringSet("allowed",Collections.emptySet()).size();
     if(n==0)return "Tria les apps que vols veure al canell";
     String source=n==1?"1 app":n+" apps";
-    return source+(link.authorized(Alerts.PEER)?" · Bluetooth":" · Configura les notificacions");
+    return source+(link.authorized(Alerts.PEER)?" · "+link.channel():" · Configura les notificacions");
   }
   private LinearLayout card(){
     LinearLayout p=ui.put(root,ui.group(LinearLayout.VERTICAL),12);
@@ -100,14 +100,14 @@ final class AlertPanel {
     if(!prefs.contains(Alerts.PEER)){
       if(prefs.getStringSet("allowed",Collections.emptySet()).isEmpty()){choose();return;}
       if(!WakeMirror.allowed(ui)){access();return;}
-      if(!link.connected||link.watchLocked){ui.status("Connecta la Mica per Bluetooth i desbloqueja-la.");return;}
+      if(!link.connected||link.watchLocked){ui.status("Connecta la Mica i desbloqueja-la.");return;}
     }
     ui.shareWithWatch(false);refresh();
   }
   private void test(){
     if(!link.connected||link.watchLocked||!link.authorized(Alerts.PEER)||!WakeMirror.allowed(ui))return;
     if(link.notices.capable())link.notices.test();
-    else link.send("N"+System.currentTimeMillis()/1000+"\tMica Pocket\tNotificació de prova · El Bluetooth funciona.");
+    else link.send("N"+System.currentTimeMillis()/1000+"\tMica Pocket\tNotificació de prova · "+link.channel());
     ui.status("Obre Notificacions al rellotge per veure la prova.");
   }
   void refresh(){
@@ -117,10 +117,10 @@ final class AlertPanel {
     boolean sent=permit&&authorized&&!link.watchLocked&&Alerts.listener()!=null;
     boolean quiet=link.settings!=null&&link.settings.quiet;
     String status=selected.isEmpty()?"Primer, tria una o més aplicacions.":!permit?"Falta el permís d’Android.":
-       !link.connected?"Connecta la Mica per Bluetooth.":link.watchLocked?"Desbloqueja la Mica.":
+       !link.connected?"Connecta la Mica a Pocket.":link.watchLocked?"Desbloqueja la Mica.":
        !authorized?"Falta autoritzar aquesta Mica.":!sent?"Esperant el servei d’Android…":
        quiet?"Al rellotge, desactiva No molestis per rebre notificacions.":
-       link.notices.capable()?"Actives · Bluetooth · Mica connectada":"Actives · Bluetooth · Notificacions de text";
+       "Actives · "+link.channel()+(link.notices.capable()?" · Mica connectada":" · Notificacions de text");
     message.setText(status);message.setTextColor(sent&&!quiet&&!selected.isEmpty()?MINT:PEACH);
     int gestures=link.settings==null?0:link.settings.gestures;
     String route=gestures==1?"Llisca amunt des de l’esfera.":gestures==2?"Llisca avall des de l’esfera.":

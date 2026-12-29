@@ -28,10 +28,10 @@ final class NetsimCheck {
   NetsimCheck(Instrumentation test) {
     this.test=test;app=test.getTargetContext();ui=test.getUiAutomation();
   }
-  private void stage(String label){
+  void stage(String label){
     Bundle b=new Bundle();b.putString("stage",label);test.sendStatus(0,b);
   }
-  private void shell(String command)throws IOException{
+  void shell(String command)throws IOException{
     try(InputStream p=new ParcelFileDescriptor.AutoCloseInputStream(ui.executeShellCommand(command))){
       while(p.read()!=-1){}
     }
@@ -42,7 +42,7 @@ final class NetsimCheck {
     if(response==null)throw new EOFException("Watch command "+command);
     return response;
   }
-  private void tap(String key)throws Exception{
+  void tap(String key)throws Exception{
     require("ok".equals(probe(key)),"Rejected tap "+key);
   }
   private void await(String command,String value,int seconds)throws Exception{
@@ -53,7 +53,7 @@ final class NetsimCheck {
     }while(SystemClock.elapsedRealtime()<end);
     throw new AssertionError("Watch condition missing "+command);
   }
-  private void check(String condition)throws Exception{await("check-"+condition,"ok",10);}
+  void check(String condition)throws Exception{await("check-"+condition,"ok",10);}
   private boolean linked(){
     boolean[] yes={false};
     test.runOnMainSync(()->yes[0]=address.equalsIgnoreCase(screen.link.peer()));
@@ -194,7 +194,7 @@ final class NetsimCheck {
     studio.until("!$('wifiRemote').querySelector('.wnName')");
     stage("Verified Wi-Fi read consent, W1, rejection, retry, private key at the peer and editor cleanup");
   }
-  private void decideKind(int kind,boolean accept)throws Exception{
+  void decideKind(int kind,boolean accept)throws Exception{
     long end=SystemClock.elapsedRealtime()+24000;
     do{
       String request=probe("review");
@@ -476,7 +476,7 @@ final class NetsimCheck {
     test.waitForIdleSync();
     Thread.sleep(1000);
   }
-  void run(String name)throws Exception{
+  void run(String name,boolean lan)throws Exception{
     require(name.matches("mica_[0-9a-f]{32}"),"Test control unavailable");
     try(LocalSocket control=new LocalSocket()){
       control.connect(new LocalSocketAddress(name,LocalSocketAddress.Namespace.ABSTRACT));
@@ -487,6 +487,7 @@ final class NetsimCheck {
       setup();
       try{
         pair(false);check("time");stage("Clock set over encrypted GATT");
+        if(lan){new LanCheck(test,this).run(screen);return;}
         // Model the first start of Pocket after a different app paired this
         // phone. Android and the watch still have the same bond.
         test.runOnMainSync(()->{
@@ -506,7 +507,7 @@ final class NetsimCheck {
       }
     }
   }
-  private void waitWatch(boolean locked)throws Exception{
+  void waitWatch(boolean locked)throws Exception{
     boolean[] ok={false};
     for(int i=0;i<240&&!ok[0];i++){
       test.runOnMainSync(()->{

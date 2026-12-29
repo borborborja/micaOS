@@ -35,8 +35,8 @@ function panelDemo(g,el,go,canvas){
     el("name").value=string(g.nickname(),25);
     el("name").setAttribute("aria-invalid","false");el("badname").hidden=true;
     return Object.assign(data,{name:el("name").value,city:string(g.cityName(),33),sample:true,ssid:string(g.wifiSSID(0),33),
-      wireless:{revision:g.wifiVersion(),enabled:!!g.wifiEnabled(),last:0,status:0,
-        rows:Array.from({length:g.wifiCount()},(_,i)=>({ssid:string(g.wifiSSID(i),33),secured:!!g.wifiSecure(i)}))},
+      wireless:{revision:g.wifiVersion(),enabled:!!g.wifiEnabled(),last:0,status:0,labels:true,
+        rows:Array.from({length:g.wifiCount()},(_,i)=>({ssid:string(g.wifiSSID(i),33),secured:!!g.wifiSecure(i),trust:g.wifiTrust(i)}))},
       version:string(g.buildNumber(),24),paired:false,clips,free:7370,session:"offline-sample",battery:76});
   }
   function apply(data){

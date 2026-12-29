@@ -1,5 +1,5 @@
-// Same W1 codec for the encrypted Mac profile, the authenticated access
-// point and Pocket. Readbacks contain SSIDs and protection flags only.
+// W1 keeps legacy clients and exported profiles independent of local access.
+// W2 is used only after an authenticated watch advertises the labels.
 const MicaWireless=(()=>{
   const enc=new TextEncoder(),text=new TextDecoder("utf-8",{fatal:true,ignoreBOM:true});
   const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");
@@ -24,36 +24,46 @@ const MicaWireless=(()=>{
     for(const entry of state.rows){
       if(!entry||!nameOK(entry.ssid)||seen.has(entry.ssid)||typeof entry.secured!=="boolean")throw fail();
       seen.add(entry.ssid);
-      rows.push({ssid:entry.ssid,secured:entry.secured});
+      const row={ssid:entry.ssid,secured:entry.secured};
+      if(state.labels===true){
+        const trust=entry.trust??0;
+        if(!Number.isInteger(trust)||trust<0||trust>2||trust&&!row.secured)throw fail();
+        row.trust=trust;
+      }
+      rows.push(row);
     }
-    return {rows,revision:state.revision,last:state.last,status:state.status,enabled:state.enabled};
+    return {rows,revision:state.revision,last:state.last,status:state.status,enabled:state.enabled,
+      ...(state.labels===true?{labels:true}:{})};
   }
   function read(lines){
-    const header=/^N\|1\|([a-f0-9]{8})\|([01])\|([0-5])\|([0-4])\|([0-5])$/.exec(lines[0]);
+    const header=/^N\|[12]\|([a-f0-9]{8})\|([01])\|([0-5])\|([0-4])\|([0-5])$/.exec(lines[0]);
     if(!header||+header[5]!==lines.length-1)throw fail();
+    const labels=header[0][2]==="2";
     const rows=lines.slice(1).map(s=>{
-      const match=/^W\|([01])\|((?:[0-9a-f]{2}){1,32})$/.exec(s);
+      const match=(labels?/^W\|([01])\|((?:[0-9a-f]{2}){1,32})\|([012])$/:/^W\|([01])\|((?:[0-9a-f]{2}){1,32})$/).exec(s);
       if(!match)throw fail();
-      return {ssid:text.decode(Uint8Array.from(match[2].match(/../g),v=>parseInt(v,16))),secured:match[1]==="1"};
+      return {ssid:text.decode(Uint8Array.from(match[2].match(/../g),v=>parseInt(v,16))),secured:match[1]==="1",trust:+match[3]};
     });
-    return check({revision:parseInt(header[1],16),enabled:header[2]==="1",last:+header[3],status:+header[4],rows});
+    return check({revision:parseInt(header[1],16),enabled:header[2]==="1",last:+header[3],status:+header[4],labels,rows});
   }
   function pack(state,merge=false){
     const {rows,enabled,revision}=state;
     check({...state,last:0,status:0,revision:merge?1:revision});
     if(merge && (!enabled||!rows.length))throw fail();
     const rev=merge?0:revision;
-    const out=[87,1,+merge,+enabled,rows.length,rev&255,(rev>>>8)&255,(rev>>>16)&255,rev>>>24];
+    const labels=!merge&&state.labels===true;
+    const out=[87,labels?2:1,+merge,+enabled,rows.length,rev&255,(rev>>>8)&255,(rev>>>16)&255,rev>>>24];
     for(const r of rows){
       const name=enc.encode(r.ssid);
+      const field=name.length|(labels?(r.trust??0)<<6:0);
       if(r.password===undefined){
         if(merge)throw fail();
-        out.push(name.length,255,...name);
+        out.push(field,255,...name);
       }else{
         const entry=make(r.ssid,r.password,!r.secured);
         if(entry.secured!==r.secured)throw fail();
         const key=enc.encode(entry.password);
-        out.push(name.length,key.length,...name,...key);
+        out.push(field,key.length,...name,...key);
         key.fill(0);
       }
     }
@@ -127,6 +137,7 @@ const MicaWireless=(()=>{
       const top=el("div","wnTop");top.append(el("strong","","Xarxes conegudes"),el("span","",state.rows.length+" / 5"));
       box.append(top);
       if(!opts.profile||!state.rows.length)box.append(el("p","wnHint",describe(state)));
+      if(state.labels&&!opts.profile)box.append(el("p","wnHint","Pocket només es connecta per Wi-Fi a Casa o en xarxes de confiança. Les xarxes obertes només serveixen per a internet."));
       state.rows.forEach((row,i)=>{
         const entry=el("div","wnRow");
         const name=button("",()=>{if(opts.before?.()!==false)opts.edit(row)},"wnName","Edita "+row.ssid);
@@ -136,6 +147,20 @@ const MicaWireless=(()=>{
         up.disabled=i===0;down.disabled=i===state.rows.length-1;
         const remove=button("−",()=>{removing=i;render();box.querySelector(".wnRemove button")?.focus({preventScroll:true})},"wnIcon wnRed","Oblida "+row.ssid);
         entry.append(name,up,down,remove);box.append(entry);
+        if(state.labels&&!opts.profile&&row.secured){
+          const label=el("label","wnTrust","Accés local");
+          const select=el("select");
+          select.setAttribute("aria-label","Accés local de "+row.ssid);
+          ["Només internet","De confiança","Casa"].forEach((value,k)=>{
+            const option=el("option","",value);option.value=String(k);select.append(option);
+          });
+          select.value=String(row.trust??0);
+          select.onchange=()=>{
+            row.trust=Number(select.value);changed();
+            box.querySelectorAll(".wnTrust select")[state.rows.slice(0,i).filter(r=>r.secured).length]?.focus({preventScroll:true});
+          };
+          label.append(select);box.append(label);
+        }
         if(removing===i){
           const ask=el("div","wnRemove");
           ask.append(el("p","","Vols oblidar «"+row.ssid+"»?"),
@@ -213,9 +238,10 @@ const MicaWireless=(()=>{
         const state=await host.request(op,payload,notice);
         if(generation!==epoch)return;
         if(op==="W" && (state.enabled!==pool.state.enabled || state.rows.length!==pool.state.rows.length ||
-           state.rows.some((row,i)=>row.ssid!==pool.state.rows[i].ssid || row.secured!==pool.state.rows[i].secured)))throw fail();
+           state.rows.some((row,i)=>row.ssid!==pool.state.rows[i].ssid || row.secured!==pool.state.rows[i].secured ||
+             (row.trust??0)!==(pool.state.rows[i].trust??0))))throw fail();
         original=state;pool.restore(state);editor.hidden=false;read.textContent="Torna a llegir";
-        hint.textContent="La Mica prova les xarxes quan cal i apaga la ràdio en acabar. Per compartir les dades del mòbil activa-hi el punt d’accés Wi-Fi de 2,4 GHz.";
+        hint.textContent="La Mica prova les xarxes de 2,4 GHz en l’ordre que triïs. En canviar la contrasenya, revisa també l’accés local.";
         const after=!state.enabled?"Wi-Fi en pausa.":state.rows.length?
           "La Mica les provarà quan el Bluetooth i el panell estiguin lliures.":"Ja no hi ha cap xarxa desada.";
         notice(op==="W"?"Canvis desats i verificats. "+after:"");

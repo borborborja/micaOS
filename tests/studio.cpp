@@ -511,6 +511,15 @@ static void networks(){
   assert(next()=="N|1|00000003|0|0|0|1" && next()=="W|1|4dc3b262696c" && next()=="=");
   assert(!table.enabled && table.count==1 && !table.rows[1].password[0]);
   linkType=Link::Phone;
+  assert(!send("@Ndeadbeef3") && send("@Ndeadbeef2"));
+  req=request();assert(req.kind==Kind::NetworkNames && decide(req.token,true));
+  assert(next()=="N|2|00000003|0|0|0|1" && next()=="W|1|4dc3b262696c|0" && next()=="=");
+  auto edit=table.view();edit.names[0].trust=Wifi::Home;
+  len=Wifi::encode(bytes,edit,order+1,1,true,nullptr,true);
+  transfer(string((char*)bytes,len),'W');
+  req=request();assert(req.trustedNetworks==1 && decide(req.token,true));
+  assert(next()=="N|2|00000004|1|0|0|1" && next()=="W|1|4dc3b262696c|2" && next()=="=");
+  assert(table.trust[0]==Wifi::Home && table.enabled);
   puts("Wi-Fi read consent, USB edit, no keys in replies, cancel, stale, lock, AP pause and forget OK");
 }
 static void productivity(){

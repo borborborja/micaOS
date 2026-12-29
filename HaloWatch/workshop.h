@@ -366,7 +366,8 @@ static bool prompt(const Studio::Ticket &offer,uint32_t firstFrame) {
         tr({"Remove","Quitar","Treu","Rimuovi"}),unsigned(offer.controls));
       l.label(t24,text,CX,108,TEXT,1,350);
       if(offer.entities)l.label(t24,offer.host,CX,151,color,1,365);
-      l.label(t20,offer.parts?tr({"Automatic","Automática","Automàtica","Automatica"}):
+      if(offer.trustedNetworks)snprintf(text,sizeof(text),tr({"Pocket · %u trusted","Pocket · %u de confianza","Pocket · %u de confiança","Pocket · %u affidabili"}),unsigned(offer.trustedNetworks));
+      l.label(t20,offer.trustedNetworks?text:offer.parts?tr({"Automatic","Automática","Automàtica","Automatica"}):
         tr({"Wi-Fi paused","Wi-Fi en pausa","Wi-Fi en pausa","Wi-Fi in pausa"}),CX,190,DIM);
     }
     snprintf(text,sizeof(text),"%08lx",(unsigned long)offer.crc);

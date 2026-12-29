@@ -394,9 +394,10 @@ bool persist(Table &next) {
   if(next.same(known))return true;
   next.advance();
   if(store.putBytes("wifi",&next,sizeof(next))!=sizeof(next))return false;
-  const auto current=next.view();
+  auto current=next.view();
   if(radio==Radio::Sync || radio==Radio::Test || Connections::working)cancelSync=true;
   portENTER_CRITICAL(&guard);
+  if(Connections::associated && !Connections::working)next.retain(current,known,wireless);
   known=next;
   wireless=current;
   portEXIT_CRITICAL(&guard);
@@ -883,6 +884,8 @@ void begin() {
     Wifi old;
     if(store.getBytes("wifi",&old,sizeof(old))==sizeof(old) && Wireless::valid(old))known.prefer(old);
     Wireless::wipe(&old,sizeof(old));
+  } else if(bytes==Wireless::legacySize){
+    if(store.getBytes("wifi",&known,bytes)!=bytes || !known.migrate())known={};
   } else if(bytes==sizeof(known)){
     if(store.getBytes("wifi",&known,sizeof(known))!=sizeof(known) || !known.good())known={};
   }
@@ -923,7 +926,9 @@ namespace {
 // radio users remain exclusive. They take over an idle station in join().
 bool manageStation(uint32_t now,bool ready){
   using namespace Connections;
-  const auto choice=order.load();
+  const auto b=halo_battery();
+  dock.sample(b.ok,b.usb,b.present,b.percent);
+  const auto choice=dock.station(order.load());
   if(choice==Order::Manual && !associated && !working){
     if(route.previous!=Order::Manual)route={};
     return false;

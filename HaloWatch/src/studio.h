@@ -30,7 +30,7 @@ struct Ticket {
   char host[81]{};
   uint16_t port=0;
   bool tls=true;
-  uint8_t controls=0,entities=0,parts=0;
+  uint8_t controls=0,entities=0,parts=0,trustedNetworks=0;
   char title[25]{},id[13]{};
   uint8_t color=0,icon[8]{};
 };

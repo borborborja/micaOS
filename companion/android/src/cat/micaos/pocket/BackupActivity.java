@@ -309,7 +309,7 @@ public final class BackupActivity extends DevicePage {
     new AlertDialog.Builder(this).setTitle(plan.count()==1?"Vols restaurar aquest element?":"Vols restaurar "+plan.count()+" elements?")
       .setMessage("Els valors triats substituiran els actuals. Els fitxers es desen un a un. Si s’interromp la connexió, els ja desats es conservaran."+
         (plan.personal()?"\n\nLa selecció inclou credencials privades.":"")+
-        (plan.watch()?"\n\nConfirma també al rellotge per "+(cable?"USB.":"Bluetooth."):"")+"\n"+summary)
+        (plan.watch()?"\n\nConfirma també al rellotge per "+(cable?"USB.":link!=null?link.channel()+".":"Pocket."):"")+"\n"+summary)
       .setNegativeButton("Revisa",null).setPositiveButton("Restaura",(d,w)->permit(plan.watch(),this::restore)).show();
   }
   private void restore(){

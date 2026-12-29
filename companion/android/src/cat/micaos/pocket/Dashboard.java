@@ -14,6 +14,7 @@ import static cat.micaos.pocket.PocketArt.*;
 final class Dashboard {
   private final Main m;
   private final Link link;
+  private final DockPanel local;
   private AlertDialog display;
   private LinearLayout displayBody;
   private TextView confirmation;
@@ -26,7 +27,11 @@ final class Dashboard {
       confirmation.setTextColor(PEACH);
     }
   };
-  Dashboard(Main activity){m=activity;link=m.link;}
+  Dashboard(Main activity){m=activity;link=m.link;local=new DockPanel(m);}
+  void dock(){local.open();}
+  void dockChanged(){local.refresh();}
+  void closeDock(){local.close();}
+  boolean editing(){return display!=null || local.editing();}
   private int dp(int value){return m.dp(value);}
   private LinearLayout group(int axis){return m.group(axis);}
   private TextView text(LinearLayout parent,String value,int size,int color){
@@ -62,7 +67,7 @@ final class Dashboard {
   }
   private String key(){
     return m.voiceSetup.summary()+"|"+AlertPanel.caption(link)+"|"+(link.installed==null?"":link.installed.title())+"|"+link.summary()+"|"+link.pairingHint+"|"+link.pairingError+"|"+(link.appearance==null?"":link.appearance.packet())+"|"+WristService.keeping(link)+"|"+
-      (link.settings==null?"":link.settings.permanent+link.settings.standby()+link.settings.lockLabel())+"|"+m.wakeTitle()+"|"+m.offerCopy()+"|"+m.cableHere;
+      (link.settings==null?"":link.settings.permanent+link.settings.standby()+link.settings.lockLabel())+"|"+m.wakeTitle()+"|"+m.offerCopy()+"|"+m.cableHere+"|"+local.caption();
   }
   void refresh(){
     if(!signature.equals(key()))m.refreshDashboard();
@@ -79,11 +84,12 @@ final class Dashboard {
     LinearLayout device=m.put(hero,group(LinearLayout.HORIZONTAL),0);
     LinearLayout info=m.put(device,group(LinearLayout.VERTICAL),0);
     String name=link.appearance==null?"Mica":link.appearance.name;
-    TextView head=text(info,on?name:link.radioOff?"Bluetooth apagat":link.waiting?"Reconnectant…":
+    TextView head=text(info,on?name:link.radioOff&&!link.lan.automatic()?"Bluetooth apagat":link.waiting?"Reconnectant…":
         working?(link.pairingHint.isEmpty()?"Cercant…":"Connectant…"):
         !link.pairingError.isEmpty()?"No s’ha connectat":"El teu rellotge",25,INK);
     head.setLetterSpacing(-.025f);head.setMaxLines(2);head.setEllipsize(android.text.TextUtils.TruncateAt.END);
-    String note=link.limited()?"Prem BOOT per desbloquejar. Amb versions anteriors, mantén premut PWR.":on?(link.watchLocked?"Bloquejat. Pots canviar els ajustos de la pantalla i l’esfera.":"Connectat per Bluetooth. Els canvis s’apliquen al rellotge."):
+    String note=link.limited()?link.channel()+" · Prem BOOT per desbloquejar. Amb versions anteriors, mantén premut PWR.":on?(link.watchLocked?link.channel()+" · Bloquejat. Pots canviar els ajustos de la pantalla i l’esfera.":"Connectat per "+link.channel()+". Els canvis s’apliquen al rellotge."):
+        link.waiting&&link.lan.automatic()?"Cercant per Wi-Fi local o Bluetooth. Comprova que la Mica estigui endollada i a la mateixa xarxa.":
         link.radioOff?"Activa el Bluetooth del mòbil. L’enllaç es reprendrà sol.":
         link.waiting?"Quan torni a ser a prop, la Mica es connectarà sola.":
         !link.pairingHint.isEmpty()?link.pairingHint:
@@ -93,8 +99,8 @@ final class Dashboard {
     text(info,note,14,0xffc1dbd5);
     int side=m.getResources().getConfiguration().screenWidthDp<370?98:125;
     device.addView(new PocketArt(m,DEVICE,MINT),dp(side),dp(137));
-    Button connect=m.button(hero,on?"Desconnecta":working?"Cancel·la la connexió":"Connecta per Bluetooth",on||working?INK:MINT,()->{
-      if(on||working)m.disconnect();else m.connect();
+    Button connect=m.button(hero,on?"Desconnecta":working?"Cancel·la la connexió":link.lan.automatic()?"Connecta la Mica":"Connecta per Bluetooth",on||working?INK:MINT,()->{
+      if(on||working)m.disconnect();else if(link.lan.automatic())link.connectKnown();else m.connect();
     });
     connect.setBackground(surface(on||working?0xff304744:MINT,16));
     connect.setMinHeight(dp(49));connect.setTextSize(16);
@@ -117,11 +123,12 @@ final class Dashboard {
     always.setFocusable(true);always.setContentDescription("Sempre connectada. "+hint);
     always.setStateDescription(keeping?"Activa":"Desactivada");
     always.setOnClickListener(v->m.background());
+    action(body,WIFI,SKY,"Wi-Fi amb USB",local.caption(),this::dock);
     if(m.offerCopy()){
       LinearLayout card=m.put(body,group(LinearLayout.VERTICAL),10);
       card.setBackground(m.shape(0xff192e2a,18));card.setPadding(dp(15),dp(10),dp(15),dp(14));
       text(card,"Vols restaurar una còpia?",17,INK);
-      text(card,(m.cableHere?"USB":"Bluetooth")+" · Tria el fitxer i revisa els canvis.",14,MUTED);
+      text(card,(m.cableHere?"USB":link.channel())+" · Tria el fitxer i revisa els canvis.",14,MUTED);
       LinearLayout buttons=m.row(card);
       m.button(buttons,"Ara no",INK,m::dismissCopy);
       m.button(buttons,"Tria un fitxer",MINT,()->m.openBackups(true));
@@ -164,7 +171,8 @@ final class Dashboard {
   }
   private void wifi(){
     new AlertDialog.Builder(m).setTitle("Configura la Wi-Fi")
-      .setItems(new String[]{"Xarxes de la Mica per Bluetooth","Punt d’accés de la Mica · Sense vincular","Internet des del mòbil","Prioritat de connexió al rellotge"},(d,i)->{
+      .setItems(new String[]{"Xarxes de la Mica","Punt d’accés de la Mica · Sense vincular","Internet des del mòbil","Prioritat de connexió al rellotge","Wi-Fi amb USB · Control local"},(d,i)->{
+        if(i==4){dock();return;}
         if(i==0){m.needsWatch(()->workshop("wifi"));return;}
         if(i==3){m.guide("Prioritat de connexió","Al rellotge amb USB beta 3 o posterior, obre Ajustos → Connexions i tria Bluetooth » Wi-Fi o l’ordre invers. Amb Quan calgui estalvies bateria.\n\nDesa fins a cinc xarxes de 2,4 GHz a Wi-Fi. Android no comparteix les claus amb Pocket. Per recuperar el Bluetooth amb l’app en segon pla, activa Sempre connectada.");return;}
         if(i==2){m.guide("Comparteix internet","Activa el punt d’accés del mòbil a 2,4 GHz. Al rellotge obre Ajustos → Wi-Fi → Cerca xarxes, tria la xarxa del mòbil i escriu la clau. No cal Bluetooth.");return;}

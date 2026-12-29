@@ -19,10 +19,13 @@ from bumble.transport import open_transport
 
 ADB = ["adb", "-s", "emulator-5678"]
 TEST = "cat.micaos.pocket.test/cat.micaos.pocket.Check"
+LAN = os.environ.get("MICA_TEST_LAN") == "1"
 PERMITTED = {"yes", "no", "glass", "lock", "unlock", "permit-notes", "speak-blocked", "speak-battery", "speak-sum", "speak-silent", "speak-original",
              "wake-permit", "wake-add", "wake-stop", "wake-hold", "clock-stop", "always-on",
              "diagnostics", "diag-off", "diag-marker", "picture", "answer", "dismissboth", "node-show", "node-decline",
              "rememberchat", "rememberother", "snapshotcount", "dismissold"}
+if LAN:
+    PERMITTED.update(("plug", "home", "untrust", "full", "unplug", "ble-first", "wifi-first"))
 STAMP = time.monotonic()
 
 
@@ -216,7 +219,8 @@ class Watch:
                                          advertising_interval_max=150, auto_restart=True)
         note("Service advertising on Android netsim")
         process = await asyncio.create_subprocess_exec(*ADB, "shell", "am", "instrument", "-w",
-                                                     "-e", "netsim", remote, TEST, stdout=asyncio.subprocess.PIPE)
+                                                     "-e", "netsim", remote, *(["-e", "lan", "1"] if LAN else []),
+                                                     TEST, stdout=asyncio.subprocess.PIPE)
         trace = []
 
         async def instrument():
@@ -230,8 +234,9 @@ class Watch:
         try:
             async with asyncio.timeout(350):
                 while not task.done():
-                    if self.active:
+                    if self.active or LAN:
                         self.transact("poll")
+                    if self.active:
                         while self.active and not self.queue.empty():
                             frame = self.queue.get_nowait()
                             if frame[:1] == b"V":
@@ -244,7 +249,7 @@ class Watch:
                             await self.dev.notify_subscribers(self.tx, frame)
                             if frame[:1] in (b"M", b"O"):
                                 await asyncio.sleep(.004)
-                    await asyncio.sleep(.020 if self.speaking else .008 if self.active else .05)
+                    await asyncio.sleep(.020 if self.speaking else .008 if self.active or LAN else .05)
             output = b"".join(trace).decode(errors="replace")
             if await task or "MICA NETSIM PASS" not in output:
                 if "Process crashed." in output:
@@ -257,7 +262,9 @@ class Watch:
                         events=adb("logcat","-d","-b","events","-t","500","am_crash:I","am_kill:I","am_anr:I","am_proc_died:I","*:S")
                         print("\n".join(row for row in events.splitlines() if "cat.micaos." in row)[-1600:])
                 raise RuntimeError(output[-2200:])
-            if self.display.prompts != 1 or self.bonds < 2 or not self.drops or self.pets != 2 or self.denied != 1:
+            if self.display.prompts != 1 or self.bonds < 2 or not self.drops:
+                raise AssertionError("Pairing or reconnect was not exercised")
+            if not LAN and (self.pets != 2 or self.denied != 1):
                 raise AssertionError("Pairing, transfer, note permissions or reconnect were not exercised")
             note("MICA NETSIM PASS")
         finally:

@@ -12,7 +12,28 @@ constexpr Order decode(uint8_t n) {
 inline std::atomic<Order> order{Order::Manual};
 inline std::atomic<bool> saveFailed, associated, working;
 inline bool automatic(){return order!=Order::Manual;}
-inline bool preferWifi(){return order==Order::Wifi && associated;}
+
+// Keep the saved radio order independent from the temporary power override.
+// The PMU stops reporting "charging" at full charge. VBUS, not the charge
+// current or a remembered percentage, is the source of truth here.
+struct Dock {
+  static constexpr uint8_t on=128, initial=50;
+  std::atomic<uint8_t> setting{initial};
+  std::atomic<bool> powered, authorized, ready, failed, trusted, live;
+  static constexpr bool valid(uint8_t value){return (value&127)<=100;}
+  bool enabled() const {return setting.load()&on;}
+  uint8_t threshold() const {return setting.load()&127;}
+  bool sample(bool ok,bool usb,bool present,int percent){
+    const uint8_t value=setting.load();
+    return powered=ok && usb && present && (value&on) &&
+      percent>=int(value&127) && percent<=100;
+  }
+  Order station(Order saved) const {return powered?Order::Wifi:saved;}
+};
+inline Dock dock;
+// When Pocket itself is on the preferred Wi-Fi, keep using that phone for
+// voice and the single OpenClaw node. With no phone, route directly again.
+inline bool preferWifi(){return order==Order::Wifi && associated && !dock.live;}
 
 // Only an authenticated, subscribed link is a route. Advertising for an
 // existing bond and accepting a new pairing are deliberately different.

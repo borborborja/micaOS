@@ -14,10 +14,11 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class Check extends Instrumentation {
   private void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
   private boolean fixture,session,pocket;
-  private String radio;
+  private String radio,lan;
   private int nodePort;
   @Override public void onCreate(Bundle args){
     radio=args==null?null:args.getString("netsim");
+    lan=args==null?null:args.getString("lan");
     if(args!=null)nodePort=Integer.parseInt(args.getString("node","0"));
     pocket=args!=null&&"fixture".equals(args.getString("pocket"));
     fixture=args!=null&&"fixture".equals(args.getString("calendars"));
@@ -30,7 +31,7 @@ public class Check extends Instrumentation {
       if(nodePort>0){
         NodeCheck.integration(this,nodePort);r.putString("node","MICA NODE ANDROID PASS");finish(-1,r);return;
       }
-      if(radio!=null){new NetsimCheck(this).run(radio);r.putString("result","MICA NETSIM PASS");finish(-1,r);return;}
+      if(radio!=null){new NetsimCheck(this).run(radio,lan!=null);r.putString("result","MICA NETSIM PASS");finish(-1,r);return;}
       if(pocket){relay();r.putString("result","MICA POCKET PASS");finish(-1,r);return;}
       if(Arrays.asList(getTargetContext().getAssets().list("")).contains("pocket.properties")){
         new UsbInstallCheck(this).run();r.putString("usb","MICA USB UI PASS");

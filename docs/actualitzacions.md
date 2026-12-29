@@ -17,7 +17,7 @@ Obre **Rellotge → Actualització i formatatge**. Des de la beta 8 del rellotge
 
 ## Des de Mica Web
 
-El [gestor de la beta 11](mica-web.md) permet enviar el paquet inclòs per Bluetooth o USB a les betes 8, 9 i 10. Obre **Rellotge → Actualització i formatatge**, selecciona la versió inclosa i comprova l’enllaç. Accepta únicament si coincideix el codi del canell. L’actualització es conserva separada del formatatge.
+El [gestor de la beta 12](mica-web.md) permet enviar el paquet inclòs per Bluetooth o USB a les betes 8, 9, 10 i 11. Obre **Rellotge → Actualització i formatatge**, selecciona la versió inclosa i comprova l’enllaç. Accepta únicament si coincideix el codi del canell. L’actualització es conserva separada del formatatge.
 
 El panell Wi-Fi antic només reconeix paquets oficials. A partir de la beta 10, el panell de la versió de prova també admet un fitxer signat del canal Pocket amb extensió `.micabeta` i revisió posterior. No cal canviar el nom del fitxer.
 

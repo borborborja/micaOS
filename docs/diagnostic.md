@@ -1,6 +1,6 @@
 # Recull un diagnòstic de la Mica i de Pocket
 
-Amb **Mica Pocket 0.9.0-rc15.11** i **micaOS beta 11** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per OTA o USB conservant les dades](pocket-copies-ota.md).
+Amb **Mica Pocket 0.9.0-rc15.12** i **micaOS beta 12** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per OTA o USB conservant les dades](pocket-copies-ota.md).
 
 La secció **Notificacions** mostra si tens accés, quantes apps has seleccionat i quines opcions estan actives. El registre omet els noms de les apps, els missatges, les imatges i el text de les respostes.
 
@@ -22,7 +22,9 @@ No cal tornar a vincular, reiniciar ni formatar la Mica per fer aquesta prova. E
 
 ## Càrrega i àudio
 
-A la beta 11, **Alimentació** indica si la Mica va amb bateria, carrega, ha completat la càrrega o rep alimentació per USB sense carregar. Si el controlador encara no respon, el registre ho indica. Els informes anteriors poden mostrar només el percentatge.
+A la beta 12, **Wi-Fi amb USB** indica el llindar, si el rellotge està endollat, el nombre de xarxes autoritzades, si la xarxa activa permet l’enllaç i el canal utilitzat. Si el rellotge no respon, Pocket ho indica. Els esdeveniments distingeixen les dificultats de descoberta, connexió i verificació sense incloure SSID, adreces IP, certificats ni claus de l’enllaç.
+
+Des de la beta 11, **Alimentació** indica si la Mica va amb bateria, carrega, ha completat la càrrega o rep alimentació per USB sense carregar. Si el controlador encara no respon, el registre ho indica. Els informes anteriors poden mostrar només el percentatge.
 
 Per revisar una nota, activa els dos registres, obre-la a la gravadora i prem reproduir. Si la tens copiada, prova-la també a **Notes → Escolta** a Pocket. Marca el problema i recull l’informe. Hi trobaràs el nivell del senyal, els errors del còdec, les mostres acceptades per la sortida I²S i l’estat del reproductor d’Android. Les mostres acceptades indiquen que les dades han arribat al bus. No demostren per si soles que l’altaveu hagi sonat.
 

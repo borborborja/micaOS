@@ -55,13 +55,13 @@ final class VoiceSetup {
     boolean authorized=authorized(),saved=ui.prefs.contains(VOICE_PEER);
     boolean mic=mic(),remote=ui.nativeSpeech(),here=watch(),nodeUp=nodeReady();
     int provider=provider();
-    String key=provider+"|"+here+"|"+link.watchLocked+"|"+node.status+"|"+nodeUp+"|"+node.confirming()+"|"+
+    String key=link.channel()+"|"+provider+"|"+here+"|"+link.watchLocked+"|"+node.status+"|"+nodeUp+"|"+node.confirming()+"|"+
       local+"|"+remote+"|"+mic+"|"+authorized+"|"+saved+"|"+ui.ttsReady()+"|"+node.checkingVoice()+"|"+node.lastVoiceCheck();
     if(key.equals(last))return;
     last=key;
     pane.removeAllViews();
     ui.label(pane,"Assistent i veu",27,INK);
-    ui.label(pane,here?"Mica connectada per Bluetooth":link.watchLocked?"Desbloqueja la Mica per comprovar els permisos.":"Connecta la Mica per autoritzar la veu.",15,here?MINT:PEACH);
+    ui.label(pane,here?"Mica connectada per "+link.channel():link.watchLocked?"Desbloqueja la Mica per comprovar els permisos.":"Connecta la Mica per autoritzar la veu.",15,here?MINT:PEACH);
     if(!here)ui.button(pane,"Torna al rellotge",INK,ui::openWatch);
 
     boolean agent=provider!=0&&(!node.active()||nodeUp);

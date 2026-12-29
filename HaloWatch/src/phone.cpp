@@ -14,6 +14,7 @@
 #include "weather_wire.h"
 #include "device.h"
 #include "pocket_mode.h"
+#include "pocket_lan.h"
 #include "agenda_wire.h"
 #include "voice_packet.h"
 #include "recordings.h"
@@ -45,6 +46,10 @@ std::atomic<uint32_t> rejecting, forecastNonce,forecastStart,forecastNext;
 std::atomic<bool> forecastEnabled,forecastWanted,profileWanted;
 std::atomic<bool> exporting, speaking, endVoice, audioReady, permission;
 std::atomic<uint16_t> conn{BLE_HS_CONN_HANDLE_NONE}, amplitude;
+// Reserved outside the range of HCI connection handles. Reserving the
+// same slot for both transports prevents two active command streams.
+constexpr uint16_t localHandle=0xfffe;
+uint16_t mtu(uint16_t handle){return handle==localHandle?250:ble_att_mtu(handle);}
 uint16_t outHandle;
 uint8_t ownAddr;
 uint32_t started;
@@ -96,7 +101,8 @@ void remember(const Peer &peer){
 }
 void invalidateBackup(){archiveClient=false;++session;VoiceBackup::disconnected();}
 bool linked() {
-  return wanted && secure && subscribed && conn!=BLE_HS_CONN_HANDLE_NONE;
+  const auto h=conn.load();
+  return wanted && (h==localHandle?trusted.load():secure && subscribed && h!=BLE_HS_CONN_HANDLE_NONE);
 }
 bool pocket(){
   return persistent && trusted && linked() && !revokePeer;
@@ -121,6 +127,7 @@ void pollPeer(){
     const bool stop=stopOnBoot.exchange(false);
     Peer next=allowedPeer;
     if(stop){
+      Lan::remove();
       next={};resuming=trusted=false;
       rememberedSession=session;
     }else if(next.valid())next.policy=Peer::Last;
@@ -133,6 +140,15 @@ void pollPeer(){
   const auto epoch=session.load();
   const bool grant=ticket && ticket==epoch && !Mica::locked;
   if(!initialized || !linked() || persistent || (!grant && rememberedSession==epoch))return;
+  if(conn==localHandle){
+    if(grant && trusted && !Mica::locked){
+      Peer peer=allowedPeer;
+      peer.policy=Peer::Always;
+      if(!peer.valid() || !peer.save())saveFailed=true;
+      else {remember(peer);saveFailed=false;displayWanted=true;}
+    }
+    return;
+  }
   ble_gap_conn_desc desc{};
   const auto peerHandle=conn.load();
   if(ble_gap_conn_find(peerHandle,&desc)){if(grant)saveFailed=true;return;}
@@ -146,6 +162,7 @@ void pollPeer(){
   rememberedSession=epoch;
   if(grant)peer.policy=Peer::Always;
   if((grant || !(peer==allowedPeer)) && !peer.save()){saveFailed=true;return;}
+  if(allowedPeer.valid() && !(peer==allowedPeer))Lan::remove();
   if(MDiag::log.enabled && journalPeer.valid() && !(peer==journalPeer))MDiag::log.set(false);
   remember(peer);
   MDiag::record(MDiag::PeerSaved,grant);
@@ -175,10 +192,16 @@ void caption(const char *text) {
 
 bool send(const void *p,size_t n,unsigned timeout=140,bool wakeReceipt=false,uint32_t epoch=0) {
   uint32_t at=millis();
+  if(!epoch)epoch=session.load();
   while (linked() && (!Mica::locked || wakeReceipt)) {
     auto handle=conn.load();
     if(epoch && (epoch!=session.load() || !linked() || handle!=conn))return false;
-    if (ble_att_mtu(handle)<n+3) return false;
+    if(handle==localHandle){
+      if(Lan::send(p,n,epoch,wakeReceipt))return true;
+      if(millis()-at>=timeout)return false;
+      delay(2);continue;
+    }
+    if (mtu(handle)<n+3) return false;
     auto *buf=ble_hs_mbuf_from_flat(p,n);
     if (buf && ble_gatts_notify_custom(handle,outHandle,buf)==0) return true;
     if (millis()-at>=timeout) return false;
@@ -188,12 +211,32 @@ bool send(const void *p,size_t n,unsigned timeout=140,bool wakeReceipt=false,uin
 }
 bool text(const char *s) { return send(s,strlen(s)); }
 void advertise();
+void finishSession(){
+  voiceGate=VoiceGate::Legacy;
+  Studio::cancel(Studio::Link::Phone);
+  Mica::Wake::shared.disconnect();
+  Ancs::disconnect();
+  agendaBatch.discard();recheckAgenda=false;
+  secure=subscribed=permission=pressed=trusted=displayWanted=false;
+  invalidateBackup();
+  rejecting=0;
+  forecastEnabled=forecastWanted=profileWanted=false;
+  forecastNonce=0;
+  cancelled=true;
+  replyUntil=0;
+  endVoice=true;
+  caption("");
+  Mica::clearCards(false);
+  Mica::clearCards(true);
+  conn=BLE_HS_CONN_HANDLE_NONE;
+}
 int event(ble_gap_event *ev,void *) {
   switch (ev->type) {
     case BLE_GAP_EVENT_CONNECT:
       MDiag::record(MDiag::Connect,ev->connect.status);
       if (!ev->connect.status) {
-        if (conn!=BLE_HS_CONN_HANDLE_NONE || !wanted || forget) {
+        uint16_t empty=BLE_HS_CONN_HANDLE_NONE;
+        if (!wanted || forget || !conn.compare_exchange_strong(empty,ev->connect.conn_handle)) {
           ble_gap_terminate(ev->connect.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
           break;
         }
@@ -201,7 +244,6 @@ int event(ble_gap_event *ev,void *) {
         voiceGate=VoiceGate::Legacy;
         secure=subscribed=trusted=false;
         handshakeAt=millis();
-        conn=ev->connect.conn_handle;
         int result=ble_gap_security_initiate(conn);
         if(result && result!=BLE_HS_EALREADY)MDiag::record(MDiag::BluetoothError,result);
         if (result && result!=BLE_HS_EALREADY) ble_gap_terminate(conn,BLE_ERR_REM_USER_CONN_TERM);
@@ -211,25 +253,12 @@ int event(ble_gap_event *ev,void *) {
       if (linked() && ev->notify_rx.conn_handle==conn) Ancs::receive(ev->notify_rx.conn_handle,ev->notify_rx.attr_handle,ev->notify_rx.om);
       break;
     case BLE_GAP_EVENT_DISCONNECT:
-      if (ev->disconnect.conn.conn_handle!=conn) break;
-      voiceGate=VoiceGate::Legacy;
+      if (ev->disconnect.conn.conn_handle!=conn) {
+        if(conn==localHandle && wanted)advertise();
+        break;
+      }
       MDiag::record(MDiag::Disconnect,ev->disconnect.reason);
-      Studio::cancel(Studio::Link::Phone);
-      Mica::Wake::shared.disconnect();
-      Ancs::disconnect();
-      agendaBatch.discard();recheckAgenda=false;
-      conn=BLE_HS_CONN_HANDLE_NONE;
-      invalidateBackup();
-      secure=subscribed=permission=pressed=trusted=displayWanted=false;
-      rejecting=0;
-      forecastEnabled=forecastWanted=profileWanted=false;
-      forecastNonce=0;
-      cancelled=true;
-      replyUntil=0;
-      endVoice=true;
-      caption("");
-      Mica::clearCards(false);
-      Mica::clearCards(true);
+      finishSession();
       advertise();
       break;
     case BLE_GAP_EVENT_SUBSCRIBE:
@@ -300,7 +329,7 @@ void advertise() {
   p.itvl_min=background?800:160;
   p.itvl_max=background?960:240;
   passkey=esp_random()%1000000;
-  mode(Advertising);
+  if(conn!=localHandle)mode(Advertising);
   if (ble_gap_adv_set_fields(&f) || ble_gap_adv_start(ownAddr,nullptr,BLE_HS_FOREVER,&p,event,nullptr)) {
     mode(Error);
     wanted=false;
@@ -358,15 +387,15 @@ void exportNotes(void *param) {
   vTaskDelete(nullptr);
 }
 
-int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
-  if (!linked() || handle!=conn) return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
-  char buf[248]={};
-  uint16_t n=0;
-  if (ctx->op!=BLE_GATT_ACCESS_OP_WRITE_CHR || ble_hs_mbuf_to_flat(ctx->om,buf,sizeof(buf)-1,&n) || !n)
-    return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+int dispatch(uint16_t handle,char *buf,uint16_t n) {
+  if(buf[0]=='&'){
+    if(!trusted || revokePeer || mtu(handle)<177 || Mica::closing || Mica::otaPending ||
+       (Mica::locked && !(n==2 && buf[1]=='?')))return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
+    return Lan::input(buf,n,handle==localHandle,session.load())?0:BLE_ATT_ERR_UNLIKELY;
+  }
   if(buf[0]==':'){
     const uint32_t epoch=session.load();
-    if(!trusted || revokePeer || Mica::closing || ble_att_mtu(handle)<177 || n<2 || n>172)
+    if(!trusted || revokePeer || Mica::closing || mtu(handle)<177 || n<2 || n>172)
       return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
     const auto *p=reinterpret_cast<uint8_t *>(buf);
     auto &alerts=Mica::WristAlerts::channel;
@@ -386,29 +415,29 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
     return alerts.receive(p,n,epoch)?0:BLE_ATT_ERR_UNLIKELY;
   }
   if(buf[0]=='~'){
-    if(Mica::locked || !trusted || revokePeer || ble_att_mtu(handle)<177 || Mica::closing)
+    if(Mica::locked || !trusted || revokePeer || mtu(handle)<177 || Mica::closing)
       return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
     const bool ok=Mica::Portable::submit(buf,n,session.load());
     Mica::Portable::wipe(buf,n);
     return ok?0:BLE_ATT_ERR_UNLIKELY;
   }
   if(buf[0]=='%'){
-    if(Mica::locked || !trusted || revokePeer || ble_att_mtu(handle)<177 || Mica::closing)
+    if(Mica::locked || !trusted || revokePeer || mtu(handle)<177 || Mica::closing)
       return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
     return MDiag::log.request(buf,n,session.load())?0:BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
   }
   if(buf[0]=='U'){
-    if(ble_att_mtu(handle)<177 || !Mica::Wake::shared.input(buf+1,n-1))return BLE_ATT_ERR_UNLIKELY;
+    if(mtu(handle)<177 || !Mica::Wake::shared.input(buf+1,n-1))return BLE_ATT_ERR_UNLIKELY;
     return 0;
   }
   if(buf[0]=='#'){
-    if(Mica::locked || !trusted || revokePeer || ble_att_mtu(handle)<177 || n>172)
+    if(Mica::locked || !trusted || revokePeer || mtu(handle)<177 || n>172)
       return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
     return Mica::Node::receive(buf,n,session.load())?0:BLE_ATT_ERR_UNLIKELY;
   }
   // A locked Pocket handshake never grants time-setting or general access.
   if(n==2 && buf[0]=='^' && buf[1]=='P'){
-    if(!Mica::locked || !pocket() || ble_att_mtu(handle)<177)return BLE_ATT_ERR_UNLIKELY;
+    if(!Mica::locked || !pocket() || mtu(handle)<177)return BLE_ATT_ERR_UNLIKELY;
     recheckAgenda=true;
     archiveClient=true;
     return 0;
@@ -416,7 +445,7 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
   // An ordinary last-device resume may wait for unlock, but cannot open
   // the archive channel or change settings. C? resumes the normal hello.
   if(n==2 && buf[0]=='^' && buf[1]=='R'){
-    if(!Mica::locked || !trusted || ble_att_mtu(handle)<177)return BLE_ATT_ERR_UNLIKELY;
+    if(!Mica::locked || !trusted || mtu(handle)<177)return BLE_ATT_ERR_UNLIKELY;
     recheckAgenda=true;
     return 0;
   }
@@ -427,7 +456,7 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
   // a note. While locked a previously bonded Pocket may resume just this
   // channel, subject to the explicit background grant and a new challenge.
   if(n==2 && buf[0]=='^' && (buf[1]=='H' || buf[1]=='L')){
-    if(ble_att_mtu(handle)<177 || (buf[1]=='H'?bool(Mica::locked):(!Mica::locked || !VoiceBackup::background())))
+    if(mtu(handle)<177 || (buf[1]=='H'?bool(Mica::locked):(!Mica::locked || !VoiceBackup::background())))
       return BLE_ATT_ERR_UNLIKELY;
     if(buf[1]=='L')recheckAgenda=true;
     archiveClient=true;
@@ -441,11 +470,11 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
   }
   char *data=buf+1;
   if (buf[0]=='^') {
-    if(ble_att_mtu(handle)<177 || memchr(data,0,n-1))return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+    if(mtu(handle)<177 || memchr(data,0,n-1))return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
     return VoiceBackup::input(data,n-1)?0:BLE_ATT_ERR_UNLIKELY;
   }
   if (buf[0]=='@') {
-    if (ble_att_mtu(handle)<177 || recording || exporting || audioReady)
+    if (mtu(handle)<177 || recording || exporting || audioReady)
       return BLE_ATT_ERR_INSUFFICIENT_RES;
     return Studio::input(Studio::Link::Phone,buf,n) ? 0 : BLE_ATT_ERR_UNLIKELY;
   }
@@ -471,11 +500,15 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
         Mica::change(o);
         watch_set_language(WatchLanguage(language));
       }
+      // Report LAN capability on regular builds too. The OTA beta
+      // number is not a feature flag. Older Pocket clients ignore &S.
+      if(n==2 && *data=='?' && trusted && !revokePeer && mtu(handle)>=177)
+        Lan::input("&?",2,handle==localHandle,session.load());
       profileWanted=true;
       break;
     }
     case 'Y':
-      if (strlen(data)!=size_t(n-1) || !Ancs::command(handle,data)) return BLE_ATT_ERR_UNLIKELY;
+      if (handle==localHandle || strlen(data)!=size_t(n-1) || !Ancs::command(handle,data)) return BLE_ATT_ERR_UNLIKELY;
       break;
     case 'W': {
       if (!strcmp(data,"+")) {
@@ -595,7 +628,7 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
       if (audioReady) { speaking=speaker && xStreamBufferBytesAvailable(speaker); endVoice=true; replyUntil=0; }
       break;
     case 'L': case 'G': {
-      if (!canExport() || VoiceBackup::busyPhone() || ble_att_mtu(handle)<177 || recording || audioReady || Studio::busy())
+      if (!canExport() || VoiceBackup::busyPhone() || mtu(handle)<177 || recording || audioReady || Studio::busy())
         return BLE_ATT_ERR_INSUFFICIENT_AUTHOR;
       uint32_t id=0;
       if ((buf[0]=='L' && n!=1) || (buf[0]=='G' && (!decimal(data,n-1,id) || !id || !recordings_find(id).id)))
@@ -610,6 +643,15 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
     default:return BLE_ATT_ERR_UNLIKELY;
   }
   return 0;
+}
+
+int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
+  if (!linked() || handle==localHandle || handle!=conn) return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
+  char buf[248]={};
+  uint16_t n=0;
+  if (ctx->op!=BLE_GATT_ACCESS_OP_WRITE_CHR || ble_hs_mbuf_to_flat(ctx->om,buf,sizeof(buf)-1,&n) || !n)
+    return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+  return dispatch(handle,buf,n);
 }
 
 bool start() {
@@ -755,10 +797,41 @@ void voice(void *) {
   vTaskDelete(nullptr);
 }
 }
+namespace Lan {
+uint32_t claim(){
+  uint16_t empty=BLE_HS_CONN_HANDLE_NONE;
+  if(!wanted || !initialized || !synced || !resuming || !allowedPeer.valid() || revokePeer ||
+     recording || exporting || speaking || audioReady || Studio::busy() ||
+     !conn.compare_exchange_strong(empty,localHandle))return 0;
+  invalidateBackup();
+  voiceGate=VoiceGate::Legacy;
+  trusted=true;
+  Mica::Connections::dock.live=true;
+  mode(Connected);
+  return session.load();
+}
+void release(){
+  if(conn!=localHandle)return;
+  Mica::Connections::dock.live=false;
+  finishSession();
+  if(initialized && synced && wanted && !Mica::wifiPending && !Mica::closing){
+    ble_gap_adv_stop();
+    advertise();
+  }
+}
+int deliver(char *data,uint16_t n){
+  if(!n || n>247 || conn!=localHandle || !linked() || revokePeer || Mica::closing)
+    return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
+  return dispatch(localHandle,data,n);
+}
+bool report(const void *p,size_t n,uint32_t ticket){
+  return trusted && !revokePeer && ticket && ticket==session && Phone::send(p,n,0,true,ticket);
+}
+}
 bool backupReady(){
   return !Mica::Portable::busy() && archiveClient && linked() && !recording && !pressed && !exporting && !audioReady && !speaking &&
          !canExport() && (!Mica::locked || VoiceBackup::background()) && !Mica::wifiPending &&
-         Mica::radio==Mica::Radio::Phone && ble_att_mtu(conn)>=177;
+         Mica::radio==Mica::Radio::Phone && mtu(conn)>=177;
 }
 uint32_t backupEpoch(){return session.load();}
 uint32_t nodePeer(uint8_t peer[7]){
@@ -783,6 +856,7 @@ Snapshot snapshot() {
   portENTER_CRITICAL(&lock);
   Snapshot s=state;
   portEXIT_CRITICAL(&lock);
+  s.local=conn==localHandle && linked();
   s.access=canExport();
   s.permanent=persistent;
   s.resuming=resuming;
@@ -852,7 +926,11 @@ void poll() {
   pollPeer();
   auto &alerts=Mica::WristAlerts::channel;
   alerts.session(linked() && trusted && !Mica::locked && !revokePeer && !Mica::closing?session.load():0);
-  const bool automatic=Mica::Connections::automatic();
+  const auto &dock=Mica::Connections::dock;
+  const bool automatic=Mica::Connections::automatic() || (dock.powered && dock.authorized);
+  Lan::tick(allowedPeer,session.load(),trusted && linked() && !revokePeer,
+            wanted && resuming && initialized && synced && !forget && !stopOnBoot && !revokePeer &&
+            !Mica::wifiPending && !Mica::closing && !Mica::otaPending && Mica::radio==Mica::Radio::Phone);
   static bool wasAutomatic=false;
   static uint32_t retry;
   if(automatic && resuming && !Mica::closing && !revokePeer &&
@@ -886,7 +964,7 @@ void poll() {
     forget=false;
   }
   const auto pending=conn.load();
-  if(pending!=BLE_HS_CONN_HANDLE_NONE && !linked() && Mica::due(millis(),handshakeAt+65000)){
+  if(pending!=localHandle && pending!=BLE_HS_CONN_HANDLE_NONE && !linked() && Mica::due(millis(),handshakeAt+65000)){
     MDiag::record(MDiag::HandshakeTimeout);
     // A client which disappeared before CCC subscription must not own
     // the only connection slot indefinitely.
@@ -907,7 +985,7 @@ void poll() {
     // Keep ownership until its worker has yielded to this handover.
     if (recording || exporting || VoiceBackup::busyPhone() || Mica::Connections::working) return;
     if (initialized) {
-      if (conn!=BLE_HS_CONN_HANDLE_NONE) ble_gap_terminate(conn,BLE_ERR_REM_USER_CONN_TERM);
+      if (conn!=localHandle && conn!=BLE_HS_CONN_HANDLE_NONE) ble_gap_terminate(conn,BLE_ERR_REM_USER_CONN_TERM);
       if (synced) ble_gap_adv_stop();
       nimble_port_stop();
       Ancs::end();
@@ -1017,7 +1095,7 @@ void poll() {
   if(pressed && Studio::busy()){MDiag::record(MDiag::Rejected,7);pressed=false;}
   pollDiagnostics();
   if (pressed && !recording && !exporting && !Mica::locked) {
-    if (ble_att_mtu(conn)<VoicePacket::bytes+3) { MDiag::record(MDiag::Rejected,8);caption("Bluetooth MTU < 168"); pressed=false; return; }
+    if (mtu(conn)<VoicePacket::bytes+3) { MDiag::record(MDiag::Rejected,8);caption("Bluetooth MTU < 168"); pressed=false; return; }
     cancelled=false;
     endVoice=false;
     recording=true;

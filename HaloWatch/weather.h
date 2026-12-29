@@ -45,7 +45,7 @@ static void weather_layout(const HaloView &v) {
   if (current<0) {
     l.image(CX,153,img_wx,1.3f);
     l.label(t24,sync_label(),CX,247,TEXT,1,400);
-    l.label(t20,ui.useWeather && weather_phone()?"Bluetooth":Mica::Connections::associated?"Wi-Fi":
+    l.label(t20,ui.useWeather && weather_phone() && !Phone::snapshot().local?"Bluetooth":Mica::Connections::associated?"Wi-Fi":
         tr({"Apps · Web panel","Apps · Panel web","Apps · Panell web", "App · Pannello web"}),CX,292,DIM);
   } else {
     l.image(155,146,*skyIcons[w.icon[current]],1.25f);

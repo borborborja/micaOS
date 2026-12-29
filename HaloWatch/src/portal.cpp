@@ -131,6 +131,7 @@ esp_err_t details(httpd_req_t *r) {
   cJSON_AddStringToObject(json,"ssid",saved.count?saved.names[0].ssid:"");
   auto *wireless=cJSON_AddObjectToObject(json,"wireless");
   cJSON_AddNumberToObject(wireless,"revision",saved.revision);
+  cJSON_AddBoolToObject(wireless,"labels",true);
   cJSON_AddBoolToObject(wireless,"enabled",saved.enabled);
   cJSON_AddNumberToObject(wireless,"last",saved.last);
   cJSON_AddNumberToObject(wireless,"status",unsigned(saved.state));
@@ -139,6 +140,7 @@ esp_err_t details(httpd_req_t *r) {
     auto *entry=cJSON_CreateObject();
     cJSON_AddStringToObject(entry,"ssid",saved.names[i].ssid);
     cJSON_AddBoolToObject(entry,"secured",saved.names[i].secured);
+    cJSON_AddNumberToObject(entry,"trust",saved.names[i].trust);
     cJSON_AddItemToArray(knownNetworks,entry);
   }
   cJSON_AddNumberToObject(json,"lang",int(watch_language()));

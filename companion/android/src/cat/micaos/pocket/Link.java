@@ -21,6 +21,7 @@ final class Link implements AgendaSync.Sink {
   static final String ALWAYS="alwaysPeer", LAST="resumePeer";
   final Context app;
   final android.content.SharedPreferences prefs;
+  final LanClient lan;
   Main ui;
   WatchSettings settings;
   private String sleepReport,coverReport;
@@ -30,12 +31,50 @@ final class Link implements AgendaSync.Sink {
   String pairingHint="",pairingError="";
   private boolean reviewing,manualAttempt,allowBond,negotiating;
   boolean limited(){return archiveOnly;}
-  boolean busy(){return scanner!=null || reviewing || waiting || (!connected && gatt!=null);}
+  boolean busy(){return scanner!=null || reviewing || waiting || (!connected && (gatt!=null || lan.switching()));}
   boolean permanent(){return allowed(prefs.getString(ALWAYS,""),prefs.getString("paired",""));}
+  boolean autoResume(){return last() || (WristService.keeping(this) && permanent());}
+  boolean wifi(){return lan.active();}
+  String channel(){return wifi()?"Wi-Fi":"Bluetooth";}
+  boolean canYield(){
+    return !authenticating && !manualAttempt && !reviewing && scanner==null &&
+        (connected || archiveOnly || (input==null && !negotiating));
+  }
+  boolean idleForSwitch(){
+    return canYield() && !writing && outgoing.isEmpty() && calendarFrames.isEmpty() &&
+        backup==null && stream==null && turn==null && studioFrame==null && rejected==null &&
+        !node.transferring() && (ui==null || ui.canChangeChannel());
+  }
+  void localFrame(byte[] frame){if(connected && !watchLocked)enqueue(frame);}
+  void cancelLocalFrames(){outgoing.removeIf(item->item[0]=='&');}
+  void beginWifi(){
+    keepDismissal();
+    waiting=true;radioOff=false;reset("Comprovant la Wi-Fi local…");
+  }
+  void wifiReady(){
+    authenticating=true;main.postDelayed(timeout,14000);
+    enqueue("^P".getBytes(UTF_8));
+  }
+  void retryPeer(){
+    keepDismissal();
+    waiting=radioOff=false;
+    reset("Reprenent l’enllaç amb la Mica…");
+    if(WristService.keeping(this))radioChanged();
+    else resumeLast();
+  }
+  private boolean dismissedBeforeSwitch;
+  private void keepDismissal(){
+    if(connected && !offerRestore)dismissedBeforeSwitch=true;
+  }
+  void forgotten(){
+    lan.replaced();
+    prefs.edit().remove(LAST).apply();
+    close("Vinculació retirada. Torna a vincular la Mica.");
+  }
   String summary(){
+    if(connected || archiveOnly)return channel()+((watchLocked||archiveOnly)?" · Rellotge bloquejat":" · Mica connectada");
+    if(lan.automatic() && (radioOff || waiting))return "Esperant la Mica per Wi-Fi o Bluetooth";
     if(radioOff)return "Bluetooth desactivat al mòbil";
-    if(connected)return watchLocked?"Connectada · Rellotge bloquejat":"Mica connectada";
-    if(archiveOnly)return "Connectada · Desbloqueja el rellotge";
     if(waiting)return "Esperant que la Mica torni a ser a prop";
     return busy()?"Cercant la Mica…":"Sense connexió";
   }
@@ -59,14 +98,23 @@ final class Link implements AgendaSync.Sink {
   }
   void resumeLast(){
     if(!last()||busy()||connected||WristService.keeping(this))return;
+    lan.seek(0);
     try{
       BluetoothAdapter a=app.getSystemService(BluetoothManager.class).getAdapter();
-      if(a==null || !a.isEnabled())return;
+      if(a==null || !a.isEnabled()){
+        if(lan.automatic()){radioOff=waiting=true;note("Cercant la Mica per Wi-Fi…");}
+        return;
+      }
       BluetoothDevice device=a.getRemoteDevice(prefs.getString(LAST,""));
-      if(device.getBondState()!=BluetoothDevice.BOND_BONDED){prefs.edit().remove(LAST).apply();return;}
+      if(device.getBondState()!=BluetoothDevice.BOND_BONDED){forgotten();return;}
       attempts=0;reconnectUntil=SystemClock.elapsedRealtime()+145000;
       temporary(device,0);
     }catch(RuntimeException revoked){note("Revisa el permís de dispositius propers.");}
+  }
+  void connectKnown(){
+    if(busy() || connected || !lan.automatic())return;
+    prefs.edit().putString(LAST,prefs.getString("paired","")).apply();
+    resumeLast();
   }
   void userStop(){
     if(!connected)close("Desconnectada");
@@ -74,19 +122,21 @@ final class Link implements AgendaSync.Sink {
   }
   void radioChanged(){
     if(!WristService.keeping(this) || !permanent())return;
+    lan.seek(0);
     try{
       BluetoothAdapter a=app.getSystemService(BluetoothManager.class).getAdapter();
       if(a==null){close("Aquest mòbil no admet Bluetooth.");return;}
       if(!a.isEnabled()){
-        if(!radioOff){radioOff=waiting=true;reset("Activa el Bluetooth del mòbil per reprendre l’enllaç.");}
+        if(wifi() || lan.switching())return;
+        if(!radioOff){radioOff=waiting=true;reset(lan.automatic()?"Cercant la Mica per Wi-Fi…":"Activa el Bluetooth del mòbil per reprendre l’enllaç.");}
         return;
       }
       String saved=prefs.getString(ALWAYS,"");
       BluetoothDevice device=a.getRemoteDevice(saved);
       if(device.getBondState()!=BluetoothDevice.BOND_BONDED){
-        close("Vinculació retirada. Torna a vincular la Mica.");return;
+        forgotten();return;
       }
-      if(connected || archiveOnly || (waiting && !radioOff) || gatt!=null)return;
+      if(connected || archiveOnly || wifi() || lan.switching() || (waiting && !radioOff) || gatt!=null)return;
       radioOff=false;attempts=0;
       rejoin(device,0);
     }catch(RuntimeException revoked){close("Revisa el permís de dispositius propers.");}
@@ -97,6 +147,7 @@ final class Link implements AgendaSync.Sink {
     DebugLog.record(Step.RETRY,delay);
     waiting=true;
     reset(wifiHandover?"La Mica està fent una còpia per Wi-Fi. Es reprendrà el Bluetooth.":"Esperant la Mica…");
+    lan.seek(1000);
     int id=generation;
     main.postDelayed(()->{
       if(generation!=id || !WristService.keeping(this))return;
@@ -105,7 +156,7 @@ final class Link implements AgendaSync.Sink {
         if(adapter==null || !adapter.isEnabled()){radioChanged();return;}
         if(!permanent() || !device.getAddress().equals(prefs.getString(ALWAYS,"")) ||
            device.getBondState()!=BluetoothDevice.BOND_BONDED){
-          close("Vinculació retirada. Torna a vincular la Mica.");return;
+          forgotten();return;
         }
         boolean background=attempts>=3;
         gatt=device.connectGatt(app,background,callback,BluetoothDevice.TRANSPORT_LE);
@@ -127,6 +178,9 @@ final class Link implements AgendaSync.Sink {
   void studio(byte[] frame,java.util.function.Consumer<Boolean> ack) {
     if(!connected||frame.length<10||frame.length>172||frame[0]!='@'||
         outgoing.size()>=64||studioFrame!=null||turn!=null||stream!=null){ack.accept(false);return;}
+    if(frame.length==10 && frame[1]=='N' && lan.supported){
+      frame=Arrays.copyOf(frame,11);frame[10]='2';
+    }
     studioFrame=frame;studioAck=ack;enqueue(frame);
   }
   private void studioComplete(boolean success){
@@ -209,6 +263,7 @@ final class Link implements AgendaSync.Sink {
   }
   private void lost(BluetoothGatt old,int status,String message){
     DebugLog.record(Step.LOST,status);
+    if(wifi()){lan.stop();retryPeer();return;}
     if(manualAttempt && !connected && !archiveOnly){
       if(status==19 || status==5 || status==6 || status==22)
         message="S’ha interromput l’enllaç. Comprova el PIN o revisa la vinculació desada.";
@@ -224,19 +279,29 @@ final class Link implements AgendaSync.Sink {
       wifiHandover=now<handoverUntil;handoverUntil=0;
       reconnectUntil=now+(wifiHandover?600000:145000);attempts=0;
     }
+    if(lan.automatic() && !WristService.keeping(this)){
+      try{
+        if(!app.getSystemService(BluetoothManager.class).getAdapter().isEnabled()){
+          radioOff=waiting=true;reset("Cercant la Mica per Wi-Fi…");lan.seek(0);return;
+        }
+      }catch(RuntimeException ignored){}
+    }
     if(WristService.keeping(this)&&permanent()){
       try{
         BluetoothAdapter a=app.getSystemService(BluetoothManager.class).getAdapter();
         if(a==null || !a.isEnabled()){radioChanged();return;}
       }catch(SecurityException ex){close("Revisa el permís de dispositius propers.");return;}
-      if(!own){close("Vinculació retirada. Torna a vincular la Mica.");return;}
+      if(!own){forgotten();return;}
       attempts=Math.min(attempts+1,5);
       rejoin(device,attempts==1?2000:attempts==2?5000:attempts==3?9000:30000);
       return;
     }
     int delay=wifiHandover?archiveRetry(own,reconnectUntil-now,attempts++):
       retryDelay(last()?8:status,true,own,reconnectUntil-now,attempts++);
-    if(delay==0){close(message);return;}
+    if(delay==0){
+      if(lan.automatic() && last() && own){temporary(device,30000);return;}
+      close(message);return;
+    }
     temporary(device,delay);
   }
   private void temporary(BluetoothDevice device,int delay){
@@ -244,15 +309,23 @@ final class Link implements AgendaSync.Sink {
     final String message="Sense resposta. Obre Bluetooth a la Mica i mostra el PIN.";
     waiting=true;
     reset(wifiHandover?"La Mica està fent una còpia per Wi-Fi. Es reprendrà el Bluetooth.":"Esperant la Mica…");
+    lan.seek(1000);
     int id=generation;
     main.postDelayed(()->{
       if(generation!=id)return;
-      if((!last()&&!WristService.keeping(this))||SystemClock.elapsedRealtime()>=reconnectUntil){close(message);return;}
+      // Keep listening for this one bonded watch while Pocket is visible.
+      // A late Bluetooth return must not depend on first finding it on Wi-Fi.
+      boolean local=last() && lan.automatic();
+      boolean background=local && (attempts>=3 || SystemClock.elapsedRealtime()>=reconnectUntil);
+      if(!local && ((!last()&&!WristService.keeping(this))||SystemClock.elapsedRealtime()>=reconnectUntil)){close(message);return;}
       try{
-        if(device.getBondState()!=BluetoothDevice.BOND_BONDED){close(message);return;}
-        gatt=device.connectGatt(app,false,callback,BluetoothDevice.TRANSPORT_LE);
-        if(gatt==null){close(message);return;}
-        main.postDelayed(timeout,14000);
+        if(local && !app.getSystemService(BluetoothManager.class).getAdapter().isEnabled()){
+          radioOff=waiting=true;reset("Cercant la Mica per Wi-Fi…");lan.seek(0);return;
+        }
+        if(device.getBondState()!=BluetoothDevice.BOND_BONDED){forgotten();return;}
+        gatt=device.connectGatt(app,background,callback,BluetoothDevice.TRANSPORT_LE);
+        if(gatt==null){if(local)temporary(device,30000);else close(message);return;}
+        if(!background)main.postDelayed(timeout,14000);
       }catch(RuntimeException ex){close(message);}
     },delay);
   }
@@ -280,12 +353,12 @@ final class Link implements AgendaSync.Sink {
   UpdateWire.Version installed;
   boolean offerRestore;
   boolean sendBackup(BackupBle owner,byte[] frame){
-    if(!connected||watchLocked||archiveOnly||peer().isEmpty()||gatt==null||input==null||
+    if(!connected||watchLocked||archiveOnly||peer().isEmpty()||(!wifi() && (gatt==null||input==null))||
        frame.length<10||frame.length>172||frame[0]!='~'||studioFrame!=null||stream!=null||turn!=null||
        (backup!=null&&backup!=owner))return false;
     if(backup==null){
       backup=owner;
-      try{gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);}catch(SecurityException ignored){}
+      if(gatt!=null)try{gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);}catch(SecurityException ignored){}
     }
     outgoing.removeIf(item->item[0]=='~');
     outgoing.addFirst(frame);drain();
@@ -301,7 +374,7 @@ final class Link implements AgendaSync.Sink {
     if(backup!=null){backup.lost();endBackup(backup);}
   }
   boolean sendDiagnostic(byte[] frame){
-    if(backup!=null||!DebugLog.enabled||!connected||watchLocked||peer().isEmpty()||gatt==null||input==null||
+    if(backup!=null||!DebugLog.enabled||!connected||watchLocked||peer().isEmpty()||(!wifi() && (gatt==null||input==null))||
        writing||!outgoing.isEmpty()||!calendarFrames.isEmpty()||studioFrame!=null||
        turn!=null||stream!=null||frame.length!=14||frame[0]!='%')return false;
     enqueue(frame);return true;
@@ -312,6 +385,7 @@ final class Link implements AgendaSync.Sink {
     DebugLog.init(app);
     diagnostics=new DiagnosticSync(this);
     prefs=app.getSharedPreferences("private",Context.MODE_PRIVATE);
+    lan=new LanClient(this);
     if(context instanceof Main)ui=(Main)context;
     copies=new AutoCopies(this);
     node=new ClawNode(prefs,new ClawNode.Transport(){
@@ -341,11 +415,14 @@ final class Link implements AgendaSync.Sink {
     WristService.refresh(this);
   }
   void close(String reason){
+    dismissedBeforeSwitch=false;
+    lan.stop();
     WristService.stop(this);reconnectUntil=handoverUntil=0;wifiHandover=false;attempts=0;
     waiting=radioOff=false;reset(reason);
     if(ui==null){Alerts.unbind(this);copies.close();}
   }
   private void reset(String reason){
+    lan.resetReport();
     cancelBackup();
     notices.disconnect();
     diagnostics.stop();
@@ -504,109 +581,124 @@ final class Link implements AgendaSync.Sink {
       });
     }
     @Override public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic c,int status){
-      current(g,()->{
-        writing=false;
-        byte[] sent=currentWrite;currentWrite=null;
-        if(sent!=null&&sent[0]=='v'){
-          if(status!=BluetoothGatt.GATT_SUCCESS)reportedGate=0;
-          drain();return;
-        }
-        if(sent!=null&&sent[0]==':'){
-          boolean ok=status==BluetoothGatt.GATT_SUCCESS;
-          notices.written(sent,ok);
-          if(!ok&&sent.length==2&&sent[1]=='C'&&!watchLocked){
-            close("No s’han pogut retirar les notificacions. S’ha tancat l’enllaç.");return;
-          }
-          drain();return;
-        }
-        if(sent!=null&&sent[0]=='~'){
-          if(backup!=null&&status!=BluetoothGatt.GATT_SUCCESS)backup.rejected(sent);
-          drain();return;
-        }
-        if(sent!=null&&sent[0]=='%'){
-          if(status!=BluetoothGatt.GATT_SUCCESS)diagnostics.rejected(sent,status);
-          drain();return;
-        }
-        if(status!=BluetoothGatt.GATT_SUCCESS)DebugLog.record(Step.WRITE_ERROR,status);
-        if(sent!=null && sent[0]=='@'){
-          if(sent==studioFrame)studioComplete(status==BluetoothGatt.GATT_SUCCESS);
-          drain();return;
-        }
-        if(authenticating && sent!=null && sent.length==2 && sent[0]=='^' && sent[1]=='P'){
-          if(status==BluetoothGatt.GATT_SUCCESS){authenticated(g,true);drain();}
-          else enqueue("^L".getBytes(UTF_8));
-          return;
-        }
-        if(authenticating && sent!=null && sent.length==2 && sent[0]=='^' && (sent[1]=='L'||sent[1]=='R')){
-          if(status!=BluetoothGatt.GATT_SUCCESS){
-            if(sent[1]=='L')enqueue("^R".getBytes(UTF_8));else clockProbe();
-            return;
-          }
-          main.removeCallbacks(timeout);authenticating=false;waiting=false;archiveOnly=true;
-          authenticated=g.getDevice().getAddress();
-          DebugLog.record(Step.CONNECTED,2);
-          note("Mica connectada · Desbloqueja el rellotge per configurar-lo");
-          drain();return;
-        }
-        if(status!=BluetoothGatt.GATT_SUCCESS){
-          if(sent!=null && sent[0]=='#'){
-            outgoing.removeIf(frame->frame[0]=='#');node.rejected();drain();return;
-          }
-          if(sent!=null && sent[0]=='^'){drain();return;}
-          if(sent!=null && sent[0]=='U'){
-            if(ui!=null)ui.wake.failed("Revisa el bloqueig del rellotge i la versió de micaOS.");drain();return;
-          }
-          if(authenticating){lost(g,8,"Desbloqueja la Mica i revisa la vinculació.");return;}
-          if(sent!=null && (sent[0]=='S'||sent[0]=='H')){
-            if(ui!=null)ui.settingRejected();
-            drain();return;
-          }
-          if(sent!=null && calendarFrame(sent)){calendarTimeout.run();drain();return;}
-          if(sent!=null && (sent[0]=='N'||sent[0]=='R')){
-            if(sent[0]=='N' && sent.length==2){close("S’han retirat les notificacions i s’ha tancat l’enllaç.");return;}
-            drain();return;
-          }
-          if(rejected!=null)calendarTimeout.run();
-          outgoing.clear();studioComplete(false);note("La Mica ha rebutjat la petició. Revisa els permisos i el bloqueig.");
-          return;
-        }
-        if(authenticating && sent!=null && sent[0]=='T'){
-          authenticated(g,false);
-        }else if(sent!=null && sent==endCalendar){
-          DebugLog.record(Step.CALENDAR,1);
-          Runnable success=done;flushCalendar(false);
-          if(success!=null)success.run();
-        }
-        drain();
-      });
+      current(g,()->written(g,status));
     }
     @Override public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic c,byte[] data){
-      current(g,()->{
-        if(connected || (archiveOnly && data.length>0 && data[0]=='^'))receive(data);
-        else if(archiveOnly && !authenticating && data.length==2 && data[0]=='C' && data[1]=='?'){
-          // The watch sends the agenda refresh only after unlocking. Finish
-          // the usual clock handshake before allowing any general traffic.
-          authenticating=true;main.postDelayed(timeout,14000);clockProbe();
-        }
-      });
+      current(g,()->notified(data));
     }
   };
+  void written(BluetoothGatt g,int status){
+    if(!writing || currentWrite==null)return;
+    writing=false;
+    byte[] sent=currentWrite;currentWrite=null;
+    if(sent[0]=='&'){lan.written(sent,status);drain();return;}
+    if(sent!=null&&sent[0]=='v'){
+      if(status!=BluetoothGatt.GATT_SUCCESS)reportedGate=0;
+      drain();return;
+    }
+    if(sent!=null&&sent[0]==':'){
+      boolean ok=status==BluetoothGatt.GATT_SUCCESS;
+      notices.written(sent,ok);
+      if(!ok&&sent.length==2&&sent[1]=='C'&&!watchLocked){
+        close("No s’han pogut retirar les notificacions. S’ha tancat l’enllaç.");return;
+      }
+      drain();return;
+    }
+    if(sent!=null&&sent[0]=='~'){
+      if(backup!=null&&status!=BluetoothGatt.GATT_SUCCESS)backup.rejected(sent);
+      drain();return;
+    }
+    if(sent!=null&&sent[0]=='%'){
+      if(status!=BluetoothGatt.GATT_SUCCESS)diagnostics.rejected(sent,status);
+      drain();return;
+    }
+    if(status!=BluetoothGatt.GATT_SUCCESS)DebugLog.record(Step.WRITE_ERROR,status);
+    if(sent!=null && sent[0]=='@'){
+      if(sent==studioFrame)studioComplete(status==BluetoothGatt.GATT_SUCCESS);
+      drain();return;
+    }
+    if(authenticating && sent!=null && sent.length==2 && sent[0]=='^' && sent[1]=='P'){
+      if(status==BluetoothGatt.GATT_SUCCESS){authenticated(g,true);drain();}
+      else enqueue("^L".getBytes(UTF_8));
+      return;
+    }
+    if(authenticating && sent!=null && sent.length==2 && sent[0]=='^' && (sent[1]=='L'||sent[1]=='R')){
+      if(status!=BluetoothGatt.GATT_SUCCESS){
+        if(sent[1]=='L')enqueue("^R".getBytes(UTF_8));else clockProbe();
+        return;
+      }
+      main.removeCallbacks(timeout);authenticating=false;waiting=false;archiveOnly=true;
+      authenticated=identity(g);
+      DebugLog.record(Step.CONNECTED,2);
+      if(lan.allowed())enqueue("&?".getBytes(UTF_8));
+      note("Mica connectada · Desbloqueja el rellotge per configurar-lo");
+      drain();return;
+    }
+    if(status!=BluetoothGatt.GATT_SUCCESS){
+      if(sent!=null && sent[0]=='#'){
+        outgoing.removeIf(frame->frame[0]=='#');node.rejected();drain();return;
+      }
+      if(sent!=null && sent[0]=='^'){drain();return;}
+      if(sent!=null && sent[0]=='U'){
+        if(ui!=null)ui.wake.failed("Revisa el bloqueig del rellotge i la versió de micaOS.");drain();return;
+      }
+      if(authenticating){lost(g,8,"Desbloqueja la Mica i revisa la vinculació.");return;}
+      if(sent!=null && (sent[0]=='S'||sent[0]=='H')){
+        if(ui!=null)ui.settingRejected();
+        drain();return;
+      }
+      if(sent!=null && calendarFrame(sent)){calendarTimeout.run();drain();return;}
+      if(sent!=null && (sent[0]=='N'||sent[0]=='R')){
+        if(sent[0]=='N' && sent.length==2){close("S’han retirat les notificacions i s’ha tancat l’enllaç.");return;}
+        drain();return;
+      }
+      if(rejected!=null)calendarTimeout.run();
+      outgoing.clear();studioComplete(false);note("La Mica ha rebutjat la petició. Revisa els permisos i el bloqueig.");
+      return;
+    }
+    if(authenticating && sent!=null && sent[0]=='T'){
+      authenticated(g,false);
+    }else if(sent!=null && sent==endCalendar){
+      DebugLog.record(Step.CALENDAR,1);
+      Runnable success=done;flushCalendar(false);
+      if(success!=null)success.run();
+    }
+    drain();
+  }
+  void notified(byte[] data){
+    if(connected || (archiveOnly && data.length>0 && (data[0]=='^' ||
+        (data.length==10 && data[0]=='&' && data[1]=='S' && lan.allowed()))))receive(data);
+    else if(archiveOnly && !authenticating && data.length==2 && data[0]=='C' && data[1]=='?'){
+      // The watch sends the agenda refresh only after unlocking. Finish
+      // the usual clock handshake before allowing any general traffic.
+      authenticating=true;main.postDelayed(timeout,14000);clockProbe();
+    }
+  }
+  private String identity(BluetoothGatt g){
+    return g!=null?g.getDevice().getAddress():wifi()?prefs.getString("paired",""):"";
+  }
   private void authenticated(BluetoothGatt g,boolean limited){
-    if(g.getDevice().getBondState()!=BluetoothDevice.BOND_BONDED){close("Cal tornar a vincular el rellotge.");return;}
+    if(g==null?!wifi() || !lan.allowed():g.getDevice().getBondState()!=BluetoothDevice.BOND_BONDED){
+      close("Cal tornar a vincular el rellotge.");return;
+    }
     archiveOnly=authenticating=waiting=radioOff=manualAttempt=allowBond=false;
     pairingHint=pairingError="";
     connected=true;watchLocked=limited;main.removeCallbacks(timeout);
-    offerRestore=true;
+    offerRestore=!dismissedBeforeSwitch;
+    dismissedBeforeSwitch=false;
     reconnectUntil=handoverUntil=0;wifiHandover=false;attempts=0;
-    authenticated=g.getDevice().getAddress();
+    authenticated=identity(g);
     String previous=prefs.getString("paired","");
-    if(!previous.isEmpty()&&!previous.equals(authenticated))DebugLog.replaced();
+    if(!previous.isEmpty()&&!previous.equals(authenticated)){DebugLog.replaced();lan.replaced();}
     DebugLog.record(Step.CONNECTED,limited?1:0);
     prefs.edit().putString("paired",authenticated).putString(LAST,authenticated).apply();
-    g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_BALANCED);
+    if(g!=null)g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_BALANCED);
+    lan.touched();
+    DebugLog.record(Step.CHANNEL,wifi()?2:1);
     note(limited?"Mica bloquejada · Ajustos disponibles":"Mica connectada · Hora sincronitzada");
     if(!limited)send("^H");
     send("H?");
+    if(lan.allowed())send("&?");
     if(!limited)node.linked();
     if(ui!=null)ui.connectedPhone();
     diagnostics.refresh();
@@ -683,7 +775,7 @@ final class Link implements AgendaSync.Sink {
     outgoing.add(data);drain();
   }
   private void drain(){
-    if((!connected&&!archiveOnly&&!authenticating)||gatt==null||writing)return;
+    if((!connected&&!archiveOnly&&!authenticating)||(gatt==null&&!wifi())||writing)return;
     java.util.Deque<byte[]> queue=outgoing.isEmpty()?calendarFrames:outgoing;
     if(queue.isEmpty())return;
     byte[] data=queue.peek();
@@ -692,11 +784,12 @@ final class Link implements AgendaSync.Sink {
     if(audio && now<nextAudio){main.removeCallbacks(next);main.postAtTime(next,nextAudio);return;}
     boolean queued;
     try{
-      queued=gatt.writeCharacteristic(input,data,audio?BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE:
+      queued=wifi()?lan.send(data):gatt.writeCharacteristic(input,data,audio?BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE:
         BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)==BluetoothStatusCodes.SUCCESS;
     }catch(SecurityException e){close("Revisa el permís de dispositius propers.");return;}
     if(queued){
       currentWrite=queue.remove();writing=true;
+      if(data[0]!='%' && data[0]!='v' && data[0]!='&')lan.touched();
       if(audio)nextAudio=now+20;
     }else main.postDelayed(next,30);
   }
@@ -708,6 +801,8 @@ final class Link implements AgendaSync.Sink {
   }
   private void receive(byte[] raw) {
     if(raw.length==0)return;
+    if(raw[0]=='&'){lan.receive(raw);return;}
+    if(raw[0]!='%')lan.touched();
     if(raw[0]==':'){notices.receive(raw);return;}
     if(raw[0]=='~'){if(backup!=null)backup.receive(raw);return;}
     if(raw[0]=='%'){diagnostics.receive(raw);return;}
@@ -724,7 +819,9 @@ final class Link implements AgendaSync.Sink {
       if(payload.startsWith("3")){
         UpdateWire.Version advertised=UpdateWire.announcement(payload);
         if(advertised!=null&&connected&&!peer().isEmpty()){
-          installed=advertised;if(ui!=null)ui.linkChanged();
+          installed=advertised;
+          if(installed.beta>=12 && !lan.supported)send("&?");
+          if(ui!=null)ui.linkChanged();
         }
         return;
       }

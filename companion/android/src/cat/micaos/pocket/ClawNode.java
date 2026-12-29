@@ -15,7 +15,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 final class ClawNode implements NodeGateway.Listener {
   static final int INDEX=7;
   static final String URL="nodeOrigin",ID="nodeDevice",PEER="nodePeer";
-  static final String OFFLINE="Connecta la Mica per Bluetooth per fer servir el seu node.";
+  static final String OFFLINE="Connecta la Mica a Pocket per fer servir el seu node.";
   static final String SENDING="Enviant la petició a la Mica… Mantén el rellotge desbloquejat.";
   static final String REVIEW="La Mica ha rebut la petició. Comprova que el domini coincideix i toca Vincula al rellotge.\n\n"+
     "Si no veus els botons, obre Ajustos → Node OpenClaw a la Mica, sota Wi-Fi. Mantén la pantalla activa fins que acabis.";
@@ -63,6 +63,7 @@ final class ClawNode implements NodeGateway.Listener {
       "Conservaràs la identitat de la Mica. No cal desvincular-la.");
   }
   boolean confirming(){return !review.isEmpty();}
+  boolean transferring(){return confirming() || turn!=null || sending || probing;}
   String pendingOrigin(){return review;}
   String display(){return paired()?prefs.getString(URL,""):"";}
   private void update(String text){status=text;ble.status(text,false);}
@@ -100,7 +101,7 @@ final class ClawNode implements NodeGateway.Listener {
   void reset(){
     boolean interrupted=confirming();
     stop();review=url=device=seenId=observed="";expires=0;failures=0;
-    status=interrupted?"S’ha perdut el Bluetooth durant la vinculació. Torna a connectar la Mica i revisa el node.":OFFLINE;
+    status=interrupted?"S’ha perdut l’enllaç durant la vinculació. Torna a connectar la Mica i revisa el node.":OFFLINE;
     if(interrupted)DebugLog.record(DebugLog.Step.NODE,22);
     endedTicket=0;
   }
@@ -152,7 +153,7 @@ final class ClawNode implements NodeGateway.Listener {
     review=setup.url;expires=setup.until;failures=0;
     paused=false;sending=probing=true;
     if(!send(packet("pair","url",review,"code",setup.code,"ttl",Math.min(ttl,600000)))){
-      sending=probing=false;review="";update("Espera que acabi la transferència per Bluetooth i torna-hi.");return;
+      sending=probing=false;review="";update("Espera que acabi la transferència i torna-hi.");return;
     }
     DebugLog.record(DebugLog.Step.NODE,18);
     update(SENDING);
@@ -171,7 +172,7 @@ final class ClawNode implements NodeGateway.Listener {
     if(!paired())return;
     prefs.edit().putBoolean("nodePausePending",true).apply();
     if(ble.available()&&bound())send(packet("pause","id",prefs.getString(ID,""),"url",display()));
-    update("Node en pausa. Sense Bluetooth, també el pots pausar als ajustos de la Mica.");
+    update("Node en pausa. Sense connexió, també el pots pausar als ajustos de la Mica.");
   }
   private void select(String origin,String id){
     SharedPreferences.Editor e=prefs.edit();
@@ -233,7 +234,7 @@ final class ClawNode implements NodeGateway.Listener {
           pendingChat=missingChat=false;++retry;
           ready=true;connecting=false;failures=0;review="";
           DebugLog.record(DebugLog.Step.NODE,4);
-          update("Connectat per Bluetooth · Xat disponible");
+          update("Connectat per Pocket · Xat disponible");
         }else if(!registered){
           registered=true;
           DebugLog.record(DebugLog.Step.NODE,3);
