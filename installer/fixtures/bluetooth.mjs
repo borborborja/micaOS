@@ -5,7 +5,7 @@ import {createInterface} from "node:readline";
 import {strict as assert} from "node:assert";
 import {laboratory} from "./live.mjs";
 import {central} from "./gatt.mjs";
-import {provision,labRoutes,wireless,archive} from "./transfer.mjs";
+import {provision,labRoutes,wireless,archive,installApp} from "./transfer.mjs";
 
 const bus=createServer(),connection=once(bus,"connection");
 bus.listen(process.argv[2]);await once(bus,"listening");console.log("READY");
@@ -46,7 +46,7 @@ try{
     assert(validated&&gatt.history.includes("selected")&&gatt.history.includes("discovery"));
     assert.equal(config,0);assert.equal(links,0);
     await screen("ble-linked");
-    await tab("start");await page.click("#manageAgenda");
+    await tab("agenda");
     const start=new Date(Date.now()+1200000).toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
     const events=["BEGIN:VCALENDAR","VERSION:2.0","BEGIN:VEVENT","UID:sample","DTSTART:"+start,
       "DURATION:PT30M","RRULE:FREQ=WEEKLY;COUNT=3","SUMMARY:Classe de prova","LOCATION:DO_NOT_SEND",
@@ -103,7 +103,7 @@ try{
     await page.click("#bleWifi");
     await page.locator("#studio #connection").filter({hasText:/per a apps/}).waitFor();
     await wireless({page,box:page.locator("#studio #wifiRemote"),screen,kind:"ble"});
-    await page.locator("#studio #backupTab").click();
+    await tab("backup");await page.click("#webBackupAuto");
     await archive({page,box:page.locator("#studio #backupRemote"),screen,kind:"ble"});
     await tab("ble");
     await page.click("#quickBLE summary");await page.click("#bleKeys");
@@ -178,6 +178,8 @@ try{
     await box.locator("#status").filter({hasText:/desada i verificada/}).waitFor();
     await box.locator("#taskExit").click();
     await box.locator("#taskEditor").waitFor({state:"hidden"});
+    // Exiting the task editor starts a new GATT inventory read.
+    await box.locator("#apps:not([inert])").waitFor();
     // Returning through the navigation must keep the active workshop target.
     await tab("settings");await tab("studio");
     await connected.filter({hasText:/per a apps/}).waitFor();
@@ -188,7 +190,8 @@ try{
     assert.match(dialog.message(),/Canvia el destí/);
     await dialog.dismiss();await switching;
     assert.equal(await page.getAttribute("#toWrist","aria-pressed"),"true");
-    await box.locator("#catalog .row button").first().click();
+    await installApp({page,tab},"compta");
+    await tab("apps");
     await capacity.filter({hasText:"6 / 8"}).waitFor();
     await contents.locator(".danger").last().click();
     await capacity.filter({hasText:"5 / 8"}).waitFor();

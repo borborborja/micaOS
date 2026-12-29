@@ -1,18 +1,33 @@
 import {strict as assert} from "node:assert";
 
+// Exercise the installed state in the catalogue, then manage it in Apps.
+export async function installApp({page,tab},id,approve){
+  await tab("catalogue");
+  const box=page.locator("#studio");
+  await box.locator("#shop-app").click();
+  await box.locator('.shopCard[data-item="'+id+'"]').click();
+  const install=box.locator("#shopInstall");
+  await install.click();
+  if(approve)await approve();
+  await install.filter({hasText:"Instal·lada"}).waitFor();
+  assert(await install.isDisabled());
+  await box.locator("[data-remove]").waitFor();
+  await box.locator("#store:not([inert])").waitFor();
+}
+
 // One synthetic profile for both Web Serial and Web Bluetooth.
 export async function provision({page,tap,tab,staged}){
   const approve=async()=>{
     await page.locator('#screen[data-page="-2"]').waitFor();await page.waitForTimeout(740);
     await tap(315,338);await page.locator('#screen[data-page="-2"]').waitFor({state:"hidden"});
   };
-  await tab("studio");
   const box=page.locator("#studio");
   const click=async selector=>box.locator(selector).first().click();
   const status=async re=>box.locator("#status").filter({hasText:re}).waitFor();
-  await click("#catalog .row button");await approve();await status(/App instal·lada/);
+  await installApp({page,tab},"aigua",approve);
+  await tab("apps");
   await click("#menuTab");await box.locator("#switches input").nth(1).uncheck();await click("#applyMenu");await status(/Menú desat/);
-  await click("#petsTab");await box.locator("#petName").fill("Lluna");
+  await tab("studio");await box.locator("#petName").fill("Lluna");
   await click("#adopt");await approve();await status(/ja viu al rellotge/);
   await click("#designsTab");
   for(const name of ["marea","meridia","pot"]){
@@ -20,16 +35,15 @@ export async function provision({page,tap,tab,staged}){
     await click("#designInstall");await approve();
     await status(name==="pot"?/App instal·lada/:/Esfera instal·lada/);
   }
-  for(const name of ["Pomodoro","Tasques"]){
-    await click("#appsTab");await click('[aria-label="Instal·la · '+name+'"]');
-    await approve();await status(/App instal·lada/);
-  }
+  for(const id of ["pomodoro","tasques"])await installApp({page,tab},id,approve);
+  await tab("apps");
   await click('[aria-label="Gestiona · Tasques"]');
   await box.locator("#taskTitle").fill("Pa i cafè");
   await box.locator("#taskPriority").selectOption("1");await click("#taskAdd");
   await box.locator("#taskTitle").fill("Regar");await click("#taskAdd");
   await click('[aria-label="Completa · Regar"]');await click("#taskSave");await status(/desada i verificada/);
   await click("#taskExit");await box.locator("#taskEditor").waitFor({state:"hidden"});
+  await box.locator("#apps:not([inert])").waitFor();
   await tab("home");await page.fill("#haUrl","https://example.invalid");
   await page.fill("#haKey","micaOStest.localOnly.AAAAAAAAAAAAAAAAAAAAA");
   await page.click("#addEntity");
