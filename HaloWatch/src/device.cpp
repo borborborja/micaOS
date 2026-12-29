@@ -4,6 +4,9 @@
 #include "wifi_station.h"
 #include "phone.h"
 #include "studio_usb.h"
+#include "portable.h"
+#include "catalogue.h"
+#include "screen_sleep.h"
 #include "agenda_alert.h"
 #include "reminders.h"
 #include "wake.h"
@@ -223,6 +226,10 @@ static void usbStudio(const char *arg) {
 }
 
 void usb(const char *arg) {
+  if(arg[0]=='b' && arg[1]>='0' && arg[1]<='9'){
+    Portable::console(arg+1);
+    return;
+  }
   if (!strcmp(arg,"status")) {
     const auto b = halo_battery();
     const auto inputs = halo_inputs();
@@ -511,7 +518,7 @@ bool probe(){
 }
 }
 bool acquire(Radio purpose) {
-  if (closing) return false;
+  if (closing || Portable::busy()) return false;
   auto off = Radio::Off;
   if (!radio.compare_exchange_strong(off,purpose)) {
     if (off == Radio::Sync) cancelSync = true;
@@ -724,6 +731,8 @@ bool applyConfig(cJSON *json) {
   if (multiple || changed || next.useWeather || !validTime(time(nullptr))) needsSync = network().ssid[0] != 0;
   return savePrefs();
 }
+
+#include "portable_settings.h"
 
 static void insertCard(const Card &value,bool agenda,uint32_t received) {
   static uint32_t serial=0;

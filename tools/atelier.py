@@ -1,5 +1,6 @@
 """Assemble the same local-only watch manager for Pocket, the AP and simulator."""
 import argparse
+import base64
 from hashlib import sha256
 import json
 import re
@@ -60,13 +61,25 @@ def portal():
     return page.replace("/*TALLER*/", workshop())
 
 
-def native_document(*, android=False):
-    ui = workshop()
+def native_document(*, android=False, preview=None):
+    if preview and not android:
+        raise ValueError("The Android workshop preview requires --android")
+    ui = workshop(visual=bool(preview))
+    template = read("native.html")
+    native = read("native.js")
+    if preview:
+        # The only WebAssembly program is a fixed local renderer packaged
+        # in the signed APK. Packages remain data parsed by Scene::Program.
+        data = base64.b64encode(preview.read_bytes()).decode("ascii")
+        runtime = (ROOT / "simulator" / "runtime.js").read_text(encoding="utf-8")
+        ui += "\n" + runtime
+        native = native.replace('/*POCKET_PREVIEW*/""', json.dumps(data))
+        template = template.replace("script-src 'unsafe-inline'", "script-src 'unsafe-inline' 'wasm-unsafe-eval'")
     if android:
         shop = read("catalogue.js").replace('/*STORE_CSS*/""', json.dumps(read("catalogue.css")))
         assert "</script" not in shop.lower()
         ui = ui.replace("/*POCKET_CATALOGUE*/", shop)
-    return read("native.html").replace("/*TALLER*/", ui+"\n"+task_dav()).replace("/*POCKET*/", read("native.js"))
+    return template.replace("/*TALLER*/", ui+"\n"+task_dav()).replace("/*POCKET*/", native)
 
 
 def copy_catalogue(destination):
@@ -102,9 +115,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--portal", action="store_true")
     parser.add_argument("--android", action="store_true")
+    parser.add_argument("--preview", type=Path)
     parser.add_argument("out", type=Path)
     args = parser.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     if args.android:
         copy_catalogue(args.out.parent / "catalogue")
-    args.out.write_text((portal() if args.portal else native_document(android=args.android)) + "\n", encoding="utf-8")
+    args.out.write_text((portal() if args.portal else native_document(android=args.android, preview=args.preview)) + "\n", encoding="utf-8")

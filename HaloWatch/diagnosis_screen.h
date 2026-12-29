@@ -25,7 +25,7 @@ static void poll(){
   const auto bridge=WatchClaw::snapshot();
   auto bits=screenBits.load();
   uint8_t s[MDiag::snapshotBytes]={};
-  s[0]=7; // USB build. The protocol is independently versioned.
+  s[0]=8; // Pocket build. The protocol is independently versioned.
   s[1]=uint8_t(watch_language());
   s[2]=uint8_t(Mica::radio.load());s[3]=uint8_t(Mica::sync.load());s[4]=Mica::locked;
   s[5]=Mica::Connections::associated;s[6]=uint8_t(Mica::Connections::order.load());s[7]=p.mode;

@@ -62,6 +62,8 @@ node tests/catalogue.cjs
 node --test tests/calendar_parser.cjs
 "${check[@]}" tests/design.cpp -o build/test-design
 build/test-design
+"${check[@]}" tests/portable.cpp -o build/test-portable
+build/test-portable
 "${cxx[@]}" -fsanitize=undefined -fno-sanitize-recover=all -Wno-unknown-pragmas -Ibuild/host-include -Itests/host -Ilibraries/Halo/src -IHaloWatch \
   tests/host/render_design.cpp libraries/Halo/src/halo_{draw,ui,list,nav,roll}.cpp \
   HaloWatch/src/halo_assets.cpp HaloWatch/src/studio.cpp -o build/render-design

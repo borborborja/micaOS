@@ -11,6 +11,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
 import android.media.RingtoneManager;
 import android.net.Uri;
+import android.hardware.usb.UsbManager;
 import android.os.*;
 import android.provider.Settings;
 import android.text.*;
@@ -25,7 +26,7 @@ import org.json.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 public final class Main extends Activity {
-  static final int PAPER=0xff0c1112,INK=0xffeff8f6,MINT=0xff90ebd1,MUTED=0xff9cb0ae,CARD=0xff182325,DARK=0xff11191b,
+  static final int PAPER=0xff0c1112,INK=0xffeff8f6,MINT=0xff90ebd1,MUTED=0xff9cb0ae,CARD=0xff182325,DARK=0xff11191b,SKY=0xffa3ccff,
     VIOLET=0xffcdb2ff,PEACH=0xffffb36c,RED=0xffffada9;
   static final String[] tabs={"Rellotge","Xat","Notes","Ajustos","Agenda"};
   static final String[] languages={"ca","es","en","it"};
@@ -166,7 +167,32 @@ public final class Main extends Activity {
         guide("Enllaç actiu al mòbil","Per configurar el rellotge bloquejat, obre Bluetooth al rellotge, activa Sempre actiu i toca Autoritza. Si no surt l’opció, actualitza micaOS per USB.\n\nPots aturar l’enllaç des de la notificació d’Android.");
     });
   }
-  void openUsb(){startActivity(new Intent(this,UsbInstall.class));}
+  void openUpdates(){startActivity(new Intent(this,UpdateActivity.class));}
+  boolean cableHere,pocketOta;
+  private boolean offerUsb;
+  boolean offerCopy(){
+    return cableHere?offerUsb:link.connected&&!link.watchLocked&&!link.limited()&&link.offerRestore;
+  }
+  private final BroadcastReceiver cableEvents=new BroadcastReceiver(){
+    @Override public void onReceive(Context c,Intent i){cableState();}
+  };
+  private void cableState(){
+    boolean attached=DevicePage.usbConnected(this);
+    if(attached!=cableHere){
+      cableHere=attached;offerUsb=attached;
+      if(tab==0)refreshDashboard();
+    }
+  }
+  void openBackups(boolean choose){
+    boolean usb=cableHere;
+    dismissCopy();
+    startActivity(new Intent(this,BackupActivity.class).putExtra("usb",usb).putExtra("open",choose));
+  }
+  void dismissCopy(){
+    offerUsb=false;
+    if(link.connected)link.offerRestore=false;
+    refreshDashboard();
+  }
   void linkChanged(){
     if(tearingDown||isDestroyed()||connection==null)return;
     String label=link.limited()?"Bloquejada":link.radioOff?"Bluetooth apagat":link.connected?(link.watchLocked?"Bloquejada":"Connectada"):
@@ -392,12 +418,18 @@ public final class Main extends Activity {
   @Override public void onCreate(Bundle state){
     super.onCreate(state);
     prefs=getSharedPreferences("private",MODE_PRIVATE);
+    if(state!=null){cableHere=state.getBoolean("cableHere");offerUsb=state.getBoolean("offerUsb");}
+    try{pocketOta=Arrays.asList(getAssets().list("")).contains("pocket.header");}catch(Exception ignored){}
     notes=new File(getFilesDir(),"notes");notes.mkdirs();
     for(File f:Objects.requireNonNull(getCacheDir().listFiles()))if(f.getName().endsWith(".part")||
       f.getName().startsWith("mica-say-"))f.delete();
     brain=new Brain(prefs);speech=new Spoken(this);link=WristService.attach(this);brain.node=link.node;dashboard=new Dashboard(this);
     diagnosticPanel=new DiagnosticPanel(this,state);
     diagnosticView=state!=null&&state.getBoolean("diagnosticView");
+    IntentFilter cables=new IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED);
+    cables.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
+    registerReceiver(cableEvents,cables,RECEIVER_EXPORTED);
+    worker.execute(()->BackupFile.clean(this));
     calendar=new CalendarPage(this);
     schedule=new AgendaSync(this,prefs,link,s->{status(s);calendar.status(s);});
     schedule.remote=calendar;
@@ -438,6 +470,7 @@ public final class Main extends Activity {
     if("mica-alarmes".equals(getIntent().getAction()))openWake();
   }
   @Override public void onSaveInstanceState(Bundle state){
+    state.putBoolean("cableHere",cableHere);state.putBoolean("offerUsb",offerUsb);
     state.putBoolean("diagnosticView",diagnosticView);diagnosticPanel.saveState(state);
     state.putInt("tab",tab);super.onSaveInstanceState(state);
   }
@@ -635,6 +668,9 @@ public final class Main extends Activity {
   }
   @Override protected void onNewIntent(Intent i){
     super.onNewIntent(i);
+    if(UsbManager.ACTION_USB_DEVICE_ATTACHED.equals(i.getAction())&&DevicePage.usbConnected(this)){
+      cableState();show(0);
+    }
     if("mica-alarmes".equals(i.getAction()))openWake();
   }
   String wakeTitle(){
@@ -1371,7 +1407,7 @@ public final class Main extends Activity {
     label(p,"3  ·  Confirma el servidor al rellotge",17,INK);
     label(p,"A la Mica, obre Ajustos → Node OpenClaw. Si el VPS et demana permís, revisa «Mica» a openclaw devices list i aprova la petició.",14,MUTED);
     label(p,"Quan vagis sense mòbil, la Mica necessita una xarxa Wi-Fi desada. Pots canviar la prioritat a Ajustos → Connexions del rellotge.",14,MUTED);
-    button(p,"Actualitza la Mica per USB",INK,this::openUsb);
+    button(p,"Actualització i formatatge",INK,this::openUpdates);
     if(node.paired())button(p,"Retira el node de Pocket",RED,()->
       dialog("Retira l’accés d’aquest mòbil?","Per eliminar-lo també del rellotge, obre Ajustos → Node OpenClaw → Desvincula. Revoca l’accés al VPS si ja no el faràs servir.","Retira",node::forgetLocal));
   }
@@ -1449,6 +1485,8 @@ public final class Main extends Activity {
       version+="  ·  "+getPackageManager().getPackageInfo(getPackageName(),0).versionName;
     }catch(PackageManager.NameNotFoundException ignored){}
     title("Ajustos del mòbil",version);
+    button(body,"Còpies i restauració",INK,()->openBackups(false));
+    button(body,"Actualització i formatatge",INK,this::openUpdates);
     button(body,DebugLog.enabled?"Diagnòstic i registres · Actiu":"Diagnòstic i registres",DebugLog.enabled?MINT:INK,()->openDiagnostics(true));
     LinearLayout picker=row(body);
     String[] choices={"Assistent","Veu","Avisos"};
@@ -1594,6 +1632,7 @@ public final class Main extends Activity {
   }
   @Override public void onStart(){
     super.onStart();
+    cableState();refreshPet();
     DebugLog.record(Step.FOREGROUND);
     diagnosticPanel.resume();
     WristService.resume(link);link.resumeLast();
@@ -1989,6 +2028,7 @@ public final class Main extends Activity {
   }
   @Override public void onDestroy(){
     tearingDown=true;
+    unregisterReceiver(cableEvents);
     diagnosticPanel.destroy();
     if(workshop!=null)workshop.close();
     timer.removeCallbacks(monitor);searchWorker.shutdownNow();

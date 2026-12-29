@@ -356,7 +356,7 @@ async def diagnostics(guest):
         current,when,start,flags,count=struct.unpack_from("<IIIBB",data,6)
         assert current and (not stream or stream==current) and start==cursor
         assert flags in (1,3) and count<=12 and len(data)==60+9*count
-        assert data[20]==7 and data[24]==0
+        assert data[20]==8 and data[24]==0
         for at,kind,value in struct.iter_unpack("<IBi",data[60:]):
             assert (when-at)&0xffffffff<600000 and 1<=kind<=53
             rows.append((kind,value))

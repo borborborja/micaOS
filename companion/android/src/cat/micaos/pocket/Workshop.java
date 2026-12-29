@@ -36,9 +36,11 @@ final class Workshop {
 
   private final String initialTab;
   private final Repositories repositories;
+  private TextView title;
+  private String heading;
   Workshop(Main ui,String tab){
     initialTab=tab;
-    repositories=tab.equals("store")?new Repositories(ui):null;
+    repositories=new Repositories(ui);
     this.ui=ui;shelf=new PetShelf(ui);designer=new Brain(ui.prefs);designer.node=ui.link.node;
     dialog=new Dialog(ui,android.R.style.Theme_Material_NoActionBar){
       @Override public void cancel(){requestClose();}
@@ -58,8 +60,15 @@ final class Workshop {
       v.setPadding(in.left,in.top,in.right,in.bottom);return i;
     });
     top.setGravity(Gravity.CENTER_VERTICAL);top.setPadding(dp(18),dp(4),dp(8),0);
-    TextView title=new TextView(ui);
-    title.setText(repositories==null?"Taller de la Mica":"Catàleg");title.setTextColor(INK);title.setTextSize(21);
+    title=new TextView(ui);
+    switch(initialTab){
+      case "store":heading="Catàleg";break;
+      case "arrange":case "menu":case "apps":heading="Configura la Mica";break;
+      case "wifi":heading="Wi-Fi";break;
+      case "backup":heading="Còpies d’àudio";break;
+      default:heading="Taller de la Mica";
+    }
+    title.setText(heading);title.setTextColor(INK);title.setTextSize(21);
     title.setTypeface(Typeface.DEFAULT_BOLD);
     top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
     Button done=new Button(ui,null,android.R.attr.borderlessButtonStyle);
@@ -128,7 +137,7 @@ final class Workshop {
     if(!homePending&&!tasksPending&&!backupPending){close();return;}
     if(discard!=null && discard.isShowing())return;
     discard=new AlertDialog.Builder(ui)
-      .setTitle("Tanca el Taller?")
+      .setTitle("Descarta els canvis?")
       .setMessage("Es perdran els canvis que encara no hagis desat al rellotge.")
       .setNegativeButton("Continua editant",null)
       .setPositiveButton("Descarta",(d,w)->close()).show();
@@ -142,7 +151,7 @@ final class Workshop {
     if(discard!=null)discard.dismiss();
     if(authorization!=null)authorization.dismiss();
     if(!transaction.isEmpty()&&ui.link.peer().equals(peer))ui.link.cancelStudio(transaction);
-    if(repositories!=null)repositories.cancel();
+    repositories.cancel();
     document=null;if(imagining)designer.cancel();worker.shutdownNow();
     if(dialog.isShowing())dialog.dismiss();
     if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);
@@ -188,7 +197,7 @@ final class Workshop {
       switch(message.getString("action")){
         case "ready":
           previousPeer=peer=ui.link.peer();
-          ok(id,new JSONObject().put("connected",ui.link.connected).put("tab",initialTab).put("catalogue",repositories!=null).put("androidBackup",true)
+          ok(id,new JSONObject().put("connected",ui.link.connected).put("tab",initialTab).put("catalogue",true).put("androidBackup",true)
               .put("ai",provider()!=0).put("provider",Brain.providers[provider()]));
           return;
         case "pendingHome":case "pendingTasks":case "pendingBackup":
@@ -255,9 +264,12 @@ final class Workshop {
           return;
         }
         case "catalogue":{
-          if(repositories==null)throw new IOException();
+          if("section".equals(message.optString("op"))){
+            title.setText(message.getBoolean("catalogue")?"Catàleg":heading);
+            ok(id,true);return;
+          }
           if("connect".equals(message.optString("op"))){
-            ok(id,true);close();ui.connect();return;
+            ok(id,true);ui.connect();return;
           }
           worker.submit(()->{
             try{ok(id,repositories.run(message));}

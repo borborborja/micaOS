@@ -93,7 +93,7 @@ function renderApps() {
   list.replaceChildren();browser.replaceChildren();
   if(device)for(let i=0;i<8;i++)if(device.damage&(1<<i))failedSlot(i,list);
   if(!count && !list.children.length)
-    list.append(el("p","empty",device?.ready?"Encara no hi ha miniaplicacions. Tria’n una per començar.":"Aquí veuràs les miniaplicacions instal·lades quan la Mica estigui connectada i disponible."));
+    list.append(el("p","empty",device?.ready?"Encara no hi ha miniaplicacions. Tria’n una al catàleg.":"Aquí veuràs les miniaplicacions instal·lades quan la Mica estigui connectada i disponible."));
   for(const item of device?.items||[]) {
     const source=programs.find(x=>x.crc===item.crc);
     const card=row(item.title,source?.subtitle||(item.graphic?"MICA2 · ":"")+item.id,"v"+item.revision+" · "+format(item.size),tile({...item,icon:source?.icon}));
@@ -105,9 +105,11 @@ function renderApps() {
     card.add("Desinstal·la",()=>discard(item),"danger");
     list.append(card.card);
   }
-  for(const entry of programs)
-    if(!device?.items.some(a=>a.id===entry.id && a.revision>=entry.revision))browser.append(catalogRow(entry));
-  if(!browser.children.length)browser.append(el("p","tip","Tens totes les apps del catàleg."));
+  if(!$("browse").hidden){
+    for(const entry of programs)
+      if(!device?.items.some(a=>a.id===entry.id && a.revision>=entry.revision))browser.append(catalogRow(entry));
+    if(!browser.children.length)browser.append(el("p","tip","Tens totes les apps del catàleg."));
+  }
   $("imported").hidden=!imported;
   $("imported").replaceChildren();
   if(imported)$("imported").append(catalogRow(imported,true));

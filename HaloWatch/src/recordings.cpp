@@ -104,6 +104,7 @@ void refresh_clips() {
 }
 
 bool recover() {
+  if(LittleFS.exists("/.restore"))LittleFS.remove("/.restore");
   refresh_clips();
   for (bool compact : {false, true}) {
     const char *name = compact ? PENDING : OLD_PENDING;
@@ -576,6 +577,7 @@ void recordings_unlock_files(bool dirty) {
   state=RecordingState::Idle;
 }
 uint32_t recordings_free_bytes() {return writableBytes.load();}
+void recordings_refresh_files(){refresh_clips();}
 
 bool recordings_export(uint32_t id, ClipFormat format, ClipWriter send, void *ctx) {
   auto idle = RecordingState::Idle;

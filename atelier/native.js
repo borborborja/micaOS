@@ -20,9 +20,18 @@
     calls.delete(packet.key);clearTimeout(wait.timer);
     if(packet.error)wait.reject(Error(packet.error));else wait.resolve(packet.value);
   };
-  function boot(info){
+  async function boot(info){
+    let preview;
+    const renderer=/*POCKET_PREVIEW*/"";
+    if(renderer&&["pets","designs","store","apps","arrange","menu"].includes(info.tab)){
+      try{
+        const bytes=Uint8Array.from(atob(renderer),s=>s.charCodeAt(0));
+        preview=await createSimulator(bytes,Math.floor(Date.now()/1000));
+      }catch{ /* Keep the source editor available on older WebViews. */ }
+    }
     MicaTaskDAV.setDigest(value=>native("taskDigest",{value}));
     workshop=makeWorkshop(document.getElementById("root"),{
+      preview,
       catalogue:info.catalogue?(op,params={})=>native("catalogue",{op,...params},30000):null,
       backup:true,backupKey:info.androidBackup?()=>native("backupKey"):null,
       keys:true,online:!!info.connected,tab:info.tab||"pets",ai:!!info.ai,provider:info.provider,

@@ -19,7 +19,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  * is injected into pages. A single port is granted to the exact local origin. */
 final class CalendarPage implements AgendaSync.Remote {
   private static final String ORIGIN="https://calendar.mica.invalid",PAGE=ORIGIN+"/Calendari.html";
-  private static final String STORE="calendar-v1",IDENTITY="mica-calendar-v1";
+  static final String STORE="calendar-v1",IDENTITY="mica-calendar-v1";
   private final Main ui;
   private final Handler timer=new Handler(Looper.getMainLooper());
   private final SharedPreferences store;

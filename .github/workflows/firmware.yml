@@ -183,6 +183,8 @@ jobs:
           else
             exit "$status"
           fi
+      - name: Test selective backups over USB and GATT with the Android codec and the ESP32-S3 guest
+        run: build/openclaw-tests/bin/python -Bu tests/qemu/portable.py
       - name: Verify the local service and standalone installer over serial and GATT after a cold boot
         run: |
           build/openclaw-tests/bin/python -B tests/qemu/browser_usb.py

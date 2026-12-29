@@ -1,6 +1,6 @@
 # Catàleg d’esferes, mascotes i apps
 
-[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **0.9.0-rc15.7**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
+[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **0.9.0-rc15.8**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
 
 ## Des del mòbil
 
@@ -10,9 +10,19 @@
 
 Pocket inclou una còpia del [catàleg micaOS](https://raw.githubusercontent.com/borborborja/micaOS/codex/mica-pocket-usb/catalogue/index.micarepo). Pots obrir-la i enviar-ne el contingut sense internet. Amb **Repositoris → Actualitza** pots consultar-ne les novetats. **Còpia inclosa** recupera l’índex original de l’APK.
 
+## Instal·la un fitxer del mòbil
+
+Obre **Rellotge → Catàleg → Instal·la des d’un fitxer**. Pots triar una app MICA1, una app o esfera MICA2 en font o compilada, una mascota `.micapet` o un full compatible de [ChatGPT Pets](taller.md#importa-una-mascota-de-chatgpt-pets) en PNG o WebP. Es poden obrir fitxers directament sense publicar un repositori.
+
+Revisa el nom, la mida i la vista prèvia disponible. Tria només contingut d’origen conegut. La comprovació de format i CRC ajuda a detectar danys, però no certifica l’autoria. Connecta la Mica i confirma la instal·lació al rellotge. Pots treure l’element a **Instal·lats**.
+
+| Instal·la al Catàleg | Crea al Taller |
+|---|---|
+| ![Catàleg i selector de fitxers del mòbil](previews/pocket-cataleg.png) | ![Set plantilles d’esferes i apps i vista prèvia](previews/pocket-taller.png) |
+
 ## Des del rellotge, sense telèfon
 
-Cal **USB beta 5**. Per actualitzar el firmware amb el telèfon, segueix la [guia del cable USB](pocket.md#actualitza-amb-un-cable-des-dandroid) i deixa seleccionat **Actualitza i conserva les dades**.
+Cal la **beta 5 o posterior**. Per actualitzar el firmware amb el telèfon, segueix la [guia del cable USB](pocket.md#actualitza-amb-un-cable-des-dandroid) i deixa seleccionat **Actualitza i conserva les dades**.
 
 1. Desa una xarxa Wi-Fi de 2,4 GHz amb accés a internet a **Ajustos → Wi-Fi**. Comprova la data i l’hora.
 2. Des de l’esfera, entra a **Apps → Catàleg → Explora per Wi-Fi**. Confirma la connexió. Mentre s’usa el Wi-Fi, el Bluetooth es pot interrompre. En acabar es recupera la política de connexió del rellotge.
@@ -26,7 +36,7 @@ Hi ha lloc per a quatre esferes pròpies, una mascota personalitzada i vuit apps
 Qualsevol persona pot allotjar un índex compatible en un servidor HTTPS. Afegeix només fonts de confiança. El servidor rep les peticions d’índex, paquets i miniatures. Les comprovacions de resum detecten canvis respecte de l’índex. L’autor del repositori decideix què hi publica.
 
 - A Pocket obre **Catàleg → Repositoris**, escriu l’adreça i prem **Afegeix**. Toca una font per explorar-la. Pots desar fins a dotze fonts addicionals.
-- Si la Mica està connectada i té USB beta 5, **Envia l’adreça a la Mica** et permet evitar escriure-la al rellotge. Comprova el domini i confirma l’operació a la Mica.
+- Si la Mica està connectada i té la beta 5 o posterior, **Envia l’adreça a la Mica** et permet evitar escriure-la al rellotge. Comprova el domini i confirma l’operació a la Mica.
 - Al rellotge obre **Catàleg → Repositoris → Afegeix repositori**. El teclat accepta una adreça curta com `example.org/mica`. La Mica hi afegeix `https://` i `/index.micarepo` i comprova l’índex per Wi-Fi. Pots desar quatre fonts més.
 - **Treu de Pocket** i **Treu el repositori** només esborren l’adreça de la llista del dispositiu des d’on ho fas. Es conserva el contingut instal·lat. El repositori integrat sempre és disponible a la llista.
 

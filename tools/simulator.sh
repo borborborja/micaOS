@@ -24,11 +24,17 @@ node tools/lamp.cjs "$folder"
 compile() {
   name=$1
   shift
+  local source=simulator/main.cpp
+  if [[ "$name" == pocket ]]; then source=simulator/pocket.cpp; fi
   "$folder/$sdk/bin/clang++" "$@" -std=c++17 -O3 -DNDEBUG -flto -mexec-model=reactor -fno-exceptions \
  -Wl,--strip-all -Wl,-z,stack-size=524288 -Wl,--initial-memory=16777216 \
  -Wno-unknown-pragmas -I"$folder" -Isimulator -Itests/host -Ilibraries/Halo/src -IHaloWatch \
- simulator/main.cpp libraries/Halo/src/halo_{draw,ui,list,nav,roll}.cpp HaloWatch/src/halo_assets.cpp HaloWatch/src/studio.cpp -o "$folder/$name.wasm"
+ "$source" libraries/Halo/src/halo_{draw,ui,list,nav,roll}.cpp HaloWatch/src/halo_assets.cpp HaloWatch/src/studio.cpp -o "$folder/$name.wasm"
 }
+if [[ "${1:-}" == --pocket ]]; then
+  compile pocket -Oz
+  exit
+fi
 compile mica
 compile web -DMICA_WEB
 

@@ -14,7 +14,6 @@ import static cat.micaos.pocket.PocketArt.*;
 final class Dashboard {
   private final Main m;
   private final Link link;
-  private static final int SKY=0xffa3ccff;
   private AlertDialog display;
   private LinearLayout displayBody;
   private TextView confirmation;
@@ -62,8 +61,8 @@ final class Dashboard {
     l.addView(new PocketArt(m,NEXT,MUTED),dp(19),dp(19));
   }
   private String key(){
-    return link.summary()+"|"+link.pairingHint+"|"+link.pairingError+"|"+(link.appearance==null?"":link.appearance.packet())+"|"+WristService.keeping(link)+"|"+
-      (link.settings==null?"":link.settings.permanent+link.settings.standby()+link.settings.lockLabel())+"|"+m.wakeTitle();
+    return (link.installed==null?"":link.installed.title())+"|"+link.summary()+"|"+link.pairingHint+"|"+link.pairingError+"|"+(link.appearance==null?"":link.appearance.packet())+"|"+WristService.keeping(link)+"|"+
+      (link.settings==null?"":link.settings.permanent+link.settings.standby()+link.settings.lockLabel())+"|"+m.wakeTitle()+"|"+m.offerCopy()+"|"+m.cableHere;
   }
   void refresh(){
     if(!signature.equals(key()))m.refreshDashboard();
@@ -118,16 +117,31 @@ final class Dashboard {
     always.setFocusable(true);always.setContentDescription("Sempre connectada. "+hint);
     always.setStateDescription(keeping?"Activa":"Desactivada");
     always.setOnClickListener(v->m.background());
-    action(body,APPS,MINT,"Catàleg","Esferes, mascotes i apps · Repositoris",()->m.openWorkshop("store"));
+    if(m.offerCopy()){
+      LinearLayout card=m.put(body,group(LinearLayout.VERTICAL),10);
+      card.setBackground(m.shape(0xff192e2a,18));card.setPadding(dp(15),dp(10),dp(15),dp(14));
+      text(card,"Vols restaurar una còpia?",17,INK);
+      text(card,(m.cableHere?"USB":"Bluetooth")+" · Tria el fitxer i revisa els canvis.",14,MUTED);
+      LinearLayout buttons=m.row(card);
+      m.button(buttons,"Ara no",INK,m::dismissCopy);
+      m.button(buttons,"Tria un fitxer",MINT,()->m.openBackups(true));
+    }
+    title(body,"Contingut");
+    action(body,APPS,MINT,"Catàleg","Instal·la des de repositoris o fitxers",()->m.openWorkshop("store"));
+    action(body,FACE,VIOLET,"Taller","Crea i edita mascotes, esferes i apps",()->m.openWorkshop("pets"));
+    title(body,"Sistema");
+    boolean upgrade=m.pocketOta&&link.installed!=null&&link.installed.pocketAvailable();
+    action(body,USB,upgrade?MINT:PEACH,"Actualització i formatatge",upgrade?
+      "OTA disponible · beta "+UsbFirmware.BETA:link.installed==null?"OTA per Bluetooth o cable USB":
+      "Instal·lada "+link.installed.title()+" · OTA i USB",m::openUpdates);
+    action(body,NOTES,SKY,"Còpies i restauració","Desa, comparteix o recupera dades",()->m.openBackups(false));
     title(body,"Configura el rellotge");
-    if(w==null)action(body,USB,PEACH,"Instal·la per USB","Actualitza o formata el rellotge",m::openUsb);
     action(body,MOON,MINT,"Pantalla i repòs",w==null?"Brillantor i pantalla apagada":w.standby(),this::openDisplay);
     action(body,LOCK,SKY,"Bloqueig de pantalla",w==null?"PIN, patró i temps de bloqueig":w.lockLabel(),this::lockGuide);
     action(body,FACE,VIOLET,"Esfera i aparença","Nom, color, personatge i idioma",()->m.needsWatch(()->m.requestProfile("H?")));
-    if(w!=null)action(body,USB,PEACH,"Instal·la per USB","Actualitza o formata el rellotge",m::openUsb);
     action(body,WIFI,SKY,"Wi-Fi i punt d’accés","Xarxes i prioritat de connexió",this::wifi);
-    action(body,HOME,MINT,"Inici i ginys","Ordena les pàgines del rellotge",()->workshop("arrange"));
-    action(body,APPS,VIOLET,"Taller","Crea i importa mascotes de ChatGPT",()->workshop("pets"));
+    action(body,HOME,MINT,"Inici, ginys i menú","Ordena les pàgines i les dreceres",()->workshop("arrange"));
+    action(body,APPS,VIOLET,"Apps del rellotge","Configura Casa, Tasques i els ginys",()->workshop("apps"));
     action(body,BELL,PEACH,m.wakeTitle(),"Crea i comparteix alarmes",m::openWake);
     action(body,MOON,PEACH,"Botons i apagada","Obre les dreceres de la Mica",this::buttonsGuide);
   }
@@ -169,7 +183,7 @@ final class Dashboard {
       if(link.settings==null){
         new AlertDialog.Builder(m).setTitle("Actualitza el rellotge")
           .setMessage("Aquesta Mica encara no ha enviat els ajustos de pantalla. Si tens la RC15, instal·la la versió de prova amb un cable USB.")
-          .setPositiveButton("Instal·la per USB",(d,w)->m.openUsb()).setNegativeButton("Tanca",null).show();
+          .setPositiveButton("Actualització i formatatge",(d,w)->m.openUpdates()).setNegativeButton("Tanca",null).show();
         return;
       }
       ScrollView scroller=new ScrollView(m);
@@ -220,7 +234,7 @@ final class Dashboard {
       action(list,MOON,MINT,"Aixeca per activar",w.raise?(w.economy?"En pausa per estalvi":"Activat · Aixeca el canell"):"Desactivat",
           ()->choose('r',"Aixeca per activar",new String[]{"Desactivat","Activat"},w.raise?1:0));
     }else if(!w.hasSleep){
-      action(list,USB,PEACH,"Aixeca per activar","Actualitza la Mica a USB beta 7",()->{display.dismiss();m.openUsb();});
+      action(list,USB,PEACH,"Aixeca per activar","Comprova la versió del rellotge",()->{display.dismiss();m.openUpdates();});
     }else text(list,"El sensor de moviment no està disponible. Prem BOOT per activar la pantalla.",14,PEACH);
     action(list,MOON,MINT,"Entra en repòs",WatchSettings.IDLE[w.idle],()->choose('i',"Entra en repòs",WatchSettings.IDLE,w.idle));
     action(list,LOCK,SKY,"Bloqueig de pantalla",w.lockLabel(),this::lockGuide);

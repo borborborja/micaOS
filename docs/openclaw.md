@@ -1,6 +1,6 @@
 # Veu i OpenClaw
 
-**Tens OpenClaw en un VPS i la Mica a mà?** Consulta [Un sol node amb Pocket i Wi-Fi](openclaw-node.md). Amb Pocket per Android i el firmware USB beta 7 pots escanejar el QR del servidor, parlar amb l’assistent i continuar pel Wi-Fi de la Mica sense tenir un ordinador de pont.
+**Tens OpenClaw en un VPS i la Mica a mà?** Consulta [Un sol node amb Pocket i Wi-Fi](openclaw-node.md). Amb Pocket per Android i el firmware beta 8 pots escanejar el QR del servidor, parlar amb l’assistent i continuar pel Wi-Fi de la Mica sense tenir un ordinador de pont.
 
 ## Conversa amb Mica Pont
 
@@ -137,7 +137,7 @@ Accepta la proposta al canell, obre l’apartat del calendari del pont i selecci
 
 ### Dissenya una mascota amb el model
 
-Després de vincular Pocket al pont, obre **Mica → Apps i mascotes → Mascotes** i escriu la descripció. Prem **Amb IA** per enviar la proposta al model. El text es pot conservar a la sessió de l’agent segons la configuració del servidor. Per crear-la sense enviar res, utilitza **Crea-la en local**. La [guia del taller](taller.md) explica com retocar-la i passar-la al rellotge.
+Després de vincular Pocket al pont, obre **Rellotge → Taller → Mascotes** i escriu la descripció. Prem **Amb IA** per enviar la proposta al model. El text es pot conservar a la sessió de l’agent segons la configuració del servidor. Per crear-la sense enviar res, utilitza **Crea-la en local**. La [guia del taller](taller.md) explica com retocar-la i passar-la al rellotge.
 
 ## Notes de veu i transcripcions
 

@@ -15,11 +15,14 @@ public final class WristService extends Service {
   private static final String CHANNEL="mica-companion";
   private static final int NOTICE=24;
   private static Link client;
+  private static java.lang.ref.WeakReference<Link> screenLink=new java.lang.ref.WeakReference<>(null);
+  static Link foreground(){return client!=null?client:screenLink.get();}
   private static WristService running;
   private static String session="";
   static Link attach(Main screen){
     Link link=client==null?new Link(screen):client;
     link.ui=screen;
+    screenLink=new java.lang.ref.WeakReference<>(link);
     Alerts.bind(link);
     return link;
   }

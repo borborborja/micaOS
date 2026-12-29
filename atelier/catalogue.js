@@ -1,6 +1,23 @@
-// Pocket only. Reuse Studio's complete transfer, review and readback path.
+// Android only. Distinct entry points share Studio's transport and editors.
+// Keep the standalone AP, simulator and other platforms self-contained.
+$("browse").hidden=true;
+$("wifiTab").hidden=$("backupTab").hidden=true;
+if(service.tab!=="store"){
+  const creating=["pets","designs"].includes(service.tab);
+  const configuring=["apps","menu","arrange"].includes(service.tab);
+  const segment=root.querySelector(".seg");
+  segment.hidden=!creating&&!configuring;
+  for(const name of ["pets","designs","apps","menu","arrange"])
+    $(name+"Tab").hidden=!((creating?["pets","designs"]:["apps","menu","arrange"]).includes(name));
+  $("designsTab").textContent="Esferes i apps";
+  $("designImport").textContent="Obre per editar";
+  $("faceShelf").previousElementSibling.hidden=true;
+  $("faceShelf").hidden=true;
+  $("faceShelf").nextElementSibling.hidden=true;
+}
+// Reuse Studio's complete transfer, review and readback path.
 // No repository strings enter markup, URLs in the WebView, or script sources.
-if(service.catalogue && service.tab==="store"){
+if(service.catalogue){
   store=(function(){
     const studio=root.querySelector(".studio");
     const style=el("style","",/*STORE_CSS*/"");
@@ -8,7 +25,7 @@ if(service.catalogue && service.tab==="store"){
     const place=el("div","shopView"),message=el("p","shopMessage");
     message.setAttribute("role","status");message.hidden=true;
     const dummy=button("Catàleg","",()=>{});dummy.id="storeTab";dummy.hidden=true;
-    studio.classList.add("shopping");studio.append(style,dummy,panel);panel.append(message,place);
+    studio.append(style,dummy,panel);panel.append(message,place);
     workshopTabs.push("store");
     const kinds={face:"Esferes",pet:"Mascotes",app:"Apps"};
     let kind="face",screen="browse",repo=null,sources=[],selection=null,query="",pendingURL="",previous=0;
@@ -28,6 +45,27 @@ if(service.catalogue && service.tab==="store"){
       const b=action("",handler,"shopRow "+cls);
       const body=el("div");body.append(el("b","",head),el("small","",sub));
       b.append(body,el("span","","›"));return b;
+    }
+    let origin="",originY=0;
+    const leave=action("",()=>{
+      if(busy||saving||!origin)return;
+      const target=origin;
+      changeTab(target);
+      if(tab!==target)return;
+      screen="browse";selection=null;danger=null;tell("");
+      origin="";window.scrollTo(0,originY);
+    },"link","shopLeave");
+    leave.hidden=true;panel.prepend(leave);
+    const browseApps=action("Obre el catàleg d’apps",()=>enter(),"ghost wide","browseApps");
+    $("browse").before(browseApps);
+    function enter(design=null){
+      if(busy||saving||removed)return;
+      origin=tab;originY=window.scrollY;
+      leave.textContent=tab==="apps"?"‹  Torna a les apps":"‹  Torna al Taller";
+      leave.hidden=false;
+      kind=design?.kind||"app";query="";
+      screen=design?"detail":"browse";selection=design?{...design,local:design.bytes,creation:true}:null;
+      changeTab("store");window.scrollTo(0,0);
     }
     const back=action("‹  Torna al catàleg",()=>{
       if(busy||matching||painting)return;
@@ -110,20 +148,64 @@ if(service.catalogue && service.tab==="store"){
     function art(item){
       const box=el("div","shopArt "+item.kind);
       box.setAttribute("aria-hidden","true");box.style.setProperty("--accent",accents[item.tint]||accents[0]);
-      if(item.kind==="app"&&item.icon&&item.icon!=="-")box.append(tile(item));
+      if(item.thumbnail)box.append(item.thumbnail);
+      else if(item.kind==="pet"&&item.local){
+        const preview=el("canvas");
+        preview.width=144;preview.height=156;drawPose(preview,item.local,0);box.append(preview);
+      }
+      else if(item.icon&&item.icon!=="-"&&(item.kind==="app"||item.local))box.append(tile(item));
       else box.append(el("span","",item.kind==="face"?"◷":item.kind==="pet"?"✦":"▦"));
       if(item.preview&&item.preview!=="-")queue.push([box,item]);
       return box;
     }
+    function renderDesign(item){
+      if(!designGuest||!MicaDesign.packed(item.local)||item.thumbnail)return;
+      const picture=el("canvas","shopDesign");
+      picture.width=picture.height=466;
+      previewLoad(item);previewDraw(picture,0,true);item.thumbnail=picture;
+    }
     function connectButton(){
       return action(online?"Actualitza l’enllaç":"Connecta per Bluetooth",()=>online?transact("?"):api("connect").catch(e=>tell(e.message,true)),"primary wide","shopConnect");
     }
+    // Keep the picker outside the inventory view. A connection change may
+    // refresh the view while DocumentsUI is open.
+    const picker=el("input");
+    picker.id="shopFile";picker.type="file";picker.hidden=true;
+    picker.setAttribute("aria-label","Tria un paquet local");panel.append(picker);
+    picker.onchange=async()=>{
+      const file=picker.files[0];picker.value="";
+      if(!file||saving||busy||!activeScreen())return;
+      let item,valid=false;
+      await operate("Llegint el fitxer…",async()=>{
+        if(!file.size||file.size>20*1024*1024)throw Error("Tria un paquet de fins a 64 KiB o un full de mascota de fins a 20 MiB.");
+        const data=new Uint8Array(await file.arrayBuffer());
+        if(dimensions(data).length||data[0]===77&&data[1]===80){
+          const sheet=!!dimensions(data).length;
+          const bytes=sheet?await fromAtlas(data,false):data;
+          const info=mpxInfo(bytes);
+          const stem=trimName(file.name.replace(/\.[^.]+$/,""));
+          const title=sheet&&label(stem,24)&&!/chatgpt/i.test(stem)?stem:info.name;
+          const local=title===info.name?bytes:named(bytes,title,info.nature);
+          item={title,kind:"pet",tint:0,subtitle:info.count+" fotogrames",size:local.length,crc:crc(local),local};
+        }else{
+          if(data.length>MicaDesign.maxSource)throw Error("L’app o l’esfera pot ocupar fins a 64 KiB.");
+          const source=MicaDesign.packed(data)?null:text.decode(data);
+          const info=source===null?MicaDesign.info(data):source.trimStart().startsWith("{")?
+            MicaDesign.compile(source):parseApp(data);
+          item={...info,kind:info.kind||"app",local:info.bytes};
+        }
+        validate(item,item.local);renderDesign(item);valid=true;
+      });
+      if(valid&&activeScreen()&&!busy){kind=item.kind;query="";navigate("detail",item)}
+    };
     function browse(){
       const top=el("div","shopLinks");
       const choose=action("Repositoris",()=>navigate("repos"),"link","shopRepos");
       choose.prepend(el("span","plus","＋"));
       const here=action("Instal·lats",()=>navigate("installed"),"ghost","shopInstalled");
       top.append(choose,here);place.append(top);
+      const local=textButton("Instal·la des d’un fitxer","Apps, esferes i mascotes del mòbil",()=>picker.click());
+      local.id="shopLocal";place.append(local);
       if(!repo){place.append(el("p","tip","Obrint el catàleg…"));return;}
       const tabs=el("div","shopTabs");tabs.setAttribute("role","group");tabs.setAttribute("aria-label","Tipus de contingut");
       for(const [code,name] of Object.entries(kinds)){
@@ -135,7 +217,7 @@ if(service.catalogue && service.tab==="store"){
       pick.setAttribute("aria-label","Tria el repositori · "+repo.name);
       source.append(pick,el("small","",repo.builtin?"Inclòs a Pocket":new URL(repo.url).host));
       place.append(tabs,source);
-      if(kind==="pet"){
+      if(kind==="pet"&&!origin){
         const local=textButton("Importa de ChatGPT Pets","PNG o WebP · Tria el full d’animacions",()=>{
           if(busy||saving)return;
           changeTab("pets");
@@ -229,7 +311,7 @@ if(service.catalogue && service.tab==="store"){
       if(status.same)return transact("S",hex(status.target.slot,1)+status.target.crc);
       const owner=device;
       operate("Comprovant el paquet…",async()=>{
-        const bytes=decode(await api("read",{url:repo.url,digest:item.digest}));
+        const bytes=item.local||decode(await api("read",{url:repo.url,digest:item.digest}));
         validate(item,bytes);
         if(!activeScreen()||busy||!online||device!==owner||selection!==item)
           throw Error("L’enllaç ha canviat. Comprova la Mica i torna-hi.");
@@ -238,12 +320,18 @@ if(service.catalogue && service.tab==="store"){
     }
     function detail(){
       const item=selection,stateNow=state(item);
+      if(item.creation)renderDesign(item);
       header(kinds[kind],()=>navigate("browse"),action("Instal·lats",()=>navigate("installed"),"link"));
       const focus=el("div","shopFocus");
       focus.append(art(item),el("h2","",item.title),el("p","",item.subtitle));
-      focus.append(el("small","","v"+item.revision+"  ·  "+format(item.size)+"  ·  "+repo.name));
+      focus.append(el("small","",(item.revision?"v"+item.revision+"  ·  ":"")+format(item.size)+"  ·  "+(item.creation?"Taller":item.local?"Fitxer local":repo.name)));
       place.append(focus);
-      if(!repo.builtin)place.append(el("p","tip","Origen extern · "+new URL(repo.url).host));
+      if(item.creation){
+        place.append(el("p","tip","Pots tornar al Taller per continuar editant el projecte."));
+      }else if(item.local){
+        place.append(el("p","tip","Fitxer del mòbil · "+item.crc+". Instal·la’l només si en coneixes l’origen."));
+        place.append(action("Tria un altre fitxer",()=>picker.click(),"link","shopOther"));
+      }else if(!repo.builtin)place.append(el("p","tip","Origen extern · "+new URL(repo.url).host));
       if(!device?.ready){
         place.append(connectButton(),el("p","tip","Per enviar aquest paquet, connecta la Mica i desbloqueja-la."));
         return;
@@ -262,8 +350,14 @@ if(service.catalogue && service.tab==="store"){
         if(danger&&danger===stateNow.target)place.append(confirmRemoval(danger));
       }
     }
-    async function openRepo(url){
+    async function openRepo(url,initial=false){
       const fresh=await api("open",url?{url}:{});
+      if(initial){
+        if(removed)return;
+        repo=fresh;
+        if(activeScreen())render();
+        return;
+      }
       if(!activeScreen())return;
       repo=fresh;selection=null;query="";screen="browse";kind=["face","pet","app"].find(k=>fresh.items.some(x=>x.kind===k));
       render();window.scrollTo(0,0);tell("");
@@ -329,15 +423,23 @@ if(service.catalogue && service.tab==="store"){
       else browse();
       drain(token);
     }
+    let shopping=false;
     async function refresh(){
+      const inside=tab==="store"||service.tab==="store";
+      if(inside!==shopping){
+        shopping=inside;studio.classList.toggle("shopping",inside);
+        if(service.tab!=="store")api("section",{catalogue:inside}).catch(()=>{});
+      }
+      back.hidden=!inside;
       if(!activeScreen())return;
       danger=null;
       if(started){render();return;}
       started=true;
+      render();
       try{
-        sources=await api("list");await openRepo();
+        sources=await api("list");await openRepo(null,true);
       }catch(e){started=false;tell(e.message,true)}
     }
-    return {refresh};
+    return {refresh,enter};
   })();
 }

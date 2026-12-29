@@ -1,5 +1,6 @@
 #pragma once
 #include "model.h"
+#include <mutex>
 
 namespace Mica {
 // Return the next real instant at the requested local time. At the autumn
@@ -33,8 +34,8 @@ inline time_t nextAlarm(time_t now,unsigned minutes) {
   return 0;
 }
 
-// All access after init belongs to the UI task. Only the single changed slot
-// is committed to NVS. On reboot do not interpret an unset clock as a due time.
+// The UI owns alarms. A consented portable transfer can also read or insert
+// a reminder from loop(). Serialize complete slot changes, including NVS.
 struct Reminder {
   uint32_t utc=0;
   char label[79]={};
@@ -54,6 +55,7 @@ public:
   static constexpr unsigned capacity=6;
 private:
   Reminder entries[capacity];
+  mutable std::mutex guard;
   Commit save;
   bool write(unsigned slot,Reminder item) {
     if(slot>=capacity || (item.utc && !item.valid()) || !save(slot,item)) return false;
@@ -63,14 +65,17 @@ private:
 public:
   explicit Reminders(Commit toFlash):save(toFlash){}
   void restore(unsigned slot,const Reminder &item) {
+    std::lock_guard<std::mutex> hold(guard);
     if(slot<capacity && item.valid()) entries[slot]=item;
   }
   unsigned count() const {
+    std::lock_guard<std::mutex> hold(guard);
     unsigned n=0;
     for (const auto &item:entries) if(item.utc)++n;
     return n;
   }
   int find(unsigned position) const {
+    std::lock_guard<std::mutex> hold(guard);
     // At most six entries. Unacknowledged past alerts come after upcoming ones.
     auto before=[](const Reminder &a, const Reminder &b) {
       return a.past()!=b.past()?a.past()<b.past():a.utc<b.utc;
@@ -88,7 +93,8 @@ public:
     return -1;
   }
   Reminder read(int slot) const {
-    return slot>=0 && unsigned(slot)<capacity ? entries[slot] : Reminder{};
+    std::lock_guard<std::mutex> hold(guard);
+    return entry(slot);
   }
   bool add(time_t now,unsigned minutes,const char *label) {
     if(!validTime(now) || !minutes || minutes>1440) return false;
@@ -101,10 +107,15 @@ public:
     r.notified=alarm?2:0;
     r.utc=uint32_t(due);
     memcpy(r.label,label,strlen(label));
+    std::lock_guard<std::mutex> hold(guard);
     for(unsigned i=0;i<capacity;i++)if(!entries[i].utc)return write(i,r);
     return false;
   }
-  int next() const {
+private:
+  Reminder entry(int slot) const {
+    return slot>=0 && unsigned(slot)<capacity ? entries[slot] : Reminder{};
+  }
+  int upcoming() const {
     int index=-1;
     for(unsigned i=0;i<capacity;++i) {
       const auto &r=entries[i];
@@ -112,8 +123,14 @@ public:
     }
     return index;
   }
+public:
+  int next() const {
+    std::lock_guard<std::mutex> hold(guard);
+    return upcoming();
+  }
   uint32_t wakeIn(time_t now,uint32_t normal) const {
-    const auto i=next();
+    std::lock_guard<std::mutex> hold(guard);
+    const auto i=upcoming();
     if(i<0 || !validTime(now))return normal;
     const int64_t delta=(int64_t(entries[i].utc)-now)*1000LL;
     if(delta<=0)return 1;
@@ -121,7 +138,8 @@ public:
   }
   int take(time_t now) {
     if(!validTime(now))return -1;
-    const int index=next();
+    std::lock_guard<std::mutex> hold(guard);
+    const int index=upcoming();
     if(index<0 || entries[index].utc>now)return -1;
     auto &r=entries[index];
     r.notified|=1;
@@ -131,14 +149,16 @@ public:
     return index;
   }
   bool snooze(int index,time_t now) {
-    auto r=read(index);
+    std::lock_guard<std::mutex> hold(guard);
+    auto r=entry(index);
     if(!r.utc || !validTime(now) || int64_t(now)+300>=4102444800LL)return false;
     r.notified&=2;
     r.utc=uint32_t(now+300);
     return write(unsigned(index),r);
   }
   bool erase(int index) {
-    return read(index).utc && write(unsigned(index),{});
+    std::lock_guard<std::mutex> hold(guard);
+    return entry(index).utc && write(unsigned(index),{});
   }
 };
 bool storeReminder(unsigned slot,const Reminder &item);

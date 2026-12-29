@@ -160,6 +160,20 @@ final class Repositories {
     }
     return cached=known;
   }
+  void importSaved(byte[] record)throws Exception{
+    int n=0;while(n<record.length&&record[n]!='\n')n++;
+    if(n>192||n>=record.length)throw new Problem(INVALID);
+    String url=address(new String(record,0,n,UTF_8));
+    if(BUILTIN.equals(url))throw new Problem(INVALID);
+    byte[] data=Arrays.copyOfRange(record,n+1,record.length);
+    parse(url,data);
+    synchronized(disk){
+      LinkedHashMap<String,JSONObject> current=list();
+      if(!current.containsKey(url)&&current.size()>=MAX_REPOS+1)
+        throw new Problem("Ja tens el màxim de repositoris desats.");
+      save(url,data);cached=null;
+    }
+  }
   private void save(String url,byte[] raw)throws Exception{
     AtomicFile file=saved(url);
     if(!folder.isDirectory()&&!folder.mkdirs())throw new IOException();

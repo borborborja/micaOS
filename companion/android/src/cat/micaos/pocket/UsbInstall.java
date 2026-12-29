@@ -97,7 +97,7 @@ public final class UsbInstall extends Activity {
     });
     LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
     root.setPadding(dp(20),dp(8),dp(20),dp(30));scroll.addView(root);
-    TextView back=text(root,"‹   Rellotge",16,MINT);
+    TextView back=text(root,"‹   Tornar",16,MINT);
     back.setMinHeight(dp(46));back.setGravity(Gravity.CENTER_VERTICAL);back.setOnClickListener(v->finish());
     text(root,"Instal·la per USB",28,INK);
     text(root,"Waveshare ESP32-S3 · 1.75C · 32 MB",14,MUTED);
@@ -149,7 +149,12 @@ public final class UsbInstall extends Activity {
     modes.setOnCheckedChangeListener((group,id)->render());
     text(advanced,"Si la placa encara té el sistema de fàbrica, fes-ne una còpia i la primera instal·lació des de l’ordinador.",14,MUTED);
     setContentView(scroll);
-    if(hasLocal)load(null);
+    if(hasLocal){
+      load(null);
+      // Only a fresh, explicit choice from the format screen may preselect
+      // this radio. Loading another package, leaving or rotating clears it.
+      if(saved==null&&getIntent().getBooleanExtra("format",false))modes.check(format.getId());
+    }
     else render();
   }
   @Override protected void onStart(){super.onStart();UsbService.bind(this);render();}

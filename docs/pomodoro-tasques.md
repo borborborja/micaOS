@@ -7,9 +7,9 @@ Pots instal·lar-ne només una, tenir-les totes dues o deixar lliures les dues p
 | ![Inici d’un bloc de 25 minuts](previews/pomodoro.png) | ![Llista de pendents amb data i prioritat](previews/tasques.png) |
 | [Prova Pomodoro](https://borborborja.github.io/micaOS/Prova-micaOS.html#pomodoro) | [Prova Tasques](https://borborborja.github.io/micaOS/Prova-micaOS.html#tasques) |
 
-## Comença al Taller
+## Instal·la les apps
 
-1. Obre **Taller → Apps** a [Mica Web](mica-web.md), a [Mica Pocket](pocket.md) o al [panell Wi-Fi](connexions.md). A la demo obre el catàleg. A Mica Web comprova si estàs treballant amb el rellotge virtual o el físic.
+1. A [Mica Pocket](pocket.md) per a Android obre **Rellotge → Catàleg → Apps**. A [Mica Web](mica-web.md) o al [panell Wi-Fi](connexions.md) obre **Taller → Apps**. A la demo obre el catàleg. A Mica Web comprova si estàs treballant amb el rellotge virtual o el físic.
 2. Tria **Instal·la** al costat de l’app. Si et demana permís, confirma a la pantalla de la Mica. Obre-la des del menú d’apps del rellotge. També pots assignar-la al [botó BOOT](boto.md).
 3. Per tenir-la a una lliscada de l’esfera, prem **Giny a l’inici**, mou la targeta on vulguis i prem **Sincronitza**. Al canell, mantén premuda l’esfera un segon i tria **Afegeix → Ginys**. Tria el giny, afegeix-lo i desa l’ordre.
 
@@ -41,7 +41,7 @@ El compte continua en sortir de l’app. En reiniciar la Mica, recupera el temps
 - **Al rellotge**, toca **Nova tasca**, escriu el títol i confirma’l. Pots alternar lletres, majúscules, accents, números i símbols. Tria una data o deixa-la sense data, indica si és important i prem **Desa**.
 - **A la llista**, toca el cercle per completar o reobrir. Toca el títol per editar. Cada pàgina mostra fins a tres files. Llisca entre pàgines i utilitza **Pendents** i **Fetes** per canviar de grup. Treure una tasca demana confirmació.
 - **Al giny**, tens el progrés i la primera tasca pendent. Les tasques amb venciment més proper surten primer. La prioritat desfà els empats. **Completa** la marca com a feta. Pots desfer-ho des de **Tasques → Fetes**.
-- **Al Taller**, prem **Gestiona** al costat de Tasques. Si cal, autoritza la lectura a la Mica. Afegeix o edita diverses files i prem **Desa a la Mica**. L’editor comprova la resposta. Si la llista ha canviat al canell, conserva el que hagis escrit abans de prémer **Desfés** i **Llegeix la Mica**.
+- A **Apps del rellotge** d’Android o al **Taller** del web, prem **Gestiona** al costat de Tasques. Si cal, autoritza la lectura a la Mica. Afegeix o edita diverses files i prem **Desa a la Mica**. L’editor comprova la resposta. Si la llista ha canviat al canell, conserva el que hagis escrit abans de prémer **Desfés** i **Llegeix la Mica**.
 
 | Redacció al canell | Detall | Venciment |
 |---|---|---|

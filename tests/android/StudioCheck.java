@@ -43,6 +43,22 @@ final class StudioCheck {
     return text;
   }
   void until(String expression)throws Exception{until(expression,100);}
+  void catalogueApp(String id)throws Exception{
+    js("($('appsTab').click(),$('browseApps').click())");
+    until("!$('store').hidden && !$('store').inert && !!$('shopGrid')?.querySelector('[data-item="+id+"]')",220);
+    js("$('shopGrid').querySelector('[data-item="+id+"]').click()");
+    until("!!$('shopInstall') && !$('shopInstall').disabled");
+    js("$('shopInstall').click()");
+  }
+  void leaveStore()throws Exception{
+    until("!$('store').inert && !$('shopLeave').hidden && $('shopInstall')?.disabled",320);
+    js("$('shopLeave').click()");
+    until("$('store').hidden && !$('apps').hidden && !$('apps').inert");
+  }
+  void local(String name,String source)throws Exception{
+    js("(()=>{const t=new DataTransfer(),p=$('shopFile');t.items.add(new File(["+source+"],"+JSONObject.quote(name)+"));"+
+       "p.files=t.files;p.dispatchEvent(new Event('change'));return true})()");
+  }
   void until(String expression,int attempts)throws Exception{
     for(int i=0;i<attempts;i++){if("true".equals(js(expression)))return;Thread.sleep(45);}
     throw new AssertionError("Workshop condition failed "+expression+", "+js("$('status').textContent"));
@@ -246,7 +262,7 @@ final class StudioCheck {
     try{
       test.runOnMainSync(activity::openWorkshop);
       until("!$('quickPin').disabled && $('savedCount').textContent==='"+before.length()+" / 8'");
-      until("$('adopt').disabled && $('catalog').children.length===11 && !window.Pocket");
+      until("$('adopt').disabled && $('browse').hidden && !$('catalog').children.length && $('appsTab').hidden && !$('designsTab').hidden && !window.Pocket");
       petSheet();
       js("($('prompt').value='Un mussol blau amb ulleres i un mocador groc que es digui NiuTest',$('create').click())");
       until("$('species').value==='mussol' && $('eyes').value==='ulleres' && $('petName').value==='NiuTest'");
@@ -295,9 +311,30 @@ final class StudioCheck {
       tasks();
       js("$('designsTab').click()");
       until("$('designSamples').children.length>=7 && !$('designSave').disabled");
+      until("!$('designDisplay').hidden && !!$('layerEdit') && $('designSamples').querySelectorAll('canvas').length===7");
+      until("new Set(new Uint32Array($('designPreview').getContext('2d').getImageData(0,0,466,466).data.buffer)).size>10");
+      js("$('layerEdit').click()");
+      until("!$('layerInspector').hidden && $('layerEdit').getAttribute('aria-pressed')==='true'");
+      js("$('layerEdit').click()");
+      js("(window.original=$('designSource').value,$('designInstall').click())");
+      until("!$('store').hidden && $('store').textContent.includes('Taller') && !!$('shopInstall') && !!$('store').querySelector('.shopDesign')");
+      js("$('shopLeave').click()");
+      until("!$('designs').hidden && $('designSource').value===window.original");
       js("$('petsTab').click()");
       send(bytes);
-      js("($('appsTab').click(),$('catalog').querySelector('button').click())");
+      js("($('appsTab').click(),$('browseApps').click())");
+      until("!$('store').hidden && !!$('shopGrid') && !!$('shopLocal') && $('browse').hidden");
+      local("fake.micaapp","'MICA1|bad'");
+      until("!$('store').querySelector('.shopMessage').hidden && !$('shopInstall')");
+      local("project.micaface","window.original");
+      until("!!$('shopInstall') && $('store').textContent.includes('Fitxer local') && !!$('store').querySelector('.shopDesign')");
+      js("$('shopBack').click()");
+      local("pet.micapet","Uint8Array.from(atob('"+Base64.getEncoder().encodeToString(bytes)+"'),c=>c.charCodeAt(0))");
+      until("!!$('shopInstall') && $('store').textContent.includes('NiuTest') && !!$('store').querySelector('canvas')");
+      js("$('shopBack').click()");
+      local("aigua.micaapp",JSONObject.quote("MICA1|aigua|1|2|Gots d’aigua|Local\nS|00183c3c7e76663c|Gots|8|a|8\nB|Un got|a+1"));
+      until("!!$('shopInstall') && !$('shopInstall').disabled && $('store').textContent.includes('Gots d’aigua')");
+      js("$('shopInstall').click()");
       byte[] start=next('+');
       require(start[10]=='A',"App type");
       String token=tag(start);
@@ -310,7 +347,8 @@ final class StudioCheck {
       require(appBytes.toString("UTF-8").startsWith("MICA1|aigua|"),"Catalogue content");
       require(tag(next('=')).equals(token),"App completion");
       line(token,"?");line(token,"!declined");
-      until("$('status').textContent.includes('cancel·lat') && !$('apps').inert");
+      until("$('status').textContent.includes('cancel·lat') && !$('store').inert");
+      js("$('shopLeave').click()");
       js("($('menuTab').click(),$('switches').querySelector('input').click(),$('applyMenu').click())");
       byte[] change=next('M');
       require(new String(change,10,3,UTF_8).equals("001"),"Menu toggle");

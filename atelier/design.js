@@ -63,6 +63,9 @@ function openDesign(){
     }
     $("designDisplay").hidden=!designGuest;
     if(!$("designSource").value)importDesign(examples[0]);
+  }else if(designGuest&&design){
+    // Catalogue previews share this isolated renderer, never the source.
+    previewLoad(design);
   }
   previewTick();
 }
@@ -79,6 +82,13 @@ function updateDesignActions(){
   const full=!item&&list.length>=(face?4:8);
   const installed=same&&(!face||item.active);
   save.disabled=!!layerEditor?.blocked;
+  if(store){
+    target.disabled=save.disabled;
+    target.textContent="Revisa al catàleg";
+    target.onclick=()=>{if(design&&!layerEditor?.blocked)store.enter(design)};
+    $("designStatus").textContent="Revisa la versió i l’espai al Catàleg abans d’enviar el disseny.";
+    return;
+  }
   target.disabled=save.disabled||!device?.ready||!!conflict||!!full||!!installed;
   target.textContent=installed?(face?"Esfera activa":"Instal·lada"):same?"Activa":item?"Actualitza":face?"Instal·la i activa":"Instal·la";
   target.onclick=()=>{

@@ -3,6 +3,7 @@
 #include "pet.h"
 #include "casa.h"
 #include "productivity.h"
+#include "portable_wire.h"
 
 namespace Mica::Catalogue { struct Item; }
 namespace Studio {
@@ -50,6 +51,8 @@ uint32_t checksum(const void *p,size_t n);
 bool begin();
 void poll();
 bool flush();
+bool portableReady();
+Mica::Portable::Code restoreRecord(unsigned slot,const uint8_t *raw,unsigned n,bool secrets);
 uint32_t revision();
 void catalog(Catalog &out);
 bool submit(const Mica::Catalogue::Item &item,const uint8_t *bytes,size_t size,uint32_t token);

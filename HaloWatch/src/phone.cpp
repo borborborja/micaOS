@@ -1,5 +1,6 @@
 #include "phone.h"
 #include "diagnosis.h"
+#include "portable.h"
 #include "node.h"
 #include "backup.h"
 #include "wake.h"
@@ -359,6 +360,13 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
   uint16_t n=0;
   if (ctx->op!=BLE_GATT_ACCESS_OP_WRITE_CHR || ble_hs_mbuf_to_flat(ctx->om,buf,sizeof(buf)-1,&n) || !n)
     return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+  if(buf[0]=='~'){
+    if(Mica::locked || !trusted || revokePeer || ble_att_mtu(handle)<177 || Mica::closing)
+      return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
+    const bool ok=Mica::Portable::submit(buf,n,session.load());
+    Mica::Portable::wipe(buf,n);
+    return ok?0:BLE_ATT_ERR_UNLIKELY;
+  }
   if(buf[0]=='%'){
     if(Mica::locked || !trusted || revokePeer || ble_att_mtu(handle)<177 || Mica::closing)
       return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
@@ -706,7 +714,7 @@ void voice(void *) {
 }
 }
 bool backupReady(){
-  return archiveClient && linked() && !recording && !pressed && !exporting && !audioReady && !speaking &&
+  return !Mica::Portable::busy() && archiveClient && linked() && !recording && !pressed && !exporting && !audioReady && !speaking &&
          !canExport() && (!Mica::locked || VoiceBackup::background()) && !Mica::wifiPending &&
          Mica::radio==Mica::Radio::Phone && ble_att_mtu(conn)>=177;
 }
@@ -903,6 +911,11 @@ void poll() {
     }
     if(profile){
       char packet[31];
+      // An authenticated profile refresh advertises the installed serial.
+      // No automatic download, permission request or flash transaction.
+      if(!locked && trusted && !revokePeer && Mica::Portable::announcement(packet,sizeof(packet))){
+        send(packet,strlen(packet),140,false,epoch);
+      }
       if(!locked)text("C:96");
       Mica::packAppearance(packet,Mica::options(),uint8_t(watch_language()));
       if(!send(packet,strlen(packet),140,pocket(),epoch))profileWanted=true;

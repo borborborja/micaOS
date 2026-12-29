@@ -86,7 +86,7 @@ final class ClawNode implements NodeGateway.Listener {
   }
   void rejected(){
     stop();review="";
-    update("Desbloqueja la Mica. Si ja ho està, actualitza el rellotge a USB beta 7 des de Pocket.");
+    update("Desbloqueja la Mica. Si ja ho està, obre Actualització i formatatge a Pocket i comprova la versió.");
   }
   void linked(){
     if(!ble.available()||!bound()||(!active()&&!prefs.getBoolean("nodePausePending",false)))return;

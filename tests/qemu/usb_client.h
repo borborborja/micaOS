@@ -7,8 +7,9 @@ static bool selected(){
     uint8_t header[8]={};
     chosen=0;
     if(mu_part && esp_partition_read(mu_part,0,header,8)==ESP_OK){
-      gatt=!memcmp(header,"MICABLE1",8);
-      chosen=gatt || !memcmp(header,"MICAUSB1",8);
+      portable=!memcmp(header,"MBKUSB01",8) || !memcmp(header,"MBKBLE01",8);
+      gatt=!memcmp(header,"MICABLE1",8) || !memcmp(header,"MBKBLE01",8);
+      chosen=portable || gatt || !memcmp(header,"MICAUSB1",8);
     }
   }
   return chosen>0;
@@ -17,7 +18,15 @@ static bool scenario(){
   if(!selected())return false;
   // Seed the GATT integration with a real Opus file and one marker
   // from QEMU's microphone. A cold reboot must reuse the existing note.
-  if(gatt && Mica::frames>=5 && !recordings_count()){
+  if(portable && Mica::Portable::busy()){
+    Mica::Portable::Request request;
+    bool approved;
+    if(Mica::Portable::prompt(request,approved) && !approved && millis()-request.stamp>=780)
+      Mica::Portable::decide(request,request.id!=999);
+    if(gatt)pollGATT();
+    return true;
+  }
+  if(gatt && !portable && Mica::frames>=5 && !recordings_count()){
     static bool started,marked;
     if(!started&&recordings_state()==RecordingState::Idle)started=recordings_start(1);
     if(started&&recordings_state()==RecordingState::Recording){
@@ -34,7 +43,7 @@ static bool scenario(){
   if(!ready){
     ready=true;active=!gatt;
     esp_rom_printf("MICA USB READY\n");
-    if(idx.pet.bytes){
+    if(!portable && idx.pet.bytes){
       Casa::Profile p;Casa::View view;
       const auto o=Mica::options();
       const auto w=Mica::network();

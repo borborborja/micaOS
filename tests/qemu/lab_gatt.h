@@ -4,6 +4,11 @@
 namespace NodeLab {void downstream(const char *msg);}
 namespace Phone {
 static int labCommand(const char *msg){
+  if(LabSerial::portable && !strcmp(msg,"bond")){
+    Peer p;p.policy=Peer::Last;p.address[0]=42;remember(p);
+    wanted=trusted=secure=subscribed=true;conn=1;Mica::radio=Mica::Radio::Phone;
+    return 0;
+  }
   if(LabSerial::node){
     namespace N=Mica::Node;
     if(!strcmp(msg,"bond")){

@@ -6,13 +6,15 @@ Pots canviar la mascota, afegir miniaplicacions i decidir què apareix al menú 
 
 ## On és el taller
 
+A Pocket per a Android, tria **Mascotes** o **Esferes i apps** al Taller. Per instal·lar una app des del mòbil o d’un repositori, obre el [Catàleg](cataleg.md). **Revisa al catàleg** et porta a la fitxa del disseny que estàs editant.
+
 A **[Inici](https://borborborja.github.io/micaOS/Prova-micaOS.html#ordena)** pots arrossegar les esferes i els ginys entre la biblioteca i la llista, canviar-ne l’ordre, treure’ls o activar una esfera. Prem **Sincronitza** per enviar la distribució sencera i confirma al canell. Per afegir una esfera pròpia, instal·la-la primer des de **Crea**. [Guia de l’inici](gestos.md).
 
-Amb **[Crea](https://borborborja.github.io/micaOS/Prova-micaOS.html#crea)** pots partir de quatre esferes i tres apps gràfiques, editar el codi i conservar el fitxer font. A Mica Web i la demo també pots moure, duplicar i editar les capes sobre la vista prèvia. [Guia completa de MICA2](mica2.md). A **Menú** del Taller físic per Bluetooth pots modificar les [tres dreceres de BOOT](boto.md) i els [gestos de l’esfera](gestos.md).
+Amb **[Crea](https://borborborja.github.io/micaOS/Prova-micaOS.html#crea)** pots partir de quatre esferes i tres apps gràfiques, editar el codi i conservar el fitxer font. A Pocket per a Android, Mica Web i la demo també pots moure, duplicar i editar les capes sobre la vista prèvia. [Guia completa de MICA2](mica2.md). A **Menú** del Taller físic per Bluetooth pots modificar les [tres dreceres de BOOT](boto.md) i els [gestos de l’esfera](gestos.md).
 
 | Si tens… | Obre… | Què es conserva |
 |---|---|---|
-| Mica Pocket | **Mica → Apps i mascotes**. Pots crear-ne una abans de connectar el Bluetooth. | Fins a vuit mascotes en aquesta instal·lació de Pocket i una selecció per a la portada. |
+| Mica Pocket | **Rellotge → Taller**. Pots crear-ne una abans de connectar el Bluetooth. | Fins a vuit mascotes en aquesta instal·lació de Pocket i una selecció per a la portada. |
 | Un navegador i el rellotge | **Apps → Panell web** al rellotge. Escaneja els dos QR, entra amb el PIN i prem **Taller**. [Passos de connexió](guia.md). | Els canvis acceptats al rellotge. La col·lecció del navegador és temporal. Exporta els dissenys abans de tancar. |
 | [Mica Web](mica-web.md) al Mac | **Taller → Virtual** o **Connecta → Bluetooth** i **Taller → Rellotge físic**. | El perfil xifrat conserva les apps instal·lades i les mascotes de la Mica virtual. El rellotge físic conserva els canvis que hi confirmis. |
 | Mica Web sense connexió | Obre `Prova-micaOS.html` i prem **Inici → Mascota** o **Catàleg**. | Amb **Desa el perfil** pots portar el disseny al Mac. Exporta també les fonts editables abans de reiniciar o recarregar la pàgina. |

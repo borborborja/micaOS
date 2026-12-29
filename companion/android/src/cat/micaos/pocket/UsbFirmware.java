@@ -12,7 +12,7 @@ final class UsbFirmware {
   static final String FORMAT="MicaFR02";
   // esp_app_desc_t starts after the ESP image and first segment headers.
   static final int ELF_DIGEST=0x20+144;
-  static final int CAPACITY=0x480000,HEADER=132,MINIMUM=900015;
+  static final int CAPACITY=0x480000,HEADER=132,MINIMUM=900015,BETA=8;
   static final String BOOT="a672bb2ca37b0e5fe66fd6481e3e26a9bc14f462f773affbe74a9702ed9cbe57";
   static final String TABLE="cdbd686e8a8049f6bd9b0d59eb427f4c01cd1db466bfdb089dd136380a53ca0e";
   final byte[] image,boot,partitions;
@@ -60,13 +60,18 @@ final class UsbFirmware {
         !version.matches("[0-9.]+(-rc[0-9]+)?")||!hash(image).equals(metadata.getProperty("sha256"))||
         !hash(boot).equals(BOOT)||!hash(table).equals(TABLE))
       throw new IOException("El paquet de prova no és vàlid.");
-    return new UsbFirmware(image,boot,table,version+" · USB beta 7");
+    return new UsbFirmware(image,boot,table,version+" · beta "+BETA);
   }
-  static UsbFirmware release(byte[] blob,byte[] key)throws IOException{
+  static String name(int revision,int beta){
+    int v=revision/1000;
+    return v/10000+"."+v/100%100+"."+v%100+(revision%1000==999?"":"-rc"+revision%1000)
+      +(beta>0?" · beta "+beta:"");
+  }
+  static void verify(byte[] blob,int length,byte[] key,boolean pocket)throws IOException{
     final String error="Cal un paquet .mica signat per micaOS per a la Waveshare 1.75C.";
-    if(blob.length<=HEADER||blob.length>HEADER+CAPACITY||
-       !new String(blob,0,12,StandardCharsets.US_ASCII).equals("MICA-S3-175C")||
-       le(blob,12)!=blob.length-HEADER||!new String(blob,48,4,StandardCharsets.US_ASCII).equals("SIG2"))
+    if(blob.length<HEADER||length<256||length>CAPACITY||le(blob,12)!=length||
+       !new String(blob,0,12,StandardCharsets.US_ASCII).equals(pocket?"MPKT-S3-175C":"MICA-S3-175C")||
+       (pocket?le(blob,48)!=BETA||le(blob,52)!=MINIMUM:!new String(blob,48,4,StandardCharsets.US_ASCII).equals("SIG2")))
       throw new IOException(error);
     int revision=le(blob,52),n=le(blob,56);
     if(n<8||n>72||revision<MINIMUM||revision>=1000000000||revision%1000==0)throw new IOException(error);
@@ -77,11 +82,12 @@ final class UsbFirmware {
       signature.initVerify(pub);signature.update(blob,0,56);
       if(!signature.verify(blob,60,n))throw new IOException(error);
     }catch(GeneralSecurityException e){throw new IOException(error,e);}
+  }
+  static UsbFirmware release(byte[] blob,byte[] key)throws IOException{
+    verify(blob,blob.length-HEADER,key,false);
     byte[] image=Arrays.copyOfRange(blob,HEADER,blob.length);
     if(!MessageDigest.isEqual(digest("SHA-256").digest(image),Arrays.copyOfRange(blob,16,48)))
       throw new IOException("El firmware no coincideix amb la signatura.");
-    int v=revision/1000;
-    String name=v/10000+"."+v/100%100+"."+v%100+(revision%1000==999?"":"-rc"+revision%1000);
-    return new UsbFirmware(image,null,null,name+" · Signat");
+    return new UsbFirmware(image,null,null,name(le(blob,52),0)+" · Signat");
   }
 }

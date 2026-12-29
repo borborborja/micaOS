@@ -41,6 +41,8 @@ void recordings_stop();
 // this reservation, never a renderer, BLE callback or HTTP request.
 bool recordings_lock_files();
 void recordings_unlock_files(bool dirty);
+// Called only by the owner of the file reservation after an atomic import.
+void recordings_refresh_files();
 uint32_t recordings_free_bytes();
 
 enum class ClipFormat { Wav, Ogg, Marks, Raw };

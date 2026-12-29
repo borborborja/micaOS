@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cat.micaos.android" android:versionCode="22" android:versionName="0.9.0-rc15.7">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cat.micaos.android" android:versionCode="23" android:versionName="0.9.0-rc15.8">
   <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
   <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
   <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
@@ -29,9 +29,15 @@
     <uses-library android:name="org.apache.http.legacy" android:required="true"/>
     <provider android:name="cat.micaos.pocket.DiagnosticFile" android:authorities="cat.micaos.android.diagnostic"
       android:exported="false" android:grantUriPermissions="true"/>
-    <activity android:name="cat.micaos.pocket.Main" android:exported="true" android:windowSoftInputMode="adjustResize">
+    <provider android:name="cat.micaos.pocket.BackupFile" android:authorities="cat.micaos.android.backup"
+      android:exported="false" android:grantUriPermissions="true"/>
+    <activity android:name="cat.micaos.pocket.Main" android:exported="true" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize">
       <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      <intent-filter><action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"/></intent-filter>
+      <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" android:resource="@xml/mica_usb"/>
     </activity>
+    <activity android:name="cat.micaos.pocket.BackupActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize"/>
+    <activity android:name="cat.micaos.pocket.UpdateActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize"/>
     <activity android:name="cat.micaos.pocket.UsbInstall" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize"/>
     <activity android:name="cat.micaos.pocket.ScanNode" android:exported="false" android:screenOrientation="portrait"/>
     <service android:name="cat.micaos.pocket.UsbService" android:foregroundServiceType="connectedDevice" android:exported="false"/>

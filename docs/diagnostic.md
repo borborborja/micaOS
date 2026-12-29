@@ -1,6 +1,6 @@
 # Recull un diagnòstic de la Mica i de Pocket
 
-Amb **Mica Pocket 0.9.0-rc15.7** i **micaOS USB beta 7** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per USB conservant les dades](pocket.md#actualitza-amb-un-cable-des-dandroid).
+Amb **Mica Pocket 0.9.0-rc15.8** i **micaOS beta 8** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per USB conservant les dades](pocket.md#actualitza-amb-un-cable-des-dandroid).
 
 ## Si prems la mascota i no et sent
 

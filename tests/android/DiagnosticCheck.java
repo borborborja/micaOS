@@ -40,27 +40,29 @@ final class DiagnosticCheck {
     }
     return b;
   }
+  // A wiped session remembers the last stream so repeated test runs need a fresh boot id.
+  private static final int boot=1+new java.util.Random().nextInt(Integer.MAX_VALUE-2);
   private static void pages(){
     long now=System.currentTimeMillis()+1000;
     int nonce=0xfebad811;
-    byte[] a=page(nonce,234,7,12,true);
+    byte[] a=page(nonce,boot,7,12,true);
     require(request(0)==null,"No zero nonce");
     require(receive(a,nonce+1,now)==Result.INVALID,"Wrong nonce");
     for(int n=0;n<a.length;n++)require(receive(Arrays.copyOf(a,n),nonce,now)==Result.INVALID,"Truncation");
-    require(receive(page(nonce,234,0,13,false),nonce,now)==Result.INVALID,"Oversize");
-    require(receive(page(nonce,234,0,4,true),nonce,now)==Result.INVALID,"Short continuation");
-    require(receive(page(nonce,234,-1,1,false),nonce,now)==Result.INVALID,"Cursor overflow");
+    require(receive(page(nonce,boot,0,13,false),nonce,now)==Result.INVALID,"Oversize");
+    require(receive(page(nonce,boot,0,4,true),nonce,now)==Result.INVALID,"Short continuation");
+    require(receive(page(nonce,boot,-1,1,false),nonce,now)==Result.INVALID,"Cursor overflow");
     require(wristSize()==0,"No changes after invalid messages");
     require(receive(a,nonce,now)==Result.MORE,"First page");
     require(receive(a,nonce,now)==Result.INVALID,"Old page");
-    require(wristSize()==12&&u32(request(1),10)==19&&u32(request(1),6)==234,"Resume after overwrite");
+    require(wristSize()==12&&u32(request(1),10)==19&&u32(request(1),6)==boot,"Resume after overwrite");
     require(state().rows.stream().anyMatch(r->r.watch&&r.time==now-49),"32-bit time wrap");
     require(state().rows.stream().anyMatch(r->r.is(Step.WATCH_GAP)&&r.value==7),"Missing page count");
-    require(receive(page(nonce,234,19,0,false),nonce,now)==Result.DONE,"End page");
+    require(receive(page(nonce,boot,19,0,false),nonce,now)==Result.DONE,"End page");
     byte[] stop=Arrays.copyOf(request(3),20);
     Arrays.fill(stop,6,20,(byte)0);
     require(receive(stop,3,now)==Result.OFF&&watchOff()&&wristSize()==12,"Preserve last local copy");
-    require(receive(page(nonce,235,0,1,false),nonce,now)==Result.DONE,"Fresh boot");
+    require(receive(page(nonce,boot+1,0,1,false),nonce,now)==Result.DONE,"Fresh boot");
     require(!watchOff()&&u32(request(1),10)==1,"New cursor");
   }
   private static byte[] read(Context c,Uri uri)throws Exception{
@@ -120,11 +122,11 @@ final class DiagnosticCheck {
       for(int i=0;i<CAP+8;i++)DebugLog.record(Step.RETRY,i);
       require(phoneSize()==CAP&&wristSize()==13&&state().droppedPhone>0,"Separate caps");
       ui(()->{m.link.diagnostics.stop();set(false);return null;});
-      require(request(2)==null&&receive(page(3,235,1,1,false),3,System.currentTimeMillis())==Result.INVALID,"Stop rejects stale data");
+      require(request(2)==null&&receive(page(3,boot+1,1,1,false),3,System.currentTimeMillis())==Result.INVALID,"Stop rejects stale data");
       replaced();set(true);require(!enabled,"No mixing watches");
       wipe();DiagnosticFile.clean(app,true);denied(app,uri,"r");
-      set(true);require(receive(page(1,235,0,1,false),1,System.currentTimeMillis()+1000)==Result.INVALID,"Cannot replay erased data");
-      set(true);receive(page(1,234,0,1,false),1,System.currentTimeMillis()-10000);
+      set(true);require(receive(page(1,boot+1,0,1,false),1,System.currentTimeMillis()+1000)==Result.INVALID,"Cannot replay erased data");
+      set(true);receive(page(1,boot,0,1,false),1,System.currentTimeMillis()-10000);
       require(wristSize()==0,"Erased history must not be reimported");
     }finally{
       ui(()->{

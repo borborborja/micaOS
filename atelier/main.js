@@ -98,6 +98,7 @@ function makeWorkshop(host,service) {
     if(tab==="designs")openDesign();else {clearTimeout(designTick);syncDisplay()}
     animate();
     showConnection();
+    store?.refresh();
     if(tab==="backup"){
       if(!backupPanel)backupPanel=MicaCopies.panel($("backupRemote"),backupBridge);
       if(online&&active&&device)backupPanel.load();
@@ -176,7 +177,7 @@ function makeWorkshop(host,service) {
     refreshWhenIdle=online && active && busy;
     device=null;repaint();
     if(online && active && !busy)transact("?");
-    else if(!online && tab!=="arrange" && tab!=="store")report("Pots crear i previsualitzar una mascota sense connexió.");
+    else if(!online && tab==="pets")report("Pots crear i previsualitzar una mascota sense connexió.");
   }
   const samples=/*EXAMPLES*/;
   const builtinApps=/*CATALOG*/;

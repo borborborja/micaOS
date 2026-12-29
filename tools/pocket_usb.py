@@ -2,6 +2,7 @@
 import argparse
 import base64
 import hashlib
+import os
 from pathlib import Path
 import shutil
 
@@ -48,6 +49,14 @@ def build(assets, with_firmware):
             raise ValueError(f"Unexpected {name} for the Waveshare 1.75C")
         (assets / (name + ".bin")).write_bytes(data)
     (assets / "pocket.bin").write_bytes(image)
+    if os.environ.get("MICA_POCKET_CHANNEL") == "1":
+        import pocket_ota
+        proof = pocket_ota.PROOF.read_bytes()
+        pocket_ota.check(image, version, proof)
+        (assets / "pocket.header").write_bytes(proof)
+        (assets / "mica-pocket.der").write_bytes(pocket_ota.public_key())
+    elif b"MPKT-S3-175C" in image:
+        raise ValueError("An opt-in Pocket build needs its signed header")
     (assets / "pocket.properties").write_text(
         f"version={version}\nrevision={sign_ota.revision(version)}\nsha256={hashlib.sha256(image).hexdigest()}\nformat=MicaFR02\n",
         encoding="ascii",

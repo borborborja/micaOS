@@ -1,4 +1,5 @@
 #include "studio_store.h"
+#include "portable_wire.h"
 #include "backup.h"
 #include "catalogue.h"
 #include "device.h"
@@ -99,6 +100,85 @@ bool hex(const char *p,unsigned width,uint32_t &out) {
   }
   return true;
 }
+// Boot and portable restore share the same parsers, including the saved VM
+// registers and the native task/timer formats. No flash write before validation.
+struct Checked {
+  Mini::Info info;
+  Pet::Info pet;
+  Casa::View home;
+  uint16_t hidden=0;
+  bool list=false,focus=false,config=false;
+};
+Files::Read inspect(unsigned slot,const Files::Record &record,Checked &out){
+  auto *raw=record.body.get();
+  const auto n=record.size;
+  if(slot==menuSlot){
+    out.hidden=uint16_t(Files::read16(raw));
+    return (out.hidden&~Mini::hideable)?Files::Invalid:Files::Ok;
+  }
+  if(slot==petSlot)return Pet::read(raw,n,record.crc,out.pet)?Files::Ok:Files::Invalid;
+  if(isFace(slot) || Scene::packed(raw,n)){
+    auto scene=parser<Scene::Program>();
+    if(!scene)return Files::Retry;
+    if(!scene->load(raw,n,record.crc) || scene->face!=isFace(slot) || !scene->valid(record.saved))return Files::Invalid;
+    out.info=scene->info;
+    return Files::Ok;
+  }
+  auto p=parser();
+  if(!p)return Files::Retry;
+  out.config=n>=5 && !memcmp(raw,"MHA1\n",5);
+  out.list=n>=4 && !memcmp(raw,"MTS1",4);
+  out.focus=n>=4 && !memcmp(raw,"MPO1",4);
+  if(out.list){
+    auto board=parser<Productivity::List>();
+    if(!board)return Files::Retry;
+    if(!board->parse(raw,n) ||
+       !p->load(Mini::tasksManifest,Mini::tasksBytes,checksum(Mini::tasksManifest,Mini::tasksBytes)))return Files::Invalid;
+  }else if(out.focus){
+    Productivity::Timer timer;
+    if(!timer.unpack(raw,n,0,0) ||
+       !p->load(Mini::focusManifest,Mini::focusBytes,checksum(Mini::focusManifest,Mini::focusBytes)))return Files::Invalid;
+  }else if(out.config){
+    Casa::Tail tail;
+    if(!Casa::decode(raw,n,out.home,tail) ||
+       !p->load(Mini::homeManifest,Mini::homeBytes,checksum(Mini::homeManifest,Mini::homeBytes)))return Files::Invalid;
+  }else if(!p->load(raw,n,record.crc) || !p->valid(record.saved))return Files::Invalid;
+  out.info=p->info;
+  return Files::Ok;
+}
+bool compatible(const Catalog &index,unsigned slot,const Checked &check){
+  if(slot==menuSlot || slot==petSlot)return true;
+  const auto *list=isFace(slot)?index.faces:index.apps;
+  const unsigned pos=isFace(slot)?slot-firstFace:slot;
+  // Restoring into an occupied position must not remove another app or face.
+  for(unsigned j=0;j<(isFace(slot)?Scene::faces:Mini::slots);++j){
+    if(!list[j].id[0])continue;
+    if((j==pos)!=(!strcmp(list[j].id,check.info.id)))return false;
+  }
+  return true;
+}
+void publishRecord(Catalog &index,unsigned i,Files::Record &record,const Checked &check){
+  index.damaged&=uint16_t(~(1u<<i));
+  if(i==menuSlot)index.hidden=check.hidden;
+  else if(i==petSlot){
+    index.pet=check.pet;
+    desk->pet=std::move(record.body);
+  }else if(isFace(i)){
+    index.faces[i-firstFace]=check.info;
+    desk->dials[i-firstFace]=std::move(record.body);
+  }else{
+    auto &entry=desk->slot[i];
+    entry=Entry{};
+    if(!strcmp(check.info.id,Mini::homeId)){
+      desk->homeAt=int(i);desk->homeSize=check.config?record.size:0;
+      desk->home=check.config?check.home:Casa::emptyView;
+    }
+    if(!strcmp(check.info.id,Mini::tasksId))desk->tasksAt=int(i);
+    if(!strcmp(check.info.id,Mini::focusId)){desk->focusAt=int(i);desk->timerLoaded=false;}
+    if(check.list || check.focus)entry.nativeSize=record.size;
+    index.apps[i]=check.info;entry.body=std::move(record.body);entry.saved=record.saved;
+  }
+}
 void mount() {
   if(desk->retry && !Mica::due(millis(),desk->mountAt))return;
   if(!Files::lock())return;
@@ -114,84 +194,22 @@ void mount() {
   };
   const bool cleaned=Files::sweep();
   Catalog index;
-  int homeAt=-1,focusAt=-1,tasksAt=-1;
-  unsigned homeSize=0;
-  Casa::View home;
-  // Do not publish partially loaded slots. No input can open them before
-  // index.available is true. App state and source are verified together.
+  desk->tasksAt=desk->focusAt=desk->homeAt=-1;desk->homeSize=0;desk->home=Casa::emptyView;
+  // Until the entire catalog is available no input can open a slot.
   for(unsigned i=0;i<storageSlots;++i) {
     Files::Record record;
     auto read=Files::load(i,record);
     if(read==Files::Missing)continue;
+    Checked check;
+    if(read==Files::Ok)read=inspect(i,record,check);
     if(read==Files::Retry)return retry(cleaned);
-    bool ok=read==Files::Ok;
-    if(ok && i==menuSlot) {
-      auto hidden=Files::read16(record.body.get());
-      ok=!(hidden&~Mini::hideable);
-      if(ok)index.hidden=uint16_t(hidden);
-    } else if(ok && i==petSlot) {
-      ok=Pet::read(record.body.get(),record.size,record.crc,index.pet);
-      if(ok)desk->pet=std::move(record.body);
-    } else if(ok && (isFace(i) || Scene::packed(record.body.get(),record.size))) {
-      auto scene=parser<Scene::Program>();
-      if(!scene)return retry(cleaned);
-      ok=scene->load(record.body.get(),record.size,record.crc) && scene->face==isFace(i) && scene->valid(record.saved);
-      const unsigned offset=isFace(i)?firstFace:0;
-      auto *list=isFace(i)?index.faces:index.apps;
-      for(unsigned j=0;ok && j<i-offset;++j)if(!strcmp(list[j].id,scene->info.id))ok=false;
-      if(ok) {
-        list[i-offset]=scene->info;
-        if(isFace(i))desk->dials[i-offset]=std::move(record.body);
-        else {
-          desk->slot[i].body=std::move(record.body);
-          desk->slot[i].saved=record.saved;
-        }
-      }
-    } else if(ok) {
-      auto p=parser();
-      if(!p)return retry(cleaned);
-      // A configured Casa occupies the same atomic record as its launcher.
-      // No detached token, widget or file to resurrect on reinstallation.
-      const bool config=record.size>=5 && !memcmp(record.body.get(),"MHA1\n",5);
-      const bool list=record.size>=4 && !memcmp(record.body.get(),"MTS1",4);
-      const bool focus=record.size>=4 && !memcmp(record.body.get(),"MPO1",4);
-      if(list){
-        auto board=parser<Productivity::List>();
-        if(!board)return retry(cleaned);
-        ok=board->parse(record.body.get(),record.size) &&
-           p->load(Mini::tasksManifest,Mini::tasksBytes,checksum(Mini::tasksManifest,Mini::tasksBytes));
-      }else if(focus){
-        Productivity::Timer timer;
-        ok=timer.unpack(record.body.get(),record.size,0,0) &&
-           p->load(Mini::focusManifest,Mini::focusBytes,checksum(Mini::focusManifest,Mini::focusBytes));
-      }else if(config) {
-        Casa::Tail tail;
-        ok=homeAt<0 && Casa::decode(record.body.get(),record.size,home,tail) &&
-           p->load(Mini::homeManifest,Mini::homeBytes,checksum(Mini::homeManifest,Mini::homeBytes));
-      } else ok=p->load(record.body.get(),record.size,record.crc) && p->valid(record.saved);
-      for(unsigned j=0;j<i && ok;++j)
-        if(!strcmp(index.apps[j].id,p->info.id))ok=false;
-      if(ok) {
-        if(!strcmp(p->info.id,Mini::homeId)) {
-          homeAt=int(i);
-          homeSize=config?record.size:0;
-          if(!config)home=Casa::emptyView;
-        }
-        if(!strcmp(p->info.id,Mini::tasksId))tasksAt=int(i);
-        if(!strcmp(p->info.id,Mini::focusId))focusAt=int(i);
-        if(list || focus)desk->slot[i].nativeSize=record.size;
-        index.apps[i]=p->info;
-        desk->slot[i].body=std::move(record.body);
-        desk->slot[i].saved=record.saved;
-      }
-    }
-    if(!ok)index.damaged|=uint16_t(1u<<i);
+    if(read==Files::Ok && compatible(index,i,check))publishRecord(index,i,record,check);
+    else index.damaged|=uint16_t(1u<<i);
   }
   Files::unlock(cleaned);
   Guard hold(mutex);
   index.available=true;desk->retry=false;
-  desk->tasksAt=tasksAt;desk->focusAt=focusAt;
-  desk->index=index;desk->homeAt=homeAt;desk->homeSize=homeSize;desk->home=home;
+  desk->index=index;
   ++generation;
 }
 bool save(bool force) {
@@ -733,6 +751,49 @@ const char *commit(Transfer &t) {
 }
 } // namespace
 
+bool portableReady(){
+  Guard hold(mutex);
+  return desk && desk->index.available && desk->active<0 && !desk->saving &&
+    (desk->tx.phase==Idle || desk->tx.phase==Done);
+}
+Mica::Portable::Code restoreRecord(unsigned slot,const uint8_t *raw,unsigned n,bool secrets){
+  using namespace Mica::Portable;
+  if(!raw || slot>=storageSlots || n<Files::header)return Invalid;
+  uint8_t h[Files::extended]{};
+  const unsigned len=Files::prefix(raw);
+  if(n<len)return Invalid;
+  memcpy(h,raw,len);
+  Files::Record record;
+  if(!Files::unpack(record,slot,h,n) || record.crc!=checksum(raw+len,n-len) ||
+     (slot<Mini::slots && Scene::packed(raw+len,n-len)!=(len==Files::extended)))return Damaged;
+  record.body=Files::allocate(n-len);
+  if(!record.body)return Space;
+  memcpy(record.body.get(),raw+len,n-len);
+  auto check=parser<Checked>();
+  if(!check)return Space;
+  auto result=inspect(slot,record,*check);
+  if(result!=Files::Ok)return result==Files::Retry?Space:Damaged;
+  if(check->config && !secrets)return Denied;
+  if(!portableReady() || !Files::lock())return Busy;
+  Code code=Ok;
+  {
+    Guard hold(mutex);
+    if(!compatible(desk->index,slot,*check) ||
+       (int(slot)==desk->homeAt && desk->homeSize && !check->config))code=Conflict;
+    else if(desk->active>=0 || desk->saving || Mica::locked || Mica::closing)code=Busy;
+    else if(Files::available()<n+4096u)code=Space;
+    else desk->saving=true;
+  }
+  if(code==Ok){
+    const bool saved=Files::put(slot,record.body.get(),record.size,record.saved);
+    Guard hold(mutex);
+    if(saved){publishRecord(desk->index,slot,record,*check);++generation;}
+    else code=Storage;
+    desk->saving=false;
+  }
+  Files::unlock(code==Ok);
+  return code;
+}
 bool begin() {
   if(desk)return true;
   void *memory=ps_malloc(sizeof(Desk));

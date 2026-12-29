@@ -50,6 +50,7 @@ final class DiagnosticReport {
     try{battery=yes(ui.getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(ui.getPackageName()));}catch(RuntimeException ignored){}
     int mode=mode(ui);
     return "Mica Pocket "+version+" · Android API "+Build.VERSION.SDK_INT+"\n"+
+      "Firmware comunicat="+(l.installed==null?"desconegut":l.installed.title())+"\n"+
       "Idioma="+pick(p.getInt("lang",0),Main.languages)+", assistent="+pick(p.getInt("provider",0),Brain.providers)+
       ", dictat del canell="+PocketDiagnostics.mode(mode)+"\n"+
       "Configuració desada · URL="+present(p,"url")+", model="+present(p,"model")+", clau="+present(p,"key")+

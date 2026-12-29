@@ -45,6 +45,10 @@ for spec in runtime.platform.path:arduino-esp32 compiler.sdk.path:esp-idf compil
 done
 mkdir -p build
 python3 tools/embed.py
+if [[ "${MICA_POCKET_CHANNEL:-}" == 1 ]]; then
+  python3 tools/pocket_ota.py configure
+  maps+=" -DMICA_POCKET_CHANNEL=1"
+fi
 node tools/lamp.cjs build/mica/include
 # dr_mp3 0.7.4, MIT-0. Only decode spoken replies returned by OpenClaw.
 decoder=build/mica/include/dr_mp3.h

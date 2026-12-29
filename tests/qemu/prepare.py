@@ -36,6 +36,12 @@ body = body.replace("const auto mobile=Phone::mobile();", "const auto mobile=Rou
 body = body.replace("bool ensureClock(unsigned timeoutMs) {", "bool ensureClock(unsigned timeoutMs) { if(RouteLab::selected)return true;")
 i, j = body.index("static void usbStudio("),body.index("// Hash exactly")
 device.write_text('#include <lab_serial.h>\n'+body[:i]+body[i:j].replace("Serial.","LabSerial::")+body[j:])
+portable = OUT / "HaloWatch/src/portable.cpp"
+portable.write_text('#include <lab_serial.h>\n' + portable.read_text().replace("Serial.", "LabSerial::"))
+# The isolated opt-in beta guest emulates the preceding Pocket serial, so it
+# can receive the actual current candidate. No production trust anchor changes.
+ota = OUT / "HaloWatch/src/pocket_update.h"
+ota.write_text(ota.read_text().replace("PocketBeta::version", "(PocketBeta::version-1)"))
 phone = OUT / "HaloWatch/src/phone.cpp"
 body = phone.read_text()
 flat = "ble_hs_mbuf_to_flat(ctx->om,buf,sizeof(buf)-1,&n)"

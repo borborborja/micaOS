@@ -32,7 +32,44 @@ final class UsbInstallCheck {
     }
     return null;
   }
+  private void updates()throws Exception{
+    UpdateActivity hub=(UpdateActivity)test.startActivitySync(new Intent(test.getTargetContext(),UpdateActivity.class)
+        .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
+    try{
+      boolean signed=java.util.Arrays.asList(hub.getAssets().list("")).contains("pocket.header");
+      View root=ui(()->hub.getWindow().getDecorView());
+      ui(()->{
+        require(find(root,Button.class,"Actualitza per USB")!=null &&
+            find(root,Button.class,"Per Wi-Fi des del rellotge")!=null,"Update hub offers USB and Wi-Fi");
+        find(root,Button.class,"Opcions de formatatge").performClick();
+        require(find(root,Button.class,"Crea una còpia")!=null &&
+            find(root,Button.class,"Obre el formatatge USB")!=null && !UsbService.busy(),"Format is a separate choice");
+        hub.back();
+        find(root,Button.class,"Actualitza per OTA").performClick();
+        require(find(root,Button.class,"Tria un fitxer .mica")!=null &&
+            find(root,Button.class,"Cerca a internet")!=null,"Signed OTA sources");
+        Button check=find(root,Button.class,"Comprova la versió inclosa");
+        require((check!=null)==signed,"Bundled BLE requires proof");
+        if(signed)check.performClick();
+        return null;
+      });
+      if(signed){
+        for(int i=0;i<150 && ui(()->hub.working);i++)Thread.sleep(100);
+        ui(()->{
+          require(find(root,TextView.class,"Signatura verificada")!=null &&
+              find(root,TextView.class,"Inclosa a Pocket · "+UsbFirmware.name(UsbFirmware.MINIMUM,UsbFirmware.BETA))!=null,
+              "Offline verification of actual APK firmware");
+          require(find(root,Button.class,"Envia per Bluetooth")==null && !UsbService.busy(),
+              "No update without comparing to a connected watch");
+          hub.back();
+          require(find(root,Button.class,"Cerca a internet")!=null,"Return to OTA");
+          return null;
+        });
+      }
+    }finally{test.runOnMainSync(hub::finish);test.waitForIdleSync();}
+  }
   void run()throws Exception{
+    updates();
     page=(UsbInstall)test.startActivitySync(new Intent(test.getTargetContext(),UsbInstall.class)
         .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
     try{

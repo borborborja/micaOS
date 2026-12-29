@@ -4,6 +4,8 @@ micaOS pot funcionar sense compte i sense serveis al núvol. Per començar amb e
 
 ## Què queda desat i què surt
 
+**[Còpies de Pocket](pocket-copies-ota.md).** Pots copiar els ajustos i els fitxers per USB o Bluetooth amb confirmació al rellotge. El JSON i el ZIP poden incloure dades personals. Les claus només es poden incloure activant el xifratge i l’opció de credencials. Android només dona accés de lectura al fitxer compartit. El destinatari pot desar-ne una còpia pròpia. La lectura temporal des de Pocket caduca al cap d’una hora.
+
 **[Diagnòstic](diagnostic.md).** El registre és opcional i està desactivat d’entrada a cada dispositiu. Inclou hores, ajustos tècnics, nivells agregats del micròfon i errors. Els esdeveniments del rellotge es guarden en memòria i passen a Pocket per Bluetooth amb l’enllaç autenticat i la Mica desbloquejada. Al mòbil pots revisar l’informe, desar-lo o compartir-lo. Atura i esborra els registres a cada dispositiu per separat. Les còpies que hagis desat o enviat es conserven al destí.
 
 **Node OpenClaw.** La Mica conserva la identitat i els permisos del dispositiu a la memòria NVS. A Pocket, la càmera llegeix el QR localment. El mòbil recorda l’adreça i els identificadors necessaris per reprendre l’enllaç. Transporta els permisos mentre està connectat. Les preguntes, la memòria que hagis autoritzat i les respostes passen pel teu servidor. Amb Bluetooth pots activar l’enviament de fins a quinze segons d’àudio per pregunta al VPS. Amb Wi-Fi directe, la veu passa pel servei de transcripció del servidor. Si només vols enviar text, utilitza el teclat. Consulta [com retirar l’accés i quins permisos es demanen](openclaw-node.md#privacitat-i-límits).

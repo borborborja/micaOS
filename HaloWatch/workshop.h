@@ -1,6 +1,8 @@
 #pragma once
 #include "layer.h"
 #include "src/studio.h"
+#include "src/portable.h"
+#include "src/online_update.h"
 #include <mica_lamp.h>
 
 namespace Workshop {
@@ -180,6 +182,71 @@ static void layout(const HaloView &v) {
 static void draw(){if(graphicReady)surface->draw();app.draw();}
 static const HaloScreen MINI={enter,update,layout,draw,false,HALO_HOME_BOTH,leave};
 
+static bool portableReview(){
+  using namespace Mica::Portable;
+  static uint32_t firstFrame;
+  static Request shown;
+  Request offer;bool approved=false;
+  if(!prompt(offer,approved)){
+    if(shown.id){shown={};halo_damage_all();}
+    return false;
+  }
+  if(pw_mode!=PW_ACTIVE)pw_wake(HALO_WAKE_TIMER);
+  pw_active_us=esp_timer_get_time();
+  if(!shown.samePrompt(offer)){
+    firstFrame=halo_ms();shown=offer;
+    m_armed=-1;eb_armed=false;open_req=cmd_open=shortcutTarget=-1;
+    halo_damage_all();
+  }
+  const bool ready=halo_ms()-firstFrame>=450;
+  if(ready && Mica::due(halo_finger.t0,firstFrame+450)){
+    if(approved && tapped(CX,338,216,64)){cancel(offer);halo_finger.tap=false;}
+    if(!approved){
+      const bool yes=tapped(315,338,155,64);
+      if(yes || tapped(149,338,155,64)){decide(offer,yes);halo_finger.tap=false;}
+    }
+  }
+  auto &l=confirmation;
+  if(!l.begin({}))return true;
+  overlay=true;
+  const bool keys=offer.flags&credentials;
+  const uint32_t color=keys || offer.write?0xFFBB82:0x91E6D0;
+  if(!approved)l.arc(CX,CX,226,5,0,HALO_PI*2.f*(1.f-min(reviewMs,uint32_t(millis()-offer.stamp))/float(reviewMs)),color,.84f);
+  l.label(t24,offer.cable?"USB":"Bluetooth",CX,58,color,1,289);
+  if(offer.revision){
+    char name[32],version[54],digest[40];
+    Mica::Online::format(offer.revision,name,sizeof(name));
+    if(offer.beta)snprintf(version,sizeof(version),"%s · beta %lu",name,(unsigned long)offer.beta);
+    else snprintf(version,sizeof(version),"micaOS %s",name);
+    snprintf(digest,sizeof(digest),"SHA-256 · %08lx",(unsigned long)offer.digest);
+    l.label(t_title,offer.staged?tr({"Verified","Verificada","Verificada","Verificata"}):
+      tr({"OTA update","Actualizar OTA","Actualització OTA","Aggiorna OTA"}),CX,110,TEXT,1,367);
+    l.label(t24,version,CX,156,TEXT,1,386);
+    l.label(t20,digest,CX,193,DIM,1,377);
+  }else{
+    l.label(t_title,offer.write?tr({"Restore","Restaurar","Restaura","Ripristina"}):
+      tr({"Backup","Copia","Còpia","Copia"}),CX,110,TEXT,1,367);
+    l.label(t24,(offer.flags&files)?tr({"Settings and files","Ajustes y archivos","Ajustos i fitxers","Impostazioni e file"}):
+      tr({"Settings only","Solo ajustes","Només ajustos","Solo impostazioni"}),CX,156,TEXT,1,376);
+    l.label(t20,keys?tr({"Includes passwords","Incluye contraseñas","Inclou contrasenyes","Include password"}):
+      tr({"No passwords","Sin contraseñas","Sense contrasenyes","Senza password"}),CX,193,keys?color:DIM,1,377);
+  }
+  if(approved){
+    char progress[26];snprintf(progress,sizeof(progress),"OTA · %u %%",unsigned(offer.percent));
+    l.label(t24,offer.revision?progress:tr({"In progress…","En curso…","En curs…","In corso…"}),CX,248,color,1,350);
+    l.button(CX,338,216,64,tr({"Cancel","Cancelar","Cancel·la","Annulla"}),CARD_HI,TEXT);
+  }else{
+    char digits[8];snprintf(digits,sizeof(digits),"%04u",unsigned(offer.id%10000));
+    l.label(t20,tr({"Check code in Pocket","Comprueba el código","Comprova el codi a Pocket","Verifica in Pocket"}),CX,232,DIM,1,365);
+    l.label(t_title,digits,CX,271,color,1,260);
+    l.button(149,338,155,64,tr({"Cancel","Cancelar","Cancel·la","Annulla"}),CARD_HI,TEXT);
+    l.button(315,338,155,64,offer.staged?tr({"Restart","Reiniciar","Reinicia","Riavvia"}):
+      offer.write?tr({"Restore","Restaurar","Restaura","Ripristina"}):
+      tr({"Allow","Permitir","Permet","Consenti"}),ready?color:0x46534F);
+  }
+  l.finish();
+  return true;
+}
 static bool prompt(const Studio::Ticket &offer,uint32_t firstFrame);
 // An install is valid only after a new press on this exact prompt. Never
 // accept the release of a finger that was already touching the old screen.

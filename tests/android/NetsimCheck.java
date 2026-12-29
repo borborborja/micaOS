@@ -257,11 +257,13 @@ final class NetsimCheck {
   private void workApps(StudioCheck studio)throws Exception{
     studio.js("$('appsTab').click()");
     studio.until("!$('apps').inert");
-    studio.js("$('catalog').querySelector('[aria-label=\"Instal·la · Pomodoro\"]').click()");
+    studio.catalogueApp("pomodoro");
     decide("0-ad360500",true);
+    studio.leaveStore();
     studio.until("$('capacity').textContent==='1 / 8' && !$('apps').inert");
-    studio.js("$('catalog').querySelector('[aria-label=\"Instal·la · Tasques\"]').click()");
+    studio.catalogueApp("tasques");
     decide("0-6939b3e0",true);
+    studio.leaveStore();
     studio.until("$('capacity').textContent==='2 / 8' && !$('apps').inert");
     String open="$('installed').querySelector('[aria-label=\"Gestiona · Tasques\"]').click()";
     studio.js(open);decideKind(11,false);
@@ -283,8 +285,9 @@ final class NetsimCheck {
     stage("Pomodoro and Tasques installed, declined read, 24 full-size tasks verified over GATT");
   }
   private void home(StudioCheck studio)throws Exception{
-    studio.js("[...$('catalog').children].find(x=>x.textContent.includes('Home Assistant')).querySelector('button').click()");
+    studio.catalogueApp("casa");
     decide("0-20cd0498",true);
+    studio.leaveStore();
     studio.until("$('capacity').textContent==='1 / 8' && !$('apps').inert");
     String configure="[...$('installed').querySelectorAll('button')].find(x=>x.textContent==='Configura').click()";
     studio.js(configure);
@@ -385,8 +388,9 @@ final class NetsimCheck {
     decide("3-972bc072",true);
     studio.until("$('status').textContent.includes('ja viu') && !$('pets').inert");
     stage("Verified Troc on watch and after inventory refresh");
-    studio.js("($('appsTab').click(),$('catalog').querySelector('button').click())");
+    studio.catalogueApp("aigua");
     decide("0-d2bb59ed",true);
+    studio.leaveStore();
     studio.until("$('capacity').textContent==='1 / 8' && !$('apps').inert");
     tap("glass");
     String remove="$('installed').querySelector('button').click()";

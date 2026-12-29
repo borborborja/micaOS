@@ -1,6 +1,6 @@
 # Instal·la i actualitza micaOS
 
-**Un mateix fitxer per a tres vies.** El sistema per a la Waveshare ESP32-S3 Touch AMOLED **1.75C** es distribueix en un `.mica` signat. La RC15 ocupa 2,74 MB. El pots baixar amb el mòbil, obrir amb l’instal·lador USB o rebre directament al rellotge per Wi-Fi (OTA).
+**Canal oficial.** El sistema per a la Waveshare ESP32-S3 Touch AMOLED **1.75C** es distribueix en un `.mica` signat. La RC15 ocupa 2,74 MB. El pots baixar amb el mòbil, obrir amb l’instal·lador USB o rebre directament al rellotge per Wi-Fi (OTA).
 
 | Què tens ara? | Quin camí et convé? |
 |---|---|
@@ -10,6 +10,10 @@
 | Un fitxer desat i cap connexió a internet | Des del mòbil, obre el panell del rellotge. Des de l’ordinador també pots obrir **Actualitza → Ja tinc un .mica** a l’instal·lador local. |
 
 La RC15 és la **primera candidata del canal públic de micaOS**. Les RC13 i RC14 eren versions internes. Si en tens una, utilitza el panell Wi-Fi per fer el primer salt. Abans d’actualitzar, exporta les [notes importants](copies-audio.md) i conserva una [còpia de recuperació](guia.md).
+
+## Des de Mica Pocket per a Android
+
+Obre **Rellotge → Actualització i formatatge**. Des de la beta 8 del rellotge pots enviar la versió inclosa a l’APK o una publicació oficial per Bluetooth. Per activar aquesta funció a la beta 7 o anterior, actualitza una vegada per USB conservant les dades. [Còpies, OTA, USB i formatatge](pocket-copies-ota.md).
 
 ## Des del rellotge
 

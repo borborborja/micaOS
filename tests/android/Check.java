@@ -42,6 +42,7 @@ public class Check extends Instrumentation {
       review();recording();commands();CalendarCheck.fixtures();packets();opus();brain();
       NodeCheck.basic();r.putString("node","MICA NODE QR PASS");
       new DiagnosticCheck(this).run();r.putString("diagnosis","MICA DIAGNOSTIC PASS");
+      new BackupCheck(this).run();r.putString("backup","MICA BACKUP PASS");
       if(fixture){new CalendarCheck(this).run();new CalendarPageCheck(this).run();r.putString("calendar","MICA CALENDAR PASS");}
       new StudioCheck(this).run();r.putString("workshop","MICA WORKSHOP PASS");
       if(session){new CalendarCheck(this).service();r.putString("service","MICA WRIST PASS");}

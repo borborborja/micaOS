@@ -263,8 +263,32 @@ final class Link implements AgendaSync.Sink {
   final AutoCopies copies;
   final ClawNode node;
   final DiagnosticSync diagnostics;
+  private BackupBle backup;
+  UpdateWire.Version installed;
+  boolean offerRestore;
+  boolean sendBackup(BackupBle owner,byte[] frame){
+    if(!connected||watchLocked||archiveOnly||peer().isEmpty()||gatt==null||input==null||
+       frame.length<10||frame.length>172||frame[0]!='~'||studioFrame!=null||stream!=null||turn!=null||
+       (backup!=null&&backup!=owner))return false;
+    if(backup==null){
+      backup=owner;
+      try{gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);}catch(SecurityException ignored){}
+    }
+    outgoing.removeIf(item->item[0]=='~');
+    outgoing.addFirst(frame);drain();
+    return true;
+  }
+  void endBackup(BackupBle owner){
+    if(owner==null||backup!=owner)return;
+    backup=null;outgoing.removeIf(item->item[0]=='~');
+    if(gatt!=null&&connected)try{gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_BALANCED);}catch(SecurityException ignored){}
+    diagnostics.refresh();
+  }
+  private void cancelBackup(){
+    if(backup!=null){backup.lost();endBackup(backup);}
+  }
   boolean sendDiagnostic(byte[] frame){
-    if(!DebugLog.enabled||!connected||watchLocked||peer().isEmpty()||gatt==null||input==null||
+    if(backup!=null||!DebugLog.enabled||!connected||watchLocked||peer().isEmpty()||gatt==null||input==null||
        writing||!outgoing.isEmpty()||!calendarFrames.isEmpty()||studioFrame!=null||
        turn!=null||stream!=null||frame.length!=14||frame[0]!='%')return false;
     enqueue(frame);return true;
@@ -309,6 +333,7 @@ final class Link implements AgendaSync.Sink {
     if(ui==null){Alerts.unbind(this);copies.close();}
   }
   private void reset(String reason){
+    cancelBackup();
     diagnostics.stop();
     if(turn!=null)DebugLog.record(Step.VOICE_MISSED,turn.size()/32);
     generation++;copies.reset();
@@ -316,7 +341,7 @@ final class Link implements AgendaSync.Sink {
     reviewing=manualAttempt=allowBond=negotiating=false;pairingHint="";
     main.removeCallbacksAndMessages(null);
     if(connected && ui!=null)ui.cancelSpeech();
-    watchLocked=false;settings=null;appearance=null;sleepReport=null;
+    watchLocked=false;settings=null;appearance=null;sleepReport=null;installed=null;
     flushCalendar(false);
     connected=archiveOnly=writing=requesting=authenticating=false;
     currentWrite=null;authenticated="";fullCalendar=false;studioComplete(false);
@@ -468,6 +493,10 @@ final class Link implements AgendaSync.Sink {
       current(g,()->{
         writing=false;
         byte[] sent=currentWrite;currentWrite=null;
+        if(sent!=null&&sent[0]=='~'){
+          if(backup!=null&&status!=BluetoothGatt.GATT_SUCCESS)backup.rejected(sent);
+          drain();return;
+        }
         if(sent!=null&&sent[0]=='%'){
           if(status!=BluetoothGatt.GATT_SUCCESS)diagnostics.rejected(sent,status);
           drain();return;
@@ -541,6 +570,7 @@ final class Link implements AgendaSync.Sink {
     archiveOnly=authenticating=waiting=radioOff=manualAttempt=allowBond=false;
     pairingHint=pairingError="";
     connected=true;watchLocked=limited;main.removeCallbacks(timeout);
+    offerRestore=true;
     reconnectUntil=handoverUntil=0;wifiHandover=false;attempts=0;
     authenticated=g.getDevice().getAddress();
     String previous=prefs.getString("paired","");
@@ -638,6 +668,7 @@ final class Link implements AgendaSync.Sink {
   }
   private void receive(byte[] raw) {
     if(raw.length==0)return;
+    if(raw[0]=='~'){if(backup!=null)backup.receive(raw);return;}
     if(raw[0]=='%'){diagnostics.receive(raw);return;}
     if(raw[0]=='#'){node.receive(raw);return;}
     if(raw[0]=='^'){
@@ -649,6 +680,13 @@ final class Link implements AgendaSync.Sink {
     }
     String payload=raw[0]=='V'||raw[0]=='O'?"":new String(raw,1,raw.length-1,UTF_8);
     if(raw[0]=='S'){
+      if(payload.startsWith("3")){
+        UpdateWire.Version advertised=UpdateWire.announcement(payload);
+        if(advertised!=null&&connected&&!peer().isEmpty()){
+          installed=advertised;if(ui!=null)ui.linkChanged();
+        }
+        return;
+      }
       // USB beta 4 sends this short extension immediately before S1.
       // Older watches continue to use S1 without the new controls.
       if(payload.startsWith("2")){sleepReport="S"+payload;return;}
@@ -662,7 +700,7 @@ final class Link implements AgendaSync.Sink {
           DebugLog.record(Step.LOCK,locked?1:0);
           diagnostics.refresh();
         }
-        if(locked){outgoing.removeIf(item->item[0]=='#');node.locked();}
+        if(locked){cancelBackup();outgoing.removeIf(item->item[0]=='#');node.locked();}
         if(watchLocked)flushCalendar(false);
         if(ui!=null)ui.report(value);
         if(unlocked){clockProbe();send("^H");node.linked();if(ui!=null)ui.connectedPhone();}

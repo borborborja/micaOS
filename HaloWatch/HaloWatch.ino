@@ -452,7 +452,7 @@ static void update(float dt) {
       if (ringing) { bell_layout();return; }
     } else { bell_layout(); return; }
   }
-  if (!dp_locked && (wake_review() || Workshop::review()))return;
+  if (!dp_locked && (Workshop::portableReview() || wake_review() || Workshop::review()))return;
   player_tick(dt);      // музыка и анимации плеера — играет и при закрытом экране
   recording_indicator.kind = HI_CIRCLE;
   recording_indicator.x = CX + 76;
@@ -579,10 +579,11 @@ void loop() {
   Studio::poll();
   Mica::Catalogue::poll();
   Mica::Screen::gate.process();
+  Mica::Portable::poll();
   DiagnosisScreen::poll();
   Phone::poll();
   Mica::Node::poll();
-  VoiceBackup::poll();
+  if(!Mica::Portable::busy())VoiceBackup::poll();
   Nearby::poll();
   alarm_audio_poll();
   settings_save_poll();  // яркость — во флеш (не из задачи кадров)

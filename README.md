@@ -138,11 +138,13 @@ A **Alarmes compartides** pots crear i ajornar alarmes des del telèfon o el rel
 
 ## Apps i mascotes
 
-Obre **Mica Pocket → Apps i mascotes** o **Panell web → Taller**. Descriu una mascota o tria una foto del teu animal, canvia’n les peces, pinta-hi a sobre i mira com es mou. El taller funciona en local. Pocket també pot demanar una proposta al model que hagis configurat. Pots deixar-la a la portada de Pocket, adoptar-la al rellotge o fer totes dues coses.
+Obre **Mica Pocket → Rellotge → Taller** o **Panell web → Taller**. Descriu una mascota o tria una foto del teu animal, canvia’n les peces, pinta-hi a sobre i mira com es mou. El taller funciona en local. Pocket també pot demanar una proposta al model que hagis configurat. Pots deixar-la a la portada de Pocket, adoptar-la al rellotge o fer totes dues coses.
 
 ![En Troc a la Mica i al taller](docs/previews/troc-result.png)
 
 A Mica Web, prem **Inici → Mascota** i obre **Col·lecció** per provar en Troc, la Xispa i en Nuc. Amb **Taller → Apps** pots instal·lar i retirar fins a vuit miniaplicacions sense tornar a gravar el firmware. Amagar dreceres del sistema només modifica el menú.
+
+A Android, a **Rellotge → Catàleg** pots [instal·lar apps, esferes i mascotes des d’un fitxer o d’un repositori](docs/cataleg.md). A **Sistema** trobaràs les [còpies, l’OTA per Bluetooth, l’actualització per cable i el formatatge](docs/pocket-copies-ota.md).
 
 **[Guia del taller, formats i creació de miniaplicacions](docs/taller.md)** · [Catàleg](apps/) · [Mascotes d’exemple](mascotes/)
 
