@@ -232,7 +232,7 @@ La petició `@KN2` afegeix un `2` literal després dels vuit dígits hexadecimal
 @19a702bc=
 ```
 
-El camp final `swipes` és un enter. El valor `0` assigna avall a dreceres i amunt a Apps, `1` assigna avall a dreceres i amunt a avisos, i `2` assigna avall a avisos i amunt a Apps. El valor `3` i els valors negatius es rebutgen. Envia `{"swipes":1}` en una actualització parcial de preferències per conservar els altres camps. A Bluetooth s’apliquen les mateixes comprovacions de `B` i cal confirmar al rellotge. Després, torna a consultar `@KN2` i compara el resultat.
+El camp final `swipes` és un enter. El valor `0` assigna avall a dreceres i amunt a Apps, `1` assigna avall a dreceres i amunt a Notificacions, i `2` assigna avall a Notificacions i amunt a Apps. El valor `3` i els valors negatius es rebutgen. Envia `{"swipes":1}` en una actualització parcial de preferències per conservar els altres camps. A Bluetooth s’apliquen les mateixes comprovacions de `B` i cal confirmar al rellotge. Després, torna a consultar `@KN2` i compara el resultat.
 
 L’ID `llanterna` es resol primer a l’inventari d’apps instal·lades. Quan no hi figura, s’utilitza el programa MIC2 integrat a la RC8. No anuncia cap espai addicional ni concedeix permisos a apps de tercers.
 
@@ -270,7 +270,7 @@ Des de la RC9 pots enviar `{"face":0,"pages":"0D1289"}` en una operació de pref
 | `0`, `1`, `2`, `3` | Mica, Halo, Agulles, Matriu |
 | `4` a `7` | Esferes instal·lades als espais decimals 10 a 13 |
 | `8`, `9` | Brisa, Anells |
-| `D`, `W`, `A`, `L` | Avui, Temps, Avisos, Notes de veu |
+| `D`, `W`, `A`, `L` | Avui, Temps, Notificacions, Notes de veu |
 | `R`, `B`, `V`, `H` | Rellotges, Bateria, Assistent, Casa |
 
 Resol **totes** les esferes de la cadena per identificador i CRC al destí, també les inactives. Si en falta una, instal·la-la abans o atura el traspàs. L’estat del giny Casa depèn de la fixació de la seva configuració local. Consulta `@DN` després de configurar-la. Si està fixada i no hi figura, s’insereix `H` en segon lloc. Si no està fixada es descarta `H`. La resposta K3 retorna l’ordre efectiu. Els permisos de xarxa es gestionen per separat.

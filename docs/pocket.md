@@ -93,7 +93,7 @@ Amb la **beta 9**, prem **BOOT** una vegada per activar la Mica. Si ja està blo
 
 ## El Taller des del Mac
 
-El Taller de [Mica Web](mica-web.md) comparteix l’editor i els paquets amb Pocket. Pots provar les apps en una Mica virtual i connectar el dispositiu real al navegador per Bluetooth. Desconnecta Pocket abans de passar al navegador i allibera l’enllaç del navegador abans de tornar al mòbil. Per a l’agenda i els avisos del sistema en segon pla segueix els passos de Pocket.
+El Taller de [Mica Web](mica-web.md) comparteix l’editor i els paquets amb Pocket. Pots provar les apps en una Mica virtual i connectar el dispositiu real al navegador per Bluetooth. Desconnecta Pocket abans de passar al navegador i allibera l’enllaç del navegador abans de tornar al mòbil. Per a l’agenda i les notificacions del mòbil en segon pla segueix els passos de Pocket.
 
 ## Enllaça el rellotge
 
@@ -179,7 +179,7 @@ Prova el so i l’aturada en els dos sentits abans de confiar-hi. Una alarma no 
 
 ### Si ja fas servir una altra app de rellotge a Android
 
-Programa-hi una alarma anterior a la propera de Pocket. A **Alarmes compartides → Altres alarmes d’Android**, prem **Tria l’app de la propera alarma**. Accepta l’accés d’Android a les notificacions si vols compartir-la. Revisa l’identificador de l’app i l’hora. Toca **Comparteix**. Pot funcionar encara que hagis desactivat els avisos generals al canell.
+Programa-hi una alarma anterior a la propera de Pocket. A **Alarmes compartides → Altres alarmes d’Android**, prem **Tria l’app de la propera alarma**. Accepta l’accés d’Android a les notificacions si vols compartir-la. Revisa l’identificador de l’app i l’hora. Toca **Comparteix**. Pot funcionar encara que hagis desactivat les notificacions del mòbil al canell.
 
 Android exposa [la propera alarma del sistema](https://developer.android.com/reference/android/app/AlarmManager.AlarmClockInfo). La Mica mostra l’hora a **Rellotges** mentre està connectada. Quan arriba la notificació compatible d’aquella app, veuràs **Atura-les** si hi ha una única acció d’aturada reconeguda i segura. El rellotge espera que l’app retiri l’avís. Si la notificació no és compatible, pot caldre gestionar l’alarma directament al mòbil. Pocket no canvia la programació d’altres apps.
 
@@ -187,7 +187,7 @@ Android exposa [la propera alarma del sistema](https://developer.android.com/ref
 
 Obre `Prova-micaOS.html`, prem **Connecta → Mica Pocket** i introdueix les sis xifres de l’esfera. Tria **Alarmes → Prova-les**, vincula les alarmes, prem **Un cop** i després **Avança a l’alarma**. Prova **+ 5 min** al rellotge i **Atura** al telèfon. La prova és visual i no canvia les teves alarmes reals.
 
-## Agenda del telèfon i avisos al canell
+## Agenda del telèfon i notificacions al canell
 
 1. A **Calendari i agenda**, prem **Tria calendaris**. Autoritza l’accés i marca només els calendaris que vols veure. A **Obre Calendari · iCal i CalDAV** pots afegir subscripcions i combinar-les amb el calendari del sistema. [Guia del Calendari](calendari.md).
 2. Tria **Sincronitza automàticament amb aquesta Mica** per actualitzar l’agenda en connectar, quan es modifiqui una cita i quan desbloquegis la Mica. Pocket també la revisa cada deu minuts mentre el sistema li permet executar-se. Per enviar-la puntualment pots prémer **Sincronitza ara**.

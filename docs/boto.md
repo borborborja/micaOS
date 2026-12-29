@@ -49,7 +49,7 @@ Pots obrir el mateix menú amb el botó vermell del panell de dreceres. Amb la M
 | 10 | Ajustos | Obre la llista de configuració. |
 | 11 | Menú d’apps | Mostra la llista d’aplicacions. |
 | 12 | Esfera següent | Avança per les integrades i les instal·lades, saltant els espais lliures. |
-| 13 | No molestis | Activa o desactiva el silenci dels avisos. |
+| 13 | No molestis | Activa o desactiva el silenci de les notificacions. |
 | 14 | Estalvi de bateria | Alterna el mode d’estalvi. |
 | 15 | Cap acció | Consumeix el gest sense executar una ordre. |
 | 16 | App | Obre una miniapp, Casa, una app [MICA2](mica2.md) o una app integrada pel seu identificador. Hi ha la llanterna (`llanterna`) i, des de la RC11, el [Calendari](calendari.md) (`calendari`). |

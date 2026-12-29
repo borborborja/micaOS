@@ -44,7 +44,7 @@ El firmware Xtensa a QEMU ha accedit per TLS a un Home Assistant Core 2026.12.2 
 
 ## 5. Rellotge i personalització
 
-- [x] Obrir dreceres i avisos des de l’esfera amb tres combinacions de gestos, inclosa la del Pixel Watch.
+- [x] Obrir dreceres i notificacions des de l’esfera amb tres combinacions de gestos, inclosa la del Pixel Watch.
 - [x] Oferir una llanterna AMOLED amb nou combinacions de color i nivell, repòs automàtic i una plantilla editable.
 - [x] Configurar el doble clic, el triple clic i la pulsació llarga de BOOT al rellotge, al web i al Taller.
 - [x] Compartir la pantalla de Mica Web amb la previsualització de l’editor i portar el disseny de la prova al perfil del Mac.

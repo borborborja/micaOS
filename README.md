@@ -82,7 +82,7 @@ Mantén el dit quiet **un segon** sobre l’esfera o el giny, toca els punts inf
 
 ## Dreceres, notificacions i llanterna
 
-Des de qualsevol esfera, **llisca cap avall** per obrir el [panell de dreceres](https://borborborja.github.io/micaOS/Prova-micaOS.html#dreceres). Des d’aquí pots encendre la [llanterna](https://borborborja.github.io/micaOS/Prova-micaOS.html#llanterna), regular la brillantor, activar el silenci o l’estalvi i accedir a les tres accions del botó BOOT. Toca [Notificacions](https://borborborja.github.io/micaOS/Prova-micaOS.html#notificacions).
+Des de qualsevol esfera, **llisca cap avall** per obrir el [panell de dreceres](https://borborborja.github.io/micaOS/Prova-micaOS.html#dreceres). Des d’aquí pots encendre la [llanterna](https://borborborja.github.io/micaOS/Prova-micaOS.html#llanterna), regular la brillantor, activar el silenci o l’estalvi i accedir a les tres accions del botó BOOT. Toca [Notificacions](docs/notificacions.md).
 
 | Dreceres | Notificacions | Missatge | Resposta |
 |---|---|---|---|

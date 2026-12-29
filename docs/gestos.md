@@ -79,7 +79,7 @@ Desperta la Mica i desbloqueja-la. Des de qualsevol esfera, **llisca cap avall**
 |---|---|---|---|
 | ![Dreceres de la Mica](previews/notificacions-dreceres.png) | ![Llista de notificacions](previews/panells.png) | ![Missatge de prova](previews/notificacions-detall.png) | ![Respostes al canell](previews/notificacions-respon.png) |
 
-[Obre les dreceres](https://borborborja.github.io/micaOS/Prova-micaOS.html#dreceres) · [Llegeix notificacions de mostra](https://borborborja.github.io/micaOS/Prova-micaOS.html#notificacions) · [Encén la llanterna](https://borborborja.github.io/micaOS/Prova-micaOS.html#llanterna)
+[Obre les dreceres](https://borborborja.github.io/micaOS/Prova-micaOS.html#dreceres) · [Llegeix notificacions de mostra](https://borborborja.github.io/micaOS/Prova-micaOS.html#avisos) · [Encén la llanterna](https://borborborja.github.io/micaOS/Prova-micaOS.html#llanterna)
 
 ## Tria què obre cada gest
 
@@ -122,7 +122,7 @@ Amb el telèfon vinculat, activa només les apps que vulguis compartir a [Mica P
 3. Amb Android i la beta 9, **Respon** permet escriure o triar una resposta ràpida i **Imatge** demana una miniatura. Cal que Pocket i l’app d’origen permetin l’acció.
 4. **Treu** elimina la còpia seleccionada i **Esborra-ho tot** buida la llista. Si has activat l’esborrat a Android, tria **Només a la Mica** o **Mica i mòbil**. Una trucada activa amb permís de rebuig ofereix **Rebutja**.
 
-Al [simulador web](https://borborborja.github.io/micaOS/Prova-micaOS.html#notificacions), tria **Mostres → Notificació amb imatge** i obre la targeta de la Júlia. Pots provar la miniatura i la resposta. El rellotge virtual no llegeix les notificacions del Mac ni del mòbil. Les respostes de prova no s’envien a ningú.
+Al fitxer `Prova-micaOS.html` de la beta 9, tria **Mostres → Notificació amb imatge** i obre la targeta de la Júlia. Pots provar la miniatura i la resposta. El rellotge virtual no llegeix les notificacions del Mac ni del mòbil. Les respostes de prova no s’envien a ningú. Si la versió web encara mostra «Avisos», és una versió anterior i només hi podràs provar la lectura i la retirada de notificacions.
 
 ## Fes servir la llanterna
 

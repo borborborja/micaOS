@@ -6,9 +6,11 @@ Amb **Mica Pocket 0.9.0-rc15.9** i **micaOS beta 9**, pots triar quines aplicaci
 |---|---|
 | ![Portada de Pocket amb Notificacions del mòbil sota Sempre connectada](previews/pocket-home-android.png) | ![Pantalla de permisos amb dues aplicacions seleccionades a l’emulador](previews/pocket-notificacions.png) |
 
+**Si hi veus «Avisos»**, el rellotge encara té el nom antic del menú. Connecta la Mica per Bluetooth i comprova la versió del rellotge a **Rellotge → Actualització i formatatge**. Instal·lar l’APK només actualitza el telèfon. Pots actualitzar el rellotge sense formatar-lo.
+
 ## Activa-les a Pocket
 
-1. [Actualitza Pocket](pocket.md) des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android). Si el rellotge ja té la **beta 8**, obre **Rellotge → Actualització i formatatge → Actualitza per OTA → Comprova la versió inclosa**. Tria **Envia per Bluetooth** i confirma el codi al canell. Amb una versió anterior, [fes servir el cable USB](pocket.md#actualitza-amb-un-cable-des-dandroid) i conserva les dades.
+1. [Actualitza Pocket](pocket.md) des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android). Si el rellotge ja té la **beta 8**, comprova que tingui almenys un 35 % de bateria o que estigui carregant. Obre **Rellotge → Actualització i formatatge → Actualitza per OTA → Comprova la versió inclosa**. Tria **Envia per Bluetooth** i confirma el codi al canell. Amb una versió anterior, [fes servir el cable USB](pocket.md#actualitza-amb-un-cable-des-dandroid) i conserva les dades.
 2. Connecta la Mica per Bluetooth i desbloqueja-la. A Pocket, obre **Rellotge → Notificacions del mòbil**, just sota **Sempre connectada**. També hi pots entrar des d’**Ajustos**.
 3. Toca **Tria aplicacions**. Cerca una app pel nom o pel paquet, marca-la i prem **Desa**. La llista inclou les apps amb icona al llançador i, quan hi ha permís, les que tenen notificacions actives.
 4. Prem **Dona accés a les notificacions**. Android et mostrarà el permís de Mica Pocket. Aquest permís permet llegir totes les notificacions accessibles del perfil actual. Pocket només envia al rellotge les de les apps que has marcat.
