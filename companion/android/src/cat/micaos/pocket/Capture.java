@@ -57,6 +57,7 @@ public final class Capture extends Service {
       manager.createNotificationChannel(new NotificationChannel(CHANNEL,"Notes de veu",NotificationManager.IMPORTANCE_LOW));
       startForeground(NOTICE,indicator(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
       duration=0;marks=0;receipt=null;stopping=false;owner=this;active=true;
+      DebugLog.record(DebugLog.Step.RECORDING,1);
       worker=new Thread(this::capture,"Mica-Pocket-PCM");
       worker.start();
     }catch(Exception e){done("No s’ha pogut obrir el micròfon.");}
@@ -103,6 +104,7 @@ public final class Capture extends Service {
   }
   private void done(String message){
     receipt=message;owner=null;active=false;
+    DebugLog.record(DebugLog.Step.RECORDING,0);
     stopForeground(STOP_FOREGROUND_REMOVE);
     stopSelf();
   }

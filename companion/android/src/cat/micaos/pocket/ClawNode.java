@@ -37,6 +37,7 @@ final class ClawNode implements NodeGateway.Listener {
   String status=OFFLINE;
   ClawNode(SharedPreferences p,Transport t){prefs=p;ble=t;}
   boolean paired(){return prefs.contains(URL)&&prefs.contains(ID);}
+  int diagnosticState(){return ready?4:registered?3:connecting?2:paused?1:0;}
   boolean active(){return prefs.getInt("provider",0)==INDEX;}
   boolean confirming(){return !review.isEmpty();}
   String display(){return paired()?prefs.getString(URL,""):"";}
@@ -85,7 +86,7 @@ final class ClawNode implements NodeGateway.Listener {
   }
   void rejected(){
     stop();review="";
-    update("Desbloqueja la Mica. Si ja ho està, actualitza el rellotge a USB beta 6 des de Pocket.");
+    update("Desbloqueja la Mica. Si ja ho està, actualitza el rellotge a USB beta 7 des de Pocket.");
   }
   void linked(){
     if(!ble.available()||!bound()||(!active()&&!prefs.getBoolean("nodePausePending",false)))return;
@@ -179,9 +180,11 @@ final class ClawNode implements NodeGateway.Listener {
       else if("accepted".equals(op)&&socket.chat==p.getBoolean("chat")){
         if(socket.chat){
           ready=true;connecting=false;failures=0;review="";
+          DebugLog.record(DebugLog.Step.NODE,4);
           update("Connectat per Bluetooth · Xat disponible");
         }else if(!registered){
           registered=true;
+          DebugLog.record(DebugLog.Step.NODE,3);
           boolean changed=confirming();
           if(changed)select(url,device);
           boolean setup=p.optBoolean("setup");
@@ -196,6 +199,10 @@ final class ClawNode implements NodeGateway.Listener {
   private void state(JSONObject p)throws JSONException{
     probing=false;
     String phase=p.getString("phase");
+    if(DebugLog.enabled){
+      int event=java.util.Arrays.asList("other","storage","error","expired","review","empty","paused","denied").indexOf(phase);
+      if(event>=0)DebugLog.record(DebugLog.Step.NODE,10+event);
+    }
     if("other".equals(phase)){stop();review="";update("Aquest node es va vincular amb un altre mòbil. Torna’l a vincular des d’aquí.");return;}
     if("storage".equals(phase)||"error".equals(phase)){
       stop();review="";update("La Mica no ha pogut desar la vinculació. Revisa la memòria del rellotge.");return;
@@ -251,6 +258,7 @@ final class ClawNode implements NodeGateway.Listener {
     main.postDelayed(()->{if(generation==now&&ticket==0&&connecting){connecting=false;probe();}},6000);
   }
   private void open(boolean role){
+    DebugLog.record(DebugLog.Step.NODE,role?2:1);
     connecting=true;
     update(role?"Obrint el xat d’OpenClaw…":"Connectant la Mica al VPS…");
     try{
@@ -276,6 +284,7 @@ final class ClawNode implements NodeGateway.Listener {
   }
   public void down(NodeGateway socket,String why){
     if(!current(socket))return;
+    DebugLog.record(DebugLog.Step.NODE,"approval".equals(why)?5:"denied".equals(why)?6:"wire".equals(why)?7:8);
     send(packet("failed","ticket",ticket,"rid",socket.request,"chat",socket.chat,"why",why));
     boolean approval="approval".equals(why),denied="denied".equals(why);
     boolean keepNode=socket.chat&&registered&&node!=null&&node.isOpen();

@@ -76,6 +76,15 @@ static int commandLine(const std::string &message){
   }else if(message=="poll"){}
   else if(message=="lock")Mica::locked=true;
   else if(message=="unlock")Mica::locked=false;
+  else if(message=="diagnostics"){
+    MDiag::log.set(true);
+    uint8_t s[MDiag::snapshotBytes]={7,2,4,0,0,0,1,3};
+    s[17]=71;s[10]=55;s[13]=1;
+    MDiag::log.update(s);
+    MDiag::record(MDiag::Mark);
+  }
+  else if(message=="diag-marker")MDiag::record(MDiag::Mark);
+  else if(message=="diag-off")MDiag::log.set(false);
   else if(message=="always-on"){Mica::Screen::sensorReady=true;Phone::permanent(true,Phone::snapshot().session);}
   else if(message=="check-pocket")return !Mica::locked || !Phone::pocket() ||
     Mica::options().aod || Mica::options().idle!=2 || Mica::options().volume!=31 || Mica::Screen::raiseToWake;

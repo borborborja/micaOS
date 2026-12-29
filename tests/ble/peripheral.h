@@ -28,7 +28,7 @@ struct ble_gap_conn_desc {
 struct ble_gap_event {
   int type{};
   struct {int status=0;uint16_t conn_handle=22;} connect,enc_change;
-  struct {ble_gap_conn_desc conn{22,{1,1}};} disconnect;
+  struct {ble_gap_conn_desc conn{22,{1,1}};int reason=0;} disconnect;
   struct {uint16_t conn_handle=22,attr_handle=2;os_mbuf *om=nullptr;} notify_rx;
   struct {uint16_t conn_handle=22,attr_handle=2;int cur_notify=1;} subscribe;
   struct {uint16_t conn_handle=22;struct {int action=BLE_SM_IOACT_DISP;} params;} passkey;

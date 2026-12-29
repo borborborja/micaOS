@@ -1,4 +1,5 @@
 #include "watch_audio.h"
+#include "diagnosis.h"
 #include "recordings.h"
 
 #include <freertos/semphr.h>
@@ -94,13 +95,14 @@ void watch_audio_release(HaloAudioFill fill) {
 }
 
 static bool acquire_microphone(bool recorder) {
-  if (!watch_audio_begin()) return false;
+  if (!watch_audio_begin()){MDiag::record(MDiag::MicProblem,8);return false;}
   xSemaphoreTake(audio_lock, portMAX_DELAY);
   // Text-only assistant replies do not claim the speaker. They must still
   // respect a paused recording, whose microphone has been powered down.
   const auto job=recordings_state();
   const bool reserved=job==RecordingState::Starting || job==RecordingState::Recording || job==RecordingState::Saving;
   if (microphone_running || reserved!=recorder) {
+    MDiag::record(MDiag::MicProblem,microphone_running?9:10);
     xSemaphoreGive(audio_lock);
     return false;
   }
@@ -110,9 +112,10 @@ static bool acquire_microphone(bool recorder) {
       // The reference 0x30 startup timers each allow 32 ms at 24 kHz before accepting audio.
       vTaskDelay(pdMS_TO_TICKS(80));
       microphone_running = halo_audio_input(true);
-    }
+      if(!microphone_running)MDiag::record(MDiag::MicProblem,13);
+    }else MDiag::record(MDiag::MicProblem,12);
     if (!microphone_running) power_down_microphone();
-  }
+  }else MDiag::record(MDiag::MicProblem,11);
   dc[0] = dc[1] = 0;
   xSemaphoreGive(audio_lock);
   return microphone_running;

@@ -208,7 +208,9 @@ final class Workshop {
             if(!nonce.equals(transaction))throw new IOException();
           }else transaction=nonce;
           if(bytes[1]=='X')transaction="";
+          if(bytes[1]!=':')DebugLog.record(DebugLog.Step.STUDIO,"?DIKSNJQ+=-MX".indexOf(bytes[1]));
           ui.link.studio(bytes,accepted->{
+            if(!accepted)DebugLog.record(DebugLog.Step.STUDIO_ERROR);
             if(accepted)ok(id,true);
             else error(id,"La Mica no ha acceptat el paquet. Comprova l’enllaç i torna-hi.");
           });

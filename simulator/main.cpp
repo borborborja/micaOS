@@ -432,6 +432,7 @@ API(key) void key(int id,int down) {
   }else if(down)hostSide|=down==1?HALO_PWR_CLICK:down==2?HALO_PWR_LONG:down==3?HALO_PWR_DOWN:HALO_PWR_UP;
 }
 API(powerMenuOpen) int powerMenuOpen(){return PowerMenu::visible;}
+API(diagnosticCount) int diagnosticCount(){return MDiag::log.enabled?int(MDiag::log.size()):0;}
 API(nickname) char *nickname(){return Demo::nickname;}
 API(personalize) void personalize(int pixel,int color,int face,int language){
   auto o=Mica::options();
@@ -576,6 +577,7 @@ static void step(unsigned dt){
     else if(!halo_finger.down)halo_nav_to_face(face);
   }
   Mica::Screen::gate.process();
+  DiagnosisScreen::poll();
   update(dt*.001f);
 }
 API(render) uint32_t *render(int elapsed) {

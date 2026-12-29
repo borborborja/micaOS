@@ -7,6 +7,7 @@ SET_LOOP_TASK_STACK_SIZE(16384);
 #include "src/halo_assets.h"
 #include "localization.h"
 #include "src/device.h"
+#include "src/diagnosis.h"
 #include "src/studio.h"
 #include "src/backup.h"
 #include "src/casa_link.h"
@@ -387,6 +388,7 @@ static void launch_from_face(int entry) {
     halo_nav_face_open(gallery_screen(entry),HALO_FX_FADE,CX,370,240,64);
 }
 static void update(float dt) {
+  if(MDiag::log.enabled)DiagnosisScreen::screenState();
   if(FormatScreen::usb){++Mica::frames;FormatScreen::progressFrame(dt);return;}
   wakeOverlay=false;
   Workshop::overlay=false;
@@ -577,6 +579,7 @@ void loop() {
   Studio::poll();
   Mica::Catalogue::poll();
   Mica::Screen::gate.process();
+  DiagnosisScreen::poll();
   Phone::poll();
   Mica::Node::poll();
   VoiceBackup::poll();

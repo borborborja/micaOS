@@ -14,6 +14,7 @@
 #include <Preferences.h>
 #include "connection_screen.h"
 #include "node_screen.h"
+#include "diagnosis_screen.h"
 
 static constexpr int SE_LANG_N = (int)WatchLanguage::Count;
 static constexpr const char *SE_LANG_NAMES[SE_LANG_N] = {"English", "Castellano", "Català", "Italiano"};
@@ -107,6 +108,7 @@ static const SeRow SE_ROWS[] = {
     {UI_DISPLAY, {"brightness and sleep","brillo y reposo","brillantor i repòs","luce e riposo"}, "\uf042", 0xFDD663, &DISPLAY_SCREEN},
     {UI_BATTERY, {"level and history", "nivel e historial", "nivell i historial", "livello e cronologia"}, "\uf240", 0x5CF08A, &BATTERY_SCREEN},
     {UI_LANGUAGE, {"", "", "", ""}, "\uf0ac", SE_LANG_ACCENT, &LANGUAGE_SCREEN},
+    {DiagnosisScreen::title, {"logs for Pocket","registros para Pocket","registres per a Pocket","registri per Pocket"}, "\uf013", 0xFFCA83, &DiagnosisScreen::screen},
     {BackupScreen::title, {"Android and WebDAV","Android y WebDAV","Android i WebDAV","Android e WebDAV"}, "\uf0c1", 0x8BEBCC, &BackupScreen::screen},
     {{"Screen lock","Bloqueo","Bloqueig","Blocco schermo"}, {"PIN or pattern","PIN o patrón","PIN o patró","PIN o sequenza"}, "\uf013", 0xCDB2FF, &Privacy::SETTINGS},
     {ButtonSettings::title, {"double, triple, hold","doble, triple, largo","doble, triple, llarg","doppio, triplo, lungo"}, "\uf054", 0x8BEBCC, &ButtonSettings::screen},
@@ -130,6 +132,8 @@ static uint8_t se_minutes_saved;
 static uint32_t se_minutes_failed_at;
 static uint8_t se_raise_saved=1;
 static uint32_t se_raise_failed_at;
+static uint8_t se_debug_saved;
+static uint32_t se_debug_failed_at;
 static WatchLanguage se_language_saved;
 static uint32_t se_language_failed_at;
 static Mica::Connections::Order se_order_saved;
@@ -138,6 +142,8 @@ static uint32_t se_order_failed_at;
 static void settings_load() {
   se_prefs_ready = se_prefs.begin("halowatch", false);
   if (!se_prefs_ready) return;
+  se_debug_saved=se_prefs.getUChar("diagnose",0)==1;
+  if(se_debug_saved)MDiag::log.set(true,true);
   dp_value = se_saved = se_seen = constrain((int)se_prefs.getUChar("bright", DP_DEFAULT), 0, DP_STEPS);
   dp_locked = se_lock_saved = se_prefs.getBool("lock", false);
   se_minutes_saved=Mica::Screen::validDelay(se_prefs.getUChar("lockMinutes",0));
@@ -163,6 +169,7 @@ static void settings_save_poll() {  // from loop()
   using namespace Mica::Screen;
   save_screen_option("lockMinutes",lockMinutes,se_minutes_saved,se_minutes_failed_at,delaySaveFailed);
   save_screen_option("raise",raiseToWake,se_raise_saved,se_raise_failed_at,raiseSaveFailed);
+  save_screen_option("diagnose",MDiag::log.enabled,se_debug_saved,se_debug_failed_at,MDiag::log.saveFailed);
   const auto order=Mica::Connections::order.load();
   if(order==se_order_saved){
     se_order_failed_at=0;

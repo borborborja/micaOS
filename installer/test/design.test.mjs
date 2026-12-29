@@ -266,6 +266,21 @@ function scrollSettings(g,tick){
   for(let y=350;y>100;y-=18){g.pointer(233,y,1);tick(20)}
   g.pointer(233,100,1);tick(60);g.pointer(233,100,0);tick(650);
 }
+test("Ajustos · watch diagnostics require local consent, accept a marker and clear on stop",async()=>{
+  const {g,tick,tap}=await watch(true);
+  tick(750);g.action(39);tick(350);
+  g.action(9);tick(1550);
+  for(let n=0;n<3;n++)scrollSettings(g,tick);
+  tap(233,112);tick(1200);
+  assert.equal(g.diagnosticCount(),0);
+  tap(233,176);tick(800);
+  const first=g.diagnosticCount();
+  assert(first>=15 && first<192,"watch snapshot missing");
+  tap(233,324);tick(200);
+  assert(g.diagnosticCount()>first);
+  tap(233,176);tick(500);
+  assert.equal(g.diagnosticCount(),0);
+});
 test("Ajustos · the OpenClaw node links back to Bluetooth and only shows the PIN on request",async()=>{
   const {g,tick,tap}=await watch(true);
   tick(750);g.action(39);tick(350);

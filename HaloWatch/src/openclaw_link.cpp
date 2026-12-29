@@ -1,4 +1,5 @@
 #include "openclaw_link.h"
+#include "diagnosis.h"
 #include "approval.h"
 #include "facts.h"
 #include "answer.h"
@@ -209,6 +210,11 @@ static State remoteError(uint8_t code) {
 }
 
 static State runSession(Call &call, WiFiClientSecure &peer, bool &speakerClaimed, bool &micStarted) {
+  struct CaptureStats {
+    MDiag::Levels levels;
+    void finish(){if(levels.frames || levels.empty)levels.finish();levels=MDiag::Levels{};}
+    ~CaptureStats(){finish();}
+  } stats;
   if (!Mica::network().ssid[0]) return WiFiError;
   show(JoiningWiFi);
   const bool connected=Mica::Wireless::join([]{return stopped.load() || Mica::locked.load();},18500);
@@ -331,7 +337,7 @@ static State runSession(Call &call, WiFiClientSecure &peer, bool &speakerClaimed
     if (Mica::approval.response(false,millis(),choice) && !sendPacket(peer,call,'J',choice+1,9)) return GatewayError;
     const bool sending = !Mica::approval.view().token && !muted && !reviewing && (!pushMode || pushing);
     if (!sending) {
-      if (micStarted) { watch_mic_stop(); micStarted = false; }
+      if (micStarted) { watch_mic_stop(); micStarted = false; stats.finish(); }
       if ((wasSending || captured) && pushMode && !reviewing && !muted) {
         if (captured && !sendPacket(peer,call,'M',call.mono,captured*sizeof(int16_t))) return GatewayError;
         if (!sendPacket(peer,call,'F')) return GatewayError;
@@ -347,6 +353,7 @@ static State runSession(Call &call, WiFiClientSecure &peer, bool &speakerClaimed
     }
     if (!micStarted) {
       micStarted = watch_mic_start();
+      MDiag::record(MDiag::MicStart,micStarted);
       if (!micStarted) return AudioError;
     }
     const int frames = watch_mic_read(call.stereo, AudioFrames - captured, 8);
@@ -354,7 +361,8 @@ static State runSession(Call &call, WiFiClientSecure &peer, bool &speakerClaimed
       captured = 0;
       continue;
     }
-    if (frames < 0 || size_t(frames)>AudioFrames-captured) return AudioError;
+    if (frames < 0 || size_t(frames)>AudioFrames-captured){MDiag::record(MDiag::MicProblem,6);return AudioError;}
+    stats.levels.sample(call.stereo,frames);
     const uint32_t playbackAt = lastSpeakerAt.load();
     const bool playback = speaking || (playbackAt && millis() - playbackAt < EchoTailMs);
     if (playback) {

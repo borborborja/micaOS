@@ -1,0 +1,31 @@
+# Recull un diagnòstic de la Mica i de Pocket
+
+Amb **Mica Pocket 0.9.0-rc15.7** i **micaOS USB beta 7** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per USB conservant les dades](pocket.md#actualitza-amb-un-cable-des-dandroid).
+
+## Si prems la mascota i no et sent
+
+1. A la Mica, obre **Ajustos → Diagnòstic** i toca **Activa el registre**.
+2. Al mòbil, obre **Pocket → Ajustos → Diagnòstic i registres** i activa **Recull registres**. Deixa Pocket obert durant la prova amb Bluetooth.
+3. Al rellotge, obre **Assistent**, mantén premuda la mascota, parla durant dos o tres segons i deixa-la anar. Si falla, toca **Marca l’error** al mòbil o a la pantalla de diagnòstic de la Mica. Així serà fàcil trobar el moment exacte.
+4. Torna a connectar la Mica per Bluetooth si cal. Desbloqueja-la i toca **Recull ara** al mòbil. Espera que aparegui **Registres de la Mica i Pocket recollits** i comprova l’hora de l’última lectura.
+5. Toca **Revisa l’informe**. Pots triar **Desa .txt** per adjuntar-lo després o **Comparteix** per triar l’app de destinació.
+
+No cal tornar a vincular, reiniciar ni formatar la Mica per fer aquesta prova. El diagnòstic no encén el micròfon ni canvia els permisos de veu. La consulta segueix la ruta normal de l’assistent que tinguis configurat.
+
+## Què indica l’informe
+
+- El resum mostra els darrers indicis de veu de cada dispositiu. Compara les hores si hi ha més d’un intent.
+- Al rellotge hi veuràs on ha caigut el toc, la durada de la pulsació, la ruta escollida, l’inici de captura, els errors del micròfon, els nivells agregats dels canals i els paquets enviats.
+- Al mòbil hi veuràs les autoritzacions de veu, l’idioma, el tipus de dictat, la durada de l’àudio rebut, els errors de reconeixement i les fases de consulta i resposta.
+- L’informe indica el proveïdor i si hi ha clau, adreça o model configurats. També recull versions, connexions, bloqueig, energia i esdeveniments d’altres funcions com l’agenda i la instal·lació per USB.
+- Les hores de la pantalla de Pocket són locals. Al fitxer s’usen hores UTC. L’hora del rellotge s’estima des del mòbil amb el temps transcorregut des de cada esdeveniment. Dues accions molt seguides poden aparèixer en ordre diferent.
+
+Si la Mica fa servir Wi-Fi directament, **pot registrar la prova sense mòbil**. Torna a connectar-la per Bluetooth per recollir el resultat. Si no ho aconsegueixes, desa igualment l’informe de Pocket. La capçalera indica si falten dades de la Mica o si són d’una lectura anterior.
+
+## Límit i privacitat
+
+La Mica conserva els últims 192 esdeveniments a la memòria RAM. El commutador es conserva després de reiniciar, però el registre del rellotge torna a començar. Pocket desa localment fins a 384 esdeveniments de cada dispositiu. Si se supera el límit, l’informe indica quants esdeveniments s’han perdut o sobreescrit.
+
+El diagnòstic no guarda l’àudio, les transcripcions, les converses, el contingut de les notes o de l’agenda, les adreces dels servidors, els noms de les xarxes, els identificadors Bluetooth, els PIN ni les claus. Les hores i els ajustos tècnics poden revelar hàbits d’ús. Revisa el text abans de compartir-lo.
+
+Quan acabis, toca **Atura i esborra** a la Mica i **Atura i esborra del mòbil** a Pocket. Desactivar només **Recull registres** deixa la còpia del mòbil disponible per revisar-la més tard. Els informes desats o enviats queden al destí que hagis triat.

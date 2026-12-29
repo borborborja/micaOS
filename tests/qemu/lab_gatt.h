@@ -23,6 +23,8 @@ static int labCommand(const char *msg){
     }
     if(!strcmp(msg,"lock")){Mica::locked=true;return 0;}
     if(!strcmp(msg,"unlock")){Mica::locked=false;return 0;}
+    if(!strcmp(msg,"diag-start")){MDiag::log.set(true);MDiag::record(MDiag::Mark);return 0;}
+    if(!strcmp(msg,"diag-stop")){MDiag::log.set(false);return 0;}
     if(!strcmp(msg,"allow")){
       auto s=N::status();
       if(!s.review)return 1;
@@ -84,6 +86,7 @@ static int labCommand(const char *msg){
 }
 }
 void LabSerial::pollGATT(){
+  if(node)Phone::pollDiagnostics();
   static char scratch[352];
   static unsigned pos=0;
   while(available()){

@@ -154,6 +154,7 @@ final class Brain {
       conn.setDoOutput(true);conn.setFixedLengthStreamingMode(bytes.length);
       try(OutputStream out=conn.getOutputStream()){out.write(bytes);}
       int status=conn.getResponseCode();
+      DebugLog.record(DebugLog.Step.HTTP_STATUS,status);
       if(status!=200)throw new IllegalArgumentException("Resposta HTTP "+status+". Revisa l’accés i el model.");
       ByteArrayOutputStream data=new ByteArrayOutputStream();
       try(InputStream in=conn.getInputStream()){

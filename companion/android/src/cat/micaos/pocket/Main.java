@@ -1,5 +1,7 @@
 package cat.micaos.pocket;
 
+import static cat.micaos.pocket.DebugLog.Step;
+
 import android.Manifest;
 import android.app.*;
 import android.content.*;
@@ -71,6 +73,9 @@ public final class Main extends Activity {
   private Dashboard dashboard;
   private boolean keepAfterPair;
   private int optionPage;
+  private DiagnosticPanel diagnosticPanel;
+  private boolean diagnosticView;
+  boolean ttsReady(){return speech.ready();}
   private final Runnable clearStatus=()->{if(status!=null)status.setVisibility(View.GONE);};
   static final String VOICE_PEER="voicePeer";
   private void updateSharing(){
@@ -83,6 +88,7 @@ public final class Main extends Activity {
     String key=audio?VOICE_PEER:Alerts.PEER;
     if(prefs.contains(key)){
       prefs.edit().remove(key).apply();
+      if(audio)DebugLog.record(Step.VOICE_DISABLED);
       if(audio)cancelSpeech();else Alerts.revoke(link);
       updateSharing();return;
     }
@@ -94,6 +100,7 @@ public final class Main extends Activity {
     Runnable grant=()->{
       if(!peer.equals(link.peer())){status("Ha canviat l’enllaç. Torna-ho a provar.");return;}
       prefs.edit().putString(key,peer).apply();updateSharing();
+      if(audio)DebugLog.record(Step.VOICE_UI,1);
       status(audio?"Veu autoritzada en aquesta Mica.":"Avisos autoritzats. Revisa l’accés d’Android.");
     };
     if(audio&&!nativeSpeech())authorize(new String[]{Manifest.permission.RECORD_AUDIO},grant);
@@ -389,6 +396,8 @@ public final class Main extends Activity {
     for(File f:Objects.requireNonNull(getCacheDir().listFiles()))if(f.getName().endsWith(".part")||
       f.getName().startsWith("mica-say-"))f.delete();
     brain=new Brain(prefs);speech=new Spoken(this);link=WristService.attach(this);brain.node=link.node;dashboard=new Dashboard(this);
+    diagnosticPanel=new DiagnosticPanel(this,state);
+    diagnosticView=state!=null&&state.getBoolean("diagnosticView");
     calendar=new CalendarPage(this);
     schedule=new AgendaSync(this,prefs,link,s->{status(s);calendar.status(s);});
     schedule.remote=calendar;
@@ -419,7 +428,8 @@ public final class Main extends Activity {
     nav=put(root,group(LinearLayout.HORIZONTAL),0);nav.setPadding(dp(5),dp(8),dp(5),dp(7));
     nav.setBackgroundColor(DARK);
     getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{
-      if(!details.isEmpty()){details="";stopPlayer();show(2);}
+      if(diagnosticView)openDiagnostics(false);
+      else if(!details.isEmpty()){details="";stopPlayer();show(2);}
       else if(tab!=0)show(0);
       else moveTaskToBack(true);
     });
@@ -428,6 +438,7 @@ public final class Main extends Activity {
     if("mica-alarmes".equals(getIntent().getAction()))openWake();
   }
   @Override public void onSaveInstanceState(Bundle state){
+    state.putBoolean("diagnosticView",diagnosticView);diagnosticPanel.saveState(state);
     state.putInt("tab",tab);super.onSaveInstanceState(state);
   }
   void status(String s){
@@ -437,8 +448,11 @@ public final class Main extends Activity {
     timer.postDelayed(clearStatus,6500);
   }
   private String language(){return languages[prefs.getInt("lang",0)];}
+  void openDiagnostics(boolean active){diagnosticView=active;show(3);}
   private void show(int i){
     if(isDestroyed())return;
+    diagnosticPanel.detach();
+    if(i!=3)diagnosticView=false;
     searchId++;
     if(composer!=null){draft=composer.getText().toString();composer=null;}
     if(tab!=i){details="";stopPlayer();if(talkingHere!=null)cancelSpeech();}
@@ -457,7 +471,8 @@ public final class Main extends Activity {
       text.setGravity(Gravity.CENTER);text.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
       ((LinearLayout.LayoutParams)text.getLayoutParams()).topMargin=dp(2);
     }
-    if(i==0)dashboard.build(body);else if(i==4)agenda();else if(i==1)chat();else if(i==2)library();else settings();
+    if(i==0)dashboard.build(body);else if(i==4)agenda();else if(i==1)chat();else if(i==2)library();
+    else if(diagnosticView)diagnosticPanel.attach(body);else settings();
     scroll.post(()->{if(tab==1&&chat.size()>1)scroll.fullScroll(View.FOCUS_DOWN);else scroll.scrollTo(0,0);});
   }
   private void authorize(String[] perms,Runnable action){
@@ -881,6 +896,7 @@ public final class Main extends Activity {
     label(compose,"Per iniciar un xat de text, tria el perfil d’agent d’OpenClaw a Mica Pont.",14,MUTED);
   }
   private void realtime(byte[] captured,String language,boolean wrist){
+    DebugLog.record(Step.REALTIME,wrist?1:0);
     final int ticket=revision;
     final TalkAudio local=talkingHere;
     final boolean sound=wrist?watchSpeaker():prefs.getBoolean("read",true);
@@ -901,6 +917,7 @@ public final class Main extends Activity {
         }
         if(Thread.currentThread().isInterrupted())return;
         PocketRelay.Reply result=brain.talk(samples,language,sound);
+        DebugLog.record(Step.ANSWER,PocketRelay.INDEX);
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed()||!brain.realtime()||(wrist&&(!link.connected||!voiceAllowed()))){
             Arrays.fill(result.sound,(short)0);return;
@@ -935,6 +952,7 @@ public final class Main extends Activity {
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed())return;
           sending=false;talkingHere=null;
+          DebugLog.record(Step.ASK_ERROR,DebugLog.error(e));
           String message=e instanceof PocketRelay.Failure?e.getMessage():e instanceof javax.net.ssl.SSLException?
             "Comprova el certificat i l’hora.":e instanceof SecurityException?"Cal permís de micròfon.":
             "Sense resposta. Comprova OpenClaw abans de repetir l’acció.";
@@ -947,6 +965,7 @@ public final class Main extends Activity {
   }
   private boolean watchInput;
   void cancelSpeech(){
+    if(watchInput||sending)DebugLog.record(Step.CANCEL,2);
     watchInput=false;
     revision++;
     timer.removeCallbacks(expireChoice);pendingAction=null;
@@ -958,11 +977,13 @@ public final class Main extends Activity {
     brain.cancel();speech.cancel();
   }
   void endSpeech(String reason){
+    DebugLog.record(Step.SPEECH_END,voice&&link.connected?1:0);
     status(reason);
     if(link.connected&&voice)link.send("D");
     voice=false;
   }
   void speechError(){
+    DebugLog.record(Step.DECODE_FAILED);
     if(voice&&link.connected)link.send("AVeu local no disponible");
     endSpeech("No s’ha reconegut la veu. Comprova l’idioma local i l’entrada d’àudio.");
   }
@@ -973,7 +994,10 @@ public final class Main extends Activity {
   void startListening(String language,boolean textOnly){
     cancelSpeech();
     watchSilent=textOnly;
-    if(Capture.active||!voiceAllowed())return;
+    if(DebugLog.enabled)DiagnosticReport.noteConfig(this);
+    if(Capture.active||!voiceAllowed()){
+      DebugLog.record(Step.BLOCKED,Capture.active?3:!link.authorized(VOICE_PEER)?4:5);return;
+    }
     watchInput=true;
     if(nativeSpeech())return;
     String selected=Arrays.asList(languages).contains(language)?language:language();
@@ -984,6 +1008,7 @@ public final class Main extends Activity {
   void listen(byte[] block){speech.audio(block);}
   void recognize(byte[] audio,String language,boolean reply){
     if(reply && !watchInput && !Capture.active && voiceAllowed()){
+      DebugLog.record(Step.BLOCKED,6);
       link.send("ATorn cancel·lat");link.send("D");return;
     }
     boolean early=reply&&speech.streaming()&&voiceAllowed()&&!Capture.active;
@@ -991,19 +1016,23 @@ public final class Main extends Activity {
     if(!early)cancelSpeech();
     voice=reply;
     if(Capture.active){
+      DebugLog.record(Step.BLOCKED,3);
       if(reply)link.send("AEstàs gravant al mòbil");
       endSpeech("Atura primer la gravació.");return;
     }
     if(reply&&!voiceAllowed()){
+      DebugLog.record(Step.BLOCKED,!link.authorized(VOICE_PEER)?4:5);
       link.send("AActiva la veu a l’app");endSpeech("Activa la veu del canell a Ajustos.");return;
     }
     if(!Arrays.asList(languages).contains(language))language=language();
     final String selected=language;
+    DebugLog.record(Step.RECOGNIZE,Arrays.asList(languages).indexOf(selected));
     if(reply&&brain.realtime()){
       realtime(audio,selected,true);return;
     }
     final boolean useNode=link.node.dictationEnabled();
     if(reply&&(useNode||brain.relaySpeech())){
+      DebugLog.record(Step.DICTATE,useNode?1:0);
       final int ticket=revision;
       status(useNode?"OpenClaw · Transcrivint al VPS…":"Whisper · Transcrivint al teu pont…");
       link.send(useNode?"ADictant a OpenClaw…":"ADictant al pont…");
@@ -1011,6 +1040,7 @@ public final class Main extends Activity {
         try{
           if(Thread.currentThread().isInterrupted())return;
           String text=useNode?link.node.dictate(audio):brain.dictate(audio,selected);
+          DebugLog.record(Step.TRANSCRIPT);
           runOnUiThread(()->{
             if(ticket!=revision||isDestroyed()||!link.connected||!voiceAllowed()||
                 !(useNode?link.node.dictationEnabled():brain.relaySpeech()))return;
@@ -1019,6 +1049,7 @@ public final class Main extends Activity {
         }catch(Exception e){
           runOnUiThread(()->{
             if(ticket!=revision||isDestroyed()||!link.connected)return;
+            DebugLog.record(Step.DICTATE_ERROR,DebugLog.error(e));
             link.send(useNode?"ARevisa la veu del VPS":"ARevisa el pont a Pocket");
             endSpeech(e instanceof PocketRelay.Failure||e instanceof ClawNode.Failure?e.getMessage():
               useNode?"No s’ha pogut transcriure a OpenClaw.":"No s’ha pogut transcriure al pont.");
@@ -1177,9 +1208,10 @@ public final class Main extends Activity {
     voice=reply;phoneReply=aloud;
     if(!note){
       LocalAction action=LocalAction.parse(question);
-      if(action!=null){local(action.dated(language,java.time.ZonedDateTime.now()),language,reply);return;}
+      if(action!=null){DebugLog.record(Step.LOCAL);local(action.dated(language,java.time.ZonedDateTime.now()),language,reply);return;}
     }
     int index=prefs.getInt("provider",0);
+    DebugLog.record(Step.ASK,index);
     if(index==0){
       if(reply)link.send("AConfigura la IA a l’app");
       endSpeech("Configura un assistent a Ajustos.");return;
@@ -1204,6 +1236,7 @@ public final class Main extends Activity {
     current=worker.submit(()->{
       try{
         String result=brain.ask(question,memory,history,language,reply||aloud);
+        DebugLog.record(Step.ANSWER,index);
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed())return;
           sending=false;receivedAt=SystemClock.uptimeMillis();chat.add(new String[]{caption,result});
@@ -1223,6 +1256,7 @@ public final class Main extends Activity {
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed())return;
           sending=false;
+          DebugLog.record(Step.ASK_ERROR,DebugLog.error(e));
           if(reply&&link.connected)link.send("AComprova la IA al mòbil");
           endSpeech(e instanceof ClawNode.Failure || e instanceof PocketRelay.Failure || (e instanceof IllegalArgumentException&&e.getMessage()!=null&&e.getMessage().startsWith("Resposta HTTP"))?
             e.getMessage():"No hi ha resposta. Revisa la xarxa, el certificat i el model.");
@@ -1415,6 +1449,7 @@ public final class Main extends Activity {
       version+="  ·  "+getPackageManager().getPackageInfo(getPackageName(),0).versionName;
     }catch(PackageManager.NameNotFoundException ignored){}
     title("Ajustos del mòbil",version);
+    button(body,DebugLog.enabled?"Diagnòstic i registres · Actiu":"Diagnòstic i registres",DebugLog.enabled?MINT:INK,()->openDiagnostics(true));
     LinearLayout picker=row(body);
     String[] choices={"Assistent","Veu","Avisos"};
     for(int k=0;k<choices.length;k++){
@@ -1559,6 +1594,8 @@ public final class Main extends Activity {
   }
   @Override public void onStart(){
     super.onStart();
+    DebugLog.record(Step.FOREGROUND);
+    diagnosticPanel.resume();
     WristService.resume(link);link.resumeLast();
     schedule.resume();
     if(wake.paired())WakeAlarms.schedule(this);
@@ -1572,6 +1609,8 @@ public final class Main extends Activity {
     checkCapture();
   }
   @Override public void onStop(){
+    diagnosticPanel.pause();
+    DebugLog.record(Step.BACKGROUND);DebugLog.flush();
     if(talkingHere!=null){cancelSpeech();if(tab==1)show(1);}
     timer.removeCallbacks(monitor);
     if(foregroundOnly&&!isChangingConfigurations())Capture.finish();
@@ -1870,6 +1909,7 @@ public final class Main extends Activity {
   }
   @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
     super.onActivityResult(requestCode,resultCode,data);
+    if(requestCode==DiagnosticPanel.SAVE){diagnosticPanel.saved(resultCode,data);return;}
     if(requestCode==SCAN_NODE){
       if(resultCode==RESULT_OK&&data!=null&&data.hasExtra("setup"))offerNode(data.getStringExtra("setup"));
       return;
@@ -1949,6 +1989,7 @@ public final class Main extends Activity {
   }
   @Override public void onDestroy(){
     tearingDown=true;
+    diagnosticPanel.destroy();
     if(workshop!=null)workshop.close();
     timer.removeCallbacks(monitor);searchWorker.shutdownNow();
     wake.destroy();

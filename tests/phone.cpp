@@ -24,6 +24,28 @@ void start(){
   assert(command("H1531:Corall") && Mica::settings.color==4 && !strcmp(watch_language_code(),"ca"));
   puts("BLE · authenticated link, lock gate, clock, profile echo and invalid fields OK");
 }
+void diagnostics(){
+  using namespace Phone;
+  assert(trusted && linked());
+  Bytes req(14);req[0]='%';req[1]=1;req[2]=8;
+  assert(push(req,45));
+  trusted=false;assert(push(req));trusted=true;
+  negotiated=176;assert(push(req));negotiated=247;
+  Mica::locked=true;assert(push(req));Mica::locked=false;
+  assert(!push(req));poll();
+  assert(writes.back().size()==20 && writes.back()[0]=='%' && !writes.back()[18]);
+  uint8_t state[MDiag::snapshotBytes]={7};
+  MDiag::log.set(true);MDiag::log.update(state);MDiag::record(MDiag::Mark);
+  writes.clear();
+  assert(!push(req));Mica::locked=true;poll();Mica::locked=false;
+  assert(!MDiag::log.pending && writes.empty());
+  assert(!push(req));poll();
+  assert(writes.size()==2 && value(writes[0])=="C?" && writes.back().size()==168 &&
+    writes.back()[0]=='%' && writes.back()[18]==3 && writes.back()[20]==7);
+  assert(!push(req));MDiag::log.set(false);poll();
+  assert(writes.back().size()==20 && !writes.back()[18]);
+  puts("BLE · diagnostics limited to a trusted unlocked peer, MTU and consent rechecked OK");
+}
 void modules() {
   using namespace Phone;
   assert(Studio::begin());Studio::poll();
@@ -459,5 +481,5 @@ int main(){
   Bytes clip((std::istreambuf_iterator<char>(ogg)),std::istreambuf_iterator<char>());
   assert(!clip.empty());
   for(int i=0;i<10;i++)recordingData.insert(recordingData.end(),clip.begin(),clip.end());
-  start();modules();cards();calendar();transfers();conversation();silent();rebootPhone();automaticReturn();persistentPhone();unpair();radio();
+  start();diagnostics();modules();cards();calendar();transfers();conversation();silent();rebootPhone();automaticReturn();persistentPhone();unpair();radio();
 }

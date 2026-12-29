@@ -122,6 +122,7 @@ bool readingNow=false;
 void reading(bool on){readingNow=on;}
 }
 namespace Mica {
+int batteryPercent(){return -1;}
 bool simulateFailedCommit;
 bool Wake::save(const Wake::Memory &){return !simulateFailedCommit;}
 bool storeReminder(unsigned,const Reminder &){return !simulateFailedCommit;}

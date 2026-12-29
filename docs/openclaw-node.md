@@ -1,10 +1,10 @@
 # Un sol node OpenClaw a la Mica
 
-Amb **Mica Pocket 0.9.0-rc15.6** per a Android i **micaOS 0.9.0-rc15 · USB beta 6**, el rellotge conserva la seva identitat. Si tens el mòbil a prop, Pocket porta la connexió al teu servidor per Bluetooth. En perdre el mòbil, la Mica es pot connectar directament al mateix servidor per una Wi-Fi coneguda. No cal un ordinador de pont.
+Amb **Mica Pocket 0.9.0-rc15.7** per a Android i **micaOS 0.9.0-rc15 · USB beta 7**, el rellotge conserva la seva identitat. Si tens el mòbil a prop, Pocket porta la connexió al teu servidor per Bluetooth. En perdre el mòbil, la Mica es pot connectar directament al mateix servidor per una Wi-Fi coneguda. No cal un ordinador de pont.
 
 ## Primera vinculació
 
-1. [Actualitza Pocket i la Mica](pocket.md). A **Rellotge → Instal·la per USB**, mantén **Actualitza i conserva les dades**. Comprova **USB beta 6** a **Ajustos → Sistema** del rellotge.
+1. [Actualitza Pocket i la Mica](pocket.md). A **Rellotge → Instal·la per USB**, mantén **Actualitza i conserva les dades**. Comprova **USB beta 7** a **Ajustos → Sistema** del rellotge.
 2. Connecta la Mica per Bluetooth i desbloqueja-la. A Pocket, obre **Ajustos → Assistent → Configura OpenClaw com a node**.
 3. Al servidor on funciona el teu OpenClaw, genera un QR temporal amb l’adreça pública del teu gateway. Substitueix el domini de l’exemple. Cal un certificat de confiança i accés WebSocket segur des del mòbil i des de la xarxa del rellotge.
 
@@ -46,3 +46,7 @@ La Mica crea la clau Ed25519 i desa les credencials del dispositiu a la memòria
 S’utilitzen els rols `node` i `operator` amb la mateixa identitat i només els permisos de xat `operator.read` i `operator.write`. La Mica només anuncia l’ordre remota `device.info` amb informació estàtica del model. L’agent pot disposar d’eines pròpies al servidor. Revisa’n els permisos i la retenció de l’historial. La conversa d’aquest node utilitza la sessió `agent:main:mica` per les dues vies. No comparteixis aquesta sessió entre usuaris.
 
 Consulta la [guia del QR](https://docs.openclaw.ai/cli/qr), el [protocol de connexió](https://docs.openclaw.ai/gateway/protocol/handshake) i les [opcions de Talk](https://docs.openclaw.ai/nodes/talk). S’ha provat el protocol amb OpenClaw 2026.12.23 en un entorn aïllat, Android emulat i el firmware en QEMU.
+
+## Si la Mica no recull la veu
+
+Activa el [diagnòstic als dos dispositius](diagnostic.md), reprodueix el problema i marca l’error. L’informe indica si la pulsació ha arribat al micròfon, quina ruta ha fet servir i si hi ha hagut transcripció.

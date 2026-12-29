@@ -1,6 +1,7 @@
 #include "node.h"
 #if defined(ARDUINO_ARCH_ESP32) || defined(MICA_NODE_TEST)
 #include "node_gateway.h"
+#include "diagnosis.h"
 #include "node_ws.h"
 #include "device.h"
 #include "phone.h"
@@ -87,6 +88,7 @@ struct Worker {
   uint8_t peer[7]={};
   uint32_t epoch=0,lastRetry=0,delayMs=0,turn=0,started=0;
   bool prevLock=false;
+  int observedPhase=-1,observedRoute=-1,observedVoice=-1;
   Clip *clip=nullptr;
   Dictation speech;
   Voice voice=Voice::Idle;
@@ -108,6 +110,11 @@ struct Worker {
     send(packet,epoch);
   }
   void screen(){
+    if(MDiag::log.enabled){
+      if(observedPhase!=int(phase))MDiag::record(MDiag::NodePhase,observedPhase=int(phase));
+      if(observedRoute!=int(route))MDiag::record(MDiag::NodeRoute,observedRoute=int(route));
+      if(observedVoice!=int(voice))MDiag::record(MDiag::NodeVoice,observedVoice=int(voice));
+    }
     Status s;
     s.phase=phase;s.review=link.waiting()?link.review:0;
     s.paired=link.current.node[0];s.active=link.selected().enabled;
@@ -133,22 +140,29 @@ struct Worker {
     return !closing && !locked && !mail->cancelMic && choose()==Route::Wifi;
   }
   void record(){
-    if(turn || !mail->hold || !voiceAllowed() || !node.ready() || !link.current.chat[0])return;
+    if(turn || !mail->hold || !voiceAllowed() || !node.ready() || !link.current.chat[0]){
+      MDiag::record(MDiag::Rejected,turn?6:!mail->hold?13:11);return;
+    }
     voice=Voice::Recording;
     phase=Phase::Online;
     screen();
     void *block=ps_malloc(sizeof(Clip));
-    if(!block || !watch_mic_start()){free(block);voice=Voice::MicError;return;}
+    if(!block || !watch_mic_start()){
+      MDiag::record(MDiag::MicProblem,block?4:14);free(block);voice=Voice::MicError;return;
+    }
+    MDiag::record(MDiag::MicStart,1);
+    MDiag::Levels levels;
     clip=new(block) Clip{};
     const uint32_t at=millis();
     while(mail->hold && voiceAllowed() && !elapsed(millis(),at,voiceSeconds*1000u) && clip->used<voiceLimit){
       int n=watch_mic_read(stereo,480,22);
-      if(n<0 || n>480){voice=Voice::MicError;break;}
+      if(n<0 || n>480){MDiag::record(MDiag::MicProblem,6);voice=Voice::MicError;break;}
+      levels.sample(stereo,n);
       if(n>0)level=clip->consume(stereo,n);
       else delay(2);
       screen();
     }
-    watch_mic_stop();
+    watch_mic_stop();levels.finish();
     mail->hold=false;
     sodium_memzero(stereo,sizeof(stereo));level=0;
     if(!voiceAllowed() || voice==Voice::MicError || clip->used<voiceRate/4){
@@ -161,6 +175,7 @@ struct Worker {
   }
   void finish(bool ok){
     if(!turn)return;
+    MDiag::record(MDiag::NodeTurn,ok);
     turn=0;
     if(voiceTurn){
       Speaker::stop();clearClip();speech.reset();

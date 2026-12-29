@@ -493,10 +493,14 @@ final class NetsimCheck {
     test.runOnMainSync(()->WristService.keep(screen.link));
     tap("lock");
     waitWatch(true);
+    int before=DebugLog.wristSize();
+    tap("diag-marker");
+    test.runOnMainSync(()->screen.link.diagnostics.refresh());
     tap("interrupt");
     for(int i=0;i<50&&linked();i++)Thread.sleep(50);
     require(!linked(),"GATT interruption not observed");
     waitWatch(true);
+    require(before==DebugLog.wristSize(),"Collected a diagnostic page while locked");
     test.runOnMainSync(()->{
       require(screen.link.settings.sensor && screen.link.settings.raise,"Missing raise-to-wake capability");
       screen.link.send("Sr0");
@@ -507,11 +511,39 @@ final class NetsimCheck {
     check("pocket");
     test.runOnMainSync(()->require(screen.link.settings.matches("Sr0"),"Missing raise-to-wake acknowledgement"));
     tap("unlock");waitWatch(false);
+    waitDiagnostics(()->DebugLog.wristSize()>before,"Locked marker missing after reconnection");
+    int marks=0;
+    for(DebugLog.Row r:DebugLog.state().rows)if(r.watch&&r.id==3)marks++;
+    require(marks==2,"Replayed diagnostic page after reconnect");
+    tap("diag-off");
+    test.runOnMainSync(()->screen.link.diagnostics.refresh());
+    waitDiagnostics(DebugLog::watchOff,"Watch stop not acknowledged");
+    test.runOnMainSync(()->{screen.link.diagnostics.stop();DebugLog.wipe();});
     test.runOnMainSync(()->screen.link.userStop());
     stage("Restored the approved link while locked and configured raise to wake, dark sleep and volume");
   }
+  private void waitDiagnostics(java.util.function.BooleanSupplier condition,String message)throws Exception{
+    for(int i=0;i<120&&!condition.getAsBoolean();i++)Thread.sleep(100);
+    require(condition.getAsBoolean(),message);
+  }
   private void speech()throws Exception{
+    test.runOnMainSync(()->{DebugLog.set(true);screen.link.diagnostics.refresh();});
+    waitDiagnostics(DebugLog::watchOff,"Watch off did not reply");
+    require(DebugLog.last()==0&&DebugLog.wristSize()==0,"Read watch settings without consent");
+    tap("diagnostics");
+    test.runOnMainSync(()->screen.link.diagnostics.refresh());
+    waitDiagnostics(()->DebugLog.wristSize()>18,"Missing second page of diagnostic events");
     tap("speak-blocked");check("blocked");stage("Spoken request blocked without device authorisation");
+    test.runOnMainSync(()->screen.link.diagnostics.refresh());
+    waitDiagnostics(()->DebugLog.state().rows.stream().anyMatch(r->r.watch&&r.id==33),"Incomplete voice timeline");
+    test.runOnMainSync(()->{
+      String report=DiagnosticReport.make(screen);
+      for(String expected:new String[]{"Pic mono · 0/32768","Paquets de veu enviats · 25","Àudio rebut · 500 ms",
+          "Paquets de veu descodificats · 25","no autoritzada per a aquesta Mica","Bateria · 71 %","MARCA DE L’ERROR"})
+        require(report.contains(expected),"Diagnostic missing "+expected);
+      require(!report.contains(address)&&!report.contains("ha.example.test")&&!report.contains("fixture!"),"Unsafe report");
+    });
+    stage("Encrypted watch diagnostics joined to Android · disabled watch, silent microphone, blocked voice, 25 frames");
     if(!Arrays.asList(test.getContext().getAssets().list("")).contains("invitation.json"))return;
     Brain brain=new Brain(screen.prefs);
     try{

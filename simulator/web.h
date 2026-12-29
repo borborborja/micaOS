@@ -8,7 +8,6 @@ static char feedback[161],choice[11];
 static uint32_t questionAt;
 static bool mayReport;
 }
-namespace Mica { int batteryPercent(){return -1;} }
 
 // Audio stays in the browser. The guest owns the watch buttons, clip list,
 // cursor and marks, and advances only by the frames actually captured.

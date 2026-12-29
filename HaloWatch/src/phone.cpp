@@ -1,4 +1,5 @@
 #include "phone.h"
+#include "diagnosis.h"
 #include "node.h"
 #include "backup.h"
 #include "wake.h"
@@ -62,6 +63,9 @@ std::atomic<uint32_t> grantSession;
 std::atomic<bool> revokePeer, stopOnBoot;
 uint32_t rememberedSession;
 Peer allowedPeer;
+// Keep the owner across a temporary switch to standalone Wi-Fi. Never send
+// an earlier phone's history after approving another bond.
+Peer journalPeer;
 bool previousLock;
 Peer identity(const ble_gap_conn_desc &desc){
   Peer peer;
@@ -107,6 +111,8 @@ void pollPeer(){
     loaded=true;
     resumePeer();
   }
+  if(!MDiag::log.enabled)journalPeer={};
+  else if(!journalPeer.valid() && allowedPeer.valid())journalPeer=allowedPeer;
   if(revokePeer.exchange(false)){
     grantSession=0;
     const bool stop=stopOnBoot.exchange(false);
@@ -137,7 +143,9 @@ void pollPeer(){
   rememberedSession=epoch;
   if(grant)peer.policy=Peer::Always;
   if((grant || !(peer==allowedPeer)) && !peer.save()){saveFailed=true;return;}
+  if(MDiag::log.enabled && journalPeer.valid() && !(peer==journalPeer))MDiag::log.set(false);
   remember(peer);
+  MDiag::record(MDiag::PeerSaved,grant);
   trusted=epoch==session && peerHandle==conn && linked();
   resuming=true;
   saveFailed=false;
@@ -180,6 +188,7 @@ void advertise();
 int event(ble_gap_event *ev,void *) {
   switch (ev->type) {
     case BLE_GAP_EVENT_CONNECT:
+      MDiag::record(MDiag::Connect,ev->connect.status);
       if (!ev->connect.status) {
         if (conn!=BLE_HS_CONN_HANDLE_NONE || !wanted || forget) {
           ble_gap_terminate(ev->connect.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
@@ -190,6 +199,7 @@ int event(ble_gap_event *ev,void *) {
         handshakeAt=millis();
         conn=ev->connect.conn_handle;
         int result=ble_gap_security_initiate(conn);
+        if(result && result!=BLE_HS_EALREADY)MDiag::record(MDiag::BluetoothError,result);
         if (result && result!=BLE_HS_EALREADY) ble_gap_terminate(conn,BLE_ERR_REM_USER_CONN_TERM);
       } else advertise();
       break;
@@ -198,6 +208,7 @@ int event(ble_gap_event *ev,void *) {
       break;
     case BLE_GAP_EVENT_DISCONNECT:
       if (ev->disconnect.conn.conn_handle!=conn) break;
+      MDiag::record(MDiag::Disconnect,ev->disconnect.reason);
       Studio::cancel(Studio::Link::Phone);
       Mica::Wake::shared.disconnect();
       Ancs::disconnect();
@@ -219,6 +230,7 @@ int event(ble_gap_event *ev,void *) {
     case BLE_GAP_EVENT_SUBSCRIBE:
       if (ev->subscribe.conn_handle==conn && ev->subscribe.attr_handle==outHandle) {
         subscribed=ev->subscribe.cur_notify;
+        MDiag::record(MDiag::Subscribe,subscribed);
         if (!subscribed) {
           handshakeAt=millis();
           mode(Starting);
@@ -241,6 +253,8 @@ int event(ble_gap_event *ev,void *) {
       secure=!ev->enc_change.status && !ble_gap_conn_find(ev->enc_change.conn_handle,&desc)
              && desc.sec_state.encrypted && desc.sec_state.authenticated;
       trusted=secure && matchesPeer(desc);
+      MDiag::record(MDiag::Security,ev->enc_change.status ? int(ev->enc_change.status) :
+         !secure?-1:((persistent || resuming) && !trusted)?-2:0);
       if (!secure || ((persistent || resuming) && !trusted)) {
         secure=false;invalidateBackup();
         ble_gap_terminate(ev->enc_change.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
@@ -248,6 +262,7 @@ int event(ble_gap_event *ev,void *) {
       break;
     }
     case BLE_GAP_EVENT_PASSKEY_ACTION: {
+      MDiag::record(MDiag::PinRequested);
       if (ev->passkey.conn_handle!=conn || ev->passkey.params.action!=BLE_SM_IOACT_DISP || Mica::locked || persistent || resuming) {
         ble_gap_terminate(ev->passkey.conn_handle,BLE_ERR_REM_USER_CONN_TERM);
         break;
@@ -344,6 +359,11 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
   uint16_t n=0;
   if (ctx->op!=BLE_GATT_ACCESS_OP_WRITE_CHR || ble_hs_mbuf_to_flat(ctx->om,buf,sizeof(buf)-1,&n) || !n)
     return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+  if(buf[0]=='%'){
+    if(Mica::locked || !trusted || revokePeer || ble_att_mtu(handle)<177 || Mica::closing)
+      return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
+    return MDiag::log.request(buf,n,session.load())?0:BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
+  }
   if(buf[0]=='U'){
     if(ble_att_mtu(handle)<177 || !Mica::Wake::shared.input(buf+1,n-1))return BLE_ATT_ERR_UNLIKELY;
     return 0;
@@ -602,6 +622,8 @@ int play(int16_t *out,int n) {
   return count;
 }
 void voice(void *) {
+  MDiag::Levels levels;
+  unsigned sent=0;
   bool mic=false;
   const bool silent=Mica::options().textOnly();
   const bool claimed=!silent && watch_audio_claim(play);
@@ -611,6 +633,9 @@ void voice(void *) {
   char open[6];
   snprintf(open,sizeof(open),"B%s%s",watch_language_code(),silent?"T":"");
   bool ok=!cancelled && (silent || (claimed && speaker)) && (mic=watch_mic_start()) && text(open);
+  MDiag::record(MDiag::MicStart,ok?1:0);
+  if(!ok)MDiag::record(MDiag::MicProblem,cancelled?1:!silent && !claimed?2:
+      !silent && !speaker?3:!mic?4:5);
   uint8_t seq=0;
   VoicePacket::Codec codec;
   unsigned filled=0;
@@ -619,7 +644,8 @@ void voice(void *) {
   listeningAt=ok?start:0;
   while (ok && linked() && pressed && !cancelled && !Mica::locked && millis()-start<15000) {
     int n=watch_mic_read(stereo+2*filled,480-filled,80);
-    if (n<=0) { ok=false; break; }
+    if(n<=0 || n>int(480-filled)){MDiag::record(MDiag::MicProblem,6);ok=false;break;}
+    levels.sample(stereo+2*filled,n);
     filled+=n;
     if (filled!=480) continue;
     filled=0;
@@ -628,9 +654,13 @@ void voice(void *) {
     uint8_t packet[VoicePacket::bytes];
     codec.pack(packet,mono,seq++);
     ok=send(packet,sizeof(packet),55);
+    if(ok)++sent;
+    else MDiag::record(MDiag::MicProblem,7);
   }
   listeningAt=0;
   if (mic) watch_mic_stop();
+  levels.finish();
+  MDiag::record(MDiag::BlePackets,sent);
   amplitude=0;
   if (ok && linked() && !Mica::locked && !cancelled && !endVoice) {
     expected=0;
@@ -641,6 +671,7 @@ void voice(void *) {
     audioReady=true;
     ok=text("F");
   } else if (linked() && !cancelled) text("Xvoice");
+  MDiag::record(MDiag::BleEnd,!linked()?2:Mica::locked?3:cancelled?4:endVoice?5:!ok?6:1);
   pressed=false;
   while (ok && audioReady && linked() && !Mica::locked && !pressed && !cancelled && !Mica::due(millis(),start+105000)) {
     portENTER_CRITICAL(&lock);
@@ -658,6 +689,7 @@ void voice(void *) {
     if (speaker && speaking && millis()-rxTime>6000 && !xStreamBufferBytesAvailable(speaker)) break;
     delay(20);
   }
+  MDiag::record(MDiag::BleReply,!ok?6:!linked()?2:Mica::locked?3:cancelled?4:endVoice?1:pressed?5:7);
   replyUntil=0;
   audioReady=false;
   Mica::approval.clear(true);
@@ -736,7 +768,7 @@ Mica::Connections::Mobile mobile(){
   if(conn!=BLE_HS_CONN_HANDLE_NONE || (!persistent && !resuming))return Mobile::Pairing;
   return Mobile::Waiting;
 }
-void eraseBonds() { standalone();VoiceBackup::action(VoiceBackup::ForgetPhone);forget=true;wanted=true; }
+void eraseBonds() { MDiag::log.set(false);standalone();VoiceBackup::action(VoiceBackup::ForgetPhone);forget=true;wanted=true; }
 void decline(uint32_t call) {
   if (linked() && !Mica::locked && call) {
     rejecting=call;
@@ -746,6 +778,17 @@ void decline(uint32_t call) {
 void cancel() { Mica::approval.clear(true); cancelled=true; pressed=false; replyUntil=0; caption(""); }
 void allowNotes(bool on) { permissionUntil=millis()+600000; permission=on && linked() && !Mica::locked; }
 void talk(bool down) { pressed=down && linked(); }
+static void pollDiagnostics(){
+  // Diagnostics never interrupt recording, alarm acknowledgement, a file,
+  // calendar transaction or an archive. Recheck the epoch before notifying.
+  if(MDiag::log.pending && !recording && !pressed && !exporting && !audioReady && !speaking &&
+      !Studio::busy() && !VoiceBackup::busyPhone()){
+    const uint32_t epoch=(Mica::locked || Mica::closing || !trusted || revokePeer || !linked())?0:session.load();
+    uint8_t diag[MDiag::maxBytes];
+    auto n=MDiag::log.reply(diag,epoch);
+    if(n && trusted && !revokePeer && send(diag,n,0,false,epoch) && n>MDiag::header)MDiag::log.lastRead=millis();
+  }
+}
 void poll() {
   pollPeer();
   const bool automatic=Mica::Connections::automatic();
@@ -783,6 +826,7 @@ void poll() {
   }
   const auto pending=conn.load();
   if(pending!=BLE_HS_CONN_HANDLE_NONE && !linked() && Mica::due(millis(),handshakeAt+65000)){
+    MDiag::record(MDiag::HandshakeTimeout);
     // A client which disappeared before CCC subscription must not own
     // the only connection slot indefinitely.
     handshakeAt=millis();
@@ -892,15 +936,17 @@ void poll() {
     snprintf(cmd,sizeof(cmd),"R%lu",(unsigned long)id);
     text(cmd);
   }
-  if (pressed && Studio::busy())pressed=false;
+  if(pressed && Studio::busy()){MDiag::record(MDiag::Rejected,7);pressed=false;}
+  pollDiagnostics();
   if (pressed && !recording && !exporting && !Mica::locked) {
-    if (ble_att_mtu(conn)<VoicePacket::bytes+3) { caption("Bluetooth MTU < 168"); pressed=false; return; }
+    if (ble_att_mtu(conn)<VoicePacket::bytes+3) { MDiag::record(MDiag::Rejected,8);caption("Bluetooth MTU < 168"); pressed=false; return; }
     cancelled=false;
     endVoice=false;
     recording=true;
     Mica::answer.clear();
     caption("");
     if (xTaskCreatePinnedToCore(voice,"ble_voice",8192,nullptr,3,nullptr,0)!=pdPASS) {
+      MDiag::record(MDiag::Rejected,9);
       pressed=false;
       recording=false;
       caption("Audio busy");

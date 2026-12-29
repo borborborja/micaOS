@@ -338,6 +338,42 @@ async def dictate(guest,gateway):
     assert len(gateway.turns)==before+1
 
 
+async def diagnostics(guest):
+    """The node captured voice without the phone. Retrieve it after bonding."""
+    await guest.command("bond")
+    stream=cursor=0
+    rows=[]
+    async def page(nonce):
+        packet=struct.pack("<BBIII",37,1,nonce,stream,cursor)
+        await guest.command("W"+packet.hex())
+        async with asyncio.timeout(7):
+            while True:
+                data=await guest.frames.get()
+                if data.startswith(packet[:6]):
+                    return data
+    for nonce in range(1,21):
+        data=await page(nonce)
+        current,when,start,flags,count=struct.unpack_from("<IIIBB",data,6)
+        assert current and (not stream or stream==current) and start==cursor
+        assert flags in (1,3) and count<=12 and len(data)==60+9*count
+        assert data[20]==7 and data[24]==0
+        for at,kind,value in struct.iter_unpack("<IBi",data[60:]):
+            assert (when-at)&0xffffffff<600000 and 1<=kind<=53
+            rows.append((kind,value))
+        stream=current
+        cursor+=count
+        if flags==1:break
+    else:
+        raise AssertionError("Diagnostic paging did not converge")
+    assert rows[0]==(1,1) and (3,0) not in rows  # switch persisted, prior RAM did not
+    assert (25,1) in rows and (35,1) in rows and (35,2) in rows
+    assert any(k==27 and v>0 for k,v in rows) and any(k==30 and v>0 for k,v in rows)
+    await guest.command("diag-stop")
+    disabled=await page(999)
+    assert len(disabled)==20 and not any(disabled[6:])
+    print("MICA DIAGNOSTIC QEMU PASS · cold boot, offline voice, numeric levels, paging, erase",flush=True)
+
+
 async def run(root,gateway=None,mobile=pocket):
     if gateway is None:gateway=Gateway()
     new_authority(root,"127.0.0.1")
@@ -362,6 +398,7 @@ async def run(root,gateway=None,mobile=pocket):
                     try:
                         await asyncio.wait_for(guest.ready.wait(),35)
                         if not i:
+                            await guest.command("diag-start")
                             await mobile(guest,gateway,root,port,True)
                             await direct(guest,gateway)
                             await mobile(guest,gateway,root,port,False)
@@ -373,6 +410,7 @@ async def run(root,gateway=None,mobile=pocket):
                             await dictate(guest,gateway)
                             await guest.command("forget")
                             await guest.watch(lambda r:r[0]=="0")
+                            await diagnostics(guest)
                         assert not gateway.errors, gateway.errors
                         trace=vm.trace()
                         assert all(x not in trace for x in [gateway.code, *gateway.tokens.values(),QUESTION,ANSWER])

@@ -10,6 +10,7 @@ import java.util.concurrent.*;
 import java.util.function.Consumer;
 import java.io.*;
 import java.nio.*;
+import static cat.micaos.pocket.DebugLog.Step;
 
 final class Spoken {
   final Main ui;
@@ -17,6 +18,7 @@ final class Spoken {
   final ExecutorService worker=Executors.newSingleThreadExecutor();
   private TextToSpeech tts;
   private boolean ready;
+  boolean ready(){return ready;}
   private SpeechRecognizer recognizer;
   private File pending;
   private String spokenText="";
@@ -79,6 +81,7 @@ final class Spoken {
     // Some local engines finalize on the first pause or do not support
     // segmented sessions. Never send a truncated hypothesis as a command.
     if(stream==null || stream.unsupported || stream.result.isDone()){
+      DebugLog.record(Step.ASR_FALLBACK,stream==null?1:stream.unsupported?2:3);
       if(stream!=null)stream.cancel();
       recognize(full,language,done);return;
     }
@@ -86,7 +89,9 @@ final class Spoken {
     stream.close();
     stream.result.whenComplete((text,error)->main.post(()->{
       if(generation!=id)return;
-      if(error!=null || text==null || text.trim().isEmpty())recognize(full,language,done);
+      if(error!=null || text==null || text.trim().isEmpty()){
+        DebugLog.record(Step.ASR_FALLBACK,4);recognize(full,language,done);
+      }
       else done.accept(text);
     }));
   }
@@ -159,13 +164,14 @@ final class Spoken {
     if(id!=generation){part.cancel(true);return;}
     request=part;
     try{
-      if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(ui))throw new IOException();
+      DebugLog.record(Step.ENGINE,stream!=null?1:pcm!=null?2:0);
+      if(!SpeechRecognizer.isOnDeviceRecognitionAvailable(ui)){DebugLog.record(Step.NO_ENGINE);throw new IOException();}
       clearInput();
       recognizer=SpeechRecognizer.createOnDeviceSpeechRecognizer(ui);
       recognizer.setRecognitionListener(new RecognitionListener(){
         private final StringBuilder words=new StringBuilder();
-        public void onReadyForSpeech(Bundle p){}
-        public void onBeginningOfSpeech(){}
+        public void onReadyForSpeech(Bundle p){if(id==generation&&part==request)DebugLog.record(Step.READY);}
+        public void onBeginningOfSpeech(){if(id==generation&&part==request)DebugLog.record(Step.SOUND);}
         public void onEndOfSpeech(){}
         public void onRmsChanged(float rms){}
         public void onBufferReceived(byte[] buffer){}
@@ -177,10 +183,12 @@ final class Spoken {
         }
         void completeRecognition(Throwable failure){
           if(id!=generation||part!=request||part.isDone())return;
+          DebugLog.record(Step.ASR_DONE,failure!=null?2:words.toString().trim().isEmpty()?0:1);
           clearInput();
           if(failure!=null)part.completeExceptionally(failure);else part.complete(words.toString().trim());
         }
         public void onError(int code){
+          if(id==generation&&part==request&&!part.isDone())DebugLog.record(Step.ASR_ERROR,code);
           completeRecognition(code==SpeechRecognizer.ERROR_NO_MATCH||code==SpeechRecognizer.ERROR_SPEECH_TIMEOUT?null:new IOException());
         }
         public void onSegmentResults(Bundle results){
@@ -207,20 +215,22 @@ final class Spoken {
         new Thread(()->{
           try(OutputStream sink=new ParcelFileDescriptor.AutoCloseOutputStream(out)){
             if(stream!=null)stream.write(sink);else sink.write(pcm);
-          }catch(IOException ignored){}
+          }catch(IOException ignored){if(!part.isDone())DebugLog.record(Step.PIPE_FAILED);}
           catch(InterruptedException stopped){Thread.currentThread().interrupt();}
         },"mica-voice-input").start();
       }
       recognizer.startListening(intent);
       main.postDelayed(()->{if(id==generation&&part==request&&!part.isDone()){
+        DebugLog.record(Step.ASR_TIMEOUT);
         clearInput();part.completeExceptionally(new IOException("timeout"));
       }},49000);
-    }catch(Exception ex){clearInput();part.completeExceptionally(ex);}
+    }catch(Exception ex){DebugLog.record(Step.ASR_ERROR,-1-DebugLog.error(ex));clearInput();part.completeExceptionally(ex);}
   }
   void readHere(String answer,String lang){render(answer,lang,true);}
   void read(String answer,String lang){render(answer,lang,false);}
   private void render(String answer,String lang,boolean here){
     cancel();
+    DebugLog.record(Step.TTS,here?1:0);
     try{
       if(!ready||tts.getVoices()==null)throw new IOException();
       android.speech.tts.Voice chosen=null;
@@ -247,6 +257,7 @@ final class Spoken {
   }
   private void complete(String id,boolean ok){
     if(!id.equals(Integer.toString(generation)))return;
+    DebugLog.record(Step.TTS,ok?2:3);
     if(!ok){cancel();ui.endSpeech("Resposta en text. Comprova les veus locals.");return;}
     File file=pending;
     String text=spokenText;

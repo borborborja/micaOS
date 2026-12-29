@@ -47,6 +47,7 @@ static void claw_stop() {
 }
 static void claw_build() { WatchClaw::begin(); }
 static void claw_enter() {
+  MDiag::record(MDiag::AssistantOpen);
   answerView.close();
   Mica::answer.clear();
   WatchClaw::enter();
@@ -110,14 +111,19 @@ static const char *claw_hint(WatchClaw::State state) {
 static bool assistantShown;
 static uint32_t assistantPressedAt;
 static void assistant_hold(bool down) {
-  if (down && (recorder_busy() || voiceWifi.active() || assistantSettings || answerView.active() || Mica::approval.view().token)) return;
+  if(down)MDiag::record(MDiag::Press);
+  if (down && (recorder_busy() || voiceWifi.active() || assistantSettings || answerView.active() || Mica::approval.view().token)){
+    MDiag::record(MDiag::Rejected,recorder_busy()?1:voiceWifi.active()?2:assistantSettings?3:answerView.active()?4:5);
+    return;
+  }
   if (down==pressing)return;
   // Route the release to the same recorder even if Bluetooth changes mid-press.
   if(down) {
     if(assistant_mobile())voiceRoute=VoiceRoute::Mobile;
     else if(WatchClaw::active())voiceRoute=VoiceRoute::Bridge;
     else if(assistant_node(Mica::Node::status()) && Mica::Node::talk(true,!ui.textOnly()))voiceRoute=VoiceRoute::Node;
-    else return;
+    else {MDiag::record(MDiag::Rejected,6);return;}
+    MDiag::record(MDiag::Route,int(voiceRoute));
   }
   if (down && ptMode && WatchClaw::active()) {
     const auto state=WatchClaw::snapshot().state;
@@ -126,6 +132,7 @@ static void assistant_hold(bool down) {
   if (!down) pressBoot=bootLatched=false;
   pressing=down;
   if (down) assistantPressedAt=millis();
+  else MDiag::record(MDiag::ReleaseMs,int(millis()-assistantPressedAt));
   if (voiceRoute==VoiceRoute::Mobile)Phone::talk(down);
   else if (voiceRoute==VoiceRoute::Bridge)WatchClaw::push(down);
   else if (!down && voiceRoute==VoiceRoute::Node)Mica::Node::talk(false,!ui.textOnly());
@@ -255,6 +262,12 @@ static void assistant_preferences(Layer &l) {
 static void claw_update(float dt) {
   using namespace WatchClaw;
   assistantShown=true;
+  if(halo_finger.pressed && MDiag::log.enabled){
+    const auto &hit=halo_finger;
+    MDiag::record(MDiag::TouchZone,hit.owner?1:assistantSettings?2:answerView.active()?3:
+      Mica::approval.view().token?4:voiceWifi.active()?5:
+      (fabsf(hit.x-CX)<137 && hit.y>=81 && hit.y<=219)?0:6);
+  }
   if (offer_update()) {if (answerView.active())answerView.close();return;}
   if (answerView.active()) {answerView.update();return;}
   const auto s=snapshot();
@@ -288,9 +301,12 @@ static void claw_update(float dt) {
   const auto &f=halo_finger;
   const bool ready=s.state==Listening || s.state==Thinking || s.state==Speaking;
   if (bootVoice!=BootVoice::Off) {
+    MDiag::record(MDiag::Gesture,int(bootVoice));
     const auto request=bootVoice;
     bootVoice=BootVoice::Off;
-    if (Mica::due(halo_ms(),voiceDeadline) || (request==BootVoice::Hold && digitalRead(0)))return;
+    if (Mica::due(halo_ms(),voiceDeadline) || (request==BootVoice::Hold && digitalRead(0))){
+      MDiag::record(MDiag::Rejected,10);return;
+    }
     if (phone || (direct && n.chat) || (ptMode && ready)) {
       assistant_hold(true);
       pressBoot=pressing;
@@ -298,8 +314,8 @@ static void claw_update(float dt) {
     } else if (!direct && !active() && paired()) {
       // Wi-Fi consumes more power. Opening its review must never arm a
       // microphone for an unrelated later press.
-      voiceWifi.review();
-    }
+      MDiag::record(MDiag::Rejected,2);voiceWifi.review();
+    }else MDiag::record(MDiag::Rejected,direct?11:12);
     return;
   }
   if(pressing && bootLatched && (tapped(CX,386,222,70) || tapped(CX,155,270,156))){
@@ -309,9 +325,10 @@ static void claw_update(float dt) {
     if (phone || (direct && n.chat) || (ptMode && ready)) {
       assistant_hold(true);
     } else if (ready && !phone) {
+      MDiag::record(MDiag::Gesture,3);
       if (s.state==Speaking || s.state==Thinking) interrupt();
       else mute(!s.muted);
-    }
+    }else MDiag::record(MDiag::Rejected,direct?11:12);
   }
   if (pressing && ((!pressBoot && (!f.down || f.owner)) ||
       millis()-assistantPressedAt>=((phone || direct) ? 15000u : 22000u))) assistant_hold(false);

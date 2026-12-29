@@ -35,10 +35,12 @@ public final class UsbService extends Service {
   static void detach(UsbInstall view){if(observer.get()==view)observer.clear();}
   static void start(Context c,UsbDevice device,UsbFirmware fw,EspUsb.Mode mode){
     if(active!=null)return;
+    DebugLog.init(c);
+    DebugLog.record(DebugLog.Step.USB,mode.ordinal());
     active=new Job(device,fw,mode);
     message="Preparant l’actualització…";progress=0;success=false;
     try{c.startForegroundService(new Intent(c,UsbService.class).setAction(active.id));}
-    catch(RuntimeException e){active=null;message="Obre l’app i torna a donar accés a la Mica.";}
+    catch(RuntimeException e){DebugLog.record(DebugLog.Step.USB_FAILURE,0);active=null;message="Obre l’app i torna a donar accés a la Mica.";}
     refresh();
   }
   private static void refresh(){
@@ -79,6 +81,7 @@ public final class UsbService extends Service {
   }
   private void finish(Job job,boolean ok,String text){
     if(job!=active)return;
+    if(ok)DebugLog.record(DebugLog.Step.USB,3);else DebugLog.record(DebugLog.Step.USB_FAILURE,progress);
     active=null;started=false;success=ok;message=text;if(ok)progress=100;
     stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();refresh();
   }

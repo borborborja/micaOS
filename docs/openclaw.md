@@ -1,6 +1,6 @@
 # Veu i OpenClaw
 
-**Tens OpenClaw en un VPS i la Mica a mà?** Consulta [Un sol node amb Pocket i Wi-Fi](openclaw-node.md). Amb Pocket per Android i el firmware USB beta 6 pots escanejar el QR del servidor, parlar amb l’assistent i continuar pel Wi-Fi de la Mica sense tenir un ordinador de pont.
+**Tens OpenClaw en un VPS i la Mica a mà?** Consulta [Un sol node amb Pocket i Wi-Fi](openclaw-node.md). Amb Pocket per Android i el firmware USB beta 7 pots escanejar el QR del servidor, parlar amb l’assistent i continuar pel Wi-Fi de la Mica sense tenir un ordinador de pont.
 
 ## Conversa amb Mica Pont
 

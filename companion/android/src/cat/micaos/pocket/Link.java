@@ -11,6 +11,7 @@ import java.io.*;
 import java.util.*;
 import java.util.zip.CRC32;
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static cat.micaos.pocket.DebugLog.Step;
 
 final class Link implements AgendaSync.Sink {
   static final UUID SERVICE=id(0),WRITE=id(1),NOTIFY=id(2);
@@ -48,6 +49,7 @@ final class Link implements AgendaSync.Sink {
     if(!WristService.keeping(this))close("Desconnectada");
   }
   void disconnect(){
+    DebugLog.record(Step.DISCONNECT);
     pairingError="";
     prefs.edit().remove(LAST).remove(ALWAYS).apply();
     close("Desconnectada");
@@ -92,6 +94,7 @@ final class Link implements AgendaSync.Sink {
   // Start with short directed attempts, then let Android wait for this
   // bonded peripheral, without scanning or waking the app on a timer.
   private void rejoin(BluetoothDevice device,int delay){
+    DebugLog.record(Step.RETRY,delay);
     waiting=true;
     reset(wifiHandover?"La Mica està fent una còpia per Wi-Fi. Es reprendrà el Bluetooth.":"Esperant la Mica…");
     int id=generation;
@@ -159,6 +162,7 @@ final class Link implements AgendaSync.Sink {
     if(clear && connected){outgoing.addFirst(new byte[]{'C'});drain();}
   }
   private final Runnable calendarTimeout=()->{
+    DebugLog.record(Step.CALENDAR,2);
     Runnable failure=rejected;flushCalendar(false);
     if(failure!=null)failure.run();
   };
@@ -173,6 +177,7 @@ final class Link implements AgendaSync.Sink {
     }
     done=ok;rejected=error;endCalendar=messages.get(messages.size()-1);
     calendarFrames.addAll(messages);
+    DebugLog.record(Step.CALENDAR,0);
     main.postDelayed(calendarTimeout,batch.size()>12?55000:20000);
     drain();
   }
@@ -191,6 +196,7 @@ final class Link implements AgendaSync.Sink {
     return remaining>wait+2000?wait:0;
   }
   private void lost(BluetoothGatt old,int status,String message){
+    DebugLog.record(Step.LOST,status);
     if(manualAttempt && !connected && !archiveOnly){
       if(status==19 || status==5 || status==6 || status==22)
         message="S’ha interromput l’enllaç. Comprova el PIN o revisa la vinculació desada.";
@@ -222,6 +228,7 @@ final class Link implements AgendaSync.Sink {
     temporary(device,delay);
   }
   private void temporary(BluetoothDevice device,int delay){
+    DebugLog.record(Step.RETRY,delay);
     final String message="Sense resposta. Obre Bluetooth a la Mica i mostra el PIN.";
     waiting=true;
     reset(wifiHandover?"La Mica està fent una còpia per Wi-Fi. Es reprendrà el Bluetooth.":"Esperant la Mica…");
@@ -240,6 +247,8 @@ final class Link implements AgendaSync.Sink {
   boolean connected;
   private long nextAudio;
   private ByteArrayOutputStream turn;
+  private int voiceFrames,peak;
+  private boolean measure;
   private Voice codec;
   private String lang="ca",ext;
   private File pending;
@@ -253,8 +262,18 @@ final class Link implements AgendaSync.Sink {
 
   final AutoCopies copies;
   final ClawNode node;
+  final DiagnosticSync diagnostics;
+  boolean sendDiagnostic(byte[] frame){
+    if(!DebugLog.enabled||!connected||watchLocked||peer().isEmpty()||gatt==null||input==null||
+       writing||!outgoing.isEmpty()||!calendarFrames.isEmpty()||studioFrame!=null||
+       turn!=null||stream!=null||frame.length!=14||frame[0]!='%')return false;
+    enqueue(frame);return true;
+  }
+  void dropDiagnostic(){outgoing.removeIf(item->item[0]=='%');}
   Link(Context context){
     app=context.getApplicationContext();
+    DebugLog.init(app);
+    diagnostics=new DiagnosticSync(this);
     prefs=app.getSharedPreferences("private",Context.MODE_PRIVATE);
     if(context instanceof Main)ui=(Main)context;
     copies=new AutoCopies(this);
@@ -290,6 +309,8 @@ final class Link implements AgendaSync.Sink {
     if(ui==null){Alerts.unbind(this);copies.close();}
   }
   private void reset(String reason){
+    diagnostics.stop();
+    if(turn!=null)DebugLog.record(Step.VOICE_MISSED,turn.size()/32);
     generation++;copies.reset();
     node.reset();
     reviewing=manualAttempt=allowBond=negotiating=false;pairingHint="";
@@ -312,6 +333,7 @@ final class Link implements AgendaSync.Sink {
     note(reason);
   }
   void start(){
+    DebugLog.record(Step.LINK_START);
     pairingError="";
     close("Cercant la Mica…");
     BluetoothAdapter adapter=app.getSystemService(BluetoothManager.class).getAdapter();
@@ -325,7 +347,9 @@ final class Link implements AgendaSync.Sink {
     }catch(SecurityException e){close("Cal autoritzar els dispositius propers.");}
   }
   final ScanCallback scan=new ScanCallback(){
-    @Override public void onScanFailed(int code){main.post(()->{if(scanner!=null)close("No es pot iniciar la cerca · "+code);});}
+    @Override public void onScanFailed(int code){main.post(()->{if(scanner!=null){
+      DebugLog.record(Step.SCAN_FAILED,code);close("No es pot iniciar la cerca · "+code);
+    }});}
     @Override public void onScanResult(int type,ScanResult result){
       if(gatt!=null||scanner==null||ui==null)return;
       try{scanner.stopScan(this);}catch(SecurityException revoked){close("Revisa el permís de Bluetooth.");return;}
@@ -339,6 +363,7 @@ final class Link implements AgendaSync.Sink {
       Runnable pair=()->{
         if(generation!=session || !reviewing || ui==null)return;
         reviewing=false;manualAttempt=true;
+        DebugLog.record(Step.PAIR,bonded?1:0);
         try{
           // A remembered Android bond can outlive the previous Pocket app.
           // Only a new, explicit Vincula permits initiating a system pairing.
@@ -358,13 +383,14 @@ final class Link implements AgendaSync.Sink {
     }
   };
   private void progress(String text){pairingHint=text;note(text);}
-  private void pairingFailed(String text){pairingError=text;close(text);}
+  private void pairingFailed(String text){DebugLog.record(Step.PAIR_FAILED);pairingError=text;close(text);}
   // Some controllers do not ask for a PIN on their own. Request it through
   // Android after the user approves this exact peripheral. Never initiate
   // pairing from background retries or treat a GATT connection as a bond.
   private void secureLink(BluetoothGatt g){
     BluetoothDevice device=g.getDevice();
     int state=device.getBondState();
+    DebugLog.record(Step.BOND,state);
     if(state==BluetoothDevice.BOND_BONDED){negotiate(g);return;}
     if(!allowBond){pairingFailed("Android ja no conserva l’enllaç. Torna a vincular la Mica.");return;}
     allowBond=false;
@@ -414,6 +440,7 @@ final class Link implements AgendaSync.Sink {
     @Override public void onMtuChanged(BluetoothGatt g,int mtu,int status){
       current(g,()->{
         if(!negotiating)return;
+        DebugLog.record(Step.MTU,status==0?mtu:-status);
         if(status!=0||mtu<177)lost(g,8,"El mòbil necessita MTU 177 o superior.");
         else if(!requesting){requesting=true;if(!g.discoverServices())lost(g,8,"Error de descoberta");}
       });
@@ -421,6 +448,7 @@ final class Link implements AgendaSync.Sink {
     @Override public void onServicesDiscovered(BluetoothGatt g,int status){
       current(g,()->{
         BluetoothGattService svc=g.getService(SERVICE);
+        DebugLog.record(Step.SERVICES,svc==null&&status==0?-1:status);
         if(status!=0||svc==null){lost(g,8,"No s’ha trobat micaOS.");return;}
         input=svc.getCharacteristic(WRITE);
         BluetoothGattCharacteristic output=svc.getCharacteristic(NOTIFY);
@@ -431,6 +459,7 @@ final class Link implements AgendaSync.Sink {
     }
     @Override public void onDescriptorWrite(BluetoothGatt g,BluetoothGattDescriptor d,int status){
       current(g,()->{
+        DebugLog.record(Step.SUBSCRIBE,status);
         if(status!=0){lost(g,8,"Revisa la vinculació i torna-ho a provar.");return;}
         waitForBond(g);
       });
@@ -439,6 +468,11 @@ final class Link implements AgendaSync.Sink {
       current(g,()->{
         writing=false;
         byte[] sent=currentWrite;currentWrite=null;
+        if(sent!=null&&sent[0]=='%'){
+          if(status!=BluetoothGatt.GATT_SUCCESS)diagnostics.rejected(sent,status);
+          drain();return;
+        }
+        if(status!=BluetoothGatt.GATT_SUCCESS)DebugLog.record(Step.WRITE_ERROR,status);
         if(sent!=null && sent[0]=='@'){
           if(sent==studioFrame)studioComplete(status==BluetoothGatt.GATT_SUCCESS);
           drain();return;
@@ -455,6 +489,7 @@ final class Link implements AgendaSync.Sink {
           }
           main.removeCallbacks(timeout);authenticating=false;waiting=false;archiveOnly=true;
           authenticated=g.getDevice().getAddress();
+          DebugLog.record(Step.CONNECTED,2);
           note("Mica connectada · Desbloqueja el rellotge per configurar-lo");
           drain();return;
         }
@@ -483,6 +518,7 @@ final class Link implements AgendaSync.Sink {
         if(authenticating && sent!=null && sent[0]=='T'){
           authenticated(g,false);
         }else if(sent!=null && sent==endCalendar){
+          DebugLog.record(Step.CALENDAR,1);
           Runnable success=done;flushCalendar(false);
           if(success!=null)success.run();
         }
@@ -507,6 +543,9 @@ final class Link implements AgendaSync.Sink {
     connected=true;watchLocked=limited;main.removeCallbacks(timeout);
     reconnectUntil=handoverUntil=0;wifiHandover=false;attempts=0;
     authenticated=g.getDevice().getAddress();
+    String previous=prefs.getString("paired","");
+    if(!previous.isEmpty()&&!previous.equals(authenticated))DebugLog.replaced();
+    DebugLog.record(Step.CONNECTED,limited?1:0);
     prefs.edit().putString("paired",authenticated).putString(LAST,authenticated).apply();
     g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_BALANCED);
     note(limited?"Mica bloquejada · Ajustos disponibles":"Mica connectada · Hora sincronitzada");
@@ -514,6 +553,7 @@ final class Link implements AgendaSync.Sink {
     send("H?");
     if(!limited)node.linked();
     if(ui!=null)ui.connectedPhone();
+    diagnostics.refresh();
   }
   private void waitForBond(BluetoothGatt g){
     if(g!=gatt)return;
@@ -552,11 +592,13 @@ final class Link implements AgendaSync.Sink {
     send("Q"+words);
   }
   void reply(String text) {
+    DebugLog.record(Step.REPLY,0);
     for(String packet:Voice.answer(text))send(packet);
     send("A"+Alerts.clean(text,110));
   }
   void speak(short[] samples,String words){
     if(!connected)return;
+    DebugLog.record(Step.REPLY,1);
     Voice encoder=new Voice();
     java.util.ArrayDeque<Voice.Page> pages=Voice.pages(words,samples.length);
     if(pages.size()<2)pages.clear();
@@ -596,6 +638,7 @@ final class Link implements AgendaSync.Sink {
   }
   private void receive(byte[] raw) {
     if(raw.length==0)return;
+    if(raw[0]=='%'){diagnostics.receive(raw);return;}
     if(raw[0]=='#'){node.receive(raw);return;}
     if(raw[0]=='^'){
       if(raw.length==2&&raw[1]=='W'){
@@ -615,6 +658,10 @@ final class Link implements AgendaSync.Sink {
         boolean unlocked=watchLocked&&!value.locked;
         boolean locked=!watchLocked&&value.locked;
         settings=value;watchLocked=value.locked;
+        if(locked||unlocked){
+          DebugLog.record(Step.LOCK,locked?1:0);
+          diagnostics.refresh();
+        }
         if(locked){outgoing.removeIf(item->item[0]=='#');node.locked();}
         if(watchLocked)flushCalendar(false);
         if(ui!=null)ui.report(value);
@@ -629,12 +676,13 @@ final class Link implements AgendaSync.Sink {
       return;
     }
     if(raw[0]=='R'){Alerts.reject(payload);return;}
+    if(raw.length==2&&raw[0]=='C'&&raw[1]=='?')diagnostics.refresh();
     if(raw[0]=='C' && payload.equals(":96")){
       if(!fullCalendar){fullCalendar=true;if(ui!=null)ui.schedule.unlocked();}
       return;
     }
     if(ui==null){
-      if(raw[0]=='B'){send("AObre Mica Pocket al mòbil");send("D");}
+      if(raw[0]=='B'){DebugLog.record(Step.BLOCKED,1);send("AObre Mica Pocket al mòbil");send("D");}
       return;
     }
     try {
@@ -644,22 +692,40 @@ final class Link implements AgendaSync.Sink {
         case 'C':if(payload.equals("?")&&!watchLocked)ui.schedule.unlocked();break;
         case 'B':
           outgoing.removeIf(d->d[0]=='P'||d[0]=='D'||d[0]=='A'||d[0]=='Q'||d[0]=='Z');
-          if(!payload.matches("(ca|it|en|es)T?"))throw new IOException();
+          if(!payload.matches("(ca|it|en|es)T?")){DebugLog.record(Step.BLOCKED,2);throw new IOException();}
           lang=payload.substring(0,2);
+          measure=DebugLog.enabled;peak=voiceFrames=0;
+          DebugLog.record(Step.VOICE_START,Arrays.asList(Main.languages).indexOf(lang)+(payload.length()==3?4:0));
           ui.startListening(lang,payload.length()==3);
           turn=new ByteArrayOutputStream();codec=new Voice();failed=false;note("Escoltant…");break;
         case 'V':
           ByteArrayOutputStream part=new ByteArrayOutputStream(640);
-          if(failed||turn==null||turn.size()>=15*32000 || !codec.unpack(raw,part))failed=true;
-          else {byte[] block=part.toByteArray();turn.write(block);ui.listen(block);}
+          if(failed||turn==null||turn.size()>=15*32000 || !codec.unpack(raw,part)){
+            if(!failed)DebugLog.record(Step.BAD_FRAME,turn==null?1:turn.size()>=15*32000?2:3);
+            failed=true;
+          }else{
+            byte[] block=part.toByteArray();
+            if(measure&&DebugLog.enabled){
+              if(++voiceFrames==1)DebugLog.record(Step.FIRST_AUDIO);
+              for(int i=1;i<block.length;i+=2)
+                peak=Math.max(peak,Math.abs((block[i]<<8)|(block[i-1]&255)));
+            }
+            turn.write(block);ui.listen(block);
+          }
           break;
         case 'F':
           outgoing.removeIf(d->d[0]=='Q');
+          if(measure&&turn!=null){
+            DebugLog.record(Step.FRAME_COUNT,voiceFrames);DebugLog.record(Step.PCM_PEAK,peak);
+            DebugLog.record(Step.VOICE_MS,turn.size()/32);
+          }
+          DebugLog.record(Step.VOICE_END,turn==null?1:failed?2:turn.size()<=3200?3:0);
           if(!failed && turn!=null && turn.size()>3200)ui.recognize(turn.toByteArray(),lang,true);
           else {ui.cancelSpeech();send("AXarxa inestable o àudio massa curt");send("D");}
-          turn=null;break;
+          turn=null;diagnostics.refresh();break;
         case 'L':ui.remoteNote(payload);break;
         case 'G':
+          DebugLog.record(Step.TRANSFER,1);
           if(!payload.equals("wav")&&!payload.equals("ogg"))throw new IOException();
           discard();ext=payload;seq=0;bytes=0;crc.reset();marks.setLength(0);
           pending=File.createTempFile("audio-",".part",ui.getCacheDir());
@@ -678,17 +744,19 @@ final class Link implements AgendaSync.Sink {
           if(stream==null || !payload.equals(bytes+","+String.format(Locale.ROOT,"%08x",crc.getValue())))throw new IOException();
           stream.close();stream=null;
           ui.importNote(pending,ext,marks.toString());pending=null;
+          DebugLog.record(Step.TRANSFER,2);
           break;
         case 'W':ui.forecast(payload);break;
         case 'J':ui.decision(payload,true);break;
         case 'K':ui.reading(payload);break;
         case 'I':
+          DebugLog.record(Step.CANCEL,1);
           outgoing.removeIf(d->d[0]=='P'||d[0]=='D'||d[0]=='A'||d[0]=='Q'||d[0]=='Z');
           turn=null;ui.cancelSpeech();note("Conversa aturada");break;
         case 'X':
-          if(payload.equals("voice")){turn=null;ui.cancelSpeech();note("Error d’àudio a la Mica.");break;}
+          if(payload.equals("voice")){DebugLog.record(Step.VOICE_END,4);turn=null;ui.cancelSpeech();note("Error d’àudio a la Mica.");break;}
           throw new IOException();
       }
-    }catch(IOException e){discard();note("Transferència interrompuda. Torna-ho a provar.");}
+    }catch(IOException e){DebugLog.record(Step.TRANSFER,3);discard();note("Transferència interrompuda. Torna-ho a provar.");}
   }
 }

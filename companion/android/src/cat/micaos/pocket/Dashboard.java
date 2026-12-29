@@ -220,7 +220,7 @@ final class Dashboard {
       action(list,MOON,MINT,"Aixeca per activar",w.raise?(w.economy?"En pausa per estalvi":"Activat · Aixeca el canell"):"Desactivat",
           ()->choose('r',"Aixeca per activar",new String[]{"Desactivat","Activat"},w.raise?1:0));
     }else if(!w.hasSleep){
-      action(list,USB,PEACH,"Aixeca per activar","Actualitza la Mica a USB beta 6",()->{display.dismiss();m.openUsb();});
+      action(list,USB,PEACH,"Aixeca per activar","Actualitza la Mica a USB beta 7",()->{display.dismiss();m.openUsb();});
     }else text(list,"El sensor de moviment no està disponible. Prem BOOT per activar la pantalla.",14,PEACH);
     action(list,MOON,MINT,"Entra en repòs",WatchSettings.IDLE[w.idle],()->choose('i',"Entra en repòs",WatchSettings.IDLE,w.idle));
     action(list,LOCK,SKY,"Bloqueig de pantalla",w.lockLabel(),this::lockGuide);
