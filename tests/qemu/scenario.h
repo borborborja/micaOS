@@ -134,7 +134,10 @@ static void panelCheck(){
       case 2:if(Panels::page!=Panels::Inbox || Mica::cardCount(false)!=2){fail();return;}y=209;break;
       case 3:if(Panels::page!=Panels::Detail){fail();return;}x=311;y=364;break;
       case 4:if(Panels::page!=Panels::Inbox || Mica::cardCount(false)!=1 ||
-                strcmp(Mica::card(0,false).title,"Agenda")){fail();return;}y=112;break;
+                strcmp(Mica::card(0,false).title,"Agenda")){fail();return;}
+        // With items in the inbox the right-hand button is Clear all.
+        // Tap the centre of Shortcuts on the left.
+        x=149;y=112;break;
       case 5:if(Panels::page!=Panels::Quick){fail();return;}x=130;y=382;break;
       case 6:if(dp_value!=6){fail();return;}y=286;break;
       case 7:if(Panels::page!=Panels::Keys){fail();return;}y=392;break;
