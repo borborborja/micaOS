@@ -630,12 +630,20 @@ final class NetsimCheck {
     waitDiagnostics(()->DebugLog.state().rows.stream().anyMatch(r->r.watch&&r.id==33),"Incomplete voice timeline");
     test.runOnMainSync(()->{
       String report=DiagnosticReport.make(screen);
-      for(String expected:new String[]{"Pic mono · 0/32768","Paquets de veu enviats · 25","Àudio rebut · 500 ms",
+      for(String expected:new String[]{"Pic mono · 1/32768","Paquets de veu enviats · 25","Àudio rebut · 500 ms",
           "Paquets de veu descodificats · 25","no autoritzada per a aquesta Mica","Bateria · 71 %","MARCA DE L’ERROR"})
         require(report.contains(expected),"Diagnostic missing "+expected);
       require(!report.contains(address)&&!report.contains("ha.example.test")&&!report.contains("fixture!"),"Unsafe report");
     });
-    stage("Encrypted watch diagnostics joined to Android · disabled watch, silent microphone, blocked voice, 25 frames");
+    tap("speak-nosignal");check("nosignal");
+    test.runOnMainSync(()->screen.link.diagnostics.refresh());
+    waitDiagnostics(()->DebugLog.state().rows.stream().anyMatch(r->r.watch&&r.id==26&&r.value==16),
+      "Missing digital silence diagnostic");
+    test.runOnMainSync(()->{
+      String report=DiagnosticReport.make(screen);
+      require(report.contains("Pic mono · 0/32768")&&report.contains("micròfon sense senyal"),"No signal report");
+    });
+    stage("Encrypted watch diagnostics joined to Android · disabled watch, digital silence, blocked voice, 25 frames");
     enroll();
     if(!Arrays.asList(test.getContext().getAssets().list("")).contains("invitation.json"))return;
     Brain brain=new Brain(screen.prefs);

@@ -45,7 +45,10 @@ static void alarms(){
 static int beginTurn(const std::string &name) {
   if(Phone::snapshot().streaming||!Phone::linked())return 40;
   microphone.clear();
-  if(name=="blocked")microphone.resize(12000);
+  // A quiet but nonzero turn reaches Pocket's permission check. Digital
+  // silence stops on the watch with Xvoice before a question is submitted.
+  if(name=="blocked")microphone.resize(12000,1);
+  else if(name=="nosignal")microphone.resize(12000);
   else if(name=="silent"||name=="original"){
     Mica::settings.speech=name=="silent"?1:0;
     microphone.resize(12000,289);
@@ -176,6 +179,11 @@ static int commandLine(const std::string &message){
   else if(message=="check-wake")return !Mica::Wake::shared.shared()||!Mica::settings.daily||
          Mica::Wake::shared.sound()!=2||Mica::settings.alarm>=1440;
   else if(message.rfind("speak-",0)==0)return beginTurn(message.substr(6));
+  else if(message=="check-nosignal"){
+    const auto s=Phone::snapshot();
+    return s.streaming||finished!=1||questions||audioPackets||playerFrames||
+           !strstr(s.status,"sense senyal");
+  }
   else if(message=="check-blocked"){
     const auto s=Phone::snapshot();
     Mica::Answer::Text full;

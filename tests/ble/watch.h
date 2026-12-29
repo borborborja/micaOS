@@ -28,7 +28,11 @@ bool setDaily(unsigned minutes,bool enabled) {
   if(locked || minutes>=1440)return false;
   settings.daily=enabled;settings.alarm=minutes;return true;
 }
-Card agenda,last;
+Card agenda;
+// Exercise the real list compaction with an array, even though the lab
+// only keeps the most recent phone card for inspection.
+static Card phoneCards[cardCapacity];
+Card &last=phoneCards[0];
 Card synced[cardCapacity];
 unsigned size=0;
 Diary::Store calendarStore;
@@ -59,7 +63,7 @@ void clearCards(bool calendar){
 void pushCard(const Card &card,bool calendar){(calendar?agenda:last)=card;}
 void removeAndroidCard(uint32_t uid){
   unsigned count=last.android?1:0;
-  trimAndroid(&last,count,uid);
+  trimAndroid(phoneCards,count,uid);
 }
 void withdrawCall(uint32_t id){withdrawn=id;if(last.call==id)last={};}
 bool setClock(time_t when){if(!validTime(when))return false;clockSet=when;return true;}
