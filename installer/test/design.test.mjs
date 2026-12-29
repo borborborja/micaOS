@@ -261,17 +261,32 @@ test("Bluetooth · first setup opens the PIN and the watch can restart an expire
   assert(g.pocketAction(1,g.pairing()));
 });
 
-// Center of BOOT when scrolled to the bottom, above Sistema and Formata.
-const bootRow=213;
+function scrollSettings(g,tick){
+  g.pointer(233,365,1);tick(60);
+  for(let y=350;y>100;y-=18){g.pointer(233,y,1);tick(20)}
+  g.pointer(233,100,1);tick(60);g.pointer(233,100,0);tick(650);
+}
+test("Ajustos · the OpenClaw node links back to Bluetooth and only shows the PIN on request",async()=>{
+  const {g,tick,tap}=await watch(true);
+  tick(750);g.action(39);tick(350);
+  g.action(9);tick(1550);
+  scrollSettings(g,tick);
+  tap(233,311);tick(1200); // Node OpenClaw
+  assert.equal(g.pairing(),0);
+  tap(233,318);tick(1300); // Bluetooth
+  assert.equal(g.pairing(),0);
+  tap(233,206);tick(1300);
+  assert(g.pairing() && g.pocketAction(1,g.pairing()));
+});
+
+// Scroll to the hard stop so rows inserted above BOOT do not change the
+// target. BOOT is the third row from the end, above Sistema and Formata.
+const settingsSwipes=5,bootRow=64;
 test("Ajustos opened with BOOT · scroll, tap the three rows and launch the selected app",async()=>{
   const {g,tick,tap,install,prefs,options,boot}=await watch();
   install(await sample("apps/pot.micaapp"));
   options({19:10});boot(3);tick(1550);
-  for(let n=0;n<3;++n){
-    g.pointer(233,365,1);tick(60);
-    for(let y=350;y>100;y-=18){g.pointer(233,y,1);tick(20)}
-    g.pointer(233,100,1);tick(60);g.pointer(233,100,0);tick(650);
-  }
+  for(let n=0;n<settingsSwipes;++n)scrollSettings(g,tick);
   tick(950);tap(233,bootRow);tick(1200);
   tap(99,136);tap(370,234);tap(99,332);tick(300);
   assert.deepEqual([prefs()[7],prefs()[19],prefs()[20]],[16,11,12]);
@@ -532,7 +547,7 @@ test("Offline BOOT controls · the three settings reflect changes from the round
   await canvas.scrollIntoViewIfNeeded();
   const b=await canvas.boundingBox();
   const move=y=>page.mouse.move(b.x+b.width/2,b.y+y*b.height/466);
-  for(let n=0;n<3;n++){
+  for(let n=0;n<settingsSwipes;n++){
     await move(365);await page.mouse.down();await page.waitForTimeout(60);
     for(let y=350;y>100;y-=18){await move(y);await page.waitForTimeout(17)}
     await page.mouse.up();await page.waitForTimeout(610);
