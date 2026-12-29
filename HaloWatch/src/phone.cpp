@@ -1,4 +1,5 @@
 #include "phone.h"
+#include "node.h"
 #include "backup.h"
 #include "wake.h"
 #include "studio.h"
@@ -347,6 +348,11 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
     if(ble_att_mtu(handle)<177 || !Mica::Wake::shared.input(buf+1,n-1))return BLE_ATT_ERR_UNLIKELY;
     return 0;
   }
+  if(buf[0]=='#'){
+    if(Mica::locked || !trusted || revokePeer || ble_att_mtu(handle)<177 || n>172)
+      return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
+    return Mica::Node::receive(buf,n,session.load())?0:BLE_ATT_ERR_UNLIKELY;
+  }
   // A locked Pocket handshake never grants time-setting or general access.
   if(n==2 && buf[0]=='^' && buf[1]=='P'){
     if(!Mica::locked || !pocket() || ble_att_mtu(handle)<177)return BLE_ATT_ERR_UNLIKELY;
@@ -673,6 +679,21 @@ bool backupReady(){
          Mica::radio==Mica::Radio::Phone && ble_att_mtu(conn)>=177;
 }
 uint32_t backupEpoch(){return session.load();}
+uint32_t nodePeer(uint8_t peer[7]){
+  const auto epoch=session.load();
+  if(!trusted || !linked() || revokePeer)return 0;
+  portENTER_CRITICAL(&lock);
+  const auto bond=allowedPeer;
+  portEXIT_CRITICAL(&lock);
+  if(!bond.valid() || !trusted || !linked() || session!=epoch)return 0;
+  peer[0]=bond.type;
+  memcpy(peer+1,bond.address,6);
+  return epoch;
+}
+bool nodeSend(const void *p,size_t n,uint32_t epoch){
+  return epoch && epoch==session && trusted && !revokePeer && !Mica::locked && n<=172 &&
+    send(p,n,500,false,epoch);
+}
 bool backupSend(const void *p,unsigned n,uint32_t epoch){
   return epoch && epoch==session.load() && backupReady() && send(p,n,1200,VoiceBackup::background(),epoch);
 }

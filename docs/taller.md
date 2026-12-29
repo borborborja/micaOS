@@ -69,7 +69,14 @@ Al rellotge hi ha una sola mascota personalitzada. Enviar-ne una altra substitue
 
 A **Importa → Tria un fitxer**, obre [la Xispa](../mascotes/Xispa.micapet), [en Troc](../mascotes/Troc.micapet), [en Nuc](../mascotes/Nuc.micapet) o un `.micapet` exportat. Les versions amb peces editables dels tres exemples també són dins de **Col·lecció**. Un fitxer `.micapet` conté els píxels de l’animació.
 
-Si disposes del full d’animacions d’una mascota pròpia de Pets, pots importar-lo com a PNG o WebP estàtic de fins a 20 MiB. El full ha de tenir fons transparent, vuit columnes i cel·les de 192 × 208 píxels.
+### Importa una mascota de ChatGPT Pets
+
+1. Desa el full complet d’animacions de la teva mascota en PNG o WebP estàtic amb fons transparent. A Android, obre **Rellotge → Catàleg → Mascotes → Importa de ChatGPT Pets**. També pots obrir **Taller → Mascotes → Mascota de ChatGPT** o **Importa**.
+2. Tria el full a **Baixades**. La conversió es fa al dispositiu. Si has triat **Des d’una foto** i el taller reconeix un full complet, importa els moviments directament.
+3. Revisa **En repòs**, **Saluda**, **Salta** i les altres animacions. Si el full té onze files, prova també **Mira al voltant**. Escriu el nom i toca **Desa a la col·lecció** o **Exporta .micapet** per conservar una còpia.
+4. Connecta la Mica per Bluetooth, toca **Envia al rellotge** i confirma el canvi al canell. El rellotge pot tenir una mascota personalitzada activa. Conserva una còpia de l’anterior si vols recuperar-la.
+
+El full ha de tenir vuit columnes i nou o onze files. El taller admet fins a 20 MiB i còpies redimensionades proporcionalment de 384 a 3.072 píxels d’amplada. Per conservar els detalls, utilitza preferentment l’original amb cel·les de 192 × 208 píxels.
 
 | Dimensions | Contingut |
 |---|---|

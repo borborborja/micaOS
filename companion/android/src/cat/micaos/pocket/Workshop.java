@@ -39,7 +39,7 @@ final class Workshop {
   Workshop(Main ui,String tab){
     initialTab=tab;
     repositories=tab.equals("store")?new Repositories(ui):null;
-    this.ui=ui;shelf=new PetShelf(ui);designer=new Brain(ui.prefs);
+    this.ui=ui;shelf=new PetShelf(ui);designer=new Brain(ui.prefs);designer.node=ui.link.node;
     dialog=new Dialog(ui,android.R.style.Theme_Material_NoActionBar){
       @Override public void cancel(){requestClose();}
     };
@@ -101,10 +101,12 @@ final class Workshop {
         try{
           Intent open=new Intent(Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-          for(String type:options.getAcceptTypes())if(type.startsWith("image/")){
-            open.setType("image/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp"});
-            break;
+          java.util.ArrayList<String> images=new java.util.ArrayList<>();
+          for(String type:options.getAcceptTypes())for(String mime:type.split(",")){
+            String t=mime.trim();
+            if(t.equals("image/jpeg")||t.equals("image/png")||t.equals("image/webp"))images.add(t);
           }
+          if(!images.isEmpty())open.setType("image/*").putExtra(Intent.EXTRA_MIME_TYPES,images.toArray(new String[0]));
           ui.startActivityForResult(open,OPEN);
         }catch(ActivityNotFoundException ex){picker=null;target.onReceiveValue(null);}
         return true;
@@ -141,7 +143,7 @@ final class Workshop {
     if(authorization!=null)authorization.dismiss();
     if(!transaction.isEmpty()&&ui.link.peer().equals(peer))ui.link.cancelStudio(transaction);
     if(repositories!=null)repositories.cancel();
-    document=null;designer.cancel();worker.shutdownNow();
+    document=null;if(imagining)designer.cancel();worker.shutdownNow();
     if(dialog.isShowing())dialog.dismiss();
     if(web.getParent() instanceof ViewGroup)((ViewGroup)web.getParent()).removeView(web);
     web.destroy();

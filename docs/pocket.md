@@ -8,7 +8,7 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 
 ## Instal·la l’aplicació
 
-- **Android 13 o posterior.** Instal·la la beta **Mica Pocket 0.9.0-rc15.5** des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android) o amb [el mateix APK signat](https://github.com/borborborja/micaOS/releases/download/pocket-v0.9.0-rc15.5/Mica-Pocket-0.9.0-rc15.5.apk). El mateix paquet inclou els ajustos, la connexió Bluetooth i el firmware per cable. Si utilitzes la RC15 anterior, llegeix primer les instruccions de migració.
+- **Android 13 o posterior.** Instal·la la beta **Mica Pocket 0.9.0-rc15.6** des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android) o amb [el mateix APK signat](https://github.com/borborborja/micaOS/releases/download/pocket-v0.9.0-rc15.6/Mica-Pocket-0.9.0-rc15.6.apk). El mateix paquet inclou els ajustos, la connexió Bluetooth i el firmware per cable. Si utilitzes la RC15 anterior, llegeix primer les instruccions de migració.
 - **macOS 14 o posterior, Intel o Apple Silicon.** Descomprimeix [Pocket per a macOS](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-Pocket-macOS.zip) i mou **Mica Pocket** a Aplicacions. La candidata té signatura local i no està notaritzada. Verifica la procedència i l’empremta del paquet. Si la teva política de seguretat exigeix una aplicació notaritzada, pots [compilar-la localment](desenvolupament.md). Mantén l’aplicació oberta per utilitzar l’enllaç.
 - **iPhone amb iOS 17 o posterior.** Descarrega el [codi de la RC15](https://github.com/borborborja/micaOS/releases/tag/micaOS-v0.9.0-rc15). En un Mac amb Xcode 26, obre `companion/apple/MicaPocket.xcodeproj`. A **Project → Build Settings** canvia `MICA_APP_ID` per un identificador teu. Tria el teu equip a **Signing & Capabilities** dels dos objectius, **MicaPocket** i **MicaWrist**. Si no utilitzes HealthKit o el teu equip no el pot signar, posa `MICA_HEALTH=NO` al projecte. Selecciona l’esquema MicaPocket, l’iPhone autoritzat i **Product → Run**. Els dos projectes necessiten signatura de desenvolupament. No hi ha cap IPA ni distribució a TestFlight. L’entorn de preparació no disposava dels SDK d’iOS i watchOS.
 
@@ -16,7 +16,7 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 
 ### Comprova la versió d’Android
 
-Obre **Ajustos** al mòbil. A la part superior hi ha de dir **Mica Pocket · 0.9.0-rc15.5**. Si ja tens una beta de la 0.9.0-rc15.1 a la 0.9.0-rc15.4, actualitza-la directament. Conservaràs les dades del mòbil. Si F-Droid no ofereix la beta d’entrada, actualitza el catàleg **Borja · Apps**, obre la fitxa de Mica Pocket i selecciona **Versions → 0.9.0-rc15.5**.
+Obre **Ajustos** al mòbil. A la part superior hi ha de dir **Mica Pocket · 0.9.0-rc15.6**. Si ja tens una beta de la 0.9.0-rc15.1 a la 0.9.0-rc15.5, actualitza-la directament. Conservaràs les dades del mòbil. Si F-Droid no ofereix la beta d’entrada, actualitza el catàleg **Borja · Apps**, obre la fitxa de Mica Pocket i selecciona **Versions → 0.9.0-rc15.6**.
 
 ## Passa de la RC15 a Mica Pocket
 
@@ -28,8 +28,8 @@ Aquesta beta és per a la **Waveshare ESP32-S3 Touch AMOLED 1.75C de 32 MB**. El
 
 1. Acaba les gravacions i les transferències. Carrega el mòbil i el rellotge. Conserva una còpia dels fitxers importants.
 2. Connecta la placa amb un **cable USB de dades**. El telèfon ha de fer d’amfitrió USB. Activa OTG si el mòbil ho demana.
-3. Obre **Rellotge → Instal·la per USB**. El firmware **micaOS 0.9.0-rc15 · USB beta 5** està inclòs a l’APK i funciona sense internet ni Bluetooth.
-4. Si vols actualitzar i mantenir les dades, deixa seleccionat **Actualitza i conserva les dades**. Toca **Comprova el cable**, accepta l’accés USB i confirma amb **Instal·la**. Espera que arrenqui el rellotge i deixa’l engegat almenys 15 segons. A **Ajustos → Sistema** veuràs **USB beta 5**.
+3. Obre **Rellotge → Instal·la per USB**. El firmware **micaOS 0.9.0-rc15 · USB beta 6** està inclòs a l’APK i funciona sense internet ni Bluetooth.
+4. Si vols actualitzar i mantenir les dades, deixa seleccionat **Actualitza i conserva les dades**. Toca **Comprova el cable**, accepta l’accés USB i confirma amb **Instal·la**. Espera que arrenqui el rellotge i deixa’l engegat almenys 15 segons. A **Ajustos → Sistema** veuràs **USB beta 6**.
 5. Si el port no apareix, comprova el cable i el mode OTG. Amb la placa apagada, mantén premut **BOOT** mentre connectes el cable. Deixa anar BOOT quan aparegui el port i torna-ho a provar.
 
 El mòbil verifica el model de xip, la capacitat, el carregador i les particions. Escriu a la partició d’aplicació inactiva i compara el resultat abans de seleccionar-la per a l’arrencada. Si el primer inici falla, el carregador pot recuperar la versió anterior.
@@ -42,7 +42,7 @@ El mòbil verifica el model de xip, la capacitat, el carregador i les particions
 
 ### Des del rellotge
 
-Amb **USB beta 5** instal·lat, ves al final d’**Ajustos → Formata**. Acaba les gravacions i les transferències. Connecta l’USB o carrega la bateria almenys fins al 35 %. Toca **Continua** o verifica el PIN o patró actual. Mantén premut **Mantén 3 s** fins que la barra s’ompli. Si deixes anar el dit abans, encara pots cancel·lar. El rellotge conserva el sistema instal·lat.
+Amb **USB beta 6** instal·lat, ves al final d’**Ajustos → Formata**. Acaba les gravacions i les transferències. Connecta l’USB o carrega la bateria almenys fins al 35 %. Toca **Continua** o verifica el PIN o patró actual. Mantén premut **Mantén 3 s** fins que la barra s’ompli. Si deixes anar el dit abans, encara pots cancel·lar. El rellotge conserva el sistema instal·lat.
 
 | Avís | Confirmació | Progrés |
 |---|---|---|
@@ -72,7 +72,7 @@ Després del format, torna a configurar la Mica i vincula-la si vols utilitzar B
 
 ## Activa la pantalla i tria quan es bloqueja
 
-Amb **USB beta 5**, prem **BOOT** una vegada per activar la Mica. Si ja està bloquejada hi veuràs el PIN o el patró. Si no tens codi, s’obre directament.
+Amb **USB beta 6**, prem **BOOT** una vegada per activar la Mica. Si ja està bloquejada hi veuràs el PIN o el patró. Si no tens codi, s’obre directament.
 
 | Pantalla | Espera abans del codi | Apagada |
 |---|---|---|
@@ -107,7 +107,7 @@ El Taller de [Mica Web](mica-web.md) comparteix l’editor i els paquets amb Poc
 
 ## Prioritat de connexions
 
-Amb **USB beta 5** al rellotge, obre **Ajustos → Connexions** i tria **Bluetooth » Wi-Fi** per donar preferència al mòbil. L’ordre es desa al rellotge. Si vols que Android reprengui l’enllaç amb Pocket en segon pla, activa **Sempre connectada** a Pocket. Per configurar el rellotge bloquejat també cal acceptar **Sempre actiu** al canell. [Ordre invers, consum i límits de cada servei](connexions.md#tria-la-prioritat-al-rellotge).
+Amb **USB beta 6** al rellotge, obre **Ajustos → Connexions** i tria **Bluetooth » Wi-Fi** per donar preferència al mòbil. L’ordre es desa al rellotge. Si vols que Android reprengui l’enllaç amb Pocket en segon pla, activa **Sempre connectada** a Pocket. Per configurar el rellotge bloquejat també cal acceptar **Sempre actiu** al canell. [Ordre invers, consum i límits de cada servei](connexions.md#tria-la-prioritat-al-rellotge).
 
 ## Xarxes Wi-Fi
 
@@ -127,11 +127,13 @@ Pocket comprova l’ordre que ha desat el rellotge. Si edites també des del can
 
 A Android, ves a **Rellotge → Catàleg**. Pots explorar nou esferes, tres mascotes i catorze apps. Connecta la Mica per Bluetooth per enviar-hi contingut. Obre **Instal·lats** per activar una altra esfera o desinstal·lar un element.
 
-Amb USB beta 5, al rellotge tens **Apps → Catàleg → Explora per Wi-Fi**. Pots instal·lar-hi contingut sense el mòbil. **Catàleg → Instal·lats** també permet desinstal·lar sense connexió. Revisa i confirma cada canvi a la Mica.
+Amb USB beta 6, al rellotge tens **Apps → Catàleg → Explora per Wi-Fi**. Pots instal·lar-hi contingut sense el mòbil. **Catàleg → Instal·lats** també permet desinstal·lar sense connexió. Revisa i confirma cada canvi a la Mica.
 
 Consulta [com afegir o publicar un repositori](cataleg.md).
 
 ## Taller d’apps i mascotes
+
+A Android pots importar [mascotes de ChatGPT Pets](taller.md#importa-una-mascota-de-chatgpt-pets) amb **Rellotge → Catàleg → Mascotes → Importa de ChatGPT Pets**. Tria el PNG o WebP transparent que conté tots els fotogrames. Revisa els moviments, posa-li un nom i envia-la al rellotge o desa-la al mòbil. El fitxer original es llegeix en local.
 
 A Android, obre **Rellotge → Taller** a la portada. El [taller](taller.md) té cinc apartats.
 
@@ -218,9 +220,11 @@ Autoritza la previsió del lloc configurat a la Mica. Es fan servir les coordena
 
 ## Veu i conversa
 
+**OpenClaw en un VPS.** A Android, obre **Ajustos → Assistent → Configura OpenClaw com a node**. Escaneja el QR temporal del servidor i confirma el nom del servidor a **Ajustos → Node OpenClaw** del rellotge. La [guia de vinculació](openclaw-node.md) explica com fer-ho amb un sol node per Bluetooth i Wi-Fi, quan activar la veu i com comprovar que funciona sense el mòbil. El botó **Vincula el pont** serveix per al sistema Mica Pont amb una invitació en fitxer.
+
 Tria l’idioma de dictat. Instal·la el reconeixement de veu local i una veu per a aquest idioma si el sistema en disposa. Accepta micròfon i reconeixement de veu quan s’indiqui. Alguns telèfons no tenen un motor local capaç de llegir àudio extern. En aquest cas fes servir el xat escrit o el [pont amb Whisper](openclaw.md).
 
-A **Ajustos**, escull el proveïdor, el model i, quan calgui, la URL i la clau. Les credencials es guarden al dispositiu. Per a Apple Intelligence cal un equip i un idioma compatibles amb el model local i la funció activada. Si tries OpenClaw per HTTPS, necessites l’API de conversa activada i protegida en una xarxa privada. La clau de la passarel·la té permisos amplis. Per limitar permisos i revocar el dispositiu de forma independent, és preferible l’enllaç d’agent del pont.
+A **Ajustos**, escull el proveïdor, el model i, quan calgui, la URL i la clau. Les credencials es guarden al dispositiu. Per a Apple Intelligence cal un equip i un idioma compatibles amb el model local i la funció activada. Si tries OpenClaw per HTTPS, necessites l’API de conversa activada i protegida en una xarxa privada. La clau de la passarel·la té permisos amplis. Per limitar permisos i revocar el dispositiu de forma independent, és preferible vincular la Mica com a node o utilitzar l’enllaç d’agent del pont.
 
 - A **Xat** o **Conversa**, escriu o parla i envia la pregunta. Abans d’afegir una compra o guardar un record, revisa i accepta la proposta. Pots editar la memòria i decidir si vols incloure-la a les preguntes.
 - Per parlar des del canell, activa **Activa la veu en aquesta Mica** a Android o **Envia el dictat d’aquesta Mica a l’assistent** a Apple i desa els ajustos. Obre **Assistent**, mantén premut per parlar i deixa anar abans de quinze segons. Mira la transcripció i espera la resposta. Si l’ordre requereix una confirmació, la veuràs al rellotge.

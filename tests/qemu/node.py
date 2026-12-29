@@ -1,0 +1,393 @@
+#!/usr/bin/env python3
+"""Exercise the same OpenClaw node via paired GATT, direct WSS and reboot.
+Only disposable flash, loopback WebSockets, and a throwaway test CA are used.
+"""
+import asyncio
+import base64
+import contextlib
+import hashlib
+import json
+import secrets
+import ssl
+import struct
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from websockets.asyncio.server import serve
+from websockets.asyncio.client import connect
+from websockets.exceptions import ConnectionClosed
+from smoke import Machine, QEMU, image
+from online import authority, new_authority
+
+ORIGIN = "wss://127.0.0.1:8123/"
+QUESTION = "node-fixture"
+ANSWER = "node-ok"
+SESSION = "agent:main:mica"
+
+
+def encode(obj):
+    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
+
+
+def decode(raw):
+    return base64.urlsafe_b64decode(raw + "===")
+
+
+class Gateway:
+    def __init__(self):
+        self.code = secrets.token_urlsafe(32)
+        self.tokens = {role: secrets.token_urlsafe(32) for role in ("node", "operator")}
+        self.id = None
+        self.roles, self.turns, self.errors = [], set(), []
+        self.live = set()
+        self.require_audio = True
+        self.transcripts, self.spoken = 0, 0
+
+    async def talk(self, ws, request, samples):
+        async def event(kind, **kwargs):
+            payload = dict(type=kind, transcriptionSessionId="fixture-1", **kwargs)
+            await ws.send(encode(dict(type="event", event="talk.event", payload=payload)))
+        method, params = request["method"], request["params"]
+        response = dict(type="res",id=request["id"],ok=True,payload={})
+        if method=="talk.session.create":
+            assert params==dict(mode="transcription",transport="gateway-relay",brain="none")
+            await event("ready")
+            response["payload"]=dict(transcriptionSessionId="fixture-1",
+                audio=dict(inputEncoding="g711_ulaw",inputSampleRateHz=8000))
+        elif method=="talk.session.appendAudio":
+            assert params["sessionId"]=="fixture-1"
+            chunk=base64.b64decode(params["audioBase64"],validate=True)
+            assert 0<len(chunk)<=6000
+            samples.extend(chunk)
+        elif method=="talk.session.close":
+            assert params["sessionId"]=="fixture-1"
+            assert 2000<=len(samples)<=120000 and len(set(samples))>5
+            self.transcripts+=1
+            await event("transcript",text="partial",final=False)
+            await event("transcript",text=QUESTION,final=True)
+            await event("close",reason="completed")
+        else:
+            assert method=="talk.speak" and params==dict(text=ANSWER)
+            self.spoken+=1
+            silence=subprocess.check_output(["ffmpeg","-v","error","-f","lavfi","-i",
+                "anullsrc=r=24000:cl=mono","-t","0.68","-codec:a","libmp3lame","-b:a","64k","-f","mp3","pipe:1"])
+            response["payload"]=dict(mimeType="audio/mpeg",audioBase64=base64.b64encode(silence).decode())
+        await ws.send(encode(response))
+
+    def verify(self, req, challenge):
+        assert req["id"] == req["method"] == "connect"
+        p = req["params"]
+        client, device, auth, role = (p[k] for k in ("client", "device", "auth", "role"))
+        assert p["minProtocol"] <= 4 <= p["maxProtocol"]
+        assert p["scopes"] == ([] if role == "node" else ["operator.read", "operator.write"])
+        assert p["commands"] == (["device.info"] if role == "node" else [])
+        assert client["platform"] == client["deviceFamily"] == "esp32"
+        assert client["mode"] == ("node" if role == "node" else "cli")
+        assert client["id"] == ("node-host" if role == "node" else "gateway-client")
+        expected = {"deviceToken": self.tokens[role]} if role in self.roles else {"bootstrapToken": self.code}
+        assert auth == expected, "wrong grant for this role"
+        key = decode(device["publicKey"])
+        did = hashlib.sha256(key).hexdigest()
+        assert did == device["id"] and (self.id is None or did == self.id)
+        assert device["nonce"] == challenge["nonce"] and device["signedAt"] == challenge["ts"]
+        message = "|".join(["v3", did, client["id"], client["mode"], role, ",".join(p["scopes"]),
+                            str(device["signedAt"]), next(iter(auth.values())), device["nonce"], "esp32", "esp32"])
+        Ed25519PublicKey.from_public_bytes(key).verify(decode(device["signature"]), message.encode())
+        self.id = did
+        self.roles.append(role)
+        return role
+
+    async def handle(self, ws):
+        role = None
+        try:
+            challenge = {"nonce": secrets.token_hex(18), "ts": int(time.time()*1000)}
+            await ws.send(encode(dict(type="event", event="connect.challenge", payload=challenge)))
+            req = json.loads(await ws.recv())
+            role = self.verify(req, challenge)
+            self.live.add(ws)
+            auth = dict(role=role, deviceToken=self.tokens[role], scopes=req["params"]["scopes"])
+            # Typical hellos contain a large snapshot. Test a multi-record
+            # TLS read and WebSocket continuation in the ESP-IDF transport.
+            reply = encode(dict(type="res", id="connect", ok=True, payload={
+                "type":"hello-ok", "protocol":4, "auth":auth, "snapshot":{"padding":"x"*31124}}))
+            await ws.send([reply[:9100], reply[9100:]])
+            samples=bytearray()
+            async for line in ws:
+                request = json.loads(line)
+                if request["method"] == "node.invoke.result":
+                    assert role == "node" and request["params"]["nodeId"] == self.id
+                    continue
+                if request["method"].startswith("talk."):
+                    assert role=="operator"
+                    await self.talk(ws,request,samples)
+                    continue
+                assert request["method"] == "chat.send" and role == "operator"
+                params = request["params"]
+                assert params["message"] == QUESTION and params["deliver"] is False
+                assert params["sessionKey"] == SESSION
+                run = params["idempotencyKey"]
+                assert run not in self.turns
+                self.turns.add(run)
+                await ws.send(encode(dict(type="res", id=request["id"], ok=True, payload=dict(runId=run))))
+                for key, rid in (("elsewhere",run), (SESSION,"unrelated"), (SESSION,run)):
+                    answer = ANSWER if key == SESSION and run == rid else "wrong"
+                    body = dict(sessionKey=key,runId=rid,state="final",message=dict(role="assistant",
+                        content=[dict(type="thinking", text="private"),dict(type="text",text=answer)]))
+                    await ws.send(encode(dict(type="event",event="chat",payload=body)))
+        except ConnectionClosed:
+            pass
+        except Exception as exc:
+            self.errors.append(exc)
+            raise
+        finally:
+            self.live.discard(ws)
+
+
+class Guest:
+    def __init__(self, port):
+        self.port = port
+        self.ready = asyncio.Event()
+        self.status = asyncio.Queue()
+        self.acks = asyncio.Queue()
+        self.frames = asyncio.Queue()
+        self.lock = asyncio.Lock()
+        self.streams = {}
+        self.writer = None
+
+    async def forward(self, index, reader, writer):
+        try:
+            while data := await reader.read(166):
+                if self.streams.get(index) != writer:
+                    return
+                self.writer.write(b"T"+index+data.hex().encode()+b"\n")
+                await self.writer.drain()
+        except (ConnectionError, asyncio.IncompleteReadError):
+            pass
+        finally:
+            if self.streams.get(index)==writer and not self.writer.is_closing():
+                with contextlib.suppress(ConnectionError):
+                    self.writer.write(b"E"+index+b"\n")
+                    await self.writer.drain()
+
+    async def connect(self, reader, writer):
+        self.writer = writer
+        downstream = []
+        try:
+            while line := await reader.readline():
+                line = line.strip()
+                if line==b"READY":
+                    self.ready.set()
+                elif line.startswith(b"A"):
+                    await self.acks.put(int(line[1:]))
+                elif line.startswith(b"R"):
+                    await self.status.put(line[1:].decode().split())
+                elif line.startswith(b"N"):
+                    await self.frames.put(bytes.fromhex(line[1:].decode()))
+                elif line.startswith(b"O"):
+                    target, sender = await asyncio.open_connection("127.0.0.1", self.port)
+                    self.streams[line[1:]]=sender
+                    downstream.append(asyncio.create_task(self.forward(line[1:], target, sender)))
+                elif line.startswith(b"E"):
+                    self.streams.pop(line[1:]).close()
+                elif line.startswith(b"T"):
+                    remote = self.streams[line[1:2]]
+                    remote.write(bytes.fromhex(line[2:].decode()))
+                    await remote.drain()
+                else:
+                    raise ValueError("Unexpected UART packet")
+        except ConnectionError:
+            pass
+        finally:
+            for task in downstream:
+                task.cancel()
+            await asyncio.gather(*downstream,return_exceptions=True)
+            for sock in self.streams.values():
+                sock.close()
+            writer.close()
+
+    async def command(self, data, expected=0):
+        async with self.lock:
+            self.writer.write(data.encode()+b"\n")
+            await self.writer.drain()
+            value = await asyncio.wait_for(self.acks.get(), 6)
+            assert value==expected, (data[:4] if not data.startswith("W") else "GATT",value)
+
+    async def watch(self, predicate, timeout=35):
+        end=time.monotonic()+timeout
+        last=None
+        while time.monotonic()<end:
+            await self.command("status")
+            row=await asyncio.wait_for(self.status.get(),3)
+            if last!=row:
+                print("watch phase, BLE, chat, busy, reply, Wi-Fi, voice, ID",*row,flush=True)
+                last=row
+            if predicate(row):
+                return row
+            await asyncio.sleep(.2)
+        raise TimeoutError(last)
+
+    async def send(self, **packet):
+        data=encode(packet).encode()
+        for i in range(0,len(data),170):
+            flags=(128 if i+170>=len(data) else 0)|(i//170)
+            await self.command("W"+(bytes((35,flags))+data[i:i+170]).hex())
+
+    async def receive(self, op, predicate=lambda _:True):
+        data=b""
+        async with asyncio.timeout(16):
+            while True:
+                block=await self.frames.get()
+                if block[0]!=35:
+                    continue
+                if block[1]&127==0:
+                    data=b""
+                assert block[1]&127==len(data)//170
+                data+=block[2:]
+                if block[1]&128:
+                    msg=json.loads(data)
+                    if msg["op"]==op and predicate(msg):
+                        return msg
+
+async def pocket(guest, gateway, root, port, first=True):
+    await guest.command("bond")
+    if first:
+        await guest.send(op="pair",url=ORIGIN,code=gateway.code,ttl=360000)
+        await guest.receive("state",lambda m:m["phase"]=="review")
+        await guest.watch(lambda row:row[0]=="1")
+        assert not gateway.roles
+        await guest.command("allow")
+    else:
+        await guest.send(op="info")
+        state=await guest.receive("state",lambda m:m["route"]=="pocket")
+        assert state["id"]==gateway.id
+        await guest.send(op="route",url=ORIGIN,id=gateway.id)
+    state=await guest.receive("state",lambda m:m["ticket"]>0)
+    ticket=state["ticket"]
+    context=ssl.create_default_context(cafile=root/"ca.pem")
+    sockets=[]
+    try:
+        for i in range(2):
+            ws=await connect(f"wss://127.0.0.1:{port}/",ssl=context,compression=None,proxy=None)
+            sockets.append(ws)
+            challenge=json.loads(await ws.recv())["payload"]
+            await guest.send(op="sign",ticket=ticket,rid=10+i,chat=bool(i),**challenge)
+            frame=await guest.receive("signed")
+            assert frame["ticket"]==ticket and frame["rid"]==10+i
+            assert frame["request"]["params"]["device"]["id"]==state["id"]
+            await ws.send(encode(frame["request"]))
+            hello=json.loads(await ws.recv())
+            assert hello.get("ok"), hello.get("error",{}).get("code")
+            auth=hello["payload"]["auth"]
+            await guest.send(op="grant",ticket=ticket,chat=bool(i),rid=10+i,auth=auth)
+            ok=await guest.receive("accepted")
+            assert ok["chat"]==bool(i)
+        await guest.watch(lambda row:row[:3]==["6","1","1"])
+        await guest.command("ask")
+        ask=await guest.receive("ask")
+        assert ask["text"]==QUESTION
+        run=secrets.token_hex(16)
+        await ws.send(encode(dict(type="req",id="ask",method="chat.send",
+            params=dict(sessionKey=SESSION,message=QUESTION,deliver=False,idempotencyKey=run))))
+        while True:
+            msg=json.loads(await asyncio.wait_for(ws.recv(),8))
+            p=msg.get("payload",{})
+            if msg.get("event")=="chat" and p.get("runId")==run and p.get("sessionKey")==SESSION and p["state"]=="final":
+                break
+        answer=next(item["text"] for item in p["message"]["content"] if item.get("type")=="text")
+        assert answer==ANSWER
+        await guest.send(op="reply",ticket=ticket,rid=ask["rid"],text=answer)
+        await guest.watch(lambda row:row[3:5]==["0","1"])
+        await guest.command("answer")
+    finally:
+        await guest.command("drop")
+        for ws in sockets:await ws.close()
+
+
+async def direct(guest,gateway):
+    row=await guest.watch(lambda row:row[:3]==["6","0","1"] and row[5]=="1",44)
+    assert row[-1]==gateway.id[:8]
+    await guest.command("ask")
+    await guest.watch(lambda row:row[3:5]==["0","1"])
+    await guest.command("answer")
+
+
+async def dictate(guest,gateway):
+    before=len(gateway.turns)
+    previous=gateway.transcripts
+    await guest.command("voice")
+    await guest.watch(lambda row:row[6]=="1" and row[3]=="1")
+    await asyncio.sleep(1.05)
+    await guest.command("release")
+    seen=set()
+    def done(row):
+        seen.add(row[6])
+        return row[3]=="0"
+    row=await guest.watch(done,75)
+    assert row[4]=="1" and row[6] in ("0","9"), row
+    await guest.command("answer")
+    assert len(gateway.turns)==before+1
+    if gateway.require_audio:
+        assert gateway.transcripts==previous+1 and gateway.spoken==1 and "5" in seen, seen
+    # Cancelling before release must not send a clip or duplicate a turn.
+    await guest.command("silent")
+    await guest.watch(lambda row:row[6]=="1")
+    await guest.command("cancel")
+    await guest.watch(lambda row:row[6]=="10" and row[3]=="0")
+    assert len(gateway.turns)==before+1
+
+
+async def run(root,gateway=None,mobile=pocket):
+    if gateway is None:gateway=Gateway()
+    new_authority(root,"127.0.0.1")
+    ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(root/"server.pem",root/"server-key.pem")
+    ca=authority((root/"ca.pem").read_bytes())
+    folder=QEMU/"test-firmware"
+    path=root/"node.bin"
+    image(path,folder)
+    with path.open("r+b") as f:
+        f.seek(0x910000)
+        f.write(b"MICANOD1"+struct.pack("<I",int(time.time())))
+        f.seek(0x910000+2048)
+        f.write(struct.pack("<I",len(ca))+ca)
+    async with serve(gateway.handle,"127.0.0.1",0,ssl=ctx,compression=None,ping_interval=None) as server:
+        port=server.sockets[0].getsockname()[1]
+        for i in range(2):
+            guest=Guest(port)
+            serial=root/f"node{i}.sock"
+            async with await asyncio.start_unix_server(guest.connect,serial):
+                with Machine(path,folder,uart1=serial) as vm:
+                    try:
+                        await asyncio.wait_for(guest.ready.wait(),35)
+                        if not i:
+                            await mobile(guest,gateway,root,port,True)
+                            await direct(guest,gateway)
+                            await mobile(guest,gateway,root,port,False)
+                            # Drop power only after reconnection, so a partially
+                            # torn down TLS handshake cannot hide a test issue.
+                            await guest.watch(lambda row:row[:3]==["6","0","1"] and row[5]=="1")
+                        else:
+                            await direct(guest,gateway)
+                            await dictate(guest,gateway)
+                            await guest.command("forget")
+                            await guest.watch(lambda r:r[0]=="0")
+                        assert not gateway.errors, gateway.errors
+                        trace=vm.trace()
+                        assert all(x not in trace for x in [gateway.code, *gateway.tokens.values(),QUESTION,ANSWER])
+                        assert not any(x in trace for x in ["MICA FAIL","panic'ed","Guru Meditation"])
+                    except BaseException:
+                        safe=vm.trace()[-1200:]
+                        for x in [gateway.code,*gateway.tokens.values()]:
+                            safe=safe.replace(x,"<redacted>")
+                        print(safe,flush=True)
+                        raise
+    assert len(gateway.turns)==5, len(gateway.turns)
+    print("MICA NODE PASS · one identity, two roles, authenticated GATT, direct TLS, failback, cold boot, voice and unlink")
+
+
+if __name__=="__main__":
+    if not __debug__:raise SystemExit("Run with assertions enabled")
+    with tempfile.TemporaryDirectory(prefix="mica-node-",dir="/tmp") as work:
+        asyncio.run(run(Path(work)))

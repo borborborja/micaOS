@@ -72,7 +72,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg cmake clang libgcrypt20-dev libfdt-dev \
-            libpixman-1-dev libglib2.0-dev zlib1g-dev pkg-config ninja-build
+            libpixman-1-dev libglib2.0-dev zlib1g-dev pkg-config ninja-build libsodium-dev libcjson-dev
           python3 -m venv build/openclaw-tests
           build/openclaw-tests/bin/python -m pip install --require-hashes -r tools/openclaw/requirements.lock
           python3 -m venv build/flash/env
@@ -117,6 +117,7 @@ jobs:
           CXX: clang++
         run: |
           PYTHON="$PWD/build/openclaw-tests/bin/python" tools/check_native.sh
+          tools/check_node.sh
           build/flash/env/bin/python tests/flash.py
           python3 tests/updates.py
           node tests/calendar.cjs
@@ -169,6 +170,8 @@ jobs:
         run: MICA_QEMU_EXISTING_BUILD=1 tools/check_qemu.sh
       - name: Check standalone watch catalogue over HTTPS and offline removal after a cold boot
         run: build/openclaw-tests/bin/python -Bu tests/qemu/catalogue.py
+      - name: Check OpenClaw pairing, Bluetooth and Wi-Fi handover, voice and unlink on the ESP32-S3 guest
+        run: build/openclaw-tests/bin/python -Bu tests/qemu/node.py
       - name: Check signed HTTPS OTA and interrupted boot on the ESP32-S3 guest
         env:
           PUBLIC_CANDIDATE: ${{ inputs.publish_candidate }}

@@ -5,15 +5,17 @@
 #include <mbedtls/platform.h>
 
 namespace Mica::TLS {
+inline std::atomic<TaskHandle_t> nodeOwner{nullptr};
 // The pinned Arduino core allocates both full TLS records in internal RAM.
-// Install the hook once at startup. Only large allocations owned by the
-// active archive or OTA worker go to PSRAM. All other tasks retain the IDF memory policy.
+// The node's TLS buffers and large archive and OTA records use PSRAM.
+// Other tasks retain the IDF memory policy.
 #if CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC && defined(MBEDTLS_PLATFORM_MEMORY)
 inline std::atomic<TaskHandle_t> owner{nullptr};
 inline void *tlsCalloc(size_t count,size_t bytes){
   if(bytes && count>SIZE_MAX/bytes)return nullptr;
-  const bool record=count*bytes>=CONFIG_MBEDTLS_SSL_MAX_CONTENT_LEN &&
-                    owner.load()==xTaskGetCurrentTaskHandle();
+  const auto task=xTaskGetCurrentTaskHandle();
+  const bool record=nodeOwner.load()==task || (count*bytes>=CONFIG_MBEDTLS_SSL_MAX_CONTENT_LEN &&
+                    owner.load()==task);
   return heap_caps_calloc(count,bytes,MALLOC_CAP_8BIT|(record?MALLOC_CAP_SPIRAM:MALLOC_CAP_INTERNAL));
 }
 inline void initMemory(){

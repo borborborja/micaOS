@@ -252,11 +252,32 @@ final class Link implements AgendaSync.Sink {
   private final Runnable timeout=()->{if(!connected)lost(gatt,8,"Sense resposta. Obre Bluetooth a la Mica i torna-hi.");};
 
   final AutoCopies copies;
+  final ClawNode node;
   Link(Context context){
     app=context.getApplicationContext();
     prefs=app.getSharedPreferences("private",Context.MODE_PRIVATE);
     if(context instanceof Main)ui=(Main)context;
     copies=new AutoCopies(this);
+    node=new ClawNode(prefs,new ClawNode.Transport(){
+      public String address(){return peer();}
+      public boolean available(){return connected&&!watchLocked&&!peer().isEmpty();}
+      public boolean send(byte[] data){
+        if(!available()||data.length==0||data.length>=2048||outgoing.size()>64)return false;
+        int seq=0;
+        for(int i=0;i<data.length;i+=170){
+          int n=Math.min(170,data.length-i);
+          byte[] frame=new byte[n+2];
+          frame[0]='#';frame[1]=(byte)(seq++|(i+n==data.length?128:0));
+          System.arraycopy(data,i,frame,2,n);
+          outgoing.add(frame);
+        }
+        Arrays.fill(data,(byte)0);
+        drain();return true;
+      }
+      public void status(String text,boolean refresh){
+        if(ui!=null)ui.nodeStatus(text,refresh);
+      }
+    });
   }
   void note(String s){
     lastNote=s;
@@ -270,6 +291,7 @@ final class Link implements AgendaSync.Sink {
   }
   private void reset(String reason){
     generation++;copies.reset();
+    node.reset();
     reviewing=manualAttempt=allowBond=negotiating=false;pairingHint="";
     main.removeCallbacksAndMessages(null);
     if(connected && ui!=null)ui.cancelSpeech();
@@ -437,6 +459,9 @@ final class Link implements AgendaSync.Sink {
           drain();return;
         }
         if(status!=BluetoothGatt.GATT_SUCCESS){
+          if(sent!=null && sent[0]=='#'){
+            outgoing.removeIf(frame->frame[0]=='#');node.rejected();drain();return;
+          }
           if(sent!=null && sent[0]=='^'){drain();return;}
           if(sent!=null && sent[0]=='U'){
             if(ui!=null)ui.wake.failed("Revisa el bloqueig del rellotge i la versió de micaOS.");drain();return;
@@ -487,6 +512,7 @@ final class Link implements AgendaSync.Sink {
     note(limited?"Mica bloquejada · Ajustos disponibles":"Mica connectada · Hora sincronitzada");
     if(!limited)send("^H");
     send("H?");
+    if(!limited)node.linked();
     if(ui!=null)ui.connectedPhone();
   }
   private void waitForBond(BluetoothGatt g){
@@ -570,6 +596,7 @@ final class Link implements AgendaSync.Sink {
   }
   private void receive(byte[] raw) {
     if(raw.length==0)return;
+    if(raw[0]=='#'){node.receive(raw);return;}
     if(raw[0]=='^'){
       if(raw.length==2&&raw[1]=='W'){
         if(WristService.keeping(this))handoverUntil=SystemClock.elapsedRealtime()+5000;
@@ -586,10 +613,12 @@ final class Link implements AgendaSync.Sink {
       if(value!=null){
         sleepReport=null;
         boolean unlocked=watchLocked&&!value.locked;
+        boolean locked=!watchLocked&&value.locked;
         settings=value;watchLocked=value.locked;
+        if(locked){outgoing.removeIf(item->item[0]=='#');node.locked();}
         if(watchLocked)flushCalendar(false);
         if(ui!=null)ui.report(value);
-        if(unlocked){clockProbe();send("^H");if(ui!=null)ui.connectedPhone();}
+        if(unlocked){clockProbe();send("^H");node.linked();if(ui!=null)ui.connectedPhone();}
         WristService.refresh(this);
       }
       return;

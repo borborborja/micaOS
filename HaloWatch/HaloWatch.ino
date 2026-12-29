@@ -518,9 +518,11 @@ static bool prepareArt() {
   return true;
 }
 
+#include "src/node.h"
 void setup() {
   if(FormatScreen::startup())return;
   VoiceBackup::initMemory();
+  Mica::Node::begin();
   Mica::begin();
   if (!prepareArt()) {
     Mica::storageError=true;
@@ -576,6 +578,7 @@ void loop() {
   Mica::Catalogue::poll();
   Mica::Screen::gate.process();
   Phone::poll();
+  Mica::Node::poll();
   VoiceBackup::poll();
   Nearby::poll();
   alarm_audio_poll();

@@ -90,6 +90,18 @@ final class StudioCheck {
     test.waitForIdleSync();
     require(activity.workshop==workshop,"Workshop closed after continuing");
   }
+  void petSheet()throws Exception{
+    // A scaled transparent sheet made entirely inside the disposable WebView.
+    js("(()=>{const c=document.createElement('canvas');c.width=768;c.height=1144;"+
+      "const ctx=c.getContext('2d');[6,8,8,4,5,8,6,6,6,8,8].forEach((n,row)=>{"+
+      "for(let col=0;col<n;col++){ctx.fillStyle=col%2?'#ee8834':'#48ddad';"+
+      "ctx.fillRect(col*96+12,row*104+22+col,66,66)}});c.toBlob(blob=>{"+
+      "const t=new DataTransfer();t.items.add(new File([blob],'Estel.png',{type:'image/png'}));"+
+      "const input=$('petSheetFile');input.files=t.files;input.dispatchEvent(new Event('change'))})})()");
+    until("$('recipe').textContent==='ChatGPT Pets' && $('size').textContent.includes('73 fotogrames') && !$('pets').inert");
+    require("true".equals(js("$('petName').value==='Estel' && !$('pose').lastElementChild.disabled")),"ChatGPT sheet");
+    js("$('ideaTab').click()");
+  }
   void photo()throws Exception{
     String example;
     try(InputStream asset=test.getContext().getAssets().open("coat.js");
@@ -235,6 +247,7 @@ final class StudioCheck {
       test.runOnMainSync(activity::openWorkshop);
       until("!$('quickPin').disabled && $('savedCount').textContent==='"+before.length()+" / 8'");
       until("$('adopt').disabled && $('catalog').children.length===11 && !window.Pocket");
+      petSheet();
       js("($('prompt').value='Un mussol blau amb ulleres i un mocador groc que es digui NiuTest',$('create').click())");
       until("$('species').value==='mussol' && $('eyes').value==='ulleres' && $('petName').value==='NiuTest'");
       js("$('keep').click()");

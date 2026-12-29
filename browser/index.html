@@ -377,6 +377,24 @@
    <section data-page="transfer" hidden>
     <div class="kicker blue"><i></i> USB</div><h2>De la web al canell</h2>
     <p class="lead">Amb micaOS instal·lat pots enviar el perfil per USB i gestionar les xarxes i les còpies d’àudio. No cal tornar a instal·lar el sistema.</p>
+    <div class="summary" id="usbRecovery">
+     <b>La Mica no se sincronitza?</b>
+     <p>Connecta el cable de dades amb la Mica engegada. Pots deixar el Bluetooth actiu per fer el diagnòstic.</p>
+     <button id="checkLinkUSB" class="full">Revisa l’enllaç per USB</button>
+     <p class="feedback" role="status" id="linkReportUSB" hidden></p>
+     <div id="linkAdviceUSB" hidden></div>
+     <button id="timeOnlyUSB" class="full" hidden>Sincronitza només l’hora</button>
+     <details>
+      <summary>Recupera el Bluetooth després de formatar</summary>
+      <ol>
+       <li>A Android, obre els ajustos Bluetooth i oblida només <b>micaOS</b> si encara hi surt. Conserva les dades de Pocket.</li>
+       <li>Desbloqueja la Mica i obre <b>Bluetooth → Mostra el PIN Bluetooth</b>.</li>
+       <li>A Pocket, toca <b>Rellotge → Connecta per Bluetooth → Vincula</b>. Introdueix les sis xifres a la finestra d’Android i comprova les notificacions si no apareix.</li>
+       <li>Quan es connecti, toca <b>Agenda → Sincronitza ara</b>. Per prioritzar el mòbil, tria <b>Ajustos → Connexions → Bluetooth » Wi-Fi</b> a la Mica.</li>
+      </ol>
+      <p class="small">El PIN es confirma a Android. El cable no pot recuperar una vinculació que s’ha esborrat.</p>
+     </details>
+    </div>
     <div class="summary"><b>1 · Instal·la micaOS <span id="build"></span></b>
      <p>Fes una còpia de la placa abans de la primera instal·lació. Quan hagis acabat, tanca l’instal·lador i torna aquí.</p>
      <a id="installer" class="button" rel="noopener" target="_blank" href="/usb">Obre l’instal·lador ↗</a>

@@ -11,24 +11,27 @@ class AnswerView {
   };
   Book *book=nullptr;
   static constexpr int rows=7,width=350;
-  bool shown=false;
+  bool shown=false,bridge=false;
   int selected=0,total=0,perPage=rows,lineCount=0;
 public:
   bool active() const {return shown;}
   int page() const {return selected;}
   void close(){
-    if (shown)WatchClaw::reading(false);
+    if (shown && bridge)WatchClaw::reading(false);
     if(book)memset(book->text.value,0,sizeof(book->text.value));
     selected=total=0;
     shown=false;
   }
-  void open(){
+  void open(const char *local=nullptr){
     if(!book) {
       void *ptr=ps_malloc(sizeof(Book));
       if(!ptr)return;
       book=new (ptr) Book{};
     }
-    if(!Mica::answer.copy(book->text))return;
+    if(local){
+      if(strlen(local)>=sizeof(book->text.value))return;
+      strcpy(book->text.value,local);
+    }else if(!Mica::answer.copy(book->text))return;
     char line[162];
     const char *p=book->text.value;
     selected=total=lineCount=0;
@@ -42,7 +45,8 @@ public:
       for(int row=0;row<perPage && *p;row++)p=Layer::wrap(p,width,t24,line);
     }
     if(!total)return;
-    WatchClaw::reading(true);
+    bridge=!local;
+    if(bridge)WatchClaw::reading(true);
     shown=true;
   }
   void update(){

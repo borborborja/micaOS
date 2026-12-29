@@ -186,26 +186,29 @@ static void input(Cache &c){
     return;
   }
 }
-static void typeLayout(Layer &l,const Cache &c){
+static void drawKeyboard(Layer &l,const char *input,int layout,unsigned limit,const char *placeholder){
   l.pill(155,57,91,40,base);
   l.label(t20,tr(cancel),155,57,light,.93f,81);
-  char info[45];snprintf(info,sizeof(info),"%u / %u",unsigned(strlen(c.input)),titleBytes);
+  char info[45];snprintf(info,sizeof(info),"%u / %u",unsigned(strlen(input)),limit);
   l.label(t20,info,279,57,light,.91f,137);
-  auto p=static_cast<const char *>(c.input);
+  auto p=input;
   while(*p && halo_text_width(t24,p)>302)halo_utf8_next(p);
-  l.label(t24,*p?p:tr(create),CX,94,*p?mint:DIM,.95f,306);
+  l.label(t24,*p?p:placeholder,CX,94,*p?mint:DIM,.95f,306);
   for(int i=0;i<30;i++){
     const bool held=halo_finger.down && !halo_finger.owner && fabsf(halo_finger.x-col(i))<29 && fabsf(halo_finger.y-row(i))<26;
-    char glyph[5];key(c.keyboard,i,glyph);
+    char glyph[5];key(layout,i,glyph);
     l.pill(col(i),row(i),53,47,held?mint:base,1,14);
     if(*glyph==' '){
       l.pill(col(i),row(i)+5,25,2,held?0:TEXT);
       for(int side:{-1,1})l.pill(col(i)+12*side,row(i)+2,2,8,held?0:TEXT);
     }else l.label(t24,glyph,col(i),row(i),held?0:TEXT,1,46);
   }
-  l.button(145,397,76,51,modes[c.keyboard],CARD_HI,light);
+  l.button(145,397,76,51,modes[layout],CARD_HI,light);
   l.pill(CX,397,76,51,CARD_HI);l.label(t20,tr({"Del","Borra","Esborra","Canc"}),CX,397,light,.92f,65);
-  l.button(321,397,76,51,"OK",*c.input?mint:0x556465);
+  l.button(321,397,76,51,"OK",*input?mint:0x556465);
+}
+static void typeLayout(Layer &l,const Cache &c){
+  drawKeyboard(l,c.input,c.keyboard,titleBytes,tr(create));
 }
 static int cy(unsigned i){return 161+i*75;}
 static unsigned pages(const Cache &c){return max(1u,(c.n+2)/3);}

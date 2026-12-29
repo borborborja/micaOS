@@ -1,0 +1,159 @@
+#pragma once
+#include "src/node.h"
+#include "answer_view.h"
+
+namespace NodeScreen {
+using Mica::Node::Phase;
+using Mica::Node::Action;
+using Mica::Node::Status;
+using Mica::Node::action;
+static constexpr LocalText title={"OpenClaw node","Nodo OpenClaw","Node OpenClaw","Nodo OpenClaw"};
+static constexpr LocalText cancel={"Cancel","Cancelar","Cancel·la","Annulla"};
+static constexpr LocalText forget={"Unlink","Desvincula","Desvincula","Scollega"};
+static constexpr LocalText write={"Write","Escribe","Escriu","Scrivi"};
+static constexpr uint32_t warn=0xFFABA0;
+static Layer panel;
+static AnswerView reader;
+static uint32_t reviewed;
+static int keyboard;
+static bool typing,removing,awaiting;
+static char *draft,*result;
+static constexpr unsigned limit=192;
+static void enter(){
+  if(!draft)draft=static_cast<char *>(ps_malloc(limit+1));
+  if(!result)result=static_cast<char *>(ps_malloc(1400));
+  if(draft)memset(draft,0,limit+1);
+  if(result)memset(result,0,1400);
+  reader.close();reviewed=0;
+  keyboard=0;typing=removing=awaiting=false;
+}
+static void openAnswer(){
+  if(result && Mica::Node::answer(result,1400)){
+    reader.open(result);
+    memset(result,0,1400);
+  }
+}
+static const char *status(const Status &s){
+  if(s.thinking)return tr({"Waiting for OpenClaw…","Esperando a OpenClaw…","Esperant OpenClaw…","In attesa di OpenClaw…"});
+  switch(s.phase){
+    case Phase::Empty:return tr({"Start in Mica Pocket","Empieza en Mica Pocket","Comença a Mica Pocket","Inizia in Mica Pocket"});
+    case Phase::Paused:return tr({"Paused","En pausa","En pausa","In pausa"});
+    case Phase::Connecting:return tr({"Connecting…","Conectando…","Connectant…","Connessione…"});
+    case Phase::Approval:return tr({"Approve on the VPS","Aprueba en el VPS","Aprova al VPS","Approva sul VPS"});
+    case Phase::Online:return s.pocket?"Bluetooth · Pocket":"Wi-Fi · OpenClaw";
+    case Phase::NodeOnly:return tr({"Node without chat","Nodo sin chat","Node sense xat","Nodo senza chat"});
+    case Phase::Clock:return tr({"Sync time first","Sincroniza la hora","Sincronitza l’hora","Sincronizza l’ora"});
+    case Phase::Certificate:return tr({"Check TLS and network","Revisa TLS y la red","Revisa TLS i la xarxa","Verifica TLS e rete"});
+    case Phase::Refused:return tr({"Review access on VPS","Revisa el acceso al VPS","Revisa l’accés al VPS","Verifica accesso VPS"});
+    case Phase::Storage:return tr({"Storage error","Error de memoria","Error de memòria","Errore memoria"});
+    case Phase::Interrupted:return tr({"Interrupted · check VPS","Interrumpido · revisa el VPS","Interromput · revisa el VPS","Interrotto · verifica VPS"});
+    case Phase::Expired:return tr({"New QR required","Genera otro QR","Genera un altre QR","Genera un nuovo QR"});
+    case Phase::Fault:return tr({"Restart the watch","Reinicia el reloj","Reinicia el rellotge","Riavvia l’orologio"});
+    default:return tr({"Waiting for a connection","Esperando conexión","Esperant connexió","In attesa di rete"});
+  }
+}
+static void type(){
+  if(tapped(155,57,98,51)){typing=false;return;}
+  size_t n=strlen(draft);
+  if(tapped(145,397,76,54))keyboard=(keyboard+1)%4;
+  else if(tapped(CX,397,76,54)){
+    while(n && (uint8_t(draft[--n])&0xc0)==0x80){}
+    draft[n]=0;
+  }else if(tapped(321,397,76,54)){
+    while(n && draft[n-1]==' ')draft[--n]=0;
+    if(n && Mica::Node::ask(draft)){
+      memset(draft,0,limit+1);typing=false;awaiting=true;
+    }else if(n)key_message(tr({"Check connection","Revisa la conexión","Revisa la connexió","Verifica la connessione"}));
+  }else for(int i=0;i<30;i++)if(tapped(TaskApp::col(i),TaskApp::row(i),58,52)){
+    char glyph[5];TaskApp::key(keyboard,i,glyph);
+    if(*glyph==' ' && (!n || draft[n-1]==' '))return;
+    if(n+strlen(glyph)<=limit)strcpy(draft+n,glyph);
+    if(keyboard==1)keyboard=0;
+    break;
+  }
+}
+static void update(float){
+  if(dp_locked || Mica::locked || Mica::closing){
+    reader.close();typing=awaiting=removing=false;
+    if(draft)memset(draft,0,limit+1);
+    reviewed=0;return;
+  }
+  const auto s=Mica::Node::status();
+  if(s.review){
+    if(reviewed==s.review){
+      if(tapped(148,334,150,60))action(Action::Cancel,s.review);
+      else if(tapped(318,334,150,60))action(Action::Allow,s.review);
+    }
+    return;
+  }
+  reviewed=0;
+  if(reader.active()){reader.update();return;}
+  if(typing){type();return;}
+  if(removing){
+    if(tapped(148,334,150,60))removing=false;
+    else if(tapped(318,334,150,60)){removing=false;action(Action::Forget);}
+    return;
+  }
+  if(awaiting&&!s.thinking){awaiting=false;if(s.reply)openAnswer();return;}
+  if(!s.paired){
+    if(tapped(CX,318,236,63))halo_nav_open(MOBILE);
+    return;
+  }
+  if(tapped(CX,216,315,60)){
+    if(s.thinking){action(Action::Abort);awaiting=false;}
+    else if(s.chat && draft){keyboard=0;typing=true;}
+    else action(s.active?Action::Retry:Action::Resume);
+  }else if(tapped(148,289,148,55)){
+    if(s.reply)openAnswer();else halo_nav_open(ConnectionScreen::screen);
+  }else if(tapped(318,289,148,55))action(s.active?Action::Pause:Action::Resume);
+  else if(tapped(CX,364,230,54))removing=true;
+}
+static void layout(const HaloView &v){
+  auto &l=panel;
+  if(!l.begin(v))return;
+  if(dp_locked || Mica::locked){l.finish();return;}
+  const auto s=Mica::Node::status();
+  if(s.review || removing){
+    const bool pair=s.review!=0;
+    reviewed=s.review;
+    l.label(t_title,pair?tr(title):tr(forget),CX,55,pair?TEXT:warn,1,245);
+    l.label(t20,pair?tr({"Verify server in Pocket","Comprueba el servidor en Pocket","Comprova el servidor a Pocket","Verifica il server in Pocket"}):
+        tr({"Remove local keys?","¿Borrar las claves locales?","Esborro les claus locals?","Eliminare le chiavi locali?"}),CX,98,DIM,1,330);
+    size_t n=strlen(s.host);
+    int parts=(int(n)+22)/23;
+    for(int i=0;i<parts;i++){
+      char line[24];snprintf(line,sizeof(line),"%.23s",s.host+i*23);
+      l.label(t24,line,CX,182+25*i-12*(parts-1),TEXT,1,351);
+    }
+    l.label(t20,pair?"Bluetooth  »  Wi-Fi":
+      tr({"Revoke on the VPS too","Revoca también en el VPS","Revoca també al VPS","Revoca anche sul VPS"}),CX,272,pair?tint():warn,1,337);
+    l.button(148,334,150,60,tr(cancel),CARD_HI,TEXT);
+    l.button(318,334,150,60,pair?tr({"Pair","Vincula","Vincula","Associa"}):tr(forget),pair?tint():warn);
+  }else if(reader.active())reader.layout(l);
+  else if(typing)TaskApp::drawKeyboard(l,draft,keyboard,limit,tr(write));
+  else{
+    l.label(t_title,tr(title),CX,55,TEXT,1,260);
+    l.label(t24,status(s),CX,110,s.phase==Phase::Online?tint():TEXT,1,342);
+    if(!s.paired){
+      l.label(t24,"Pocket",CX,180,tint());
+      l.label(t20,tr({"Settings · Assistant","Ajustes · Asistente","Ajustos · Assistent","Impostazioni · Assistente"}),CX,217,TEXT,1,333);
+      l.label(t20,"OpenClaw · QR",CX,249,DIM);
+      l.button(CX,318,236,63,"Bluetooth",CARD_HI,tint());
+    }else{
+      char line[120];
+      snprintf(line,sizeof(line),"%s  ·  %s",s.host,s.fingerprint);
+      l.label(t20,line,CX,151,DIM,1,360);
+      auto resume=tr({"Resume","Reanuda","Reprèn","Riprendi"});
+      l.button(CX,216,315,60,s.thinking?tr(cancel):s.chat?tr(write):s.active?
+        tr({"Reconnect","Reconecta","Torna a connectar","Riconnetti"}):resume,tint());
+      l.button(148,289,148,55,s.reply?tr({"Reply","Respuesta","Resposta","Risposta"}):tr(ConnectionScreen::title),CARD_HI,TEXT);
+      l.button(318,289,148,55,s.active?tr({"Pause","Pausa","Pausa","Pausa"}):resume,CARD_HI,TEXT);
+      l.button(CX,364,230,54,tr(forget),CARD_HI,warn);
+    }
+  }
+  l.finish();
+}
+static void draw(){panel.draw();}
+static const HaloScreen screen={enter,update,layout,draw,false,HALO_HOME_BOTH};
+static void show(){halo_nav_open(screen);}
+} // namespace NodeScreen

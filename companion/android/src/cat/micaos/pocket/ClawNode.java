@@ -1,0 +1,392 @@
+package cat.micaos.pocket;
+
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import org.json.*;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+// Runs on the Link main handler, including when WristService owns the BLE
+// connection. No private device key, setup code or grant is put in preferences.
+final class ClawNode implements NodeGateway.Listener {
+  static final int INDEX=7;
+  static final String URL="nodeOrigin",ID="nodeDevice",PEER="nodePeer";
+  static final String OFFLINE="Connecta la Mica per Bluetooth per fer servir el seu node.";
+  private static final String INTERRUPTED="S’ha interromput el torn. Revisa OpenClaw abans de repetir l’ordre.";
+  interface Transport {
+    boolean available();
+    String address();
+    boolean send(byte[] data);
+    void status(String text,boolean refresh);
+  }
+  static final class Failure extends Exception {Failure(String text){super(text);}}
+  private final Handler main=new Handler(Looper.getMainLooper());
+  private final SetupCode.Fragments input=new SetupCode.Fragments();
+  private final SharedPreferences prefs;
+  private final Transport ble;
+  private String url="",device="",review="",observed="",seenId="";
+  private long ticket,expires,endedTicket;
+  private int generation,failures;
+  private boolean connecting,ready,registered,paused,probing;
+  private NodeGateway node,chat;
+  private Call turn;
+  String status=OFFLINE;
+  ClawNode(SharedPreferences p,Transport t){prefs=p;ble=t;}
+  boolean paired(){return prefs.contains(URL)&&prefs.contains(ID);}
+  boolean active(){return prefs.getInt("provider",0)==INDEX;}
+  boolean confirming(){return !review.isEmpty();}
+  String display(){return paired()?prefs.getString(URL,""):"";}
+  private void update(String text){status=text;ble.status(text,false);}
+  private void updatePage(String text){status=text;ble.status(text,true);}
+  private boolean bound(){
+    return !ble.address().isEmpty()&&ble.address().equals(prefs.getString(PEER,""));
+  }
+  private boolean saved(String origin,String id){
+    return bound()&&origin.equals(display())&&id.equals(prefs.getString(ID,""));
+  }
+  private static JSONObject packet(String op,Object... args){
+    try{
+      JSONObject out=new JSONObject().put("op",op);
+      for(int i=0;i<args.length;i+=2)out.put((String)args[i],args[i+1]);
+      return out;
+    }catch(JSONException e){throw new IllegalArgumentException();}
+  }
+  private boolean send(JSONObject p){
+    byte[] data=p.toString().getBytes(UTF_8);
+    if(!ble.available()||data.length>=2048)return false;
+    return ble.send(data);
+  }
+  private void stop(){
+    ++generation;connecting=registered=ready=probing=false;
+    if(turn!=null)finish("",INTERRUPTED);
+    if(chat!=null)chat.end();
+    if(node!=null)node.end();
+    chat=node=null;
+    if(ticket!=0)endedTicket=ticket;
+    ticket=0;
+    input.reset();
+  }
+  void reset(){
+    stop();review=url=device=seenId=observed="";expires=0;failures=0;
+    status=OFFLINE;endedTicket=0;
+  }
+  void locked(){
+    // A previously authenticated node may still reply to static device.info.
+    // Tear down the operator session and do not obtain new grants while locked.
+    ++generation;ready=connecting=false;
+    if(turn!=null)finish("",INTERRUPTED);
+    if(chat!=null)chat.end();
+    chat=null;review="";input.reset();
+    update("Desbloqueja la Mica per continuar.");
+  }
+  void rejected(){
+    stop();review="";
+    update("Desbloqueja la Mica. Si ja ho està, actualitza el rellotge a USB beta 6 des de Pocket.");
+  }
+  void linked(){
+    if(!ble.available()||!bound()||(!active()&&!prefs.getBoolean("nodePausePending",false)))return;
+    if(prefs.getBoolean("nodePausePending",false)&&!active())pause();
+    else if(!ready&&!connecting&&!probing)probe();
+  }
+  void probe(){
+    if(!ble.available()){update(OFFLINE);return;}
+    if(probing||connecting)return;
+    probing=true;
+    int now=generation;
+    boolean sent=send(packet("info"));
+    if(!sent){probing=false;update("Acaba primer la transferència i torna-hi.");return;}
+    main.postDelayed(()->{if(generation==now&&probing)rejected();},6500);
+  }
+  void pair(SetupCode setup){
+    if(!ble.available()){update(OFFLINE);return;}
+    long ttl=setup.until-System.currentTimeMillis();
+    if(ttl<5000){update("Genera un altre codi al VPS. Aquest ja ha caducat.");return;}
+    stop();
+    review=setup.url;expires=setup.until;failures=0;
+    paused=false;probing=true;
+    if(!send(packet("pair","url",review,"code",setup.code,"ttl",Math.min(ttl,600000)))){
+      probing=false;review="";update("Espera que acabi la transferència per Bluetooth i torna-hi.");return;
+    }
+    update("Obre Ajustos → Node OpenClaw a la Mica. Comprova el servidor i toca Vincula.");
+    int now=generation;
+    main.postDelayed(()->{if(generation==now&&probing)rejected();},7500);
+  }
+  void cancelPair(){
+    if(confirming())send(packet("cancel"));
+    review="";stop();update("S’ha cancel·lat la vinculació.");
+  }
+  void pause(){
+    if(confirming())cancelPair();
+    stop();
+    if(!paired())return;
+    prefs.edit().putBoolean("nodePausePending",true).apply();
+    if(ble.available()&&bound())send(packet("pause","id",prefs.getString(ID,""),"url",display()));
+    update("Node en pausa. Sense Bluetooth, també el pots pausar als ajustos de la Mica.");
+  }
+  private void select(String origin,String id){
+    SharedPreferences.Editor e=prefs.edit();
+    if(!active())e.putInt("otherProvider",prefs.getInt("provider",0));
+    if(!active()||!saved(origin,id))e.remove(Main.VOICE_PEER).remove("nodeSpeech").putBoolean("remember",false);
+    e.putInt("provider",INDEX).putString(PEER,ble.address()).putString(URL,origin).putString(ID,id)
+      .remove("nodePausePending").apply();
+  }
+  String recoverable(){
+    return !observed.isEmpty()&&!seenId.isEmpty()&&!saved(observed,seenId)?observed:"";
+  }
+  void activate(String confirmedUrl,String confirmedDevice){
+    if(!ble.available()){update(OFFLINE);return;}
+    if(!saved(confirmedUrl,confirmedDevice)&&
+        (!confirmedUrl.equals(observed)||!confirmedDevice.equals(seenId)||observed.isEmpty()||seenId.isEmpty())){
+      update("Comprova la Mica vinculada abans d’activar el node.");return;
+    }
+    if(confirming()){update("Acaba la vinculació a la Mica.");return;}
+    stop();failures=0;
+    select(confirmedUrl,confirmedDevice);
+    updatePage("Activant el node de la Mica…");
+    send(packet("resume","url",confirmedUrl,"id",confirmedDevice));
+    probe();
+  }
+  String observedId(){return seenId;}
+  void forgetLocal(){
+    if(active())pause();
+    stop();review=observed=seenId="";
+    SharedPreferences.Editor e=prefs.edit().remove(ID).remove(URL).remove(PEER).remove("nodePausePending").remove("nodeSpeech");
+    // Disabling sends nothing to the previous provider without user action.
+    if(active())e.putInt("provider",0).remove(Main.VOICE_PEER).putBoolean("remember",false);
+    e.apply();
+    updatePage("Accés retirat de Pocket. Per eliminar el node, desvincula’l a la Mica i revoca’l al VPS.");
+  }
+  void receive(byte[] b){
+    if(!ble.available())return;
+    String line=input.receive(b,SystemClock.elapsedRealtime());
+    if(line==null)return;
+    try{
+      JSONObject p=new JSONObject(line);
+      String op=p.getString("op");
+      if("state".equals(op)){state(p);return;}
+      if("busy".equals(op)){review="";probing=false;update("Acaba el torn o la vinculació pendent al rellotge.");return;}
+      if(ticket==0||ticket!=p.optLong("ticket"))return;
+      long rid=p.optLong("rid");
+      if("ask".equals(op)){wrist(rid,p.getString("text"));return;}
+      if("abort".equals(op)&&turn!=null&&turn.watch==rid){abort(turn);return;}
+      NodeGateway socket=node!=null && rid==node.request?node:chat!=null&&rid==chat.request?chat:null;
+      if(socket==null)return;
+      if("signed".equals(op))socket.signed(p.getJSONObject("request"));
+      else if("accepted".equals(op)&&socket.chat==p.getBoolean("chat")){
+        if(socket.chat){
+          ready=true;connecting=false;failures=0;review="";
+          update("Connectat per Bluetooth · Xat disponible");
+        }else if(!registered){
+          registered=true;
+          boolean changed=confirming();
+          if(changed)select(url,device);
+          boolean setup=p.optBoolean("setup");
+          if(!setup)review="";
+          if(changed)updatePage("Node vinculat · Verificant l’accés al xat…");
+          if(p.optBoolean("available")||setup)open(true);
+          else{connecting=false;update("Node registrat sense xat. Genera un codi amb --limited per activar-lo.");}
+        }
+      }
+    }catch(Exception|StackOverflowError e){stop();update("Resposta de la Mica incompleta. Torna a connectar.");}
+  }
+  private void state(JSONObject p)throws JSONException{
+    probing=false;
+    String phase=p.getString("phase");
+    if("other".equals(phase)){stop();review="";update("Aquest node es va vincular amb un altre mòbil. Torna’l a vincular des d’aquí.");return;}
+    if("storage".equals(phase)||"error".equals(phase)){
+      stop();review="";update("La Mica no ha pogut desar la vinculació. Revisa la memòria del rellotge.");return;
+    }
+    if("expired".equals(phase)){stop();review="";update("Codi caducat. Genera’n un altre al VPS.");return;}
+    if("review".equals(phase)){
+      update("Confirma el VPS al rellotge · Ajustos → Node OpenClaw → Vincula");return;
+    }
+    if("empty".equals(phase)||p.optString("url").isEmpty()){
+      stop();review=observed=seenId="";
+      update("Aquesta Mica encara no té cap node. Escaneja el QR del VPS.");return;
+    }
+    String origin=SetupCode.endpoint(p.getString("url")),id=p.getString("id");
+    if(!id.matches("[0-9a-f]{64}"))return;
+    if(!p.optBoolean("setup")){observed=origin;seenId=id;}
+    if("paused".equals(phase)){
+      stop();paused=true;
+      if(saved(origin,id))prefs.edit().remove("nodePausePending").apply();
+      update("Node en pausa a la Mica.");return;
+    }
+    paused=false;
+    if("denied".equals(phase)){
+      stop();review="";update("OpenClaw ha rebutjat l’accés. Revisa el node o genera un altre codi --limited.");return;
+    }
+    boolean enrolling=review.equals(origin)&&p.optBoolean("setup")&&System.currentTimeMillis()<expires;
+    if(!enrolling&&(!saved(origin,id)||!active())){
+      if(!recoverable().isEmpty())update("Node desat a la Mica. Comprova l’adreça i activa’l.");
+      return;
+    }
+    if("wifi".equals(p.optString("route"))){
+      stop();update("El node va per Wi-Fi. Per utilitzar Pocket, prioritza Bluetooth als ajustos de la Mica.");return;
+    }
+    if(!"pocket".equals(p.optString("route"))||!p.optBoolean("enabled"))return;
+    long next=p.optLong("ticket");
+    if(next!=0&&next==endedTicket)return;
+    if(next==0){
+      if(!probing&&(!connecting||ticket!=0)){
+        stop();url=origin;device=id;
+        requestRoute();
+      }
+      return;
+    }
+    if(next==ticket&&origin.equals(url)&&id.equals(device))return;
+    stop();
+    url=origin;device=id;ticket=next;
+    open(false);
+  }
+  private void requestRoute(){
+    if(!ble.available()||(!review.equals(url)&&!(active()&&saved(url,device))))return;
+    if(confirming()&&System.currentTimeMillis()>=expires){review="";update("Codi caducat. Torna a escanejar el QR.");return;}
+    if(!send(packet("route","url",url,"id",device))){update("Espera que acabi la transferència i torna-hi.");return;}
+    connecting=true;int now=generation;
+    main.postDelayed(()->{if(generation==now&&ticket==0&&connecting){connecting=false;probe();}},6000);
+  }
+  private void open(boolean role){
+    connecting=true;
+    update(role?"Obrint el xat d’OpenClaw…":"Connectant la Mica al VPS…");
+    try{
+      long rid=1L+(UUID.randomUUID().getLeastSignificantBits()&0x7fffffffL);
+      NodeGateway socket=new NodeGateway(main,this,url,device,role,rid);
+      if(role)chat=socket;else node=socket;
+      main.postDelayed(()->{
+        if(current(socket)&&!(socket.chat?ready:registered))down(socket,"lost");
+      },23000);
+      socket.connect();
+    }catch(Exception e){stop();update("No s’ha pogut obrir la connexió segura.");}
+  }
+  private boolean current(NodeGateway s){return ble.available()&&ticket!=0&&(s==node||s==chat);}
+  public void challenge(NodeGateway socket,String nonce,long ts){
+    if(!current(socket))return;
+    if(!send(packet("sign","ticket",ticket,"rid",socket.request,"chat",socket.chat,"nonce",nonce,"ts",ts)))
+      down(socket,"lost");
+  }
+  public void grant(NodeGateway socket,JSONObject auth){
+    if(!current(socket))return;
+    if(!send(packet("grant","ticket",ticket,"rid",socket.request,"chat",socket.chat,"auth",auth)))
+      down(socket,"lost");
+  }
+  public void down(NodeGateway socket,String why){
+    if(!current(socket))return;
+    send(packet("failed","ticket",ticket,"rid",socket.request,"chat",socket.chat,"why",why));
+    boolean approval="approval".equals(why),denied="denied".equals(why);
+    boolean keepNode=socket.chat&&registered&&node!=null&&node.isOpen();
+    if(keepNode){
+      if(turn!=null)finish("",INTERRUPTED);
+      socket.end();chat=null;connecting=ready=false;
+    }else stop();
+    if(denied||"wire".equals(why)){
+      review="";
+      update(keepNode?"Node vinculat sense xat. Revisa els permisos o vincula amb --limited.":
+        "OpenClaw ha rebutjat la connexió. Comprova l’accés del node al VPS.");
+      return;
+    }
+    update(approval?"Al VPS, comprova «Mica» amb openclaw devices list i aprova la petició. Ho tornaré a provar.":
+      "tls".equals(why)?"Revisa el certificat TLS del VPS i l’hora del mòbil.":
+      "Sense resposta del VPS. Es tornarà a connectar sense repetir l’ordre.");
+    int now=generation;
+    int wait=approval?9000:Math.min(90000,3000<<Math.min(5,failures++));
+    main.postDelayed(()->{
+      if(now!=generation||!ble.available()||ready||connecting||(!active()&&!confirming()))return;
+      if(confirming()&&System.currentTimeMillis()>=expires){cancelPair();update("Codi caducat. Torna a escanejar el QR.");return;}
+      if(keepNode&&node!=null&&node.isOpen())open(true);else requestRoute();
+    },wait);
+  }
+
+  private static final class Call {
+    final String id=UUID.randomUUID().toString();
+    final long watch;
+    final CountDownLatch complete=new CountDownLatch(1);
+    volatile boolean cancelled;
+    byte[] clip;
+    String result="",error="";
+    Call(long wrist){watch=wrist;}
+  }
+  private void complete(Call work,String text,String problem){
+    if(work.clip!=null)java.util.Arrays.fill(work.clip,(byte)0);
+    work.result=text;work.error=problem;
+    if(work.watch!=0&&ticket!=0&&ble.available()){
+      // Limit the watch copy by UTF-8 bytes and JSON escaping. Never send
+      // prior turns, provider memory or tool events over this response.
+      int end=Math.min(text.length(),1350);
+      JSONObject reply;
+      do{
+        if(end>0&&Character.isHighSurrogate(text.charAt(end-1)))end--;
+        reply=packet("reply","ticket",ticket,"rid",work.watch,"text",text.substring(0,end));
+        if(reply.toString().getBytes(UTF_8).length<1950)break;
+        end=Math.max(0,end-80);
+      }while(true);
+      send(reply);
+    }
+    work.complete.countDown();
+  }
+  private void finish(String text,String problem){
+    Call work=turn;turn=null;
+    if(work!=null)complete(work,text,problem);
+  }
+  private void start(Call work,String question){
+    if(work.cancelled){complete(work,"",INTERRUPTED);return;}
+    if(!ready||chat==null||!ble.available()||!active()||!saved(url,device)){
+      complete(work,"",status);return;
+    }
+    if(turn!=null){complete(work,"","Espera que acabi la consulta anterior.");return;}
+    turn=work;
+    try{
+      if(work.clip==null)chat.ask(work.id,question);
+      else if(dictationEnabled()&&ble.address().equals(prefs.getString(Main.VOICE_PEER,"")))
+        chat.dictate(work.id,work.clip);
+      else{finish("","Autoritza la veu d’aquesta Mica a Ajustos.");return;}
+    }
+    catch(Exception e){finish("",INTERRUPTED);return;}
+    main.postDelayed(()->{if(turn==work)abort(work);},90000);
+  }
+  private void wrist(long request,String text){
+    if(request>0&&request<=0xffffffffL&&!text.trim().isEmpty()&&text.getBytes(UTF_8).length<=1024)
+      start(new Call(request),text);
+  }
+  public void answer(NodeGateway socket,String run,String text){
+    if(current(socket)&&turn!=null&&turn.id.equals(run)){
+      String error=turn.clip==null?INTERRUPTED:"Sense transcripció. Revisa la veu del VPS o tria el dictat local.";
+      finish(text,text.isEmpty()?error:"");
+    }
+  }
+  private void abort(Call work){
+    if(turn!=work)return;
+    if(chat!=null)chat.abort(work.id);
+    finish("",INTERRUPTED);
+  }
+  void cancel(){
+    if(Looper.myLooper()!=Looper.getMainLooper()){main.post(this::cancel);return;}
+    if(turn!=null&&turn.watch==0)abort(turn);
+  }
+  String ask(String question)throws Exception{
+    if(question.trim().isEmpty()||question.getBytes(UTF_8).length>96000)throw new Failure("Redueix el text i torna-hi.");
+    return submit(question,null);
+  }
+  boolean dictationEnabled(){return active()&&prefs.getBoolean("nodeSpeech",false);}
+  String dictate(byte[] pcm)throws Exception{
+    if(!dictationEnabled())throw new Failure("Activa la transcripció amb OpenClaw a Ajustos → Veu.");
+    return submit("",NodeDictation.encode(pcm));
+  }
+  private String submit(String question,byte[] audio)throws Exception{
+    Call work=new Call(0);
+    work.clip=audio;
+    main.post(()->start(work,question));
+    try{
+      if(!work.complete.await(94,TimeUnit.SECONDS))throw new Failure(INTERRUPTED);
+      if(!work.error.isEmpty())throw new Failure(work.error);
+      return work.result;
+    }finally{
+      work.cancelled=true;
+      main.post(()->abort(work));
+    }
+  }
+}

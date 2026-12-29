@@ -247,11 +247,12 @@ for(const width of [320,390,840,970,1440])test("workshop fits "+width+"px and st
 // or external artwork is consulted, and nothing is sent to a remote service.
 test("local conversion of v1 PNG and v2 WebP sheets preserves grid boundaries and rejects stray ink",async t=>{
   const {page,get,click,status,approve}=await workshop(t,"mascotes",390);
-  const generate=async(rows,format,problem=false)=>{
-    const image=await page.evaluate(([rows,format,problem])=>{
+  const generate=async(rows,format,problem=false,scale=1)=>{
+    const image=await page.evaluate(([rows,format,problem,scale])=>{
       const canvas=document.createElement("canvas");
-      canvas.width=1536;canvas.height=rows*208;
+      canvas.width=1536*scale;canvas.height=rows*208*scale;
       const c=canvas.getContext("2d");
+      c.scale(scale,scale);
       for(let y=0;y<rows;y++){
         for(let x=0;x<[6,8,8,4,5,8,6,6,6,8,8][y];x++){
           c.fillStyle="hsl("+((y*35+x*3)%360)+"deg,73%,58%)";
@@ -262,10 +263,21 @@ test("local conversion of v1 PNG and v2 WebP sheets preserves grid boundaries an
       }
       if(problem)c.fillRect(7*192+10,10,9,9);
       return canvas.toDataURL("image/"+format,.9);
-    },[rows,format,problem]);
+    },[rows,format,problem,scale]);
     assert.ok(image.startsWith("data:image/"+format+";base64,"));
     return {name:"Estel."+format,mimeType:"image/"+format,buffer:Buffer.from(image.split(",")[1],"base64")};
   };
+  const [picker]=await Promise.all([page.waitForEvent("filechooser"),click("#fromChatGPT")]);
+  const scaled=await generate(11,"png",false,0.5);
+  await picker.setFiles(scaled);
+  await status(/ChatGPT Pets · 73 fotogrames/);
+  assert.equal(await get("#recipe").textContent(),"ChatGPT Pets");
+  const first=await exportPet(page,click);
+  assert.equal(first[4],73);
+  await get("#coatFile").setInputFiles(scaled);
+  await status(/ChatGPT Pets · 73 fotogrames/);
+  assert.ok(await get("#coatLab").isHidden());
+  assert.deepEqual(await exportPet(page,click),first);
   await click("#fileTab");
   await get("#petFile").setInputFiles(await generate(9,"png",true));
   await status(/fora de les cel·les/);

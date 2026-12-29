@@ -29,6 +29,7 @@ namespace LabSerial {
 // Only a synthetic GATT transport. The instrumented ROM still calls the
 // firmware's writeCommand, notification, approval and persistence code.
 inline bool gatt;
+inline bool node;
 inline uint8_t bytes[172];
 inline uint16_t length;
 inline int packet(char *out,uint16_t *n){

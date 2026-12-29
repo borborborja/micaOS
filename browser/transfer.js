@@ -128,10 +128,16 @@ async function serialCommand(dev,command,accept,timeout=5000){
   }finally{clearTimeout(timer)}
 }
 const exact=(d,q,a)=>serialCommand(d,q,line=>line===a);
-async function boardStatus(dev,verify=true){
+async function usbStatus(dev){
   const status=await serialCommand(dev,"mica status",s=>/^MICA \S+ (ready|recovery) clock=/.test(s));
   const [,version,mode,...rest]=status.split(" ");
+  if(rest.some(s=>!/^[a-z]+=-?\d{1,10}$/.test(s))||new Set(rest.map(s=>s.split("=")[0])).size!==rest.length)
+    throw Error("Resposta USB incompleta. Revisa el cable.");
   const info=Object.fromEntries(rest.map(x=>x.split("=")));
+  return {version,mode,info};
+}
+async function boardStatus(dev,verify=true){
+  const {version,mode,info}=await usbStatus(dev);
   if(version!==$("build").textContent||mode!=="ready"||+info.flash!==33554432||!(+info.ram>=0x780000&&+info.ram<=8388608))
     throw Error("La placa o la versió no coincideixen. Instal·la el firmware d’aquest paquet.");
   if(info.lock!=="0"||!["0","1"].includes(info.radio))throw boardError("MICA ERR locked");
@@ -144,6 +150,52 @@ async function boardStatus(dev,verify=true){
     await exact(dev,"mica w","MICA WEB 1");
   }
   return info;
+}
+async function recoverUSB(setTime){
+  safeToReplace();
+  if(!navigator.serial)throw Error("Obre Mica Web a Chrome o Edge en un ordinador.");
+  const dev=usb={profile:{},decoder:new TextDecoder(),buffer:"",completed:[],working:true};
+  const advice=$("linkAdviceUSB");
+  advice.replaceChildren();
+  show("linkAdviceUSB",false);show("timeOnlyUSB",false);
+  $("usbNetworks").inert=$("selections").disabled=$("inspect").disabled=true;
+  micUI();
+  feedback("linkReportUSB","Tria el port de la Mica engegada.");
+  try{
+    await usbSession(dev);
+    if(setTime){
+      // Recheck hardware, image, lock and recorder on this connection. The
+      // virtual profile and any saved credentials never enter this payload.
+      await boardStatus(dev);
+      await configureBoard(dev,{});
+      dev.completed.push("hora");
+    }
+    const {version,mode,info}=await usbStatus(dev);
+    if(!/^\d[\w.-]{0,30}$/.test(version)||info.flash!=="33554432"||!(+info.ram>=0x780000&&+info.ram<=8388608)
+      ||["clock","wifi","lock","nvs","ota"].some(k=>!["0","1"].includes(info[k]))||!info.radio||!info.rec)
+      throw Error("No s’ha reconegut la Mica. Revisa el port USB.");
+    if(setTime&&info.clock!=="1")throw Error("No s’ha pogut verificar l’hora.");
+    const bluetooth=info.radio==="4",free=["0","1"].includes(info.radio);
+    const why=mode!=="ready"||info.nvs!=="1"?"Revisa el sistema i la memòria del rellotge abans de fer canvis.":
+      info.lock==="1"?"Desbloqueja la Mica i torna a revisar-la.":
+      info.rec!=="1"||info.ota==="1"?"Espera que acabi la gravació o l’actualització.":
+      bluetooth?"El Bluetooth està actiu. Obre Pocket → Rellotge i comprova si hi diu «Connectada». Si cal, toca Connecta per Bluetooth. Pocket sincronitza l’hora en connectar.":
+      !free?"Tanca el panell Wi-Fi o l’app que està fent servir la ràdio i torna-hi.":
+      !BOARD_HASH||version!==$("build").textContent?"Per enviar l’hora, obre Mica Web de la mateixa versió del rellotge.":"";
+    feedback("linkReportUSB",setTime?"Hora sincronitzada i verificada.":"Mica "+version+" · Comprovació sense canvis");
+    const line=s=>advice.append(node("p",s,"small"));
+    line([info.clock==="1"?"Hora vàlida":"Falta posar l’hora",info.wifi==="1"?"Wi-Fi desada":"Cap Wi-Fi desada",
+      bluetooth?"Bluetooth actiu":"Bluetooth inactiu"].join(" · "));
+    if(why)line(why);
+    else if(!setTime)line("Per posar l’hora d’aquest ordinador, torna a triar la Mica. Es conservaran el fus horari i els altres ajustos.");
+    if(free)line("Per tornar a Pocket, obre Bluetooth al rellotge i toca Connecta per Bluetooth al mòbil.");
+    if(info.wifi==="0")line("Sense mòbil, cal desar una xarxa de 2,4 GHz. Pots fer-ho a «Gestiona les xarxes Wi-Fi i les còpies per USB».");
+    show("linkAdviceUSB",true);show("timeOnlyUSB",!why&&!setTime);
+  }catch(e){
+    const message=e.name==="NotFoundError"?"No s’ha triat cap placa.":e.name==="NetworkError"?
+      "Tanca qualsevol altre programa que utilitzi el port USB i comprova el cable de dades.":e.message;
+    feedback("linkReportUSB",(dev.completed.length?"Hora enviada. ":"")+message,true);
+  }finally{await closeUSB()}
 }
 function usbStudio(dev){
   const service={
@@ -486,6 +538,8 @@ async function inspect(){
   }catch(e){transferFailure(dev,e);await closeUSB()}
 }
 function setupTransfer(){
+  operation("checkLinkUSB","linkReportUSB",()=>recoverUSB(false));
+  operation("timeOnlyUSB","linkReportUSB",()=>recoverUSB(true));
   operation("inspect","usbReport",inspect);
   $("transfer").onclick=async()=>{
     const dev=usb;

@@ -93,16 +93,18 @@ for before, after in (
     body = body.replace(before,after)
 catalogue.write_text('#include "casa_radio.h"\n#include <esp_rom_sys.h>\nnamespace Casa::Radio {bool joinDav(bool (*)());}\n'+body)
 sketch = OUT / "HaloWatch/HaloWatch.ino"
-for test in ("scenario.h", "portal_client.h", "home_client.h", "usb_client.h", "dav_client.h", "online_client.h", "catalogue_client.h"):
+for test in ("scenario.h", "portal_client.h", "home_client.h", "usb_client.h", "dav_client.h", "online_client.h", "catalogue_client.h", "node_client.h"):
     shutil.copyfile(HERE / test, sketch.with_name(test))
 shutil.copyfile(HERE / "routes.h", sketch.with_name("routes.h"))
 shutil.copyfile(HERE / "screen_lab.h", sketch.with_name("screen_lab.h"))
 shutil.copyfile(HERE / "panel_radio.cpp", sketch.parent / "src/panel_radio.cpp")
 shutil.copyfile(HERE / "casa_radio.cpp", sketch.parent / "src/casa_radio.cpp")
+shutil.copyfile(HERE / "node_radio.cpp", sketch.parent / "src/node_radio.cpp")
 text = sketch.read_text()
 assert text.count("void setup() {") == text.count("  Mica::poll();") == 1
 text = text.replace("void setup() {", '#include "scenario.h"\nvoid setup() {')
 text = text.replace("  Phone::poll();", "  if(!RouteLab::selected)Phone::poll();")
+text = text.replace("  Mica::poll();", "  if(NodeLab::selected())Mica::needsSync=false;\n  Mica::poll();")
 text = text.replace("  Mica::poll();", "  if(LabSerial::selected() || DavClient::selected() || OnlineClient::selected() || CatalogueClient::selected())Mica::needsSync=false;\n  Mica::poll();\n  scenario();")
 text = text.replace("static void update(float dt) {", "static void reminderCheck();\nstatic void update(float dt) {")
 text = text.replace("  clocks_tick();", "  clocks_tick();\n  reminderCheck();")

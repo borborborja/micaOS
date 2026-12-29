@@ -12,6 +12,7 @@
 #include "catalogue_client.h"
 #include "usb_client.h"
 #include "routes.h"
+#include "node_client.h"
 
 #define CHECK_CASE(expr) do { if (!(expr)) { \
   esp_rom_printf("MICA FAIL %d state=%d error=%d frames=%u\n", __LINE__, int(recordings_state()), \
@@ -227,6 +228,7 @@ static bool syntheticPin(bool rebooted) {
   return true;
 }
 static void scenario() {
+  if(NodeLab::scenario())return;
   if(ScreenLab::scenario())return;
   if(RouteLab::scenario())return;
   static const bool local=[](){

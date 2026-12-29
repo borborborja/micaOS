@@ -15,8 +15,10 @@ public class Check extends Instrumentation {
   private void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
   private boolean fixture,session,pocket;
   private String radio;
+  private int nodePort;
   @Override public void onCreate(Bundle args){
     radio=args==null?null:args.getString("netsim");
+    if(args!=null)nodePort=Integer.parseInt(args.getString("node","0"));
     pocket=args!=null&&"fixture".equals(args.getString("pocket"));
     fixture=args!=null&&"fixture".equals(args.getString("calendars"));
     session=args!=null&&"display".equals(args.getString("wrist"));
@@ -25,6 +27,9 @@ public class Check extends Instrumentation {
   @Override public void onStart(){
     Bundle r=new Bundle();
     try{
+      if(nodePort>0){
+        NodeCheck.integration(this,nodePort);r.putString("node","MICA NODE ANDROID PASS");finish(-1,r);return;
+      }
       if(radio!=null){new NetsimCheck(this).run(radio);r.putString("result","MICA NETSIM PASS");finish(-1,r);return;}
       if(pocket){relay();r.putString("result","MICA POCKET PASS");finish(-1,r);return;}
       if(Arrays.asList(getTargetContext().getAssets().list("")).contains("pocket.properties")){
@@ -35,6 +40,7 @@ public class Check extends Instrumentation {
       for(String bad:new String[]{"H1001:","H2413:A","H1500:A","H0024:Llum","H1011:🎤","H1012:a\n", "H1002:ççççççççççççç"})
         check(Appearance.parse(bad)==null,"Invalid style accepted");
       review();recording();commands();CalendarCheck.fixtures();packets();opus();brain();
+      NodeCheck.basic();r.putString("node","MICA NODE QR PASS");
       if(fixture){new CalendarCheck(this).run();new CalendarPageCheck(this).run();r.putString("calendar","MICA CALENDAR PASS");}
       new StudioCheck(this).run();r.putString("workshop","MICA WORKSHOP PASS");
       if(session){new CalendarCheck(this).service();r.putString("service","MICA WRIST PASS");}

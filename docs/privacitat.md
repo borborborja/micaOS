@@ -4,6 +4,10 @@ micaOS pot funcionar sense compte i sense serveis al núvol. Per començar amb e
 
 ## Què queda desat i què surt
 
+**Node OpenClaw.** La Mica conserva la identitat i els permisos del dispositiu a la memòria NVS. A Pocket, la càmera llegeix el QR localment. El mòbil recorda l’adreça i els identificadors necessaris per reprendre l’enllaç. Transporta els permisos mentre està connectat. Les preguntes, la memòria que hagis autoritzat i les respostes passen pel teu servidor. Amb Bluetooth pots activar l’enviament de fins a quinze segons d’àudio per pregunta al VPS. Amb Wi-Fi directe, la veu passa pel servei de transcripció del servidor. Si només vols enviar text, utilitza el teclat. Consulta [com retirar l’accés i quins permisos es demanen](openclaw-node.md#privacitat-i-límits).
+
+**Imatges de ChatGPT Pets.** La importació del full d’animacions funciona sense internet ni compte de ChatGPT. El taller converteix la imatge en una mascota de píxels i només transfereix la mascota si ho demanes. La imatge original no s’envia al catàleg ni a l’assistent.
+
 | Operació | Destí | Com es controla |
 |---|---|---|
 | Hora manual, caràcter i reaccions | Configuració local i estat del rellotge | No requereixen compte ni Wi-Fi. |

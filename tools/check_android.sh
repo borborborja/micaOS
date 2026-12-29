@@ -39,8 +39,9 @@ mkdir classes test dex
 printf '[req]\ndistinguished_name=dn\nx509_extensions=ext\n[dn]\n[ext]\nsubjectAltName=IP:127.0.0.1\nbasicConstraints=critical,CA:TRUE\n' > cal.cnf
 openssl req -newkey rsa:2048 -nodes -x509 -days 1 -subj '/CN=Calendar Fixture' -config cal.cnf -keyout cal.pem -out assets/test.crt 2>/dev/null
 openssl pkcs8 -topk8 -nocrypt -in cal.pem -outform DER -out assets/test.der
-javac --release 8 -encoding UTF-8 -classpath "$platform:$http" -d classes "$src"/*.java
-javac --release 8 -encoding UTF-8 -classpath "$platform:classes" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/CalendarPageCheck.java" "$base/tests/android/StudioCheck.java" "$base/tests/android/NetsimCheck.java" "$base/tests/android/DemoClock.java" "$base/tests/android/UsbInstallCheck.java"
+extra=$(python3 "$base/tools/android_libs.py")
+javac --release 8 -encoding UTF-8 -classpath "$platform:$http:$extra" -d classes "$src"/*.java
+javac --release 8 -encoding UTF-8 -classpath "$platform:classes:$extra" -d test "$base/tests/android/Check.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/CalendarPageCheck.java" "$base/tests/android/StudioCheck.java" "$base/tests/android/NetsimCheck.java" "$base/tests/android/DemoClock.java" "$base/tests/android/UsbInstallCheck.java" "$base/tests/android/NodeCheck.java"
 javac --release 8 -encoding UTF-8 -cp classes -d classes "$base/tests/android/WakeCheck.java" "$base/tests/android/InboxCheck.java"
 java -cp classes cat.micaos.pocket.WakeCheck
 java -cp classes cat.micaos.pocket.InboxCheck assets/test.ogg
@@ -87,4 +88,5 @@ else
   "${adb[@]}" shell am instrument -w cat.micaos.pocket.test/cat.micaos.pocket.Check | tee result.log
 fi
 grep -q 'MICA WORKSHOP PASS' result.log
+grep -q 'MICA NODE QR PASS' result.log
 grep -q 'MICA ANDROID PASS' result.log

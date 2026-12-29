@@ -1,7 +1,50 @@
 // Included from the QEMU-only copy of phone.cpp. The BLE host is emulated
 // over a local socket. No client of the shipping firmware can set these flags.
+#include "wifi_station.h"
+namespace NodeLab {void downstream(const char *msg);}
 namespace Phone {
 static int labCommand(const char *msg){
+  if(LabSerial::node){
+    namespace N=Mica::Node;
+    if(!strcmp(msg,"bond")){
+      // This block is compiled only into the isolated QEMU image.
+      Peer p;p.policy=Peer::Last;p.address[0]=42;
+      remember(p);
+      wanted=trusted=secure=subscribed=true;conn=1;
+      Mica::radio=Mica::Radio::Phone;
+      RouteLab::mobile=Mica::Connections::Mobile::Linked;
+      return 0;
+    }
+    if(!strcmp(msg,"drop")){
+      trusted=secure=subscribed=wanted=false;conn=BLE_HS_CONN_HANDLE_NONE;
+      ++session;Mica::radio=Mica::Radio::Off;
+      RouteLab::mobile=Mica::Connections::Mobile::Off;
+      return 0;
+    }
+    if(!strcmp(msg,"lock")){Mica::locked=true;return 0;}
+    if(!strcmp(msg,"unlock")){Mica::locked=false;return 0;}
+    if(!strcmp(msg,"allow")){
+      auto s=N::status();
+      if(!s.review)return 1;
+      N::action(N::Action::Allow,s.review);return 0;
+    }
+    if(!strcmp(msg,"ask"))return N::ask("node-fixture")?0:1;
+    if(!strcmp(msg,"voice"))return N::talk(true,true)?0:1;
+    if(!strcmp(msg,"silent"))return N::talk(true,false)?0:1;
+    if(!strcmp(msg,"release"))return N::talk(false,true)?0:1;
+    if(!strcmp(msg,"cancel")){N::cancelVoice();return 0;}
+    if(!strcmp(msg,"forget")){N::action(N::Action::Forget);return 0;}
+    if(!strcmp(msg,"status")){
+      auto s=N::status();
+      LabSerial::printf("R%u %d %d %d %d %d %u %s\n",unsigned(s.phase),
+        s.pocket,s.chat,s.thinking,s.reply,int(Mica::Connections::associated.load()),unsigned(s.voice),s.fingerprint);
+      return 0;
+    }
+    if(!strcmp(msg,"answer")){
+      char answer[96]={};
+      return N::answer(answer,sizeof(answer)) && !strcmp(answer,"node-ok")?0:1;
+    }
+  }
   if(!strcmp(msg,"connect")){
     // This transport replaces BLE_GAP_EVENT_CONNECT. Start a fresh handshake
     // window even when the previous browser session lasted over 65 seconds.
@@ -47,8 +90,11 @@ void LabSerial::pollGATT(){
     const char c=read();
     if(c=='\n'){
       scratch[pos]=0;
-      const int status=Phone::labCommand(scratch);
-      LabSerial::printf("A%d\n",status);
+      if(node && (scratch[0]=='T'||scratch[0]=='E'))NodeLab::downstream(scratch);
+      else {
+        const int status=Phone::labCommand(scratch);
+        LabSerial::printf("A%d\n",status);
+      }
       pos=0;
     }else if(pos+1<sizeof(scratch))scratch[pos++]=c;
   }

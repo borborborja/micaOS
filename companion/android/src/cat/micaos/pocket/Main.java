@@ -388,7 +388,7 @@ public final class Main extends Activity {
     notes=new File(getFilesDir(),"notes");notes.mkdirs();
     for(File f:Objects.requireNonNull(getCacheDir().listFiles()))if(f.getName().endsWith(".part")||
       f.getName().startsWith("mica-say-"))f.delete();
-    brain=new Brain(prefs);speech=new Spoken(this);link=WristService.attach(this);dashboard=new Dashboard(this);
+    brain=new Brain(prefs);speech=new Spoken(this);link=WristService.attach(this);brain.node=link.node;dashboard=new Dashboard(this);
     calendar=new CalendarPage(this);
     schedule=new AgendaSync(this,prefs,link,s->{status(s);calendar.status(s);});
     schedule.remote=calendar;
@@ -442,7 +442,7 @@ public final class Main extends Activity {
     searchId++;
     if(composer!=null){draft=composer.getText().toString();composer=null;}
     if(tab!=i){details="";stopPlayer();if(talkingHere!=null)cancelSpeech();}
-    tab=i;backupKeep=null;body.removeAllViews();nav.removeAllViews();
+    tab=i;nodeLabel=null;backupKeep=null;body.removeAllViews();nav.removeAllViews();
     for(final int j:new int[]{0,4,1,2,3}){
       final boolean selected=j==tab;
       LinearLayout item=put(nav,group(LinearLayout.VERTICAL),1);
@@ -807,7 +807,7 @@ public final class Main extends Activity {
   }
   private void chat(){
     int index=prefs.getInt("provider",0);
-    title("Parla amb la Mica",index==0?"Ordres locals actives. Prova «Afegeix llet a la llista de la compra».":Brain.providers[index]+"   ·   "+prefs.getString("model",""));
+    title("Parla amb la Mica",index==0?"Ordres locals actives. Prova «Afegeix llet a la llista de la compra».":index==ClawNode.INDEX?link.node.status:Brain.providers[index]+"   ·   "+prefs.getString("model",""));
     if(index==0)button(body,"Configura l’assistent",MINT,()->show(3));
     if(!chat.isEmpty()){
       button(body,"Esborra la conversa",INK,()->{cancelSpeech();chat.clear();show(1);});
@@ -852,11 +852,11 @@ public final class Main extends Activity {
       status("Escoltant · S’enviarà el text quan acabis.");
       speech.recognize(null,lang,text->ask(text,text,lang,false,false,true));
     }));
-    label(compose,index==PocketRelay.INDEX?"El xat del mòbil és temporal. Amb OpenClaw, el pont utilitza l’historial de la sessió de l’agent. La memòria és opcional.":"El xat és temporal. S’envien el missatge i fins a quatre torns anteriors. La memòria és opcional.",14,MUTED);
+    label(compose,index==ClawNode.INDEX?"La Mica i Pocket comparteixen una sessió al teu VPS. Si es talla la connexió, comprova el resultat abans de repetir una ordre.":index==PocketRelay.INDEX?"El xat del mòbil és temporal. Amb OpenClaw, el pont utilitza l’historial de la sessió de l’agent. La memòria és opcional.":"El xat és temporal. S’envien el missatge i fins a quatre torns anteriors. La memòria és opcional.",14,MUTED);
   }
   private TalkAudio talkingHere;
   private boolean watchSilent;
-  private boolean nativeSpeech(){return brain.relaySpeech() || brain.realtime();}
+  private boolean nativeSpeech(){return brain.relaySpeech() || brain.realtime() || link.node.dictationEnabled();}
   private boolean watchSpeaker(){return !watchSilent && prefs.getBoolean("read",true);}
   private void talkCard(LinearLayout compose) {
     tag(compose,"OPENCLAW REALTIME",MINT);
@@ -1002,22 +1002,26 @@ public final class Main extends Activity {
     if(reply&&brain.realtime()){
       realtime(audio,selected,true);return;
     }
-    if(reply&&brain.relaySpeech()){
+    final boolean useNode=link.node.dictationEnabled();
+    if(reply&&(useNode||brain.relaySpeech())){
       final int ticket=revision;
-      status("Whisper · Transcrivint al teu pont…");link.send("ADictant al pont…");
+      status(useNode?"OpenClaw · Transcrivint al VPS…":"Whisper · Transcrivint al teu pont…");
+      link.send(useNode?"ADictant a OpenClaw…":"ADictant al pont…");
       current=worker.submit(()->{
         try{
           if(Thread.currentThread().isInterrupted())return;
-          String text=brain.dictate(audio,selected);
+          String text=useNode?link.node.dictate(audio):brain.dictate(audio,selected);
           runOnUiThread(()->{
-            if(ticket!=revision||isDestroyed()||!link.connected||!voiceAllowed()||!brain.relaySpeech())return;
+            if(ticket!=revision||isDestroyed()||!link.connected||!voiceAllowed()||
+                !(useNode?link.node.dictationEnabled():brain.relaySpeech()))return;
             link.send("A"+Alerts.clean(text,110));ask(text,text,selected,true,false);
           });
         }catch(Exception e){
           runOnUiThread(()->{
             if(ticket!=revision||isDestroyed()||!link.connected)return;
-            link.send("ARevisa el pont a Pocket");
-            endSpeech(e instanceof PocketRelay.Failure?e.getMessage():"No s’ha pogut transcriure al pont.");
+            link.send(useNode?"ARevisa la veu del VPS":"ARevisa el pont a Pocket");
+            endSpeech(e instanceof PocketRelay.Failure||e instanceof ClawNode.Failure?e.getMessage():
+              useNode?"No s’ha pogut transcriure a OpenClaw.":"No s’ha pogut transcriure al pont.");
           });
         }finally{Arrays.fill(audio,(byte)0);}
       });
@@ -1220,7 +1224,7 @@ public final class Main extends Activity {
           if(ticket!=revision||isDestroyed())return;
           sending=false;
           if(reply&&link.connected)link.send("AComprova la IA al mòbil");
-          endSpeech(e instanceof PocketRelay.Failure || (e instanceof IllegalArgumentException&&e.getMessage()!=null&&e.getMessage().startsWith("Resposta HTTP"))?
+          endSpeech(e instanceof ClawNode.Failure || e instanceof PocketRelay.Failure || (e instanceof IllegalArgumentException&&e.getMessage()!=null&&e.getMessage().startsWith("Resposta HTTP"))?
             e.getMessage():"No hi ha resposta. Revisa la xarxa, el certificat i el model.");
           if(tab==1)show(1);
         });
@@ -1258,6 +1262,153 @@ public final class Main extends Activity {
         });
       }).show();
   }
+  private static final int SCAN_NODE=68;
+  private TextView nodeLabel;
+  private Button stopSetup,useNode;
+  void nodeStatus(String text,boolean refresh){
+    if(isDestroyed()||tearingDown)return;
+    if(refresh){
+      cancelSpeech();chat.clear();updateSharing();
+      if(tab==1||tab==3)show(tab);
+    }
+    if(nodeLabel!=null){
+      nodeLabel.setText(text);
+      stopSetup.setVisibility(link.node.confirming()?View.VISIBLE:View.GONE);
+      useNode.setVisibility(link.node.paired()||!link.node.recoverable().isEmpty()?View.VISIBLE:View.GONE);
+    }
+    if(refresh)status(text);
+  }
+  private void offerNode(String raw){
+    try{
+      SetupCode setup=SetupCode.parse(raw,System.currentTimeMillis());
+      if(!link.connected||link.watchLocked){nodeStatus(ClawNode.OFFLINE,false);return;}
+      String message=setup.url+"\n\nComprova que és el teu VPS. El rellotge hi registrarà un sol node amb accés al xat. "+
+        "Les consultes passaran per Pocket amb Bluetooth i directament pel Wi-Fi de la Mica quan vagis sense mòbil.\n\n"+
+        "El servidor conserva la sessió. Pocket transporta els permisos del dispositiu mentre està connectat. "+
+        "Després de vincular-lo, hauràs d’autoritzar la veu del canell si la vols fer servir.";
+      dialog("Vincula aquest servidor?",message,"Revisa a la Mica",()->{cancelSpeech();link.node.pair(setup);});
+    }catch(IllegalArgumentException ex){nodeStatus(ex.getMessage(),false);status(ex.getMessage());}
+  }
+  private void pasteNode(){
+    LinearLayout p=group(LinearLayout.VERTICAL);p.setPadding(dp(22),0,dp(22),0);
+    EditText e=input(p,"Codi temporal","",1);
+    e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+    e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+    e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8192)});
+    AlertDialog d=new AlertDialog.Builder(this).setTitle("Enganxa el codi d’OpenClaw")
+      .setMessage("Al VPS, afegeix --setup-code-only a l’ordre del QR. El codi caduca. No enganxis la clau del servidor.")
+      .setView(p).setNegativeButton("Cancel·la",null)
+      .setPositiveButton("Revisa el servidor",(dialog,w)->offerNode(e.getText().toString())).create();
+    d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+    d.setOnDismissListener(ignored->e.setText(""));
+    d.show();
+  }
+  private void nodeOptions(LinearLayout p){
+    ClawNode node=link.node;
+    label(p,"Un sol node al teu VPS",20,INK);
+    if(node.paired()){
+      String id=prefs.getString(ClawNode.ID,"");
+      label(p,node.display()+"  ·  "+id.substring(0,Math.min(id.length(),8)),14,MUTED);
+    }
+    nodeLabel=label(p,!link.connected?ClawNode.OFFLINE:link.watchLocked?"Desbloqueja la Mica.":
+      node.paired()||node.confirming()?node.status:"Vincula el rellotge amb el codi temporal del servidor.",15,MINT);
+    nodeLabel.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    stopSetup=button(p,"Cancel·la la vinculació",PEACH,node::cancelPair);
+    stopSetup.setVisibility(node.confirming()?View.VISIBLE:View.GONE);
+    useNode=button(p,node.active()?"Torna a connectar el node":"Activa el node desat",MINT,()->{
+      String origin=node.recoverable().isEmpty()?node.display():node.recoverable();
+      String id=node.recoverable().isEmpty()?prefs.getString(ClawNode.ID,""):node.observedId();
+      dialog("Utilitza aquest node?",origin+"\n\nEl xat es connectarà a aquest servidor amb la identitat de la Mica.",
+        "Activa",()->node.activate(origin,id));
+    });
+    useNode.setVisibility(node.paired()||!node.recoverable().isEmpty()?View.VISIBLE:View.GONE);
+    if(node.active())button(p,"Obre el xat",INK,()->show(1));
+    if(!link.connected)button(p,"Connecta per Bluetooth",MINT,()->show(0));
+    label(p,"1  ·  Genera el QR al VPS",17,INK);
+    TextView command=label(p,"openclaw qr --limited --url wss://el-teu-domini",14,MINT);
+    command.setTextIsSelectable(true);command.setTypeface(Typeface.MONOSPACE);
+    label(p,"Substitueix el domini pel del teu servidor. Fes servir una adreça segura amb certificat vàlid.",14,MUTED);
+    label(p,"2  ·  Amb la Mica desbloquejada",17,INK);
+    button(p,"Escaneja el QR",node.paired()?INK:MINT,()->{
+      if(!link.connected||link.watchLocked){nodeStatus("Connecta la Mica i desbloqueja-la abans d’escanejar.",false);return;}
+      startActivityForResult(new Intent(this,ScanNode.class),SCAN_NODE);
+    });
+    button(p,"Enganxa el codi",INK,this::pasteNode);
+    label(p,"3  ·  Confirma el servidor al rellotge",17,INK);
+    label(p,"A la Mica, obre Ajustos → Node OpenClaw. Si el VPS et demana permís, revisa «Mica» a openclaw devices list i aprova la petició.",14,MUTED);
+    label(p,"Quan vagis sense mòbil, la Mica necessita una xarxa Wi-Fi desada. Pots canviar la prioritat a Ajustos → Connexions del rellotge.",14,MUTED);
+    button(p,"Actualitza la Mica per USB",INK,this::openUsb);
+    if(node.paired())button(p,"Retira el node de Pocket",RED,()->
+      dialog("Retira l’accés d’aquest mòbil?","Per eliminar-lo també del rellotge, obre Ajustos → Node OpenClaw → Desvincula. Revoca l’accés al VPS si ja no el faràs servir.","Retira",node::forgetLocal));
+  }
+
+  private void assistant(LinearLayout ai){
+    int index=prefs.getInt("provider",0);
+    Spinner provider=select(ai,Brain.providers,index);
+    Button shortcut=button(ai,"Configura OpenClaw com a node",INK,()->provider.setSelection(ClawNode.INDEX));
+    LinearLayout nativePanel=put(ai,group(LinearLayout.VERTICAL),4);
+    nodeOptions(nativePanel);
+    LinearLayout bridge=put(ai,group(LinearLayout.VERTICAL),4);
+    button(bridge,"Vincula el pont",MINT,()->{
+      Intent open=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
+      try{startActivityForResult(open,12);}catch(ActivityNotFoundException e){status("Obre la invitació amb un gestor de fitxers.");}
+    });
+    if(brain.alternative()==PocketRelay.INDEX){
+      try{
+        PocketRelay relay=new PocketRelay(prefs.getString("relay",""),false);
+        label(bridge,relay.label()+"\nPetjada · "+relay.code,15,MINT);
+        label(bridge,"Revoca l’accés des de Mica Pont. Per eliminar la clau d’aquest mòbil, tria Sense enviament i desa.",14,MUTED);
+      }catch(Exception ex){label(bridge,"Torna a vincular el pont.",14,RED);}
+    }else label(bridge,"Per a Mica Pont, crea una invitació al teu ordinador i importa mica-pocket.json. Per a un VPS amb OpenClaw, tria Node de la Mica.",14,MUTED);
+    EditText endpoint=input(ai,"https://…/v1/chat/completions",prefs.getString("url",""),1);
+    endpoint.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+    EditText model=input(ai,"Identificador del model",prefs.getString("model",""),1);
+    EditText api=input(ai,prefs.contains("key")?"Clau desada · deixa en blanc per conservar-la":"Clau d’accés (si cal)","",1);
+    api.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+    TextView explain=label(ai,"",14,MUTED);
+    Button save=button(ai,"Desa l’assistent",MINT,()->{
+      try{
+        int which=provider.getSelectedItemPosition();
+        if(which==ClawNode.INDEX)return;
+        if(which==PocketRelay.INDEX){
+          if(index==which){status("Pont ja vinculat.");return;}
+          if(brain.alternative()!=which){status("Importa una invitació amb Vincula el pont.");return;}
+          cancelSpeech();link.node.pause();
+          prefs.edit().putInt("provider",which).putBoolean("remember",false).remove(VOICE_PEER).apply();
+          chat.clear();show(3);status("Mica Pont activat.");return;
+        }
+        String url=Brain.endpoint(which,endpoint.getText().toString());
+        String id=model.getText().toString().trim();
+        boolean changed=!url.equals(prefs.getString("url",""))||which!=index||!id.equals(prefs.getString("model",""));
+        cancelSpeech();brain.save(which,url,id,api.getText().toString().trim());
+        if(changed){chat.clear();prefs.edit().putBoolean("remember",false).remove(VOICE_PEER).apply();}
+        api.setText("");status("Configuració desada");show(3);
+      }catch(IllegalArgumentException ex){status(ex.getMessage());}
+       catch(Exception ex){status("Error en desar la clau al dispositiu.");}
+    });
+    provider.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+      public void onNothingSelected(AdapterView<?> v){}
+      public void onItemSelected(AdapterView<?> parent,View v,int which,long id){
+        boolean same=which==brain.alternative(),node=which==ClawNode.INDEX;
+        nativePanel.setVisibility(node?View.VISIBLE:View.GONE);
+        bridge.setVisibility(which==PocketRelay.INDEX?View.VISIBLE:View.GONE);
+        shortcut.setVisibility(node?View.GONE:View.VISIBLE);
+        explain.setVisibility(node?View.GONE:View.VISIBLE);
+        save.setVisibility(node||which==PocketRelay.INDEX&&!same?View.GONE:View.VISIBLE);
+        endpoint.setEnabled(which==1||which==5);
+        endpoint.setText(same?prefs.getString("url",""):Brain.urls[which]);
+        model.setText(same?prefs.getString("model",""):which==1?"openclaw:main":"");
+        api.setText("");
+        api.setHint(same&&prefs.contains("key")?"Clau desada · deixa en blanc per conservar-la":"Clau d’accés (si cal)");
+        for(View field:new View[]{endpoint,model,api})field.setVisibility(which==0||which==PocketRelay.INDEX||node?View.GONE:View.VISIBLE);
+        explain.setText(which==0?"Desa aquesta opció per esborrar la clau i desactivar les consultes.":
+          which==PocketRelay.INDEX?(same?"Mica Pont ja està vinculat.":"Prem Vincula el pont i tria el fitxer d’invitació.") :
+          which==1?"Activa Chat Completions a OpenClaw. Utilitza una passarel·la HTTPS amb permisos limitats. Evita la clau d’administració.":
+          "En desar, les consultes s’enviaran a aquest servei. Si canvies de destí caldrà reintroduir la clau.");
+        if(node&&link.connected&&!link.watchLocked&&!link.node.confirming())link.node.probe();
+      }
+    });
+  }
   private void settings(){
     String version="Mica Pocket";
     try {
@@ -1272,53 +1423,7 @@ public final class Main extends Activity {
     LinearLayout ai=card();
     tag(ai,"ASSISTENT",MINT);
     int index=prefs.getInt("provider",0);
-    button(ai,"Vincula el pont",MINT,()->{
-      Intent open=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
-      try{startActivityForResult(open,12);}catch(ActivityNotFoundException e){status("Obre la invitació amb un gestor de fitxers.");}
-    });
-    if(index==PocketRelay.INDEX){
-      try{
-        PocketRelay relay=new PocketRelay(prefs.getString("relay",""),false);
-        label(ai,relay.label()+"\nPetjada · "+relay.code,15,MINT);
-        label(ai,"Revoca l’accés des de Mica Pont. Per eliminar la clau d’aquest mòbil, tria Sense enviament i desa.",14,MUTED);
-      }catch(Exception ex){label(ai,"Torna a vincular el pont.",14,RED);}
-    }else label(ai,"Amb OpenClaw, Ollama o Apple Intelligence al teu ordinador, crea una invitació de deu minuts a Mica Pont i importa aquí mica-pocket.json.",14,MUTED);
-    Spinner provider=select(ai,Brain.providers,index);
-    EditText endpoint=input(ai,"https://…/v1/chat/completions",prefs.getString("url",""),1);
-    endpoint.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
-    EditText model=input(ai,"Identificador del model",prefs.getString("model",""),1);
-    EditText api=input(ai,prefs.contains("key")?"Clau desada · deixa en blanc per conservar-la":"Clau d’accés (si cal)","",1);
-    api.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-    TextView explain=label(ai,"",14,MUTED);
-    provider.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
-      public void onNothingSelected(AdapterView<?> v){}
-      public void onItemSelected(AdapterView<?> parent,View v,int which,long id){
-        boolean same=which==prefs.getInt("provider",0);
-        endpoint.setEnabled(which==1||which==5);
-        endpoint.setText(same?prefs.getString("url",""):Brain.urls[which]);
-        model.setText(same?prefs.getString("model",""):which==1?"openclaw:main":"");
-        api.setText("");
-        api.setHint(same&&prefs.contains("key")?"Clau desada · deixa en blanc per conservar-la":"Clau d’accés (si cal)");
-        for(View field:new View[]{endpoint,model,api})field.setVisibility(which==0||which==PocketRelay.INDEX?View.GONE:View.VISIBLE);
-        explain.setText(which==0?"Desa aquesta opció per esborrar la clau i desactivar les consultes.":
-          which==PocketRelay.INDEX?(same?"Mica Pont ja està vinculat.":"Prem Vincula el pont i tria el fitxer d’invitació.") :
-          which==1?"Activa Chat Completions a OpenClaw. Fes servir una passarel·la HTTPS amb permisos limitats. Evita la clau d’administració.":
-          "En desar, les consultes s’enviaran a aquest servei. Si canvies de destí caldrà reintroduir la clau.");
-      }
-    });
-    button(ai,"Desa l’assistent",MINT,()->{
-      try{
-        int which=provider.getSelectedItemPosition();
-        if(which==PocketRelay.INDEX){status(index==which?"Pont ja vinculat.":"Importa una invitació amb Vincula el pont.");return;}
-        String url=Brain.endpoint(which,endpoint.getText().toString());
-        String id=model.getText().toString().trim();
-        boolean changed=!url.equals(prefs.getString("url",""))||which!=index||!id.equals(prefs.getString("model",""));
-        cancelSpeech();brain.save(which,url,id,api.getText().toString().trim());
-        if(changed){chat.clear();prefs.edit().putBoolean("remember",false).remove(VOICE_PEER).apply();}
-        api.setText("");status("Configuració desada");show(3);
-      }catch(IllegalArgumentException ex){status(ex.getMessage());}
-       catch(Exception ex){status("Error en desar la clau al dispositiu.");}
-    });
+    assistant(ai);
     if(!brain.realtime()){
       lists(ai,"Memòria de l’assistent","memory");
       toggle(ai,"Inclou la memòria en cada consulta","remember",false);
@@ -1327,17 +1432,20 @@ public final class Main extends Activity {
     tag(audio,"VEU",VIOLET);
     if(brain.realtime()){
       label(audio,"OpenClaw Realtime processa la veu de cada pregunta. Al canell, deixa anar la mascota per enviar fins a 15 segons. La veu de resposta és la del proveïdor. Les notes llargues no s’hi envien.",15,MUTED);
-    }else if(index==PocketRelay.INDEX){
-      CheckBox relay=toggle(audio,"Envia la veu del canell a Whisper del meu pont","relaySpeech",false);
-      label(audio,"En activar-ho, cada pregunta del canell envia fins a 15 segons d’àudio al teu ordinador. Pocket interpreta el text abans de consultar el model. Les notes llargues no s’hi envien.",14,MUTED);
+    }else if(index==PocketRelay.INDEX||index==ClawNode.INDEX){
+      boolean node=index==ClawNode.INDEX;
+      String speechKey=node?"nodeSpeech":"relaySpeech";
+      CheckBox relay=toggle(audio,node?"Transcriu la veu del canell amb OpenClaw":"Envia la veu del canell a Whisper del meu pont",speechKey,false);
+      label(audio,node?"Amb Bluetooth, activa-ho si Android no reconeix el dictat de la Mica. Enviaràs fins a 15 segons d’àudio al teu VPS i al servei de transcripció que hi tinguis configurat. Les notes llargues queden fora. Sense el mòbil, la Mica fa servir sempre el VPS per Wi-Fi.":
+        "En activar-ho, cada pregunta del canell envia fins a 15 segons d’àudio al teu ordinador. Pocket interpreta el text abans de consultar el model. Les notes llargues no s’hi envien.",14,MUTED);
       relay.setOnCheckedChangeListener((v,on)->{
-        cancelSpeech();prefs.edit().putBoolean("relaySpeech",on).apply();
+        cancelSpeech();prefs.edit().putBoolean(speechKey,on).apply();
         if(!on&&link.authorized(VOICE_PEER)&&checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
           prefs.edit().remove(VOICE_PEER).apply();updateSharing();
         }
       });
     }
-    if(!brain.realtime())label(audio,"Android ha de tenir instal·lats el reconeixement i la veu locals. El servei pot ignorar l’entrada externa. Revisa el permís de micròfon.",14,MUTED);
+    if(!brain.realtime())label(audio,"Per al dictat local, instal·la el reconeixement de veu i revisa el permís de micròfon. Per sentir les respostes amb Bluetooth, instal·la una veu d’Android.",14,MUTED);
     Spinner language=select(audio,languageNames,prefs.getInt("lang",0));
     language.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
       public void onNothingSelected(AdapterView<?> parent){}
@@ -1762,6 +1870,10 @@ public final class Main extends Activity {
   }
   @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
     super.onActivityResult(requestCode,resultCode,data);
+    if(requestCode==SCAN_NODE){
+      if(resultCode==RESULT_OK&&data!=null&&data.hasExtra("setup"))offerNode(data.getStringExtra("setup"));
+      return;
+    }
     if(requestCode==19){
       if(resultCode==RESULT_OK)link.start();
       else {keepAfterPair=false;status("Activa el Bluetooth quan vulguis connectar la Mica.");}

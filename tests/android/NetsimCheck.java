@@ -329,6 +329,12 @@ final class NetsimCheck {
     studio.until("$('store').textContent.includes('HTTPS pública')");
     studio.js("$('shopBack').click()");
     studio.until("$('shopGrid')?.children.length===9");
+    studio.js("$('shop-pet').click()");
+    studio.until("!!$('shopImportPet') && $('shopGrid').children.length===3");
+    studio.js("($('petSheetFile').onclick=e=>e.preventDefault(),$('shopImportPet').click())");
+    studio.until("!$('pets').hidden && !$('file').hidden && $('store').hidden");
+    studio.js("$('backToPets').click()");
+    studio.until("!$('store').hidden && $('shopGrid').children.length===3");
     for(String[] data:new String[][]{
       {"face","aire_litoral","791c1826","0","2","10","9"},
       {"app","daus","829fba2a","0","2","0","14"},

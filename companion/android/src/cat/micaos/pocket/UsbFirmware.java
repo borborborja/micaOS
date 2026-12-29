@@ -60,7 +60,7 @@ final class UsbFirmware {
         !version.matches("[0-9.]+(-rc[0-9]+)?")||!hash(image).equals(metadata.getProperty("sha256"))||
         !hash(boot).equals(BOOT)||!hash(table).equals(TABLE))
       throw new IOException("El paquet de prova no és vàlid.");
-    return new UsbFirmware(image,boot,table,version+" · USB beta 5");
+    return new UsbFirmware(image,boot,table,version+" · USB beta 6");
   }
   static UsbFirmware release(byte[] blob,byte[] key)throws IOException{
     final String error="Cal un paquet .mica signat per micaOS per a la Waveshare 1.75C.";

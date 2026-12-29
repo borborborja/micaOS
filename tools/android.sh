@@ -17,6 +17,10 @@ temp=$(mktemp -d "$out/tmp.XXXXXX")
 trap 'rm -rf "$temp"' EXIT
 cd "$temp"
 mkdir classes dex assets
+extra=$(python3 "$src/../../tools/android_libs.py")
+IFS=: read -r -a jars <<< "$extra"
+mkdir -p META-INF/services
+printf '%s\n' org.slf4j.nop.NOPServiceProvider >META-INF/services/org.slf4j.spi.SLF4JServiceProvider
 if [[ $# != 0 && ( $# != 1 || "$1" != --with-firmware ) ]]; then
   echo 'Usage: tools/android.sh [--with-firmware]' >&2; exit 2
 fi
@@ -25,9 +29,10 @@ python3 "$src/../../tools/diary.py" "$temp/assets/Calendari.html"
 python3 "$src/../../tools/atelier.py" --android "$temp/assets/Taller.html"
 "$bt/aapt2" compile --dir "$src/res" -o res.zip
 "$bt/aapt2" link -I "$platform" --manifest "$src/AndroidManifest.xml" -A "$temp/assets" -o base.apk res.zip
-javac -encoding UTF-8 --release 8 -classpath "$platform:$http" -d classes "$src"/src/cat/micaos/pocket/*.java
+javac -encoding UTF-8 --release 8 -classpath "$platform:$http:$extra" -d classes "$src"/src/cat/micaos/pocket/*.java
 jar cf app.jar -C classes .
-"$bt/d8" --min-api 33 --lib "$platform" --lib "$http" --output dex app.jar
+"$bt/d8" --min-api 33 --lib "$platform" --lib "$http" --output dex app.jar "${jars[@]}"
+(export TZ=UTC && touch -t 200001010000 META-INF/services/* && zip -Xq base.apk META-INF/services/*)
 # Keep timestamps from changing the signed APK when reproducing the build.
 (cd dex && export TZ=UTC && touch -t 200001010000 classes*.dex && zip -Xq ../base.apk classes*.dex)
 "$bt/zipalign" -P 16 -f 4 base.apk aligned.apk

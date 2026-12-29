@@ -29,6 +29,11 @@ if(service.catalogue && service.tab==="store"){
       const body=el("div");body.append(el("b","",head),el("small","",sub));
       b.append(body,el("span","","›"));return b;
     }
+    const back=action("‹  Torna al catàleg",()=>{
+      if(busy||matching||painting)return;
+      changeTab("store");render();window.scrollTo(0,0);
+    },"link","backToPets");
+    $("pets").prepend(back);
     function header(title,back,extra){
       const line=el("div","shopTop");
       if(back){
@@ -130,6 +135,17 @@ if(service.catalogue && service.tab==="store"){
       pick.setAttribute("aria-label","Tria el repositori · "+repo.name);
       source.append(pick,el("small","",repo.builtin?"Inclòs a Pocket":new URL(repo.url).host));
       place.append(tabs,source);
+      if(kind==="pet"){
+        const local=textButton("Importa de ChatGPT Pets","PNG o WebP · Tria el full d’animacions",()=>{
+          if(busy||saving)return;
+          changeTab("pets");
+          if(tab!=="pets")return;
+          editView("file");window.scrollTo(0,0);
+          $("petSheetFile").click();
+        });
+        local.id="shopImportPet";
+        place.append(local);
+      }
       const results=el("div","shopGrid");results.id="shopGrid";
       if(repo.items.filter(x=>x.kind===kind).length>5){
         const input=el("input");input.type="search";input.id="shopSearch";input.placeholder="Cerca "+kinds[kind].toLowerCase();

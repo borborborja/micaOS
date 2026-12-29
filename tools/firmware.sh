@@ -46,6 +46,13 @@ done
 mkdir -p build
 python3 tools/embed.py
 node tools/lamp.cjs build/mica/include
+# dr_mp3 0.7.4, MIT-0. Only decode spoken replies returned by OpenClaw.
+decoder=build/mica/include/dr_mp3.h
+if [[ ! -s "$decoder" ]]; then
+  curl -fsSL --retry 3 'https://raw.githubusercontent.com/mackron/dr_libs/aec2dd20667f54acfdb66031217df6d240f56c52/dr_mp3.h' -o "$decoder.part"
+  mv "$decoder.part" "$decoder"
+fi
+echo "f5c8020eeebb79877184432efdd2651f24869f5bb8f379d45450fd0aed1ee915  $decoder" | shasum -a 256 -c -
 archive=build/opus.tar.gz
 if [[ ! -f $archive ]]; then
   curl -fsSL --retry 3 https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz -o "$archive.part"

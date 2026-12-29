@@ -26,6 +26,7 @@ async function smallReference(file){
   if(!file.size||file.size>20*1024*1024)throw Error("Tria una foto de fins a 20 MiB.");
   const data=new Uint8Array(await file.arrayBuffer());
   const [w,h,type]=referenceSize(data);
+  if(type!=="image/jpeg" && sheetRows(w,h) && await importPet(file,data,true))return null;
   if(!type)throw Error("Tria una foto JPEG, PNG o WebP. Si és HEIC, exporta-la primer com a JPEG.");
   if(Math.min(w,h)<32||Math.max(w,h)>8192||w*h>25000000)
     throw Error("Tria una foto de 32 píxels o més per costat, de fins a 25 megapíxels i 8.192 píxels per costat.");
@@ -200,6 +201,7 @@ function setupCoat(){
     petTask(async()=>{
       report("Preparant la foto en local…");
       const image=await smallReference(f);
+      if(!image)return;
       if(removed){image.width=image.height=1;return}
       reset();source=image;
       base=importMode?{...defaults,species:"gat"}:{...config};

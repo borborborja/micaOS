@@ -46,6 +46,9 @@
 #store .shopRow{padding:2px 0;text-align:left;background:transparent;border:0;color:var(--ink);width:100%;border-radius:7px}
 #store .shopRow span{font-size:28px;color:var(--teal)}
 #store .shopRow b{font-size:18px}
+#store #shopImportPet{padding:13px 15px;margin:2px 0 15px;border-radius:17px;background:#1a2e2e;border:1px solid #2d4943}
+#store #shopImportPet b{color:var(--teal);font-size:16px}
+.shopping #backToPets{margin-bottom:8px}
 #store .shopUrl{word-break:break-all;color:#9eb0ae;font-size:13px;user-select:text}
 #store #repoUrl{background:#11191a;font-size:15px;margin:9px 0 3px}
 #store .shopLocal label{color:var(--ink);font-size:17px}

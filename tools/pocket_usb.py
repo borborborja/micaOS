@@ -19,8 +19,10 @@ def build(assets, with_firmware):
     shutil.copyfile(ROOT / "LICENSE", notices / "micaOS.txt")
     shutil.copyfile(ROOT / "docs" / "credits.md", notices / "credits.md")
     for name in ("ical-js-MPL-2.0.txt", "Apache-2.0.txt", "Arduino-ESP32-LGPL-2.1.md",
-                 "FontAwesome.txt", "GoogleSansFlex-OFL.txt", "opus.txt"):
+                 "FontAwesome.txt", "GoogleSansFlex-OFL.txt", "opus.txt", "Java-WebSocket-MIT.txt", "SLF4J-MIT.txt",
+                 "dr_mp3-MIT-0.txt", "libsodium-ISC.txt", "cJSON-MIT.txt"):
         shutil.copyfile(ROOT / "licenses" / name, notices / name)
+    (notices / "ZXing.txt").write_text("ZXing Core 3.6.0 · Copyright ZXing authors · Apache License 2.0\n", encoding="utf-8")
     key = base64.b64decode((ROOT / "tools/ota-release.spki").read_text().strip(), validate=True)
     (assets / "mica-release.der").write_bytes(key)
     if not with_firmware:

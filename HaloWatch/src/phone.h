@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include <stddef.h>
 #include "connections.h"
 namespace Phone {
 enum Mode { Off, Starting, Advertising, Connected, Busy, Error };
@@ -33,4 +34,7 @@ namespace Phone {
 bool backupReady();
 bool backupSend(const void *p,unsigned n,uint32_t epoch);
 uint32_t backupEpoch();
+// OpenClaw grants belong to a specific authenticated, bonded handset.
+uint32_t nodePeer(uint8_t peer[7]);
+bool nodeSend(const void *p,size_t n,uint32_t epoch);
 }

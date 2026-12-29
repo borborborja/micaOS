@@ -205,11 +205,12 @@ function revealDesign() {
   if(service.reveal)service.reveal();
   else $("pets").scrollIntoView({block:"start",behavior:"auto"});
 }
+let petSheet=false;
 function updateSpec() {
   if(!atlas)return;
   titlePet();
   $("size").textContent=atlas[4]+" fotogrames · "+format(atlas.length);
-  $("recipe").textContent=importMode?"Full importat":choices.species.find(x=>x[0]===config.species)[1]+" · "+$("nature").selectedOptions[0].text;
+  $("recipe").textContent=importMode?(petSheet?"ChatGPT Pets":"Full importat"):choices.species.find(x=>x[0]===config.species)[1]+" · "+$("nature").selectedOptions[0].text;
   $("pose").lastElementChild.disabled=atlas[4]===57;
   if($("pose").value==="9" && atlas[4]===57)$("pose").value="0";
   for(const b of $("swatches").children)b.setAttribute("aria-pressed",b.dataset.color===config.bodyColor);
@@ -232,8 +233,9 @@ function changeDesign(recipe) {
   if(checked.name)$("petName").value=checked.name;
   atlas=generate(config);editView(editing);updateSpec();
 }
-function applyFile(bytes){
+function applyFile(bytes,sheet=false){
   const info=mpxInfo(bytes);
+  petSheet=sheet;
   importMode=true;atlas=bytes.slice();$("petName").value=info.name;
   $("nature").value=info.nature;
   const palette=$("recolor");palette.replaceChildren();
@@ -405,15 +407,14 @@ function setupCreator(){
     catch(e){report(e.message,true);$("petName").focus()}
   };
   $("petImport").onclick=()=>$("petFile").click();
-  $("petFile").onchange=e=>{
+  $("fromChatGPT").onclick=$("importChatGPT").onclick=()=>$("petSheetFile").click();
+  $("petSheetFile").onchange=$("petFile").onchange=e=>{
     const file=e.target.files[0];e.target.value="";
-    if(!file)return;
+    if(!file||removed||painting||matching||busy)return;
     petTask(async()=>{
+      if(!file.size||file.size>20*1024*1024)throw Error("Tria una mascota de fins a 20 MiB.");
       report("Preparant els fotogrames…");
-      const bytes=await readPet(file);
-      if(removed)return;
-      applyFile(bytes);revealDesign();
-      report("Importació completada. Comprova les animacions abans d’enviar-les.");
+      await importPet(file,new Uint8Array(await file.arrayBuffer()));
     });
   };
   $("exportPet").onclick=()=>petTask(async()=>{

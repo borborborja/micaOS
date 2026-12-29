@@ -307,6 +307,10 @@
       <label for="prompt">Com te la imagines?</label>
       <textarea id="prompt" rows="2" maxlength="400" placeholder="Una guineu taronja amb ulleres i un mocador blau, ben curiosa"></textarea>
       <div class="flex fills"><button type="button" class="ghost" id="create">Crea-la en local</button><button type="button" id="imagine" class="ghost" hidden>Amb IA</button></div>
+      <button type="button" class="photoChoice wide" id="fromChatGPT">
+        <svg aria-hidden="true" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="18" rx="3"/><path d="M2 8h20M2 16h20M8 3v5m8-5v5M8 16v5m8-5v5"/><path fill="currentColor" stroke="none" d="M10 9.5v5l5-2.5z"/></svg>
+        <span>Mascota de ChatGPT<small>Importa el full d’animacions PNG o WebP</small></span><b aria-hidden="true">›</b>
+      </button>
       <button type="button" class="photoChoice wide" id="fromPhoto">
         <svg aria-hidden="true" width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.6"/><path d="m3.7 17 4-4.1 3.2 3.2 5.2-5.3 4.7 4.9"/></svg>
         <span>Des d’una foto<small>Colors i taques del teu animal, en local</small></span><b aria-hidden="true">›</b>
@@ -327,10 +331,12 @@
       <div id="recolor" hidden></div>
     </div>
     <div id="file" hidden>
-      <p>Tria una mascota de micaOS o un full d’animacions propi de Pets en PNG o WebP, amb fons transparent. La conversió es fa aquí.</p>
+      <button id="importChatGPT" type="button" class="primary wide">Importa de ChatGPT Pets</button>
+      <input id="petSheetFile" type="file" accept="image/png,image/webp" hidden aria-label="Full de ChatGPT Pets">
+      <p class="tip">Tria la imatge completa amb 8 columnes i 9 o 11 files. El fons ha de ser transparent. Pocket conserva els moviments i fa la conversió en local.</p>
       <button id="petImport" type="button" class="ghost wide">Tria un fitxer</button>
       <input id="petFile" type="file" hidden aria-label="Tria una mascota">
-      <p class="tip">Formats admesos · .micapet o imatge de 1.536 × 1.872 o 1.536 × 2.288 píxels. Fins a 20 MiB.</p>
+      <p class="tip">També pots obrir un fitxer .micapet. Màxim 20 MiB. Per als fulls, es recomana el PNG o WebP original de 1.536 × 1.872 o 1.536 × 2.288 píxels.</p>
       <button id="importPhoto" type="button" class="link wide">Crea el pelatge a partir d’una foto</button>
       <p class="tip">Pots triar una foto de cara en JPEG, PNG o WebP de fins a 20 MiB i 25 megapíxels. Es processa en local.</p>
     </div>

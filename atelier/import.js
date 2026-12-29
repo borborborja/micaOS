@@ -79,10 +79,19 @@ function reducedPalette(pixels) {
   };
   return {colors,indices:pixels.map(nearest)};
 }
-async function fromAtlas(data) {
+// ChatGPT Pets uses eight columns of 192 x 208 cells. Some pickers resize
+// the whole PNG/WebP and round a dimension. Never infer poses from a portrait.
+function sheetRows(w,h){
+  if(!(w>=384 && w<=3072 && h>0))return 0;
+  return [9,11].find(n=>Math.abs(h-w*208*n/1536)<=1)||0;
+}
+async function fromAtlas(data,detect=false) {
   const [w,h,mime]=dimensions(data);
-  if(w!==1536 || ![1872,2288].includes(h))
-    throw Error("Tria un full de Pets en PNG o WebP de 1.536 × 1.872 o 1.536 × 2.288 píxels.");
+  const rows=sheetRows(w,h);
+  if(!rows){
+    if(detect)return null;
+    throw Error("Tria el full complet de ChatGPT Pets en PNG o WebP transparent, amb 8 columnes i 9 o 11 files. Per a un retrat, toca «Des d’una foto».");
+  }
   const blob=new Blob([data],{type:mime});
   const image=await createImageBitmap(blob);
   try {
@@ -92,19 +101,26 @@ async function fromAtlas(data) {
     const full=source.getContext("2d",{willReadFrequently:true}),ctx=dest.getContext("2d",{willReadFrequently:true});
     ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
     const pixels=[];
-    for(let row=0;row<h/208;row++){
+    for(let row=0;row<rows;row++){
       for(let col=0;col<8;col++) {
         const used=col<offsets[row+1]-offsets[row];
         full.clearRect(0,0,192,208);
-        full.drawImage(image,col*192,row*208,192,208,0,0,192,208);
+        const x=Math.round(col*w/8),y=Math.round(row*h/rows);
+        full.drawImage(image,x,y,Math.round((col+1)*w/8)-x,Math.round((row+1)*h/rows)-y,0,0,192,208);
         const rgba=full.getImageData(0,0,192,208).data;
         let occupied=0;
-        for(let i=3;i<rgba.length;i+=4)if(rgba[i])++occupied;
+        for(let i=3;i<rgba.length;i+=4)if(rgba[i]>8)++occupied;
         if(!used) {
-          if(occupied)throw Error("La fila "+(row+1)+" conté píxels fora de les cel·les d’animació.");
+          if(occupied){
+            if(detect&&row===0)return null;
+            throw Error("La fila "+(row+1)+" conté píxels fora de les cel·les d’animació. Tria el full original sense retallar.");
+          }
           continue;
         }
-        if(!occupied || occupied===192*208)throw Error("Falta transparència o un fotograma a la fila "+(row+1)+".");
+        if(!occupied || occupied===192*208){
+          if(detect&&row===0)return null;
+          throw Error("Falta transparència o un fotograma a la fila "+(row+1)+". Descarrega el PNG o WebP original de la mascota.");
+        }
         ctx.clearRect(0,0,36,39);ctx.drawImage(source,0,0,36,39);
         const sample=ctx.getImageData(0,0,36,39).data;
         let ink=0;
@@ -118,21 +134,24 @@ async function fromAtlas(data) {
       await delay(0);
     }
     const {colors,indices}=reducedPalette(pixels);
-    const count=h===2288?73:57,bytes=new Uint8Array(80+count*702);
+    const count=offsets[rows],bytes=new Uint8Array(80+count*702);
     bytes.set([77,80,88,49,count]);bytes.set(colors.flat(),35);
     for(let j=0;j<indices.length;j+=2)bytes[80+j/2]=(indices[j]<<4)|indices[j+1];
     return named(bytes,"Mica","0");
   } finally {image.close()}
 }
-async function readPet(file) {
-  if(file.size>20*1024*1024)throw Error("La imatge supera els 20 MiB.");
-  const data=new Uint8Array(await file.arrayBuffer());
-  const original=data[0]===77 && data[1]===80;
-  const bytes=original?data:await fromAtlas(data);
+async function importPet(file,data,detect=false) {
+  const original=!detect&&data[0]===77 && data[1]===80;
+  const bytes=original?data:await fromAtlas(data,detect);
+  if(!bytes)return false;
+  if(removed)return true;
   const info=mpxInfo(bytes);
-  if(!original){
-    const stem=trimName(file.name.replace(/\.[^.]+$/,""));
-    if(label(stem,24))return named(bytes,stem,info.nature);
-  }
-  return bytes;
+  const stem=trimName(file.name.replace(/\.[^.]+$/,""));
+  const rename=!original && label(stem,24) && !/chatgpt/i.test(stem);
+  if(!original)$("pose").value="0";
+  applyFile(rename?named(bytes,stem,info.nature):bytes,!original);
+  revealDesign();
+  report(original?"Importació completada. Comprova les animacions abans d’enviar-les.":
+    "Importació completada · ChatGPT Pets · "+info.count+" fotogrames. Prova les animacions i posa-li un nom.");
+  return true;
 }

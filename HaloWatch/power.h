@@ -261,7 +261,8 @@ static bool boot_action(bool click,bool down) {
     cancel_keys();
     return false;
   }
-  if (assistantShown && (assistant_mobile() || (ptMode && WatchClaw::active()))) {
+  if (assistantShown && (assistant_mobile() || (ptMode && WatchClaw::active()) ||
+      (assistant_node(Mica::Node::status()) && Mica::Node::status().chat))) {
     bootKey.reset();
     if (click && !pressing) {assistant_hold(true);pressBoot=pressing;bootLatched=false;}
     return false;

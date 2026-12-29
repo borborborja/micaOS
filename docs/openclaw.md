@@ -1,5 +1,9 @@
 # Veu i OpenClaw
 
+**Tens OpenClaw en un VPS i la Mica a mà?** Consulta [Un sol node amb Pocket i Wi-Fi](openclaw-node.md). Amb Pocket per Android i el firmware USB beta 6 pots escanejar el QR del servidor, parlar amb l’assistent i continuar pel Wi-Fi de la Mica sense tenir un ordinador de pont.
+
+## Conversa amb Mica Pont
+
 Per parlar amb la veu del teu OpenClaw, tria **OpenClaw · Realtime Talk** a Mica Pont. Pots mantenir el Bluetooth amb Pocket o connectar el rellotge per Wi-Fi sense el mòbil. En tots dos casos el pont s’ha d’estar executant en un ordinador accessible. [Configura Realtime](#openclaw-realtime).
 
 La ruta **OpenClaw · agent amb veu local** s’ha provat de punta a punta amb el client C++ del rellotge executat al Mac i àudio de mostra. El rellotge obre una connexió TLS al pont. El pont transcriu l’àudio amb Whisper, detecta les ordres locals i envia les altres preguntes a la sessió d’OpenClaw que hagis triat. La resposta torna com a text i, si hi ha una veu disponible, com a àudio. El pont necessita un ordinador engegat. Si prefereixes portar només el telèfon, pots fer servir [Mica Pocket per Bluetooth](pocket.md).

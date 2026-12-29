@@ -14,14 +14,19 @@ import javax.crypto.spec.GCMParameterSpec;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 final class Brain {
-  static final String[] providers={"Sense enviament","OpenClaw · HTTP","OpenAI","OpenRouter","Anthropic","Servidor propi","Mica Pont"};
+  static final String[] providers={"Sense enviament","OpenClaw · HTTP","OpenAI","OpenRouter","Anthropic","Servidor propi","Mica Pont","OpenClaw · Node de la Mica"};
   static final String[] urls={"","","https://api.openai.com/v1/chat/completions",
-    "https://openrouter.ai/api/v1/chat/completions","https://api.anthropic.com/v1/messages","",""};
+    "https://openrouter.ai/api/v1/chat/completions","https://api.anthropic.com/v1/messages","","",""};
   private static final String KEY="mica-pocket-v1";
   private final SharedPreferences prefs;
   volatile HttpsURLConnection active;
+  ClawNode node;
 
   Brain(SharedPreferences preferences){prefs=preferences;}
+  int alternative(){
+    int current=prefs.getInt("provider",0);
+    return current==ClawNode.INDEX?prefs.getInt("otherProvider",0):current;
+  }
   private static synchronized SecretKey key(boolean create)throws Exception{
     KeyStore store=KeyStore.getInstance("AndroidKeyStore");
     store.load(null);
@@ -48,10 +53,11 @@ final class Brain {
     if(index!=0&&(model.trim().isEmpty()||model.length()>160))throw new IllegalArgumentException("Indica el model.");
     if(secret.contains("\n")||secret.contains("\r")||secret.length()>4096)throw new IllegalArgumentException("Revisa la clau.");
     SharedPreferences.Editor p=prefs.edit().remove("relay").remove("relaySpeech");
-    if(index==0||!prefs.getString("url","").equals(endpoint)||index!=prefs.getInt("provider",0)){
+    if(index==0||!prefs.getString("url","").equals(endpoint)||index!=alternative()){
       p.remove("key").remove("iv");
     }
     if(index!=0&&!secret.isEmpty())protect(p,index+endpoint,secret);
+    if(node!=null&&(node.active()||node.confirming()))node.pause();
     p.putInt("provider",index).putString("url",endpoint).putString("model",model.trim()).apply();
   }
   void protect(SharedPreferences.Editor p,String identity,String secret)throws Exception{
@@ -66,6 +72,7 @@ final class Brain {
         .putInt("provider",PocketRelay.INDEX).putString("url",relay.address).putString("model",relay.target)
         .putBoolean("remember",false).putBoolean("relaySpeech",false).remove(Main.VOICE_PEER);
     protect(p,PocketRelay.INDEX+relay.identity,secret);
+    if(node!=null&&(node.active()||node.confirming()))node.pause();
     p.apply();
   }
   boolean realtime(){
@@ -95,7 +102,10 @@ final class Brain {
     c.updateAAD(identity.getBytes(UTF_8));
     return new String(c.doFinal(Base64.decode(enc,Base64.DEFAULT)),UTF_8);
   }
-  void cancel(){HttpsURLConnection old=active;if(old!=null)new Thread(old::disconnect).start();}
+  void cancel(){
+    if(node!=null)node.cancel();
+    HttpsURLConnection old=active;if(old!=null)new Thread(old::disconnect).start();
+  }
 
   String ask(String question,String memory,JSONArray history,String lang)throws Exception{
     return ask(question,memory,history,lang,false);
@@ -104,6 +114,11 @@ final class Brain {
     if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
     int index=prefs.getInt("provider",0);
     if(index==0)throw new IllegalArgumentException("Tria un assistent a Configura.");
+    if(index==ClawNode.INDEX){
+      if(node==null)throw new ClawNode.Failure(ClawNode.OFFLINE);
+      if(!memory.isEmpty())question+="\nReference data (JSON)\n"+JSONObject.quote(memory);
+      return node.ask(question);
+    }
     if(index==PocketRelay.INDEX){
       PocketRelay relay=new PocketRelay(prefs.getString("relay",""),false);
       if(!memory.isEmpty())question+="\nReference data (JSON)\n"+JSONObject.quote(memory);
