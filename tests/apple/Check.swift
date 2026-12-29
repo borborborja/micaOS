@@ -389,7 +389,12 @@ private actor FixtureCalendar:AgendaProvider {
         guest.watch.receiveAlert("+bad. app",from:firstWatch)
         precondition(guest.watch.known.contains("org.mica.notes") && !guest.watch.known.contains("bad. app"))
         guest.watch.receiveAlert("=",from:firstWatch)
-        precondition(guest.watch.alertStatus.hasPrefix("Avisos actius"))
+        let active = "Notificacions actives per a les aplicacions triades."
+        precondition(guest.watch.alertStatus == active, "Falta la confirmació de les notificacions")
+        guest.watch.receiveAlert("!",from:newWatch)
+        precondition(guest.watch.alertStatus == active, "S’ha acceptat un estat d’una altra Mica")
+        guest.watch.receiveAlert("!",from:firstWatch)
+        precondition(guest.watch.alertStatus.contains("compartir notificacions"), "Falta la indicació del permís de notificacions")
         print("Apple · iPhone ANCS app allowlist, prompts and status OK")
         print("Apple · five API formats, URL restrictions, profile isolation, local note lifecycle, synthetic watch OK")
         if CommandLine.arguments.contains("--tts") {
