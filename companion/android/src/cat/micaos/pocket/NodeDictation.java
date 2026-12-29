@@ -8,11 +8,34 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 // One opt-in push-to-talk session on the already authenticated operator
 // socket. It can only produce a transcript. It never submits a chat turn.
 final class NodeDictation {
+  // Append only. Diagnostics record these local codes, never VPS messages.
+  enum Result {
+    AVAILABLE("El VPS ha obert el dictat i l’ha tancat sense rebre àudio."),
+    TRANSCRIBED("Transcripció rebuda."),
+    PROVIDER("Falta un proveïdor de transcripció a OpenClaw. Configura’l al VPS o tria el dictat local si està disponible."),
+    UNAVAILABLE("El servei de transcripció del VPS no està disponible. Comprova el proveïdor de veu d’OpenClaw."),
+    PERMISSION("El VPS ha denegat l’accés a Talk. Comprova els permisos del node."),
+    FORMAT("El format de veu del VPS no és compatible. Cal G.711 μ-law a 8 kHz per gateway-relay."),
+    EMPTY("No s’ha detectat veu. Mantén premuda la mascota mentre parles i deixa-la anar quan acabis."),
+    FAILED("No s’ha pogut completar el dictat. Revisa Talk al VPS i torna a provar-ho."),
+    TIMEOUT("El VPS no ha confirmat la sessió de dictat a temps. Comprova el servei de veu d’OpenClaw.");
+    final String hint;
+    Result(String s){hint=s;}
+    static Result error(JSONObject error){
+      if(error==null)return FAILED;
+      String message=error.optString("message").toLowerCase(java.util.Locale.ROOT);
+      if(message.contains("no realtime transcription provider")||message.contains("no transcription provider"))
+        return PROVIDER;
+      if(message.contains("missing scope")||"FORBIDDEN".equals(error.optString("code")))return PERMISSION;
+      return "UNAVAILABLE".equals(error.optString("code"))?UNAVAILABLE:FAILED;
+    }
+  }
+  Result result=Result.FAILED;
   private final NodeGateway socket;
   private final String run;
   private final byte[] clip;
   private int offset, seq;
-  private String sid="",early="",pending="",text="";
+  private String sid="",eventId="",early="",pending="",text="";
   private boolean ready,draining;
 
   static int mulaw(int value){
@@ -48,6 +71,8 @@ final class NodeDictation {
     JSONObject p=new JSONObject().put("sessionId",sid);
     if(offset==clip.length){
       draining=true;
+      // Only the explicit, audio-free check can have a zero-length clip.
+      if(clip.length==0)p.put("discard",true);
       send("close",p);
     }else{
       int count=Math.min(6000,clip.length-offset);
@@ -62,14 +87,20 @@ final class NodeDictation {
     if("res".equals(msg.optString("type"))){
       if(pending.isEmpty()||!pending.equals(msg.optString("id")))return null;
       pending="";
-      if(!msg.optBoolean("ok"))return "";
+      if(!msg.optBoolean("ok")){result=Result.error(msg.optJSONObject("error"));return "";}
       if(sid.isEmpty()){
         if(p==null)return "";
-        String id=p.optString("transcriptionSessionId",p.optString("sessionId"));
+        String id=p.optString("sessionId",p.optString("transcriptionSessionId"));
+        eventId=p.optString("transcriptionSessionId",id);
         JSONObject format=p.optJSONObject("audio");
-        if(!id.matches("[A-Za-z0-9._-]{1,127}")||format==null||
-            !"g711_ulaw".equals(format.optString("inputEncoding"))||format.optInt("inputSampleRateHz")!=8000)return "";
-        sid=id;ready=sid.equals(early);
+        if(!id.matches("[A-Za-z0-9._-]{1,127}")||!eventId.matches("[A-Za-z0-9._-]{1,127}"))return "";
+        sid=id;
+        if(format==null||!"g711_ulaw".equals(format.optString("inputEncoding"))||format.optInt("inputSampleRateHz")!=8000){
+          result=Result.FORMAT;return "";
+        }
+        ready=eventId.equals(early);
+      }else if(draining&&clip.length==0){
+        result=Result.AVAILABLE;return "";
       }
     }else if(p!=null&&"talk.event".equals(msg.optString("event"))){
       String id=p.optString("transcriptionSessionId",p.optString("sessionId"));
@@ -78,24 +109,28 @@ final class NodeDictation {
         if("ready".equals(kind)&&id.matches("[A-Za-z0-9._-]{1,127}"))early=id;
         return null;
       }
-      if(!sid.equals(id))return null;
+      if(!eventId.equals(id))return null;
       if("ready".equals(kind))ready=true;
-      if("error".equals(kind))return "";
+      if("error".equals(kind)){result=Result.error(p);return "";}
       if("transcript".equals(kind)&&p.optBoolean("final")){
         String part=p.optString("text","").trim();
         if(part.length()>1024)return "";
         text=(text+" "+part).trim();
         if(text.getBytes(UTF_8).length>1024)return "";
       }
-      if("close".equals(kind))
-        return draining&&"completed".equals(p.optString("reason"))?text:"";
+      if("close".equals(kind)){
+        if(!draining||!"completed".equals(p.optString("reason")))return "";
+        if(clip.length==0){result=Result.AVAILABLE;return "";}
+        result=text.isEmpty()?Result.EMPTY:Result.TRANSCRIBED;
+        return text;
+      }
     }
     next();return null;
   }
   void clear(){
     Arrays.fill(clip,(byte)0);text="";
     if(draining||sid.isEmpty())return;
-    try{send("close",new JSONObject().put("sessionId",sid));}catch(Exception ignored){}
+    try{send("close",new JSONObject().put("sessionId",sid).put("discard",true));}catch(Exception ignored){}
     draining=true;
   }
 }

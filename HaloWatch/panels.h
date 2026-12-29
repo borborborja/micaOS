@@ -79,7 +79,13 @@ static void enter(){live=true;show(requested);if(requested==Detail)selected=open
 static void leave(){live=false;show(Closed);}
 static void status(){
   char line[48];
-  const int percent=halo_battery().percent;
+  const auto b=halo_battery();
+  if(Charge::state(b)!=Charge::Off){
+    layer.label(t20,faceTime,CX-58,40,0xBECDCD,1,76);
+    Charge::badge(layer,b,CX+41,40);
+    return;
+  }
+  const int percent=b.percent;
   if(percent>=0)snprintf(line,sizeof(line),"%s · %d%%",faceTime,percent);
   else strlcpy(line,faceTime,sizeof(line));
   layer.label(t20,line,CX,40,0xBECDCD,1,186);

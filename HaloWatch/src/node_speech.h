@@ -37,7 +37,9 @@ enum class SpeechResult : uint8_t { More, Text, Empty, Audio, Failed };
 struct Dictation {
   enum State : uint8_t { Off, Create, Upload, Drain, Synthesize } state=Off;
   static constexpr size_t slice=6000;
-  char sid[128]={},early[128]={},text[MaxQuestion+1]={};
+  // Talk RPCs use sessionId. Broadcasts use transcriptionSessionId,
+  // including the ready event that may arrive before the create reply.
+  char sid[128]={},eventId[128]={},text[MaxQuestion+1]={};
   char chunk[8500]={};
   size_t offset=0;
   const Clip *clip=nullptr;
@@ -95,14 +97,16 @@ struct Dictation {
     if(is(msg,"type","res")){
       const bool ok=cJSON_IsTrue(field(msg,"ok"));
       if(state==Create && is(msg,"id","dictate")){
-        const char *id=value(p,"transcriptionSessionId");
-        if(!*id)id=value(p,"sessionId");
+        const char *session=value(p,"sessionId"),*id=value(p,"transcriptionSessionId");
+        if(!*session)session=id;
+        if(!*id)id=session;
         const auto *format=field(p,"audio");
-        if(!ok || !identifier(id,sizeof(sid)) || !is(format,"inputEncoding","g711_ulaw") ||
+        if(!ok || !identifier(session,sizeof(sid)) || !identifier(id,sizeof(eventId)) || !is(format,"inputEncoding","g711_ulaw") ||
            number(format,"inputSampleRateHz")!=voiceRate)return SpeechResult::Failed;
-        strcpy(sid,id);
+        strcpy(sid,session);
         state=Upload;
-        ready=!strcmp(early,sid);
+        ready=!strcmp(eventId,id);
+        strcpy(eventId,id);
       }else if(state==Upload && waiting){
         char ack[24];snprintf(ack,sizeof(ack),"mic-%u",sequence);
         if(is(msg,"id",ack)){
@@ -114,8 +118,8 @@ struct Dictation {
     }else if(is(msg,"type","event") && is(msg,"event","talk.event")){
       const char *id=value(p,"transcriptionSessionId");
       if(!*id)id=value(p,"sessionId");
-      if(state==Create && is(p,"type","ready") && identifier(id,sizeof(early)))strcpy(early,id);
-      if(!*sid || strcmp(sid,id))return SpeechResult::More;
+      if(state==Create && is(p,"type","ready") && identifier(id,sizeof(eventId)))strcpy(eventId,id);
+      if(!*sid || strcmp(eventId,id))return SpeechResult::More;
       if(is(p,"type","ready"))ready=true;
       else if(is(p,"type","transcript") && cJSON_IsTrue(field(p,"final"))){
         const char *part=value(p,"text");

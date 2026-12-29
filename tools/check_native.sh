@@ -47,6 +47,10 @@ build/connections
 build/wake
 "${check[@]}" -Ilibraries/Halo/src tests/raise.cpp -o build/raise
 build/raise
+"${check[@]}" -Ilibraries/Halo/src tests/cover.cpp -o build/cover
+build/cover
+"${check[@]}" -Ilibraries/Halo/src tests/output.cpp -o build/output-check
+build/output-check
 "${check[@]}" -Itests/host tests/diagnosis.cpp -pthread -o build/diagnosis
 build/diagnosis
 "${check[@]}" tests/mini.cpp -o build/mini

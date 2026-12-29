@@ -3,7 +3,7 @@
 const MicaSettingsCopy=(()=>{
   const codec=new TextEncoder(),decoder=new TextDecoder("utf-8",{fatal:true});
   const labels={name:"Nom",lang:"Idioma",zone:"Fus horari",brightness:"Brillantor",idle:"Temps fins al repòs",
-    dark:"Temps fins a apagar la pantalla",aod:"Pantalla ambient",raise:"Aixeca per activar",
+    dark:"Temps fins a apagar la pantalla",aod:"Pantalla ambient",raise:"Aixeca per activar",cover:"Tapa per apagar",
     economy:"Estalvi de bateria",volume:"Volum",dnd:"No molestis",order:"Prioritat de connexió",
     daily:"Alarma diària",alarm:"Hora de l’alarma",alarmSound:"So de l’alarma",speech:"Resposta de l’assistent",
     face:"Esfera activa",color:"Color",pixel:"Personatge",pages:"Ordre de l’inici",swipes:"Gestos de l’esfera",

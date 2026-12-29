@@ -132,6 +132,8 @@ static uint8_t se_minutes_saved;
 static uint32_t se_minutes_failed_at;
 static uint8_t se_raise_saved=1;
 static uint32_t se_raise_failed_at;
+static uint8_t se_cover_saved;
+static uint32_t se_cover_failed_at;
 static uint8_t se_debug_saved;
 static uint32_t se_debug_failed_at;
 static WatchLanguage se_language_saved;
@@ -150,6 +152,8 @@ static void settings_load() {
   Mica::Screen::lockMinutes=se_minutes_saved;
   se_raise_saved=se_prefs.getUChar("raise",1)==1;
   Mica::Screen::raiseToWake=se_raise_saved;
+  se_cover_saved=se_prefs.getUChar("cover",0)==1;
+  Mica::Screen::coverToSleep=se_cover_saved;
   const uint8_t language = se_prefs.getUChar("lang", (uint8_t)WatchLanguage::Catalan);
   se_language_saved = language < SE_LANG_N ? (WatchLanguage)language : WatchLanguage::Catalan;
   watch_set_language(se_language_saved);
@@ -169,6 +173,7 @@ static void settings_save_poll() {  // from loop()
   using namespace Mica::Screen;
   save_screen_option("lockMinutes",lockMinutes,se_minutes_saved,se_minutes_failed_at,delaySaveFailed);
   save_screen_option("raise",raiseToWake,se_raise_saved,se_raise_failed_at,raiseSaveFailed);
+  save_screen_option("cover",coverToSleep,se_cover_saved,se_cover_failed_at,coverSaveFailed);
   save_screen_option("diagnose",MDiag::log.enabled,se_debug_saved,se_debug_failed_at,MDiag::log.saveFailed);
   const auto order=Mica::Connections::order.load();
   if(order==se_order_saved){

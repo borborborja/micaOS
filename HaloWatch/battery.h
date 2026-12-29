@@ -152,13 +152,13 @@ static void battery_layout(const HaloView &v) {
   const float k = halo_ease(EASE_EMPH, t / 0.7f), shown = pct * k;
   if (has) snprintf(bt_pct, sizeof(bt_pct), "%d%%", (int)lroundf(shown));
   else snprintf(bt_pct, sizeof(bt_pct), "--");
-  const uint32_t lvl = !has ? DIM : b.usb ? BT_GREEN : pct <= 20 ? BT_RED : TEXT;
+  const uint32_t lvl = !has ? DIM : b.charging || b.full ? BT_GREEN : pct <= 20 ? BT_RED : TEXT;
   const float tw = halo_text_width(n48, bt_pct, 0), gw = 54 + 5, x0 = CX - (gw + 16 + tw) / 2, gx = x0 + 27;
   bt_rect(bt_out, gx - 27, BT_HERO_Y - 15, gx + 27, BT_HERO_Y + 15, 8, 0x8E9099, 1, v);
   bt_rect(bt_in, gx - 24, BT_HERO_Y - 12, gx + 24, BT_HERO_Y + 12, 5.5f, 0x000000, 1, v);
   bt_rect(bt_fill, gx - 21, BT_HERO_Y - 9, gx - 21 + 42 * shown / 100, BT_HERO_Y + 9, 3, lvl, 1, v);
   bt_rect(bt_nub, gx + 28, BT_HERO_Y - 6, gx + 32, BT_HERO_Y + 6, 2, 0x8E9099, 1, v);
-  bt_text(bt_bolt, ic24, "", bt_mid_icon, gx, BT_HERO_Y, 0xFFFFFF, 1, v, has && b.usb ? 1 : 0, nullptr);
+  bt_text(bt_bolt, ic24, "", bt_mid_icon, gx, BT_HERO_Y, 0xFFFFFF, 1, v, has && b.charging ? 1 : 0, nullptr);
   bt_text(bt_pct_t, n48, bt_pct, bt_mid_pct, x0 + gw + 16, BT_HERO_Y, has ? TEXT : DIM, 0, v);
   // What is going on, and what it cost
   char dur[24];
@@ -172,7 +172,7 @@ static void battery_layout(const HaloView &v) {
     status = tr({"Charging", "Cargando", "Carregant", "In carica"});
     bt_voltage(b.mv);
   } else if (b.usb) {
-    status = pct >= 99 ? tr({"Fully charged", "Carga completa", "Càrrega completa", "Carica completa"})
+    status = b.full ? tr({"Fully charged", "Carga completa", "Càrrega completa", "Carica completa"})
                        : tr({"On USB, not charging", "Por USB, sin cargar", "Per USB, sense carregar", "USB, non in carica"});
     bt_voltage(b.mv);
   } else if (bh.unplug && now >= (time_t)bh.unplug) {

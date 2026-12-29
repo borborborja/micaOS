@@ -82,6 +82,19 @@ final class WatchDiagnostics {
       case 51:return "Toc a Assistent · "+pick(v,"mascota","gest ja capturat","ajustos","resposta","aprovació","diàleg Wi-Fi","fora de la mascota");
       case 52:return "Protecció de pantalla="+yes(v!=0);
       case 53:return "Mostres mono amb amplitud ≥128 · "+v+" ‰";
+      case 54:return "Reproducció al rellotge · "+pick(v,"sol·licitada","volum a zero","no es pot obrir la nota",
+        "falta memòria","Opus","estèreo","no es pot saltar","error de descodificació","error d’altaveu",
+        "aturada","temps de sortida exhaurit","senyal gairebé nul","completada","àudio en ús","sortida no disponible");
+      case 55:return "Pic de la nota · "+v+"/32768";
+      case 56:return "Mostres acceptades per I2S · "+v;
+      case 57:return "Pantalla coberta · "+pick(v,"cap","palmell","dos dits");
+      case 58:return "Sortida d’àudio · "+pick(v,"correcta","amplificador","volum del còdec","error I2S","escriptura parcial","sense confirmació");
+      case 59:return "Veu pendent a Pocket · "+pick(v,"desconegut","preparada","revisa OpenClaw","aprova el xat al VPS",
+        "configura el dictat","autoritza la veu del rellotge","permet el micròfon del mòbil","recupera el xat a Pocket");
+      case 60:return "Inici d’àudio · "+pick(v,"correcte","ES8311 absent","GPIO de l’amplificador","reserva I2S","bus I2S","registres ES8311","tasca d’àudio","bloqueig intern");
+      case 61:return "Memòria interna abans d’iniciar l’àudio · "+v+" B";
+      case 62:return "Bloc intern més gran per a l’àudio · "+v+" B";
+      case 63:return "Resposta només de text · "+pick(v,"desconegut","altaveu ocupat","sense memòria per reproduir");
       default:return "Esdeveniment desconegut #"+id;
     }
   }
@@ -95,7 +108,8 @@ final class WatchDiagnostics {
     return out.append("BLE · ").append(bits(s[8],"permanent","reprenent","error en desar","flux de veu","transferint","responent","parlant","escoltant"))
       .append("\nNode · ").append(bits(s[14],"vinculat","actiu","per Pocket","xat","pensant","resposta"))
       .append("\nPont · ").append(bits(s[15],"vinculat","actiu","silenciat","prem per parlar"))
-      .append("\nVolum=").append(s[10]).append(" % · ").append(bits(s[20],"no molestis","estalvi","ambient","gest de canell"))
+      .append("\nAlimentació=").append(pick(s[20]>>5,"sense dades","lectura pendent","bateria","carregant","càrrega completa","USB sense carregar","USB sense bateria"))
+      .append("\nVolum=").append(s[10]).append(" % · ").append(bits(s[20]&31,"no molestis","estalvi","ambient","gest de canell","tapa per apagar"))
       .append("\nRepòs configurat=").append(pick(s[21],"10","15","30","60","120")).append(" s, bloqueig=").append(s[22])
       .append(" min, brillantor=").append(s[23]).append(", esfera=").append(s[29])
       .append("\nBOOT · doble=").append(action(s[27])).append(", triple=").append(action(s[28])).append(", mantingut=").append(action(s[24]))

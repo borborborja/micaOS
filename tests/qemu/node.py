@@ -7,6 +7,7 @@ import base64
 import contextlib
 import hashlib
 import json
+import re
 import secrets
 import ssl
 import struct
@@ -18,7 +19,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from websockets.asyncio.server import serve
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed
-from smoke import Machine, QEMU, image
+from smoke import Machine, QEMU, ROOT, image
 from online import authority, new_authority
 
 ORIGIN = "wss://127.0.0.1:8123/"
@@ -42,6 +43,9 @@ class Gateway:
         self.id = None
         self.roles, self.turns, self.errors = [], set(), []
         self.live = set()
+        self.pending_chat = False
+        self.reject_chat = False
+        self.recovery_code = None
         self.require_audio = True
         self.transcripts, self.spoken = 0, 0
 
@@ -54,15 +58,20 @@ class Gateway:
         if method=="talk.session.create":
             assert params==dict(mode="transcription",transport="gateway-relay",brain="none")
             await event("ready")
-            response["payload"]=dict(transcriptionSessionId="fixture-1",
+            response["payload"]=dict(sessionId="talk-1",transcriptionSessionId="fixture-1",
                 audio=dict(inputEncoding="g711_ulaw",inputSampleRateHz=8000))
         elif method=="talk.session.appendAudio":
-            assert params["sessionId"]=="fixture-1"
+            assert params["sessionId"]=="talk-1"
             chunk=base64.b64decode(params["audioBase64"],validate=True)
             assert 0<len(chunk)<=6000
             samples.extend(chunk)
         elif method=="talk.session.close":
-            assert params["sessionId"]=="fixture-1"
+            assert params["sessionId"]=="talk-1"
+            if params.get("discard"):
+                assert not samples
+                await event("close",reason="completed")
+                await ws.send(encode(response))
+                return
             assert 2000<=len(samples)<=120000 and len(set(samples))>5
             self.transcripts+=1
             await event("transcript",text="partial",final=False)
@@ -86,6 +95,12 @@ class Gateway:
         assert client["platform"] == client["deviceFamily"] == "esp32"
         assert client["mode"] == ("node" if role == "node" else "cli")
         assert client["id"] == ("node-host" if role == "node" else "gateway-client")
+        # A fresh, reviewed offer after an interrupted role upgrade still
+        # has to prove possession of the very same device key below.
+        if role=="node" and self.recovery_code and auth=={"bootstrapToken":self.recovery_code}:
+            assert self.id and "node" in self.roles and "operator" not in self.roles
+            self.code,self.recovery_code=self.recovery_code,None
+            self.roles.clear()
         expected = {"deviceToken": self.tokens[role]} if role in self.roles else {"bootstrapToken": self.code}
         assert auth == expected, "wrong grant for this role"
         key = decode(device["publicKey"])
@@ -106,7 +121,28 @@ class Gateway:
             await ws.send(encode(dict(type="event", event="connect.challenge", payload=challenge)))
             req = json.loads(await ws.recv())
             role = self.verify(req, challenge)
+            if role == "operator" and self.pending_chat:
+                # This relay requires a separate role upgrade after the node
+                # was approved. No second grant or new identity is issued yet.
+                self.pending_chat = False
+                self.roles.pop()
+                await ws.send(encode(dict(type="res",id="connect",ok=False,error={
+                    "code":"NOT_PAIRED","details":{"code":"PAIRING_REQUIRED","reason":"role-upgrade",
+                    "requestId":"b03364a2-7878-450b-917a-773ddf2d6470"}})))
+                await ws.wait_closed()
+                return
+            if role == "operator" and self.reject_chat:
+                # The owner approved the upgrade but the code no longer
+                # works. The first grant is still valid for the node alone.
+                self.reject_chat=False
+                self.roles.pop()
+                await ws.send(encode(dict(type="res",id="connect",ok=False,error={
+                    "code":"INVALID_REQUEST","details":{"code":"AUTH_BOOTSTRAP_TOKEN_INVALID"}})))
+                await ws.wait_closed()
+                return
             self.live.add(ws)
+            if role=="node":
+                await ws.send(encode(dict(type="event",event="voicewake.changed",payload={})))
             auth = dict(role=role, deviceToken=self.tokens[role], scopes=req["params"]["scopes"])
             # Typical hellos contain a large snapshot. Test a multi-record
             # TLS read and WebSocket continuation in the ESP-IDF transport.
@@ -285,6 +321,8 @@ async def pocket(guest, gateway, root, port, first=True):
             assert frame["request"]["params"]["device"]["id"]==state["id"]
             await ws.send(encode(frame["request"]))
             hello=json.loads(await ws.recv())
+            if hello.get("event")=="voicewake.changed":
+                hello=json.loads(await ws.recv())
             assert hello.get("ok"), hello.get("error",{}).get("code")
             auth=hello["payload"]["auth"]
             await guest.send(op="grant",ticket=ticket,chat=bool(i),rid=10+i,auth=auth)
@@ -363,9 +401,10 @@ async def diagnostics(guest):
         current,when,start,flags,count=struct.unpack_from("<IIIBB",data,6)
         assert current and (not stream or stream==current) and start==cursor
         assert flags in (1,3) and count<=12 and len(data)==60+9*count
-        assert data[20]==9 and data[24]==0
+        beta=int(re.search(r"^BETA = (\d+)$",(ROOT/"tools/pocket_ota.py").read_text(),re.M)[1])
+        assert data[20] in (0,beta) and data[24]==0
         for at,kind,value in struct.iter_unpack("<IBi",data[60:]):
-            assert (when-at)&0xffffffff<600000 and 1<=kind<=53
+            assert (when-at)&0xffffffff<600000 and 1<=kind<=63
             rows.append((kind,value))
         stream=current
         cursor+=count

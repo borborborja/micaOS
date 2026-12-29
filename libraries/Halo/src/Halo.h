@@ -27,7 +27,9 @@
 
 #define HALO_W 466
 #define HALO_H 466
-#define HALO_ROWS 16                                // строк в пачке
+// Two internal DMA buffers. Keep 11,184 more bytes for I2S and Bluetooth
+// than a 16-row strip, without reducing panel resolution or colour depth.
+#define HALO_ROWS 10
 #define HALO_BANDS ((HALO_H + HALO_ROWS - 1) / HALO_ROWS)
 #define HALO_HOT IRAM_ATTR __attribute__((noinline))  // горячий код рисования — во внутренней памяти
 
@@ -36,7 +38,7 @@ struct HaloConfig {
   const char *name = "halo";  // "<name> start" в журнале и начало строки скорости
   uint8_t brightness = 180;   // 0..255
   uint32_t bus_hz = 80000000; // шина дисплея: 80 МГц — круг за 9,6 мс
-  uint8_t buffers = 3;        // DMA-буферов по 15 КБ внутренней памяти
+  uint8_t buffers = 3;        // internal DMA buffers, HALO_ROWS rows each
   bool two_cores = true;      // широкие пачки рисуют два ядра
   bool touch = true;
   uint16_t report_ms = 5000;  // строка скорости в журнал (0 — не писать)
@@ -65,6 +67,7 @@ struct HaloBattery {
   bool charging;    // заряжается
   int8_t percent;   // 0..100 («топливомер» чипа), −1 — нет батареи
   uint16_t mv;      // напряжение батареи
+  bool full=false;  // AXP2101 reports charge termination while on USB
 };
 HaloBattery halo_battery();
 // Board probes do not record audio or send any I2C commands to codecs.

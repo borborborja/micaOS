@@ -202,6 +202,7 @@ static void layout(const HaloView &v) {
     l.finish();
     return;
   }
+  if(mode==Unlock)Charge::badge(l,halo_battery(),CX,22);
   const auto delay=gate.remaining();
   char seconds[30];
   snprintf(seconds,sizeof(seconds),"%u s",delay);

@@ -591,11 +591,12 @@ bool readConfig(const char *body,size_t length) {
 // profile. Changing priority never opens pairing or changes the screen lock.
 bool readPanelConfig(const char *body,size_t length) {
   auto *json=parseConfig(body,length);
-  long raise=0,order=0;
-  const bool ok=json && intField(json,"raise",0,1,raise) &&
+  long raise=0,cover=0,order=0;
+  const bool ok=json && intField(json,"raise",0,1,raise) && intField(json,"cover",0,1,cover) &&
       intField(json,"order",0,2,order) && applyConfig(json);
   if(ok){
     if(cJSON_HasObjectItem(json,"raise"))Screen::raiseToWake=raise!=0;
+    if(cJSON_HasObjectItem(json,"cover"))Screen::coverToSleep=cover!=0;
     if(cJSON_HasObjectItem(json,"order"))Connections::order=Connections::decode(uint8_t(order));
   }
   clearConfig(json);

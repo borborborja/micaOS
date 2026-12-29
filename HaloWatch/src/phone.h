@@ -4,6 +4,9 @@
 #include "connections.h"
 namespace Phone {
 enum Mode { Off, Starting, Advertising, Connected, Busy, Error };
+// Ephemeral readiness hint from this BLE connection. Access to the
+// microphone and server is still checked independently at both ends.
+enum class VoiceGate:uint8_t { Legacy, Ready, Node, Chat, Dictation, Permission, Microphone, Recover };
 struct Snapshot {
   Mode mode = Off;
   uint32_t pin = 0;
@@ -14,6 +17,7 @@ struct Snapshot {
   bool answering = false, speaking = false;
   uint32_t listeningAt = 0;
   char status[152] = {};
+  VoiceGate voiceGate=VoiceGate::Legacy;
 };
 void enable(bool on);
 void standalone();

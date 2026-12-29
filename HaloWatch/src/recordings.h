@@ -4,7 +4,7 @@
 #include <stddef.h>
 
 enum class RecordingState { Loading, Idle, Starting, Recording, Saving, Playing, Deleting, Exporting, Unavailable, Initializing };
-enum class RecordingError { None, Busy, Microphone, Filesystem, Full, Playback, Interrupted, Memory };
+enum class RecordingError { None, Busy, Microphone, Filesystem, Full, Playback, Interrupted, Memory, Speaker, Muted, Silent };
 
 struct VoiceClip {
   uint32_t id, frames, utc;

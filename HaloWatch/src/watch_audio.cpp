@@ -1,4 +1,6 @@
 #include "watch_audio.h"
+#include <halo_output.h>
+#include <esp_heap_caps.h>
 #include "diagnosis.h"
 #include "recordings.h"
 
@@ -63,9 +65,17 @@ void watch_audio_setup() {
 }
 
 bool watch_audio_begin() {
-  if (!audio_lock || !speaker_lock) return false;
+  if (!audio_lock || !speaker_lock) {
+    MDiag::record(MDiag::AudioInit,int(HaloOutput::Init::Lock));return false;
+  }
   xSemaphoreTake(audio_lock, portMAX_DELAY);
-  if (!audio_ready) audio_ready = halo_audio_begin(audio_fill, WATCH_AUDIO_RATE, true);
+  if (!audio_ready) {
+    const auto flags=MALLOC_CAP_8BIT|MALLOC_CAP_INTERNAL;
+    MDiag::record(MDiag::AudioHeap,heap_caps_get_free_size(flags));
+    MDiag::record(MDiag::AudioLargest,heap_caps_get_largest_free_block(flags));
+    audio_ready = halo_audio_begin(audio_fill, WATCH_AUDIO_RATE, true);
+    MDiag::record(MDiag::AudioInit,audio_ready?0:int(HaloOutput::lastInit.load()));
+  }
   const bool ready = audio_ready;
   xSemaphoreGive(audio_lock);
   return ready;

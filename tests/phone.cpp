@@ -372,9 +372,9 @@ void conversation(){
   assert(value(writes.back())=="I" && snapshot().status[0]==0 && !fill);
   puts("BLE · real capture worker, 25 frames, 200 ms prefill, speaker, private action acknowledgement, interruption OK");
 }
-void silent(){
+void silent(bool occupied=false){
   using namespace Phone;
-  writes.clear();Mica::settings.speech=1;
+  writes.clear();Mica::settings.speech=occupied?0:1;speakerInUse=occupied;
   talk(true);poll();
   assert(snapshot().streaming);
   bool answered=false;
@@ -390,7 +390,7 @@ void silent(){
   runJob();onTick=nullptr;
   assert(answered && !snapshot().streaming && Mica::answer.ready() && !fill && !micOn);
   assert(!strcmp(snapshot().status,"Bon dia!"));
-  Mica::settings.speech=0;
+  Mica::settings.speech=0;speakerInUse=false;
   puts("BLE · text-only response with no output buffer or speaker claim OK");
 }
 void radio(){
@@ -473,6 +473,24 @@ void persistentPhone(){
   assert(Peer::load().policy==Peer::Always);
   poll();assert(value(writes.back()).find("S110")==0);
   assert(value(writes[writes.size()-2])=="S210-");
+  assert(value(writes[writes.size()-3])=="S40" && !Mica::Screen::coverToSleep);
+  assert(!command("Sc1") && Mica::Screen::coverToSleep);
+  poll();assert(value(writes[writes.size()-3])=="S41");
+  assert(command("v0") && command("v8") && command("v11") && !command("v7"));
+  assert(snapshot().voiceGate==VoiceGate::Recover);
+  talk(true);poll();
+  assert(!snapshot().streaming && !micOn);
+  assert(!command("v3"));
+  assert(snapshot().voiceGate==VoiceGate::Chat);
+  talk(true);poll();
+  assert(!snapshot().streaming && !micOn);
+  assert(!command("v1") && snapshot().voiceGate==VoiceGate::Ready);
+  audioInitOk=false;
+  talk(true);poll();assert(snapshot().streaming);
+  runJob();audioInitOk=true;
+  assert(!micOn && !fill && !snapshot().streaming && strstr(snapshot().status,"Sense àudio"));
+  puts("BLE · pending chat blocks capture, initialization failure is not a busy speaker OK");
+  assert(command("Sc2") && command("Sc10") && !command("Sc0") && !Mica::Screen::coverToSleep);
   assert(command("Sr0"));
   Mica::Screen::sensorReady=true;
   Mica::locked=true;poll();
@@ -543,5 +561,5 @@ int main(){
   Bytes clip((std::istreambuf_iterator<char>(ogg)),std::istreambuf_iterator<char>());
   assert(!clip.empty());
   for(int i=0;i<10;i++)recordingData.insert(recordingData.end(),clip.begin(),clip.end());
-  start();wristAlerts();diagnostics();modules();cards();calendar();transfers();conversation();silent();rebootPhone();automaticReturn();persistentPhone();unpair();radio();
+  start();wristAlerts();diagnostics();modules();cards();calendar();transfers();conversation();silent();silent(true);rebootPhone();automaticReturn();persistentPhone();unpair();radio();
 }

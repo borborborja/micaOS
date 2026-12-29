@@ -8,6 +8,7 @@ struct Preferences {
   inline static uint8_t lockMinutes=0;
   inline static bool failLockMinutes=false;
   inline static uint8_t raise=1;
+  inline static uint8_t cover=0;
   inline static bool failRaise=false;
   bool phone=false;
   bool begin(const char *space,bool) { phone=!strcmp(space,"mica-pocket");return true; }
@@ -17,6 +18,7 @@ struct Preferences {
   int getUChar(const char *key,unsigned char d) {
     if(!strcmp(key,"lockMinutes"))return lockMinutes;
     if(!strcmp(key,"raise"))return raise;
+    if(!strcmp(key,"cover"))return cover;
     return !strcmp(key,"networkOrder")?networkOrder:d;
   }
   bool getBool(const char *,bool d) { return d; }
@@ -29,6 +31,7 @@ struct Preferences {
     memcpy(dest,peer,n);return n;
   }
   int putUChar(const char *key,int v) {
+    if(!strcmp(key,"cover"))cover=uint8_t(v);
     if(!strcmp(key,"raise")){
       if(failRaise)return 0;
       raise=uint8_t(v);

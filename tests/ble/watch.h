@@ -106,14 +106,16 @@ bool recordings_export(uint32_t id,ClipFormat format,ClipWriter fn,void *arg){
     if(!fn(arg,recordingData.data()+i,min<size_t>(457,recordingData.size()-i)))return false;
   return true;
 }
-bool watch_audio_claim(HaloAudioFill f){assert(!fill);fill=f;return true;}
+bool speakerInUse=false,audioInitOk=true;
+bool watch_audio_begin(){return audioInitOk;}
+bool watch_audio_claim(HaloAudioFill f){if(speakerInUse)return false;assert(!fill);fill=f;return true;}
 void watch_audio_release(HaloAudioFill f){assert(fill==f);fill=nullptr;}
 bool watch_mic_start(){micOn=true;micFrames=0;return true;}
 void watch_mic_stop(){micOn=false;}
 int command(std::string text,uint16_t handle=22);
 int (*inputFixture)(int16_t *,size_t)=nullptr;
 int watch_mic_read(int16_t *out,size_t frames,uint32_t) {
-  assert(micOn && (Mica::settings.textOnly()?!fill:!!fill) && frames>0);
+  assert(micOn && (Mica::settings.textOnly()||speakerInUse?!fill:!!fill) && frames>0);
   if(inputFixture)return inputFixture(out,frames);
   uint32_t n=min<size_t>(frames,187);
   for(unsigned i=0;i<n;i++)out[2*i]=out[2*i+1]=int16_t((micFrames+i)*691);

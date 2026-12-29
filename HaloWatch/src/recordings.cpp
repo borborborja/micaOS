@@ -2,6 +2,8 @@
 #include "backup.h"
 #include "device.h"
 #include "watch_audio.h"
+#include "diagnosis.h"
+#include <halo_output.h>
 #include "note_format.h"
 
 #include <LittleFS.h>
@@ -45,6 +47,9 @@ void rememberMarker(uint32_t frame) {
 }
 TaskHandle_t worker;
 StreamBufferHandle_t playback;
+StaticStreamBuffer_t playbackBuffer;
+HaloOutput::Receipt output;
+unsigned playbackPeak;
 uint32_t target_id;
 uint8_t target_kind;
 portMUX_TYPE catalog_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -220,6 +225,7 @@ void capture() {
     error = RecordingError::Full;
     return;
   }
+  if (!watch_audio_begin()) { error=RecordingError::Microphone; return; }
   if (!watch_audio_claim(hold_speaker)) { error = RecordingError::Busy; return; }
   Capture queue;
   queue.ring = static_cast<int16_t *>(ps_malloc(Capture::slots * pcmBytes));
@@ -316,53 +322,90 @@ struct Source {
 };
 
 int playback_fill(int16_t *samples, int count) {
-  if (stop_requested) return 0;
+  if (stop_requested || output.fault!=HaloOutput::Fault::None) return 0;
   const int filled = xStreamBufferReceive(playback, samples, count * sizeof(*samples), 0) / sizeof(*samples);
+  if (!filled) return 0;
+  HaloOutput::track(output);
   unsigned peak=0;
   for (int i=0;i<filled;i++) peak=max(peak,unsigned(abs(int(samples[i]))));
+  playbackPeak=max(playbackPeak,peak);
   sample_peaks=peak | (peak<<16);
-  position_frames += filled;
   return filled;
 }
 
+// The audio task acknowledges each block after handing it to I2S. Waiting for
+// an empty queue alone races the last write (and any seek that follows it).
+bool drain_output(uint32_t queued) {
+  const uint32_t start=millis();
+  while (output.frames!=queued && !stop_requested && output.fault==HaloOutput::Fault::None &&
+         millis()-start<1000) vTaskDelay(pdMS_TO_TICKS(5));
+  return output.frames==queued;
+}
+
 void play_clip() {
+  auto fail=[](RecordingError reason,int code) {
+    error=reason;
+    MDiag::record(MDiag::Playback,code);
+  };
+  MDiag::record(MDiag::Playback,0);
+  if (!halo_audio_get_volume()) return fail(RecordingError::Muted,1);
   Source src;
-  if (!src.open(target_id, true)) { error = RecordingError::Playback; return; }
-  playback = xStreamBufferCreate(12 * 1024, 1);
-  if (!playback) { error = RecordingError::Playback; return; }
-  if (watch_audio_claim(playback_fill)) {
-    int16_t audio[block * 2];
-    uint32_t remaining = src.clip.frames;
-    while (remaining && !stop_requested) {
-      uint32_t requested=seekTo.exchange(UINT32_MAX);
-      if (requested!=UINT32_MAX) {
-        requested=min(requested,src.clip.frames-1)/block*block;
-        const uint32_t at=millis();
-        while (!stop_requested && xStreamBufferBytesAvailable(playback) && millis()-at<750) vTaskDelay(pdMS_TO_TICKS(5));
-        if (stop_requested) break;
-        if (xStreamBufferBytesAvailable(playback) || !src.seekToFrame(requested)) {error=RecordingError::Playback;break;}
-        position_frames=requested;
-        remaining=src.clip.frames-requested;
+  if (!src.open(target_id,true) || !src.clip.frames) return fail(RecordingError::Playback,2);
+  // Reserve the stream payload in PSRAM, keeping the small control block in
+  // internal RAM. Bluetooth, Wi-Fi and the I2S DMA all need the latter.
+  constexpr size_t bytes=12*1024+1;
+  auto *data=static_cast<uint8_t *>(ps_malloc(bytes));
+  playback=data ? xStreamBufferCreateStatic(bytes,1,data,&playbackBuffer)
+                : xStreamBufferCreate(3*block*sizeof(int16_t),1);
+  if (!playback) { free(data); return fail(RecordingError::Memory,3); }
+  playbackPeak=0;
+  if (!output.inFlight && watch_audio_begin()) {
+    output.reset();
+    output.position=&position_frames;
+    if (watch_audio_claim(playback_fill)) {
+      MDiag::record(MDiag::Playback,src.clip.compact()?4:5);
+      int16_t audio[block*2];
+      uint32_t remaining=src.clip.frames,queued=0;
+      while (remaining && !stop_requested && output.fault==HaloOutput::Fault::None) {
+        uint32_t requested=seekTo.exchange(UINT32_MAX);
+        if (requested!=UINT32_MAX) {
+          requested=min(requested,src.clip.frames-1)/block*block;
+          if (!drain_output(queued) || stop_requested) break;
+          if (!src.seekToFrame(requested)) { fail(RecordingError::Playback,6); break; }
+          position_frames=requested;
+          remaining=src.clip.frames-requested;
+        }
+        const auto count=min(uint32_t(block),remaining);
+        if (!src.pcm(audio,count)) { fail(RecordingError::Playback,7); break; }
+        if (!src.clip.compact())
+          for (unsigned i=0;i<count;++i) audio[i]=(int(audio[i*2])+audio[i*2+1])/2;
+        if (xStreamBufferSend(playback,audio,count*2,pdMS_TO_TICKS(500))!=count*2) break;
+        queued+=count;
+        remaining-=count;
       }
-      const auto count = min(uint32_t(block), remaining);
-      if (!src.pcm(audio, count)) { error = RecordingError::Playback; break; }
-      if (!src.clip.compact())
-        for (unsigned i = 0; i < count; ++i) audio[i] = (int(audio[i*2]) + audio[i*2+1]) / 2;
-      if (xStreamBufferSend(playback, audio, count * 2, pdMS_TO_TICKS(700)) != count * 2) {
-        error = RecordingError::Playback;
-        break;
+      const bool drained=drain_output(queued);
+      watch_audio_release(playback_fill);
+      // release() excludes new callbacks. An already submitted block may
+      // still be in the driver, which only holds the static receipt.
+      const uint32_t at=millis();
+      while (output.inFlight && millis()-at<350) vTaskDelay(pdMS_TO_TICKS(5));
+      MDiag::record(MDiag::PlaybackPeak,playbackPeak);
+      MDiag::record(MDiag::OutputFrames,output.frames.load());
+      if (output.fault!=HaloOutput::Fault::None || output.inFlight) {
+        MDiag::record(MDiag::OutputFault,output.inFlight?5:int(output.fault.load()));
+        fail(RecordingError::Speaker,8);
+      } else if (stop_requested) MDiag::record(MDiag::Playback,9);
+      else if (error==RecordingError::None) {
+        if (!drained || remaining) fail(RecordingError::Speaker,10);
+        else if (playbackPeak<8) fail(RecordingError::Silent,11);
+        else MDiag::record(MDiag::Playback,12);
       }
-      remaining -= count;
-    }
-    const uint32_t draining = millis();
-    while (!stop_requested && xStreamBufferBytesAvailable(playback) && millis() - draining < 1000)
-      vTaskDelay(pdMS_TO_TICKS(10));
-    if (!stop_requested) vTaskDelay(pdMS_TO_TICKS(100));
-    watch_audio_release(playback_fill);
-  } else error = RecordingError::Busy;
+    } else fail(RecordingError::Busy,13);
+  } else fail(RecordingError::Speaker,14);
   sample_peaks=0;
   vStreamBufferDelete(playback);
-  playback = nullptr;
+  playback=nullptr;
+  free(data);
 }
 
 void restore_recordings() {

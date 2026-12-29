@@ -4,13 +4,15 @@ package cat.micaos.pocket;
 final class WatchSettings {
   final boolean permanent,locked,ambient,quiet,economy;
   final int idle,dark,gestures,brightness,volume;
-  final boolean hasSleep,sensor,raise;
+  final boolean hasSleep,sensor,raise,hasCover,cover;
   final int delay;
   static final String[] IDLE={"10 s","15 s","30 s","1 min","2 min"};
   static final String[] DARK={"Mai","1 min","5 min","15 min","1 h"};
   static final String[] GESTURES={"Dreceres i apps","Dreceres i notificacions","Notificacions i apps"};
   static final String[] DELAYS={"Immediat","5 min","10 min","15 min","20 min","30 min"};
-  private WatchSettings(String s,String sleep){
+  private WatchSettings(String s,String sleep,String coverReport){
+    hasCover="S40".equals(coverReport)||"S41".equals(coverReport);
+    cover="S41".equals(coverReport);
     hasSleep=sleep!=null && sleep.matches("S2[01]{2}[0-5-]");
     raise=hasSleep && sleep.charAt(2)=='1';
     sensor=hasSleep && sleep.charAt(3)=='1';
@@ -23,8 +25,11 @@ final class WatchSettings {
     return parse(s,null);
   }
   static WatchSettings parse(String s,String sleep){
+    return parse(s,sleep,null);
+  }
+  static WatchSettings parse(String s,String sleep,String coverReport){
     if(!s.matches("S1[01]{3}[0-4]{2}[01]{2}[0-2][0-8](0[0-9]{2}|100)"))return null;
-    return new WatchSettings(s,sleep);
+    return new WatchSettings(s,sleep,coverReport);
   }
   boolean matches(String packet){
     if(packet==null||packet.length()<3)return false;
@@ -32,6 +37,7 @@ final class WatchSettings {
     switch(packet.charAt(1)){
       case 'a':return (ambient?1:0)==n;
       case 'r':return hasSleep && sensor && (raise?1:0)==n;
+      case 'c':return hasCover && (cover?1:0)==n;
       case 'q':return (quiet?1:0)==n;
       case 'e':return (economy?1:0)==n;
       case 'i':return idle==n;

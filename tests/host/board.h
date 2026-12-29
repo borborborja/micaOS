@@ -84,7 +84,12 @@ uint32_t recordings_levels(){return uint32_t(0x02030000u * (hostms/43%19)) | (ho
 unsigned recordings_count(){return 1;}
 VoiceClip recordings_clip(unsigned){return {1,24000*68,1797675100,2};}
 bool recordings_start(uint8_t){recordPaused=false;recstate=RecordingState::Recording;return true;}
-bool recordings_play(uint32_t){return false;}
+bool recordings_play(uint32_t id){
+  if(recstate!=RecordingState::Idle || id!=recordings_clip(0).id)return false;
+  recordPosition=0;
+  recstate=RecordingState::Playing;
+  return true;
+}
 bool recordings_delete(uint32_t){return false;}
 bool recordings_initialize(){return false;}
 void recordings_mark(){}

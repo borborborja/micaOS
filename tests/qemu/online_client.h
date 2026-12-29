@@ -2,7 +2,7 @@
 #include <mica_trust.h>
 // The installed revision and the battery belong to this disposable guest.
 // The production trust anchor and the signed release blob stay unchanged.
-namespace Mica::Online {extern uint32_t testInstalled;}
+namespace Mica::Online {extern uint32_t testInstalled,testStack,testLow;}
 namespace Casa::Radio {void fastRelay();}
 extern bool onlineLowBattery;
 namespace OnlineClient {
@@ -37,6 +37,9 @@ static bool scenario(){
     if(!idx.available || recordings_state()!=RecordingState::Idle)return true;
   }
   if(step==17 && millis()-waitAt<1700)return true;
+  if(step>=1 && step<=16){
+    esp_rom_printf("MICA OTA NET phase=%u stack=%u low=%u\n",unsigned(v.phase),unsigned(U::testStack),unsigned(U::testLow));
+  }
   const auto *app=esp_ota_get_running_partition();
   ONLINE_CHECK(app && !strcmp(app->label,"app0") && app==esp_ota_get_boot_partition());
   const auto check=[](){U::request(false);};

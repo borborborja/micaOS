@@ -34,16 +34,34 @@ final class ClawNode implements NodeGateway.Listener {
   private final Transport ble;
   private String url="",device="",review="",observed="",seenId="";
   private long ticket,expires,endedTicket;
-  private int generation,failures;
+  private int generation,failures,retry;
+  private boolean pendingChat,missingChat;
   private boolean connecting,ready,registered,paused,probing,sending,atWatch;
   private NodeGateway node,chat;
   private Call turn;
+  private NodeDictation.Result voiceResult;
+  NodeDictation.Result lastVoiceCheck(){return voiceResult;}
+  boolean checkingVoice(){return turn!=null&&turn.check;}
   String status=OFFLINE;
   ClawNode(SharedPreferences p,Transport t){prefs=p;ble=t;}
   boolean paired(){return prefs.contains(URL)&&prefs.contains(ID);}
-  int diagnosticState(){return ready?4:registered?3:connecting?2:paused?1:0;}
+  int diagnosticState(){return ready?4:chatApproval()?5:chatRecovery()?6:registered?3:connecting?2:paused?1:0;}
   boolean active(){return prefs.getInt("provider",0)==INDEX;}
   boolean chatReady(){return active()&&ready&&chat!=null&&ble.available()&&saved(url,device);}
+  boolean chatApproval(){return registered&&pendingChat&&!ready;}
+  boolean chatRecovery(){
+    return missingChat&&!confirming()&&!pendingChat&&!ready&&active()&&ble.available()&&saved(url,device);
+  }
+  String recoveryId(){return chatRecovery()?device:"";}
+  boolean sameRecovery(String id,String origin){
+    return !id.isEmpty()&&id.equals(recoveryId())&&origin.equals(url);
+  }
+  private void needChat(){
+    missingChat=true;
+    DebugLog.record(DebugLog.Step.NODE,25);
+    update("Node registrat sense xat. Recupera el xat amb un codi temporal nou del mateix VPS. "+
+      "Conservaràs la identitat de la Mica. No cal desvincular-la.");
+  }
   boolean confirming(){return !review.isEmpty();}
   String pendingOrigin(){return review;}
   String display(){return paired()?prefs.getString(URL,""):"";}
@@ -68,6 +86,8 @@ final class ClawNode implements NodeGateway.Listener {
     return ble.send(data);
   }
   private void stop(){
+    pendingChat=missingChat=false;++retry;
+    voiceResult=null;
     ++generation;connecting=registered=ready=probing=sending=atWatch=false;
     if(turn!=null)finish("",INTERRUPTED);
     if(chat!=null)chat.end();
@@ -88,6 +108,8 @@ final class ClawNode implements NodeGateway.Listener {
     // A previously authenticated node may still reply to static device.info.
     // Tear down the operator session and do not obtain new grants while locked.
     boolean interrupted=confirming();
+    pendingChat=missingChat=false;++retry;
+    voiceResult=null;
     ++generation;ready=connecting=probing=sending=atWatch=false;
     if(turn!=null)finish("",INTERRUPTED);
     if(chat!=null)chat.end();
@@ -208,6 +230,7 @@ final class ClawNode implements NodeGateway.Listener {
       if("signed".equals(op))socket.signed(p.getJSONObject("request"));
       else if("accepted".equals(op)&&socket.chat==p.getBoolean("chat")){
         if(socket.chat){
+          pendingChat=missingChat=false;++retry;
           ready=true;connecting=false;failures=0;review="";
           DebugLog.record(DebugLog.Step.NODE,4);
           update("Connectat per Bluetooth · Xat disponible");
@@ -220,7 +243,7 @@ final class ClawNode implements NodeGateway.Listener {
           if(!setup)review="";
           if(changed)updatePage("Node vinculat · Verificant l’accés al xat…");
           if(p.optBoolean("available")||setup)open(true);
-          else{connecting=false;update("Node registrat sense xat. Genera un codi amb --limited per activar-lo.");}
+          else{connecting=false;needChat();}
         }
       }
     }catch(Exception|StackOverflowError e){stop();update("Resposta de la Mica incompleta. Torna a connectar.");}
@@ -270,7 +293,11 @@ final class ClawNode implements NodeGateway.Listener {
     }
     paused=false;
     if("denied".equals(phase)){
-      stop();review="";update("OpenClaw ha rebutjat l’accés. Revisa el node o genera un altre codi --limited.");return;
+      boolean chatDenied=registered&&!ready&&saved(origin,id)&&origin.equals(url)&&id.equals(device);
+      stop();review="";
+      if(chatDenied)needChat();
+      else update("OpenClaw ha rebutjat l’accés. Revisa el node o genera un altre codi --limited.");
+      return;
     }
     boolean enrolling=review.equals(origin)&&p.optBoolean("setup")&&System.currentTimeMillis()<expires;
     if(enrolling && (atWatch||sending)){
@@ -316,9 +343,10 @@ final class ClawNode implements NodeGateway.Listener {
     main.postDelayed(()->{if(generation==now&&ticket==0&&connecting){connecting=false;probe();}},6000);
   }
   private void open(boolean role){
+    ++retry;
     DebugLog.record(DebugLog.Step.NODE,role?2:1);
     connecting=true;
-    update(role?"Obrint el xat d’OpenClaw…":"Connectant la Mica al VPS…");
+    if(!chatApproval())update(role?"Obrint el xat d’OpenClaw…":"Connectant la Mica al VPS…");
     try{
       long rid=1L+(UUID.randomUUID().getLeastSignificantBits()&0x7fffffffL);
       NodeGateway socket=new NodeGateway(main,this,url,device,role,rid);
@@ -342,7 +370,7 @@ final class ClawNode implements NodeGateway.Listener {
   }
   public void down(NodeGateway socket,String why){
     if(!current(socket))return;
-    DebugLog.record(DebugLog.Step.NODE,"approval".equals(why)?5:"denied".equals(why)?6:"wire".equals(why)?7:8);
+    DebugLog.record(DebugLog.Step.NODE,"approval".equals(why)?(socket.chat?24:5):"denied".equals(why)?6:"wire".equals(why)?7:8);
     send(packet("failed","ticket",ticket,"rid",socket.request,"chat",socket.chat,"why",why));
     boolean approval="approval".equals(why),denied="denied".equals(why);
     boolean keepNode=socket.chat&&registered&&node!=null&&node.isOpen();
@@ -350,22 +378,35 @@ final class ClawNode implements NodeGateway.Listener {
       if(turn!=null)finish("",INTERRUPTED);
       socket.end();chat=null;connecting=ready=false;
     }else stop();
+    pendingChat=keepNode&&approval;
     if(denied||"wire".equals(why)){
       review="";
-      update(keepNode?"Node vinculat sense xat. Revisa els permisos o vincula amb --limited.":
+      if(keepNode&&denied){needChat();return;}
+      update("wire".equals(why)?"Resposta incompatible. Comprova la versió d’OpenClaw al VPS.":
         "OpenClaw ha rebutjat la connexió. Comprova l’accés del node al VPS.");
       return;
     }
-    update(approval?"Al VPS, comprova «Mica» amb openclaw devices list i aprova la petició. Ho tornaré a provar.":
+    update(approval?approvalGuide(pendingChat,device,socket.approvalId):
       "tls".equals(why)?"Revisa el certificat TLS del VPS i l’hora del mòbil.":
       "Sense resposta del VPS. Es tornarà a connectar sense repetir l’ordre.");
     int now=generation;
+    int attempt=++retry;
     int wait=approval?9000:Math.min(90000,3000<<Math.min(5,failures++));
     main.postDelayed(()->{
-      if(now!=generation||!ble.available()||ready||connecting||(!active()&&!confirming()))return;
+      if(now!=generation||attempt!=retry||!ble.available()||ready||connecting||(!active()&&!confirming()))return;
       if(confirming()&&System.currentTimeMillis()>=expires){cancelPair();update("Codi caducat. Torna a escanejar el QR.");return;}
       if(keepNode&&node!=null&&node.isOpen())open(true);else requestRoute();
     },wait);
+  }
+
+  static String approvalGuide(boolean chat,String id,String request){
+    String who=id.length()==64?"Mica · "+id.substring(0,8)+"…"+id.substring(56):"Mica";
+    return (chat?"Node aprovat. Falta el permís de xat per a la mateixa Mica. No cal un codi nou.":
+        "Falta aprovar el node al VPS.")+
+      "\n\n1. Al VPS executa openclaw devices list.\n2. Comprova "+who+
+      (chat?", rol operator, permisos operator.read i operator.write.":", rol node.")+
+      "\n3. Només si coincideix, executa\nopenclaw devices approve "+
+      (request.isEmpty()?"<requestId>":request)+"\n\nPocket ho tornarà a provar automàticament.";
   }
 
   private static final class Call {
@@ -373,6 +414,7 @@ final class ClawNode implements NodeGateway.Listener {
     final long watch;
     final CountDownLatch complete=new CountDownLatch(1);
     volatile boolean cancelled;
+    boolean check;
     byte[] clip;
     String result="",error="";
     Call(long wrist){watch=wrist;}
@@ -408,21 +450,49 @@ final class ClawNode implements NodeGateway.Listener {
     turn=work;
     try{
       if(work.clip==null)chat.ask(work.id,question);
-      else if(dictationEnabled()&&ble.address().equals(prefs.getString(Main.VOICE_PEER,"")))
+      else if((work.check&&work.clip.length==0)||
+          (dictationEnabled()&&ble.address().equals(prefs.getString(Main.VOICE_PEER,""))))
         chat.dictate(work.id,work.clip);
       else{finish("","Autoritza la veu d’aquesta Mica a Ajustos.");return;}
     }
-    catch(Exception e){finish("",INTERRUPTED);return;}
-    main.postDelayed(()->{if(turn==work)abort(work);},90000);
+    catch(Exception e){
+      if(work.check)voiceResult=NodeDictation.Result.FAILED;
+      finish("",INTERRUPTED);return;
+    }
+    main.postDelayed(()->{
+      if(turn!=work)return;
+      if(work.clip!=null){
+        chat.abort(work.id);
+        answeredVoice(NodeDictation.Result.TIMEOUT,"");
+      }else abort(work);
+    },work.check?20000:90000);
+  }
+  // No microphone, voice permission or chat turn is used for this check.
+  // It runs only on a user tap against the currently connected, saved node.
+  boolean checkVoice(){
+    if(!chatReady()||turn!=null)return false;
+    Call work=new Call(0);
+    work.clip=new byte[0];work.check=true;
+    voiceResult=null;
+    start(work,"");
+    update(status);
+    return true;
   }
   private void wrist(long request,String text){
     if(request>0&&request<=0xffffffffL&&!text.trim().isEmpty()&&text.getBytes(UTF_8).length<=1024)
       start(new Call(request),text);
   }
-  public void answer(NodeGateway socket,String run,String text){
+  private void answeredVoice(NodeDictation.Result result,String text){
+    boolean check=turn.check;
+    voiceResult=result;
+    DebugLog.record(check?DebugLog.Step.TALK_CHECK:DebugLog.Step.TALK_RESULT,result.ordinal());
+    finish(text,check||result==NodeDictation.Result.TRANSCRIBED?"":result.hint);
+    update(status);
+  }
+  public void answer(NodeGateway socket,String run,String text,NodeDictation.Result voice){
     if(current(socket)&&turn!=null&&turn.id.equals(run)){
-      String error=turn.clip==null?INTERRUPTED:"Sense transcripció. Revisa la veu del VPS o tria el dictat local.";
-      finish(text,text.isEmpty()?error:"");
+      if(turn.clip!=null)answeredVoice(voice==null?NodeDictation.Result.FAILED:voice,text);
+      else finish(text,text.isEmpty()?INTERRUPTED:"");
     }
   }
   private void abort(Call work){

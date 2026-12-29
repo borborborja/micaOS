@@ -2,6 +2,7 @@
 // Keep the two cores, task scheduling, the renderer and all app code real.
 // Replace only peripherals unavailable in Espressif QEMU.
 #include "halo_internal.h"
+#include "halo_output.h"
 #include <esp_rom_sys.h>
 #include <atomic>
 #include <esp_timer.h>
@@ -99,20 +100,61 @@ void halo_sleep_on_usb(bool){}
 void halo_stay_awake(bool){}
 void hp_frame_end(){}
 static HaloAudioFill audioCallback;
+std::atomic<bool> simulatedOutputFailure{false},simulatedOutputSignal{false};
+std::atomic<uint32_t> simulatedOutputFrames{0};
+bool simulateAudioPressure=false;
 static void samplesSink(void *) {
-  int16_t output[480];
+  int16_t output[256],stereo[512];
   while (true) {
-    auto filled=audioCallback(output,480);
-    if (filled<0 || filled>480) esp_rom_printf("MICA FAIL audio bounds\n");
-    vTaskDelay(pdMS_TO_TICKS(20));
+    auto filled=audioCallback(output,256);
+    if (filled<0 || filled>256) esp_rom_printf("MICA FAIL audio bounds\n");
+    if (filled>0) {
+      auto fault=HaloOutput::send(stereo,output,filled,[&](const uint8_t *,size_t bytes,size_t &written){
+        if (simulatedOutputFailure) return false;
+        if (HaloOutput::pending) {
+          for(int i=0;i<256;++i) {
+            if (stereo[2*i]!=stereo[2*i+1] || (i>=filled && stereo[2*i]))
+              esp_rom_printf("MICA FAIL stereo output\n");
+            if (stereo[2*i]) simulatedOutputSignal=true;
+          }
+          simulatedOutputFrames+=filled;
+        }
+        written=bytes;
+        return true;
+      });
+      HaloOutput::complete(filled,fault);
+    }
+    vTaskDelay(pdMS_TO_TICKS(11));
   }
 }
 bool halo_audio_begin(HaloAudioFill callback,int hz,bool duplex) {
   if (!duplex || hz!=24000) return false;
-  static void *dma=heap_caps_malloc(12288,MALLOC_CAP_DMA|MALLOC_CAP_INTERNAL);
-  if (!dma || !callback) return false;
+  // Simulate the same duplex rings as the board, plus driver bookkeeping.
+  // In the recorder scenario hold back RAM to model BLE + node pressure.
+  constexpr auto caps=MALLOC_CAP_8BIT|MALLOC_CAP_INTERNAL;
+  static void *reserve[160];
+  int blocks=0;
+  while (simulateAudioPressure && blocks<160 && heap_caps_get_free_size(caps)>25*1024) {
+    if(!(reserve[blocks]=heap_caps_malloc(1024,caps)))break;
+    ++blocks;
+  }
+  auto available=heap_caps_get_free_size(caps);
+  static void *dma[2*HaloOutput::duplexBlocks],*driver;
+  driver=heap_caps_malloc(3072,caps);
+  bool ok=driver && callback;
+  for(auto &p:dma) {
+    p=heap_caps_malloc(4*HaloOutput::blockFrames,MALLOC_CAP_DMA|MALLOC_CAP_INTERNAL);
+    if(!p)ok=false;
+  }
   audioCallback=callback;
-  return xTaskCreatePinnedToCore(samplesSink,"audio-output",4096,nullptr,5,nullptr,0)==pdPASS;
+  ok=ok && xTaskCreatePinnedToCore(samplesSink,"audio-output",4096,nullptr,5,nullptr,0)==pdPASS;
+  if(simulateAudioPressure){
+    if(!ok || available>25*1024)esp_rom_printf("MICA FAIL audio pressure\n");
+    else esp_rom_printf("MICA SIM audio started under pressure available=%u remaining=%u\n",
+                        unsigned(available),unsigned(heap_caps_get_free_size(caps)));
+  }
+  while(blocks)free(reserve[--blocks]);
+  return ok;
 }
 bool simulatedMicEnabled(){return mic.load();}
 bool halo_audio_input(bool value){mic=value;return true;}

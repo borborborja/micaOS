@@ -8,7 +8,6 @@ import android.content.*;
 import android.content.pm.*;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
-import android.media.MediaPlayer;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.hardware.usb.UsbManager;
@@ -68,7 +67,7 @@ public final class Main extends Activity {
   }
   private Brain brain;
   private Spoken speech;
-  private MediaPlayer player;
+  private NotePlayer player;
   private TextView status,connection;
   private Button backupKeep,shareVoice;
   private TextView voiceState;
@@ -90,9 +89,11 @@ public final class Main extends Activity {
       prefs.contains(VOICE_PEER)?"Veu activa en una altra Mica · Retira":"Activa la veu en aquesta Mica");
     refreshVoiceState();alertStatus();
   }
-  private void refreshVoiceState(){
+  void refreshVoiceState(){
     voiceSetup.refresh();
     if(voiceState!=null)voiceState.setText(voiceSetup.summary());
+    if(link!=null&&link.installed!=null&&link.installed.beta>=11)
+      link.voiceGate(voiceSetup.gate());
   }
   void alertStatus(){
     if(alertsPage!=null)alertsPage.refresh();
@@ -528,7 +529,8 @@ public final class Main extends Activity {
     if(i!=3){diagnosticView=false;backFromAlerts=-1;voiceFrom=-1;}
     searchId++;
     if(composer!=null){draft=composer.getText().toString();composer=null;}
-    if(tab!=i){details="";stopPlayer();if(talkingHere!=null)cancelSpeech();}
+    if(player!=null){player.close();player=null;}
+    if(tab!=i){details="";if(talkingHere!=null)cancelSpeech();}
     tab=i;nodeLabel=null;backupKeep=null;body.removeAllViews();nav.removeAllViews();
     for(final int j:new int[]{0,4,1,2,3}){
       final boolean selected=j==tab;
@@ -1397,17 +1399,18 @@ public final class Main extends Activity {
   }
   private static final int SCAN_NODE=68;
   private TextView nodeLabel;
-  private Button stopSetup,useNode;
+  private Button stopSetup,useNode,recoverNode;
   private AlertDialog nodeProgress;
   private String nodeOrigin="";
   private void updateNodeProgress(String text){
     if(nodeProgress==null)return;
     boolean done=link.node.chatReady()&&nodeOrigin.equals(link.node.display());
-    nodeProgress.setTitle(done?"Xat disponible":"Vincula la Mica a OpenClaw");
+    boolean repair=link.node.chatRecovery()&&nodeOrigin.equals(link.node.display());
+    nodeProgress.setTitle(done?"Xat disponible":repair?"Node vinculat sense xat":link.node.chatApproval()?"Aprova el xat al VPS":"Vincula la Mica a OpenClaw");
     nodeProgress.setMessage(nodeOrigin+"\n\n"+(done?
       "Prova primer un missatge de text. Després, tria on transcriure la veu i autoritza aquesta Mica.":text));
     Button action=nodeProgress.getButton(AlertDialog.BUTTON_POSITIVE);
-    action.setText(done?"Prova el xat":"Tanca");
+    action.setText(done?"Prova el xat":repair?"Recupera el xat":"Tanca");
     Button second=nodeProgress.getButton(AlertDialog.BUTTON_NEGATIVE);
     second.setText(done?"Prepara la veu":"Cancel·la");
     second.setVisibility(done||link.node.confirming()?View.VISIBLE:View.GONE);
@@ -1419,6 +1422,7 @@ public final class Main extends Activity {
       .setMessage(origin)
       .setPositiveButton("Tanca",(d,w)->{
         if(link.node.chatReady()&&origin.equals(link.node.display()))openChat();
+        else if(link.node.chatRecovery()&&origin.equals(link.node.display()))recoverChat();
       })
       .setNegativeButton("Cancel·la",(d,w)->{
         if(link.node.chatReady()&&origin.equals(link.node.display()))openVoiceSetup();
@@ -1449,36 +1453,66 @@ public final class Main extends Activity {
     if(nodeLabel!=null){
       nodeLabel.setText(text);
       stopSetup.setVisibility(link.node.confirming()?View.VISIBLE:View.GONE);
-      useNode.setVisibility(link.node.paired()||!link.node.recoverable().isEmpty()?View.VISIBLE:View.GONE);
+      showNodeActions();
     }
     if(refresh)status(text);
   }
-  private void offerNode(String raw){
+  private void showNodeActions(){
+    ClawNode n=link.node;
+    recoverNode.setVisibility(n.chatRecovery()?View.VISIBLE:View.GONE);
+    useNode.setVisibility(!n.chatRecovery()&&!n.confirming()&&!n.chatReady()&&
+      (n.paired()||!n.recoverable().isEmpty())?View.VISIBLE:View.GONE);
+  }
+  private void offerNode(String raw){offerNode(raw,"");}
+  private void offerNode(String raw,String prior){
     try{
       SetupCode setup=SetupCode.parse(raw,System.currentTimeMillis());
       if(!canOfferNode())return;
+      if(!prior.isEmpty()&&!link.node.sameRecovery(prior,setup.url)){
+        status("El servidor o la Mica no coincideixen. Genera el codi al VPS del node vinculat.");return;
+      }
       String message=setup.url+"\n\nComprova que és el teu VPS. Envia la petició amb la Mica desbloquejada. "+
         "Comprova el domini i toca Vincula al rellotge. Si no apareix, obre Ajustos → Node OpenClaw a la Mica.\n\n"+
         "Es registrarà un sol node amb xat. Pocket transporta els permisos per Bluetooth. Sense mòbil, "+
         "la Mica farà servir el Wi-Fi. El servidor conserva la sessió. La veu s’autoritza a part.";
       dialog("És el teu servidor?",message,"Envia al rellotge",()->{
         if(!canOfferNode())return;
+        if(!prior.isEmpty()&&!link.node.sameRecovery(prior,setup.url)){
+          status("La connexió ha canviat. Torna a comprovar el node.");return;
+        }
         cancelSpeech();link.node.pair(setup);showNodeProgress(setup.url);
       });
     }catch(IllegalArgumentException ex){nodeStatus(ex.getMessage(),false);status(ex.getMessage());}
   }
-  private void pasteNode(){
+  void recoverChat(){
+    String prior=link.node.recoveryId();
+    if(!prior.isEmpty())pasteNode(prior);
+    else status("Revisa l’estat del node abans de recuperar el xat.");
+  }
+  private void pasteNode(){pasteNode("");}
+  private void pasteNode(String prior){
     if(!canOfferNode())return;
     LinearLayout p=group(LinearLayout.VERTICAL);p.setPadding(dp(22),0,dp(22),0);
+    boolean repair=!prior.isEmpty();
+    if(repair){
+      // Only a previously validated endpoint. Never copy a gateway error
+      // string into a shell command or put the returned code on the clipboard.
+      String endpoint=SetupCode.endpoint(link.node.display());
+      TextView cmd=label(p,"openclaw qr --limited --url "+endpoint+" --setup-code-only",15,MINT);
+      cmd.setTypeface(Typeface.MONOSPACE);cmd.setTextIsSelectable(true);
+    }
     EditText e=input(p,"Codi temporal","",1);
     e.setSaveEnabled(false);e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
     e.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
     e.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
     e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8192)});
-    AlertDialog d=new AlertDialog.Builder(this).setTitle("Enganxa el codi d’OpenClaw")
-      .setMessage("Al VPS, afegeix --setup-code-only a l’ordre del QR. El codi caduca. No enganxis la clau del servidor.")
-      .setView(p).setNegativeButton("Cancel·la",null)
-      .setPositiveButton("Revisa el servidor",(dialog,w)->offerNode(e.getText().toString())).create();
+    ScrollView form=new ScrollView(this);form.addView(p);
+    AlertDialog d=new AlertDialog.Builder(this).setTitle(repair?"Recupera el xat":"Enganxa el codi d’OpenClaw")
+      .setMessage(repair?"Executa aquesta ordre al teu VPS i enganxa aquí només el codi temporal nou. "+
+        "Confirma el domini al rellotge. Conservaràs la mateixa Mica i les teves dades.":
+        "Al VPS, afegeix --setup-code-only a l’ordre del QR. El codi caduca. No enganxis la clau del servidor.")
+      .setView(form).setNegativeButton("Cancel·la",null)
+      .setPositiveButton("Revisa el servidor",(dialog,w)->offerNode(e.getText().toString(),prior)).create();
     d.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
     d.setOnDismissListener(ignored->e.setText(""));
     d.show();
@@ -1495,13 +1529,14 @@ public final class Main extends Activity {
     nodeLabel.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     stopSetup=button(p,"Cancel·la la vinculació",PEACH,node::cancelPair);
     stopSetup.setVisibility(node.confirming()?View.VISIBLE:View.GONE);
+    recoverNode=button(p,"Recupera el xat",MINT,this::recoverChat);
     useNode=button(p,node.active()?"Torna a connectar el node":"Activa el node desat",MINT,()->{
       String origin=node.recoverable().isEmpty()?node.display():node.recoverable();
       String id=node.recoverable().isEmpty()?prefs.getString(ClawNode.ID,""):node.observedId();
       dialog("Utilitza aquest node?",origin+"\n\nEl xat es connectarà a aquest servidor amb la identitat de la Mica.",
         "Activa",()->node.activate(origin,id));
     });
-    useNode.setVisibility(node.paired()||!node.recoverable().isEmpty()?View.VISIBLE:View.GONE);
+    showNodeActions();
     if(node.active()){
       button(p,"Obre el xat",INK,()->show(1));
       button(p,"Prepara la veu del rellotge",MINT,this::openVoiceSetup);
@@ -1672,11 +1707,13 @@ public final class Main extends Activity {
     for(String n:data.split("\n",-1))if(!n.isEmpty()&&!n.matches("[0-9]{1,8}"))return false;
     return !data.trim().isEmpty()&&!data.contains("\n\n")&&!data.startsWith("\n");
   }
-  void importNote(File pending,String extension,String markers)throws IOException{
+  File importNote(File pending,String extension,String markers)throws IOException{
     File audio=new File(notes,System.currentTimeMillis()+"."+extension);
     if(audio.exists()||!pending.renameTo(audio))throw new IOException();
     if(!markers.isEmpty()&&validMarks(markers))Files.write(side(audio,".marks").toPath(),markers.getBytes(UTF_8));
-    status("Nota desada al mòbil");details=audio.getName();show(2);
+    status("Nota desada al mòbil");
+    if(tab==2){details=audio.getName();show(2);}
+    return audio;
   }
   private File side(File audio,String suffix){return new File(notes,audio.getName()+suffix);}
   private String textOf(File file){
@@ -1731,6 +1768,7 @@ public final class Main extends Activity {
     checkCapture();
   }
   @Override public void onStop(){
+    if(player!=null)player.pause();
     diagnosticPanel.pause();
     DebugLog.record(Step.BACKGROUND);DebugLog.flush();
     if(talkingHere!=null){cancelSpeech();if(tab==1)show(1);}
@@ -1839,17 +1877,7 @@ public final class Main extends Activity {
   private String date(File file){
     return DateFormat.getDateTimeInstance(DateFormat.MEDIUM,DateFormat.SHORT,Locale.forLanguageTag("ca")).format(new Date(file.lastModified()));
   }
-  private void stopPlayer(){if(player!=null){player.release();player=null;}}
-  private void play(File file,int ms){
-    stopPlayer();player=new MediaPlayer();MediaPlayer local=player;
-    try{
-      local.setDataSource(file.getAbsolutePath());
-      local.setOnCompletionListener(p->{if(player==p){stopPlayer();status("Reproducció acabada");}});
-      local.setOnErrorListener((p,w,e)->{if(player==p){stopPlayer();status("No es pot reproduir la nota.");}return true;});
-      local.setOnPreparedListener(p->{if(player==p){if(ms>0)p.seekTo(ms);p.start();status("Reproduint la nota…");}});
-      local.prepareAsync();
-    }catch(Exception ex){stopPlayer();status("No es pot reproduir la nota.");}
-  }
+  private void stopPlayer(){if(player!=null)player.stop();}
   private void reader(File file){
     button(body,"‹  Totes les notes",INK,()->{stopPlayer();details="";show(2);});
     LinearLayout paper=card();
@@ -1858,9 +1886,8 @@ public final class Main extends Activity {
     EditText tags=input(paper,"Etiquetes",textOf(side(file,".tags")),1);
     tags.setFilters(new InputFilter[]{new InputFilter.LengthFilter(240)});
     title.setFilters(new InputFilter[]{new InputFilter.LengthFilter(80)});
-    LinearLayout controls=row(paper);
-    button(controls,"Escolta",MINT,()->play(file,0));
-    button(controls,"Atura",INK,()->{stopPlayer();cancelSpeech();status("Aturat");});
+    player=new NotePlayer(this,file,paper);
+    NotePlayer note=player;
     String marks=textOf(side(file,".marks"));
     if(!marks.isEmpty()){
       tag(paper,"MARCADORS",PEACH);
@@ -1871,7 +1898,7 @@ public final class Main extends Activity {
           long s=Long.parseLong(times[i])/1000;
           timestrings[i]=String.format(Locale.ROOT,"%02d:%02d",s/60,s%60);
         }
-        new AlertDialog.Builder(this).setItems(timestrings,(d,i)->play(file,Integer.parseInt(times[i]))).show();
+        new AlertDialog.Builder(this).setItems(timestrings,(d,i)->{if(player==note)note.play(Integer.parseInt(times[i]));}).show();
       });
     }
     File transcript=side(file,".txt");

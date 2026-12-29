@@ -97,7 +97,7 @@ public final class PortableCheck {
       try(BackupWire w=peer.wire(true,3)){
         peer.drop=true;
         w.send("private.json",("{\"wifi0\":{\"ssid\":\"Synthetic\",\"password\":\""+key+"\"}}").getBytes(UTF_8));
-        w.send("settings.json","{\"name\":\"Prova\",\"volume\":39,\"raise\":0,\"lockMinutes\":10}".getBytes(UTF_8));
+        w.send("settings.json","{\"name\":\"Prova\",\"volume\":39,\"raise\":0,\"cover\":1,\"lockMinutes\":10}".getBytes(UTF_8));
         w.send("R001.pcm",note);
         byte[] menu=new byte[26];
         menu[0]='M';menu[1]='W';menu[2]='1';menu[3]=9;menu[4]=2;
@@ -115,7 +115,7 @@ public final class PortableCheck {
         w.send("R002.pcm",4096,0,new ByteArrayInputStream(note));throw new AssertionError();
       }catch(BackupWire.Problem expected){}
       for(String invalid:new String[]{"{\"volume\":0,\"utc\":1800000000}","{\"bridge\":null}",
-          "{\"order\":4}","{\"lockMinutes\":3}","{\"lang\":55}"}){
+          "{\"order\":4}","{\"lockMinutes\":3}","{\"cover\":2}","{\"lang\":55}"}){
         try(BackupWire w=peer.wire(true,0)){
           w.send("settings.json",invalid.getBytes(UTF_8));throw new AssertionError(invalid);
         }catch(BackupWire.Problem expected){}
@@ -127,7 +127,7 @@ public final class PortableCheck {
     }
     var data=peer.get(1);
     var settings=json(data,"settings.json");
-    for(String field:new String[]{"\"name\":\"Prova\"","\"volume\":41","\"raise\":0","\"lockMinutes\":10"})
+    for(String field:new String[]{"\"name\":\"Prova\"","\"volume\":41","\"raise\":0","\"cover\":1","\"lockMinutes\":10"})
       assert settings.contains(field):field;
     assert !settings.contains(key) && !data.containsKey("private.json");
     assert data.containsKey("slot-09.mw") && Arrays.equals(note,data.get("R001.pcm")) && data.size()==3:data.keySet();

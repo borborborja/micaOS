@@ -1,5 +1,25 @@
 # Inici, dreceres, notificacions i llanterna
 
+## Càrrega i pantalla
+
+Des de la [beta 11](pocket.md), mira la part de dalt de l’esfera. El llamp indica que la bateria rep corrent. La marca verda indica que el controlador ha acabat la càrrega. **USB** en ambre vol dir que hi ha alimentació sense càrrega activa. A **Ajustos → Bateria** hi ha el detall. L’indicador també es veu al panell ràpid, al desbloqueig i al mode ambient. Si la pantalla és negra, connectar el cable no la deixa encesa.
+
+| Carregant | Càrrega completa | USB sense carregar |
+|---|---|---|
+| ![Llamp i percentatge a Aire Litoral](previews/charge-aire_litoral.png) | ![Marca verda al 100 %](previews/charge-full.png) | ![USB en ambre](previews/charge-usb.png) |
+
+### Tapa per apagar
+
+1. Obre **Ajustos → Pantalla → Tapa per apagar** al rellotge. El gest ve desactivat.
+2. Cobreix la pantalla amb el palmell un instant. Si el panell no ho detecta, mantén-hi dos dits separats durant mig segon. En aquesta prova veuràs quin gest arriba i la pantalla continuarà encesa.
+3. Toca **Activa i torna**. Prova-ho des de l’esfera. La pantalla s’apaga del tot encara que facis servir el mode ambient. Per despertar-la, prem BOOT. Es manté el retard del bloqueig automàtic que has configurat.
+
+També el pots canviar a **Rellotge → Pantalla i repòs** a Pocket. El gest no interromp una gravació, la reproducció o un torn de veu en curs.
+
+| Prova a la Mica | Reconeixement del palmell |
+|---|---|
+| ![Prova abans d’activar el gest](previews/cover-test.png) | ![Exemple amb el palmell detectat](previews/cover-seen.png) |
+
 ## Ordena l’inici des del mòbil o el navegador
 
 [Prova-ho sense connexió](https://borborborja.github.io/micaOS/Prova-micaOS.html#ordena) · Disponible des de la RC10

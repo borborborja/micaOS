@@ -22,6 +22,8 @@ def run():
                 assert "home hold, add, move and save OK" in vm.trace()
                 assert "screen PIN saved" in vm.trace()
                 assert "seek forward and back in Opus OK" in vm.trace()
+                assert "stereo output, failed transfer, mute and retry OK" in vm.trace()
+                assert "MICA SIM audio started under pressure" in vm.trace()
                 # Stop the CPU before the app can close its pending note.
                 vm.request("stop")
             finally:

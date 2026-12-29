@@ -23,7 +23,7 @@ final class Link implements AgendaSync.Sink {
   final android.content.SharedPreferences prefs;
   Main ui;
   WatchSettings settings;
-  private String sleepReport;
+  private String sleepReport,coverReport;
   Appearance appearance;
   boolean watchLocked,waiting,radioOff;
   String lastNote="";
@@ -355,7 +355,7 @@ final class Link implements AgendaSync.Sink {
     reviewing=manualAttempt=allowBond=negotiating=false;pairingHint="";
     main.removeCallbacksAndMessages(null);
     if(connected && ui!=null)ui.cancelSpeech();
-    watchLocked=false;settings=null;appearance=null;sleepReport=null;installed=null;
+    watchLocked=false;settings=null;appearance=null;sleepReport=coverReport=null;installed=null;reportedGate=0;
     flushCalendar(false);
     connected=archiveOnly=writing=requesting=authenticating=false;
     currentWrite=null;authenticated="";fullCalendar=false;studioComplete(false);
@@ -507,6 +507,10 @@ final class Link implements AgendaSync.Sink {
       current(g,()->{
         writing=false;
         byte[] sent=currentWrite;currentWrite=null;
+        if(sent!=null&&sent[0]=='v'){
+          if(status!=BluetoothGatt.GATT_SUCCESS)reportedGate=0;
+          drain();return;
+        }
         if(sent!=null&&sent[0]==':'){
           boolean ok=status==BluetoothGatt.GATT_SUCCESS;
           notices.written(sent,ok);
@@ -628,6 +632,14 @@ final class Link implements AgendaSync.Sink {
     if(text.startsWith("U%"))outgoing.removeIf(item->item.length>1&&item[0]=='U'&&item[1]=='%');
     outgoing.addFirst(text.getBytes(UTF_8));drain();
   }
+  private int reportedGate;
+  void voiceGate(int gate){
+    if(!connected || watchLocked || peer().isEmpty() || installed==null || installed.beta<11 ||
+       gate==reportedGate || gate<1 || gate>7 || outgoing.size()>64)return;
+    outgoing.removeIf(d->d.length==2 && d[0]=='v');
+    reportedGate=gate;
+    send("v"+gate);
+  }
   void send(String s){
     if(!connected){note("Primer connecta la Mica.");return;}
     byte[] data=s.getBytes(UTF_8);
@@ -718,10 +730,11 @@ final class Link implements AgendaSync.Sink {
       }
       // USB beta 4 sends this short extension immediately before S1.
       // Older watches continue to use S1 without the new controls.
+      if(payload.startsWith("4")){coverReport="S"+payload;return;}
       if(payload.startsWith("2")){sleepReport="S"+payload;return;}
-      WatchSettings value=WatchSettings.parse("S"+payload,sleepReport);
+      WatchSettings value=WatchSettings.parse("S"+payload,sleepReport,coverReport);
       if(value!=null){
-        sleepReport=null;
+        sleepReport=coverReport=null;
         boolean unlocked=watchLocked&&!value.locked;
         boolean locked=!watchLocked&&value.locked;
         settings=value;watchLocked=value.locked;
@@ -729,7 +742,7 @@ final class Link implements AgendaSync.Sink {
           DebugLog.record(Step.LOCK,locked?1:0);
           diagnostics.refresh();
         }
-        if(locked){cancelBackup();notices.reset();outgoing.removeIf(item->item[0]=='#');node.locked();}
+        if(locked){reportedGate=0;cancelBackup();notices.reset();outgoing.removeIf(item->item[0]=='#'||item[0]=='v');node.locked();}
         if(watchLocked)flushCalendar(false);
         if(ui!=null)ui.report(value);
         if(unlocked){clockProbe();send("^H");node.linked();notices.sync();if(ui!=null)ui.connectedPhone();}

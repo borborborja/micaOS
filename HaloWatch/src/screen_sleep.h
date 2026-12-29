@@ -12,6 +12,7 @@ constexpr uint8_t validDelay(uint8_t minutes){
 inline std::atomic<uint8_t> lockMinutes{0};
 inline std::atomic<bool> delaySaveFailed{false};
 inline std::atomic<bool> raiseToWake{true},raiseSaveFailed{false};
+inline std::atomic<bool> coverToSleep{false},coverSaveFailed{false};
 inline std::atomic<bool> sensorReady{false};
 
 // Only automatic standby starts a grace period. A notification, wrist

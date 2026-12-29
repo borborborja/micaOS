@@ -1,6 +1,6 @@
 # Recull un diagnòstic de la Mica i de Pocket
 
-Amb **Mica Pocket 0.9.0-rc15.10** i **micaOS beta 10** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per OTA o USB conservant les dades](pocket-copies-ota.md).
+Amb **Mica Pocket 0.9.0-rc15.11** i **micaOS beta 11** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per OTA o USB conservant les dades](pocket-copies-ota.md).
 
 La secció **Notificacions** mostra si tens accés, quantes apps has seleccionat i quines opcions estan actives. El registre omet els noms de les apps, els missatges, les imatges i el text de les respostes.
 
@@ -19,6 +19,14 @@ Prova primer **Pocket → Rellotge → Assistent i veu**. Revisa el proveïdor, 
 5. Toca **Revisa l’informe**. Pots triar **Desa .txt** per adjuntar-lo després o **Comparteix** per triar l’app de destinació.
 
 No cal tornar a vincular, reiniciar ni formatar la Mica per fer aquesta prova. El diagnòstic no encén el micròfon ni canvia els permisos de veu. La consulta segueix la ruta normal de l’assistent que tinguis configurat.
+
+## Càrrega i àudio
+
+A la beta 11, **Alimentació** indica si la Mica va amb bateria, carrega, ha completat la càrrega o rep alimentació per USB sense carregar. Si el controlador encara no respon, el registre ho indica. Els informes anteriors poden mostrar només el percentatge.
+
+Per revisar una nota, activa els dos registres, obre-la a la gravadora i prem reproduir. Si la tens copiada, prova-la també a **Notes → Escolta** a Pocket. Marca el problema i recull l’informe. Hi trobaràs el nivell del senyal, els errors del còdec, les mostres acceptades per la sortida I²S i l’estat del reproductor d’Android. Les mostres acceptades indiquen que les dades han arribat al bus. No demostren per si soles que l’altaveu hagi sonat.
+
+Per comprovar el servidor, toca **Rellotge → Assistent i veu → Comprova el dictat del VPS**. El diagnòstic diferencia la prova sense àudio d’una pregunta real. Inclou el resultat del servei i omet els missatges lliures del servidor, els codis de vinculació i les transcripcions.
 
 ## Què indica l’informe
 

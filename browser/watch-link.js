@@ -223,7 +223,7 @@ function setupTransfers(){
 function physicalOptions(snapshot){
   const {el,button}=MicaDesk,{labels,titles,limits,refs}=MicaSettingsCopy;
   const box=$("watchOptions"),state=snapshot.state;
-  const groups={appearance:["name","lang","face","pixel","color"],display:["brightness","volume","idle","dark","aod","raise","economy","dnd","lightTone","lightLevel"],
+  const groups={appearance:["name","lang","face","pixel","color"],display:["brightness","volume","idle","dark","aod","raise","cover","economy","dnd","lightTone","lightLevel"],
     wifi:["order"],buttons:["shortcut","triple","hold","swipes"],alarm:["zone","daily","alarm","alarmSound"],
     weather:["weather","city","lat","lon"],voice:["speech"]};
   const form=el("form","watch-settings"),inputs=new Map(),save=button("Desa a la Mica",null);

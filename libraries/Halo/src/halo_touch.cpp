@@ -13,6 +13,7 @@
 // Раз в 2 с — батарея: есть ли (0x00, бит 3), USB (0x00 бит 5 и 0x01 бит 3 = 0), заряжается (0x01, биты 6..5 = 1),
 // процент (0xA4 — «топливомер» чипа, включён битом 3 в 0x18), напряжение (0x34/0x35, мВ — АЦП включён битом 0 в 0x30).
 #include "halo_internal.h"
+#include "halo_cover.h"
 
 #include <driver/gpio.h>
 #include <driver/i2c_master.h>
@@ -64,7 +65,10 @@ static void battery_poll() {
   b.ok=pmu_read(0x00,s1) && pmu_read(0x01,s2);
   b.present=b.ok && (s1&0x08);
   b.usb=b.ok && (s1&0x20) && !(s2&0x08);
-  b.charging=b.ok && ((s2>>5)&3)==1;
+  // STATUS2 reports the battery current direction in bits 6:5 and
+  // the charger state in bits 2:0. USB alone is not evidence of charge.
+  b.charging=b.present && ((s2>>5)&3)==1;
+  b.full=b.present && b.usb && !b.charging && (s2&7)==4;
   b.percent=-1;
   if (b.present) {
     b.ok=pmu_read(0xA4,level) && pmu_read(0x34,hi) && pmu_read(0x35,lo);
@@ -148,6 +152,7 @@ static void touch_task(void *) {
     battery_poll();
     ht_bus_unlock();
     if (!ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(60))) {  // 60 мс без отчётов — палец убрали
+      HaloCover::detector.quiet(millis());
       if (hist_n) release("timeout");
       continue;
     }
@@ -160,6 +165,10 @@ static void touch_task(void *) {
     ht_bus_unlock();
     if (!ok) continue;
     if (b[6] != 0xAB) continue;
+    if (HaloCover::detector.sample(b,millis())) {
+      if (hist_n) release("cover");
+      continue;
+    }
     const int n = b[5] & 0x7F;
     if (!n || (b[0] & 0x0F) != 6) {
       release("lift");

@@ -2,6 +2,7 @@
 // moves by a few pixels each minute. The minutes, daily alarm and countdown
 // share the wake timer. USB and active audio/radios keep the CPU awake.
 #include <sys/time.h>
+#include "src/node.h"
 
 #define PW_IDLE_S 15
 #define PW_AOD_BRIGHT 40   // the panel in Always On (of 255); the text is dimmed too
@@ -16,6 +17,7 @@ static float pw_k;            // Always On brightness ramp, 0..1
 static int64_t pw_active_us;  // the last interaction
 static bool pw_held;          // halo_stay_awake held for audio
 static volatile bool pw_cmd_sleep, pw_cmd_wake;
+static int64_t pw_coverUntil;
 static int64_t pw_dimmed;
 static Mica::Screen::LockTimer pw_lock;
 namespace PowerMenu {
@@ -323,6 +325,8 @@ static void power_tick(float dt) {
   const bool pw_aod_on = ui.aod && !ui.economy && halo_clock_valid();
   const HaloFinger &f = halo_finger;
   const int64_t now = esp_timer_get_time();
+  HaloCover::detector.enabled=CoverPanel::testing || Mica::Screen::coverToSleep;
+  const auto cover=HaloCover::detector.take();
   const bool raise=Mica::Screen::raiseToWake && !ui.economy && Mica::Screen::sensorReady;
   if(!halo_wake_on_raise(raise) && raise){
     Mica::Screen::sensorReady=false;
@@ -372,6 +376,28 @@ static void power_tick(float dt) {
     pw_cmd_sleep=false;
     return;
   }
+  // A deliberate cover makes the panel completely dark, even with ambient
+  // time enabled. Do not interrupt a recording, approval or in-progress call.
+  if(cover!=HaloCover::Kind::None && pw_mode==PW_ACTIVE && !dp_locked &&
+     !reserved && !ringing && !boot && !pw_cmd_sleep && !in_call && !in_recorder &&
+     !Privacy::waiting && Privacy::mode==Privacy::Intro && !Mica::otaPending &&
+     !Studio::busy() && !Mica::Node::reviewing() && !Mica::Wake::shared.pending() &&
+     radio!=Mica::Radio::Update && radio!=Mica::Radio::Portal){
+    MDiag::record(MDiag::Cover,int(cover));
+    if(CoverPanel::testing){
+      CoverPanel::detected=cover;
+      pw_active_us=now;
+    }else if(Mica::Screen::coverToSleep){
+      pw_coverUntil=now+800000;
+      cancel_keys();
+      pw_fade(false,true);
+      return;
+    }
+  }
+  // Do not immediately wake on the last finger or on the wrist movement
+  // caused by removing the palm. BOOT and alarms still work immediately.
+  if(!explicitWake && (w==HALO_WAKE_TOUCH || w==HALO_WAKE_RAISE) &&
+     (now<pw_coverUntil || HaloCover::detector.suppress()))w=HALO_WAKE_TIMER;
   if(w==HALO_WAKE_TOUCH && !explicitWake && ui.aod)pw_lock.clear();
   if(w==HALO_WAKE_MOTION || (w==HALO_WAKE_RAISE && !raise))w=HALO_WAKE_TIMER;
   if (ringing && pw_mode!=PW_ACTIVE) pw_wake(HALO_WAKE_TIMER);
@@ -393,7 +419,7 @@ static void power_tick(float dt) {
     case PW_FADING:
       if(!pw_aod_on)pw_to_aod=pw_keep_lit=false;
       // Walking or moving a hand to press BOOT never cancels the fade.
-      if (f.down && (ui.aod || !dp_locked)) {
+      if (now>=pw_coverUntil && f.down && (ui.aod || !dp_locked)) {
         if(f.down)pw_lock.clear();
         pw_mode = PW_ACTIVE, pw_keep_lit = false, dp_power.target = 1, pw_active_us = now;
       } else if (dp_power.x < 0.01f) {
@@ -474,6 +500,7 @@ static void power_layout() {
   const int i=fc_min>=0 ? fc_min&7 : 0;
   const HaloView v{float(sx[i]),float(sy[i])};
   auto &l=ambientLayer;
+  Charge::layout(v,halo_battery(),true);
   extraView=v;
   extraFace=ui.face;
   if (!l.begin(v)) return;
@@ -515,6 +542,7 @@ static void power_draw() {
   ambientLayer.draw();
   if (extraFace==1) { halo_roll_draw(clockArt->date); halo_roll_draw(clockArt->time); }
   else draw_extras(true);
+  Charge::layer.draw();
 }
 
 static void power_build() {  // after halo_begin: the motion sensor is on its I2C bus

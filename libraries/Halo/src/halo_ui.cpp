@@ -1,5 +1,6 @@
 // Слой интерфейса Halo: палец (настоящий и искусственный), точные пружины, элементы с учётом изменений, страницы.
 #include "halo_internal.h"
+#include "halo_cover.h"
 
 #pragma GCC optimize("O3", "fast-math")
 
@@ -151,6 +152,11 @@ void halo_finger_update() {
   float x, y, vx, vy;
   // Погашенный экран и выключенные касания (блокировка) пальца не видят; касание при выключенных — отметить
   const bool raw = finger_now(&x, &y, &vx, &vy);
+  if(HaloCover::detector.suppress()){
+    // Cancel a touch that turned into a palm. Synthesizing a release here
+    // would activate the button that happened to be under the first finger.
+    f={};swallow=raw;raw_was=raw;return;
+  }
   if (!raw) swallow = false;
   const bool down = raw && !swallow && halo_display_is_on() && touch_on;
   if (raw && !raw_was && !touch_on) touch_blocked = true;

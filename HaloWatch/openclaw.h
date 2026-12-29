@@ -119,7 +119,13 @@ static void assistant_hold(bool down) {
   if (down==pressing)return;
   // Route the release to the same recorder even if Bluetooth changes mid-press.
   if(down) {
-    if(assistant_mobile())voiceRoute=VoiceRoute::Mobile;
+    if(assistant_mobile()){
+      const auto phone=Phone::snapshot();
+      if(!phone.streaming && phone.voiceGate>Phone::VoiceGate::Ready){
+        MDiag::record(MDiag::VoiceGate,int(phone.voiceGate));return;
+      }
+      voiceRoute=VoiceRoute::Mobile;
+    }
     else if(WatchClaw::active())voiceRoute=VoiceRoute::Bridge;
     else if(assistant_node(Mica::Node::status()) && Mica::Node::talk(true,!ui.textOnly()))voiceRoute=VoiceRoute::Node;
     else {MDiag::record(MDiag::Rejected,6);return;}
@@ -457,6 +463,21 @@ static void claw_layout(const HaloView &v) {
         hint=tr({"No voice · tap Read","Sin voz · toca Leer","Sense veu · toca Llegeix","Senza voce · tocca Leggi"});break;
       case Voice::Interrupted:state=claw_status(GatewayError);hint=claw_hint(TurnTimeout);break;
       default:if(n.thinking)state=claw_status(Thinking);break;
+    }
+  }
+  if(mobile && !phone.streaming && !phone.answering && !phone.speaking && phone.voiceGate>Phone::VoiceGate::Ready){
+    using Gate=Phone::VoiceGate;
+    hint=tr({"Pocket · Assistant and voice","Pocket · Asistente y voz","Pocket · Assistent i veu","Pocket · Assistente e voce"});
+    switch(phone.voiceGate){
+      case Gate::Node:state=tr({"Check OpenClaw","Revisa OpenClaw","Revisa OpenClaw","Verifica OpenClaw"});break;
+      case Gate::Recover:state=tr({"Restore chat in Pocket","Recupera el chat en Pocket","Recupera el xat a Pocket","Recupera la chat in Pocket"});break;
+      case Gate::Chat:
+        state=tr({"Approve chat on VPS","Aprueba el chat en el VPS","Aprova el xat al VPS","Approva la chat sul VPS"});
+        hint=tr({"Node linked. See Pocket.","Nodo vinculado. Mira Pocket.","Node vinculat. Mira Pocket.","Nodo collegato. Vedi Pocket."});break;
+      case Gate::Dictation:state=tr({"Set up dictation","Configura el dictado","Configura el dictat","Configura dettatura"});break;
+      case Gate::Permission:state=tr({"Enable watch voice","Autoriza la voz del reloj","Autoritza la veu del rellotge","Autorizza voce orologio"});break;
+      case Gate::Microphone:state=tr({"Allow phone mic","Autoriza el micro del móvil","Permet el micro del mòbil","Consenti il microfono"});break;
+      default:break;
     }
   }
   l.label(t24,state,CX,268,accent,1,397);

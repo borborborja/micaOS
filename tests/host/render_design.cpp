@@ -32,6 +32,7 @@ static void check(const char *id,int page,int frame){
     // Independent reference: draw each original layer even when the
     // production renderer can combine the entire image stack.
     for(unsigned j=0;j<surface.count;++j)surface.art[j].draw(surface.lines);
+    Charge::layer.draw();
     const int x=leftEdge[b],end=rightEdge[b],width=end-x+1;
     if(width<=0)continue;
     // The device draws into a trimmed buffer and splits across two cores.
@@ -40,8 +41,8 @@ static void check(const char *id,int page,int frame){
     memset(staging+1,0,width*rows*sizeof(*staging));
     const int middle=x+(width-1)/2;
     hb={staging+1,first,rows,x,middle,x,width};
-    surface.draw();
-    if(middle<end){hb.x0=middle+1;hb.x1=end;surface.draw();}
+    surface.draw();Charge::layer.draw();
+    if(middle<end){hb.x0=middle+1;hb.x1=end;surface.draw();Charge::layer.draw();}
     assert(staging[0]==0x637b && staging[width*rows+1]==0x637b);
     for(int row=0;row<rows;row++)
       memcpy(partial+(first+row)*HALO_W+x,staging+1+row*width,width*sizeof(*staging));
@@ -96,11 +97,19 @@ int main(){
         resetDamage();
         const auto color=frame<51?0x33DDCCu:0xEE88FFu;
         assert(surface.layout(p,page,state,d,view,color,version));
+        // The system badge must erase its previous bounds when a cable
+        // is removed, even on a retained, full-colour catalogue face.
+        HaloBattery supply{true,true,p.face && frame%5!=0,false,79,3930};
+        supply.charging=supply.usb && frame%5<3;
+        supply.full=supply.usb && frame%5==3;
+        if(supply.full)supply.percent=100;
+        Charge::layout(view,supply,dim);
         if(layered)assert(background.count==(!dim&&!view.over?6:0));
         check(id,page,frame);
         resetDamage();
         const auto count=surface.evaluations;
         assert(surface.layout(p,page,state,d,view,color,version));
+        Charge::layout(view,supply,dim);
         assert(surface.evaluations==count);
         for(int b=0;b<HALO_BANDS;++b)assert(rightEdge[b]<leftEdge[b]);
       }

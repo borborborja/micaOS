@@ -23,10 +23,20 @@ final class VoiceSetup {
   private boolean authorized(){return ui.link.authorized(VOICE_PEER);}
   private boolean nodeReady(){return ui.link.node.chatReady();}
   private boolean watch(){return !ui.link.peer().isEmpty()&&!ui.link.watchLocked;}
+  // See Phone::VoiceGate. No identities, grants, endpoints or text on the wire.
+  int gate(){
+    if(ui.link.node.active()&&!nodeReady())return ui.link.node.chatApproval()?3:ui.link.node.chatRecovery()?7:2;
+    if(!ui.nativeSpeech()&&!local)return 4;
+    if(!authorized())return 5;
+    if(!ui.nativeSpeech()&&!mic())return 6;
+    return 1;
+  }
   String summary(){
     if(provider()==0)return "Tria un assistent · Només ordres locals";
     if(!watch())return ui.link.watchLocked?"Desbloqueja la Mica":"Connecta la Mica per comprovar la veu";
-    if(ui.link.node.active()&&!nodeReady())return "Revisa la connexió amb OpenClaw";
+    if(ui.link.node.chatRecovery())return "Node vinculat · Recupera el xat";
+    if(ui.link.node.active()&&!nodeReady())return ui.link.node.chatApproval()?
+      "Node aprovat · Aprova el xat al VPS":"Revisa la connexió amb OpenClaw";
     if(!ui.nativeSpeech()&&!local)return "Falta el reconeixement de veu";
     if(!authorized())return "Activa la veu en aquesta Mica";
     if(!ui.nativeSpeech()&&!mic())return "Permet el micròfon del mòbil";
@@ -46,7 +56,7 @@ final class VoiceSetup {
     boolean mic=mic(),remote=ui.nativeSpeech(),here=watch(),nodeUp=nodeReady();
     int provider=provider();
     String key=provider+"|"+here+"|"+link.watchLocked+"|"+node.status+"|"+nodeUp+"|"+node.confirming()+"|"+
-      local+"|"+remote+"|"+mic+"|"+authorized+"|"+saved+"|"+ui.ttsReady();
+      local+"|"+remote+"|"+mic+"|"+authorized+"|"+saved+"|"+ui.ttsReady()+"|"+node.checkingVoice()+"|"+node.lastVoiceCheck();
     if(key.equals(last))return;
     last=key;
     pane.removeAllViews();
@@ -63,21 +73,50 @@ final class VoiceSetup {
     }else{
       ui.label(ai,Brain.providers[provider],17,INK);
       if(node.active())ui.label(ai,node.status,15,nodeUp?MINT:PEACH);
+      if(node.chatRecovery())ui.button(ai,"Recupera el xat",MINT,ui::recoverChat);
       if(agent)ui.button(ai,"Prova el xat escrit",INK,ui::openChat);
       ui.button(ai,node.active()&&!nodeUp?"Revisa el node OpenClaw":"Ajustos de l’assistent",
-        agent?INK:MINT,()->ui.openAssistantOptions(0,false));
+        agent||node.chatRecovery()?INK:MINT,()->ui.openAssistantOptions(0,false));
     }
 
-    boolean canDictate=remote||local&&mic;
+    NodeDictation.Result check=node.lastVoiceCheck();
+    boolean service=check==null||check==NodeDictation.Result.AVAILABLE||check==NodeDictation.Result.TRANSCRIBED||
+      check==NodeDictation.Result.EMPTY;
+    boolean canDictate=remote?(!node.dictationEnabled()||service):local&&mic;
     LinearLayout speech=block("2  ·  Dictat",canDictate);
     String message=remote?node.dictationEnabled()?"Transcripció al VPS amb OpenClaw.":"Veu a través de Mica Pont.":
       !local?"Android no ofereix reconeixement de veu local en aquest mòbil.":
       mic?"Reconeixedor local d’Android disponible.":"Falta el permís de micròfon d’Android per al dictat local.";
     ui.label(speech,message,15,INK);
+    if(nodeUp){
+      if(node.checkingVoice())ui.label(speech,"Comprovant Talk al VPS…",15,MINT);
+      else{
+        if(check!=null)ui.label(speech,check.hint,15,service?MINT:PEACH);
+        ui.button(speech,"Comprova el dictat del VPS",check==null&&!local?MINT:INK,()->{
+          if(!node.checkVoice())ui.status("Espera que el xat estigui lliure i torna-hi.");
+        });
+        ui.label(speech,"Obre i tanca una sessió de Talk sense activar el micròfon ni enviar àudio.",14,MUTED);
+      }
+    }
     if(!remote&&!local){
       ui.label(speech,node.active()?"Si el VPS té transcripció, activa «Transcriu la veu del canell amb OpenClaw». Enviaràs l’àudio al servidor.":
         provider==PocketRelay.INDEX?"Pots activar Whisper al pont si hi tens el dictat configurat.":
         "Pots instal·lar un reconeixedor local compatible o utilitzar el dictat d’un node OpenClaw o de Mica Pont.",14,MUTED);
+    }
+    if(!remote&&nodeUp){
+      ui.button(speech,"Transcriu la veu del canell amb OpenClaw",local?INK:MINT,()->{
+        String origin=node.display(),id=ui.prefs.getString(ClawNode.ID,"");
+        ui.dialog("Activa el dictat al VPS?",
+          "Quan parlis a la Mica, Pocket enviarà fins a 15 segons d’àudio a "+origin+
+          " i al servei de transcripció que hi tinguis configurat. Les notes de la gravadora queden al marge.",
+          "Activa el dictat",()->{
+            if(!nodeReady() || !origin.equals(node.display()) || !id.equals(ui.prefs.getString(ClawNode.ID,""))){
+              ui.status("Ha canviat la connexió. Revisa el node abans d’activar el dictat.");return;
+            }
+            ui.cancelSpeech();ui.prefs.edit().putBoolean("nodeSpeech",true).apply();
+            ui.refreshVoiceState();
+          });
+      });
     }
     if(!remote&&local&&!mic&&authorized)ui.button(speech,"Permet el micròfon",MINT,ui::allowLocalMic);
     ui.button(speech,"Ajustos de veu",!canDictate&&agent?MINT:INK,()->ui.openAssistantOptions(1,false));

@@ -238,6 +238,8 @@ final class Dashboard {
     }else if(!w.hasSleep){
       action(list,USB,PEACH,"Aixeca per activar","Comprova la versió del rellotge",()->{display.dismiss();m.openUpdates();});
     }else text(list,"El sensor de moviment no està disponible. Prem BOOT per activar la pantalla.",14,PEACH);
+    if(w.hasCover)action(list,MOON,MINT,"Tapa per apagar",(w.cover?"Activat":"Desactivat")+" · Prova el palmell a Ajustos → Pantalla de la Mica",
+        ()->choose('c',"Tapa amb el palmell o mantén dos dits separats",new String[]{"Desactivat","Activat"},w.cover?1:0));
     action(list,MOON,MINT,"Entra en repòs",WatchSettings.IDLE[w.idle],()->choose('i',"Entra en repòs",WatchSettings.IDLE,w.idle));
     action(list,LOCK,SKY,"Bloqueig de pantalla",w.lockLabel(),this::lockGuide);
     if(w.ambient)action(list,FACE,SKY,"Apaga del tot",WatchSettings.DARK[w.dark],()->choose('d',"Apaga després de mostrar l’hora",WatchSettings.DARK,w.dark));

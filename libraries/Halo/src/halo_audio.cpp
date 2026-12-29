@@ -10,18 +10,18 @@
 // 6 × 256 кадров (~70 мс при 22 050 Гц): запись во флеш (настройки) на миг останавливает задачи из флеша, звук
 // за это время доигрывает из буфера. Duplex uses a 512·fs MCLK for the ES7210 at 24 kHz.
 #include "halo_internal.h"
+#include "halo_output.h"
 
 #include <driver/gpio.h>
 #include <driver/i2s_std.h>
 #include <esp_attr.h>
 
-#define FRAMES 256
+constexpr int FRAMES=HaloOutput::blockFrames;
 static i2s_chan_handle_t tx, rx;
 static HaloI2c es;
 static HaloAudioFill fill_cb;
 static int rate;
-static volatile int volume = 60;
-static volatile bool vol_dirty;
+static std::atomic<int> volume{60};
 static uint32_t rx_overruns;
 static uint32_t rx_seen_overruns;
 
@@ -64,14 +64,15 @@ static bool speaker_begin(bool duplex) {
 static void audio_task(void *) {
   static int16_t mono[FRAMES], st[FRAMES * 2];
   bool pa = false;
+  int applied = -1;
   int silent = rate;  // consecutive silent samples, saturated after disabling the amplifier
   for (;;) {
-    if (vol_dirty) vol_dirty = false, halo_i2c_write(es, 0x32, vol_reg(volume));
-    const int n = fill_cb ? fill_cb(mono, FRAMES) : 0;
+    const int filled=fill_cb ? fill_cb(mono,FRAMES) : 0;
+    const int n=filled>0 ? filled : 0;
     if (n <= 0) {
       if (pa) {
         silent += FRAMES;
-        if (silent > rate * 15 / 100) gpio_set_level((gpio_num_t)HALO_PIN_PA, 0), pa = false;
+        if (silent > rate * 15 / 100 && gpio_set_level((gpio_num_t)HALO_PIN_PA, 0)==ESP_OK) pa = false;
       }
       if (!pa) {  // тихо: DMA сам шлёт нули (auto_clear), задаче — спать
         vTaskDelay(pdMS_TO_TICKS(10));
@@ -79,11 +80,37 @@ static void audio_task(void *) {
       }
     } else {
       silent = 0;
-      if (!pa) gpio_set_level((gpio_num_t)HALO_PIN_PA, 1), pa = true;
     }
-    for (int i = 0; i < FRAMES; i++) st[2 * i] = st[2 * i + 1] = i < n ? mono[i] : 0;
-    size_t w = 0;
-    i2s_channel_write(tx, st, sizeof(st), &w, 200);
+    // Re-apply and verify the gain on wake, including after a mic session.
+    // A transient I2C failure must not leave the DAC muted until reboot.
+    const int wanted=volume.load();
+    auto fault=HaloOutput::Fault::None;
+    if (applied!=wanted || !pa) {
+      uint8_t actual=0;
+      const auto gain=vol_reg(wanted);
+      for (int i=0;i<2;++i) {
+        if (halo_i2c_write(es,0x32,gain) && halo_i2c_read(es,0x32,&actual,1) && actual==gain) {
+          applied=wanted;
+          break;
+        }
+        applied=-1;
+      }
+      if (applied!=wanted) fault=HaloOutput::Fault::Codec;
+    }
+    if (fault==HaloOutput::Fault::None && !pa) {
+      pa=gpio_set_level((gpio_num_t)HALO_PIN_PA,1)==ESP_OK;
+      if (!pa) fault=HaloOutput::Fault::Amplifier;
+    }
+    if (fault==HaloOutput::Fault::None)
+      fault=HaloOutput::send(st,mono,n,[](const uint8_t *data,size_t bytes,size_t &sent){
+        const auto err=i2s_channel_write(tx,data,bytes,&sent,75);
+        return err==ESP_OK || err==ESP_ERR_TIMEOUT;
+      });
+    HaloOutput::complete(n,fault);
+    if (fault!=HaloOutput::Fault::None) {
+      if (pa && gpio_set_level((gpio_num_t)HALO_PIN_PA,0)==ESP_OK) pa=false;
+      vTaskDelay(pdMS_TO_TICKS(10));
+    }
   }
 }
 
@@ -91,16 +118,25 @@ bool halo_audio_begin(HaloAudioFill fill, int sample_rate, bool duplex) {
   if (tx) return !duplex || (rx && fill == fill_cb && sample_rate == rate);
   if (!es) es = halo_i2c(0x18);
   if (!es) {
+    HaloOutput::lastInit=HaloOutput::Init::CodecMissing;
     LOG("audio: ES8311 NOT FOUND\n");
     return false;
   }
   rate = sample_rate, fill_cb = fill;
-  gpio_set_direction((gpio_num_t)HALO_PIN_PA, GPIO_MODE_OUTPUT);
-  gpio_set_level((gpio_num_t)HALO_PIN_PA, 0);
+  gpio_config_t amplifier={};
+  amplifier.pin_bit_mask=1ULL<<HALO_PIN_PA;
+  amplifier.mode=GPIO_MODE_OUTPUT;
+  if (gpio_config(&amplifier)!=ESP_OK || gpio_set_level((gpio_num_t)HALO_PIN_PA,0)!=ESP_OK) {
+    HaloOutput::lastInit=HaloOutput::Init::Gpio;
+    return false;
+  }
   // I2S: сначала такты (кодеку нужен MCLK, чтобы принять настройки)
   i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
-  cc.dma_desc_num = duplex ? 8 : 6, cc.dma_frame_num = FRAMES, cc.auto_clear = true;
+  // Duplex owns two DMA rings. Keep 53 ms per direction at 24 kHz, saving
+  // 6 KiB of internal memory for a live BLE voice turn alongside the node.
+  cc.dma_desc_num = duplex ? HaloOutput::duplexBlocks : 6, cc.dma_frame_num = FRAMES, cc.auto_clear = true;
   if (i2s_new_channel(&cc, &tx, duplex ? &rx : nullptr) != ESP_OK) {
+    HaloOutput::lastInit=HaloOutput::Init::Memory;
     LOG("audio: I2S channel allocation failed\n");
     tx = rx = nullptr;
     return false;
@@ -115,8 +151,10 @@ bool halo_audio_begin(HaloAudioFill fill, int sample_rate, bool duplex) {
   // The driver makes the second duplex channel a slave. TX must retain the clocks when RX is stopped.
   const bool tx_running = i2s_channel_init_std_mode(tx, &sc) == ESP_OK && prepare_input(sc) &&
                           i2s_channel_enable(tx) == ESP_OK;
-  if (!tx_running || !speaker_begin(duplex) ||
+  const bool codec=tx_running && speaker_begin(duplex);
+  if (!codec ||
       xTaskCreatePinnedToCore(audio_task, "halo_audio", 3072, nullptr, 5, nullptr, 0) != pdPASS) {
+    HaloOutput::lastInit=!tx_running?HaloOutput::Init::Bus:!codec?HaloOutput::Init::Codec:HaloOutput::Init::Task;
     if (tx_running) i2s_channel_disable(tx);
     if (rx) i2s_del_channel(rx);
     i2s_del_channel(tx);
@@ -124,6 +162,7 @@ bool halo_audio_begin(HaloAudioFill fill, int sample_rate, bool duplex) {
     LOG("audio: unable to initialize I2S or ES8311\n");
     return false;
   }
+  HaloOutput::lastInit=HaloOutput::Init::Ready;
   LOG("audio: ES8311 ok, %d Hz\n", rate);
   return true;
 }
@@ -147,7 +186,7 @@ int halo_audio_read(int16_t *stereo, size_t frames, uint32_t timeout_ms) {
 }
 
 void halo_audio_volume(int v) {
-  volume = constrain(v, 0, 100), vol_dirty = true;
+  volume = constrain(v, 0, 100);
 }
 
 int halo_audio_get_volume() {

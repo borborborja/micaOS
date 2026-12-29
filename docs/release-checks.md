@@ -1,5 +1,16 @@
 # Validació de micaOS
 
+## Pocket 0.9.0-rc15.11 · Recuperació del xat, àudio i càrrega
+
+[OpenClaw i veu](openclaw-node.md) · [Gestos i bateria](gestos.md) · [Diagnòstic](diagnostic.md) · [Actualitzacions i còpies](pocket-copies-ota.md)
+
+- L’actualització des de la beta 10 conserva el paquet, el certificat i l’usuari d’Android a l’emulador. L’APK té SHA-256 `083ec8880c3c8e6768be2f3d3bdcec52bd59aa762e8d47dc8f2e57cbba5ceb9b`. La imatge del firmware de 3.203.463 bytes té SHA-256 `9e4999391fa9a5715d603bcc8ab458c1b26561272038af6d3dfcab3bc1a1d527`.
+- En un ESP32-S3 emulat hem provat l’OTA signada inclosa a l’APK, l’arrencada, el retorn a la versió anterior en interrompre la validació i la restauració selectiva per USB i Bluetooth després de reiniciar.
+- Hem provat Pocket en Android emulat amb QEMU i un servidor local d’OpenClaw 2026.12.23. Hem aprovat per separat el node i el xat i hem verificat que la prova del dictat detecta l’absència d’un proveïdor sense enviar àudio. També hem recuperat el xat amb un codi nou mantenint la identitat. Les proves de transcripció reeixida utilitzen un servidor simulat.
+- Per Bluetooth simulat hem provat una consulta amb veu autoritzada i el bloqueig sense permís. A QEMU hem comprovat l’escriptura d’àudio, l’error de sortida, el volum a zero i el reintent. A Android hem verificat el progrés, la pausa i el desplaçament en notes Ogg i WAV.
+- Les proves de pantalla cobreixen els estats de càrrega, la connexió USB sense càrrega, la bateria plena i la desconnexió. El detector de mà té proves de durada, separació dels dits i cancel·lació.
+- **Pendent en maquinari físic.** Actualitza sense formatar. Prova el xat escrit, comprova el dictat i autoritza la veu abans de parlar. Reprodueix una gravació a la Mica i a Pocket. Comprova l’indicador en connectar i retirar el cable i el reconeixement del palmell a **Ajustos → Pantalla → Tapa per apagar**.
+
 ## Pocket 0.9.0-rc15.10 · Assistent, mascotes, esferes i gestió web
 
 [OpenClaw i veu](openclaw-node.md) · [Taller](taller.md) · [Mica Web i punt d’accés](mica-web.md) · [Còpies i actualitzacions](pocket-copies-ota.md)

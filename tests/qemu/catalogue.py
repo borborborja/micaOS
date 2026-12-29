@@ -81,7 +81,9 @@ async def run(root):
         server=await asyncio.start_unix_server(lambda r,w:tunnel(r,w,web.server_port),path=socket)
         try:
             async with server:
-                with Machine(path,sim,uart1=socket) as vm:
+                # Keep the guest timers independent of host scheduling while the
+                # flash writer and the HTTPS worker contend on the two cores.
+                with Machine(path,sim,deterministic=True,uart1=socket) as vm:
                     try:
                         await asyncio.to_thread(vm.wait,lambda:"MICA REPO cancelled in flight at " in vm.trace(),160)
                         assert len(requests)==10,requests
@@ -97,7 +99,7 @@ async def run(root):
             cancelled.set()
             await asyncio.to_thread(web.shutdown)
             thread.join()
-    with Machine(path,sim) as vm:
+    with Machine(path,sim,deterministic=True) as vm:
         vm.wait(lambda:"MICA REPO cold boot, detached and uninstalled offline" in vm.trace())
     print("MICA REPO PASS · TLS, chunked, redirect, damaged, SHA-256, consent, activation, cold boot, removal",flush=True)
 

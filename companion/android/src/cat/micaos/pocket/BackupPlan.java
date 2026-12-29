@@ -31,7 +31,7 @@ final class BackupPlan {
     "Òrbita","Bluetooth","Panell","Ajustos","Menú","Esfera","Silenci","Estalvi","Cap","App"};
   static {
     String fields="name=Nom|lang=Idioma|zone=Fus horari|order=Prioritat de connexió|wifiEnabled=Wi-Fi activa"+
-      "|brightness=Brillantor|raise=Aixeca per activar|idle=Temps fins al repòs|dark=Apaga la pantalla|aod=Pantalla ambient"+
+      "|brightness=Brillantor|raise=Aixeca per activar|cover=Tapa per apagar|idle=Temps fins al repòs|dark=Apaga la pantalla|aod=Pantalla ambient"+
       "|lockMinutes=Bloqueig després del repòs|economy=Estalvi de bateria|volume=Volum|dnd=No molestis"+
       "|daily=Alarma diària|alarm=Hora de l’alarma|alarmSound=So de l’alarma|speech=Veu de l’assistent"+
       "|face=Esfera activa|color=Color|pixel=Personatge de píxels|pages=Ordre de l’inici|swipes=Gestos laterals"+

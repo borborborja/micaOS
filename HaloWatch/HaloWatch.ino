@@ -2,6 +2,7 @@
 // on two cores. UI state belongs to update(), blocking work to loop/tasks.
 #pragma GCC optimize("O3", "fast-math")
 #include <Halo.h>
+#include <halo_cover.h>
 #include <new>
 SET_LOOP_TASK_STACK_SIZE(16384);
 #include "src/halo_assets.h"

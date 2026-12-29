@@ -5,7 +5,7 @@ namespace {
 constexpr const char *names[]={"name","city","lang","zone","lat","lon","weather","face","color","pixel",
   "brightness","idle","dark","shortcut","triple","hold","volume","dnd","aod","speech","swipes","daily",
   "alarm","lightTone","lightLevel","alarmSound","economy","doubleApp","tripleApp","holdApp","pages",
-  "raise","order","lockMinutes","wifiEnabled"};
+  "raise","order","lockMinutes","wifiEnabled","cover"};
 bool scalar(const char *name){
   for(const char *key:names)if(!strcmp(key,name))return true;
   return false;
@@ -21,7 +21,7 @@ bool addFields(cJSON *json){
     int(brightness.load()),o.idle,o.dark,o.shortcut,o.triple,o.hold,o.volume,o.dnd,o.aod,o.speech,o.swipes,
     o.daily,o.alarm,o.lightTone,o.lightLevel,Wake::shared.sound(),o.economy};
   const int other[]={int(Screen::raiseToWake.load()),int(Connections::order.load()),Screen::lockMinutes.load(),
-    int(Wireless::read().enabled)};
+    int(Wireless::read().enabled),int(Screen::coverToSleep.load())};
   static_assert(sizeof(names)/sizeof(*names)==sizeof(strings)/sizeof(*strings)+
                 sizeof(values)/sizeof(*values)+sizeof(other)/sizeof(*other));
   unsigned k=0;
@@ -81,9 +81,9 @@ Code restoreWifi(cJSON *json){
   return !locked && Wireless::persist(next.table)?Ok:Storage;
 }
 Code restoreFields(cJSON *json){
-  long raise=Screen::raiseToWake,order=long(Connections::order.load()),minutes=Screen::lockMinutes;
+  long raise=Screen::raiseToWake,cover=Screen::coverToSleep,order=long(Connections::order.load()),minutes=Screen::lockMinutes;
   long enabled=Wireless::read().enabled;
-  if(!intField(json,"raise",0,1,raise) || !intField(json,"order",0,2,order) ||
+  if(!intField(json,"raise",0,1,raise) || !intField(json,"cover",0,1,cover) || !intField(json,"order",0,2,order) ||
      !intField(json,"wifiEnabled",0,1,enabled) || !intField(json,"lockMinutes",0,30,minutes) ||
      minutes!=Screen::validDelay(minutes))return Invalid;
   unsigned newSources=0,added=0;
@@ -134,6 +134,7 @@ Code restoreFields(cJSON *json){
         if(!Wireless::persist(next.table))return Storage;
       }
       if(cJSON_HasObjectItem(json,"raise"))Screen::raiseToWake=raise!=0;
+      if(cJSON_HasObjectItem(json,"cover"))Screen::coverToSleep=cover!=0;
       if(cJSON_HasObjectItem(json,"lockMinutes"))Screen::lockMinutes=uint8_t(minutes);
       if(cJSON_HasObjectItem(json,"order"))Connections::order=Connections::decode(uint8_t(order));
     }

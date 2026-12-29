@@ -18,7 +18,7 @@ PUBLIC = Path(__file__).with_name("ota-pocket.spki")
 PRIVATE = ota.ROOT / "private-mica" / "pocket-ota.pem"
 PROOF = ota.OUT / "pocket.header"
 MAGIC = b"MPKT-S3-175C"
-BETA = 10
+BETA = 11
 
 
 def public_key():

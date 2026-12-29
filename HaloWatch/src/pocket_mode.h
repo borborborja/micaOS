@@ -53,6 +53,10 @@ inline bool setDisplay(const char *s,size_t n){
   }
   auto o=Mica::options();
   switch(s[1]){
+    case 'c':
+      if(v>1)return false;
+      Mica::Screen::coverToSleep=v!=0;
+      return true;
     case 'r':
       if(v>1 || !Mica::Screen::sensorReady)return false;
       Mica::Screen::raiseToWake=v!=0;

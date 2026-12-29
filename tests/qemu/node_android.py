@@ -3,6 +3,7 @@ import asyncio
 import base64
 from pathlib import Path
 import re
+import secrets
 import struct
 import subprocess
 import sys
@@ -13,14 +14,20 @@ from node import ORIGIN, encode, run
 
 
 async def android(guest, gateway, root, port, first=True):
+    gateway.pending_chat=first
+    gateway.reject_chat=first
     await guest.command("bond")
     ca = (root / "ca.pem").read_bytes()
-    code = encode(dict(url=ORIGIN, bootstrapToken=gateway.code,expiresAtMs=int(time.time()*1000)+360000))
-    text = base64.urlsafe_b64encode(code.encode()).rstrip(b"=") if first else b""
+    def setup(token):
+        code=encode(dict(url=ORIGIN, bootstrapToken=token,expiresAtMs=int(time.time()*1000)+360000))
+        return base64.urlsafe_b64encode(code.encode()).rstrip(b"=") if first else b""
+    if first:gateway.recovery_code=secrets.token_urlsafe(32)
+    text,recovery=setup(gateway.code),setup(gateway.recovery_code)
     outcome = asyncio.get_running_loop().create_future()
 
     async def transport(reader,writer):
-        writer.write(struct.pack("!H",len(ca))+ca+struct.pack("!H",len(text))+text)
+        writer.write(struct.pack("!H",len(ca))+ca+struct.pack("!H",len(text))+text+
+                     struct.pack("!H",len(recovery))+recovery)
         async def watch_to_pocket():
             while True:
                 data=await guest.frames.get()
@@ -30,6 +37,10 @@ async def android(guest, gateway, root, port, first=True):
         async def approve():
             await guest.watch(lambda row:row[0]=="1" and row[-1]=="visible")
             assert not gateway.roles
+            await guest.command("allow")
+            await guest.watch(lambda row:row[0]!="1")
+            await guest.watch(lambda row:row[0]=="1" and row[-1]=="visible")
+            assert gateway.id and gateway.roles and "operator" not in gateway.roles
             await guest.command("allow")
 
         tasks=[asyncio.create_task(watch_to_pocket())]
@@ -66,6 +77,7 @@ async def android(guest, gateway, root, port, first=True):
                 output,_=await asyncio.wait_for(app.communicate(),65)
                 print(output.decode().strip())
                 assert b"MICA NODE ANDROID PASS" in output
+                assert not gateway.recovery_code
                 await asyncio.wait_for(outcome,4)
             finally:
                 if app.returncode is None:

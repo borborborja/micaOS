@@ -111,6 +111,10 @@ public final class UsbCheck {
     require(WatchSettings.parse("S1110341123080","S201-").matches("Sr0"));
     require(!WatchSettings.parse("S1110341123080","S2116").hasSleep);
     require(!WatchSettings.parse("S1110341123080","S210-").matches("Sr1"));
+    require(WatchSettings.parse("S1110341123080","S210-","S41").matches("Sc1"));
+    require(WatchSettings.parse("S1110341123080","S210-","S40").matches("Sc0"));
+    require(!WatchSettings.parse("S1110341123080","S210-","S42").hasCover);
+    require(!WatchSettings.parse("S1110341123080","S210-").matches("Sc0"));
     require(WatchSettings.parse("S1110341123101")==null && WatchSettings.parse("S1110551123080")==null);
     try(ZipFile apk=new ZipFile(args[0])){
       UsbFirmware fw=bundled(apk);

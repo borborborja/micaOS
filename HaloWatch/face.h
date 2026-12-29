@@ -35,6 +35,7 @@ static uint16_t dotDigits[5];
 
 #include "design.h"
 #include "home_pages.h"
+#include "charge.h"
 
 static void face_build() {
   halo_roll_init(clockArt->time,f_time,"0123456789",1,-1);
@@ -166,6 +167,7 @@ static void face_layout(const HaloView &v) {
   if (!l.begin(v)) return;
   const auto color=tint();
   const auto b=halo_battery();
+  Charge::layout(v,b);
   const auto ms=halo_ms();
   const bool valid=fc_hour>=0;
   static int lastFace=-1, lastSecond=-1;
@@ -337,4 +339,5 @@ static void face_draw() {
     halo_roll_draw(clockArt->time);
   }
   draw_extras();
+  Charge::layer.draw();
 }

@@ -30,15 +30,16 @@
 // Panel brightness (command 0x51) for each step: roughly even steps for the eye (it sees brightness about as a
 // logarithm). The lowest must stay visible: at 6 the panel looked fully off (only BOOT turns the screen off)
 static const uint8_t DP_LEVEL[DP_STEPS + 1] = {24, 34, 48, 66, 90, 118, 150, 180, 255};
-#define DP_W 410.0f  // the pill: 205 dp x 52 dp
-#define DP_H 104.0f
-#define DP_BTN 96.0f  // "−" and "+" zones
-#define DP_HEAD_Y 62.0f
-#define DP_LABEL_Y 112.0f
-#define DP_SL_Y 184.0f
-#define DP_SLEEP_Y 279.0f
-#define DP_RAISE_Y 350.0f
-#define DP_HINT_Y 407.0f
+#define DP_W 382.0f
+#define DP_H 90.0f
+#define DP_BTN 90.0f
+#define DP_HEAD_Y 49.0f
+#define DP_LABEL_Y 88.0f
+#define DP_SL_Y 151.0f
+#define DP_SLEEP_Y 256.0f
+#define DP_RAISE_Y 322.0f
+#define DP_COVER_Y 386.0f
+#define DP_HINT_Y 211.0f
 static Layer dp_sleep;
 #define DP_PRIMARY 0xA8C7FA  // Wear OS 6 dark scheme
 #define DP_ON_PRIMARY 0x0B2A5C
@@ -117,12 +118,47 @@ static void display_tick(float dt) {
     halo_display_on(false), LOG("screen off\n");
 }
 
+namespace CoverPanel {
+using HaloCover::Kind;
+static Layer layer;
+static bool testing;
+static Kind detected;
+static void enter(){testing=true;detected=Kind::None;halo_damage_all();}
+static void leave(){if(testing){testing=false;halo_damage_all();}}
+static void update(float){
+  if(tapped(CX,298,310,59)){
+    Mica::Screen::coverToSleep=!Mica::Screen::coverToSleep;
+    leave();
+  }else if(tapped(CX,368,222,56))leave();
+}
+static void layout(const HaloView &v){
+  auto &l=layer;
+  if(!l.begin(v))return;
+  const bool active=Mica::Screen::coverToSleep;
+  l.label(t_title,tr({"Cover","Cubrir","Tapa","Copri"}),CX,58,TEXT,1,242);
+  l.label(t24,detected==Kind::Palm?tr({"Palm detected","Palma detectada","Palmell detectat","Palmo rilevato"}):
+    detected==Kind::Wide?tr({"Two fingers detected","Dos dedos detectados","Dos dits detectats","Due dita rilevate"}):
+    tr({"Try it here","Pruébalo aquí","Prova-ho aquí","Prova qui"}),CX,112,tint(),1,330);
+  l.lines(tr({"Cover the display with your palm or hold two fingers apart. The screen stays on during this test.",
+    "Cubre la pantalla con la palma o mantén dos dedos separados. Aquí la pantalla sigue encendida.",
+    "Tapa la pantalla amb el palmell o mantén dos dits separats. Aquí la pantalla queda encesa.",
+    "Copri con il palmo o tieni due dita distanti. Lo schermo resta acceso durante la prova."}),151,4,355,TEXT,t20);
+  l.button(CX,298,310,59,active?tr({"Disable","Desactivar","Desactiva","Disattiva"}):
+    tr({"Enable and go back","Activar y volver","Activa i torna","Attiva e torna"}),tint());
+  l.button(CX,368,222,56,tr({"Back","Volver","Torna","Indietro"}),CARD_HI,TEXT);
+  l.finish();
+}
+static void draw(){layer.draw();}
+}
+
 static void display_enter() {
+  CoverPanel::leave();
   dp_armed = 0;
   for (auto &p : dp_press) halo_spring_set(p.s, 0), p.going_down = false;
 }
 
 static void display_update(float dt) {
+  if(CoverPanel::testing){CoverPanel::update(dt);return;}
   if(tapped(CX,DP_SLEEP_Y,344,62)){
     ui.aod=!ui.aod;
     Mica::change(ui);
@@ -131,6 +167,9 @@ static void display_update(float dt) {
   if(tapped(CX,DP_RAISE_Y,314,62)){
     Mica::Screen::raiseToWake=!Mica::Screen::raiseToWake;
     return;
+  }
+  if(tapped(CX,DP_COVER_Y,270,56)){
+    CoverPanel::enter();return;
   }
   HaloFinger &f = halo_finger;
   const float x0 = CX - DP_W / 2, x1 = CX + DP_W / 2, bx = x0 + DP_BTN, bw = DP_W - 2 * DP_BTN;
@@ -151,9 +190,10 @@ static void display_update(float dt) {
 }
 
 static void display_layout(const HaloView &v) {
+  if(CoverPanel::testing){CoverPanel::layout(v);return;}
   const char *title = tr(UI_DISPLAY), *label = tr(UI_BRIGHTNESS);
   const bool raise=Mica::Screen::raiseToWake;
-  const char *hint=Mica::Screen::raiseSaveFailed?tr({"Save failed","Error al guardar","Error en desar","Errore salvataggio"}):
+  const char *hint=(Mica::Screen::raiseSaveFailed || Mica::Screen::coverSaveFailed)?tr({"Save failed","Error al guardar","Error en desar","Errore salvataggio"}):
       raise && !Mica::Screen::sensorReady?tr({"Sensor unavailable","Sin sensor","Sense sensor","Sensore assente"}):
       raise && ui.economy?tr({"Paused by saver","En pausa por ahorro","En pausa per estalvi","In pausa per risparmio"}):
       tr({"BOOT to wake","BOOT para activar","BOOT per activar","BOOT per attivare"});
@@ -164,6 +204,11 @@ static void display_layout(const HaloView &v) {
         tr({"Raise to wake · On","Activar al levantar · Sí","Aixeca per activar · Sí","Alza per attivare · Sì"}):
         tr({"Raise to wake · Off","Activar al levantar · No","Aixeca per activar · No","Alza per attivare · No"}),
         raise?tint():CARD_HI,raise?0x10201C:TEXT);
+    const bool cover=Mica::Screen::coverToSleep;
+    dp_sleep.button(CX,DP_COVER_Y,270,56,cover?
+        tr({"Cover to sleep · On","Tapar y apagar · Sí","Tapa per apagar · Sí","Copri e spegni · Sì"}):
+        tr({"Cover to sleep · Off","Tapar y apagar · No","Tapa per apagar · No","Copri e spegni · No"}),
+        cover?tint():CARD_HI,cover?0x10201C:TEXT);
     dp_sleep.finish();
   }
   text_mid(dp_head, t_title, title, halo_text_mid(t_title, title), CX, DP_HEAD_Y, 1, TEXT, 1, &halo_black);
@@ -201,6 +246,7 @@ static void display_layout(const HaloView &v) {
 }
 
 static void display_draw() {
+  if(CoverPanel::testing){CoverPanel::draw();return;}
   dp_sleep.draw();
   halo_item_draw(dp_head), halo_item_draw(dp_label), halo_item_draw(dp_hint);
   halo_item_draw(dp_pill);
@@ -229,4 +275,4 @@ static void display_overlay_draw() {
 
 // Static: no vertical gestures of its own — to the face either way (down from the top or up from the bottom edge)
 static const HaloScreen DISPLAY_SCREEN = {display_enter, display_update, display_layout, display_draw, false,
-                                          HALO_HOME_BOTH};
+                                          HALO_HOME_BOTH,CoverPanel::leave};

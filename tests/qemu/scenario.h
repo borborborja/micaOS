@@ -18,6 +18,9 @@
   esp_rom_printf("MICA FAIL %d state=%d error=%d frames=%u\n", __LINE__, int(recordings_state()), \
     int(recordings_error()), Mica::frames.load()); step=99; return; }} while (0)
 bool simulatedMicEnabled();
+extern bool simulateAudioPressure;
+extern std::atomic<bool> simulatedOutputFailure,simulatedOutputSignal;
+extern std::atomic<uint32_t> simulatedOutputFrames;
 struct ExportCheck {
   int n=0;
   bool signal=false;
@@ -266,10 +269,13 @@ static void scenario() {
                    ESP.getFreeHeap(),uxTaskGetStackHighWaterMark(nullptr));
   }
   CHECK_CASE(now<90000 && checkBell>=0 && checkGestures>=0);
-  CHECK_CASE(!Mica::storageError && recordings_error()==RecordingError::None);
+  const auto problem=recordings_error();
+  CHECK_CASE(!Mica::storageError && (problem==RecordingError::None ||
+             (step==24 && problem==RecordingError::Speaker) || (step==25 && problem==RecordingError::Muted)));
   switch(step) {
     case 0:
       if (!idle || frames<5) break;
+      simulateAudioPressure=true;
       CHECK_CASE(ESP.getFlashChipSize()==0x2000000 && ESP.getPsramSize()>=0x780000);
       {
         char digest[65]={};
@@ -389,6 +395,33 @@ static void scenario() {
     case 23:
       if (!idle) break;
       CHECK_CASE(recordings_position()==recordings_clip(0).frames);
+      CHECK_CASE(recordings_error()==RecordingError::None && simulatedOutputSignal && simulatedOutputFrames>0);
+      simulatedOutputFailure=true;
+      CHECK_CASE(recordings_play(recordings_clip(0).id));
+      step=24;
+      break;
+    case 24:
+      if (!idle) break;
+      CHECK_CASE(recordings_error()==RecordingError::Speaker && recordings_position()==0);
+      simulatedOutputFailure=false;
+      halo_audio_volume(0);
+      CHECK_CASE(recordings_play(recordings_clip(0).id));
+      step=25;
+      break;
+    case 25:
+      if (!idle) break;
+      CHECK_CASE(recordings_error()==RecordingError::Muted && recordings_position()==0);
+      halo_audio_volume(pl_codec_volume(pl_vol));
+      simulatedOutputFrames=0;
+      simulatedOutputSignal=false;
+      CHECK_CASE(recordings_play(recordings_clip(0).id));
+      step=26;
+      break;
+    case 26:
+      if (!idle) break;
+      CHECK_CASE(recordings_error()==RecordingError::None && simulatedOutputSignal &&
+                 simulatedOutputFrames==recordings_clip(0).frames);
+      esp_rom_printf("MICA SIM stereo output, failed transfer, mute and retry OK\n");
       CHECK_CASE(recordings_start(2));
       step=30;
       break;

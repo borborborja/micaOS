@@ -1,8 +1,8 @@
 #include "board.h"
 static void captureScreen(const char *name,void(*paint)()) {
   memset(screen,0,sizeof(screen));
-  for (int y=0;y<466;y+=16) {
-    hb={screen+466*y,y,min(16,466-y),0,465,0,466};
+  for (int y=0;y<466;y+=HALO_ROWS) {
+    hb={screen+466*y,y,min(HALO_ROWS,466-y),0,465,0,466};
     paint();
   }
   std::string file=std::string(name)+".rgba";
@@ -53,6 +53,26 @@ int main() {
   sprite.mood=Mica::Idle;
   face_layout({});
   captureScreen("mica",face_draw);
+  {
+    const auto normal=hostBattery;
+    assert(!Charge::visible);
+    hostBattery={true,true,true,true,26,3710};
+    face_layout({});assert(Charge::visible && Charge::state(hostBattery)==Charge::Charging);
+    captureScreen("charge-live",face_draw);
+    power_layout();captureScreen("charge-ambient",power_draw);
+    hostBattery.charging=false;hostBattery.full=true;hostBattery.percent=100;
+    face_layout({});assert(Charge::state(hostBattery)==Charge::Full);
+    captureScreen("charge-full",face_draw);
+    hostBattery.full=false;hostBattery.percent=99;
+    face_layout({});assert(Charge::state(hostBattery)==Charge::Usb);
+    captureScreen("charge-usb",face_draw);
+    hostBattery.present=false;hostBattery.percent=-1;
+    face_layout({});captureScreen("charge-no-battery",face_draw);
+    hostBattery.ok=false;
+    face_layout({});assert(!Charge::visible);
+    hostBattery=normal;face_layout({});assert(!Charge::visible);
+    captureScreen("charge-unplug",face_draw);
+  }
   assert(ui.pixel==1);
   ui.pixel=0; face_layout({}); captureScreen("seed-soft",face_draw);
   ui.pixel=1; sprite.mood=Mica::Joy; face_layout({}); captureScreen("pixel-joy",face_draw);
@@ -240,6 +260,9 @@ int main() {
   hostSide=HALO_PWR_LONG;tick(38);
   assert(dp_locked && Privacy::mode==Privacy::Unlock && halo_touch_is_on());
   captureScreen("unlock",draw);
+  hostBattery.usb=hostBattery.charging=true;tick(2);
+  captureScreen("charge-lock",draw);
+  hostBattery.usb=hostBattery.charging=false;tick(2);
   for(unsigned i=0;i<6;i++)gesture("tap","233 360",14);
   assert(dp_locked && Mica::locked && Privacy::feedback==Privacy::Denied);
   sequence();
@@ -450,6 +473,29 @@ int main() {
   tick(65);
   const auto originalOptions=Mica::options();
   assert(ui.aod);
+  {
+    using namespace HaloCover;
+    uint8_t palm[15]={0,0,0,0,0x80,0,0xab};
+    assert(!Mica::Screen::coverToSleep && !detector.sample(palm,hostms));
+    gesture("tap","233 386");
+    assert(CoverPanel::testing && detector.enabled);
+    captureScreen("cover-test",draw);
+    assert(detector.sample(palm,hostms));tick(15);
+    assert(CoverPanel::detected==Kind::Palm && pw_mode==PW_ACTIVE);
+    captureScreen("cover-seen",draw);
+    detector.quiet(hostms);
+    gesture("tap","233 298");settings_save_poll();
+    assert(!CoverPanel::testing && Preferences::cover && Mica::Screen::coverToSleep);
+    captureScreen("cover-active",draw);
+    assert(detector.sample(palm,hostms));tick(32);
+    assert(pw_mode==PW_DARK && !panelLit && Phone::alwaysOn());
+    hostWake=HALO_WAKE_TOUCH;tick(2);assert(!panelLit);
+    hostWake=HALO_WAKE_RAISE;tick(2);assert(!panelLit);
+    detector.quiet(hostms);tick(36);
+    hostWake=HALO_WAKE_BOOT;tick(32);assert(panelLit);
+    gesture("tap","233 386");gesture("tap","233 298");settings_save_poll();
+    assert(!Mica::Screen::coverToSleep && !Preferences::cover && ui.aod);
+  }
   gesture("tap","233 279");
   assert(!ui.aod && !Mica::options().aod);
   assert(hostRaise);
@@ -587,6 +633,9 @@ int main() {
     captureScreen("android-inbox",draw);
     tap("149 112");assert(Panels::page==Panels::Quick);
     captureScreen("android-quick",draw);
+    hostBattery.usb=hostBattery.charging=true;tick(2);
+    captureScreen("charge-quick",draw);
+    hostBattery.usb=hostBattery.charging=false;tick(2);
     tap("194 97");assert(Panels::page==Panels::Inbox);
     tap("315 112");assert(Panels::page==Panels::Clear && Panels::art->remoteCount==1);
     captureScreen("android-clear",draw);
@@ -620,6 +669,18 @@ int main() {
   assert(recordings_paused());
   hostSide=HALO_PWR_CLICK; tick(2);
   assert(recstate==RecordingState::Idle);
+  const int originalVolume=pl_vol;
+  gesture("tap","108 316");tick(12);
+  assert(recstate==RecordingState::Playing);
+  gesture("tap","367 148");tick(12);
+  assert(pl_vol==originalVolume+1 && recstate==RecordingState::Playing);
+  gesture("tap","99 148");tick(12);
+  assert(pl_vol==originalVolume && recstate==RecordingState::Playing);
+  gesture("tap","347 387");tick(12);
+  assert(recordPosition==15*WATCH_AUDIO_RATE);
+  gesture("tap","233 316");tick(12);
+  assert(recstate==RecordingState::Idle);
+  puts("Recorder play, volume, seek and stop OK");
   gesture("swipe","up edge");
   assert(!recShown && halo_nav_on_face());
   hostSide=HALO_PWR_CLICK; tick(65);
@@ -935,7 +996,9 @@ int main() {
   show(RECORDER_SCREEN,"dream");
   rec_kind=0;
   recstate=RecordingState::Playing;recordPosition=24000*37;
-  show(RECORDER_SCREEN,"playback");
+  rec_enter();
+  for (int i=0;i<22;i++) {hostms+=44;rec_update(.044f);}
+  rec_layout({});captureScreen("playback",rec_draw);rec_leave();
   recstate=RecordingState::Recording;
   hostBattery.percent=0;
   hostBattery.ok=false;

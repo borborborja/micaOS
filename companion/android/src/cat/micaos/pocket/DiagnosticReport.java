@@ -55,7 +55,8 @@ final class DiagnosticReport {
       ", dictat del canell="+PocketDiagnostics.mode(mode)+"\n"+
       "Configuració desada · URL="+present(p,"url")+", model="+present(p,"model")+", clau="+present(p,"key")+
       ", pont="+present(p,"relay")+", node vinculat="+yes(l.node.paired())+"\n"+
-      "Node · "+pick(l.node.diagnosticState(),"sense sessió","en pausa","connectant","registrat","xat preparat")+
+      "Node · "+pick(l.node.diagnosticState(),"sense sessió","en pausa","connectant","registrat","xat preparat",
+        "node aprovat, xat pendent d’aprovació","registrat sense xat, cal recuperar l’accés")+
       ", revisió pendent="+yes(l.node.confirming())+", associació="+authorization(l,ClawNode.PEER)+"\n"+
       "Opcions · "+PocketDiagnostics.options(DebugLog.options(p))+"\n"+
       "Veu del canell autoritzada="+authorization(l,Main.VOICE_PEER)+", permís de micròfon="+yes(granted(ui,Manifest.permission.RECORD_AUDIO))+
@@ -79,14 +80,15 @@ final class DiagnosticReport {
   // Observations, not a diagnosis. Do not equate delayed/missing data with
   // microphone failure. Show the most recent attempt separately for each side.
   static String voiceSummary(State s){
-    Row touch=null,start=null,mic=null,levels=null,packets=null,problem=null,phone=null,answer=null;
+    Row touch=null,start=null,mic=null,levels=null,packets=null,problem=null,phone=null,answer=null,init=null;
     for(Row r:s.rows){
-      if(attempt(r)){touch=r;mic=levels=packets=problem=null;}
+      if(attempt(r)){touch=r;mic=levels=packets=problem=init=null;}
       if(r.watch){
         if(r.id==25)mic=r;
         if(r.id==30)levels=r;
         if(r.id==31)packets=r;
-        if(r.id==23||r.id==26||(r.id==35&&r.value>=6&&r.value<=8))problem=r;
+        if(r.id==60 || r.id==63)init=r;
+        if(r.id==23||r.id==26||r.id==59||(r.id==35&&r.value>=6&&r.value<=8))problem=r;
       }else{
         if(r.is(Step.VOICE_START)||(r.is(Step.BLOCKED)&&r.value==1)){start=r;phone=answer=null;}
         if(start!=null&&r.time-start.time<120000){
@@ -100,9 +102,11 @@ final class DiagnosticReport {
     StringBuilder out=new StringBuilder("Últimes observacions de veu · hores UTC\n");
     if(touch==null&&mic==null&&problem==null)out.append("Mica · no consta cap intent en el tram recollit.\n");
     else{
-      for(Row r:new Row[]{touch,mic,levels,packets,problem})if(r!=null)out.append("Mica · ").append(stamp(r.time)).append(" · ").append(describe(r)).append('\n');
+      for(Row r:new Row[]{touch,init,mic,levels,packets,problem})if(r!=null)out.append("Mica · ").append(stamp(r.time)).append(" · ").append(describe(r)).append('\n');
     }
-    if(start==null)out.append("Pocket · no consta cap inici de veu del canell en el tram recollit.\n");
+    if(touch!=null && start!=null && touch.time-start.time>30000)
+      out.append("Pocket · l’última captura rebuda és d’un intent anterior.\n");
+    else if(start==null)out.append("Pocket · no consta cap inici de veu del canell en el tram recollit.\n");
     else{
       for(Row r:new Row[]{start,phone,answer})if(r!=null)out.append("Pocket · ").append(stamp(r.time)).append(" · ").append(describe(r)).append('\n');
     }

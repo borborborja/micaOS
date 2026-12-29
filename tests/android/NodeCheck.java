@@ -68,6 +68,19 @@ final class NodeCheck {
     });
   }
   static void basic()throws Exception{
+    JSONObject noProvider=new JSONObject().put("code","UNAVAILABLE")
+      .put("message","Error: No realtime transcription provider registered · private-fixture");
+    require(NodeDictation.Result.error(noProvider)==NodeDictation.Result.PROVIDER&&
+      !NodeDictation.Result.error(noProvider).hint.contains("private-fixture"),"Server text must not reach logs or the UI");
+    require(NodeDictation.Result.error(new JSONObject().put("code","FORBIDDEN"))==NodeDictation.Result.PERMISSION,
+      "Talk permissions and missing providers must be distinguishable");
+    byte[] config=new byte[40];
+    require(WatchDiagnostics.config(config,1).contains("Alimentació=sense dades"),"Older firmware has no charge flag");
+    config[20]=(byte)(3<<5|16);
+    require(WatchDiagnostics.config(config,1).contains("Alimentació=carregant")&&
+      WatchDiagnostics.config(config,1).contains("tapa per apagar"),"PMU flags preserve screen settings");
+    config[20]=(byte)(5<<5);
+    require(WatchDiagnostics.config(config,1).contains("Alimentació=USB sense carregar"),"USB is not always charging");
     require(NodeDictation.mulaw(0)==255&&NodeDictation.mulaw(-32768)==0&&NodeDictation.mulaw(32767)==128,"Speech encoding");
     try{NodeDictation.encode(new byte[480004]);throw new AssertionError("Voice limit");}
     catch(ClawNode.Failure expected){}
@@ -112,7 +125,7 @@ final class NodeCheck {
       DataOutputStream out=new DataOutputStream(pipe.getOutputStream());
       pipe.setSoTimeout(35000);
       byte[] cert=new byte[in.readUnsignedShort()];in.readFully(cert);
-      String setup=in.readUTF();
+      String setup=in.readUTF(),recovery=in.readUTF();
       boolean first=!setup.isEmpty();
       if(first)p.edit().clear().commit();
       Certificate ca=CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(cert));
@@ -122,7 +135,8 @@ final class NodeCheck {
       trust.init(store);
       SSLContext client=SSLContext.getInstance("TLS");client.init(null,trust.getTrustManagers(),null);
       SSLContext.setDefault(client);
-      CountDownLatch ready=new CountDownLatch(1),ack=new CountDownLatch(1);
+      CountDownLatch ready=new CountDownLatch(1),ack=new CountDownLatch(1),upgrade=new CountDownLatch(1);
+      CountDownLatch partial=new CountDownLatch(2),dictation=new CountDownLatch(2);
       BlockingQueue<byte[]> queue=new LinkedBlockingQueue<>();
       ClawNode n=new ClawNode(p,new ClawNode.Transport(){
         public boolean available(){return true;}
@@ -138,7 +152,13 @@ final class NodeCheck {
         }
         public void status(String text,boolean refresh){
           if(text.equals(ClawNode.REVIEW))ack.countDown();
-          if(text.contains("Xat disponible"))ready.countDown();
+          if(text.startsWith("Node registrat sense xat"))partial.countDown();
+          if(text.contains("Node aprovat")&&text.contains("operator.read i operator.write")&&
+             text.contains("openclaw devices approve b03364a2-7878-450b-917a-773ddf2d6470"))upgrade.countDown();
+          if(text.contains("Xat disponible")){
+            if(ready.getCount()==0)dictation.countDown();
+            ready.countDown();
+          }
         }
       });
       Thread reader=new Thread(()->{
@@ -166,14 +186,31 @@ final class NodeCheck {
             require(n.status.equals(ClawNode.SENDING)&&!n.paired(),"Premature receipt");
           });
           require(ack.await(9,TimeUnit.SECONDS),"No confirmed wrist receipt. "+n.status);
+          require(upgrade.await(14,TimeUnit.SECONDS)&&n.chatApproval()&&n.paired()&&!n.chatReady()&&!n.chatRecovery(),
+            "Missing operator permission explained separately from node approval");
+          require(partial.await(22,TimeUnit.SECONDS)&&n.chatRecovery()&&!n.chatApproval(),
+            "Missing operator grant after reconnect. "+n.status);
+          String same=p.getString(ClawNode.ID,"");
+          require(same.length()==64&&n.sameRecovery(same,parsed.url)&&!n.sameRecovery(same,"wss://another.test/")&&
+            !n.sameRecovery("wrong",parsed.url),"Recovery must match both the watch and the VPS");
+          SetupCode fresh=SetupCode.parse(recovery,System.currentTimeMillis());
+          runner.runOnMainSync(()->n.pair(fresh));
+          require(!n.chatRecovery()&&n.confirming(),"No duplicate recovery while confirming");
         }else runner.runOnMainSync(n::linked);
-        require(ready.await(32,TimeUnit.SECONDS),"No chat. "+n.status);
+        require(ready.await(32,TimeUnit.SECONDS)&&!n.chatApproval(),"No chat. "+n.status);
         require(p.getInt("provider",0)==ClawNode.INDEX&&n.paired(),"Not saved");
         for(String k:p.getAll().keySet())require(java.util.Arrays.asList("nodePeer","nodeDevice","nodeOrigin",
           "provider","otherProvider","remember").contains(k),"Unexpected persistent data");
         Brain brain=new Brain(p);brain.node=n;
         String question="node-fixture";
         if(first){
+          require(!n.dictationEnabled()&&!p.contains(Main.VOICE_PEER),"No implicit voice permission");
+          runner.runOnMainSync(()->{
+            require(n.checkVoice()&&n.checkingVoice()&&!n.checkVoice(),"Hands-free Talk check is exclusive");
+          });
+          require(dictation.await(8,TimeUnit.SECONDS)&&n.lastVoiceCheck()==NodeDictation.Result.AVAILABLE&&
+            !n.checkingVoice()&&!n.dictationEnabled()&&
+            !p.contains(Main.VOICE_PEER),"Talk readiness without recording, permissions or a chat turn");
           byte[] fixture=new byte[32000];
           for(int i=1;i<fixture.length;i+=2)fixture[i]=(byte)(i%63-31);
           try{n.dictate(fixture);throw new AssertionError("Missing opt-in");}catch(ClawNode.Failure expected){}

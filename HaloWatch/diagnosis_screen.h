@@ -1,6 +1,9 @@
 #pragma once
 #include "src/diagnosis.h"
 #include "src/catalogue.h"
+#ifdef MICA_POCKET_CHANNEL
+#include <pocket_beta.h>
+#endif
 
 // Only the watch can grant access. No log bytes go to the radio until an
 // unlocked, authenticated Pocket asks. Turning it off wipes the RAM history.
@@ -25,7 +28,9 @@ static void poll(){
   const auto bridge=WatchClaw::snapshot();
   auto bits=screenBits.load();
   uint8_t s[MDiag::snapshotBytes]={};
-  s[0]=9; // Pocket build. The protocol is independently versioned.
+#ifdef MICA_POCKET_CHANNEL
+  s[0]=uint8_t(Mica::PocketBeta::version);
+#endif
   s[1]=uint8_t(watch_language());
   s[2]=uint8_t(Mica::radio.load());s[3]=uint8_t(Mica::sync.load());s[4]=Mica::locked;
   s[5]=Mica::Connections::associated;s[6]=uint8_t(Mica::Connections::order.load());s[7]=p.mode;
@@ -38,7 +43,11 @@ static void poll(){
   s[16]=bridge.state;s[17]=uint8_t(Mica::batteryPercent());
   s[18]=Mica::storageError | Mica::otaPending<<1 | MDiag::log.saveFailed<<2;
   s[19]=uint8_t(bits);
-  s[20]=o.dnd | o.economy<<1 | o.aod<<2 | Mica::Screen::raiseToWake<<3;
+  const auto b=halo_battery();
+  // Zero in the top three bits identifies reports from older firmware.
+  const uint8_t supply=!b.ok?1:b.charging?3:b.full?4:b.usb?(b.present?5:6):2;
+  s[20]=o.dnd | o.economy<<1 | o.aod<<2 | Mica::Screen::raiseToWake<<3 |
+        Mica::Screen::coverToSleep<<4 | supply<<5;
   s[21]=o.idle;s[22]=Mica::Screen::lockMinutes;s[23]=Mica::brightness;s[24]=o.hold;
   s[25]=uint8_t(bits>>8);
   s[26]=n.chat | n.active<<1 | n.pocket<<2 | WatchClaw::paired()<<3 | p.permanent<<4;

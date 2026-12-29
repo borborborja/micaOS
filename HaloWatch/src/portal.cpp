@@ -104,11 +104,18 @@ esp_err_t details(httpd_req_t *r) {
   cJSON_AddBoolToObject(json,"archive",true);
   cJSON_AddNumberToObject(json,"brightness",brightness.load());
   cJSON_AddNumberToObject(json,"battery",batteryPercent());
+  const auto supply=halo_battery();
+  if(supply.ok){
+    cJSON_AddBoolToObject(json,"usb",supply.usb);
+    cJSON_AddBoolToObject(json,"charging",supply.charging);
+    cJSON_AddBoolToObject(json,"charged",supply.full);
+  }
   cJSON_AddBoolToObject(json,"screenPin",Screen::gate.enabled());
   cJSON_AddNumberToObject(json,"lockMinutes",Screen::lockMinutes.load());
   cJSON_AddNumberToObject(json,"order",unsigned(Connections::order.load()));
   cJSON_AddBoolToObject(json,"sensor",Screen::sensorReady.load());
   cJSON_AddNumberToObject(json,"raise",int(Screen::raiseToWake.load()));
+  cJSON_AddNumberToObject(json,"cover",int(Screen::coverToSleep.load()));
   cJSON_AddBoolToObject(json,"node",Node::status().paired);
   cJSON_AddBoolToObject(json,"diagnosis",Diag::log.enabled.load());
   cJSON_AddStringToObject(json,"pages",o.home.pages);

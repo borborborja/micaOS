@@ -74,7 +74,12 @@ final class PocketDiagnostics {
         "accés denegat","protocol incompatible","connexió perduda","desconegut","un altre mòbil","memòria","error","codi caducat",
         "petició rebuda a la Mica","buit","en pausa","rebutjat","enviant la petició a la Mica",
         "sense confirmació de recepció","cancel·lat al rellotge","bloqueig durant la vinculació",
-        "Bluetooth perdut durant la vinculació","confirmat al rellotge");
+        "Bluetooth perdut durant la vinculació","confirmat al rellotge","node aprovat, xat pendent d’aprovació",
+        "registrat sense xat, cal recuperar l’accés");
+      case TALK_CHECK:case TALK_RESULT:
+        return (codes[row.id]==DebugLog.Step.TALK_CHECK?"Prova de Talk sense àudio · ":"Dictat de Talk · ")+
+          pick(v,"disponible","transcripció rebuda","sense proveïdor","servei no disponible","accés denegat",
+            "format incompatible","sense veu","error de sessió","temps exhaurit");
       case USB:return "USB · "+pick(v,"actualització","format","instal·lació nova","escriptura verificada");
       case USB_FAILURE:return "Error USB al "+v+" %";
       case STUDIO:return "Taller · operació "+v;
@@ -92,6 +97,9 @@ final class PocketDiagnostics {
       case VOICE_DISABLED:return "Autorització de veu retirada";
       case HTTP_STATUS:return "Resposta HTTP · "+v;
       case RECORDING:return "Gravadora del mòbil activa="+yes(v==1);
+      case NOTE_PLAYER:return "Reproducció al mòbil · "+pick(v,"sol·licitada","iniciada","en pausa","salt","aturada","completada","avança");
+      case NOTE_ERROR:return "Error de reproducció · "+pick(v,"desconegut","sense fitxer","lectura o format","sortida ocupada","sense progrés");
+      case NOTE_ROUTE:return "Sortida del mòbil · "+pick(v,"pendent","volum a zero","altaveu","externa");
       case CALENDAR:return "Agenda · "+pick(v,"enviant","confirmada","no confirmada");
       default:return "Esdeveniment #"+row.id;
     }

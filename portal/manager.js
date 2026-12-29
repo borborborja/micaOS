@@ -73,6 +73,7 @@ function syncBoard(){
   $("package").accept=info.beta?".mica,.micabeta":".mica";
   $("nodeState").textContent=info.node?"Node OpenClaw vinculat.":"";
   $("raiseLine").hidden=!("raise" in info);
+  $("coverLine").hidden=!("cover" in info);
   $("raiseNote").textContent=info.sensor===false?"No s’ha detectat el sensor de moviment.":"";
   $("orderLine").hidden=!("order" in info);
   $("apFiles").hidden=$("copyZIP").hidden=!info.archive||!!info.sample;

@@ -16,7 +16,7 @@ final class NodeGateway extends WebSocketClient {
     void challenge(NodeGateway socket,String nonce,long ts);
     void grant(NodeGateway socket,JSONObject auth);
     void down(NodeGateway socket,String why);
-    void answer(NodeGateway socket,String run,String text);
+    void answer(NodeGateway socket,String run,String text,NodeDictation.Result voice);
   }
   static final String SESSION="agent:main:mica";
   final boolean chat;
@@ -25,6 +25,7 @@ final class NodeGateway extends WebSocketClient {
   private final Handler main;
   private final Listener listener;
   private String nonce;
+  String approvalId="";
   private long ts;
   private boolean sent,hello,closed;
   private String active="";
@@ -88,6 +89,13 @@ final class NodeGateway extends WebSocketClient {
        "PAIRING_REQUIRED".equals(error.optString("code")))return "approval";
     return "UNAVAILABLE".equals(error.optString("code"))?"lost":"denied";
   }
+  // Never display arbitrary gateway error text or a server-supplied command.
+  static String requestId(JSONObject error){
+    if(!"approval".equals(reason(error)))return "";
+    JSONObject details=error.optJSONObject("details");
+    String id=details==null?"":details.optString("requestId");
+    return id.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")?id:"";
+  }
   private void receive(JSONObject msg){
     if(closed)return;
     try{
@@ -99,7 +107,11 @@ final class NodeGateway extends WebSocketClient {
         listener.challenge(this,nonce,ts);return;
       }
       if(sent&&!hello&&"res".equals(type)&&"connect".equals(msg.optString("id"))){
-        if(!msg.optBoolean("ok")){fail(reason(msg.optJSONObject("error")));return;}
+        if(!msg.optBoolean("ok")){
+          JSONObject error=msg.optJSONObject("error");
+          approvalId=requestId(error);
+          fail(reason(error));return;
+        }
         if(!"hello-ok".equals(p.getString("type"))||p.getInt("protocol")<3||p.getInt("protocol")>4){
           fail("wire");return;
         }
@@ -194,8 +206,9 @@ final class NodeGateway extends WebSocketClient {
     if(speech!=null){speech.clear();speech=null;}
   }
   private void finish(String text){
+    NodeDictation.Result result=speech==null?null:speech.result;
     String run=active;active="";stopSpeech();
-    listener.answer(this,run,text);
+    listener.answer(this,run,text,result);
   }
   void abort(String run){
     if(!active.equals(run)||active.isEmpty())return;

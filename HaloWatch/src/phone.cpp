@@ -49,6 +49,7 @@ uint16_t outHandle;
 uint8_t ownAddr;
 uint32_t started;
 std::atomic<uint32_t> rxTime, replyUntil, listeningAt, handshakeAt;
+std::atomic<VoiceGate> voiceGate{VoiceGate::Legacy};
 portMUX_TYPE lock=portMUX_INITIALIZER_UNLOCKED;
 Snapshot state;
 StreamBufferHandle_t speaker;
@@ -197,6 +198,7 @@ int event(ble_gap_event *ev,void *) {
           break;
         }
         invalidateBackup();
+        voiceGate=VoiceGate::Legacy;
         secure=subscribed=trusted=false;
         handshakeAt=millis();
         conn=ev->connect.conn_handle;
@@ -210,6 +212,7 @@ int event(ble_gap_event *ev,void *) {
       break;
     case BLE_GAP_EVENT_DISCONNECT:
       if (ev->disconnect.conn.conn_handle!=conn) break;
+      voiceGate=VoiceGate::Legacy;
       MDiag::record(MDiag::Disconnect,ev->disconnect.reason);
       Studio::cancel(Studio::Link::Phone);
       Mica::Wake::shared.disconnect();
@@ -448,6 +451,10 @@ int writeCommand(uint16_t handle,uint16_t,ble_gatt_access_ctxt *ctx,void *) {
   }
   if (buf[0]!='P' && memchr(data,0,n-1)) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
   switch (buf[0]) {
+    case 'v':
+      if(!trusted || n!=2 || *data<'1' || *data>'7')return BLE_ATT_ERR_UNLIKELY;
+      voiceGate=VoiceGate(*data-'0');
+      break;
     case 'S': {
       if(!(n==2 && *data=='?') && (Studio::busy() || Mica::closing || Mica::otaPending ||
              !setDisplay(buf,n)))return BLE_ATT_ERR_UNLIKELY;
@@ -655,24 +662,31 @@ void voice(void *) {
   MDiag::Levels levels;
   unsigned sent=0;
   bool mic=false;
-  const bool silent=Mica::options().textOnly();
-  const bool claimed=!silent && watch_audio_claim(play);
+  const bool spoken=!Mica::options().textOnly();
+  // The speaker is optional. Only a failed input should block a question.
+  // Keep the 24 kHz input and 16 kHz encoder scratch out of internal RAM.
+  struct Samples {int16_t stereo[960],mono[320];};
+  auto *pcm=static_cast<Samples *>(ps_malloc(sizeof(Samples)));
+  const bool initialized=!cancelled && pcm && watch_audio_begin();
+  const bool claimed=initialized && spoken && watch_audio_claim(play);
   StaticStreamBuffer_t control;
-  auto *buffer=silent ? nullptr : static_cast<uint8_t *>(ps_malloc(48000*3+1));
+  auto *buffer=claimed ? static_cast<uint8_t *>(ps_malloc(48000*3+1)) : nullptr;
   speaker=buffer ? xStreamBufferCreateStatic(48000*3+1,1,buffer,&control) : nullptr;
+  const bool silent=!speaker;
+  if(initialized && spoken && silent)MDiag::record(MDiag::TextFallback,claimed?2:1);
   char open[6];
   snprintf(open,sizeof(open),"B%s%s",watch_language_code(),silent?"T":"");
-  bool ok=!cancelled && (silent || (claimed && speaker)) && (mic=watch_mic_start()) && text(open);
+  bool ok=initialized && !cancelled && (mic=watch_mic_start()) && text(open);
   MDiag::record(MDiag::MicStart,ok?1:0);
-  if(!ok)MDiag::record(MDiag::MicProblem,cancelled?1:!silent && !claimed?2:
-      !silent && !speaker?3:!mic?4:5);
+  if(!ok)MDiag::record(MDiag::MicProblem,cancelled?1:!pcm?14:!initialized?8:!mic?4:5);
   uint8_t seq=0;
   VoicePacket::Codec codec;
   unsigned filled=0;
-  int16_t stereo[960],mono[320];
   const uint32_t start=millis();
   listeningAt=ok?start:0;
   while (ok && linked() && pressed && !cancelled && !Mica::locked && millis()-start<15000) {
+    auto &stereo=pcm->stereo;
+    auto &mono=pcm->mono;
     int n=watch_mic_read(stereo+2*filled,480-filled,80);
     if(n<=0 || n>int(480-filled)){MDiag::record(MDiag::MicProblem,6);ok=false;break;}
     levels.sample(stereo+2*filled,n);
@@ -689,6 +703,7 @@ void voice(void *) {
   }
   listeningAt=0;
   if (mic) watch_mic_stop();
+  if(pcm){Mica::Portable::wipe(pcm,sizeof(Samples));free(pcm);}
   levels.finish();
   MDiag::record(MDiag::BlePackets,sent);
   amplitude=0;
@@ -729,7 +744,12 @@ void voice(void *) {
   if (claimed) watch_audio_release(play);
   if (speaker) { vStreamBufferDelete(speaker); speaker=nullptr; }
   free(buffer);
-  if (!ok && !cancelled) caption(tr({"Voice error","Error de voz","Error de veu", "Errore vocale"}));
+  if (!ok && !cancelled) {
+    if(!initialized)caption(tr({"Audio unavailable. Finish transfers and retry","Sin audio. Acaba las transferencias y reintenta",
+      "Sense àudio. Acaba les transferències i torna-hi","Audio non disponibile. Riprova dopo il trasferimento"}));
+    else if(!mic)caption(tr({"Cannot start mic","No se puede iniciar el micro","No s’ha pogut activar el micro","Microfono non disponibile"}));
+    else caption(tr({"Audio interrupted. Retry","Audio interrumpido. Reintenta","Àudio interromput. Torna-hi","Audio interrotto. Riprova"}));
+  }
   amplitude=0;
   recording=false;
   vTaskDelete(nullptr);
@@ -775,6 +795,7 @@ Snapshot snapshot() {
   s.answering=audioReady;
   s.speaking=speaking;
   s.listeningAt=listeningAt;
+  s.voiceGate=voiceGate.load();
   return s;
 }
 void refreshWeather() { forecastWanted=true; }
@@ -807,7 +828,15 @@ void decline(uint32_t call) {
 }
 void cancel() { Mica::approval.clear(true); cancelled=true; pressed=false; replyUntil=0; caption(""); }
 void allowNotes(bool on) { permissionUntil=millis()+600000; permission=on && linked() && !Mica::locked; }
-void talk(bool down) { pressed=down && linked(); }
+void talk(bool down) {
+  const auto gate=voiceGate.load();
+  if(down && !recording && gate>VoiceGate::Ready){
+    MDiag::record(MDiag::VoiceGate,int(gate));
+    pressed=false;
+    return;
+  }
+  pressed=down && linked();
+}
 static void pollDiagnostics(){
   // Diagnostics never interrupt recording, alarm acknowledgement, a file,
   // calendar transaction or an archive. Recheck the epoch before notifying.
@@ -922,11 +951,17 @@ void poll() {
     const bool profile=profileWanted.exchange(false);
     static uint32_t reportedTo;
     static char lastSleep[6];
+    static int lastCover=-1;
     char sleep[6];
     describeSleep(sleep);
-    if(displayWanted.exchange(false) || profile || (reportedTo==epoch && lastSleep[0] && strcmp(lastSleep,sleep))){
+    const int cover=Mica::Screen::coverToSleep?1:0;
+    if(displayWanted.exchange(false) || profile || (reportedTo==epoch && lastSleep[0] &&
+       (strcmp(lastSleep,sleep) || lastCover!=cover))){
       char packet[24];
       describeDisplay(packet,pocket());
+      // S3 is the firmware announcement. S4 precedes the unchanged S2/S1 pair.
+      if(send(cover?"S41":"S40",3,140,pocket(),epoch))lastCover=cover;
+      else displayWanted=true;
       if(send(sleep,strlen(sleep),140,pocket(),epoch)){
         memcpy(lastSleep,sleep,sizeof(sleep));
         reportedTo=epoch;
@@ -988,11 +1023,12 @@ void poll() {
     recording=true;
     Mica::answer.clear();
     caption("");
-    if (xTaskCreatePinnedToCore(voice,"ble_voice",8192,nullptr,3,nullptr,0)!=pdPASS) {
+    if (xTaskCreatePinnedToCore(voice,"ble_voice",6144,nullptr,3,nullptr,0)!=pdPASS) {
       MDiag::record(MDiag::Rejected,9);
       pressed=false;
       recording=false;
-      caption("Audio busy");
+      caption(tr({"Low memory. Finish transfers","Falta memoria. Acaba las transferencias",
+        "Falta memòria. Acaba les transferències","Memoria insufficiente. Termina i trasferimenti"}));
     }
   }
 }
