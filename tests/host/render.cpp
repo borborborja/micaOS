@@ -109,6 +109,31 @@ int main() {
   ui.face=0;
   face_layout({});
   homeEditorTests();
+  {
+    const auto saved=Phone::sample;
+    Phone::sample.mode=Phone::Connected;
+    for(const char *point:{"153 375 600","258 378 600"}){
+      gesture("press",point,12);
+      assert(assistantShown && pressing && !pressBoot && !bootLatched && voiceRoute==VoiceRoute::Mobile);
+      assert(halo_finger.owner==&homeMicrophone && halo_finger.down);
+      tick(35);
+      assert(!pressing && !halo_finger.down && voiceRoute==VoiceRoute::None);
+      gesture("back","");
+      assert(!assistantShown && halo_nav_on_face());
+    }
+    Phone::sample.voiceGate=Phone::VoiceGate::Permission;
+    gesture("press","233 375 700",15);
+    assert(assistantShown && !pressing);
+    Phone::sample.voiceGate=Phone::VoiceGate::Ready;
+    tick(50);
+    assert(!pressing);
+    gesture("back","");
+    gesture("tap","153 375");
+    assert(assistantShown && !pressing && !bootLatched);
+    gesture("back","");
+    Phone::sample=saved;
+    puts("Home voice · hold anywhere on the mic pill, release, denied grant and safe tap OK");
+  }
   gesture("tap","233 375");
   assert(assistantShown);
   captureScreen("assistant",draw);

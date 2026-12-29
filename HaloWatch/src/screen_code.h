@@ -67,7 +67,7 @@ struct Trace {
   void clear(){wipe(this,sizeof(*this));}
 };
 
-// Single UI producer and Arduino loop consumer. No KDF in the render task.
+// Single UI producer and verifier consumer. No KDF or flash writes in the render task.
 class Gate final {
   Entry entry;
   bool bad=false;
@@ -169,4 +169,13 @@ public:
   }
 };
 inline Gate gate;
+#ifdef ARDUINO_ARCH_ESP32
+void prepareVerifier();
+void requestVerification();
+void pollVerifier();
+#else
+inline void prepareVerifier(){}
+inline void requestVerification(){}
+inline void pollVerifier(){gate.process();}
+#endif
 }

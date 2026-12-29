@@ -76,6 +76,7 @@ static void submit() {
   const Job action=mode==Repeat?Set:mode==Disable?Remove:Verify;
   waiting=gate.submit(action,entered,method);
   blank();
+  if(waiting)requestVerification();
   if(!waiting){feedback=Failure;if(mode==Repeat)mode=Create;}
 }
 static void drawPattern(){
@@ -207,8 +208,15 @@ static void layout(const HaloView &v) {
   char seconds[30];
   snprintf(seconds,sizeof(seconds),"%u s",delay);
   if(method==Pattern){
-    const auto title=waiting?tr({"Checking…","Comprobando…","Comprovant…","Verifica…"}):
-      delay?seconds:feedback==Mismatch?tr({"Try again","No coincide","No coincideix","Riprova"}):
+    if(waiting){
+      // Hide the stroke instantly. Animate only three small marks while
+      // verification runs, without repainting a grid or a watch face.
+      l.label(t24,tr({"Checking…","Comprobando…","Comprovant…","Verifica…"}),CX,204,TEXT);
+      for(int i=0;i<3;i++)l.disc(CX+(i-1)*25,251,6,halo_ms()/125%3==unsigned(i)?accent:CARD_HI);
+      l.finish();
+      return;
+    }
+    const auto title=delay?seconds:feedback==Mismatch?tr({"Try again","No coincide","No coincideix","Riprova"}):
       feedback==Denied?tr({"Wrong pattern","Patrón incorrecto","Patró incorrecte","Sequenza errata"}):
       feedback==Failure?tr({"Save failed","Error al guardar","Error en desar","Errore salvataggio"}):
       mode==Repeat?tr({"Repeat pattern","Repite el patrón","Repeteix el patró","Ripeti la sequenza"}):

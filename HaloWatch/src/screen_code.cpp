@@ -18,4 +18,28 @@ bool persist(const Entry *data) {
 uint32_t clockMs(){return millis();}
 void randomSalt(Salt &salt){esp_fill_random(salt,sizeof(salt));}
 bool derive(const Digits &pin,const Salt &salt,Digest &key){return kdf(pin,salt,key);}
+#ifdef ARDUINO_ARCH_ESP32
+// Radio and storage work in loop() can stall for seconds. Wake a dedicated
+// task on the other core at finger-up. Keep an internal stack for NVS.
+static TaskHandle_t verifier;
+static void verifyTask(void *) {
+  for(;;){
+    ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
+    gate.process();
+  }
+}
+void prepareVerifier() {
+  if(gate.enabled() && !gate.damaged() &&
+     xTaskCreatePinnedToCore(verifyTask,"mica_lock",5120,nullptr,3,&verifier,0)!=pdPASS)
+    verifier=nullptr;
+}
+void requestVerification() {
+  if(verifier)xTaskNotifyGive(verifier);
+}
+// The first setup before a reboot and low-memory startup retain the
+// synchronous worker. There is only ever one consumer of the gate.
+void pollVerifier() {
+  if(!verifier)gate.process();
+}
+#endif
 }

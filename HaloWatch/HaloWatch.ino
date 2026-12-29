@@ -543,6 +543,7 @@ void setup() {
   K_PAGER = halo_spring(HALO_M3_PAGER);
   settings_load();
   Mica::Screen::gate.begin();
+  Mica::Screen::prepareVerifier();
   if (Mica::Screen::gate.enabled()) dp_locked=true;
   if (Mica::Screen::gate.damaged()) Mica::storageError=true;
   Mica::locked = dp_locked;
@@ -575,13 +576,13 @@ void loop() {
   if(FormatScreen::recovery){FormatScreen::poll();return;}
   if (!art) { Mica::poll(); delay(10); return; }
   halo_loop();
+  Mica::Screen::pollVerifier();
   Mica::poll();
   if(FormatScreen::usb){FormatScreen::poll();return;}
   Mica::Online::poll();
   WifiScreen::poll();
   Studio::poll();
   Mica::Catalogue::poll();
-  Mica::Screen::gate.process();
   Mica::Portable::poll();
   DiagnosisScreen::poll();
   Phone::poll();

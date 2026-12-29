@@ -349,7 +349,7 @@ static void claw_update(float dt) {
       else mute(!s.muted);
     }else MDiag::record(MDiag::Rejected,direct?11:12);
   }
-  if (pressing && ((!pressBoot && (!f.down || f.owner)) ||
+  if (pressing && ((!pressBoot && (!f.down || (f.owner && f.owner!=&homeMicrophone))) ||
       millis()-assistantPressedAt>=((phone || direct) ? 15000u : 22000u))) assistant_hold(false);
   if (!phone && !direct && !active() && tapped(CX,251,312,48)) {
     assistant_preference(ui.speech^2);

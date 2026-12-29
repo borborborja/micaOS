@@ -77,7 +77,7 @@ final class WatchDiagnostics {
       case 45:return "Resposta="+((v&1)!=0?"només text":"veu i text")+", Mica Pont per Wi-Fi="+((v&2)!=0?"prem per parlar":"continu");
       case 46:return "Prioritat · "+pick(v,"manual","Bluetooth","Wi-Fi");
       case 47:return "Lectures buides · "+v;
-      case 48:return "Gest · "+pick(v,"cap","toc BOOT","BOOT mantingut","silenci o interrupció del pont");
+      case 48:return "Gest · "+pick(v,"cap","toc BOOT","BOOT mantingut","silenci o interrupció del pont","micròfon de l’inici");
       case 49:return bits(v,"assistent visible","Wi-Fi forçada","premut","prem per parlar")+", ruta="+route(v>>4);
       case 50:return bits(v,"xat del node","node actiu","node per Pocket","pont vinculat","Bluetooth permanent");
       case 51:return "Toc a Assistent · "+pick(v,"mascota","gest ja capturat","ajustos","resposta","aprovació","diàleg Wi-Fi","fora de la mascota");

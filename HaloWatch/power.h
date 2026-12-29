@@ -203,7 +203,25 @@ static void voice_shortcut(bool hold) {
   bootVoice=hold ? BootVoice::Hold : BootVoice::Tap;
   voiceDeadline=shortcutDeadline;
 }
-static void talk_from_face(){voice_shortcut(false);}
+static void talk_from_face(){
+  if(dp_locked || !halo_nav_on_face() || pw_mode!=PW_ACTIVE)return;
+  if(recorder_busy()){
+    key_message(tr({"Finish the note first","Termina la nota","Acaba la nota primer","Termina la nota"}));
+    return;
+  }
+  // halo_nav_face_open runs enter/update synchronously. Take the live
+  // touch after that first update, without waiting for the opening spring.
+  bootVoice=BootVoice::Off;
+  launch_from_face(ENTRY_OPENCLAW);
+  if(!assistantShown || !halo_finger.down || halo_finger.owner!=&homeMicrophone)return;
+  const auto n=Mica::Node::status();
+  if(assistant_mobile() || (assistant_node(n) && n.chat)){
+    MDiag::record(MDiag::Gesture,4);
+    assistant_hold(true);
+  }else if(!assistant_node(n) && WatchClaw::paired() && !WatchClaw::active()){
+    voiceWifi.review();
+  }
+}
 static void run_key(unsigned index,bool physical=true) {
   namespace B=Mica::Buttons;
   pw_active_us=esp_timer_get_time();

@@ -3,6 +3,7 @@
 #include "dust.h"
 #include "src/phone.h"
 static void talk_from_face();
+static int homeMicrophone;
 #define FACE_DATE_Y 96
 #define FACE_TIME_Y 221
 static constexpr LocalText WEEKDAY[] = {
@@ -112,6 +113,16 @@ static void face_update(float dt) {
     sprite.tick(halo_ms(),-1,halo_battery().percent,halo_motion_count(),tapped(CX,171,210,164),false);
     return;
   }
+  // Only a visible microphone can own this gesture. Allow a short tap to
+  // open the chat, and let a swipe win before the hold is established.
+  if(!HomePages::widget && !notice.serial && !Mica::locked &&
+     !Mica::HomeOrder::installed(ui.face) && !(ui.face==1 && weather_hour(Mica::weather())>=0) &&
+     f.down && !f.dragging && !f.owner && fabsf(f.x0-CX)<=118 && fabsf(f.y0-375)<=32 &&
+     halo_ms()-f.t0>=115 && halo_finger_claim(&homeMicrophone)){
+    HomePages::pressArmed=false;
+    talk_from_face();
+    return;
+  }
   if(HomePages::hold())return;
   if(!notice.serial && HomePages::order.size()>1 && !Design::visible &&
      tapped(CX,434,224,40) && HomePages::open())return;
@@ -151,7 +162,6 @@ static void face_update(float dt) {
   if (Mica::HomeOrder::installed(ui.face) && Design::visible){Design::tap(int(f.x),int(f.y));return;}
   if (f.y>327 && f.y<425 && fabsf(f.x-CX)<147) {
     if (ui.face==1 && weather_hour(Mica::weather())>=0) launch_from_face(ENTRY_WEATHER);
-    else if(tapped(155,375,76,68))talk_from_face();
     else launch_from_face(ENTRY_OPENCLAW);
   } else if (f.y<142) launch_from_face(halo_clock_valid()?ENTRY_TODAY:ENTRY_WEB);
   else if (ui.face!=0) launch_from_face(ENTRY_OPENCLAW);
