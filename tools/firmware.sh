@@ -78,6 +78,7 @@ if [[ ! -f build/opus-s3/libopus.a || tools/firmware.sh -nt build/opus-s3/.built
 fi
 "${arduino[@]}" "${compile[@]}" --build-path "$output" \
   --build-property "compiler.c.extra_flags=$maps" \
+  --build-property "compiler.c.elf.extra_flags=-Wl,--wrap=xTaskCreatePinnedToCore,--wrap=vApplicationGetIdleTaskMemory" \
   --build-property "compiler.S.extra_flags=$maps" \
   --build-property "compiler.cpp.extra_flags=$maps -I \"$opus/include\" -I \"$PWD/build/mica/include\"" \
   --build-property "build.extra_libs=\"$PWD/build/opus-s3/libopus.a\"" "$@" "$sketch"

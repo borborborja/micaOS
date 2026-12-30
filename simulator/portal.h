@@ -55,7 +55,7 @@ API(panelButton) void panelButton(){
 API(portalControl) int portalControl(int command){
   auto &p=Demo::hotspot;
   if(command==0)return Demo::review;
-  if(command==1){Mica::portalClose();return 0;}
+  if(command==1 || command==5){Mica::portalClose();p.pinLimit=command==5;return 0;}
   if(p.phase!=Mica::PortalInfo::Ready)return 0;
   Demo::traffic=millis();
   if(command==2)webPage=1;

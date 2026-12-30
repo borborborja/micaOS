@@ -147,6 +147,12 @@ build/openclaw-tests/bin/python -Bu tests/qemu/online.py
 
 Per a QEMU consulta [l’entorn d’emulació](../tests/qemu/README.md). La prova del panell en navegador amb model de veu s’activa amb `MICA_PANEL_TEST_MODEL` apuntant al fitxer de pesos multilingüe verificat. Pots afegir `MICA_PANEL_BINARY` per provar la distribució empaquetada i `MICA_PANEL_TEST_NOTE` amb un Ogg de prova de micaOS per validar el dictat de notes. Per defecte la llista de models d’Ollama es prova amb un servidor local temporal. `MICA_TEST_OLLAMA` permet utilitzar un servidor real amb `qwen3:4b-instruct` instal·lat.
 
+### Tancament de connexions a l’ESP32-S3
+
+Amb Arduino-ESP32 3.3.11 i ESP-IDF 5.5.5, la destrucció dels sòcols pot executar-se en una de les dues tasques de repòs o a la tasca temporal `prvTaskDeleteWithCapsTask`. En tancar el panell web o cancel·lar una descàrrega, els 1.084 bytes de pila originals poden quedar curts si arriba una interrupció. [cleanup.cpp](../HaloWatch/src/cleanup.cpp) reserva almenys 2.048 bytes per a cada pila de repòs i per a l’auxiliar durant la neteja. Les piles de repòs substitueixen les de l’SDK.
+
+En canviar de versió de l’SDK, revisa el nom de l’auxiliar, les signatures i les dues opcions `--wrap` de [firmware.sh](../tools/firmware.sh). Amb la [imatge de proves](../tests/qemu/README.md), executa `tests/qemu/portal.py` i `tests/qemu/catalogue.py`. El panell comprova la mida de pila de l’auxiliar i tres tancaments per PIN incorrecte. El catàleg verifica que després de cancel·lar, reprendre i instal·lar quedin com a mínim 512 bytes lliures en el punt de consum màxim de cada tasca de repòs.
+
 ## Proves de les còpies d’àudio
 
 Després de les proves natives, compila el client de prova amb les capçaleres de libcurl i executa un servidor WebDAV amb TLS en una carpeta temporal. Calen Python 3.9 o posterior i OpenSSL.

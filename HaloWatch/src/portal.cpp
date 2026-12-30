@@ -33,6 +33,7 @@ std::atomic<bool> wanted;
 std::atomic<int> answer;
 std::atomic<uint32_t> activity;
 const esp_partition_t *staged;
+constexpr unsigned maxAttempts=5;
 unsigned attempts;
 char sessionTag[17];
 
@@ -351,8 +352,15 @@ esp_err_t request(httpd_req_t *r) {
   if (portal().phase!=PortalInfo::Ready) return fail(r,"409 Conflict","Revisa la pantalla del dispositiu");
   char pin[8] = {};
   if (httpd_req_get_hdr_value_str(r,"X-Mica-PIN",pin,sizeof(pin))!=ESP_OK || strcmp(pin,portal().pin)) {
-    if (++attempts>=5) wanted = false;
-    return fail(r,"403 Forbidden","PIN incorrecte");
+    if (++attempts>=maxAttempts) {
+      wanted=false;
+      return fail(r,"403 Forbidden","Panell tancat. Toca «Obre» a la Mica per obtenir un PIN nou.");
+    }
+    if (attempts+1==maxAttempts)
+      return fail(r,"403 Forbidden","PIN incorrecte. Queda un intent. Toca el QR de la Mica per veure el PIN del panell.");
+    char reason[72];
+    snprintf(reason,sizeof(reason),"PIN incorrecte. Queden %u intents.",maxAttempts-attempts);
+    return fail(r,"403 Forbidden",reason);
   }
   attempts = 0;
   activity = millis();
@@ -492,7 +500,10 @@ void closeServer(bool failed) {
   release();
   PortalInfo p;
   if (failed) p.phase = PortalInfo::Failed;
-  else p.saved = !locked && portal().saved;
+  else if (!locked) {
+    p.saved=portal().saved;
+    p.pinLimit=attempts>=maxAttempts;
+  }
   publish(p);
 }
 }

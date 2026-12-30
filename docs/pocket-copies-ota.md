@@ -1,16 +1,16 @@
 # Còpies, restauració i actualitzacions de la Mica
 
-A [Mica Pocket per a Android](pocket.md) **0.9.0-rc15.16**, obre **Rellotge → Sistema** o **Ajustos**. Tria l’operació que vols fer.
+A [Mica Pocket per a Android](pocket.md) **0.9.0-rc15.17**, obre **Rellotge → Sistema** o **Ajustos**. Tria l’operació que vols fer.
 
 | Còpies i restauració | Actualització i formatatge |
 |---|---|
 | ![Tria una còpia o crea un JSON o ZIP](previews/pocket-copies.png) | ![Actualització sense cable, amb USB i opcions de formatatge](previews/pocket-actualitzacions.png) |
 
-**Si tens una beta de la 8 a la 15 al rellotge**, connecta la Mica, desbloqueja-la i toca **Rellotge → Comprova la beta 16 · OTA**. També hi arribes des d’**Actualització i formatatge → Actualitza per OTA → Comprova la versió inclosa**. Pocket llegeix la versió instal·lada i verifica la signatura abans de proposar cap canvi.
+**Si tens una beta de la 8 a la 16 al rellotge**, connecta la Mica, desbloqueja-la i toca **Rellotge → Comprova la beta 17 · OTA**. També hi arribes des d’**Actualització i formatatge → Actualitza per OTA → Comprova la versió inclosa**. Pocket llegeix la versió instal·lada i verifica la signatura abans de proposar cap canvi.
 
-Revisa el nom i la versió. Toca **Envia per Bluetooth** o **Envia per Wi-Fi** segons l’enllaç de Pocket. Compara el codi i confirma al rellotge. Espera que es reiniciï i comprova **Ajustos → Sistema → beta 16**.
+Revisa el nom i la versió. Toca **Envia per Bluetooth** o **Envia per Wi-Fi** segons l’enllaç de Pocket. Compara el codi i confirma al rellotge. Espera que es reiniciï i comprova **Ajustos → Sistema → beta 17**.
 
-**Si tens la beta 7 o una versió anterior al rellotge**, primer cal [actualitzar una vegada amb USB](pocket.md#actualitza-amb-un-cable-des-dandroid). A **Actualització i formatatge → Actualitza per USB**, deixa seleccionat **Actualitza i conserva les dades**. Després comprova que a **Ajustos → Sistema** de la Mica hi diu **beta 16**. Això activa les còpies del rellotge i la recepció d’actualitzacions per Bluetooth. Ja pots copiar les dades de Pocket per separat abans de fer aquest pas.
+**Si tens la beta 7 o una versió anterior al rellotge**, primer cal [actualitzar una vegada amb USB](pocket.md#actualitza-amb-un-cable-des-dandroid). A **Actualització i formatatge → Actualitza per USB**, deixa seleccionat **Actualitza i conserva les dades**. Després comprova que a **Ajustos → Sistema** de la Mica hi diu **beta 17**. Això activa les còpies del rellotge i la recepció d’actualitzacions per Bluetooth. Ja pots copiar les dades de Pocket per separat abans de fer aquest pas.
 
 ## Desa o comparteix una còpia
 

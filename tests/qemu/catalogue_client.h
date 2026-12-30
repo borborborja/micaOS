@@ -88,6 +88,13 @@ static bool scenario(){
       N::request(target,false,&face);break;
     case 11:
       REPO_CHECK(phase==Phase::Done && idx.faces[0].crc==face.crc && Mica::options().face==4);
+      // Socket destructors can run on either idle task. Leave room for
+      // a context switch even at the deepest point in cleanup.
+      for(int core=0;core<configNUMBER_OF_CORES;++core){
+        const auto free=uxTaskGetStackHighWaterMark(xTaskGetIdleTaskHandleForCore(core));
+        esp_rom_printf("MICA REPO idle%d free=%u\n",core,unsigned(free));
+        REPO_CHECK(free>=512);
+      }
       esp_rom_printf("MICA REPO installed and selected\n");
       step=-1;return true;
     case 20:

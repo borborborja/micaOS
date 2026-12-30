@@ -106,7 +106,7 @@ final class Dashboard {
         !link.pairingHint.isEmpty()?link.pairingHint:
         working?"Acosta la Mica al mòbil i obre Bluetooth al rellotge.":
         !link.pairingError.isEmpty()?link.pairingError:
-        "Al rellotge, obre Bluetooth i toca Mostra el PIN o Connecta. Tingues a mà les sis xifres.";
+        "Al rellotge, obre Bluetooth i toca Mostra el PIN Bluetooth o Connecta. Tingues a mà les sis xifres.";
     if(narrow && on && !link.limited() && !link.watchLocked)note="Connectat per "+link.channel()+".";
     text(info,note,14,0xffc1dbd5);
     int side=m.getResources().getConfiguration().screenWidthDp<370?98:125;
@@ -120,7 +120,7 @@ final class Dashboard {
     });
     connect.setBackground(surface(on||working?0xff304744:MINT,16));
     connect.setMinHeight(dp(49));connect.setTextSize(16);
-    if(!on && (!link.pairingError.isEmpty() || link.waiting || !link.pairingHint.isEmpty()))
+    if(!on && (!working || !link.pairingError.isEmpty() || link.waiting || !link.pairingHint.isEmpty()))
       m.button(hero,"Ajuda amb el PIN i l’enllaç",INK,m::repairBluetooth);
     LinearLayout always=m.put(body,group(LinearLayout.HORIZONTAL),10);
     always.setBackground(surface(CARD,18));always.setPadding(dp(16),dp(11),dp(12),dp(15));

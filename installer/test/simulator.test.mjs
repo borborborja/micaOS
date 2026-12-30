@@ -235,8 +235,10 @@ test("closed portal can reopen after five failed pins on narrow touch displays",
     if(n<4){
       await frame.locator("#login button:enabled").waitFor();
       assert.equal(await frame.locator("#pin").inputValue(),"");
+      assert.match(await frame.locator("#status").innerText(),n===3?/Queda un intent/:new RegExp("Queden "+(4-n)+" intents"));
     }
   }
+  await page.locator('#ap[data-step="5"] #step').filter({hasText:"PIN nou"}).waitFor();
   await page.locator('#ap[data-step="5"] #proceed').click();
   await page.locator('#ap[data-step="2"] #proceed').click();
   await page.locator('#ap[data-step="3"]').waitFor();

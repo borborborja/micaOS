@@ -143,28 +143,75 @@ public final class Main extends Activity {
     });
   }
   void disconnect(){keepAfterPair=false;link.disconnect();}
+  private enum PairStep { Confirm, Pin, Recovery }
+  private PairStep pairStep;
+  private AlertDialog pairWindow;
+  private ScrollView pairInstructions;
+  // Android's two-button alert footer can clip its second row at large
+  // font sizes. Keep one exit fixed and scroll the action with its context.
+  private void pairingDialog(PairStep step,String title,String[] paragraphs,String action,Runnable proceed,
+                             String back,Runnable cancel){
+    if(tearingDown || isFinishing() || isDestroyed()){
+      if(step==PairStep.Confirm)cancel.run();
+      return;
+    }
+    if(pairWindow!=null)pairWindow.dismiss();
+    LinearLayout panel=group(LinearLayout.VERTICAL),body=group(LinearLayout.VERTICAL);
+    panel.setPadding(dp(16),dp(10),dp(16),dp(14));
+    ScrollView scroll=new ScrollView(this);
+    panel.addView(scroll,new LinearLayout.LayoutParams(-1,-2,1));
+    scroll.addView(body);
+    body.setPadding(dp(3),0,dp(3),dp(2));
+    label(body,title,21,INK).setAccessibilityHeading(true);
+    for(int i=0;i<paragraphs.length;i++){
+      TextView text=label(body,paragraphs[i],15,i==0?MINT:INK);
+      text.setPadding(0,dp(6),0,0);
+    }
+    AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).create();
+    pairWindow=dialog;pairStep=step;pairInstructions=scroll;
+    dialog.setOnDismissListener(d->{
+      if(pairWindow==dialog){pairWindow=null;pairInstructions=null;}
+    });
+    button(body,action,MINT,()->{dialog.dismiss();proceed.run();});
+    button(panel,back,INK,dialog::cancel);
+    if(cancel!=null)dialog.setOnCancelListener(d->cancel.run());
+    dialog.show();
+    dialog.getWindow().setBackgroundDrawable(shape(CARD,23));
+  }
   void reviewPairing(String address,boolean bonded,Runnable accept,Runnable cancel){
     String message=bonded?
         "Android ja té aquesta Mica vinculada. Desbloqueja el rellotge i obre Bluetooth. Es provarà l’enllaç desat sense demanar un altre PIN.":
-        "Obre Bluetooth al rellotge i toca Mostra el PIN o Connecta. Quan vegis les sis xifres, toca Vincula i escriu-les a la finestra d’Android. Si no apareix, mira les notificacions.";
-    new AlertDialog.Builder(this).setTitle(bonded?"Reconnecta la Mica?":"Vincula la Mica?")
-        .setMessage(message+"\n\nBluetooth · "+address+"\nConfirma només si és el teu rellotge.")
-        .setNegativeButton("Cancel·la",(d,w)->cancel.run()).setOnCancelListener(d->cancel.run())
-        .setPositiveButton(bonded?"Reconnecta":"Vincula",(d,w)->accept.run()).show();
+        "Obre Bluetooth al rellotge i toca Mostra el PIN Bluetooth o Connecta. Quan vegis les sis xifres, toca Vincula i escriu-les a la finestra d’Android. Si no apareix, mira les notificacions.";
+    pairingDialog(PairStep.Confirm,bonded?"Reconnecta la Mica?":"Vincula la Mica?",new String[]{
+        "Bluetooth · "+address,message,"Confirma només si és el teu rellotge."},
+        bonded?"Reconnecta":"Vincula",accept,"Cancel·la",cancel);
   }
   void repairBluetooth(){
-    new AlertDialog.Builder(this).setTitle("No surt el PIN?")
-        .setMessage("1. Desconnecta altres apps o mòbils que utilitzin la Mica. Desbloqueja el rellotge i obre Bluetooth. Mira també les notificacions d’Android.\n\n2. Si ja estava vinculada, primer prova Reconnecta. Si falla, als ajustos Bluetooth d’Android oblida només micaOS.\n\n3. Al rellotge, obre Bluetooth. Tria Torna a vincular → Esborra i mostra el PIN. En versions anteriors, toca Oblida dispositius → Confirma. Es desvinculen Bluetooth, alarmes compartides i còpies al mòbil. Conservaràs les notes.\n\n4. Si cal, toca Connecta al rellotge. Torna a Pocket, toca Connecta per Bluetooth i vincula amb el nou PIN.")
-        .setNegativeButton("Tanca",null).setPositiveButton("Obre Bluetooth",(d,w)->{
+    pairingDialog(PairStep.Pin,"Quin PIN he de fer servir?",new String[]{
+        "Fes servir el PIN de Bluetooth. El codi de bloqueig i el PIN del panell web són diferents.",
+        "1. Desbloqueja la Mica i obre Bluetooth. Si veus el QR del panell web, toca Bluetooth a baix.",
+        "2. Al rellotge, toca Mostra el PIN Bluetooth o Connecta. A Pocket, toca Connecta per Bluetooth i després Vincula.",
+        "3. Escriu les sis xifres a la finestra d’Android. Si no surt, mira les notificacions.",
+        "Si ja estaven vinculats, prova Reconnecta. Pot ser que Android no et demani cap PIN."},
+        "Ja estava vinculada",this::previousPairing,"Tanca",null);
+  }
+  private void previousPairing(){
+    pairingDialog(PairStep.Recovery,"Recupera l’enllaç",new String[]{
+        "Primer desconnecta altres mòbils o apps que facin servir la Mica i prova Reconnecta.",
+        "Només si continua fallant, torna a vincular els dispositius. Perdràs l’enllaç Bluetooth, les alarmes compartides i les còpies automàtiques al mòbil. Les notes es conserven.",
+        "1. Als ajustos Bluetooth d’Android, oblida només micaOS.",
+        "2. A la Mica, obre Bluetooth → Torna a vincular → Esborra i mostra el PIN. En versions anteriors, toca Oblida dispositius → Confirma.",
+        "3. Torna a Pocket i connecta la Mica amb el nou PIN de Bluetooth."},
+        "Obre Bluetooth",()->{
           try{startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));}
-          catch(ActivityNotFoundException ex){status("Obre els ajustos Bluetooth del mòbil.");}
-        }).show();
+          catch(ActivityNotFoundException|SecurityException ex){status("Obre els ajustos Bluetooth del mòbil.");}
+        },"Enrere",this::repairBluetooth);
   }
   void needsWatch(Runnable action){
     if(link.connected){action.run();return;}
     if(link.limited()){guide("Desbloqueja la Mica","Prem BOOT una vegada. Amb versions anteriors, mantén premut PWR. Per canviar els ajustos de pantalla amb el rellotge bloquejat, activa Bluetooth → Sempre actiu a la Mica.");return;}
     if(link.busy()){status("Espera que acabi la connexió amb la Mica.");return;}
-    dialog("Connecta el rellotge","A la Mica, obre Bluetooth i toca Mostra el PIN o Connecta. Escriu el codi de la pantalla quan Android te’l demani.","Connecta",this::connect);
+    dialog("Connecta el rellotge","A la Mica, obre Bluetooth i toca Mostra el PIN Bluetooth o Connecta. Escriu el codi de la pantalla quan Android te’l demani.","Connecta",this::connect);
   }
   void background(){
     if(WristService.keeping(link)){link.userStop();return;}
@@ -568,6 +615,13 @@ public final class Main extends Activity {
     });
     setContentView(root);show(state==null?0:state.getInt("tab",0));refreshPet();linkChanged();
     if(link.connected){connectedPhone();link.send("H?");}
+    if(state!=null && state.containsKey("pairRecovery") && !link.connected && !link.busy()){
+      if(state.getBoolean("pairRecovery"))previousPairing();else repairBluetooth();
+      ScrollView instructions=pairInstructions;
+      if(instructions!=null)instructions.post(()->instructions.scrollTo(0,state.getInt("pairScroll")));
+    }
+    if(state!=null && state.getBoolean("pairInterrupted") && !link.connected && !link.busy())
+      status("S’ha interromput la confirmació. Toca Connecta per Bluetooth per tornar-ho a provar.");
     if(state!=null&&state.getBoolean("nodeProgress")&&link.node.confirming())showNodeProgress(link.node.pendingOrigin());
     if("mica-alarmes".equals(getIntent().getAction()))openWake();
     if(state!=null&&state.getBoolean("interruptedChat"))
@@ -578,6 +632,14 @@ public final class Main extends Activity {
     return link.chats;
   }
   @Override public void onSaveInstanceState(Bundle state){
+    // Keep instructions across rotations, never the address or a pending approval.
+    if(pairWindow!=null && pairWindow.isShowing()){
+      if(pairStep==PairStep.Confirm)state.putBoolean("pairInterrupted",true);
+      else{
+        state.putBoolean("pairRecovery",pairStep==PairStep.Recovery);
+        state.putInt("pairScroll",pairInstructions.getScrollY());
+      }
+    }
     state.putBoolean("interruptedChat",sending);
     state.putBoolean("cableHere",cableHere);state.putBoolean("offerUsb",offerUsb);
     state.putInt("backFromAlerts",backFromAlerts);
@@ -2356,6 +2418,9 @@ public final class Main extends Activity {
   @Override public void onDestroy(){
     if(alertsPage!=null)alertsPage.close();
     tearingDown=true;
+    if(pairWindow!=null && pairWindow.isShowing()){
+      if(pairStep==PairStep.Confirm)pairWindow.cancel();else pairWindow.dismiss();
+    }
     if(WristService.keeping(link)){recoverInput();stashDraft();}
     unregisterReceiver(cableEvents);
     diagnosticPanel.destroy();

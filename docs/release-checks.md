@@ -1,5 +1,16 @@
 # Validació de micaOS
 
+## Pocket 0.9.0-rc15.17 · Enllaç Bluetooth i tancament de connexions
+
+[Recupera l’enllaç](pocket.md#si-no-surt-el-pin-o-la-connexió-queda-a-mitges) · [Obre el panell web](mica-web.md) · [Actualitza la Mica](pocket-copies-ota.md) · [Comprova la veu](diagnostic.md#si-prems-la-mascota-i-no-et-sent)
+
+- L’APK signat és `cat.micaos.android`, codi 32, SHA-256 `c704b137e77a1db47923202921581a4d6911540dd50a167b0ef938fff6ea1d35`. El certificat coincideix amb el de la beta 16. Pocket, Mica Web i el fitxer OTA inclouen el mateix firmware signat de 3.288.768 bytes, SHA-256 `14d64bb7b560b3591b5624aaa9daf921e5159891fb9578e7f583886ae208ba1a`.
+- A Android 14 hem provat l’ajuda abans de connectar, el retorn i la cancel·lació sense canviar la vinculació. Hem comprovat que els botons de sortida queden sencers amb lletra normal i al 180 %, també en horitzontal. En girar la pantalla es recupera el pas de l’ajuda. Si quedava pendent una confirmació, es cancel·la una sola vegada i no es desa l’adreça del dispositiu en l’estat de la pantalla. La prova d’Android 16 instal·la la beta 17 sobre la beta 16 de F-Droid, amb el mateix paquet i UID.
+- El simulador comprova l’últim intent del PIN web. A l’ESP32-S3 emulat hem esgotat els cinc intents tres vegades amb reobertures del panell. La prova verifica que s’esborra el PIN anterior, es tanca la xarxa i la tasca de neteja té una pila de 2.048 bytes o més. Una interrupció abans de validar l’OTA ha retornat al firmware anterior amb les gravacions i els ajustos.
+- El catàleg per HTTPS ha passat les proves de connexió, descàrrega malmesa, cancel·lació, instal·lació, reinici i retirada. Les dues tasques de repòs han conservat més d’1.000 bytes lliures cadascuna en el moment de més ús de la pila. [Com repetir la prova](desenvolupament.md#tancament-de-connexions-a-lesp32-s3).
+- El controlador USB de Pocket i la Mica emulada han verificat els CRC d’una app, una esfera i una mascota. Els 325 blocs de la mascota de 51.326 bytes s’han enviat en 82 escriptures.
+- **Prova física pendent.** Amb la Waveshare 1.75C, comprova la finestra del PIN d’Android, el cable de dades, la reconnexió a la xarxa i la primera paraula que rep el micròfon. La prova de veu utilitza OpenClaw en un entorn aïllat i no valida la configuració d’un servidor particular.
+
 ## Pocket 0.9.0-rc15.16 · Nivell de veu i estat de l’última consulta
 
 [Comprova la veu](diagnostic.md#si-prems-la-mascota-i-no-et-sent) · [Configura els agents](openclaw-node.md#agents-i-perfils) · [Actualitza la Mica](pocket-copies-ota.md) · [Envia per USB](cataleg.md#envia-per-cable)

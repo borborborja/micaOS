@@ -50,6 +50,10 @@ static void web_switch_confirm() {
   webSwitch=WebSwitch::Waiting;
   webWait=millis()+10000;
 }
+static bool web_starting(const Mica::PortalInfo &p) {
+  return p.phase==Mica::PortalInfo::Opening ||
+         (Mica::radio==Mica::Radio::Sync && !p.saved && !p.pinLimit);
+}
 static void web_update(float) {
   if (webSwitch!=WebSwitch::Idle) {
     if (tapped(CX,420,150,44)) {halo_nav_back();return;}
@@ -97,7 +101,7 @@ static void web_update(float) {
       esp_qrcode_generate(&cfg,data);
       halo_damage_all();
     }
-  } else if (p.phase==Mica::PortalInfo::Closed || p.phase==Mica::PortalInfo::Failed) {
+  } else if (!web_starting(p) && (p.phase==Mica::PortalInfo::Closed || p.phase==Mica::PortalInfo::Failed)) {
     if(tapped(CX,276,242,58)) web_enter();
     else if(tapped(CX,348,250,57) && Mica::radio!=Mica::Radio::Portal) {
       Phone::enable(true);
@@ -160,13 +164,18 @@ static void web_layout(const HaloView &v) {
     l.label(t20,tr({"Keep power connected","No desconectes el cable","Mantén el cable connectat", "Lascia il cavo collegato"}),CX,270,DIM);
   } else {
     l.label(t_title,tr({"Web panel","Panel web","Panell web", "Pannello web"}),CX,92,TEXT);
-    if (p.phase==Panel::Opening || (Mica::radio==Mica::Radio::Sync && !p.saved))
+    if (p.pinLimit) {
+      l.label(t24,tr({"5 failed attempts","5 intentos fallidos","5 intents fallits","5 tentativi falliti"}),CX,155,TEXT,1,356);
+      l.label(t20,tr({"Open for a new PIN","Abre para renovar el PIN","Obre per tenir un PIN nou","Apri per un nuovo PIN"}),CX,199,DIM,1,370);
+    } else if (web_starting(p))
       l.label(t24,tr({"Starting…","Iniciando…","Iniciant…", "Avvio…"}),CX,200,DIM);
     else {
       l.label(t24,p.saved ? tr({"Settings saved","Ajustes guardados","Ajustos desats","Impostazioni salvate"}):
               p.phase==Panel::Failed ? tr({"Could not start","No se pudo iniciar","No s’ha pogut obrir","Avvio non riuscito"}):
               tr({"Network closed","Red cerrada","Xarxa tancada", "Rete chiusa"}),CX,p.saved?159:183,TEXT,1,385);
       if(p.saved)l.label(t20,web_result(),CX,201,DIM,1,376);
+    }
+    if (!web_starting(p)) {
       l.button(CX,276,242,58,tr({"Open","Abrir","Obre", "Apri"}),tint());
       l.button(CX,348,250,57,"Bluetooth",CARD_HI,TEXT);
     }

@@ -8,6 +8,7 @@
 #include "src/note_format.h"
 #include "src/diagnosis.h"
 #include "src/portable.h"
+extern std::atomic<unsigned> labCleanupBytes;
 
 extern uint16_t *panelForTesting;
 uint16_t *testQRFrames;
@@ -383,6 +384,7 @@ static bool restoreStudio(){
 }
 static bool scenario(){
   static int running=-1;
+  static unsigned lockouts;
   static bool marker;
   static uint32_t due;
   if(running<0) {
@@ -430,15 +432,24 @@ static bool scenario(){
       ++stage;break;
     case 5:
       if(phase!=Phase::Ready)break;
+      WEB_CHECK(!Mica::portal().pinLimit);
+      labCleanupBytes=0;
       esp_rom_printf("MICA WEB HTTP ready\n");
       WEB_CHECK(call("/",nullptr,nullptr,nullptr)==200 && received>1024 && uint8_t(data[0])==31 && uint8_t(data[1])==139);
       for(int i=0;i<5;++i){
         WEB_CHECK(call("/state",nullptr,"012345")==403);
+        WEB_CHECK(strstr(data,i==0?"Queden 4 intents":i==3?"Queda un intent":i==4?"PIN nou":"PIN incorrecte"));
         if(i<4)WEB_CHECK(call("/session",nullptr,nullptr)==200 && received==16);
       }
+      due=millis()+10000;
       ++stage;break;
     case 6:
-      if(phase!=Phase::Closed)break;
+      if(phase!=Phase::Closed || !labCleanupBytes.load()){
+        WEB_CHECK(!Mica::due(millis(),due));break;
+      }
+      WEB_CHECK(labCleanupBytes>=2048 && Mica::portal().pinLimit && !Mica::portal().pin[0]);
+      WEB_CHECK(Mica::radio==Mica::Radio::Off && heap_caps_check_integrity_all(true));
+      if(++lockouts<3){Mica::portalOpen();stage=5;break;}
       esp_rom_printf("MICA WEB PIN lockout and public session check OK\n");
       testQRFrames=static_cast<uint16_t *>(ps_calloc(3*pixels,sizeof(uint16_t)));
       WEB_CHECK(testQRFrames);
@@ -527,7 +538,7 @@ static bool scenario(){
       ++stage;break;
     case 12:
       if(phase!=Phase::Closed)break;
-      WEB_CHECK(Mica::radio==Mica::Radio::Off);
+      WEB_CHECK(Mica::radio==Mica::Radio::Off && !Mica::portal().pinLimit);
       free(data);data=nullptr;
       WEB_CHECK(heap_caps_check_integrity_all(true));
       esp_rom_printf("MICA WEB first session checked\n");

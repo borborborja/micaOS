@@ -101,6 +101,14 @@ for before, after in (
     assert body.count(before)==1, before
     body = body.replace(before,after)
 catalogue.write_text('#include "casa_radio.h"\n#include <esp_rom_sys.h>\nnamespace Casa::Radio {bool joinDav(bool (*)());}\n'+body)
+# Observe the budget passed through the SDK link. A core upgrade that
+# renames the helper or bypasses our wrapper must fail the panel test.
+cleanup = platform.with_name("cleanup.cpp")
+body = cleanup.read_text()
+call = "  return __real_xTaskCreatePinnedToCore("
+assert body.count(call)==1
+cleanup.write_text('#include <atomic>\nstd::atomic<unsigned> labCleanupBytes;\n' +
+    body.replace(call,'  if(name && !strcmp(name,"prvTaskDeleteWithCapsTask")) labCleanupBytes=bytes;\n'+call))
 sketch = OUT / "HaloWatch/HaloWatch.ino"
 for test in ("scenario.h", "portal_client.h", "home_client.h", "usb_client.h", "dav_client.h", "online_client.h", "catalogue_client.h", "node_client.h"):
     shutil.copyfile(HERE / test, sketch.with_name(test))

@@ -73,6 +73,12 @@ int main() {
   face_layout({});
   captureScreen("mica",face_draw);
   {
+    Mica::panelFixture.pinLimit=true;
+    web_layout({});
+    captureScreen("web-pin-limit",web_draw);
+    Mica::panelFixture={};
+  }
+  {
     const auto normal=hostBattery;
     assert(!Charge::visible);
     hostBattery={true,true,true,true,26,3710};

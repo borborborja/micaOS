@@ -204,7 +204,8 @@ Card card(unsigned,bool agenda){if (!agenda) return alert;return {"Estudi de so"
 unsigned cardCount(bool agenda){return agenda || alert.serial?1:0;}
 Diary::Info Diary::info(){return {0,0,1,1,false};}
 Diary::Event Diary::read(unsigned i,uint32_t){return i?Event{}:diaryCard(card(0,true));}
-PortalInfo portal(){return {};}
+static PortalInfo panelFixture;
+PortalInfo portal(){return panelFixture;}
 void portalOpen(){}
 void portalClose(){}
 void portalConfirm(bool){}

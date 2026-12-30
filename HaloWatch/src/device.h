@@ -69,6 +69,7 @@ struct PortalInfo {
   enum Phase { Closed, Opening, Ready, Writing, Review, Failed, Restart } phase = Closed;
   int progress = 0;
   bool saved = false;
+  bool pinLimit = false;
 };
 extern std::atomic<Radio> radio;
 inline std::atomic<bool> wifiPending{false};

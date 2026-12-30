@@ -84,8 +84,12 @@ function panelDemo(g,el,go,canvas){
     if(path==="/session" && loaded && [2,3,4].includes(g.portalStage()))return new Response("offline-sample");
     if(!loaded || ![2,3].includes(g.portalStage()))return fail("Comprova la pantalla del rellotge.");
     if(headers["X-Mica-PIN"]!==string(g.pin(),7)){
-      if(++attempts>=5)g.portalControl(1);
-      return fail("PIN incorrecte");
+      if(++attempts>=5){
+        g.portalControl(5);
+        return fail("Panell tancat. Toca «Obre» a la Mica per obtenir un PIN nou.");
+      }
+      return fail(attempts===4?"PIN incorrecte. Queda un intent. Toca el QR de la Mica per veure el PIN del panell.":
+        "PIN incorrecte. Queden "+(5-attempts)+" intents.");
     }
     attempts=0;g.portalControl(4);
     if(path==="/state"){
@@ -126,6 +130,7 @@ function panelDemo(g,el,go,canvas){
     const n=g.portalStage();
     if(!n && stage===0)return;
     const c=string(g.pin(),7);
+    const pinLimit=n===5 && attempts>=5;
     if(!n || n===5 || lastPin!==c){if(loaded)close();lastPin=c}
     if(n===stage && (n!==3 || (el("step").dataset.entered==="yes")===loggedIn))return;
     stage=n;
@@ -162,7 +167,8 @@ function panelDemo(g,el,go,canvas){
     }else if(n===4){
       step.textContent="Compara les dues empremtes i accepta o cancel·la al rellotge. La prova no instal·la res.";
     }else{
-      step.textContent="La xarxa temporal s’ha tancat. Toca «Obre» per iniciar una altra sessió.";
+      step.textContent=pinLimit?"Cinc intents fallits. Toca «Obre» al rellotge per obtenir un PIN nou.":
+        "La xarxa temporal s’ha tancat. Toca «Obre» per iniciar una altra sessió.";
       b.textContent="Torna a obrir el panell";
     }
   };
