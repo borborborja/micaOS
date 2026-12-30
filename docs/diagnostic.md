@@ -1,6 +1,6 @@
 # Recull un diagnòstic de la Mica i de Pocket
 
-Amb **Mica Pocket 0.9.0-rc15.17** i **micaOS beta 17** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per OTA o USB conservant les dades](pocket-copies-ota.md).
+Amb **Mica Pocket 0.9.0-rc15.17.1** i **micaOS beta 17** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per OTA o USB conservant les dades](pocket-copies-ota.md).
 
 La secció **Notificacions** mostra si tens accés, quantes apps has seleccionat i quines opcions estan actives. El registre omet els noms de les apps, els missatges, les imatges i el text de les respostes.
 
@@ -20,7 +20,9 @@ Amb la beta 17, primer pots fer una prova sense activar els registres. Obre **Re
 | Pocket mostra la durada de l’àudio | El telèfon ha rebut la gravació. Revisa el mode de veu, els permisos i, si escau, la transcripció del servidor. |
 | Pocket té la resposta però no la veus al canell | Revisa la connexió i el xat abans de repetir una ordre. |
 
-**Últim intent** només conserva l’estat de la consulta actual o de la més recent, l’hora i la durada rebuda. S’esborra en desconnectar, bloquejar el rellotge o canviar d’agent. Obrir el diagnòstic no activa els registres.
+**Últim intent** mostra l’estat de la consulta més recent, l’hora, la durada rebuda i si ha començat **En segon pla**. S’esborra en desconnectar, bloquejar el rellotge o canviar d’agent. Obrir el diagnòstic no activa els registres.
+
+Si només falla amb la pantalla del mòbil apagada, revisa [**Amb el mòbil bloquejat**](pocket.md#parla-amb-la-mica-amb-el-mòbil-bloquejat). Amb els registres actius, l’informe indica si Android era en repòs profund, si Pocket tenia la bateria restringida i si el servei ha rebut la veu. La comprovació de l’estat del mòbil no desa àudio ni el contingut de la consulta.
 
 | Àudio i resposta rebuts | Gravació interrompuda al rellotge |
 |---|---|

@@ -668,8 +668,7 @@ final class NetsimCheck {
         test.runOnMainSync(()->require(screen.link.voiceProgress==VoiceProgress.ANSWER &&
             screen.link.voiceMillis>0,"Pocket received the reply to this wrist turn"));
         stage("OpenClaw Realtime · text only, correct transcript, zero audio packets");
-        tap("speak-original");await("check-original","ok",65);
-        stage("OpenClaw Realtime · original provider voice, 4 packets, 1920 watch samples, no local reading");
+        lockedSpeech();
         return;
       }
       test.runOnMainSync(()->screen.prefs.edit().putString(Main.VOICE_PEER,screen.link.peer())
@@ -682,6 +681,43 @@ final class NetsimCheck {
     }finally{
       test.runOnMainSync(()->screen.prefs.edit().remove(Main.VOICE_PEER).apply());
       brain.save(0,"","","");
+    }
+  }
+  private void lockedSpeech()throws Exception{
+    tap("always-on");waitWatch(false);
+    test.runOnMainSync(()->{
+      screen.openVoiceSetup();
+      android.view.View root=screen.getWindow().getDecorView();
+      android.widget.TextView start=DiagnosticCheck.find(root,"Activa Sempre connectada");
+      require(start!=null,"Missing background voice control");
+      start.performClick();
+      require(WristService.keeping(screen.link)&&screen.link.permanent(),"Service did not keep authorized peer");
+      require(DiagnosticCheck.find(root,"Amb el mòbil bloquejat")!=null &&
+        DiagnosticCheck.find(root,"Activa Sempre connectada")==null,"Stale activation after consent");
+    });
+    android.os.PowerManager pm=app.getSystemService(android.os.PowerManager.class);
+    try{
+      shell("input keyevent KEYCODE_SLEEP");
+      Thread.sleep(1500);
+      require(!pm.isInteractive(),"Android display still active");
+      tap("interrupt");
+      for(int i=0;i<50&&linked();i++)Thread.sleep(50);
+      require(!linked(),"No GATT interruption with the phone asleep");
+      waitWatch(false);
+      test.runOnMainSync(()->require(!screen.started&&screen.link.authorized(Link.ALWAYS)&&
+        screen.link.authorized(Main.VOICE_PEER),"Need an open app to reconnect"));
+      tap("speak-original");await("check-original","ok",65);
+      waitDiagnostics(()->DebugLog.state().rows.stream().anyMatch(r->r.is(DebugLog.Step.SERVICE_VOICE)),
+        "Missing service-owned voice turn");
+      for(int i=0;i<40&&screen.link.power.held();i++)Thread.sleep(100);
+      test.runOnMainSync(()->require(!screen.link.power.held()&&!screen.link.serviceVoice()&&
+        screen.link.voiceProgress==VoiceProgress.ANSWER&&screen.link.voiceInBackground&&screen.link.voiceMillis==500,
+        "Reply failed or CPU still reserved after playback"));
+      require(!pm.isInteractive(),"Receiving a wrist reply woke the phone");
+      stage("OpenClaw Realtime · screen off, bonded GATT rejoin, 4 packets, 1920 watch samples, CPU released");
+    }finally{
+      shell("input keyevent KEYCODE_WAKEUP");shell("wm dismiss-keyguard");
+      test.runOnMainSync(()->{screen.link.userStop();screen.openWatch();});
     }
   }
   private void notes()throws Exception{

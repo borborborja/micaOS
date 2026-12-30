@@ -127,8 +127,8 @@ final class Dashboard {
     LinearLayout words=m.put(always,group(LinearLayout.VERTICAL),0);
     text(words,"Sempre connectada",17,INK);
     boolean both=on && w!=null && w.permanent && keeping;
-    String hint=both?"Actiu al mòbil i al rellotge.":keeping && on && w==null?"Actiu al mòbil. Actualitza la Mica per USB per configurar-la bloquejada.":
-      keeping && on?"Al rellotge, obre Bluetooth i activa Sempre actiu.":keeping?"Esperant el rellotge vinculat.":
+    String hint=both?"Connexió activa amb el mòbil bloquejat.":keeping && on && w==null?"Activa al mòbil. Desbloqueja la Mica per parlar.":
+      keeping && on?"Pots bloquejar el mòbil. Per mantenir també l’enllaç amb la Mica bloquejada, activa Bluetooth → Sempre actiu al rellotge.":keeping?"Esperant el rellotge vinculat.":
         "Mantén l’enllaç amb el mòbil bloquejat.";
     TextView desc=text(words,hint,13,keeping&&!both?PEACH:MUTED);
     desc.setPadding(0,0,dp(8),0);

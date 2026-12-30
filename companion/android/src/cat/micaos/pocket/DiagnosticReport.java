@@ -67,6 +67,9 @@ final class DiagnosticReport {
       (l.connected||l.limited()?l.channel():"Enllaç")+" · connectat="+yes(l.connected)+", limitat="+yes(l.limited())+", bloqueig conegut="+yes(l.watchLocked)+
       ", cerca o reconnexió="+yes(l.busy())+", esperant="+yes(l.waiting)+", permanent="+yes(l.permanent())+
       ", servei en segon pla="+yes(WristService.keeping(l))+"\n"+
+      "Mòbil · activitat en segon pla restringida="+yes(WristPower.restricted(ui))+
+      ", veu remota amb el mòbil bloquejat="+yes(WristService.keeping(l)&&l.authorized(Link.ALWAYS)&&
+        ui.nativeSpeech()&&ui.voiceSetup.gate()==1&&!l.watchLocked&&!Capture.active&&!WristPower.restricted(ui))+"\n"+
       "Wi-Fi amb USB · mòbil autoritzat="+yes(l.lan.allowed())+(l.lan.supported?
         ", activada="+yes(l.lan.enabled)+", llindar="+l.lan.level+" %, xarxes de confiança="+l.lan.trustedCount+
         ", USB="+yes((l.lan.flags&128)!=0)+", nivell assolit="+yes((l.lan.flags&1)!=0)+

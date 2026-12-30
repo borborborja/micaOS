@@ -1,5 +1,15 @@
 # Validació de micaOS
 
+## Pocket 0.9.0-rc15.17.1 · Assistent amb el mòbil bloquejat
+
+[Activa el servei a Pocket](pocket.md#parla-amb-la-mica-amb-el-mòbil-bloquejat) · [Comprova la veu](diagnostic.md#si-prems-la-mascota-i-no-et-sent)
+
+- L’APK signat és `cat.micaos.android`, codi 33, SHA-256 `96375d15038dde8d7efd7f1bd6f81ffa3c4abee11aaedaa67e74d5dd0ed047d4`. La compilació aïllada amb les imatges del codi 32 dona el mateix APK. Es conserva el certificat i tot el firmware de la beta 17.
+- A la versió anterior hem reproduït la pèrdua de la consulta en tancar la pantalla de Pocket durant la gravació. A la nova, els emuladors d’Android i ESP32-S3 han completat **Nota de veu**, **Realtime** i **Dictat Talk** amb PIN, pantalla apagada i repòs profund. Hem permès l’activitat de Pocket en repòs. A Android 16 també hem comprovat el diàleg del sistema, la recuperació de la sessió del xat i el tancament de la pantalla de Pocket després d’enviar la pregunta.
+- Amb el controlador Bluetooth virtual d’Android, la Mica ha reprès un enllaç xifrat després d’un tall amb el mòbil adormit. Hem comprovat la resposta amb àudio al rellotge per Bluetooth i per Wi-Fi de confiança, l’alliberament de la CPU i la interrupció en retirar el permís de veu o desconnectar. El dictat local queda desactivat en segon pla.
+- En actualitzar des de la beta 17 a Android 14 i 16 s’han conservat la configuració, les llistes, una gravació i la transcripció. El servei ha tornat en actualitzar i després d’una arrencada en fred. Amb l’opció desactivada s’ha mantingut aturat.
+- **Prova física pendent.** Les proves utilitzen un OpenClaw local, Whisper i un proveïdor simulat per a la veu en temps real. Cal comprovar el telèfon concret, les seves restriccions de bateria, la Waveshare física i el servidor de l’usuari.
+
 ## Pocket 0.9.0-rc15.17 · Enllaç Bluetooth i tancament de connexions
 
 [Recupera l’enllaç](pocket.md#si-no-surt-el-pin-o-la-connexió-queda-a-mitges) · [Obre el panell web](mica-web.md) · [Actualitza la Mica](pocket-copies-ota.md) · [Comprova la veu](diagnostic.md#si-prems-la-mascota-i-no-et-sent)

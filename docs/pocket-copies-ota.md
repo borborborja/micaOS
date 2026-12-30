@@ -1,6 +1,6 @@
 # Còpies, restauració i actualitzacions de la Mica
 
-A [Mica Pocket per a Android](pocket.md) **0.9.0-rc15.17**, obre **Rellotge → Sistema** o **Ajustos**. Tria l’operació que vols fer.
+A [Mica Pocket per a Android](pocket.md) **0.9.0-rc15.17.1**, obre **Rellotge → Sistema** o **Ajustos**. Tria l’operació que vols fer.
 
 | Còpies i restauració | Actualització i formatatge |
 |---|---|

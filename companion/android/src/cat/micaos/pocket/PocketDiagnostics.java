@@ -63,7 +63,13 @@ final class PocketDiagnostics {
         "idioma incompatible","idioma no disponible","consulta de suport","descàrrega del model")+")");
       case ASR_DONE:return "Reconeixement local · "+pick(v,"sense text","text obtingut","error");
       case ASR_FALLBACK:return "Reintent amb àudio complet · "+pick(v,"desconegut","sense flux","flux incompatible","final prematur","cap resultat");
-      case SERVICE_VOICE:return "Veu en segon pla · "+NodeVoice.name(v);
+      case SERVICE_VOICE:return "Veu amb el servei de Pocket · "+(v==0?"Mica Pont":NodeVoice.name(v));
+      case PHONE_POWER:return "Mòbil · pantalla "+((v&1)!=0?"encesa":"apagada")+
+        ((v&2)!=0?", bloquejat":", desbloquejat")+((v&4)!=0?", en repòs profund":"")+
+        ((v&8)!=0?", sense optimització":", amb optimització")+((v&16)!=0?", CPU reservada":"")+
+        ((v&32)!=0?", restricció en segon pla":"");
+      case LINK_RESTORE:return "Servei de connexió · "+pick(v,"inici pendent","reinici d’Android","Pocket actualitzat","servei recuperat","inici no permès");
+      case NODE_RETRY:return "OpenClaw · reprenent la connexió sense repetir la pregunta";
       case NODE_VOICE:return "Veu del node · "+NodeVoice.name(v);
       case NOTE_SENT:return "Enviament de nota al xat · "+v+" ms";
       case NOTE_ACCEPTED:return "OpenClaw ha acceptat la nota de veu";

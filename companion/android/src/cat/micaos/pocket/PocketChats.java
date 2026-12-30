@@ -3,6 +3,7 @@ package cat.micaos.pocket;
 import android.content.SharedPreferences;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import org.json.*;
 
 /** Main-thread reading copies only. Never put messages or drafts in an
  * activity Bundle, preferences or logs. The bound is three node profiles
@@ -14,6 +15,18 @@ final class PocketChats {
     void append(String[] pair){
       turns.add(pair);
       if(turns.size()>24)turns.remove(0);
+    }
+    JSONArray history(){
+      JSONArray history=new JSONArray();
+      for(int i=Math.max(0,turns.size()-4);i<turns.size();i++){
+        String[] pair=turns.get(i);
+        if(pair.length!=2)continue;
+        try{
+          history.put(new JSONObject().put("role","user").put("content",pair[0]));
+          history.put(new JSONObject().put("role","assistant").put("content",pair[1]));
+        }catch(JSONException ignored){}
+      }
+      return history;
     }
   }
   private final LinkedHashMap<String,Page> pages=new LinkedHashMap<>(4,.75f,true);

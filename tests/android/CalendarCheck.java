@@ -130,11 +130,14 @@ final class CalendarCheck implements AgendaSync.Sink {
     for(String p:permissions)test.getUiAutomation().grantRuntimePermission(app.getPackageName(),p);
     m=(Main)test.startActivitySync(new Intent(app,Main.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
     test.waitForIdleSync();
+    java.lang.reflect.Field peer=Link.class.getDeclaredField("authenticated");peer.setAccessible(true);
     try{
       test.runOnMainSync(()->{
         WristService.keep(m.link);
         require(!WristService.keeping(m.link),"Cannot start before connection");
         // Only the radio is simulated. Android starts the actual service and posts the notification.
+        try{peer.set(m.link,identity);}catch(IllegalAccessException e){throw new AssertionError(e);}
+        m.prefs.edit().putString("paired",identity).remove(Main.VOICE_PEER).putInt("provider",0).apply();
         m.link.connected=true;
         WristService.keep(m.link);
       });
@@ -150,18 +153,51 @@ final class CalendarCheck implements AgendaSync.Sink {
         Thread.sleep(1600);
       }
       require(!app.getSystemService(android.os.PowerManager.class).isInteractive(),"Emulator display is still on");
-      test.runOnMainSync(()->require(m.link.connected&&WristService.keeping(m.link),"No background link"));
+      test.runOnMainSync(()->{
+        Link link=m.link;
+        require(link.connected&&WristService.keeping(link)&&!link.visible(),"No background link");
+        byte[] begin={'B','c','a','T'},end={'F'};
+        m.prefs.edit().putString(Main.VOICE_PEER,identity).apply();
+        link.notified(begin);link.notified(end);
+        require(link.voiceProgress==VoiceProgress.BLOCKED&&!link.power.held(),"Local dictation behind keyguard");
+        m.prefs.edit().putInt("provider",PocketRelay.INDEX).putString("relay","{\"engine\":\"talk\"}")
+          .putString(Main.VOICE_PEER,"02:00:00:00:01:BB").apply();
+        link.notified(begin);link.notified(end);
+        require(link.voiceProgress==VoiceProgress.BLOCKED&&!link.power.held(),"Another watch granted access");
+        m.prefs.edit().putString(Main.VOICE_PEER,identity).apply();
+        link.watchLocked=true;link.notified(begin);link.watchLocked=false;
+        require(!link.serviceVoice()&&!link.power.held(),"Locked watch granted access");
+        link.notified(begin);
+        require(link.serviceVoice()&&link.power.held()&&link.voiceInBackground,"CPU unavailable during capture");
+        m.shareWithWatch(true);
+        require(!link.serviceVoice()&&!link.power.held(),"Voice revocation did not stop capture");
+        link.notified(end);
+        m.prefs.edit().putString(Main.VOICE_PEER,identity).apply();
+        link.notified(begin);m.finishAndRemoveTask();
+      });
+      for(int i=0;i<60&&!m.isDestroyed();i++)Thread.sleep(100);
+      test.runOnMainSync(()->{
+        Link link=m.link;
+        require(m.isDestroyed()&&link.ui==null&&link.serviceVoice()&&link.power.held(),"Activity teardown stopped the watch");
+        link.notified(new byte[]{'I'});
+        require(!link.power.held()&&!link.serviceVoice(),"Cancelled request retained the CPU");
+        link.notified(new byte[]{'B','c','a','T'});
+        require(link.power.held()&&link.serviceVoice(),"Cannot receive new voice without an Activity");
+      });
       notice.actions[0].actionIntent.send();
       Thread.sleep(700);test.waitForIdleSync();
-      test.runOnMainSync(()->require(!m.link.connected&&!WristService.keeping(m.link),"Disconnect notification failed"));
+      test.runOnMainSync(()->require(!m.link.connected&&!WristService.keeping(m.link)&&!m.link.permanent()&&
+        !m.link.power.held()&&!m.link.serviceVoice(),"Disconnect notification failed"));
     }finally{
+      m.prefs.edit().remove("paired").remove(Link.ALWAYS).remove("relay").remove(Main.VOICE_PEER)
+        .remove(AgentProfiles.OTHER_ID).remove("provider").apply();
       try(android.os.ParcelFileDescriptor ignored=test.getUiAutomation().executeShellCommand("input keyevent KEYCODE_WAKEUP")){
         Thread.sleep(300);
       }
       try(android.os.ParcelFileDescriptor ignored=test.getUiAutomation().executeShellCommand("wm dismiss-keyguard")){
         Thread.sleep(250);
       }
-      test.runOnMainSync(()->m.finish());
+      test.runOnMainSync(()->{if(!m.isDestroyed())m.finish();});
     }
   }
   static void fixtures(){

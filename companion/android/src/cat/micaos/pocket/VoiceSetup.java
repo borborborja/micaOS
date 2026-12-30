@@ -98,7 +98,7 @@ final class VoiceSetup {
     if(!visible){message.setText("");return;}
     String time=android.text.format.DateFormat.getTimeFormat(ui).format(new java.util.Date(link.voiceTime));
     String duration=link.voiceMillis>0?String.format(java.util.Locale.forLanguageTag("ca")," · %.1f s",link.voiceMillis/1000f):"";
-    message.setText("Últim intent · "+time+duration+"\n"+step.description);
+    message.setText("Últim intent · "+time+duration+"\n"+(link.voiceInBackground?"En segon pla · ":"")+step.description);
     message.setTextColor(step.warning?PEACH:MINT);
     debug.setVisibility(step.warning?View.VISIBLE:View.GONE);
   }
@@ -108,12 +108,14 @@ final class VoiceSetup {
     ClawNode node=link.node;
     boolean authorized=authorized(),saved=ui.prefs.contains(VOICE_PEER);
     boolean mic=mic(),remote=ui.nativeSpeech(),here=watch(),nodeUp=nodeReady();
+    boolean keeping=WristService.keeping(link)&&link.authorized(Link.ALWAYS);
+    boolean optimized=WristPower.optimized(ui),restricted=WristPower.restricted(ui);
     int provider=provider();
     String key=link.channel()+"|"+provider+"|"+here+"|"+link.watchLocked+"|"+node.status+"|"+nodeUp+"|"+node.confirming()+"|"+
       local+"|"+remote+"|"+mic+"|"+authorized+"|"+saved+"|"+ui.ttsReady()+"|"+node.checkingVoice()+"|"+node.lastVoiceCheck()+"|"+
       node.voiceMode()+"|"+node.selectingVoice()+"|"+node.voiceOnWatch()+"|"+node.defaultVoice()+"|"+
       node.profiles.revision+"|"+node.selectingAgent()+"|"+node.profiles.current+"|"+gate()+"|"+
-      (link.installed!=null?link.installed.beta:0);
+      (link.installed!=null?link.installed.beta:0)+"|"+keeping+"|"+optimized+"|"+restricted;
     if(key.equals(last))return;
     last=key;
     pane.removeAllViews();
@@ -138,6 +140,7 @@ final class VoiceSetup {
       else if(next==1&&link.installed!=null&&link.installed.beta>=15)
         ui.label(pane,"Toca el micròfon de la Mica, espera «Escoltant», parla i toca «Envia». També pots mantenir premut el nom i deixar-lo anar per enviar.",15,INK);
     }
+    if(here&&agent&&authorized)lockedPhone(remote,keeping,optimized,restricted,next);
     LinearLayout ai=block("1  ·  Assistent",agent);
     if(provider==0){
       ui.label(ai,"Sense enviament. Pocket pot fer ordres locals, però les preguntes no arriben a cap agent.",15,INK);
@@ -199,10 +202,33 @@ final class VoiceSetup {
       if(link.installed==null||link.installed.beta<15)ui.label(permission,link.installed!=null&&link.installed.beta>=14?
         "A l’inici, mantén premut el botó del micròfon amb el nom. Parla quan digui «Escoltant» i deixa’l anar. Continua amb el micròfon del xat.":
         "Obre Assistent al rellotge. Mantén premuda la mascota, espera que digui «Escoltant», parla i deixa-la anar.",15,MINT);
-      if(nodeUp&&node.usesNode()&&node.voiceOnWatch()&&(node.voiceMode()==NodeVoice.NOTE||node.voiceMode()==NodeVoice.REALTIME))
-        ui.label(permission,"Amb «Sempre connectada», Pocket pot respondre al rellotge encara que tanquis la pantalla de l’app.",14,MUTED);
       if(!ui.ttsReady()&&(!node.active()||node.dictationEnabled()||!remote)&&(provider!=PocketRelay.INDEX||!remote))
         ui.label(permission,"Si no sents la resposta, toca Llegeix a la Mica i revisa la síntesi de veu del mòbil.",14,MUTED);
+    }
+  }
+  private void lockedPhone(boolean remote,boolean keeping,boolean optimized,boolean restricted,int next){
+    boolean ready=keeping&&remote&&next==1&&!restricted;
+    LinearLayout box=block("Amb el mòbil bloquejat",ready);
+    if(!remote){
+      ui.label(box,"El dictat local necessita Pocket obert. Per parlar amb el mòbil bloquejat, tria un mode que processi la veu de la Mica al servidor.",15,INK);
+      if(ui.link.node.usesNode()&&next!=4)ui.button(box,"Tria el mode de veu",INK,this::choose);
+      return;
+    }
+    if(!keeping){
+      ui.label(box,"Mantén la connexió amb la Mica encara que tanquis Pocket. Android mostrarà una notificació per aturar-la.",15,INK);
+      ui.button(box,"Activa Sempre connectada",MINT,ui::background);
+      return;
+    }
+    if(restricted){
+      ui.label(box,"Android limita Pocket en segon pla. A Bateria, permet l’activitat sense restriccions.",15,INK);
+      ui.button(box,"Revisa la bateria",MINT,()->ui.backgroundSettings(true));
+      return;
+    }
+    ui.label(box,ready?"Desbloqueja només la Mica i toca el micròfon. Pots deixar el mòbil amb la pantalla apagada.":
+      "L’enllaç està actiu. Acaba de preparar la veu abans de provar-la.",15,INK);
+    if(optimized){
+      ui.label(box,"En repòs profund, Android pot aturar la xarxa. Permetre l’ús de bateria sense restriccions ho pot evitar, però pot augmentar el consum.",14,MUTED);
+      ui.button(box,"Evita pauses d’Android",INK,()->ui.backgroundSettings(true));
     }
   }
   private LinearLayout block(String title,boolean ok){

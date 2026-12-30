@@ -94,7 +94,7 @@ public final class Main extends Activity {
     voiceSetup.refresh();
     if(voiceState!=null)voiceState.setText(voiceSetup.summary());
     if(link!=null&&link.installed!=null&&link.installed.beta>=11)
-      link.voiceGate(voiceSetup.gate());
+      link.voiceReady(voiceSetup.gate());
   }
   void alertStatus(){
     if(alertsPage!=null)alertsPage.refresh();
@@ -107,7 +107,7 @@ public final class Main extends Activity {
     if(prefs.contains(key)){
       prefs.edit().remove(key).apply();
       if(audio)DebugLog.record(Step.VOICE_DISABLED);
-      if(audio)cancelSpeech();else Alerts.revoke(link);
+      if(audio){link.stopWrist();cancelSpeech();}else Alerts.revoke(link);
       updateSharing();return;
     }
     String peer=link.peer();
@@ -224,12 +224,28 @@ public final class Main extends Activity {
     authorize(new String[]{Manifest.permission.POST_NOTIFICATIONS},()->{
       if(!link.connected || !peer.equals(link.peer())){status("Ha canviat l’enllaç. Torna-ho a provar.");return;}
       if(!getSystemService(NotificationManager.class).areNotificationsEnabled()){
-        status("Activa les notificacions per veure el botó de desconnexió.");return;
+        notificationSettings();return;
       }
       WristService.keep(link);
       if(WristService.keeping(link) && (link.settings==null||!link.settings.permanent))
-        guide("Enllaç actiu al mòbil","Per configurar el rellotge bloquejat, obre Bluetooth al rellotge, activa Sempre actiu i toca Autoritza. Si no surt l’opció, actualitza micaOS per USB.\n\nPots aturar l’enllaç des de la notificació d’Android.");
+        guide("Pots bloquejar el mòbil","Per parlar amb l’assistent, desbloqueja només la Mica. Pots aturar l’enllaç des de la notificació d’Android.\n\nPer mantenir també el Bluetooth quan es bloquegi el rellotge, a la Mica obre Bluetooth → Sempre actiu i toca Autoritza.");
     });
+  }
+  private void notificationSettings(){
+    dialog("Notificacions de Pocket","Permet les notificacions per poder aturar l’enllaç des d’Android i rebre les alarmes que triïs. Després, torna a provar-ho.",
+      "Obre les notificacions",()->backgroundSettings(false));
+  }
+  void backgroundSettings(boolean battery){
+    Uri self=Uri.fromParts("package",getPackageName(),null);
+    Intent details=new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,self);
+    Intent page=battery?
+      (WristPower.restricted(this)?details:new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,self)):
+      new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,getPackageName());
+    try{startActivity(page);}
+    catch(ActivityNotFoundException|SecurityException missing){
+      try{startActivity(details);}
+      catch(ActivityNotFoundException|SecurityException e){status("Obre els ajustos d’Android → Aplicacions → Mica Pocket.");}
+    }
   }
   void openUpdates(){startActivity(new Intent(this,UpdateActivity.class));}
   void checkPocketUpdate(){startActivity(new Intent(this,UpdateActivity.class).putExtra("checkIncluded",true));}
@@ -338,6 +354,9 @@ public final class Main extends Activity {
     if(!tearingDown&&!isDestroyed()&&tab==1&&key.equals(conversationKey)){
       show(1);status("Resposta a la Mica");
     }
+  }
+  void wristAction(String question,String language,boolean silent){
+    watchSilent=silent;ask(question,question,language,true,false);
   }
   void agentChanged(){
     if(tearingDown||isDestroyed()||brain==null||link==null)return;
@@ -710,7 +729,10 @@ public final class Main extends Activity {
     if(code!=7||permission==null)return;
     Runnable after=permission;permission=null;
     for(String name:required)if(checkSelfPermission(name)!=PackageManager.PERMISSION_GRANTED){
-      keepAfterPair=false;status("Sense permís. Revisa els ajustos d’Android.");if(tab==3)show(3);return;
+      keepAfterPair=false;
+      if(Manifest.permission.POST_NOTIFICATIONS.equals(name))notificationSettings();
+      else status("Sense permís. Revisa els ajustos d’Android.");
+      if(tab==3)show(3);return;
     }
     after.run();
   }
@@ -1104,7 +1126,7 @@ public final class Main extends Activity {
   private boolean currentComposer(String key){
     if(tab!=1||composer==null||!key.equals(conversationKey)||isDestroyed()||tearingDown||
         !key.equals(PocketChats.key(prefs,link.node)))return false;
-    if(sending||watchInput||voice||link.node.selectingAgent()){
+    if(sending||watchInput||voice||link.serviceVoice()||link.node.selectingAgent()){
       status("Espera que la Mica acabi el torn o canviï de perfil.");return false;
     }
     return true;
@@ -1561,21 +1583,10 @@ public final class Main extends Activity {
     sending=true;pendingCaption=caption;
     if(reply)link.send("APensant…");
     status("Esperant "+Brain.providers[index]+"…");
-    JSONArray history=new JSONArray();
-    if(!note){
-      for(int i=Math.max(0,chat.size()-4);i<chat.size();i++){
-        try{
-          String[] pair=chat.get(i);
-          if(pair.length>2)continue;
-          history.put(new JSONObject().put("role","user").put("content",pair[0]));
-          history.put(new JSONObject().put("role","assistant").put("content",pair[1]));
-        }catch(JSONException ignored){}
-      }
-    }
+    JSONArray history=note?new JSONArray():conversation.history();
     // Global reference notes belong to the configured default assistant.
     // They never cross into the second agent or an alternate provider.
-    String memory=prefs.getBoolean("remember",false)&&(!link.node.active()||link.node.profiles.current==0)?
-      prefs.getString("memory",""):"";
+    String memory=brain.reference();
     if(tab==1)show(1);
     current=worker.submit(()->{
       try{
@@ -2028,8 +2039,10 @@ public final class Main extends Activity {
   private void checkCapture(){
     timer.removeCallbacks(monitor);timer.post(monitor);
   }
+  boolean started;
   @Override public void onStart(){
     super.onStart();
+    started=true;
     voiceSetup.checkEngine();refreshVoiceState();
     cableState();refreshPet();
     DebugLog.record(Step.FOREGROUND);
@@ -2046,7 +2059,13 @@ public final class Main extends Activity {
     }
     checkCapture();
   }
+  @Override public void onResume(){
+    super.onResume();
+    refreshVoiceState();
+  }
   @Override public void onStop(){
+    started=false;
+    if(WristService.keeping(link))refreshVoiceState();
     if(player!=null)player.pause();
     diagnosticPanel.pause();
     DebugLog.record(Step.BACKGROUND);DebugLog.flush();

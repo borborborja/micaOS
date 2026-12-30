@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cat.micaos.android" android:versionCode="32" android:versionName="0.9.0-rc15.17">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cat.micaos.android" android:versionCode="33" android:versionName="0.9.0-rc15.17.1">
   <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
   <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
   <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
@@ -17,6 +17,7 @@
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <uses-permission android:name="android.permission.WAKE_LOCK"/>
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
@@ -44,6 +45,12 @@
     <activity android:name="cat.micaos.pocket.ScanNode" android:exported="false" android:screenOrientation="portrait"/>
     <service android:name="cat.micaos.pocket.UsbService" android:foregroundServiceType="connectedDevice" android:exported="false"/>
     <service android:name="cat.micaos.pocket.WristService" android:foregroundServiceType="connectedDevice" android:stopWithTask="false" android:exported="false"/>
+    <receiver android:name="cat.micaos.pocket.WristService$Restore" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED"/>
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+      </intent-filter>
+    </receiver>
     <service android:name="cat.micaos.pocket.WakeAlarmService" android:foregroundServiceType="mediaPlayback" android:exported="false"/>
     <receiver android:name="cat.micaos.pocket.WakeReceiver" android:exported="false">
       <intent-filter>

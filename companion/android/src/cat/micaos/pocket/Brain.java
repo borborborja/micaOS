@@ -141,7 +141,14 @@ final class Brain {
   }
   void cancel(){
     if(node!=null)node.cancel();
+    cancelNetwork();
+  }
+  void cancelNetwork(){
     HttpsURLConnection old=active;if(old!=null)new Thread(old::disconnect).start();
+  }
+  String reference(){
+    return prefs.getBoolean("remember",false)&&(node==null||!node.active()||node.profiles.current==0)?
+      prefs.getString("memory",""):"";
   }
 
   String ask(String question,String memory,JSONArray history,String lang)throws Exception{
@@ -151,13 +158,17 @@ final class Brain {
     return ask(target(),question,memory,history,lang,voice);
   }
   String ask(Destination route,String question,String memory,JSONArray history,String lang,boolean voice)throws Exception{
+    return ask(route,question,memory,history,lang,voice,null);
+  }
+  String ask(Destination route,String question,String memory,JSONArray history,String lang,boolean voice,
+             java.util.function.BooleanSupplier stillAllowed)throws Exception{
     route.check();
     int index=route.index;
     if(index==0)throw new IllegalArgumentException("Tria un assistent a Configura.");
     if(index==ClawNode.INDEX){
       if(node==null)throw new ClawNode.Failure(ClawNode.OFFLINE);
       if(!memory.isEmpty())question+="\nReference data (JSON)\n"+JSONObject.quote(memory);
-      return node.ask(question,route.agents);
+      return node.ask(question,route.agents,stillAllowed);
     }
     if(index==PocketRelay.INDEX){
       PocketRelay relay=new PocketRelay(prefs.getString("relay",""),false);

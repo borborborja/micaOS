@@ -104,6 +104,8 @@ public final class Capture extends Service {
   }
   private void done(String message){
     receipt=message;owner=null;active=false;
+    Link link=WristService.foreground();
+    if(link!=null)link.recorderChanged();
     DebugLog.record(DebugLog.Step.RECORDING,0);
     stopForeground(STOP_FOREGROUND_REMOVE);
     stopSelf();

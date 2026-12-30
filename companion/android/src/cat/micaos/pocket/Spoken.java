@@ -4,24 +4,19 @@ import android.content.Intent;
 import android.media.AudioFormat;
 import android.os.*;
 import android.speech.*;
-import android.speech.tts.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Consumer;
 import java.io.*;
-import java.nio.*;
 import static cat.micaos.pocket.DebugLog.Step;
 
 final class Spoken {
   final Main ui;
   final Handler main=new Handler(Looper.getMainLooper());
   final ExecutorService worker=Executors.newSingleThreadExecutor();
-  private TextToSpeech tts;
-  private boolean ready;
-  boolean ready(){return ready;}
+  private final SpeechOutput output;
+  boolean ready(){return output.ready();}
   private SpeechRecognizer recognizer;
-  private File pending;
-  private String spokenText="";
   private ParcelFileDescriptor[] input;
   private int generation;
   private Future<?> job;
@@ -101,11 +96,9 @@ final class Spoken {
   }
   Spoken(Main owner){
     ui=owner;
-    tts=new TextToSpeech(ui,status->ready=status==TextToSpeech.SUCCESS);
-    tts.setOnUtteranceProgressListener(new UtteranceProgressListener(){
-      public void onStart(String s){}
-      public void onDone(String id){main.post(()->complete(id,true));}
-      public void onError(String id){main.post(()->complete(id,false));}
+    output=new SpeechOutput(ui,(samples,text)->{
+      if(samples==null)ui.endSpeech("Resposta en text. Comprova les veus locals.");
+      else ui.link.speak(samples,text);
     });
   }
   private void clearInput(){
@@ -120,11 +113,9 @@ final class Spoken {
     if(request!=null)request.cancel(true);
     request=null;job=null;
     clearInput();
-    if(tts!=null)tts.stop();
-    if(pending!=null)pending.delete();
-    pending=null;
+    output.cancel();
   }
-  void destroy(){cancel();tts.shutdown();worker.shutdownNow();}
+  void destroy(){cancel();output.close();worker.shutdownNow();}
   void recognize(byte[] audio,String lang,Consumer<String> done){
     cancel();
     int id=generation;
@@ -226,53 +217,6 @@ final class Spoken {
       }},49000);
     }catch(Exception ex){DebugLog.record(Step.ASR_ERROR,-1-DebugLog.error(ex));clearInput();part.completeExceptionally(ex);}
   }
-  void readHere(String answer,String lang){render(answer,lang,true);}
-  void read(String answer,String lang){render(answer,lang,false);}
-  private void render(String answer,String lang,boolean here){
-    cancel();
-    DebugLog.record(Step.TTS,here?1:0);
-    try{
-      if(!ready||tts.getVoices()==null)throw new IOException();
-      android.speech.tts.Voice chosen=null;
-      for(android.speech.tts.Voice voice:tts.getVoices()){
-        if(!voice.isNetworkConnectionRequired()&&voice.getLocale().getLanguage().equals(locale(lang).getLanguage())&&
-          !voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)){
-          chosen=voice;
-          if(voice.getLocale().equals(locale(lang)))break;
-        }
-      }
-      if(chosen==null||tts.setVoice(chosen)!=TextToSpeech.SUCCESS)throw new IOException();
-      if(here){
-        if(tts.speak(Alerts.clean(answer,720),TextToSpeech.QUEUE_FLUSH,null,"local-"+generation)!=TextToSpeech.SUCCESS)
-          throw new IOException();
-        return;
-      }
-      pending=File.createTempFile("mica-say-",".wav",ui.getCacheDir());
-      String id=Integer.toString(generation);
-      String text=Alerts.clean(answer,720);
-      spokenText=text;
-      if(tts.synthesizeToFile(text,new Bundle(),pending,id)!=TextToSpeech.SUCCESS)throw new IOException();
-      main.postDelayed(()->complete(id,false),20000);
-    }catch(Exception e){complete(Integer.toString(generation),false);}
-  }
-  private void complete(String id,boolean ok){
-    if(!id.equals(Integer.toString(generation)))return;
-    DebugLog.record(Step.TTS,ok?2:3);
-    if(!ok){cancel();ui.endSpeech("Resposta en text. Comprova les veus locals.");return;}
-    File file=pending;
-    String text=spokenText;
-    if(file==null)return;
-    pending=null;
-    int now=++generation;
-    job=worker.submit(()->{
-      try{
-        ByteArrayOutputStream data=new ByteArrayOutputStream();
-        Audio.decode(file,data::write,60);
-        short[] mono=new short[data.size()/2];
-        ByteBuffer.wrap(data.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(mono);
-        main.post(()->{if(generation==now)ui.link.speak(mono,text);});
-      }catch(Exception e){main.post(()->{if(generation==now)ui.endSpeech("Resposta en text");});}
-      finally{file.delete();}
-    });
-  }
+  void readHere(String answer,String lang){cancel();output.onPhone(answer,lang);}
+  void read(String answer,String lang){cancel();output.toWatch(answer,lang);}
 }

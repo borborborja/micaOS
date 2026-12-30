@@ -8,7 +8,7 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 
 ## Instal·la l’aplicació
 
-- **Android 13 o posterior.** Instal·la la beta **Mica Pocket 0.9.0-rc15.17** des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android) o amb [el mateix APK signat](https://github.com/borborborja/micaOS/releases/download/pocket-v0.9.0-rc15.17/Mica-Pocket-0.9.0-rc15.17.apk). El mateix paquet inclou el [gestor de notificacions](notificacions.md), les còpies i el firmware per USB i OTA. Si utilitzes la RC15 anterior, llegeix primer les instruccions de migració.
+- **Android 13 o posterior.** Instal·la la beta **Mica Pocket 0.9.0-rc15.17.1** des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android) o amb [el mateix APK signat](https://github.com/borborborja/micaOS/releases/download/pocket-v0.9.0-rc15.17.1/Mica-Pocket-0.9.0-rc15.17.1.apk). El mateix paquet inclou el [gestor de notificacions](notificacions.md), les còpies i el firmware per USB i OTA. Si utilitzes la RC15 anterior, llegeix primer les instruccions de migració.
 - **macOS 14 o posterior, Intel o Apple Silicon.** Descomprimeix [Pocket per a macOS](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-Pocket-macOS.zip) i mou **Mica Pocket** a Aplicacions. La candidata té signatura local i no està notaritzada. Verifica la procedència i l’empremta del paquet. Si la teva política de seguretat exigeix una aplicació notaritzada, pots [compilar-la localment](desenvolupament.md). Mantén l’aplicació oberta per utilitzar l’enllaç.
 - **iPhone amb iOS 17 o posterior.** Descarrega el [codi de la RC15](https://github.com/borborborja/micaOS/releases/tag/micaOS-v0.9.0-rc15). En un Mac amb Xcode 26, obre `companion/apple/MicaPocket.xcodeproj`. A **Project → Build Settings** canvia `MICA_APP_ID` per un identificador teu. Tria el teu equip a **Signing & Capabilities** dels dos objectius, **MicaPocket** i **MicaWrist**. Si no utilitzes HealthKit o el teu equip no el pot signar, posa `MICA_HEALTH=NO` al projecte. Selecciona l’esquema MicaPocket, l’iPhone autoritzat i **Product → Run**. Els dos projectes necessiten signatura de desenvolupament. No hi ha cap IPA ni distribució a TestFlight. L’entorn de preparació no disposava dels SDK d’iOS i watchOS.
 
@@ -16,7 +16,7 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 
 ### Comprova la versió d’Android
 
-Obre **Ajustos** al mòbil. A la part superior hi ha de dir **Mica Pocket · 0.9.0-rc15.17**. Si ja tens una beta de la 0.9.0-rc15.1 a la 0.9.0-rc15.16, actualitza-la directament. Conservaràs les dades del mòbil. Si F-Droid no ofereix la beta d’entrada, actualitza el catàleg **Borja · Apps**, obre la fitxa de Mica Pocket i selecciona **Versions → 0.9.0-rc15.17**.
+Obre **Ajustos** al mòbil. A la part superior hi ha de dir **Mica Pocket · 0.9.0-rc15.17.1**. Si ja tens una beta de la 0.9.0-rc15.1 a la 0.9.0-rc15.17, actualitza-la directament. Conservaràs les dades del mòbil. Si F-Droid no ofereix la beta d’entrada, actualitza el catàleg **Borja · Apps**, obre la fitxa de Mica Pocket i selecciona **Versions → 0.9.0-rc15.17.1**.
 
 També pots gestionar la Mica amb [Mica Web i el punt d’accés](mica-web.md), amb les mateixes cinc pestanyes que a Pocket.
 
@@ -25,6 +25,23 @@ Si et falla la veu o la connexió, obre **Ajustos → Diagnòstic i registres**.
 ## Passa de la RC15 a Mica Pocket
 
 La clau de la RC15 d’Android es va generar en un altre equip. Aquesta edició té un identificador nou, `cat.micaos.android`, i un certificat propi. Si encara fas servir **Mica**, obre **Notes** i exporta l’àudio i el text que només tinguis al telèfon. Guarda també la informació de l’assistent que necessitis. Desinstal·la l’app anterior i instal·la **Mica Pocket**. Hauràs de tornar a concedir els permisos i triar els calendaris. El rellotge conserva les dades.
+
+## Parla amb la Mica amb el mòbil bloquejat
+
+**Pocket 0.9.0-rc15.17.1** actualitza només l’aplicació d’Android. Si el rellotge ja té la beta 17, conserva el firmware i la vinculació.
+
+1. Amb la Mica connectada i desbloquejada, obre **Rellotge → Assistent i veu**. Per a OpenClaw, tria **Mode → Nota de veu · resposta escrita**, **Dictat Talk** o **Realtime**. Autoritza la veu per a aquesta Mica.
+2. A **Amb el mòbil bloquejat**, toca **Activa Sempre connectada** si encara no ho has fet. Permet les notificacions. Pots aturar l’enllaç des de la notificació **Mica · Sempre connectada**.
+3. Per rebre consultes després de molta estona de repòs, toca **Evita pauses d’Android** si apareix i confirma el canvi a Android. És opcional i pot augmentar el consum. Si surt **Revisa la bateria**, permet l’activitat en segon pla a la fitxa de Pocket.
+4. Apaga la pantalla del mòbil. Desbloqueja només la Mica, toca el micròfon, espera **Escoltant**, parla i toca **Envia**. En tornar a Pocket, **Últim intent** indicarà **En segon pla** si el torn ha començat amb Pocket tancat o el mòbil bloquejat.
+
+| Activa l’enllaç | Revisa la bateria | Parla des del canell |
+|---|---|---|
+| ![Activa Sempre connectada al bloc Amb el mòbil bloquejat](previews/pocket-lock-off.png) | ![Opció Evita pauses d’Android](previews/pocket-lock-enabled.png) | ![La Mica ja pot rebre respostes amb el mòbil bloquejat](previews/pocket-lock-allowed.png) |
+
+El micròfon és el del rellotge. El dictat local d’Android requereix tenir Pocket obert. Amb [Mica Pont](openclaw.md) cal tenir activat el dictat al pont o la veu en temps real. Per a les ordres locals que necessiten confirmació, obre Pocket i torna a donar l’ordre.
+
+Després de reiniciar Android, desbloqueja’l una vegada. Pocket intentarà reprendre l’enllaç amb la Mica autoritzada. Si has forçat l’aturada de Pocket, torna a obrir l’app. Si es talla la xarxa durant una consulta, comprova el xat abans de repetir-la. Pocket no reenvia automàticament la pregunta.
 
 ## Què canvia a la beta 17
 
@@ -286,7 +303,7 @@ A **Rellotge → Assistent i veu** veuràs per separat el proveïdor, el sistema
 
 **Si el xat escrit ja funciona**, ves a **Rellotge → Assistent i veu → Mode → Nota de veu · resposta escrita**. Confirma la tria i activa la veu en aquesta Mica. El servidor ha de poder transcriure fitxers d’àudio. Consulta [els quatre modes](openclaw-node.md#parla-des-del-canell) per triar qui rep l’àudio i com torna la resposta.
 
-Amb **Sempre connectada** i la veu autoritzada pots utilitzar **Nota de veu** i **Realtime** des de la Mica desbloquejada encara que tanquis la pantalla de Pocket. Mantén activa la notificació de connexió. Per aturar el servei, desconnecta des de la notificació.
+Per [parlar amb el mòbil bloquejat](#parla-amb-la-mica-amb-el-mòbil-bloquejat), activa **Sempre connectada** i mantén la notificació de connexió.
 
 Per utilitzar el dictat local, tria l’idioma i instal·la el reconeixement de veu local. Accepta el permís de micròfon quan te’l demani Android. Si el servei no admet àudio extern, pots enviar una nota de veu a OpenClaw, utilitzar el [pont amb Whisper](openclaw.md) o continuar amb el xat escrit.
 

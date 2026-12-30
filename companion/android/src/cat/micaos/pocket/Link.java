@@ -79,14 +79,39 @@ final class Link implements AgendaSync.Sink {
     if(waiting)return "Esperant que la Mica torni a ser a prop";
     return busy()?"Cercant la Mica…":"Sense connexió";
   }
-  void keepState(boolean active){if(ui!=null)ui.keepState(active);}
+  void keepState(boolean active){
+    if(!active){stopWrist();power.release();}
+    if(ui!=null)ui.keepState(active);
+  }
+  void networkBack(){
+    if(!WristService.keeping(this)||!permanent()||!authorized(ALWAYS)||watchLocked)return;
+    if(node.networkBack())power.connecting();
+  }
+  boolean serviceVoice(){return wrist.busy()||power.delivering();}
+  void stopWrist(){
+    if(!serviceVoice())return;
+    main.removeCallbacks(captureExpired);
+    if(wrist.active()){turn=null;voiceBlock="Torn cancel·lat";}
+    wrist.cancel();power.release();
+    outgoing.removeIf(Link::voiceFrame);
+    if(!watchLocked)showVoice(VoiceProgress.STOPPED);
+    if(connected&&!watchLocked&&voiceBlock.isEmpty())send("D");
+  }
+  void voiceReady(int gate){
+    if(WristService.keeping(this)&&!visible())wrist.refresh();
+    else voiceGate(gate);
+  }
+  void recorderChanged(){
+    if(WristService.keeping(this)&&!visible())wrist.refresh();
+  }
+  boolean visible(){return ui!=null&&ui.started&&!WristPower.hidden(app);}
   void detach(Main owner){
     if(ui!=owner)return;
     ui=null;
     studioComplete(false);
     flushCalendar(false);
     discard();
-    if(!wrist.active()&&turn!=null){turn=null;voiceBlock="Obre Mica Pocket al mòbil";}
+    if(!wrist.active()&&turn!=null){main.removeCallbacks(captureExpired);turn=null;voiceBlock="Obre Mica Pocket al mòbil";}
     if(!WristService.keeping(this))close("Desconnectada");
     else wrist.refresh();
   }
@@ -370,9 +395,22 @@ final class Link implements AgendaSync.Sink {
   private Voice codec;
   private String voiceBlock="";
   VoiceProgress voiceProgress;
+  boolean voiceInBackground;
   long voiceTime;
   int voiceMillis;
+  // The watch caps recordings at 15 seconds. A missing F must not retain
+  // a half turn or block future channel switches after the CPU lease ends.
+  private final Runnable captureExpired=this::expireCapture;
+  private void expireCapture(){
+    if(turn==null)return;
+    DebugLog.record(Step.VOICE_MISSED,turn.size()/32);
+    if(wrist.active())wrist.cancel();else if(ui!=null)ui.cancelSpeech();
+    turn=null;power.release();voiceBlock="Àudio interromput · revisa Pocket";
+    showVoice(VoiceProgress.LOST);
+  }
   private void showVoice(VoiceProgress next){
+    if(next==null||next==VoiceProgress.WATCH)voiceInBackground=false;
+    if(next==VoiceProgress.START)voiceInBackground=!visible();
     if(next==null || next==VoiceProgress.START || next==VoiceProgress.WATCH)voiceMillis=0;
     if(next==VoiceProgress.RECEIVED && turn!=null)voiceMillis=turn.size()/32;
     voiceTime=next==null?0:System.currentTimeMillis();
@@ -380,6 +418,7 @@ final class Link implements AgendaSync.Sink {
     if(ui!=null)ui.voiceSetup.progress();
   }
   private final WristVoice wrist=new WristVoice(this);
+  final WristPower power=new WristPower(this);
   private String lang="ca",ext;
   private File pending;
   private FileOutputStream stream;
@@ -450,12 +489,14 @@ final class Link implements AgendaSync.Sink {
         drain();return true;
       }
       public void status(String text,boolean refresh){
+        if(node.chatReady())power.connected();
         if(ui!=null)ui.nodeStatus(text,refresh);else wrist.refresh();
       }
       public void voiceStatus(String text){
         if(ui!=null){ui.refreshVoiceState();ui.status(text);}else wrist.refresh();
       }
       public void agentChanged(){
+        stopWrist();
         showVoice(null);
         if(ui!=null)ui.agentChanged();else wrist.refresh();
       }
@@ -480,7 +521,7 @@ final class Link implements AgendaSync.Sink {
     diagnostics.stop();
     if(turn!=null)DebugLog.record(Step.VOICE_MISSED,turn.size()/32);
     generation++;copies.reset();
-    wrist.cancel();voiceBlock="";showVoice(null);node.reset();
+    wrist.cancel();power.release();voiceBlock="";showVoice(null);node.reset();
     reviewing=manualAttempt=allowBond=negotiating=false;pairingHint="";
     main.removeCallbacksAndMessages(null);
     if(connected && ui!=null)ui.cancelSpeech();
@@ -643,6 +684,7 @@ final class Link implements AgendaSync.Sink {
     if(!writing || currentWrite==null)return;
     writing=false;
     byte[] sent=currentWrite;currentWrite=null;
+    power.written(sent);
     if(sent[0]=='&'){lan.written(sent,status);drain();return;}
     if(sent!=null&&sent[0]=='v'){
       if(status!=BluetoothGatt.GATT_SUCCESS)reportedGate=0;
@@ -705,7 +747,7 @@ final class Link implements AgendaSync.Sink {
         drain();return;
       }
       if(rejected!=null)calendarTimeout.run();
-      outgoing.clear();studioComplete(false);note("La Mica ha rebutjat la petició. Revisa els permisos i el bloqueig.");
+      outgoing.clear();power.release();studioComplete(false);note("La Mica ha rebutjat la petició. Revisa els permisos i el bloqueig.");
       return;
     }
     if(authenticating && sent!=null && sent[0]=='T'){
@@ -751,7 +793,7 @@ final class Link implements AgendaSync.Sink {
     if(!limited)send("^H");
     send("H?");
     if(lan.allowed())send("&?");
-    if(!limited)node.linked();
+    if(!limited){power.connecting();node.linked();}
     if(ui!=null)ui.connectedPhone();
     diagnostics.refresh();
   }
@@ -798,6 +840,7 @@ final class Link implements AgendaSync.Sink {
   void send(String s){
     if(!connected){note("Primer connecta la Mica.");return;}
     byte[] data=s.getBytes(UTF_8);
+    if("D".equals(s))power.ending(data);
     if(data.length>172){
       int n=172;
       while(n>0 && (data[n]&192)==128)n--;
@@ -833,6 +876,7 @@ final class Link implements AgendaSync.Sink {
   }
   void speak(short[] samples,String words){
     if(!connected)return;
+    power.playing(samples.length);
     DebugLog.record(Step.REPLY,1);
     Voice encoder=new Voice();
     java.util.ArrayDeque<Voice.Page> pages=Voice.pages(words,samples.length);
@@ -917,12 +961,16 @@ final class Link implements AgendaSync.Sink {
           diagnostics.refresh();
         }
         if(locked){
-          reportedGate=0;cancelBackup();notices.reset();wrist.cancel();turn=null;voiceBlock="";showVoice(null);
+          main.removeCallbacks(captureExpired);
+          reportedGate=0;cancelBackup();notices.reset();wrist.cancel();power.release();turn=null;voiceBlock="";showVoice(null);
           outgoing.removeIf(item->item[0]=='#'||item[0]=='v'||voiceFrame(item));node.locked();
         }
         if(watchLocked)flushCalendar(false);
         if(ui!=null)ui.report(value);
-        if(unlocked){clockProbe();send("^H");node.linked();notices.sync();if(ui!=null)ui.connectedPhone();}
+        if(unlocked){
+          power.connecting();clockProbe();send("^H");node.linked();notices.sync();
+          if(ui!=null)ui.connectedPhone();else wrist.refresh();
+        }
         WristService.refresh(this);
       }
       return;
@@ -951,8 +999,9 @@ final class Link implements AgendaSync.Sink {
         case 'U':ui.wake.packet(payload);break;
         case 'C':if(payload.equals("?")&&!watchLocked)ui.schedule.unlocked();break;
         case 'B':
+          main.removeCallbacks(captureExpired);
           outgoing.removeIf(Link::voiceFrame);
-          wrist.cancel();turn=null;failed=true;voiceBlock="";
+          wrist.cancel();power.release();turn=null;failed=true;voiceBlock="";
           showVoice(VoiceProgress.START);
           // The watch accepts a reply only after F. Rejecting at B with
           // an immediate A/D would leave it waiting for the whole timeout.
@@ -973,12 +1022,14 @@ final class Link implements AgendaSync.Sink {
           }
           lang=payload.substring(0,2);
           boolean silent=payload.length()>=3&&payload.charAt(2)=='T';
-          if(ui==null&&!wrist.begin(selected,silent)){
+          if(!wrist.begin(selected,silent)&&!visible()){
             DebugLog.record(Step.BLOCKED,1);voiceBlock="Obre Mica Pocket al mòbil";break;
           }
+          if(wrist.active())power.capturing();else power.record();
+          main.postDelayed(captureExpired,22000);
           measure=DebugLog.enabled;peak=voiceFrames=0;
           DebugLog.record(Step.VOICE_START,Arrays.asList(Main.languages).indexOf(lang)+(silent?4:0));
-          if(ui!=null)ui.startListening(lang,silent);
+          if(!wrist.active())ui.startListening(lang,silent);
           turn=new ByteArrayOutputStream();codec=new Voice();failed=false;note("Escoltant…");break;
         case 'V':
           if(!voiceBlock.isEmpty())break;
@@ -998,6 +1049,8 @@ final class Link implements AgendaSync.Sink {
           }
           break;
         case 'F':
+          main.removeCallbacks(captureExpired);
+          if(turn==null&&voiceBlock.isEmpty()&&serviceVoice())break;
           outgoing.removeIf(d->d[0]=='Q');
           if(measure&&turn!=null){
             DebugLog.record(Step.FRAME_COUNT,voiceFrames);DebugLog.record(Step.PCM_PEAK,peak);
@@ -1009,7 +1062,7 @@ final class Link implements AgendaSync.Sink {
             send("A"+voiceBlock);send("D");voiceBlock="";
           }else if(!failed && turn!=null && turn.size()>3200&&(wrist.active()||ui!=null)){
             showVoice(VoiceProgress.RECEIVED);
-            if(wrist.active())wrist.send(turn.toByteArray(),lang);
+            if(wrist.active()){power.asking();wrist.send(turn.toByteArray(),lang);}
             else ui.recognize(turn.toByteArray(),lang,true);
           }else{
             showVoice(turn!=null&&!failed?VoiceProgress.SHORT:VoiceProgress.LOST);
@@ -1044,18 +1097,21 @@ final class Link implements AgendaSync.Sink {
         case 'J':ui.decision(payload,true);break;
         case 'K':ui.reading(payload);break;
         case 'I':
+          main.removeCallbacks(captureExpired);
           DebugLog.record(Step.CANCEL,1);
           if(!watchLocked && voiceProgress!=null)showVoice(VoiceProgress.STOPPED);
           outgoing.removeIf(Link::voiceFrame);
-          turn=null;voiceBlock="";wrist.cancel();if(ui!=null)ui.cancelSpeech();note("Conversa aturada");break;
+          turn=null;voiceBlock="";wrist.cancel();power.release();if(ui!=null)ui.cancelSpeech();note("Conversa aturada");break;
         case 'X':
           if(payload.equals("voice")){
+            main.removeCallbacks(captureExpired);
             // A mic failure can arrive before B. It must not cancel an
             // unrelated chat question or speech request on the phone.
             DebugLog.record(Step.VOICE_END,4);
             if(!watchLocked)showVoice(VoiceProgress.WATCH);
             if(turn!=null){
               if(wrist.active())wrist.cancel();else if(ui!=null)ui.cancelSpeech();
+              power.release();
             }
             turn=null;voiceBlock="";
             note("Error d’àudio a la Mica.");break;

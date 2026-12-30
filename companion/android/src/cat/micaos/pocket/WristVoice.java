@@ -3,101 +3,189 @@ package cat.micaos.pocket;
 import android.os.Handler;
 import android.os.Looper;
 import java.util.Arrays;
+import org.json.JSONArray;
 import static cat.micaos.pocket.DebugLog.Step;
 
-/** A watch-initiated turn while the user-enabled connected-device service
- * owns the link and Android has disposed of the activity. No phone mic,
- * local recognition, tools, provider switching or unsolicited recording. */
+/** The connected-device service owns a remote wrist request from B to D,
+ * regardless of activity creation or destruction. Never open the phone mic
+ * or switch voice providers to work around a background restriction. */
 final class WristVoice {
   private final Handler main=new Handler(Looper.getMainLooper());
   private final Link link;
-  private int mode,generation;
-  private boolean spoken;
-  private Thread worker;
+  private Turn turn;
   WristVoice(Link owner){link=owner;}
-  boolean active(){return mode!=0;}
-  boolean busy(){return active()||worker!=null;}
+  boolean active(){return turn!=null&&turn.capturing;}
+  boolean busy(){return turn!=null;}
 
-  private boolean allowed(int choice){
-    return (choice==NodeVoice.NOTE||choice==NodeVoice.REALTIME)&&
-      WristService.keeping(link)&&link.permanent()&&link.authorized(Link.ALWAYS)&&
-      !link.watchLocked&&!Capture.active&&link.authorized(Main.VOICE_PEER)&&
-      link.node.chatReady()&&link.node.acceptsVoice(choice);
+  private boolean authorized(){
+    return WristService.keeping(link)&&link.permanent()&&link.authorized(Link.ALWAYS)&&
+      !link.watchLocked&&!Capture.active&&link.authorized(Main.VOICE_PEER);
+  }
+  private Brain assistant(){
+    Brain brain=new Brain(link.prefs);brain.node=link.node;return brain;
+  }
+  private boolean supports(Brain brain){
+    if(link.node.usesNode())return link.node.chatReady()&&link.node.remoteVoice();
+    return brain.realtime()||brain.relaySpeech();
   }
   void refresh(){
-    if(link.ui!=null||!WristService.keeping(link))return;
+    if(!WristService.keeping(link))return;
     ClawNode node=link.node;
-    if(node.active()&&!node.chatReady()){
-      link.voiceGate(node.chatApproval()?3:node.chatRecovery()?7:2);
-    }else if(!link.authorized(Main.VOICE_PEER))link.voiceGate(5);
-    else link.voiceGate(allowed(node.voiceMode())?1:8);
+    if(node.active()&&!node.chatReady())link.voiceGate(node.chatApproval()?3:node.chatRecovery()?7:2);
+    else if(!link.authorized(Main.VOICE_PEER))link.voiceGate(5);
+    else if(node.selectingVoice()||node.selectingAgent())link.voiceGate(2);
+    else link.voiceGate(authorized()&&supports(assistant())?1:8);
   }
-  boolean begin(int choice,boolean silent){
-    if(!allowed(choice))return false;
-    mode=choice;
-    spoken=!silent&&link.prefs.getBoolean("read",true);
-    DebugLog.record(Step.NODE_VOICE,mode);
+  boolean begin(int wire,boolean silent){
+    if(!authorized()||!link.node.acceptsVoice(wire))return false;
+    Brain brain=assistant();
+    if(!supports(brain))return false;
+    turn=new Turn(brain,wire,!silent&&link.prefs.getBoolean("read",true));
+    if(turn.node)DebugLog.record(Step.NODE_VOICE,turn.mode);
     return true;
   }
   void cancel(){
-    mode=0;generation++;
-    if(worker!=null){worker.interrupt();worker=null;}
+    Turn old=turn;turn=null;
+    if(old!=null)old.stop();
   }
-  void send(byte[] pcm,String language){
-    final int choice=mode,token=++generation;
+  void send(byte[] pcm,String language){turn.send(pcm,language);}
+
+  private final class Turn {
+    final Brain brain;
+    final Brain.Destination route;
     final String key=PocketChats.key(link.prefs,link.node);
-    final boolean play=spoken;
-    mode=0;
-    if(!allowed(choice)){
-      Arrays.fill(pcm,(byte)0);
-      link.send("ARevisa el mode i el permís de veu a Pocket");link.send("D");return;
+    final boolean play,node;
+    final int wire,mode;
+    boolean capturing=true;
+    Thread worker;
+    SpeechOutput reader;
+    final Runnable timeout=()->{
+      if(turn!=this)return;
+      cancel();
+      if(link.connected&&!link.watchLocked){
+        link.voiceHelp("Sense resposta","Revisa el xat abans de repetir la pregunta.");
+        link.send("D");
+      }
+    };
+    Turn(Brain brain,int wire,boolean play){
+      this.brain=brain;this.wire=wire;this.play=play;route=brain.target();
+      node=route.index==ClawNode.INDEX;
+      mode=node?link.node.voiceMode():brain.realtime()?NodeVoice.REALTIME:NodeVoice.DICTATION;
     }
-    boolean note=choice==NodeVoice.NOTE;
-    link.send(note?"A"+NodeVoice.progress(language,false):"AOpenClaw Realtime…");
-    DebugLog.record(Step.SERVICE_VOICE,choice);
-    worker=new Thread(()->{
-      try{
-        if(Thread.currentThread().isInterrupted())return;
-        PocketRelay.Reply result;
-        if(note){
-          String text=link.node.note(pcm,()->{
-            if(token==generation&&allowed(choice)){
-              DebugLog.record(Step.NOTE_ACCEPTED);
-              link.send("A"+NodeVoice.progress(language,true));
-            }
-          },()->token==generation&&allowed(choice));
-          result=NodeVoice.quoted(text);
-        }else result=link.node.realtime(pcm,play,()->token==generation&&allowed(choice));
-        main.post(()->complete(token,choice,key,result,null));
-      }catch(Exception e){
-        main.post(()->complete(token,choice,key,null,e));
-      }finally{Arrays.fill(pcm,(byte)0);}
-    },"mica-wrist-voice");
-    worker.start();
-  }
-  private void complete(int token,int choice,String key,PocketRelay.Reply result,Exception error){
-    try{
-      if(token!=generation)return;
+    // Called on the main thread at the start of each node request and on
+    // completion. A changed agent, mode, owner or permission ends this turn.
+    boolean allowed(){
+      if(turn!=this||!authorized()||!link.node.acceptsVoice(wire)||!supports(brain)||
+          !key.equals(PocketChats.key(link.prefs,link.node)))return false;
+      if(node?link.node.voiceMode()!=mode:brain.realtime()!=(mode==NodeVoice.REALTIME))return false;
+      try{route.check();return true;}catch(java.io.InterruptedIOException stale){return false;}
+    }
+    void stop(){
+      main.removeCallbacks(timeout);
+      if(worker!=null){worker.interrupt();brain.cancelNetwork();worker=null;}
+      if(reader!=null){reader.close();reader=null;}
+    }
+    void done(){
+      if(turn!=this)return;
+      cancel();
+      if(link.connected&&!link.watchLocked)link.send("D");
+      else link.power.release();
+    }
+    void send(byte[] pcm,String language){
+      capturing=false;
+      if(!allowed()){
+        Arrays.fill(pcm,(byte)0);
+        link.send("ARevisa el mode i el permís de veu a Pocket");done();return;
+      }
+      DebugLog.record(Step.SERVICE_VOICE,node?mode:0);
+      link.send(mode==NodeVoice.NOTE?"A"+NodeVoice.progress(language,false):
+        mode==NodeVoice.REALTIME?"AOpenClaw Realtime…":node?"ADictant a OpenClaw…":"ADictant al pont…");
+      main.postDelayed(timeout,87500);
+      worker=new Thread(()->{
+        try{
+          route.check();
+          if(mode==NodeVoice.DICTATION){
+            DebugLog.record(Step.DICTATE,node?1:0);
+            String words=node?link.node.dictate(pcm,this::allowed):brain.dictate(pcm,language);
+            main.post(()->transcript(words,language));
+            return;
+          }
+          PocketRelay.Reply result;
+          if(mode==NodeVoice.NOTE){
+            String text=link.node.note(pcm,()->{
+              if(allowed()){
+                DebugLog.record(Step.NOTE_ACCEPTED);
+                link.send("A"+NodeVoice.progress(language,true));
+              }
+            },this::allowed);
+            result=NodeVoice.quoted(text);
+          }else result=node?link.node.realtime(pcm,play,this::allowed):brain.talk(pcm,language,play);
+          main.post(()->complete(result,language));
+        }catch(Exception e){main.post(()->failed(e));}
+        finally{Arrays.fill(pcm,(byte)0);}
+      },"mica-wrist-voice");
+      worker.start();
+    }
+    void transcript(String question,String language){
+      if(turn!=this)return;
       worker=null;
-      if(link.watchLocked||!link.connected)return;
-      if(!allowed(choice)||!key.equals(PocketChats.key(link.prefs,link.node))){
-        link.send("ATorn interromput · revisa Pocket");link.send("D");return;
+      if(!allowed()){done();return;}
+      if(question==null||question.trim().isEmpty()){failed(new ClawNode.Failure("No s’ha reconegut la veu."));return;}
+      DebugLog.record(Step.TRANSCRIPT);
+      // A local command must not be forwarded to the agent or run behind
+      // keyguard. Keep the existing confirmation UI when Pocket is visible.
+      if(LocalAction.parse(question)!=null){
+        cancel();
+        if(link.visible())link.ui.wristAction(question,language,!play);
+        else{link.send("AObre Pocket per confirmar l’ordre local");link.send("D");}
+        return;
       }
-      if(error!=null){
-        DebugLog.record(Step.ASK_ERROR,DebugLog.error(error));
-        String reason=error instanceof ClawNode.Failure?error.getMessage():"Revisa el xat abans de repetir la pregunta.";
-        link.voiceHelp("Revisa OpenClaw a Pocket",reason);
-        link.send("D");return;
+      link.send("A"+Alerts.clean(question,110));link.send("APensant…");
+      String memory=brain.reference();
+      JSONArray history=link.chats.page(key).history();
+      DebugLog.record(Step.ASK,route.index);
+      worker=new Thread(()->{
+        try{
+          String text=brain.ask(route,question,memory,history,language,true,this::allowed);
+          PocketRelay.Reply result=new PocketRelay.Reply(question,Readable.plain(text),new short[0],false);
+          main.post(()->complete(result,language));
+        }catch(Exception e){main.post(()->failed(e));}
+      },"mica-wrist-text");
+      worker.start();
+    }
+    void failed(Exception e){
+      if(turn!=this)return;
+      worker=null;
+      DebugLog.record(Step.ASK_ERROR,DebugLog.error(e));
+      if(link.connected&&!link.watchLocked&&link.authorized(Main.VOICE_PEER)){
+        String reason=e instanceof ClawNode.Failure||e instanceof PocketRelay.Failure?
+          e.getMessage():"Revisa el xat abans de repetir la pregunta.";
+        link.voiceHelp(node?"Revisa OpenClaw a Pocket":"Revisa Mica Pont",reason);
       }
-      DebugLog.record(Step.ANSWER,ClawNode.INDEX);
-      String text=result.answer.isEmpty()?"Resposta de veu":result.answer;
-      link.chats.page(key).append(new String[]{result.question.isEmpty()?"Nota de veu · Mica":result.question,text});
-      if(link.ui!=null)link.ui.backgroundAnswer(key);
-      link.reply(result.question,text);
-      if(result.sound.length>0&&link.prefs.getBoolean("read",true))link.speak(result.sound,text);
-      else link.send("D");
-    }finally{
-      if(result!=null)Arrays.fill(result.sound,(short)0);
+      done();
+    }
+    void complete(PocketRelay.Reply result,String language){
+      try{
+        if(turn!=this)return;
+        worker=null;
+        if(!allowed()){done();return;}
+        DebugLog.record(Step.ANSWER,route.index);
+        String text=result.answer.isEmpty()?"Resposta de veu":result.answer;
+        String caption=result.question.isEmpty()?(mode==NodeVoice.NOTE?"Nota de veu · Mica":"Pregunta de veu"):result.question;
+        link.chats.page(key).append(new String[]{caption,text});
+        if(link.ui!=null)link.ui.backgroundAnswer(key);
+        link.reply(result.question,text);
+        if(!play||!link.prefs.getBoolean("read",true)){done();return;}
+        if(result.sound.length>0){
+          cancel();link.speak(result.sound,text);
+        }else if(mode==NodeVoice.DICTATION){
+          reader=new SpeechOutput(link.app,(pcm,words)->{
+            if(pcm==null||!allowed()||!link.prefs.getBoolean("read",true)){done();return;}
+            cancel();link.speak(pcm,words);
+          });
+          reader.toWatch(text,language);
+        }else done();
+      }finally{Arrays.fill(result.sound,(short)0);}
     }
   }
 }

@@ -384,6 +384,10 @@ final class NodeCheck {
           p.edit().putBoolean("nodeSpeech",true).apply();
           try{n.dictate(fixture);throw new AssertionError("Wrist permission");}catch(ClawNode.Failure expected){}
           p.edit().putString(Main.VOICE_PEER,"EE:11:22:33:44:55").apply();
+          try{n.dictate(fixture,()->false);throw new AssertionError("Voice permission revoked before dictation");}
+          catch(ClawNode.Failure expected){}
+          try{n.ask("stale",n.profiles,()->false);throw new AssertionError("Voice permission revoked before chat");}
+          catch(ClawNode.Failure expected){}
           question=n.dictate(fixture);
           require(question.equals("node-fixture"),"Dictation for this device");
           require(n.voiceOnWatch(),"No voice selector advertised");
@@ -400,6 +404,16 @@ final class NodeCheck {
             "Realtime transport and 24 kHz playback conversion");
           choose(runner,n,NodeVoice.ANDROID);
           try{n.note(fixture);throw new AssertionError("Local audio escaped");}catch(ClawNode.Failure expected){}
+          // A network callback must resume a pending connection only once.
+          // The gateway's final turn count also detects replay of a question.
+          java.lang.reflect.Field chat=ClawNode.class.getDeclaredField("chat");chat.setAccessible(true);
+          runner.runOnMainSync(()->{
+            require(!n.networkBack(),"Replaced a healthy transport");
+            try{n.down((NodeGateway)chat.get(n),"lost");}catch(IllegalAccessException e){throw new AssertionError(e);}
+            require(!n.chatReady()&&n.networkBack()&&!n.networkBack(),"Missing or duplicated network retry");
+          });
+          for(int i=0;i<80&&!n.chatReady();i++)Thread.sleep(100);
+          runner.runOnMainSync(()->require(n.chatReady(),"Could not recover the operator session"));
           choose(runner,n,NodeVoice.NOTE);
           p.edit().remove("nodeSpeech").remove(Main.VOICE_PEER).apply();
         }else require(n.voiceMode()==NodeVoice.NOTE&&n.voiceOnWatch(),"Remembered mode after reconnect");

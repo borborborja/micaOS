@@ -38,6 +38,7 @@ final class ClawNode implements NodeGateway.Listener {
   private String url="",device="",review="",observed="",seenId="";
   private long ticket,expires,endedTicket;
   private int generation,failures,retry;
+  private Runnable reconnect;
   private boolean pendingChat,missingChat;
   private boolean connecting,ready,registered,paused,probing,sending,atWatch;
   private NodeGateway node,chat;
@@ -190,6 +191,7 @@ final class ClawNode implements NodeGateway.Listener {
     return ble.send(data);
   }
   private void stop(){
+    reconnect=null;
     pendingAgents=null;
     reportedMode=-1;pendingMode=0;
     pendingChat=missingChat=false;++retry;
@@ -213,7 +215,7 @@ final class ClawNode implements NodeGateway.Listener {
   void locked(){
     // A previously authenticated node may still reply to static device.info.
     // Tear down the operator session and do not obtain new grants while locked.
-    reportedMode=-1;pendingMode=0;
+    reconnect=null;reportedMode=-1;pendingMode=0;
     boolean interrupted=confirming();
     pendingChat=missingChat=false;++retry;
     voiceResult=null;
@@ -240,6 +242,15 @@ final class ClawNode implements NodeGateway.Listener {
     if(!ble.available()||!bound()||(!active()&&!prefs.getBoolean("nodePausePending",false)))return;
     if(prefs.getBoolean("nodePausePending",false)&&!active())pause();
     else if(!ready&&!connecting&&!probing)probe();
+  }
+  // A new default network or the end of Doze can arrive well before
+  // the 90 s backoff. Resume only a pending transport retry, never a turn.
+  boolean networkBack(){
+    if(reconnect==null||!active()||!bound()||!ble.available()||confirming()||
+       connecting||ready||probing||pendingChat||missingChat||paused)return false;
+    DebugLog.record(DebugLog.Step.NODE_RETRY);
+    reconnect.run();
+    return true;
   }
   void probe(){
     if(!ble.available()){update(OFFLINE);return;}
@@ -344,7 +355,7 @@ final class ClawNode implements NodeGateway.Listener {
       else if("accepted".equals(op)&&socket.chat==p.getBoolean("chat")){
         if(socket.chat){
           observeVoice(p);
-          pendingChat=missingChat=false;++retry;
+          reconnect=null;pendingChat=missingChat=false;++retry;
           ready=true;connecting=false;failures=0;review="";
           DebugLog.record(DebugLog.Step.NODE,4);
           update("Connectat per Pocket · Xat disponible");
@@ -487,6 +498,7 @@ final class ClawNode implements NodeGateway.Listener {
   }
   public void down(NodeGateway socket,String why){
     if(!current(socket))return;
+    reconnect=null;
     DebugLog.record(DebugLog.Step.NODE,"approval".equals(why)?(socket.chat?24:5):"denied".equals(why)?6:"wire".equals(why)?7:8);
     send(packet("failed","ticket",ticket,"rid",socket.request,"chat",socket.chat,"why",why));
     boolean approval="approval".equals(why),denied="denied".equals(why);
@@ -509,11 +521,14 @@ final class ClawNode implements NodeGateway.Listener {
     int now=generation;
     int attempt=++retry;
     int wait=approval?9000:Math.min(90000,3000<<Math.min(5,failures++));
-    main.postDelayed(()->{
+    Runnable resume=()->{
       if(now!=generation||attempt!=retry||!ble.available()||ready||connecting||(!active()&&!confirming()))return;
+      reconnect=null;++retry;
       if(confirming()&&System.currentTimeMillis()>=expires){cancelPair();update("Codi caducat. Torna a escanejar el QR.");return;}
       if(keepNode&&node!=null&&node.isOpen())open(true);else requestRoute();
-    },wait);
+    };
+    if("lost".equals(why))reconnect=resume;
+    main.postDelayed(resume,wait);
   }
 
   static String approvalGuide(boolean chat,String id,String request){
@@ -655,19 +670,29 @@ final class ClawNode implements NodeGateway.Listener {
   }
   void cancel(){
     if(Looper.myLooper()!=Looper.getMainLooper()){main.post(this::cancel);return;}
-    if(turn!=null&&turn.watch==0)abort(turn);
+    // Activity teardown must not cancel a service-owned wrist request.
+    // Its own worker aborts by exact Call on interruption in submit().
+    if(turn!=null&&turn.watch==0&&turn.stillAllowed==null)abort(turn);
   }
   String ask(String question)throws Exception{return ask(question,profiles);}
   String ask(String question,AgentProfiles target)throws Exception{
+    return ask(question,target,null);
+  }
+  String ask(String question,AgentProfiles target,BooleanSupplier stillAllowed)throws Exception{
     if(question.trim().isEmpty()||question.getBytes(UTF_8).length>96000)throw new Failure("Redueix el text i torna-hi.");
     Call work=new Call(0);
     if(work.target!=target)throw new Failure(INTERRUPTED);
+    work.stillAllowed=stillAllowed;
     return submit(work,question).result;
   }
   boolean dictationEnabled(){return usesNode()&&voiceMode()==NodeVoice.DICTATION;}
   String dictate(byte[] pcm)throws Exception{
+    return dictate(pcm,null);
+  }
+  String dictate(byte[] pcm,BooleanSupplier stillAllowed)throws Exception{
     if(!dictationEnabled())throw new Failure("Activa la transcripció amb OpenClaw a Ajustos → Veu.");
     Call work=new Call(0);
+    work.stillAllowed=stillAllowed;
     work.mode=NodeVoice.DICTATION;
     work.clip=NodeDictation.encode(pcm);
     return submit(work,"").result;

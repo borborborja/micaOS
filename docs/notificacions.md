@@ -1,6 +1,6 @@
 # Notificacions del mòbil
 
-Amb **Mica Pocket 0.9.0-rc15.17** i **micaOS beta 17**, pots triar quines aplicacions d’Android t’interessen i gestionar-ne les notificacions al canell. Pocket envia les notificacions per Bluetooth o, si actives [Wi-Fi amb USB](connexions.md#pocket-a-la-wi-fi-de-casa), per la mateixa xarxa local autoritzada. No cal configurar OpenClaw, cap servidor ni cap compte.
+Amb **Mica Pocket 0.9.0-rc15.17.1** i **micaOS beta 17**, pots triar quines aplicacions d’Android t’interessen i gestionar-ne les notificacions al canell. Pocket envia les notificacions per Bluetooth o, si actives [Wi-Fi amb USB](connexions.md#pocket-a-la-wi-fi-de-casa), per la mateixa xarxa local autoritzada. No cal configurar OpenClaw, cap servidor ni cap compte.
 
 | Accés des de Rellotge | Permisos i aplicacions |
 |---|---|
