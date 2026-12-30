@@ -114,10 +114,17 @@ async function requestStudio(op,detail="",bytes=null) {
       if(service.wide)await sender(concat(header,bytes));
       else {
         await sender(header);
-        for(let i=0;i<bytes.length;i+=chunk) {
-          const part=bytes.subarray(i,i+chunk);
-          await sender(concat(enc.encode("@:"+id+hex(i,digits)),part));
-          const n=i+part.length;
+        // Pocket can feed a short ordered window directly to Android's
+        // radio/USB worker. Other clients keep the one-frame handshake.
+        const group=service.batch && ["P","A","F"].includes(op)?16:1;
+        for(let i=0;i<bytes.length;i+=chunk*group) {
+          const n=Math.min(bytes.length,i+chunk*group),frames=[];
+          for(let offset=i;offset<n;offset+=chunk){
+            const part=bytes.subarray(offset,offset+chunk);
+            frames.push(concat(enc.encode("@:"+id+hex(offset,digits)),part));
+          }
+          if(group===1)await sender(frames[0]);
+          else{verify();await service.batch(frames);verify()}
           report("Enviant · "+Math.round(n*100/bytes.length)+" %",false,n/bytes.length);
         }
         await sender(enc.encode("@="+id));

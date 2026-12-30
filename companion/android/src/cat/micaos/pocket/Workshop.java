@@ -27,6 +27,11 @@ final class Workshop {
   private final Brain designer;
   private WebMessagePort port;
   private String transaction="",peer="",previousPeer="";
+  private StudioCable cable;
+  private boolean reliable;
+  private boolean wired(){return cable!=null && cable.wired();}
+  private boolean connected(){return wired()?cable.active():ui.link.connected;}
+  private String target(){return wired()?cable.active()?"usb":"":ui.link.peer();}
   private volatile boolean closed;
   private ValueCallback<Uri[]> picker;
   private int exportKey;
@@ -71,6 +76,17 @@ final class Workshop {
     title.setText(heading);title.setTextColor(INK);title.setTextSize(21);
     title.setTypeface(Typeface.DEFAULT_BOLD);
     top.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+    if("store".equals(initialTab)||"pets".equals(initialTab)||"designs".equals(initialTab)||"apps".equals(initialTab)){
+      Button usb=new Button(ui,null,android.R.attr.borderlessButtonStyle);
+      usb.setTextColor(MINT);usb.setTextSize(15);usb.setAllCaps(false);usb.setMinWidth(dp(60));
+      cable=new StudioCable(ui,usb,this::routeChanged);
+      usb.setOnClickListener(v->{
+        if(!transaction.isEmpty()||homePending||tasksPending||backupPending){
+          Toast.makeText(ui,"Acaba l’operació o desa els canvis abans de canviar de canal.",Toast.LENGTH_LONG).show();
+        }else cable.choose();
+      });
+      top.addView(usb);
+    }
     Button done=new Button(ui,null,android.R.attr.borderlessButtonStyle);
     done.setText("Fet");done.setAllCaps(false);done.setTextColor(MINT);done.setTextSize(16);
     done.setOnClickListener(v->requestClose());
@@ -150,7 +166,8 @@ final class Workshop {
     if(picker!=null){picker.onReceiveValue(null);picker=null;}
     if(discard!=null)discard.dismiss();
     if(authorization!=null)authorization.dismiss();
-    if(!transaction.isEmpty()&&ui.link.peer().equals(peer))ui.link.cancelStudio(transaction);
+    if(!wired()&&!transaction.isEmpty()&&ui.link.peer().equals(peer))ui.link.cancelStudio(transaction);
+    if(cable!=null)cable.close();
     repositories.cancel();
     document=null;if(imagining)designer.cancel();worker.shutdownNow();
     if(dialog.isShowing())dialog.dismiss();
@@ -167,9 +184,12 @@ final class Workshop {
   private void ok(int key,Object result){post("key",key,"value",result);}
   private void error(int key,String message){post("key",key,"error",message);}
   void connection(){
-    peer=ui.link.peer();transaction="";
-    final boolean connected=ui.link.connected;
-    final boolean same=!connected || (!peer.isEmpty() && peer.equals(previousPeer));
+    if(!wired())routeChanged();
+  }
+  private void routeChanged(){
+    peer=target();transaction="";
+    final boolean connected=connected();
+    final boolean same=!connected || (!wired()&&!peer.isEmpty() && peer.equals(previousPeer));
     if(connected)previousPeer=peer;
     ui.runOnUiThread(()->{
       if(closed || port==null)return;
@@ -179,7 +199,7 @@ final class Workshop {
     });
   }
   void line(String line){
-    if(!ui.link.peer().equals(peer)||!line.startsWith("@"+transaction)||transaction.isEmpty())return;
+    if(wired()||!ui.link.peer().equals(peer)||!line.startsWith("@"+transaction)||transaction.isEmpty())return;
     if(line.length()>9&&"!+=".indexOf(line.charAt(9))>=0)transaction="";
     post("type","line","line",line);
   }
@@ -198,8 +218,9 @@ final class Workshop {
       if(raw.length()>90000&&!action.equals("library")&&!action.equals("export"))throw new IOException();
       switch(action){
         case "ready":
-          previousPeer=peer=ui.link.peer();
-          ok(id,new JSONObject().put("connected",ui.link.connected).put("tab",initialTab).put("catalogue",true).put("androidBackup",true)
+          previousPeer=peer=target();
+          ok(id,new JSONObject().put("connected",connected()).put("tab",initialTab).put("catalogue",true).put("androidBackup",true)
+              .put("batch",true).put("cable",cable!=null)
               .put("ai",provider()!=0).put("provider",Brain.providers[provider()]));
           return;
         case "pendingHome":case "pendingTasks":case "pendingBackup":
@@ -209,20 +230,48 @@ final class Workshop {
           if(!homePending && !tasksPending && !backupPending && discard!=null)discard.dismiss();
           ok(id,true);
           return;
+        case "read":{
+          if(!wired()){ok(id,new JSONArray());return;}
+          if(!connected()||transaction.isEmpty())throw new IOException();
+          cable.exchange(transaction,null,result->{
+            JSONArray lines=(JSONArray)result;
+            String last=lines.optString(lines.length()-1);
+            if(last.length()>9&&"!+=".indexOf(last.charAt(9))>=0)transaction="";
+            ok(id,result);
+          },reason->error(id,reason));
+          return;
+        }
+        case "batch":
         case "send":{
-          byte[] bytes=Base64.decode(message.getString("frame"),Base64.NO_WRAP);
-          if(!ui.link.connected||!ui.link.peer().equals(peer)||bytes.length<10||bytes.length>172||
-              bytes[0]!='@'||"?DIKSNJQ+:=-MX".indexOf(bytes[1])<0)throw new IOException();
-          String nonce=new String(bytes,2,8,UTF_8);
-          if(!nonce.matches("[a-f0-9]{8}")||nonce.equals("00000000"))throw new IOException();
-          if(bytes[1]==':'||bytes[1]=='='||bytes[1]=='X'){
-            if(!nonce.equals(transaction))throw new IOException();
-          }else transaction=nonce;
+          if(!connected()||!target().equals(peer))throw new IOException();
+          boolean batch=action.equals("batch");
+          JSONArray values=batch?message.getJSONArray("frames"):new JSONArray().put(message.getString("frame"));
+          if(values.length()<1||values.length()>16)throw new IOException();
+          byte[][] frames=new byte[values.length()][];
+          for(int i=0;i<frames.length;i++){
+            byte[] part=frames[i]=Base64.decode(values.getString(i),Base64.NO_WRAP);
+            if(part.length<10||part.length>172||part[0]!='@'||"?DIKSNJQ+:=-MX".indexOf(part[1])<0||
+               (batch&&(part[1]!=':'||part.length<15)))throw new IOException();
+            String nonce=new String(part,2,8,UTF_8);
+            if(!nonce.matches("[a-f0-9]{8}")||nonce.equals("00000000"))throw new IOException();
+            if(part[1]==':'||part[1]=='='||part[1]=='X'){
+              if(!nonce.equals(transaction))throw new IOException();
+            }else transaction=nonce;
+          }
+          byte[] bytes=frames[0];
           if(bytes[1]=='X')transaction="";
           if(bytes[1]!=':')DebugLog.record(DebugLog.Step.STUDIO,"?DIKSNJQ+=-MX".indexOf(bytes[1]));
-          ui.link.studio(bytes,accepted->{
+          if(wired()){
+            cable.exchange(transaction,frames,result->ok(id,result),reason->error(id,reason));
+            return;
+          }
+          ui.link.studioBatch(frames,0,batch&&!reliable,accepted->{
             if(!accepted)DebugLog.record(DebugLog.Step.STUDIO_ERROR);
             if(accepted)ok(id,true);
+            else if(batch&&!reliable){
+              reliable=true;
+              error(id,"S’ha interromput l’enviament ràpid. Torna-ho a provar amb confirmació de cada paquet o toca USB.");
+            }
             else error(id,"La Mica no ha acceptat el paquet. Comprova l’enllaç i torna-hi.");
           });
           return;

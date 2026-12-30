@@ -136,7 +136,7 @@ final class Dashboard {
     action(body,BELL,SKY,"Notificacions del mòbil",AlertPanel.caption(link),m::openAlerts);
     action(body,CHAT,MINT,"Assistent i veu",m.voiceSetup.summary(),m::openVoiceSetup);
     title(body,"Contingut");
-    action(body,APPS,MINT,"Catàleg","Instal·la des de repositoris o fitxers",()->m.openWorkshop("store"));
+    action(body,APPS,MINT,"Catàleg","Instal·la per USB, Bluetooth o Wi-Fi",()->m.openWorkshop("store"));
     action(body,FACE,VIOLET,"Taller","Crea i edita mascotes, esferes i apps",()->m.openWorkshop("pets"));
     title(body,"Sistema");
     boolean upgrade=m.pocketOta&&link.installed!=null&&link.installed.pocketAvailable();

@@ -175,22 +175,52 @@ final class Link implements AgendaSync.Sink {
   private boolean writing,requesting,authenticating,archiveOnly;
   private byte[] currentWrite,endCalendar;
   private byte[] studioFrame;
+  private boolean studioFast,studioPriority;
+  private final Runnable balanceStudio=()->studioRate(false);
+  private void studioRate(boolean high){
+    main.removeCallbacks(balanceStudio);
+    if(high)main.postDelayed(balanceStudio,16000);
+    if(studioPriority==high)return;
+    studioPriority=high;
+    if(gatt!=null && !wifi() && backup==null)try{
+      gatt.requestConnectionPriority(high?BluetoothGatt.CONNECTION_PRIORITY_HIGH:BluetoothGatt.CONNECTION_PRIORITY_BALANCED);
+    }catch(SecurityException ignored){}
+  }
   private java.util.function.Consumer<Boolean> studioAck;
   // Exactly one workshop part in flight. Binary blocks cannot go through send(String).
   void studio(byte[] frame,java.util.function.Consumer<Boolean> ack) {
+    studio(frame,false,ack);
+  }
+  private void studio(byte[] frame,boolean fast,java.util.function.Consumer<Boolean> ack) {
     if(!connected||frame.length<10||frame.length>172||frame[0]!='@'||
         outgoing.size()>=64||studioFrame!=null||turn!=null||stream!=null){ack.accept(false);return;}
     if(frame.length==10 && frame[1]=='N' && lan.supported){
       frame=Arrays.copyOf(frame,11);frame[10]='2';
     }
+    if(frame[1]==':' && studioPriority)studioRate(true);
+    else if(frame[1]=='+' && frame.length>10 && "PAF".indexOf(frame[10])>=0)studioRate(true);
+    else if(frame[1]=='=' || frame[1]=='X')studioRate(false);
+    studioFast=fast && frame[1]==':' && studioPriority && !wifi();
     studioFrame=frame;studioAck=ack;enqueue(frame);
+  }
+  // Only intermediate binary continuations can write without a response.
+  // Each window ends with a checked offset. The header, commit and physical
+  // review still require confirmation, and the watch verifies the full CRC.
+  void studioBatch(byte[][] frames,int at,boolean fast,java.util.function.Consumer<Boolean> done){
+    boolean more=at+1<frames.length;
+    studio(frames[at],fast&&more,accepted->{
+      if(!accepted||!more)done.accept(accepted);
+      else studioBatch(frames,at+1,fast,done);
+    });
   }
   private void studioComplete(boolean success){
     java.util.function.Consumer<Boolean> listener=studioAck;
-    studioAck=null;studioFrame=null;
+    studioAck=null;studioFrame=null;studioFast=false;
+    if(!success)studioRate(false);
     if(listener!=null)listener.accept(success);
   }
   void cancelStudio(String id){
+    studioRate(false);
     if(studioFrame!=null){outgoing.remove(studioFrame);studioComplete(false);}
     if(connected && id.matches("[a-f0-9]{8}") && outgoing.size()<64)enqueue(("@X"+id).getBytes(UTF_8));
   }
@@ -791,7 +821,8 @@ final class Link implements AgendaSync.Sink {
     if(audio && now<nextAudio){main.removeCallbacks(next);main.postAtTime(next,nextAudio);return;}
     boolean queued;
     try{
-      queued=wifi()?lan.send(data):gatt.writeCharacteristic(input,data,audio?BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE:
+      boolean command=audio || (data==studioFrame && studioFast);
+      queued=wifi()?lan.send(data):gatt.writeCharacteristic(input,data,command?BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE:
         BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT)==BluetoothStatusCodes.SUCCESS;
     }catch(SecurityException e){close("Revisa el permís de dispositius propers.");return;}
     if(queued){

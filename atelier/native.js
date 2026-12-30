@@ -36,6 +36,8 @@
       backup:true,backupKey:info.androidBackup?()=>native("backupKey"):null,
       keys:true,online:!!info.connected,tab:info.tab||"pets",ai:!!info.ai,provider:info.provider,
       send:bytes=>native("send",{frame:btoa(String.fromCharCode(...bytes))}),
+      batch:info.batch?frames=>native("batch",{frames:frames.map(b=>btoa(String.fromCharCode(...b)))}):null,
+      read:info.cable?()=>native("read"):null,
       taskRequest:request=>native("taskRequest",{request},30000),
       taskSources:()=>native("taskSources"),
       library:(op,id,value)=>native("library",{op,id,value}),

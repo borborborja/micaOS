@@ -8,7 +8,8 @@ classes=$(mktemp -d "$PWD/build/pocket-usb.XXXXXXXX")
 trap 'rm -rf "$classes"' EXIT
 src=companion/android/src/cat/micaos/pocket
 apk=build/android/Mica-candidate.apk
-javac --release 8 -encoding UTF-8 -d "$classes" "$src"/{WatchSettings,EspUsb,UsbFirmware}.java tests/usb/*.java
+javac --release 8 -encoding UTF-8 -d "$classes" "$src"/{WatchSettings,EspUsb,UsbFirmware,StudioSerial}.java tests/usb/*.java
+java -cp "$classes" cat.micaos.pocket.StudioSerialCheck
 java -cp "$classes" cat.micaos.pocket.UsbCheck "$apk" "$@"
 if [[ $# -eq 1 ]]; then
   java -cp "$classes" cat.micaos.pocket.UsbRomCheck "$apk" "$1"
