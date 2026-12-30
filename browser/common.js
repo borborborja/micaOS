@@ -107,6 +107,6 @@ function clip(value,max){
 }
 function snapshotRecord(guest){
   if(!guest.webFlush())throw Error("Acaba el canvi pendent al rellotge abans de desar.");
-  const files=Array.from({length:14},(_,i)=>{const a=record(guest,i,false);return a?base64(a):""});
-  return files.slice(10).some(Boolean)?files:files.slice(0,10);
+  const files=Array.from({length:16},(_,i)=>{const a=record(guest,i,false);return a?base64(a):""});
+  return files.slice(14).some(Boolean)?files:files.slice(10).some(Boolean)?files.slice(0,14):files.slice(0,10);
 }

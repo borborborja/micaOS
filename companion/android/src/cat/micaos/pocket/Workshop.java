@@ -43,7 +43,10 @@ final class Workshop {
   private final Repositories repositories;
   private TextView title;
   private String heading;
-  Workshop(Main ui,String tab){
+  private final int requestedPet;
+  Workshop(Main ui,String tab){this(ui,tab,-1);}
+  Workshop(Main ui,String tab,int slot){
+    requestedPet=slot;
     initialTab=tab;
     repositories=new Repositories(ui);
     this.ui=ui;shelf=new PetShelf(ui);designer=new Brain(ui.prefs);designer.node=ui.link.node;
@@ -186,6 +189,18 @@ final class Workshop {
   }
   private void ok(int key,Object result){post("key",key,"value",result);}
   private void error(int key,String message){post("key",key,"error",message);}
+  private JSONObject pets()throws JSONException{
+    AgentProfiles p=ui.link.node.profiles;
+    // Do not attribute a cable to a paired wireless watch. Refer to
+    // physical profile numbers when the owner cannot be established.
+    boolean known=!wired()&&ui.link.node.offersProfiles();
+    JSONArray names=new JSONArray();
+    for(int i=0;i<3;i++)names.put(known&&p.enabled(i)?p.label(i):"");
+    return new JSONObject().put("profiles",names).put("wired",wired())
+      .put("selected",requestedPet>=0?requestedPet:known?p.current:0)
+      .put("assign",requestedPet>=0)
+      .put("extended",wired()||known&&p.supportsThird||ui.link.installed!=null&&ui.link.installed.beta>=18);
+  }
   void connection(){
     if(!wired())routeChanged();
   }
@@ -197,7 +212,7 @@ final class Workshop {
     ui.runOnUiThread(()->{
       if(closed || port==null)return;
       try{port.postMessage(new WebMessage(new JSONObject().put("type","link").put("connected",connected)
-          .put("sameWatch",same).toString()));}
+          .put("sameWatch",same).put("pets",pets()).toString()));}
       catch(IllegalStateException|JSONException ignored){}
     });
   }
@@ -223,7 +238,7 @@ final class Workshop {
         case "ready":
           previousPeer=peer=target();
           ok(id,new JSONObject().put("connected",connected()).put("tab",initialTab).put("catalogue",true).put("androidBackup",true)
-              .put("batch",true).put("cable",cable!=null)
+              .put("batch",true).put("cable",cable!=null).put("pets",pets())
               .put("ai",provider()!=0).put("provider",Brain.providers[provider()]));
           return;
         case "pendingHome":case "pendingTasks":case "pendingBackup":

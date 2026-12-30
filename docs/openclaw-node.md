@@ -1,10 +1,10 @@
 # Un sol node OpenClaw a la Mica
 
-Amb **Mica Pocket 0.9.0-rc15.17.1** per a Android i **micaOS 0.9.0-rc15 · beta 17**, el rellotge conserva la seva identitat. Si tens el mòbil a prop, Pocket porta la connexió al teu servidor per Bluetooth o per la [Wi-Fi local autoritzada](connexions.md#pocket-a-la-wi-fi-de-casa). En perdre el mòbil, la Mica es pot connectar directament al mateix servidor per una Wi-Fi coneguda. No cal un ordinador de pont.
+Amb **Mica Pocket 0.9.0-rc15.18** per a Android i **micaOS 0.9.0-rc15 · beta 18**, el rellotge conserva la seva identitat. Si tens el mòbil a prop, Pocket porta la connexió al teu servidor per Bluetooth o per la [Wi-Fi local autoritzada](connexions.md#pocket-a-la-wi-fi-de-casa). En perdre el mòbil, la Mica es pot connectar directament al mateix servidor per una Wi-Fi coneguda. No cal un ordinador de pont.
 
 ## Primera vinculació
 
-1. [Actualitza Pocket i la Mica](pocket.md). Amb la beta 8, 9, 10, 11, 12, 13, 14, 15 o 16, tria [OTA per Bluetooth](pocket-copies-ota.md). Amb una versió anterior, tria **Actualitza per USB** i mantén **Actualitza i conserva les dades**. Comprova **beta 17** a **Ajustos → Sistema** del rellotge.
+1. [Actualitza Pocket i la Mica](pocket.md). Amb la beta 8, 9, 10, 11, 12, 13, 14, 15, 16 o 17, tria [OTA per Bluetooth](pocket-copies-ota.md). Amb una versió anterior, tria **Actualitza per USB** i mantén **Actualitza i conserva les dades**. Comprova **beta 18** a **Ajustos → Sistema** del rellotge.
 2. Connecta la Mica per Bluetooth i desbloqueja-la. A Pocket, obre **Rellotge → Assistent i veu → Configura OpenClaw com a node**. A la beta 9 hi arribes per **Ajustos → Assistent → Configura OpenClaw com a node**.
 3. Al servidor on funciona el teu OpenClaw, genera un QR temporal amb l’adreça pública del teu gateway. Substitueix el domini de l’exemple. Cal un certificat de confiança i accés WebSocket segur des del mòbil i des de la xarxa del rellotge.
 
@@ -49,7 +49,7 @@ El codi de recuperació correspon a `openclaw qr --limited --url wss://openclaw.
 
 ## Parla des del canell
 
-Si el xat escrit ja funciona, conserva la vinculació. Actualitza Pocket. Si la Mica ja té la beta 17, no cal tornar a instal·lar el firmware. Per enviar un àudio com a missatge i rebre la resposta escrita, prova primer **Nota de veu**.
+Si el xat escrit ja funciona, conserva la vinculació. Actualitza Pocket. Si la Mica ja té la beta 18, no cal tornar a instal·lar el firmware. Per enviar un àudio com a missatge i rebre la resposta escrita, prova primer **Nota de veu**.
 
 Amb el [mòbil bloquejat](pocket.md#parla-amb-la-mica-amb-el-mòbil-bloquejat) i **Sempre connectada** pots fer servir **Nota de veu**, **Realtime** i **Dictat Talk**. Pocket manté el perfil que has triat i rep l’àudio de la Mica. El **Dictat d’Android** necessita Pocket obert.
 
@@ -95,28 +95,52 @@ Si es talla la connexió, comprova el xat abans de repetir una ordre. La Mica no
 
 ## Agents i perfils
 
-| Primer agent | Segon agent | Dues preguntes | Historial |
+| Tria qui t’atén | Afegeix un agent | Assigna una mascota | Continua el xat |
 |---|---|---|---|
-| ![Mascota actual i accés al gat](previews/agent-main.png) | ![Gat actiu i accés a la Mica](previews/agent-gala.png) | ![Conversació amb el segon agent](previews/chat-second.png) | ![Retenció i esborrat del text](previews/chat-settings.png) |
+| ![Tres perfils des de Pocket](previews/pocket-agents.png) | ![Llista d’agents del teu servidor](previews/pocket-agent-list.png) | ![Una mascota per perfil al Taller](previews/pocket-pets.png) | ![Xat amb les tasques en curs](previews/pocket-chat.png) |
 
-1. Connecta i desbloqueja la Mica. Amb el node i el xat disponibles, obre **Rellotge → Assistent i veu → Agents i perfils** o entra a **Xat**.
-2. Toca cada camp per triar un agent del servidor. Si el servidor no dona la llista, escriu l’identificador que mostra `openclaw agents list`. Per exemple, `main` i `gala` si tots dos existeixen. Deixa el segon camp buit per fer servir un sol agent.
-3. Toca **Desa a la Mica**. El canvi és efectiu quan el confirma el rellotge. Cada agent manté la seva pròpia sessió al servidor. Es conserva el mateix node amb la mateixa identitat quan passes de Pocket a Wi-Fi.
-4. A l’inici, la mascota del centre identifica l’agent actiu i el botó del micròfon en mostra el nom. El primer perfil conserva la mascota que has adoptat, el segon és un gat taronja. Toca una miniatura lateral per canviar. Dins del xat, toca el nom de dalt per passar al perfil següent. També pots tocar un perfil al mòbil.
+1. Connecta i desbloqueja la Mica. Amb el node i el xat disponibles, obre **Xat → ⋯ → Agents i mascotes**. També pots tocar el nom del perfil actiu o anar a **Rellotge → Assistent i veu → Agents i mascotes**.
+2. Toca **Afegeix un agent** o el nom que vols canviar. Pocket consulta el servidor i marca els agents que ja fas servir. Si n’hi ha més de sis, pots cercar-ne un pel nom o l’identificador. Si en falta algun, toca **Actualitza la llista**. Si el servidor restringeix la consulta, tria **Escriu l’identificador** i copia l’identificador que dona `openclaw agents list`.
+3. Pots triar **Afegeix un tercer perfil** per tenir un tercer agent o un altre assistent. **Treu el perfil** retira del rellotge un perfil opcional. En canviar l’agent d’un perfil s’esborra l’historial d’aquell perfil al rellotge. La conversa del servidor es conserva.
+4. Toca **Desa a la Mica** i espera la confirmació. Si vols posar-li una mascota ara, toca **Desa i tria la mascota** i confirma **Desa i continua**. Si ja havies desat els canvis, toca **Tria la mascota** o el nom de la mascota actual.
+5. Al [Taller](taller.md#porta-la-al-canell), comprova el perfil seleccionat, tria una mascota i toca **Assigna**. Confirma la previsualització al canell. Pots canviar una mascota sense substituir les altres.
 
-Per afegir un assistent diferent, tria primer un perfil OpenClaw. A **Agents i perfils**, toca **Afegeix un altre assistent**. Tria el proveïdor, configura’l i toca **Desa com a perfil de Pocket**. Torna a **Agents i perfils**, marca’l i desa. El robot lila identifica aquest perfil. Necessita el telèfon amb Pocket disponible i els seus permisos. Les claus de proveïdor es queden al mòbil. Si falta la connexió, torna a un dels agents del node per parlar directament per Wi-Fi.
+Per afegir un proveïdor diferent, desa primer els canvis i selecciona un agent d’OpenClaw. Al tercer perfil, sota **Un altre assistent amb Pocket**, tria el proveïdor que tinguis desat o toca **Configura un assistent**. Després de configurar-lo, toca **Desa com a perfil de Pocket** i confirma els perfils. Les claus d’aquest proveïdor es queden al mòbil i et caldrà tenir Pocket disponible per fer-lo servir.
+
+### Canvia d’agent
+
+A Pocket, toca una altra mascota a la capçalera del xat. Al rellotge, toca una mascota lateral a l’esfera o el nom de dalt dins del xat per passar al perfil següent. Espera la confirmació abans de parlar. La mascota del centre i el nom al costat del micròfon identifiquen qui t’atén. Cada agent d’OpenClaw té la seva sessió al servidor. Quan passes de Pocket a la Wi-Fi directa, fas servir el mateix node.
 
 ## Escriu des del mòbil
 
-A **Xat**, comprova el nom destacat abans d’enviar la pregunta. Si tens més d’un perfil, toca’n un altre i espera la confirmació de la Mica. El text pendent es queda al perfil original. Pots tancar el teclat per llegir més missatges o obrir les opcions amb els tres punts.
+A **Xat** veuràs els missatges seguits per defecte. El text pendent es queda al perfil original quan canvies d’agent. Pocket manté a la memòria fins a 24 torns per conversa. Pots tancar el teclat per llegir més missatges.
 
-- El micròfon del mòbil permet **Dicta i revisa el text** o **Parla i envia**. Amb el dictat, el text s’afegeix al final de l’esborrany.
-- **Desa al diari** conserva el torn al mòbil. **Esborra la conversa d’aquest perfil** esborra els missatges temporals d’aquest perfil a Pocket. Les còpies del canell i del servidor són independents.
+- Per veure només l’últim torn, toca **⋯ → Vista · Xat → Última pregunta i resposta**. Pots tornar a **Xat continu** sense esborrar els missatges.
+- Amb el micròfon pots triar **Dicta i revisa el text** o **Parla i envia**. Amb el dictat, el text s’afegeix al final de l’esborrany.
+- Toca la mascota d’una resposta i tria **Desa al diari** per conservar el text. **Esborra la conversa d’aquest perfil** esborra els missatges temporals d’aquest perfil a Pocket. Les còpies del canell i del servidor són independents.
 - Si canvies l’orientació mentre esperes una resposta i s’interromp la consulta, comprova el xat al servidor abans de tornar a enviar l’ordre.
+
+## Què està fent l’agent?
+
+| Via Pocket | Wi-Fi directa | Vista compacta |
+|---|---|---|
+| ![Consultant una pàgina a través del mòbil](previews/chat-task-mobile.png) | ![Cercant al web sense el mòbil](previews/chat-task-direct.png) | ![Només l’última pregunta i resposta](previews/chat-last.png) |
+
+Quan OpenClaw comunica una tasca del teu torn, la veuràs mentre esperes la resposta. Per exemple, **Cercant al web**, **Consultant una pàgina** o **Llegint un fitxer**. Al canell es mostra l’activitat en curs. A Pocket, toca **Activitat de l’agent** sota una resposta per veure les últimes vuit accions d’aquell torn si l’agent ha fet servir eines.
+
+Això funciona amb els missatges de xat que passen pel node, incloses les notes de veu. Les versions i els permisos del servidor determinen quins esdeveniments arriben. Si el servidor no en comunica, veuràs l’espera habitual. Realtime i altres proveïdors poden no enviar aquests esdeveniments.
+
+Les etiquetes descriuen el tipus d’acció. S’ometen les ordres, els paràmetres, els resultats interns i el raonament del model. L’activitat és temporal i queda fora del diari, les còpies i els registres.
 
 ## Historial al rellotge
 
-Cada perfil mostra fins a vuit preguntes i respostes. Fes lliscar el dit per llegir-les o toca les fletxes per saltar de torn. En el mode **Nota de veu**, es demana la transcripció a l’agent juntament amb la resposta, en un sol enviament. Si no arriba la transcripció, hi veuràs **Nota de veu**. El text pot contenir errors de reconeixement.
+| Primer agent | Segon agent | Dues preguntes | Historial |
+|---|---|---|---|
+| ![Mascota actual i accés al gat](previews/agent-main.png) | ![Gat actiu i accés a la Mica](previews/agent-gala.png) | ![Conversa amb el segon agent](previews/chat-second.png) | ![Vista, durada i esborrat del text](previews/chat-settings.png) |
+
+A **Ajustos → Historial del xat**, toca **Vista · Xat** per alternar entre el xat continu i l’última pregunta amb la resposta. Aquesta opció és independent de la vista del mòbil i de quant temps conserves el text. Cada perfil mostra fins a vuit preguntes i respostes. Llisca per llegir-les o toca les fletxes per saltar al principi o al final.
+
+En el mode **Nota de veu**, es demana la transcripció a l’agent juntament amb la resposta, en un sol enviament. Si no arriba la transcripció, hi veuràs **Nota de veu**. El text pot contenir errors de reconeixement.
 
 El rellotge manté una còpia breu i independent del context del servidor. Tria **Ajustos → Historial del xat** per conservar-la després de reiniciar o deixar-la només fins al pròxim reinici. El canvi a temporal elimina la còpia desada. També pots esborrar el text d’un perfil o de tots els perfils. Canviar l’identificador d’un perfil elimina el text d’aquell perfil a la Mica.
 

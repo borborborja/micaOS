@@ -180,7 +180,8 @@ for(const [beta,hash] of [
   [13,"f6e68c9df01788756d611b7b5716dd639d4da02f9cfd9563680a165730ff630d"],
   [14,"c6866ad3c4243eeb24e435c99491d055047f679b9958697e63b0b31371bb6084"],
   [15,"3a6079315fd4b570ec3fc44e53361d83c812d2d60797184b0e4f3a2b1580e09d"],
-  [16,"5cce4ecf8a890e1e2c540ee5e12c3293df632d7212467998710961fc9418e41f"]
+  [16,"5cce4ecf8a890e1e2c540ee5e12c3293df632d7212467998710961fc9418e41f"],
+  [17,"14d64bb7b560b3591b5624aaa9daf921e5159891fb9578e7f583886ae208ba1a"]
 ])for(const cable of [true,false])test((cable?"USB":"Bluetooth")+" · signed Pocket beta "+beta+" is only accepted for updates",
   {skip:!pocket&&"Requires the Pocket channel"},async t=>{
   const {p,board,action}=await setup(t,cable);

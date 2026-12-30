@@ -12,7 +12,7 @@ constexpr char path[]="/.mica-chat",temp[]="/.mica-chat-new";
 constexpr size_t prefix=crypto_secretbox_NONCEBYTES+crypto_secretbox_MACBYTES;
 constexpr size_t capacity=prefix+Archive::capacity;
 uint8_t key[crypto_secretbox_KEYBYTES];
-std::atomic<int> request{-1};
+std::atomic<int> request{-1},displayRequest{-1};
 uint32_t retry;
 bool loading;
 
@@ -89,6 +89,7 @@ void begin(){
   if(!journal.begin(ps_malloc(journal.bytes())) || sodium_init()<0){storageError=true;return;}
   Preferences prefs;
   if(!prefs.begin("mica-chat",true))return;
+  lastOnly=prefs.getBool("lastOnly",false);
   if(prefs.isKey("local")){
     if(prefs.getBytesLength("local")==sizeof(key)&&prefs.getBytes("local",key,sizeof(key))==sizeof(key)){
       retention=Retention::Permanent;loading=true;
@@ -100,7 +101,18 @@ void choose(Retention next){
   if(!journal.available() || saving.exchange(true))return;
   request=int(next);
 }
+void compact(bool on){
+  lastOnly=on;displayRequest=on?1:0;
+}
 void poll(){
+  const int display=displayRequest.exchange(-1);
+  if(display>=0){
+    Preferences prefs;
+    if(prefs.begin("mica-chat",false)){
+      viewError=!prefs.putBool("lastOnly",display!=0);
+      prefs.end();
+    }else viewError=true;
+  }
   if(!journal.available())return;
   const auto pending=request.load();
   if(pending<0 && !loading && (retention!=Retention::Permanent || !journal.changed()))return;

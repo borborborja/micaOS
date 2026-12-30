@@ -1,4 +1,5 @@
 #pragma once
+#include "src/node.h"
 #include "layer.h"
 #include "src/studio.h"
 #include "src/portable.h"
@@ -414,7 +415,7 @@ static bool prompt(const Studio::Ticket &offer,uint32_t firstFrame) {
     if(!offer.tls)l.label(t20,tr({"Unencrypted key","Clave sin cifrar","Clau sense xifrar","Chiave non cifrata"}),CX,282,color,1,320);
   } else {
   l.label(t20,offer.face ? tr({"Watch face","Esfera","Esfera","Quadrante"}) : offer.graphic ? "MICA2" : pet?tr({"Companion","Mascota","Mascota","Mascotte"}):offer.local?"micaOS":"Mica Pocket",CX,43,color,.95f,215);
-  if(pet && offer.bytes)l.companion(CX,112,2.4f,Mica::Spark,Mica::Tone::Calm,halo_ms()-firstFrame,-1,!remove);
+  if(pet && offer.bytes)l.companion(CX,112,2.4f,Mica::Spark,Mica::Tone::Calm,halo_ms()-firstFrame,-1,!remove,Studio::petNumber(offer.slot));
   else if(offer.bytes)icon(l,offer.icon,108,9,color);
   else l.label(t_title,"!",CX,113,color,1.7f);
   l.label(t_title,offer.title,CX,181,TEXT,1,354);
@@ -424,8 +425,16 @@ static bool prompt(const Studio::Ticket &offer,uint32_t firstFrame) {
   else snprintf(detail,sizeof(detail),"%s · v%u · %u B · %08lx",offer.id,unsigned(offer.revision),
                 unsigned(offer.bytes),(unsigned long)offer.crc);
   l.label(t20,detail,CX,224,DIM,.97f,369);
-  const char *note=offer.kind==Kind::Restore ? tr({"Back to Mica","Vuelve a Mica","Torna a la Mica","Torna a Mica"}) :
-      pet ? tr({"Replaces your companion","Sustituye a tu mascota","Canvia la mascota actual","Sostituisce la mascotte"}) :
+  char destination[96]{};
+  if(pet){
+    const unsigned i=Studio::petNumber(offer.slot);
+    const auto profiles=Mica::Node::status().profiles;
+    const char *label=remove?tr({"Reset profile","Restaurar perfil","Restaura perfil","Ripristina profilo"}):
+      tr({"Pet for profile","Mascota del perfil","Mascota del perfil","Mascotte profilo"});
+    snprintf(destination,sizeof(destination),"%s %u%s%s",label,i+1,profiles.enabled(i)?" · ":"",
+      profiles.enabled(i)?profiles.label(i):"");
+  }
+  const char *note=pet ? destination :
       remove && home ? tr({"Deletes key and widget","Borra clave y widget","Esborra clau i giny","Rimuove chiave e widget"}) :
       home ? tr({"Wi-Fi · Set up in Workshop","Wi-Fi · Configura en el Taller","Wi-Fi · Configura al Taller","Wi-Fi · Configura nel Lab"}) :
       remove ? tr({"Also deletes its data","También elimina sus datos","També esborra les dades","Elimina anche i dati"}) :

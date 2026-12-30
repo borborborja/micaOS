@@ -45,7 +45,7 @@ struct Transfer {
   Casa::View home;
   Mini::State saved;
   Ticket ticket;
-  static_assert(Productivity::limit+2>=Mini::slots+Scene::faces+3 && Productivity::rowBytes+12<=replySize);
+  static_assert(Productivity::limit+2>=Mini::slots+Scene::faces+petCount+2 && Productivity::rowBytes+12<=replySize);
   char replies[Productivity::limit+2][replySize]{};
   unsigned sent=0,lines=0;
   void reset() {
@@ -66,7 +66,7 @@ struct Desk {
   bool retry=false;
   uint32_t mountAt=0;
   Entry slot[Mini::slots];
-  Buffer pet,dials[Scene::faces];
+  Buffer pets[petCount],dials[Scene::faces];
   Scene::Program *graphic=nullptr;
   Transfer tx;
   Mini::Session run;
@@ -121,7 +121,7 @@ Files::Read inspect(unsigned slot,const Files::Record &record,Checked &out){
     out.hidden=uint16_t(Files::read16(raw));
     return (out.hidden&~Mini::hideable)?Files::Invalid:Files::Ok;
   }
-  if(slot==petSlot)return checkPet(raw,n,record.crc,out.pet);
+  if(isPet(slot))return checkPet(raw,n,record.crc,out.pet);
   if(isFace(slot) || Scene::packed(raw,n)){
     auto scene=parser<Scene::Program>();
     if(!scene)return Files::Retry;
@@ -152,7 +152,7 @@ Files::Read inspect(unsigned slot,const Files::Record &record,Checked &out){
   return Files::Ok;
 }
 bool compatible(const Catalog &index,unsigned slot,const Checked &check){
-  if(slot==menuSlot || slot==petSlot)return true;
+  if(slot==menuSlot || isPet(slot))return true;
   const auto *list=isFace(slot)?index.faces:index.apps;
   const unsigned pos=isFace(slot)?slot-firstFace:slot;
   // Restoring into an occupied position must not remove another app or face.
@@ -165,9 +165,9 @@ bool compatible(const Catalog &index,unsigned slot,const Checked &check){
 void publishRecord(Catalog &index,unsigned i,Files::Record &record,const Checked &check){
   index.damaged&=uint16_t(~(1u<<i));
   if(i==menuSlot)index.hidden=check.hidden;
-  else if(i==petSlot){
-    index.pet=check.pet;
-    desk->pet=std::move(record.body);
+  else if(isPet(i)){
+    index.mascot(i)=check.pet;
+    desk->pets[petNumber(i)]=std::move(record.body);
   }else if(isFace(i)){
     index.faces[i-firstFace]=check.info;
     desk->dials[i-firstFace]=std::move(record.body);
@@ -192,7 +192,7 @@ void mount() {
   const auto retry=[](bool cleaned) {
     Files::unlock(cleaned);
     for(auto &entry:desk->slot)entry=Entry{};
-    desk->pet.reset();
+    for(auto &pet:desk->pets)pet.reset();
     for(auto &face:desk->dials)face.reset();
     desk->retry=true;
     desk->mountAt=millis()+5000;
@@ -247,9 +247,13 @@ void inventory(Transfer &t) {
   for(const auto &item:idx.apps)if(item.bytes)++count;
   const unsigned long token=t.token;
   t.sent=t.lines=0;
-  snprintf(t.replies[t.lines++],replySize,"@%08lxH|%u|%u|%u|%u|%u|%u|%u|%u|%u|%u",token,
+  const bool all=t.keyVersion=='3';
+  const unsigned profiles=all?petCount:1;
+  unsigned pets=0;
+  for(unsigned i=0;i<profiles;++i)if(idx.mascot(petAt(i)).bytes)++pets;
+  snprintf(t.replies[t.lines++],replySize,"@%08lxH|%u|%u|%u|%u|%u|%u|%u|%u|%u|%u%s",token,
       unsigned(idx.hidden),Files::available(),Files::heapFree(),Files::lowest(),Files::psram(),
-      count,unsigned(!!idx.pet.bytes),unsigned(Files::simulated),unsigned(idx.available),unsigned(idx.damaged));
+      count,pets,unsigned(Files::simulated),unsigned(idx.available),unsigned(idx.damaged & (all?0xffff:0x3fff)),all?"|3":"");
   for(unsigned slot=0;slot<Mini::slots;++slot) {
     const auto &app=idx.apps[slot];
     if(!app.bytes)continue;
@@ -267,10 +271,13 @@ void inventory(Transfer &t) {
         unsigned(face.revision),unsigned(face.bytes),(unsigned long)face.crc,face.title,unsigned(face.tint),
         unsigned(Mica::options().face==4+j));
   }
-  if(idx.pet.bytes) {
-    const auto &pet=idx.pet;
-    snprintf(t.replies[t.lines++],replySize,"@%08lxP|%u|%08lx|%u|%s",token,unsigned(pet.bytes),
+  for(unsigned i=0;i<profiles;++i){
+    const auto &pet=idx.mascot(petAt(i));
+    if(!pet.bytes)continue;
+    auto *line=t.replies[t.lines++];
+    const int n=snprintf(line,replySize,"@%08lxP|%u|%08lx|%u|%s",token,unsigned(pet.bytes),
         (unsigned long)pet.crc,unsigned(pet.frames),pet.name);
+    if(all && n>0 && unsigned(n)<replySize)snprintf(line+n,replySize-n,"|%u",petAt(i));
   }
   snprintf(t.replies[t.lines++],replySize,"@%08lx=",token);
 }
@@ -585,16 +592,17 @@ const char *prepare(Transfer &t) {
   if(t.op=='-' || t.op=='S') {
     ticket.slot=uint8_t(t.slot);
     ticket.face=isFace(t.slot);
-    ticket.kind=t.op=='S'?Kind::Select:t.slot==petSlot?Kind::Restore:Kind::Remove;
+    ticket.kind=t.op=='S'?Kind::Select:isPet(t.slot)?Kind::Restore:Kind::Remove;
     if(idx.damaged&(1u<<t.slot)) {
       if(t.crc || t.op=='S')return "!stale";
       snprintf(ticket.title,sizeof(ticket.title),"#%u",t.slot+1);
       return nullptr;
     }
-    if(t.slot==petSlot) {
-      if(!idx.pet.bytes || idx.pet.crc!=t.crc)return "!stale";
-      ticket.bytes=idx.pet.bytes;
-      strcpy(ticket.title,idx.pet.name);
+    if(isPet(t.slot)) {
+      const auto &pet=idx.mascot(t.slot);
+      if(!pet.bytes || pet.crc!=t.crc)return "!stale";
+      ticket.bytes=pet.bytes;
+      strcpy(ticket.title,pet.name);
     } else {
       const auto &app=ticket.face?idx.faces[t.slot-firstFace]:idx.apps[t.slot];
       if(!app.bytes || app.crc!=t.crc)return "!stale";
@@ -621,8 +629,10 @@ const char *prepare(Transfer &t) {
     if(checked==Files::Retry)return "!ram";
     if(checked!=Files::Ok || strchr(t.pet.name,'|'))return "!format";
     if(ticket.local && strcmp(t.pet.name,t.expectedTitle))return "!format";
-    if(idx.pet.bytes && idx.pet.crc==t.crc)return "!same";
-    ticket.kind=Kind::Adopt;ticket.slot=petSlot;t.slot=petSlot;
+    if(!isPet(t.slot))return "!format";
+    const auto &pet=idx.mascot(t.slot);
+    if(pet.bytes && pet.crc==t.crc)return "!same";
+    ticket.kind=Kind::Adopt;ticket.slot=t.slot;
     strcpy(ticket.title,t.pet.name);
     return nullptr;
   }
@@ -694,7 +704,7 @@ const char *commit(Transfer &t) {
   else ok=Files::put(t.slot,t.data.get(),t.size,t.saved);
   Files::unlock(true);
   if(!ok)return "!storage";
-  const bool petAction=t.op!='M' && t.slot==petSlot;
+  const bool petAction=t.op!='M' && isPet(t.slot);
   bool resetName=false,layoutChanged=false;
   auto prefs=Mica::options();
   {
@@ -706,8 +716,8 @@ const char *commit(Transfer &t) {
     } else {
       idx.damaged&=~(1u<<t.slot);
       if(petAction) {
-        resetName=!strcmp(prefs.name,idx.pet.name);
-        desk->pet=std::move(t.data);idx.pet=t.pet;
+        resetName=t.slot==petSlot && !strcmp(prefs.name,idx.pet.name);
+        desk->pets[petNumber(t.slot)]=std::move(t.data);idx.mascot(t.slot)=t.pet;
       } else if(isFace(t.slot)) {
         const auto j=t.slot-firstFace;
         desk->dials[j]=std::move(t.data);
@@ -747,7 +757,7 @@ const char *commit(Transfer &t) {
     }
     Mica::change(prefs);
   }
-  if(petAction && (t.op=='P' || resetName)) {
+  if(petAction && t.slot==petSlot && (t.op=='P' || resetName)) {
     memset(prefs.name,0,sizeof(prefs.name));
     strcpy(prefs.name,t.op=='P'?t.pet.name:"Mica");
     if(t.op=='P'){prefs.pixel=1;useFace(prefs,0);}
@@ -755,7 +765,7 @@ const char *commit(Transfer &t) {
   }
 #ifdef ARDUINO_ARCH_ESP32
   // Persist the selected dial or restored mascot before acknowledging it.
-  if((layoutChanged || isFace(t.slot) || petAction) && !Mica::flush())return "!storage";
+  if((layoutChanged || isFace(t.slot) || (petAction && t.slot==petSlot)) && !Mica::flush())return "!storage";
 #endif
   return "+";
 }
@@ -828,10 +838,10 @@ bool busy(){
 }
 
 // Local HTTPS data enters the same bounded parser and physical confirmation as BLE.
-bool submit(const Mica::Catalogue::Item &item,const uint8_t *bytes,size_t size,uint32_t token) {
+bool submit(const Mica::Catalogue::Item &item,const uint8_t *bytes,size_t size,uint32_t token,unsigned target) {
   if(!desk || Mica::locked || Mica::closing || !bytes || !size || !token || size!=item.bytes)return false;
   const char op=item.op();
-  if(op=='P'?!Files::validSize(petSlot,size):size>Scene::maxBytes)return false;
+  if(op=='P'?(!isPet(target) || !Files::validSize(target,size)):size>Scene::maxBytes)return false;
   auto buffer=Files::allocate(size);
   if(!buffer)return false;
   memcpy(buffer.get(),bytes,size);
@@ -839,6 +849,7 @@ bool submit(const Mica::Catalogue::Item &item,const uint8_t *bytes,size_t size,u
   auto &t=desk->tx;
   if(t.phase!=Idle || Mica::locked || Mica::closing)return false;
   t.data=std::move(buffer);t.size=unsigned(size);t.crc=item.crc;
+  if(op=='P')t.slot=target;
   t.link=Link::Catalogue;t.op=op;t.token=token;t.time=millis();
   memcpy(t.expectedTitle,item.title,sizeof(t.expectedTitle));t.expectedTitle[24]=0;
   memcpy(t.expectedId,item.id,sizeof(t.expectedId));t.expectedId[12]=0;
@@ -887,12 +898,15 @@ bool input(Link source,const void *frame,size_t bytes) {
   } else if(op=='N'){
     if(bytes!=10 && !(bytes==11 && p[10]=='2'))return false;
     t.keyVersion=bytes==11?'2':'1';
-  } else if(op=='?' || op=='D' || op=='I' || op=='J' || op=='Q') {
+  } else if(op=='?'){
+    if(bytes!=10 && !(bytes==11 && p[10]=='3'))return false;
+    t.keyVersion=bytes==11?'3':'1';
+  } else if(op=='D' || op=='I' || op=='J' || op=='Q') {
     if(bytes!=10 || (op=='I' && (source!=Link::Phone || !profile.info)))return false;
   } else if(op=='-' || op=='S') {
     if(bytes!=19)return false;
     const unsigned index=unsigned(Mini::digit(p[10]));
-    if((!isFace(index) && (op=='S' || index>petSlot)) || !hex(p+11,8,t.crc))return false;
+    if((!isFace(index) && (op=='S' || (index>=Mini::slots && !isPet(index)))) || !hex(p+11,8,t.crc))return false;
     t.slot=index;
   } else if(op=='M') {
     uint32_t mask;
@@ -900,11 +914,11 @@ bool input(Link source,const void *frame,size_t bytes) {
     t.hidden=mask;
   } else if(op=='+') {
     uint32_t size;
-    const bool large=bytes==25 && p[10]=='P';
+    const bool large=bytes==25 && petOp(p[10]);
     if((!large && bytes!=23) || !hex(p+11,large?6:4,size) || !size ||
        large!=(size>65535) || !hex(p+(large?17:15),8,t.crc))return false;
     if(p[10]=='A' || p[10]=='F') {if(size>Scene::maxBytes)return false;}
-    else if(p[10]=='P'){if(!Files::validSize(petSlot,size))return false;}
+    else if(petOp(p[10])){if(!Files::validSize(petSlot,size))return false;}
     else if(p[10]=='L'){if(size<15 || size>14+Mica::HomeOrder::limit)return false;}
     else if(p[10]=='T') {if(size<8+Productivity::header || size>8+Productivity::maxBytes)return false;}
     else if(p[10]=='R'){if(source!=Link::Phone || size>4+Mica::Catalogue::maxName+Mica::Catalogue::maxUrl)return false;}
@@ -918,6 +932,9 @@ bool input(Link source,const void *frame,size_t bytes) {
   } else return false;
   t.phase=op=='+'?Receiving:Ready;
   t.op=op=='+'?p[10]:op;
+  if(op=='+' && petOp(t.op)){
+    t.slot=petAt(t.op=='U'?1:t.op=='V'?2:0);t.op='P';
+  }
   t.link=source;t.token=token;t.time=now;
   return true;
 }
@@ -1268,14 +1285,14 @@ bool smoothPet(){
   Guard hold(mutex);
   return desk && desk->index.available && desk->index.pet.unit;
 }
-bool pose(Pet::Pose &out,Mica::Mood mood,Mica::Tone tone,uint32_t ms,int direction,bool preview) {
-  if(!desk)return false;
+bool pose(Pet::Pose &out,Mica::Mood mood,Mica::Tone tone,uint32_t ms,int direction,bool preview,unsigned profile) {
+  if(!desk || profile>=petCount)return false;
   Guard hold(mutex);
   auto &t=desk->tx;
   if(!desk->index.available || (preview && (t.phase!=Review || t.cancelled || t.op!='P')))return false;
-  const auto &info=preview?t.pet:desk->index.pet;
+  const auto &info=preview?t.pet:desk->index.mascot(petAt(profile));
   if(!info.bytes)return false;
-  const auto *raw=preview?t.data.get():desk->pet.get();
+  const auto *raw=preview?t.data.get():desk->pets[profile].get();
   if(!raw)return false;
   if(info.unit && !out.detail){
     auto *mem=ps_malloc(sizeof(Pet::Plane));

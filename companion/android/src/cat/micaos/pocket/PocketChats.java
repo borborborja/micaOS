@@ -11,10 +11,17 @@ import org.json.*;
 final class PocketChats {
   static final class Page {
     final ArrayList<String[]> turns=new ArrayList<>();
+    private final java.util.IdentityHashMap<String[],String> activity=new java.util.IdentityHashMap<>();
     String draft="";
+    void clear(){turns.clear();activity.clear();}
+    String summary(String[] pair){return activity.get(pair);}
     void append(String[] pair){
+      append(pair,"");
+    }
+    void append(String[] pair,String summary){
       turns.add(pair);
-      if(turns.size()>24)turns.remove(0);
+      if(!summary.isEmpty())activity.put(pair,summary);
+      if(turns.size()>24)activity.remove(turns.remove(0));
     }
     JSONArray history(){
       JSONArray history=new JSONArray();

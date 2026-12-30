@@ -1,4 +1,4 @@
-#include "node_binding.h"
+#include "node_gateway.h"
 #include "node_realtime.h"
 #include "conversation.h"
 #include <vector>
@@ -167,6 +167,8 @@ void sign(const Record &r,Channel ch,const char *setup){
   assert(cJSON_GetArraySize(field(params,"scopes"))==(chat?2:0));
   assert(cJSON_GetArraySize(field(params,"commands"))==(chat?0:1));
   assert(!strstr(out,"operator.admin"));
+  assert(has(field(params,"caps"),"tool-events")==chat);
+  assert(has(field(params,"caps"),"compact-tool-events")==chat);
   unsigned char pub[32],sig[64],hash[32];
   char hex[65];
   auto decode=[](const char *v,uint8_t *dst,size_t cap){
@@ -187,6 +189,28 @@ void sign(const Record &r,Channel ch,const char *setup){
   assert(!me.connect(out,sizeof(out),r,ch,setup,"x|inject",1811123456789));
   assert(!me.connect(out,sizeof(out),r,ch,setup,"valid",4));
 }
+void activityChecks(){
+  Activity a;
+  auto apply=[&](const char *id,const char *phase,const char *name,const char *session=sessionKey,const char *run="x"){
+    char text[512];
+    snprintf(text,sizeof(text),R"({"stream":"tool","runId":"%s","sessionKey":"%s","data":{"phase":"%s","name":"%s","toolCallId":"%s","args":"private","result":"private"}})",run,session,phase,name,id);
+    Json packet(text);
+    a.event(packet.p,"x",sessionKey);
+  };
+  apply("1","start","web_search","agent:gala:mica");
+  apply("1","start","web_search",sessionKey,"y");
+  assert(a.current==Task::None);
+  Json phase(R"({"phase":"preparing_context"})");
+  a.status(phase.p);assert(a.current==Task::Context);
+  apply("1","start","web_search");assert(a.current==Task::Search);
+  a.status(phase.p);assert(a.current==Task::Search);
+  apply("2","start","read");assert(a.current==Task::Read);
+  apply("1","result","web_search");assert(a.current==Task::Read);
+  apply("2","end","read");assert(a.current==Task::Wait);
+  apply("3","start","private");assert(a.current==Task::Tool);
+  for(unsigned i=4;i<80;i++)apply(std::to_string(i).c_str(),"start","calendar");
+  assert(a.count==4 && a.current==Task::Calendar);
+}
 void profilesAndHistory(){
   using namespace Mica::Conversation;
   using namespace Mica::Agents;
@@ -203,6 +227,12 @@ void profilesAndHistory(){
   p.current=p.next();assert(p.current==other && p.valid() && p.viaPhone() && !p.session(session) && !*session);
   p.revision=UINT32_MAX;p.advance();assert(p.revision==1);
   p.provider=7;assert(!p.valid());
+  strcpy(p.third,"nova");p.provider=2;assert(!p.valid());
+  p.provider=0;p.alternate=0;
+  assert(p.valid() && p.enabled(2) && !p.viaPhone() && p.next()==0 &&
+         p.session(session) && !strcmp(session,"agent:nova:mica"));
+  strcpy(p.third,"gala");assert(!p.valid());
+  strcpy(p.third,"main");assert(!p.valid());
   char quoted[128]="[[q]]  Quin dia és? \n[[/q]]\n Avui és dilluns.",question[32]{};
   assert(splitQuote(quoted,question,sizeof(question)) && !strcmp(question,"Quin dia és?") && !strcmp(quoted,"Avui és dilluns."));
   for(auto malformed:{"[[q]]partial","[[q]][[/q]] answer","[[q]]no answer[[/q]] ","answer[[/q]]"}){
@@ -259,7 +289,7 @@ void profilesAndHistory(){
 }
 int main(){
   assert(sodium_init()>=0);
-  profilesAndHistory();
+  activityChecks();profilesAndHistory();
   bindingTests();
   speechTests();
   voiceTests();

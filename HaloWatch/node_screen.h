@@ -37,6 +37,7 @@ static void openAnswer(){
   }
 }
 static const char *status(const Status &s){
+  if(s.thinking && s.task!=Mica::Node::Task::None)return activity(s.task);
   if(s.thinking)return tr({"Waiting for OpenClaw…","Esperando a OpenClaw…","Esperant OpenClaw…","In attesa di OpenClaw…"});
   switch(s.phase){
     case Phase::Empty:return tr({"Start in Mica Pocket","Empieza en Mica Pocket","Comença a Mica Pocket","Inizia in Mica Pocket"});

@@ -38,6 +38,11 @@ test("ZIP verifies MPX1 and MPX2 payloads and reads the name from the pet, not M
     assert.deepEqual(Buffer.from(parsed.entries.get("slot-08.mw")),stored);
     if(process.env.MICA_TEST_WEB_BACKUPS&&bytes[4]===73)
       await writeFile(join(process.env.MICA_TEST_WEB_BACKUPS,"from-"+name+".zip"),Buffer.from(await blob.arrayBuffer()));
+    const multiple=new Map([["slot-08.mw",stored],["slot-14.mw",slot(bytes,14)],["slot-15.mw",slot(bytes,15)]]);
+    const three=await archive.read(await archive.write(state,multiple));
+    assert.equal(three.titles.get("slot-14.mw"),"Mascota 2 · "+name);
+    assert.equal(three.titles.get("slot-15.mw"),"Mascota 3 · "+name);
+    for(const [key,value] of multiple)assert.deepEqual(Buffer.from(three.entries.get(key)),value);
     const bad=Buffer.from(bytes);bad[6]=240;
     await assert.rejects(archive.write(state,new Map([["slot-08.mw",slot(bad,8)]])));
     await assert.rejects(archive.write(state,new Map([["slot-07.mw",slot(bytes,7)]])));

@@ -264,8 +264,8 @@ class Watch:
                 raise RuntimeError(output[-2200:])
             if self.display.prompts != 1 or self.bonds < 2 or not self.drops:
                 raise AssertionError("Pairing or reconnect was not exercised")
-            if not LAN and (self.pets != 2 or self.denied != 1):
-                raise AssertionError("Pairing, transfer, note permissions or reconnect were not exercised")
+            if not LAN and (self.pets != 3 or self.denied != 1):
+                raise AssertionError(f"Expected three MPX1 transfers and one denial, got {self.pets} and {self.denied}")
             note("MICA NETSIM PASS")
         finally:
             if process.returncode is None:

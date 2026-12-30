@@ -9,12 +9,22 @@ namespace Mica::Catalogue { struct Item; }
 namespace Studio {
 enum class Link : uint8_t { Phone, Panel, Demo, Usb, Catalogue };
 constexpr unsigned petSlot=Mini::slots, menuSlot=petSlot+1,firstFace=menuSlot+1,
-                   storageSlots=firstFace+Scene::faces;
-inline bool isFace(unsigned slot){return slot>=firstFace && slot<storageSlots;}
+                   firstExtraPet=firstFace+Scene::faces,petCount=3,
+                   storageSlots=firstExtraPet+petCount-1;
+// Existing MW files and v1 inventories keep their physical slot numbers.
+// New profiles occupy slots 14 and 15, after the four watch faces.
+static_assert(storageSlots<=16,"inventory damage bitmap and single hex digit");
+constexpr bool isFace(unsigned slot){return slot>=firstFace && slot<firstExtraPet;}
+constexpr bool isPet(unsigned slot){return slot==petSlot || (slot>=firstExtraPet && slot<storageSlots);}
+constexpr unsigned petAt(unsigned profile){return profile?firstExtraPet+profile-1:petSlot;}
+constexpr unsigned petNumber(unsigned slot){return slot==petSlot?0:slot-firstExtraPet+1;}
+constexpr bool petOp(char op){return op=='P' || op=='U' || op=='V';}
 constexpr size_t replySize=144,chunkSize=158;
 struct Catalog {
   Mini::Info apps[Mini::slots],faces[Scene::faces];
-  Pet::Info pet;
+  Pet::Info pet,extra[petCount-1];
+  Pet::Info &mascot(unsigned slot){return slot==petSlot?pet:extra[slot-firstExtraPet];}
+  const Pet::Info &mascot(unsigned slot) const {return slot==petSlot?pet:extra[slot-firstExtraPet];}
   uint16_t hidden=0,damaged=0;
   bool available=false;
 };
@@ -56,7 +66,7 @@ bool portableReady();
 Mica::Portable::Code restoreRecord(unsigned slot,const uint8_t *raw,unsigned n,bool secrets);
 uint32_t revision();
 void catalog(Catalog &out);
-bool submit(const Mica::Catalogue::Item &item,const uint8_t *bytes,size_t size,uint32_t token);
+bool submit(const Mica::Catalogue::Item &item,const uint8_t *bytes,size_t size,uint32_t token,unsigned target=petSlot);
 bool input(Link source,const void *frame,size_t bytes);
 bool response(Link source,char (&out)[replySize]);
 void cancel(Link source);
@@ -90,7 +100,7 @@ unsigned nextFace(unsigned dial,int direction);
 int findApp(const char *id);
 void close();
 bool smoothPet();
-bool pose(Pet::Pose &out,Mica::Mood mood,Mica::Tone tone,uint32_t ms,int direction,bool preview=false);
+bool pose(Pet::Pose &out,Mica::Mood mood,Mica::Tone tone,uint32_t ms,int direction,bool preview=false,unsigned profile=0);
 #ifndef ARDUINO_ARCH_ESP32
 namespace Fixture {
 void reboot();

@@ -26,6 +26,8 @@ def run(folder):
         kind, key, _, _, crc, digest, *_ = row.split("|")
         items[key] = f"{kind[0].upper()},{crc},{index.parent / 'data' / (digest + '.bin')}"
     args = [items[key] for key in ("daus", "aire_litoral", "pet_8452632e")]
+    for code, key in (("U", "pet_972bc072"), ("V", "pet_31594954")):
+        args.append(code + items[key][1:])
     path = folder / "console.sock"
     with socket.socket(socket.AF_UNIX) as server:
         server.bind(str(path))
@@ -41,7 +43,7 @@ def run(folder):
                 assert "MICA FAIL" not in vm.trace()
             finally:
                 print("\n".join(line for line in vm.trace().splitlines() if "MICA USB" in line))
-    print("MICA STUDIO USB PASS · Android driver, running ESP32-S3, app, watch face, pet and inventory")
+    print("MICA STUDIO USB PASS · Android driver, running ESP32-S3, app, watch face, three pets and inventory")
 
 
 if __name__ == "__main__":

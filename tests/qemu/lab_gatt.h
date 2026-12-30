@@ -41,6 +41,11 @@ static int labCommand(const char *msg){
       choose(!strcmp(msg,"history-on")?Retention::Permanent:Retention::Temporary);
       return 0;
     }
+    if(!strcmp(msg,"activity")){
+      const auto s=N::status();
+      LabSerial::printf("R%u %u %u\n",unsigned(s.profiles.current),unsigned(s.thinking),unsigned(s.task));
+      return 0;
+    }
     if(!strcmp(msg,"history")){
       using namespace Mica::Conversation;
       auto *book=static_cast<Thread *>(ps_malloc(sizeof(Thread)));

@@ -3,6 +3,30 @@
 #include "src/phone.h"
 
 namespace NodeScreen {
+static const char *activity(Mica::Node::Task task){
+  using Mica::Node::Task;
+  switch(task){
+    case Task::Workspace:return tr({"Preparing workspace…","Preparando el espacio…","Preparant l’espai de treball…","Preparo lo spazio di lavoro…"});
+    case Task::Context:return tr({"Preparing context…","Preparando el contexto…","Preparant el context…","Preparo il contesto…"});
+    case Task::Model:return tr({"Starting the model…","Iniciando el modelo…","Iniciant el model…","Avvio il modello…"});
+    case Task::Wait:return tr({"Waiting for a reply…","Esperando respuesta…","Esperant la resposta…","Attendo risposta…"});
+    case Task::Tool:return tr({"Using a tool…","Usando una herramienta…","Utilitzant una eina…","Uso uno strumento…"});
+    case Task::Search:return tr({"Searching the web…","Buscando en la web…","Cercant al web…","Cerco sul web…"});
+    case Task::Browse:return tr({"Reading a page…","Consultando una página…","Consultant una pàgina…","Leggo una pagina…"});
+    case Task::Read:return tr({"Reading a file…","Leyendo un archivo…","Llegint un fitxer…","Leggo un file…"});
+    case Task::Write:return tr({"Editing a file…","Editando un archivo…","Editant un fitxer…","Modifico un file…"});
+    case Task::Exec:return tr({"Running a command…","Ejecutando un comando…","Executant una ordre…","Eseguo un comando…"});
+    case Task::Memory:return tr({"Checking memory…","Consultando la memoria…","Consultant la memòria…","Consulto la memoria…"});
+    case Task::Calendar:return tr({"Checking the calendar…","Consultando el calendario…","Consultant el calendari…","Consulto il calendario…"});
+    case Task::Message:return tr({"Working with messages…","Gestionando mensajes…","Gestionant missatges…","Gestisco i messaggi…"});
+    case Task::Agent:return tr({"Asking another agent…","Consultando a otro agente…","Consultant un altre agent…","Consulto un altro agente…"});
+    case Task::Image:return tr({"Processing images…","Procesando imágenes…","Processant imatges…","Elaboro immagini…"});
+    case Task::Timer:return tr({"Managing tasks…","Gestionando tareas…","Gestionant tasques…","Gestisco le attività…"});
+    case Task::Error:return tr({"A tool failed…","Ha fallado una herramienta…","Ha fallat una eina…","Uno strumento non è riuscito…"});
+    default:return "";
+  }
+}
+
 using Mica::Node::VoiceMode;
 using Mica::Node::Status;
 static constexpr VoiceMode modes[]={VoiceMode::Note,VoiceMode::Realtime,VoiceMode::Dictation,VoiceMode::Android};

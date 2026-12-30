@@ -12,7 +12,8 @@ import static cat.micaos.pocket.BackupArchive.*;
 /** Deliberately excludes Bluetooth identities, Android permissions, tokens
  * tied to one device, notification/agenda grants and private node keys. */
 final class BackupPhone {
-  static final String[] FLAGS={"read","nodeSpeech","relaySpeech","remember","details","calls",AgendaSync.PLACE,
+  static final String[] PETS={"activePet","activePet2","activePet3"};
+  static final String[] FLAGS={"read","chatLastOnly","nodeSpeech","relaySpeech","remember","details","calls",AgendaSync.PLACE,
       AlertMirror.PICTURES,AlertMirror.ANSWER,AlertMirror.DELETE};
   static boolean notificationSetting(String name){
     return name.equals("allowed")||name.equals("details")||name.equals("calls")||
@@ -86,8 +87,10 @@ final class BackupPhone {
         String id=pets.getString(i);
         a.add("pocket/pets/"+id+".json",new File(shelf.dir,id));
       }
-      String active=(String)shelf.run(new JSONObject().put("op","selected"));
-      if(!active.isEmpty())output.put("activePet",active);
+      for(int i=0;i<PETS.length;i++){
+        String active=(String)shelf.run(new JSONObject().put("op","selected").put("profile",i));
+        if(!active.isEmpty())output.put(PETS[i],active);
+      }
     }
     File repo=new File(app.getNoBackupFilesDir(),"cataleg-v1");
     if(repo.isDirectory()){
@@ -112,7 +115,7 @@ final class BackupPhone {
       if(packages.length()>2048)throw invalid();
       for(int i=0;i<packages.length();i++)
         if(!(packages.get(i) instanceof String)||!packages.getString(i).matches("[a-zA-Z0-9_.]{1,255}"))throw invalid();
-    }else if(name.equals("activePet")){
+    }else if(Arrays.asList(PETS).contains(name)){
       if(!full||!text(values,name,8).matches("[a-f0-9]{8}"))throw invalid();
     }else if(name.equals("assistant")){
       JSONObject ai=values.getJSONObject(name);
@@ -235,7 +238,8 @@ final class BackupPhone {
     if(!change.commit())throw new IOException();
     if(notificationSettings)Alerts.restored(prefs);
     importCalendars(calendars);
-    if(p.has("activePet"))new PetShelf(app).run(new JSONObject().put("op","select").put("id",p.getString("activePet")));
+    for(int i=0;i<PETS.length;i++)if(p.has(PETS[i]))new PetShelf(app).run(
+      new JSONObject().put("op","select").put("profile",i).put("id",p.getString(PETS[i])));
   }
   private static boolean same(File file,Entry item)throws IOException{
     if(!file.isFile()||file.length()!=item.size)return false;

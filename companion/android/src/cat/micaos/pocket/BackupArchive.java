@@ -47,7 +47,7 @@ final class BackupArchive {
       throw new Problem("No hi ha prou espai lliure al mòbil per preparar la còpia.");
   }
   static int limit(String name)throws IOException{
-    if(name.equals("mica/slot-08.mw"))return PetFormat.LIMIT+24;
+    if(name.matches("mica/slot-(08|14|15)\\.mw"))return PetFormat.LIMIT+24;
     if(name.matches("mica/slot-(0[0-9]|1[0-3])\\.mw"))return 51400;
     if(name.matches("mica/R[0-9]{3,10}\\.(mca|pcm)"))return 0xfe0000;
     if(name.equals("mica/music.hwm"))return 0x700000;

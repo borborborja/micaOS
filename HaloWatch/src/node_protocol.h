@@ -159,7 +159,7 @@ struct Identity {
       "\"caps\":[\"hello-health-on-demand\",\"hello-presence-self\",\"hello-feature-catalog-v1\"%s],"
       "\"commands\":[%s],\"auth\":{\"%s\":\"%s\"},\"device\":{\"id\":\"%s\","
       "\"publicKey\":\"%s\",\"signature\":\"%s\",\"signedAt\":%llu,\"nonce\":\"%s\"}}}",
-      client,mode,role,chat?"\"operator.read\",\"operator.write\"":"",chat?",\"chat-only-assistant-text\"":",\"device\"",
+      client,mode,role,chat?"\"operator.read\",\"operator.write\"":"",chat?",\"chat-only-assistant-text\",\"tool-events\",\"compact-tool-events\",\"agent-kind\"":",\"device\"",
       chat?"":"\"device.info\"",bootstrap?"bootstrapToken":"deviceToken",token,id,key,sig,(unsigned long long)ts,nonce);
     return n>0 && size_t(n)<cap;
   }

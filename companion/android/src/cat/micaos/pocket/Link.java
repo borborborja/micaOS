@@ -88,6 +88,7 @@ final class Link implements AgendaSync.Sink {
     if(node.networkBack())power.connecting();
   }
   boolean serviceVoice(){return wrist.busy()||power.delivering();}
+  String wristQuestion(String key){return wrist.question(key);}
   void stopWrist(){
     if(!serviceVoice())return;
     main.removeCallbacks(captureExpired);
@@ -224,7 +225,7 @@ final class Link implements AgendaSync.Sink {
       frame=Arrays.copyOf(frame,11);frame[10]='2';
     }
     if(frame[1]==':' && studioPriority)studioRate(true);
-    else if(frame[1]=='+' && frame.length>10 && "PAF".indexOf(frame[10])>=0)studioRate(true);
+    else if(frame[1]=='+' && frame.length>10 && "PUVAF".indexOf(frame[10])>=0)studioRate(true);
     else if(frame[1]=='=' || frame[1]=='X')studioRate(false);
     studioFast=fast && frame[1]==':' && studioPriority && !wifi();
     studioFrame=frame;studioAck=ack;enqueue(frame);
@@ -494,6 +495,14 @@ final class Link implements AgendaSync.Sink {
       }
       public void voiceStatus(String text){
         if(ui!=null){ui.refreshVoiceState();ui.status(text);}else wrist.refresh();
+      }
+      public void activity(AgentActivity activity){
+        boolean watch=wrist.progress(activity);
+        if(ui!=null)watch|=ui.showActivity(activity);
+        if(watch)activity.relay(main,()->{
+          if(connected&&!watchLocked&&node.activity()==activity&&authorized(Main.VOICE_PEER)&&outgoing.size()<8)
+            Link.this.send("A"+activity.current().label(lang)+"…");
+        });
       }
       public void agentChanged(){
         stopWrist();

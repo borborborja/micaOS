@@ -17,12 +17,15 @@ inline bool validMode(uint64_t n){return n>=1 && n<=unsigned(VoiceMode::Realtime
 enum class Voice : uint8_t { Idle, Recording, Dictating, Thinking, Synthesizing, Playing,
                              MicError, NoSpeech, NoTranscript, TextReply, Interrupted,
                              NeedPhone, NoteError, TalkError, Sending, Opening };
+// Wire order matches Pocket’s AgentActivity.Task. Only these values can be displayed.
+enum class Task : uint8_t { Wait, Tool, Search, Browse, Read, Write, Exec, Memory, Calendar, Message, Agent, Image, Timer, Error, Workspace, Context, Model, None=255 };
 struct Status {
   Phase phase=Phase::Empty;
   bool paired=false, active=false, pocket=false, chat=false, thinking=false, reply=false;
   char host[104]={}, fingerprint[9]={};
   uint32_t review=0;
   Voice voice=Voice::Idle;
+  Task task=Task::None;
   WatchMicIssue micIssue{};
   VoiceMode voiceMode=VoiceMode::Legacy;
   Agents::Profiles profiles;

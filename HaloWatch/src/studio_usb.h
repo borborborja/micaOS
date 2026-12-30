@@ -22,7 +22,7 @@ struct Packet {
   static bool content(const uint8_t *frame,unsigned size){
     if(size<10 || frame[0]!='@')return false;
     switch(frame[1]){
-      case '+':return size>10 && (frame[10]=='A' || frame[10]=='P' || frame[10]=='F');
+      case '+':return size>10 && (frame[10]=='A' || petOp(frame[10]) || frame[10]=='F');
       case '?':case 'D':case 'K':case 'S':case ':':case '=':case '-':case 'X':return true;
       default:return false;
     }

@@ -35,8 +35,9 @@ final class PetShelf {
     catch(IOException e){slot.failWrite(out);throw e;}
     if(!Arrays.equals(bytes,slot.readFully()))throw new IOException();
   }
-  private String active(){
-    File file=new File(dir,"active");
+  private File marker(int profile){return new File(dir,profile==0?"active":"active-"+profile);}
+  private String active(int profile){
+    File file=marker(profile);
     if(file.length()!=8)return "";
     try{
       String id=new String(new AtomicFile(file).readFully(),UTF_8);
@@ -50,9 +51,11 @@ final class PetShelf {
     if(!file.isFile()||file.length()>PetFormat.JSON_LIMIT)throw new IOException();
     return new JSONObject(new String(new AtomicFile(file).readFully(),UTF_8));
   }
-  byte[] selected(){
+  byte[] selected(){return selected(0);}
+  byte[] selected(int profile){
+    if(profile<0||profile>2)return null;
     synchronized(PetShelf.class){
-      String id=active();
+      String id=active(profile);
       if(id.isEmpty())return null;
       try{return pet(id,read(id).getString("payload"));}
       catch(Exception e){return null;}
@@ -68,8 +71,10 @@ final class PetShelf {
         for(File f:files)names.put(f.getName());
         return names;
       }
-      if(op.equals("selected"))return active();
-      AtomicFile marker=new AtomicFile(new File(dir,"active"));
+      int profile=message.has("profile")?message.getInt("profile"):0;
+      if(profile<0||profile>2||message.has("profile")&&(!(message.opt("profile") instanceof Integer)))throw new IOException();
+      if(op.equals("selected"))return active(profile);
+      AtomicFile marker=new AtomicFile(marker(profile));
       if(op.equals("select")){
         if(!message.has("id"))throw new IOException();
         if(id.isEmpty()){
@@ -84,7 +89,7 @@ final class PetShelf {
       File file=new File(dir,id);
       AtomicFile slot=new AtomicFile(file);
       if(op.equals("del")){
-        if(id.equals(active()))marker.delete();
+        for(int i=0;i<3;i++)if(id.equals(active(i)))new AtomicFile(marker(i)).delete();
         slot.delete();
         if(file.exists())throw new IOException();
         return true;

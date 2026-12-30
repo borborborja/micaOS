@@ -1,5 +1,25 @@
 # Validació de micaOS
 
+## Pocket 0.9.0-rc15.18 · Agents, mascotes i activitat del xat
+
+[Tria els perfils](openclaw-node.md#agents-i-perfils) · [Segueix les tasques](openclaw-node.md#què-està-fent-lagent) · [Assigna una mascota](taller.md#porta-la-al-canell) · [Actualitza el rellotge](pocket-copies-ota.md)
+
+- Dues compilacions aïllades han produït els mateixos quatre fitxers. L’APK `cat.micaos.android` té el codi 34 i el mateix certificat de la 17.1. El firmware ocupa 3.299.744 bytes. El paquet de Pocket i Mica Web inclouen la mateixa imatge signada.
+- A Android 16 hem instal·lat l’APK sobre la 17.1 i reiniciat l’emulador. Es conserven l’UID, les preferències de vinculació, dues llistes de prova, una gravació i el text associat. El servei d’escolta de la Mica es torna a iniciar si estava activat i respecta la desactivació.
+- A Android 14 hem provat la llista d’agents amb resposta diferida, els perfils repetits, l’assignació al Taller, les vistes del xat, l’activitat desplegable i la separació de converses. En un servidor OpenClaw local amb un model de prova hem verificat la llista, la preparació de la consulta i l’inici i el final de la lectura d’un fitxer. Les proves de protocol intercalen esdeveniments d’una altra sessió, d’una altra petició i d’eines simultànies.
+- L’ESP32-S3 emulat ha recuperat el tercer agent després de reiniciar. S’han verificat la consulta per Wi-Fi directa, el retorn de Pocket, el canvi a un altre proveïdor, l’activitat del torn i la neteja de l’indicador. La prova del servei de veu amb Android inclou nota, dictat i Realtime.
+- Amb el controlador Bluetooth virtual d’Android i amb USB emulat s’han transferit tres mascotes. Les proves comproven que retirar-ne una conserva les altres. El navegador ha passat les 40 proves de connexió, fitxers i gestió, incloses les actualitzacions des de les betes 8 a 17 per USB i Bluetooth.
+- L’OTA extreta de l’APK ha passat el rebuig d’una signatura incorrecta, la interrupció i el reintent, la comparació de la partició i l’arrencada. Un tall abans de la validació ha recuperat la imatge anterior a l’ESP32-S3 emulat.
+
+| Fitxer | SHA-256 |
+|---|---|
+| Mica Pocket | `e33afdd301282bad88e8b6f28185c0dfa10ddbfd386c9a21217b0f456dec6e49` |
+| Firmware | `69abfa6091ce923b19d96aa1e6c533783e941834883e3057153bd6e5b6553db4` |
+| Paquet OTA | `844a4a53f5941ac200853d2cc2e0747655495cc41e708a871e771ed59f3bc663` |
+| Mica Web | `3b3dce85deab6dd88485fe7f7d46ba7c1acf470a8163b845db26fa4911825686` |
+
+La placa física, el micròfon, el mòbil i el servidor de l’usuari queden pendents de prova. La disponibilitat de les tasques depèn dels esdeveniments que el servidor envia al client.
+
 ## Pocket 0.9.0-rc15.17.1 · Assistent amb el mòbil bloquejat
 
 [Activa el servei a Pocket](pocket.md#parla-amb-la-mica-amb-el-mòbil-bloquejat) · [Comprova la veu](diagnostic.md#si-prems-la-mascota-i-no-et-sent)

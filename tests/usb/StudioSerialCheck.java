@@ -89,7 +89,7 @@ public final class StudioSerialCheck {
       usb.open();
       check(watch.last.equals("mica w\n"));
       watch.response="MICA WEB OK";
-      for(String kind:new String[]{"P","A","F"}){
+      for(String kind:new String[]{"P","U","V","A","F"}){
         usb.send(("@+12345678"+kind+"1000aabbccdd").getBytes(US_ASCII));
         for(int length=15;length<=172;length++){
           byte[] f=new byte[length];new Random(length).nextBytes(f);

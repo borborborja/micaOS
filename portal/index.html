@@ -297,7 +297,7 @@ function enterWorkshop(which){
     }finally{clearTimeout(timeout)}
   };
   studio=makeWorkshop($("studio"),{
-    online:true,tab:which||"pets",wide:true,backup:true,send:exchange,read:async()=>(await exchange()).split("\n"),wait:300,
+    online:true,tab:which||"pets",pets:{extended:true},wide:true,backup:true,send:exchange,read:async()=>(await exchange()).split("\n"),wait:300,
     catalogue:panelRepo,web:{name:"Mica Web",offline:true,section:studioSection},
     busy(flag){$("finish").disabled=flag;for(const b of document.querySelectorAll("nav button"))b.disabled=flag},
     approval:()=>$("studio").scrollIntoView({block:"start"}),

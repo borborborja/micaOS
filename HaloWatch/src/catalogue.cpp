@@ -19,6 +19,7 @@ struct Job {
   Source target;
   Item item;
   bool add,install;
+  unsigned petSlot;
 };
 Job job;
 Buffer package;
@@ -233,7 +234,7 @@ void removeSource(const Source &entry){
   job.target=entry;
   info={Phase::Removing};
 }
-void request(const Source &entry,bool add,const Item *item){
+void request(const Source &entry,bool add,const Item *item,unsigned petSlot){
   Guard guard(state);
   if(pending(info.phase))return;
   interrupted=false;
@@ -247,7 +248,7 @@ void request(const Source &entry,bool add,const Item *item){
   }
   if(!network().ssid[0]){info={Phase::Wifi};return;}
   if(!acquire(Radio::Catalogue)){info={Phase::Busy};return;}
-  job={entry,item?*item:Item{},add,item!=nullptr};
+  job={entry,item?*item:Item{},add,item!=nullptr,petSlot};
   info={item?Phase::Downloading:Phase::Fetching};
   if(xTaskCreatePinnedToCore(worker,"mica_catalogue",14336,nullptr,1,nullptr,0)!=pdPASS){
     info={Phase::Storage};release();
@@ -290,7 +291,7 @@ void poll(){
     // A validated package is handed off atomically with respect to leaving
     // the screen. The Studio parser and flash commits run on the next ticks.
     if(phase==Phase::Prepared){
-      info={Studio::submit(job.item,package.get(),job.item.bytes,review.start())?Phase::Review:Phase::Busy};
+      info={Studio::submit(job.item,package.get(),job.item.bytes,review.start(),job.petSlot)?Phase::Review:Phase::Busy};
       package.reset();
       return;
     }

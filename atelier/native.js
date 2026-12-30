@@ -14,7 +14,7 @@
   }
   window.micaNative=packet=>{
     if(packet.type==="line"){workshop?.receive(packet.line);return}
-    if(packet.type==="link"){workshop?.connect(packet.connected,packet.sameWatch===true);return}
+    if(packet.type==="link"){workshop?.connect(packet.connected,packet.sameWatch===true,packet.pets);return}
     const wait=calls.get(packet.key);
     if(!wait)return;
     calls.delete(packet.key);clearTimeout(wait.timer);
@@ -31,7 +31,7 @@
     }
     MicaTaskDAV.setDigest(value=>native("taskDigest",{value}));
     workshop=makeWorkshop(document.getElementById("root"),{
-      preview,
+      preview,pets:info.pets,
       catalogue:info.catalogue?(op,params={})=>native("catalogue",{op,...params},30000):null,
       backup:true,backupKey:info.androidBackup?()=>native("backupKey"):null,
       keys:true,online:!!info.connected,tab:info.tab||"pets",ai:!!info.ai,provider:info.provider,
@@ -40,7 +40,7 @@
       read:info.cable?()=>native("read"):null,
       taskRequest:request=>native("taskRequest",{request},30000),
       taskSources:()=>native("taskSources"),
-      library:(op,id,value)=>native("library",{op,id,value}),
+      library:(op,id,value,profile=0)=>native("library",{op,id,value,profile}),
       imagine:prompt=>native("imagine",{prompt},125000),
       exportDesign:(name,content)=>native("design",{name,content},180000),
       exportPet:(name,content)=>native("export",{name,content},180000),

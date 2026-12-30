@@ -4,7 +4,8 @@
 #include "node_note.h"
 #include "node_realtime.h"
 #include "node_audio.h"
-#include "agent_profiles.h"
+#include "node.h"
+#include <strings.h>
 
 namespace Mica::Node {
 inline void uuid(char (&out)[37]){
@@ -48,6 +49,60 @@ enum class Step : uint8_t { Closed, Challenge, Hello, Open };
 enum class Result : uint8_t { Idle, Ready, Answer, Failed, Denied, Dropped, BadTLS,
                              Transcript, NoTranscript, NoSpeech, Play, TextOnly };
 
+// Project only named tools into a bounded list of concurrent operations.
+// No free-form text, arguments, tool results or reasoning enter the UI.
+struct Activity {
+  Task current=Task::None;
+  struct Call {char id[181];Task task;};
+  Call pending[4]{};
+  unsigned count=0;
+  static Task classify(const char *name){
+    if(strnlen(name,81)>80)return Task::Tool;
+    if(!strcasecmp(name,"web_search"))return Task::Search;
+    if(!strcasecmp(name,"web_fetch") || !strcasecmp(name,"browser"))return Task::Browse;
+    if(!strcasecmp(name,"read") || !strcasecmp(name,"read_file"))return Task::Read;
+    if(!strcasecmp(name,"write") || !strcasecmp(name,"edit") || !strcasecmp(name,"apply_patch") || !strcasecmp(name,"write_file"))return Task::Write;
+    if(!strcasecmp(name,"exec") || !strcasecmp(name,"process") || !strcasecmp(name,"bash"))return Task::Exec;
+    if(!strcasecmp(name,"memory_search") || !strcasecmp(name,"memory_get"))return Task::Memory;
+    if(!strcasecmp(name,"calendar") || !strcasecmp(name,"calendar_list") || !strcasecmp(name,"calendar_search") || !strcasecmp(name,"google_calendar_list_events"))return Task::Calendar;
+    if(!strcasecmp(name,"message"))return Task::Message;
+    if(!strcasecmp(name,"sessions_spawn") || !strcasecmp(name,"sessions_send") || !strcasecmp(name,"subagents"))return Task::Agent;
+    if(!strcasecmp(name,"image") || !strcasecmp(name,"image_generate"))return Task::Image;
+    if(!strcasecmp(name,"cron"))return Task::Timer;
+    return Task::Tool;
+  }
+  // Called only for a matching chat event. Do not mask an actual tool
+  // with an earlier status that arrived out of order.
+  void status(const cJSON *p){
+    if(current!=Task::None && current<Task::Workspace)return;
+    if(is(p,"phase","preparing_workspace"))current=Task::Workspace;
+    else if(is(p,"phase","preparing_context"))current=Task::Context;
+    else if(is(p,"phase","starting_model"))current=Task::Model;
+  }
+  void event(const cJSON *p,const char *run,const char *session){
+    if(!*run || !is(p,"stream","tool") || !is(p,"runId",run) ||
+       (field(p,"sessionKey") && !is(p,"sessionKey",session)))return;
+    const auto *data=field(p,"data");
+    const char *id=value(data,"toolCallId");
+    if(strnlen(id,181)>180)return;
+    unsigned i=0;
+    while(i<count && strcmp(id,pending[i].id))++i;
+    if(is(data,"phase","result") || is(data,"phase","end")){
+      if(i==count)return;
+      for(++i;i<count;++i)pending[i-1]=pending[i];
+      pending[--count]={};
+      current=count?pending[count-1].task:cJSON_IsTrue(field(data,"isError"))?Task::Error:Task::Wait;
+    }else if((is(data,"phase","start") || is(data,"phase","update")) && i==count){
+      if(count==4){
+        for(unsigned j=1;j<count;++j)pending[j-1]=pending[j];
+        --count;
+      }
+      strcpy(pending[count].id,id);
+      current=pending[count++].task=classify(value(data,"name"));
+    }
+  }
+};
+
 // Each socket has one owner. Direct chat is opened on demand, closed after
 // the turn, and never retransmitted after an interrupted send.
 template<class Stream> class Gateway {
@@ -57,6 +112,7 @@ template<class Stream> class Gateway {
   uint32_t last=0;
   char session[64]="agent:main:mica";
  public:
+  Activity activity;
   char run[37]={};
   explicit Gateway(Channel channel):ch(channel){}
   bool target(const Agents::Profiles &p){
@@ -67,6 +123,7 @@ template<class Stream> class Gateway {
   void stop(){
     wire.close();
     step=Step::Closed;
+    activity.current=Task::None;activity.count=0;
     run[0]=0;
   }
   Result start(const Record &r,uint32_t now){
@@ -166,7 +223,9 @@ template<class Stream> class Gateway {
       if(is(msg,"type","res") && is(msg,"id","ask") &&
          (!cJSON_IsTrue(field(msg,"ok")) || is(p,"status","rejected") || is(p,"status","error") ||
           (field(p,"runId") && !is(p,"runId",run))))return Result::Failed;
+      if(is(msg,"type","event") && is(msg,"event","agent"))activity.event(p,run,session);
       if(assistant(msg,run,session)){
+        if(is(p,"state","status"))activity.status(p);
         if(is(p,"state","error") || is(p,"state","aborted"))return Result::Failed;
         if(is(p,"state","final"))
           return finalText(msg,run,reply,MaxAnswer,session)?Result::Answer:Result::Failed;

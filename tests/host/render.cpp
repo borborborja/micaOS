@@ -228,6 +228,19 @@ int main() {
     Phone::sample.level=0;
     Phone::sample.listeningAt=0;Phone::sample.streaming=false;
     tick(40);assert(!pressing);
+    Phone::sample.answering=true;
+    strcpy(Phone::sample.status,"Consultant una pàgina…");
+    tick(3);assert(!chatView.active());
+    captureScreen("chat-task-mobile",draw);
+    Phone::sample.answering=false;Phone::sample.status[0]=0;
+    Phone::sample.mode=Phone::Off;profile.pocket=false;
+    profile.thinking=true;profile.task=Mica::Node::Task::Search;
+    profile.voice=Mica::Node::Voice::Thinking;
+    tick(3);assert(assistant_node(profile) && !chatView.active());
+    captureScreen("chat-task-direct",draw);
+    profile.thinking=false;profile.task=Mica::Node::Task::None;
+    profile.voice=Mica::Node::Voice::Idle;
+    Phone::sample.mode=Phone::Connected;profile.pocket=true;
     journal.add(1,"A quina hora surt el tren?","A les 8.15, des de la via 2.");
     tick(10);assert(chatView.active());
     captureScreen("chat-first",draw);
@@ -247,6 +260,9 @@ int main() {
     journal.add(1,"I el següent?","A les 8.45. Arriba a Girona a les 9.20.");
     tick(14);assert(chatView.active() && chatView.position()>0);
     captureScreen("chat-second",draw);
+    compact(true);tick(12);assert(chatView.active() && chatView.position()==0);
+    captureScreen("chat-last",draw);
+    compact(false);tick(12);assert(chatView.active() && chatView.position()>0);
     const int latest=chatView.position();
     gesture("drag","235 111 235 299 300",29);
     assert(chatView.active() && chatView.position()<latest);
@@ -295,6 +311,8 @@ int main() {
     assert(retention==Retention::Temporary);
     gesture("tap","233 152");
     assert(retention==Retention::Permanent);
+    gesture("tap","233 219");assert(lastOnly && retention==Retention::Permanent);
+    gesture("tap","233 219");assert(!lastOnly && retention==Retention::Permanent);
     gesture("tap","233 362");
     captureScreen("chat-clear",draw);
     uint32_t stamp;

@@ -24,13 +24,18 @@ const reasons={
   stale:"El contingut de la Mica ha canviat. Actualitza la llista.",
   timeout:"S’ha acabat el temps. Torna a provar-ho amb el rellotge desbloquejat."
 };
+// P remains the original companion. U and V are the two additional
+// profiles. The numeric slots are never inferred from row order.
+const petSlots=[8,14,15],petOps=["P","U","V"];
+const watchPet=(profile=petProfile)=>device?.pets?.[profile]??null;
 function inventory(lines) {
   const err=()=>new Error("No s’ha pogut verificar la llista d’apps. Torna a actualitzar-la.");
   const parts=lines.shift()?.split("|")||[];
-  if(parts.length!==11 || parts.shift()!=="H" || parts.some(x=>!/^\d{1,9}$/.test(x)))throw err();
+  const slotsCount=parts.length===12&&parts[11]==="3"?3:1;
+  if(parts.length!==(slotsCount===3?12:11) || parts.shift()!=="H" || parts.some(x=>!/^\d{1,9}$/.test(x)))throw err();
   const [mask,free,heap,minimum,psram,count,pet,demo,available,damage]=parts.map(Number);
-  const items=[],faces=[],slots=new Set();let custom=null;
-  if(mask>1023 || (mask&~415) || count>8 || pet>1 || damage>16383 || available>1 || demo>1)throw err();
+  const items=[],faces=[],slots=new Set(),pets=Array(slotsCount).fill(null);
+  if(mask>1023 || (mask&~415) || count>8 || pet>slotsCount || damage>(slotsCount===3?65535:16383) || available>1 || demo>1)throw err();
   for(const line of lines) {
     const f=line.split("|"),face=f[0]==="F",list=face?faces:items;
     const graphic=face||f.length===9;
@@ -43,13 +48,15 @@ function inventory(lines) {
        !list.some(a=>a.id===f[2]) && !slots.has(f[1]) && !(damage & (1<<Number(f[1])))) {
       slots.add(f[1]);
       list.push({slot:+f[1],id:f[2],revision:+f[3],size:+f[4],crc:f[5],title:f[6],tint:+f[7],graphic,active:face&&f[8]==="1"});
-    } else if(f[0]==="P" && !custom && f.length===5 && /^(57|73)$/.test(f[3]) &&
-              /^[1-9]\d{0,5}$/.test(f[1]) && petSize(+f[1],+f[3]) && /^[a-f0-9]{8}$/.test(f[2]) && label(f[4],24))
-      custom={slot:8,size:+f[1],crc:f[2],frames:+f[3],title:f[4]};
-    else throw err();
+    } else if(f[0]==="P" && (slotsCount===3?f.length===6&&/^(8|14|15)$/.test(f[5]):f.length===5) && /^(57|73)$/.test(f[3]) &&
+              /^[1-9]\d{0,5}$/.test(f[1]) && petSize(+f[1],+f[3]) && /^[a-f0-9]{8}$/.test(f[2]) && label(f[4],24)){
+      const slot=slotsCount===3?+f[5]:8,index=petSlots.indexOf(slot);
+      if(index<0||pets[index]||damage&(1<<slot))throw err();
+      pets[index]={slot,size:+f[1],crc:f[2],frames:+f[3],title:f[4]};
+    }else throw err();
   }
-  if(items.length!==count || +!!custom!==pet || faces.filter(f=>f.active).length>1)throw err();
-  return {mask,free,heap,minimum,psram,items,faces,custom,demo:!!demo,ready:!!available,damage};
+  if(items.length!==count || pets.filter(Boolean).length!==pet || faces.filter(f=>f.active).length>1)throw err();
+  return {mask,free,heap,minimum,psram,items,faces,pets,custom:pets[0],demo:!!demo,ready:!!available,damage};
 }
 // K4 never transfers the private Casa profile. The content digest binds
 // each downloaded dial to its current slot, including unused ones.
@@ -108,15 +115,15 @@ async function requestStudio(op,detail="",bytes=null) {
   try {
     if(bytes) {
       const digest=crc(bytes);
-      const digits=op==="P"&&bytes.length>65535?6:4,chunk=162-digits;
+      const digits=petOps.includes(op)&&bytes.length>65535?6:4,chunk=162-digits;
       const header=enc.encode("@+"+id+op+hex(bytes.length,digits)+digest);
-      report("Enviant "+(op==="R"?"el repositori":op==="P"?"la mascota":op==="F"?"l’esfera":op==="H"?"Casa":op==="W"?"les xarxes":op==="T"?"les tasques":op==="Y"?"els ajustos de còpia":op==="B"?"els ajustos":op==="L"?"l’inici":"l’app")+"…",false,0);
+      report("Enviant "+(op==="R"?"el repositori":petOps.includes(op)?"la mascota":op==="F"?"l’esfera":op==="H"?"Casa":op==="W"?"les xarxes":op==="T"?"les tasques":op==="Y"?"els ajustos de còpia":op==="B"?"els ajustos":op==="L"?"l’inici":"l’app")+"…",false,0);
       if(service.wide)await sender(concat(header,bytes));
       else {
         await sender(header);
         // Pocket can feed a short ordered window directly to Android's
         // radio/USB worker. Other clients keep the one-frame handshake.
-        const group=service.batch && ["P","A","F"].includes(op)?16:1;
+        const group=service.batch && [...petOps,"A","F"].includes(op)?16:1;
         for(let i=0;i<bytes.length;i+=chunk*group) {
           const n=Math.min(bytes.length,i+chunk*group),frames=[];
           for(let offset=i;offset<n;offset+=chunk){
@@ -131,7 +138,7 @@ async function requestStudio(op,detail="",bytes=null) {
       }
     } else {
       if(op!=="?" && op!=="D" && op!=="I" && op!=="K")report("Esperant la Mica…");
-      await sender(enc.encode("@"+op+id+detail));
+      await sender(enc.encode("@"+op+id+(op==="?"&&service.pets?.extended?"3":detail)));
     }
     const lines=[];
     let expiry=Date.now()+14000,review=false;
@@ -175,7 +182,7 @@ async function requestStudio(op,detail="",bytes=null) {
         }
         if(op==="?" || op==="D" || op==="I" || op==="K") {
           if(row==="=")return op==="K"?readKeys(lines,detail):op==="I"?lines:op==="D"?readHome(lines):inventory(lines);
-          if(lines.length>=(op==="?"?14:10))throw Error("Resposta inesperada.");
+          if(lines.length>=(op==="?"?16:10))throw Error("Resposta inesperada.");
           lines.push(row);
         } else if(row==="?" && !review && op!=="M") {
           review=true;expiry=Date.now()+52000;
@@ -198,7 +205,10 @@ async function requestStudio(op,detail="",bytes=null) {
 }
 function reflectsChange(op,detail,bytes) {
   if(!device?.ready)return false;
-  if(op==="P")return device.custom?.crc===crc(bytes) && device.custom.size===bytes.length;
+  if(petOps.includes(op)){
+    const target=watchPet(petOps.indexOf(op));
+    return target?.crc===crc(bytes) && target.size===bytes.length;
+  }
   if(op==="A") {
     const app=parseApp(bytes);
     return device.items.some(x=>x.id===app.id && x.revision===app.revision && x.crc===app.crc);
@@ -210,11 +220,18 @@ function reflectsChange(op,detail,bytes) {
   if(op==="M")return device.mask===parseInt(detail,16);
   if(op!=="-")return false;
   const slot=parseInt(detail[0],16);
-  return !(device.damage & (1<<slot)) && (slot===8?!device.custom:!(slot>=10?device.faces:device.items).some(x=>x.slot===slot));
+  if(petSlots.includes(slot)){
+    const i=petSlots.indexOf(slot);
+    return i<device.pets.length && !(device.damage&(1<<slot)) && !watchPet(i);
+  }
+  return !(device.damage & (1<<slot)) && !(slot>=10?device.faces:device.items).some(x=>x.slot===slot);
 }
 async function transact(op,detail="",bytes=null,home=null) {
   if(busy || removed)return;
   if(!online){report("Connecta la Mica abans d’enviar-hi canvis.",true);return}
+  if(petOps.includes(op)&&(!device?.ready||petOps.indexOf(op)>=device.pets.length)){
+    report("Actualitza la Mica per assignar una mascota a aquest perfil.",true);return;
+  }
   setBusy(true,op==="?");
   let final="",bad=false,changed=false;
   try {
@@ -227,12 +244,11 @@ async function transact(op,detail="",bytes=null,home=null) {
         op==="L"?"Inici sincronitzat i verificat.":
         op==="B"?"Dreceres de BOOT verificades al rellotge.":
         op==="F"?"Esfera instal·lada i activa. La pots canviar lliscant des de l’inici.":
-        op==="S"?"Esfera activa al rellotge.":op==="-"&&parseInt(detail[0],16)>=10?"Esfera retirada.":
-        op==="P"?"La nova mascota ja viu al rellotge.":op==="M"?"Menú desat.":
-        detail[0]==="8"?"Has recuperat el personatge original.":"App desinstal·lada i dades esborrades.";
+        op==="S"?"Esfera activa al rellotge.":op==="-"&&petSlots.includes(parseInt(detail[0],16))?"Has recuperat la mascota original.":op==="-"&&parseInt(detail[0],16)>=10?"Esfera retirada.":
+        petOps.includes(op)?"La nova mascota ja viu al rellotge · "+profileLabel(petOps.indexOf(op)):op==="M"?"Menú desat.":"App desinstal·lada i dades esborrades.";
     }
     device=await requestStudio("?");
-    if(service.keys && device.ready)device.keys=await physicalPreferences();
+    if(service.keys && !service.pets?.wired && device.ready)device.keys=await physicalPreferences();
     if(tab==="arrange" && device.ready)await readDeck(device);
     if(changed) {
       const matches=op==="R" || (op==="L"?matchesDeck(device?.layout,home):op==="B"?device?.keys&&Object.entries(JSON.parse(text.decode(bytes))).every(([k,v])=>v===device.keys[k]):
@@ -246,7 +262,15 @@ async function transact(op,detail="",bytes=null,home=null) {
       if(op==="L")acceptDeck(device.layout);
       if(op==="H")closeHome();
       if(op==="A")imported=null;
-      if(op==="P" || (op==="-" && detail[0]==="8"))await service.changedPet?.(device.custom);
+      const profile=op==="-"?petSlots.indexOf(parseInt(detail[0],16)):petOps.indexOf(op);
+      if(profile>=0){
+        try{
+          await rememberPortrait(profile,op==="-"?null:bytes);
+          await service.changedPet?.(watchPet(profile),profile);
+        }catch{
+          bad=true;final="Canvi verificat a la Mica. No s’ha pogut actualitzar la col·lecció del mòbil.";
+        }
+      }
       await service.changed?.(op);
     }
   } catch(e) {

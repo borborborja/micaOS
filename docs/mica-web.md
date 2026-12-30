@@ -1,6 +1,6 @@
 # Mica Web
 
-Amb la **beta 17** pots gestionar el rellotge des de [Mica Web per al navegador](https://github.com/borborborja/micaOS/releases/download/pocket-v0.9.0-rc15.17/Mica-Web-0.9.0-rc15.17.html) o entrar al **punt d’accés** de la Mica. Tots dos gestors tenen les cinc pestanyes de Pocket. La web que va dins del rellotge s’actualitza amb el [firmware](pocket-copies-ota.md).
+Amb la **beta 18** pots gestionar el rellotge des de [Mica Web per al navegador](https://github.com/borborborja/micaOS/releases/download/pocket-v0.9.0-rc15.18/Mica-Web-0.9.0-rc15.18.html) o entrar al **punt d’accés** de la Mica. Tots dos gestors tenen les cinc pestanyes de Pocket. A **Taller → Mascotes**, tria un dels tres perfils per canviar la seva mascota. Amb un firmware anterior comprova primer si hi ha una actualització. La web que va dins del rellotge s’actualitza amb el [firmware](pocket-copies-ota.md).
 
 ## Comença pel rellotge
 
@@ -28,7 +28,7 @@ El **Catàleg** reuneix esferes, mascotes i apps. Permet instal·lar fitxers loc
 
 - **Còpies i restauració** permet desar els ajustos compatibles en JSON o incloure els fitxers del rellotge en un ZIP. Per restaurar, obre l’arxiu, marca només els camps i fitxers que vulguis i revisa’ls abans de confirmar. Per als fitxers cal autorització al canell. El ZIP web pot contenir àudios personals i es desa sense xifrar. Per a les dades privades i els fitxers del mòbil utilitza les [còpies protegides de Pocket](pocket-copies-ota.md).
 - **Diagnòstic** permet desar l’estat del dispositiu i els esdeveniments disponibles. Activa el registre al rellotge abans de reproduir una incidència. Per incloure els registres del telèfon, genera [l’informe conjunt a Pocket](diagnostic.md).
-- **Actualització i formatatge** inclou el paquet signat a la web descarregable. Amb la beta 8, 9, 10, 11, 12, 13, 14, 15 o 16 al canell, selecciona **Tria la beta 17 inclosa** i comprova l’enviament per Bluetooth o USB. El panell del rellotge admet els fitxers oficials i, a partir de la beta 10 de Pocket, els paquets de prova signats per a aquest canal. Compara el codi i confirma a la Mica. Per instal·lar la primera beta en una placa més antiga, fes servir [Pocket per USB](pocket.md#actualitza-amb-un-cable-des-dandroid). El formatatge és independent de l’actualització i requereix confirmació al rellotge.
+- **Actualització i formatatge** inclou el paquet signat a la web descarregable. Amb la beta 8, 9, 10, 11, 12, 13, 14, 15, 16 o 17 al canell, selecciona **Tria la beta 18 inclosa** i comprova l’enviament per Bluetooth o USB. El panell del rellotge admet els fitxers oficials i, a partir de la beta 10 de Pocket, els paquets de prova signats per a aquest canal. Compara el codi i confirma a la Mica. Per instal·lar la primera beta en una placa més antiga, fes servir [Pocket per USB](pocket.md#actualitza-amb-un-cable-des-dandroid). El formatatge és independent de l’actualització i requereix confirmació al rellotge.
 
 El PIN i el patró de desbloqueig es configuren al canell. L’accés a les notificacions d’Android i la tria de les aplicacions es gestionen al [telèfon](notificacions.md).
 
@@ -40,7 +40,7 @@ El PIN i el patró de desbloqueig es configuren al canell. L’accés a les noti
 
 ## Quin accés trio si faig servir la versió estable?
 
-Els enllaços següents obren les eines de la versió estable. Per a les mascotes suaus i el nou panell de la beta 17, fes servir la descàrrega de dalt.
+Els enllaços següents obren les eines de la versió estable. Per a les mascotes suaus i el nou panell de la beta 18, fes servir la descàrrega de dalt.
 
 - **Ja tinc el rellotge i vull configurar-lo**. [Obre el gestor de l’instal·lador](https://borborborja.github.io/micaOS/Mica-Web.html) amb Chrome o Edge. La web es pot utilitzar amb el fitxer descarregat. Permet enviar configuració, apps i perfils per USB o Bluetooth. A **Connecta** també tens els passos per al panell i per a Pocket. Desa una còpia xifrada si vols recuperar els canvis un altre dia.
 - **Vull provar la veu, els calendaris remots o les càmeres**. Obre Mica Web amb el servei local que s’explica a continuació. Disposaràs del mateix gestor i de les connexions als teus serveis.

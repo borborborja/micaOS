@@ -1,5 +1,74 @@
 let config={...defaults},atlas=null,importMode=false,still=false,editing="idea",interacting=-1;
+const assigned=["","",""];
+let petProfile=[0,1,2].includes(service.pets?.selected)?service.pets.selected:0;
 let pinned="";
+function profileLabel(i){
+  return service.pets?.profiles?.[i]||"Perfil "+(i+1);
+}
+function profileCanvas(entry){
+  const canvas=el("canvas");
+  canvas.width=72;canvas.height=78;
+  drawPose(canvas,entry.bytes,0);
+  return canvas;
+}
+function renderPetTargets(box,after){
+  box.replaceChildren();
+  const extended=device?.pets?.length===3;
+  if(!extended&&!service.pets?.profiles&&!petProfile)return;
+  const grid=el("div","profileGrid");
+  box.append(el("p","profileTitle","A quin perfil l’assignes?"),grid);
+  for(let i=0;i<3;i++){
+    const name=profileLabel(i),installed=watchPet(i);
+    const entry=shelf.find(x=>x.id===(device?.ready?installed?.crc:assigned[i]));
+    const portrait=installed?.title||entry?.name||["Mica","Gat","Robot"][i];
+    const b=button("","",()=>{
+      if(busy)return;
+      petProfile=i;pinned=assigned[i];
+      updatePin();showCollection();renderPetStatus();after?.();
+    });
+    b.disabled=i>0&&device?.ready&&!extended;
+    b.setAttribute("aria-pressed",i===petProfile);
+    b.setAttribute("aria-label",name+" · "+portrait);
+    b.title=name+" · "+portrait;
+    b.append(entry?profileCanvas(entry):el("span","petNumber",String(i+1)),
+      el("strong","",name),el("small","",portrait));
+    grid.append(b);
+  }
+  if(device?.ready&&!extended)
+    box.append(el("p","tip","Actualitza la Mica per poder tenir una mascota diferent a cada perfil."));
+}
+function renderPicks(){
+  const place=$("petPicks");
+  place.replaceChildren();
+  place.hidden=!service.pets?.assign||!shelf.length;
+  if(place.hidden)return;
+  const strip=el("div","petStrip");
+  place.append(el("p","profileTitle","Tria una mascota desada o crea’n una"),strip);
+  for(const entry of shelf){
+    const b=button("","",()=>{useEntry(entry);report("Confirma l’enviament a "+profileLabel(petProfile)+".")});
+    b.append(profileCanvas(entry),el("strong","",entry.name));strip.append(b);
+  }
+}
+async function rememberPortrait(profile,bytes){
+  if(!service.library||!service.pets?.profiles)return;
+  let id="";
+  if(bytes){
+    id=crc(bytes);
+    const old=shelf.find(x=>x.id===id);
+    if(old){
+      if(old.bytes.length!==bytes.length||!bytes.every((n,i)=>n===old.bytes[i]))throw Error("Identificador duplicat.");
+    }else{
+      if(shelf.length>=8)throw Error("Col·lecció plena.");
+      const recipe=tab==="pets"&&!importMode?{...config}:null;
+      await service.library("put",id,{payload:base64(bytes),recipe});
+      if(removed)return;
+      shelf.unshift({id,name:mpxInfo(bytes).name,bytes,recipe});
+    }
+  }
+  await service.library("select",id,null,profile);
+  if(removed)return;
+  assigned[profile]=id;pinned=assigned[petProfile];showCollection();
+}
 let lastFrame=-1,animated=0,startTime=0;
 const portrait=$("portrait");
 const drawing=el("canvas");drawing.width=36;drawing.height=39;
@@ -167,13 +236,17 @@ function animate() {
 function currentFile(){return named(atlas,$("petName").value,$("nature").value)}
 function renderPetStatus() {
   const box=$("petOnWatch");box.replaceChildren();
-  if(device?.damage&256)failedSlot(8,box);
-  if(device?.custom) {
-    const pet=device.custom;
+  renderPetTargets($("petTargets"));
+  renderPicks();
+  if(device?.damage&(1<<petSlots[petProfile]))failedSlot(petSlots[petProfile],box);
+  if(watchPet()){
+    const pet=watchPet();
     const live=row(pet.title,"Al rellotge · "+pet.frames+" fotogrames",format(pet.size)+" · "+pet.crc);
     live.add("Restaura",()=>discard(pet),"danger");box.append(live.card);
   }
-  $("adopt").disabled=$("quickSend").hidden=!device?.ready;
+  $("adopt").disabled=$("quickSend").hidden=!device?.ready||petProfile>=device.pets.length;
+  $("adopt").textContent=device?.pets?.length===3?"Assigna a "+profileLabel(petProfile):"Envia al rellotge";
+  $("quickSend").textContent=device?.pets?.length===3?"Assigna ↑":"Envia ↑";
   $("adopt").hidden=!!service.library&&!device?.ready;
   $("quickPin").hidden=!service.library||!!device?.ready;
   $("pinHere").hidden=!service.library;
@@ -185,7 +258,8 @@ function isPinned(){
 function updatePin(){
   if(!service.library)return;
   const on=isPinned();
-  $("pinHere").textContent=on?"Retira-la de la portada":"Mostra-la a la portada de Pocket";
+  $("pinHere").textContent=petProfile?(on?"Retira de Pocket · ":"Mostra a Pocket · ")+profileLabel(petProfile):
+    on?"Retira-la de la portada":"Mostra-la a la portada de Pocket";
   $("quickPin").textContent=on?"Portada ✓":"A Pocket";
   $("quickPin").setAttribute("aria-label",$("pinHere").textContent);
   for(const key of ["pinHere","quickPin"])$(key).setAttribute("aria-pressed",on);
@@ -193,9 +267,9 @@ function updatePin(){
 async function togglePin(){
   const id=isPinned()?"":await storePet(false);
   if(removed)return;
-  await service.library("select",id);
+  await service.library("select",id,null,petProfile);
   if(removed)return;
-  pinned=id;showCollection();
+  assigned[petProfile]=pinned=id;showCollection();renderPetStatus();
   revealDesign();
   report(id?"La trobaràs a la portada quan tanquis el taller. Toca-la per fer-la saltar.":"La mascota continua a la col·lecció.");
 }
@@ -203,7 +277,7 @@ function titlePet() {
   updatePin();
   const name=trimName($("petName").value);
   $("petHeading").textContent=name||"La teva mascota";
-  $("quickSend").setAttribute("aria-label",name?"Envia "+name+" al rellotge":"Envia la mascota al rellotge");
+  $("quickSend").setAttribute("aria-label",name?"Envia "+name+" al rellotge · "+profileLabel(petProfile):"Envia la mascota al rellotge");
 }
 function revealDesign() {
   $("prompt").blur();
@@ -301,7 +375,8 @@ function showCollection(scroll=false) {
     const canvas=el("canvas","miniPet");
     canvas.width=72;canvas.height=78;
     drawPose(canvas,entry.bytes,0);
-    const item=row(entry.name,entry.id===pinned?"A la portada de Pocket":entry.recipe?"Disseny editable":"Full de píxel",format(entry.bytes.length),canvas);
+    const owners=assigned.map((id,i)=>id===entry.id?profileLabel(i):"").filter(Boolean);
+    const item=row(entry.name,owners.length?"Pocket · "+owners.join(", "):entry.recipe?"Disseny editable":"Full de píxel",format(entry.bytes.length),canvas);
     item.add("Tria",()=>{
       useEntry(entry);
       revealDesign();report("Pots editar-la o enviar-la al rellotge.");
@@ -316,9 +391,10 @@ function showCollection(scroll=false) {
       b.disabled=true;
       try{
         if(service.library)await service.library("del",entry.id);
-        if(pinned===entry.id)pinned="";
+        for(let i=0;i<3;i++)if(assigned[i]===entry.id)assigned[i]="";
+        pinned=assigned[petProfile];
         shelf=shelf.filter(x=>x.id!==entry.id);
-        if(!removed)showCollection();
+        if(!removed){showCollection();renderPetStatus();}
       }catch(e){if(!removed){b.disabled=false;report(e.message,true)}}
     },"link danger");
     box.append(item.card);
@@ -343,7 +419,9 @@ async function loadCollection(){
       const recipe=value.recipe?validateRecipe(value.recipe):null;
       entries.push({name:info.name,id,bytes,recipe});
     }
-    const selected=await service.library("selected");
+    for(let i=0;i<(service.pets?.profiles?3:1);i++)
+      assigned[i]=await service.library("selected","",null,i)||"";
+    const selected=assigned[petProfile];
     if(!removed){
       shelf=entries;
       const chosen=shelf.find(x=>x.id===selected);
@@ -351,7 +429,7 @@ async function loadCollection(){
         pinned=chosen.id;
         if(!painting && !matching && atlas===initial && $("petName").value==="Flama" && !$("prompt").value)useEntry(chosen);
       }
-      showCollection();
+      showCollection();renderPetStatus();
     }
   }catch(e){if(!removed)report(e.message,true)}
   finally{if(!removed)$("keep").disabled=$("petsSaved").disabled=$("pinHere").disabled=$("quickPin").disabled=false}
@@ -368,7 +446,7 @@ async function storePet(scroll=true) {
   if(service.library)await service.library("put",id,{payload:base64(bytes),recipe});
   if(removed)return;
   shelf.unshift({id,name,bytes,recipe});
-  showCollection(scroll);
+  showCollection(scroll);renderPetStatus();
   return id;
 }
 async function petTask(task) {
@@ -435,7 +513,7 @@ function setupCreator(){
   portrait.onpointerleave=portrait.onpointerup=portrait.onpointercancel=()=>{interacting=-1;if(still)animate()};
   $("petName").oninput=titlePet;
   $("adopt").onclick=$("quickSend").onclick=()=>{
-    try{const bytes=currentFile();mpxInfo(bytes);transact("P","",bytes)}
+    try{const bytes=currentFile();mpxInfo(bytes);transact(petOps[petProfile],"",bytes)}
     catch(e){report(e.message,true);$("petName").focus()}
   };
   $("petImport").onclick=()=>$("petFile").click();

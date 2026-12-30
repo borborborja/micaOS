@@ -15,7 +15,7 @@ class Layer {
     uint16_t palette[16]{};
     HaloImage im{Pet::width,Pet::height,palette,nullptr,nullptr,frame.pixels,0};
   };
-  PixelPose *pose = nullptr;
+  PixelPose *poses[Studio::petCount]{};
   Pool *pool = nullptr;
   unsigned n = 0, last = 0, bytes = 0;
   HaloView view;
@@ -74,13 +74,17 @@ public:
     it.image=&im; it.on_black=false;
     halo_view_commit(it,view);
   }
-  bool companion(float x,float y,float scale,Mica::Mood mood,Mica::Tone tone,uint32_t ms,int direction=-1,bool preview=false) {
+  bool companion(float x,float y,float scale,Mica::Mood mood,Mica::Tone tone,uint32_t ms,int direction=-1,bool preview=false,unsigned profile=0) {
+    if(profile>=Studio::petCount)return false;
+    // Images on the same layer keep pointers into their frame until draw.
+    // The active portrait and the two shortcuts must never alias.
+    auto *&pose=poses[profile];
     if(!pose) {
       auto *ptr=ps_malloc(sizeof(PixelPose));
       if(!ptr)return false;
       pose=new(ptr) PixelPose{};
     }
-    if(!Studio::pose(pose->frame,mood,tone,ms,direction,preview))return false;
+    if(!Studio::pose(pose->frame,mood,tone,ms,direction,preview,profile))return false;
     if(auto *p=pose->frame.detail.get()){
       pose->im={p->width,p->height,p->rgb,p->alpha,p->bounds,nullptr,pose->frame.key};
       scale*=float(Pet::width)/p->width;

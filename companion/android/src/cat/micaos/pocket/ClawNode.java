@@ -29,6 +29,7 @@ final class ClawNode implements NodeGateway.Listener {
     void status(String text,boolean refresh);
     default void voiceStatus(String text){status(text,false);}
     default void agentChanged(){}
+    default void activity(AgentActivity activity){}
   }
   static final class Failure extends Exception {Failure(String text){super(text);}}
   private final Handler main=new Handler(Looper.getMainLooper());
@@ -49,6 +50,7 @@ final class ClawNode implements NodeGateway.Listener {
   private int pendingMode;
   volatile AgentProfiles profiles=AgentProfiles.SINGLE;
   private AgentProfiles pendingAgents;
+  private Runnable afterProfiles;
   boolean selectingAgent(){return pendingAgents!=null;}
   boolean usesNode(){return active()&&!profiles.external();}
   boolean offersProfiles(){return chatReady()&&profiles.revision>0;}
@@ -58,24 +60,28 @@ final class ClawNode implements NodeGateway.Listener {
     return profiles.voiceTag().equals(tag)&&(!profiles.external()||chatReady()&&profiles.matches(prefs));
   }
   void discover(java.util.function.Consumer<java.util.ArrayList<String>> result){
-    if(!offersProfiles()){result.accept(new java.util.ArrayList<>());return;}
-    int start=generation;
-    chat.listAgents(ids->result.accept(start==generation&&offersProfiles()?ids:new java.util.ArrayList<>()));
+    directory(d->result.accept(new java.util.ArrayList<>(d.names.keySet())));
   }
-  boolean chooseAgent(AgentProfiles next){
+  void directory(java.util.function.Consumer<AgentProfiles.Directory> result){
+    if(!offersProfiles()){result.accept(AgentProfiles.Directory.offline());return;}
+    int start=generation;
+    NodeGateway source=chat;
+    source.listAgents(d->result.accept(start==generation&&chat==source&&offersProfiles()?d:AgentProfiles.Directory.offline()));
+  }
+  boolean chooseAgent(AgentProfiles next){return chooseAgent(next,null);}
+  boolean chooseAgent(AgentProfiles next,Runnable confirmed){
     if(!offersProfiles()||selectingVoice()||turn!=null||pendingAgents!=null||profiles.revision!=next.revision||
-        !next.enabled(next.current)||!AgentProfiles.validId(next.first)||
-        !next.second.isEmpty()&&!AgentProfiles.validId(next.second)||next.first.equals(next.second)||
+        !next.valid()||!profiles.supportsThird&&!next.third.isEmpty()||
         next.provider!=0&&!next.matches(prefs))return false;
-    if(next.same(profiles))return true;
-    pendingAgents=next;
+    if(next.same(profiles)){if(confirmed!=null)confirmed.run();return true;}
+    pendingAgents=next;afterProfiles=confirmed;
     if(!send(packet("agents","ticket",ticket,"id",device,"url",url,"previous",next.revision,
-        "a",next.first,"b",next.second,"provider",next.provider,"alternate",next.alternate,"current",next.current))){
-      pendingAgents=null;return false;
+        "a",next.first,"b",next.second,"c",next.third,"provider",next.provider,"alternate",next.alternate,"current",next.current))){
+      pendingAgents=null;afterProfiles=null;return false;
     }
     main.postDelayed(()->{
       if(pendingAgents==next){
-        pendingAgents=null;
+        pendingAgents=null;afterProfiles=null;
         send(packet("info"));
         ble.voiceStatus("Sense confirmació del perfil. Revisa la Mica abans de parlar.");
       }
@@ -84,13 +90,15 @@ final class ClawNode implements NodeGateway.Listener {
   }
   private void observeAgent(JSONObject p)throws JSONException{
     AgentProfiles next=AgentProfiles.read(p.has("agents")?p.getJSONObject("agents"):null);
-    boolean changed=!profiles.same(next)||profiles.revision!=next.revision;
-    AgentProfiles pending=pendingAgents;pendingAgents=null;
+    boolean changed=!profiles.same(next)||profiles.revision!=next.revision||profiles.supportsThird!=next.supportsThird;
+    Runnable confirmed=afterProfiles;
+    AgentProfiles pending=pendingAgents;pendingAgents=null;afterProfiles=null;
     if(changed){
       if(turn!=null)abort(turn);
       profiles=next;
       ble.agentChanged();
     }
+    if(confirmed!=null&&pending!=null&&next.same(pending)&&next.revision!=pending.revision)confirmed.run();
     if(pending!=null)ble.voiceStatus(next.same(pending)?"Perfil actiu · "+next.name():
         "No s’ha canviat de perfil. Acaba el torn i torna-ho a provar.");
   }
@@ -192,7 +200,7 @@ final class ClawNode implements NodeGateway.Listener {
   }
   private void stop(){
     reconnect=null;
-    pendingAgents=null;
+    pendingAgents=null;afterProfiles=null;
     reportedMode=-1;pendingMode=0;
     pendingChat=missingChat=false;++retry;
     voiceResult=null;
@@ -543,6 +551,7 @@ final class ClawNode implements NodeGateway.Listener {
 
   private final class Call {
     final AgentProfiles target=profiles;
+    final AgentActivity activity=new AgentActivity();
     final String id=UUID.randomUUID().toString();
     final long watch;
     final CountDownLatch complete=new CountDownLatch(1);
@@ -641,6 +650,18 @@ final class ClawNode implements NodeGateway.Listener {
     DebugLog.record(check?DebugLog.Step.TALK_CHECK:DebugLog.Step.TALK_RESULT,result.ordinal());
     finish(text,check||result==NodeDictation.Result.TRANSCRIBED?"":result.hint);
     update(status);
+  }
+  AgentActivity activity(){return turn==null||turn.activity.current()==null?null:turn.activity;}
+  public void activity(NodeGateway socket,AgentActivity.Event event){
+    Call work=turn;
+    if(socket!=chat||work==null||work.cancelled||work.target!=profiles||!work.id.equals(event.run)||
+        !chatReady()||work.stillAllowed!=null&&!work.stillAllowed.getAsBoolean()||!work.activity.apply(event))return;
+    if(work.watch!=0){
+      work.activity.relay(main,()->{
+        if(turn==work&&!work.cancelled&&work.target==profiles&&socket==chat&&chatReady()&&ticket!=0)
+          send(packet("step","ticket",ticket,"rid",work.watch,"task",work.activity.current().ordinal()));
+      });
+    }else ble.activity(work.activity);
   }
   public void accepted(NodeGateway socket,String run){
     if(socket!=chat||turn==null||turn.mode!=NodeVoice.NOTE||!turn.id.equals(run))return;

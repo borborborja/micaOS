@@ -127,6 +127,7 @@ class Gateway:
         assert p["minProtocol"] <= 4 <= p["maxProtocol"]
         assert p["scopes"] == ([] if role == "node" else ["operator.read", "operator.write"])
         assert p["commands"] == (["device.info"] if role == "node" else [])
+        assert ("tool-events" in p["caps"]) == (role=="operator")
         assert client["platform"] == client["deviceFamily"] == "esp32"
         assert client["mode"] == ("node" if role == "node" else "cli")
         assert client["id"] == ("node-host" if role == "node" else "gateway-client")
@@ -220,6 +221,17 @@ class Gateway:
                 assert run not in self.turns
                 self.turns.add(run)
                 await ws.send(encode(dict(type="res", id=request["id"], ok=True, payload=dict(runId=run))))
+                for phase in ("preparing_workspace","preparing_context","private","starting_model"):
+                    body=dict(sessionKey=self.session,runId=run,state="status",phase=phase)
+                    await ws.send(encode(dict(type="event",event="chat",payload=body)))
+                for key,rid,tool,phase in ((self.session,"unrelated","exec","start"),
+                        ("elsewhere",run,"exec","start"),(self.session,run,"web_search","start"),
+                        (self.session,run,"web_search","result")):
+                    body=dict(sessionKey=key,runId=rid,stream="tool",data=dict(name=tool,phase=phase,
+                        toolCallId="task-1",args={"private":"internal"},result="private"))
+                    await ws.send(encode(dict(type="event",event="agent",payload=body)))
+                    if tool=="web_search" and phase=="start" and getattr(self,"hold_step",None):
+                        await asyncio.wait_for(self.hold_step.wait(),20)
                 for key, rid in ((SESSION if self.session!=SESSION else "elsewhere",run),
                                  (self.session,"unrelated"),(self.session,run)):
                     answer = ANSWER if key == self.session and run == rid else "wrong"
@@ -438,14 +450,16 @@ async def pocket(guest, gateway, root, port, first=True):
             assert (await guest.receive("state"))["voice"]==1
             await pocket_audio(guest,b"T1")
             if getattr(gateway,"profiles_test",False):
-                assert ok["agents"]==dict(a="main",b="",provider=0,alternate=0,current=0,revision=1)
+                assert ok["agents"]==dict(a="main",b="",c="",provider=0,alternate=0,current=0,revision=1)
                 targets=dict(op="agents",ticket=ticket,id=gateway.id,url=ORIGIN,a="main",b="gala",
-                             provider=0,alternate=0,current=1,previous=1)
+                             c="nova",provider=0,alternate=0,current=1,previous=1)
+                await guest.send(**{**targets,"c":"gala"})
+                assert (await guest.receive("state"))["agents"]==ok["agents"]
                 await guest.send(**{**targets,"b":"wrong:agent"})
                 assert (await guest.receive("state"))["agents"]==ok["agents"]
                 await guest.send(**targets)
                 changed=(await guest.receive("state",lambda m:m["agents"]["revision"]==2))["agents"]
-                assert changed==dict(a="main",b="gala",provider=0,alternate=0,current=1,revision=2)
+                assert changed==dict(a="main",b="gala",c="nova",provider=0,alternate=0,current=1,revision=2)
                 await guest.send(**{**targets,"current":0})
                 assert (await guest.receive("state"))["agents"]==changed
                 await guest.command("history-on")
@@ -454,6 +468,11 @@ async def pocket(guest, gateway, root, port, first=True):
         await guest.command("ask")
         ask=await guest.receive("ask")
         assert ask["text"]==QUESTION
+        await guest.send(op="step",ticket=ticket,rid=ask["rid"],task=2)
+        await guest.watch(lambda row:row[1:]==["1","2"],command="activity")
+        await guest.send(op="step",ticket=ticket,rid=ask["rid"]+1,task=6)
+        await guest.send(op="step",ticket=ticket,rid=ask["rid"],task=254)
+        await guest.watch(lambda row:row[1:]==["1","2"],command="activity")
         run=secrets.token_hex(16)
         await ws.send(encode(dict(type="req",id="ask",method="chat.send",
             params=dict(sessionKey=session,message=QUESTION,deliver=False,idempotencyKey=run))))
@@ -478,9 +497,16 @@ async def pocket(guest, gateway, root, port, first=True):
 async def direct(guest,gateway):
     row=await guest.watch(lambda row:row[:3]==["6","0","1"] and row[5]=="1",44)
     assert row[-1]==gateway.id[:8]
+    check=getattr(gateway,"profiles_test",False)
+    if check:gateway.hold_step=asyncio.Event()
     await guest.command("ask")
+    if check:
+        try:await guest.watch(lambda r:r[1:]==["1","2"],timeout=18,command="activity")
+        finally:gateway.hold_step.set()
+        gateway.hold_step=None
     await guest.watch(lambda row:row[3:5]==["0","1"])
     await guest.command("answer")
+    if check:await guest.watch(lambda r:r[1:]==["0","255"],command="activity")
 
 
 async def dictate(guest,gateway):
@@ -611,8 +637,12 @@ async def run(root,gateway=None,mobile=pocket):
                                 await guest.watch(lambda row:row==["1","2","1","0","0","0","2","2","1"],command="history")
                             await direct(guest,gateway)
                             if getattr(gateway,"profiles_test",False):
+                                await guest.command("agent-2")
+                                await guest.watch(lambda row:row[:2]==["2","3"],command="history")
+                                gateway.session="agent:nova:mica"
+                                await direct(guest,gateway)
                                 await guest.command("agent-0")
-                                await guest.watch(lambda row:row[:2]==["0","3"] and row[6:]==["2","3","1"],command="history")
+                                await guest.watch(lambda row:row[:2]==["0","4"] and row[6:]==["2","3","1"],command="history")
                                 gateway.session=SESSION
                                 await guest.command("history-off")
                                 await guest.watch(lambda row:row[2:5]==["0","0","0"],command="history")
@@ -632,7 +662,7 @@ async def run(root,gateway=None,mobile=pocket):
                             safe=safe.replace(x,"<redacted>")
                         print(safe,flush=True)
                         raise
-    assert len(gateway.turns)==5+gateway.notes, len(gateway.turns)
+    assert len(gateway.turns)==5+gateway.notes+int(getattr(gateway,"profiles_test",False)), len(gateway.turns)
     print("MICA NODE PASS · one identity, two roles, authenticated GATT, direct TLS, failback, cold boot, voice and unlink")
 
 

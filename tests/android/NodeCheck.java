@@ -192,8 +192,34 @@ final class NodeCheck {
       call.problem.contains("Nota de veu")&&!call.problem.contains("private-fixture"),"Offer a voice note without leaking server text");
     call.clear();require(wire.isEmpty(),"Never retry automatically via another provider");
   }
+  private static void activityTests()throws Exception{
+    AgentActivity a=new AgentActivity();
+    JSONObject d=new JSONObject().put("name","web_search").put("phase","start").put("toolCallId","a")
+      .put("args","private").put("result","private");
+    JSONObject p=new JSONObject().put("stream","tool").put("runId","run").put("data",d);
+    require(a.apply(AgentActivity.Event.read(p))&&a.current()==AgentActivity.Task.SEARCH&&
+      !a.display().contains("private")&&!a.apply(AgentActivity.Event.read(p)),"Single activity");
+    d.put("toolCallId","b").put("name","private");
+    require(a.apply(AgentActivity.Event.read(p))&&a.current()==AgentActivity.Task.TOOL&&!a.display().contains("private"),
+      "Only safe names");
+    d.put("phase","result");
+    require(a.apply(AgentActivity.Event.read(p))&&a.current()==AgentActivity.Task.SEARCH,"Concurrent tools");
+    d.put("toolCallId","a").put("isError",true);
+    require(a.apply(AgentActivity.Event.read(p))&&a.current()==AgentActivity.Task.ERROR,"Failed tool");
+    require(a.summary().equals("Cerca web\nÚs d’una eina\nHa fallat una eina"),"Only safe labels in a summary");
+    PocketChats.Page page=new PocketChats.Page();
+    String[] first={"question","reply"};
+    page.append(first,a.summary());
+    for(int i=1;i<=24;i++)page.append(new String[]{"q","a"});
+    require(page.summary(first)==null,"Activity removed together with the oldest message");
+    require(AgentActivity.Event.read(p.put("stream","reasoning"))==null,"Reasoning ignored");
+    JSONObject row=new JSONObject().put("id","nova").put("name","Nova").put("workspace","private");
+    AgentProfiles.Directory dir=AgentProfiles.Directory.read(new JSONObject().put("agents",new JSONArray().put(row)
+      .put(new JSONObject().put("id","system").put("kind","system")).put(row).put(new JSONObject().put("id","bad:agent"))));
+    require(dir.problem.isEmpty()&&dir.names.size()==1&&"Nova".equals(dir.names.get("nova")),"Only selectable agents");
+  }
   static void basic()throws Exception{
-    realtime();
+    realtime();activityTests();
     JSONObject info=new JSONObject().put("a","main").put("b","gala").put("current",1)
       .put("provider",2).put("alternate",98765).put("revision",4294967295L);
     AgentProfiles selected=AgentProfiles.read(info);
@@ -205,6 +231,13 @@ final class NodeCheck {
     }
     for(Object invalid:new Object[]{"1",1.01,0,-1,4294967296L}){
       try{AgentProfiles.read(new JSONObject(info.toString()).put("revision",invalid));throw new AssertionError("Invalid revision");}
+      catch(JSONException expected){}
+    }
+    JSONObject three=new JSONObject(info.toString()).put("current",2).put("c","nova").put("provider",0).put("alternate",0);
+    AgentProfiles third=AgentProfiles.read(three);
+    require(third.session().equals("agent:nova:mica")&&third.select(1).select(2).same(third),"Third agent");
+    for(String invalid:new String[]{"gala","main","/bad"}){
+      try{AgentProfiles.read(three.put("c",invalid));throw new AssertionError("Invalid third ID");}
       catch(JSONException expected){}
     }
     AgentProfiles other=AgentProfiles.read(info.put("current",2));
@@ -305,7 +338,9 @@ final class NodeCheck {
       CountDownLatch ready=new CountDownLatch(1),ack=new CountDownLatch(1),upgrade=new CountDownLatch(1);
       CountDownLatch partial=new CountDownLatch(2),dictation=new CountDownLatch(2);
       BlockingQueue<byte[]> queue=new LinkedBlockingQueue<>();
+      java.util.List<AgentActivity.Task> observed=new CopyOnWriteArrayList<>();
       ClawNode n=new ClawNode(p,new ClawNode.Transport(){
+        public void activity(AgentActivity step){observed.add(step.current());}
         public boolean available(){return true;}
         public String address(){return "EE:11:22:33:44:55";}
         public boolean send(byte[] data){
@@ -434,9 +469,15 @@ final class NodeCheck {
             }catch(InterruptedIOException expected){}
           }
         }
+        observed.clear();
         String answer=brain.ask(question,"",new JSONArray(),"ca");
         require(n.chatReady()&&answer.equals("node-ok"),"Wrong conversation or agent unavailable");
-        if(testSwitch)switchAgent(runner,n,0);
+        if(testSwitch){
+          require(observed.equals(java.util.Arrays.asList(AgentActivity.Task.WORKSPACE,AgentActivity.Task.CONTEXT,
+            AgentActivity.Task.MODEL,AgentActivity.Task.SEARCH,AgentActivity.Task.WAIT))
+            &&n.activity()==null,"Show only this run's tools and clear them on completion");
+          switchAgent(runner,n,0);
+        }
         runner.runOnMainSync(n::reset);
         p.edit().commit();
         if(!first)p.edit().clear().commit();

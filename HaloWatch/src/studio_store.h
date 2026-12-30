@@ -24,7 +24,7 @@ inline unsigned read16(const uint8_t *p){return unsigned(p[0])|(unsigned(p[1])<<
 inline uint32_t read32(const uint8_t *p){return read16(p)|(uint32_t(read16(p+2))<<16);}
 inline void write32(uint8_t *p,uint32_t n){write16(p,n);write16(p+2,n>>16);}
 inline bool validSize(unsigned slot,unsigned n) {
-  if(slot==petSlot)return Pet::packetSize(n);
+  if(isPet(slot))return Pet::packetSize(n);
   return slot==menuSlot?n==2:(slot<Mini::slots || isFace(slot)) && n && n<=Scene::maxBytes;
 }
 enum Read { Missing, Ok, Invalid, Retry };
@@ -36,7 +36,7 @@ struct Record {
 };
 inline void pack(uint8_t (&h)[extended],unsigned slot,const uint8_t *body,unsigned n,const Mini::State &state) {
   const bool app=slot<Mini::slots && Scene::packed(body,n);
-  const bool large=slot==petSlot && n>65535;
+  const bool large=isPet(slot) && n>65535;
   memcpy(h,large?"MW3":app?"MW2":"MW1",3);h[3]=uint8_t(slot);
   write16(h+4,n);
   for(unsigned i=0;i<3;i++)write16(h+6+2*i,state.reg[i]);
@@ -48,7 +48,7 @@ inline void pack(uint8_t (&h)[extended],unsigned slot,const uint8_t *body,unsign
   write32(h+length-4,checksum(h,length-4));
 }
 inline bool unpack(Record &out,unsigned slot,const uint8_t (&h)[extended],size_t size) {
-  const bool large=slot==petSlot && !memcmp(h,"MW3",3);
+  const bool large=isPet(slot) && !memcmp(h,"MW3",3);
   out.size=large?read32(h+4):read16(h+4);
   const unsigned length=prefix(h);
   if((large?out.size<=65535:(memcmp(h,"MW1",3) && (slot>=Mini::slots || memcmp(h,"MW2",3)))) ||

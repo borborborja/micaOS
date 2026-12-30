@@ -84,7 +84,7 @@ unsigned sourceCount();
 bool readSource(unsigned n,Source &out);
 const char *registerSource(const Source &entry,bool commit);
 void removeSource(const Source &entry);
-void request(const Source &entry,bool add,const Item *item=nullptr);
+void request(const Source &entry,bool add,const Item *item=nullptr,unsigned petSlot=Studio::petSlot);
 bool copyIndex(Index &out);
 void manage(unsigned slot,uint32_t crc,bool select);
 void cancel();
@@ -109,7 +109,7 @@ inline const char *registerSource(const Source &entry,bool commit){
   return result;
 }
 inline void removeSource(const Source &s){simulatedView={problem(simulated.change(s,true))};}
-inline void request(const Source &,bool,const Item * =nullptr){simulatedView={Phase::Demo};}
+inline void request(const Source &,bool,const Item * =nullptr,unsigned=Studio::petSlot){simulatedView={Phase::Demo};}
 inline bool copyIndex(Index &){return false;}
 inline void manage(unsigned slot,uint32_t crc,bool select){simulatedView={review.manage(slot,crc,select)};}
 inline void cancel(){Studio::cancel(Studio::Link::Catalogue);simulatedView={};}

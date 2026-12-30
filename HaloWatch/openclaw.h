@@ -628,6 +628,7 @@ static void claw_layout(const HaloView &v) {
       default:if(n.thinking)state=claw_status(Thinking);break;
     }
   }
+  if(direct && n.thinking && n.task!=Mica::Node::Task::None)hint=NodeScreen::activity(n.task);
   if(n.active && n.chat && !n.profiles.viaPhone() && n.voiceMode!=Mica::Node::VoiceMode::Legacy &&
      !busy && !pressing && ((mobile && !phone.status[0]) || (direct && n.voice==Voice::Idle)))
     hint=NodeScreen::voiceLabel(n.voiceMode);

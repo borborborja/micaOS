@@ -51,7 +51,7 @@ final class StudioSerial implements Closeable {
   }
   private static void encode(StringBuilder packet,byte[] frame)throws IOException{
     if(frame.length<10||frame.length>172||frame[0]!='@'||"?DKS+:=-X".indexOf(frame[1])<0||
-       (frame[1]=='+'&&(frame.length<11||"PAF".indexOf(frame[10])<0)))
+       (frame[1]=='+'&&(frame.length<11||"PUVAF".indexOf(frame[10])<0)))
       throw new IOException("Aquesta opció necessita Bluetooth o Wi-Fi.");
     for(int i=0;i<frame.length;i+=36){
       int end=Math.min(frame.length,i+36);
@@ -62,7 +62,14 @@ final class StudioSerial implements Closeable {
   void send(byte[] frame)throws IOException{
     StringBuilder packet=new StringBuilder();
     encode(packet,frame);
-    if(!"OK".equals(exchange(packet.toString())))throw new IOException("Falta la confirmació del paquet USB.");
+    // Only the read-only extended inventory can fall back. An old watch
+    // explicitly rejects @?…3; never replay a write or an ambiguous timeout.
+    if(frame.length==11&&frame[1]=='?'&&frame[10]=='3'){
+      port.write(packet.toString().getBytes(US_ASCII));
+      String result=response(true);
+      if("1".equals(result)){send(Arrays.copyOf(frame,10));return;}
+      if(!"OK".equals(result))throw new IOException("Falta la confirmació de la llista USB.");
+    }else if(!"OK".equals(exchange(packet.toString())))throw new IOException("Falta la confirmació del paquet USB.");
     pending=frame[1]!='X';
   }
   // Only @: data frames may be grouped. Keep the start, commit, approval

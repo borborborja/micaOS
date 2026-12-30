@@ -32,7 +32,7 @@ function checkedPets(pets){
 }
 async function validated(data,overlays=new Map()){
   const bad=()=>new Error("El perfil conté dades incompatibles. Es conserva la sessió actual.");
-  if(data?.version!==1||!Array.isArray(data.files)||![10,14].includes(data.files.length)||!data.radio||!data.voice)throw bad();
+  if(data?.version!==1||!Array.isArray(data.files)||![10,14,16].includes(data.files.length)||!data.radio||!data.voice)throw bad();
   const network=MicaWireless.credentials(MicaWireless.profile(data.radio)),shelf=checkedPets(data.pets);
   const v=data.voice;
   if(!["talk","agent"].includes(v.engine)||!Object.keys(voiceOptions()).every(k=>typeof v[k]==="string"&&v[k].length<=1024&&
@@ -41,7 +41,7 @@ async function validated(data,overlays=new Map()){
   const guest=await createSimulator(program,localTime(0));
   for(const [slot,raw] of data.files.entries()){
     if(raw==="")continue;
-    if(typeof raw!=="string"||raw.length>(slot===8?1048576+32:70000))throw bad();
+    if(typeof raw!=="string"||raw.length>([8,14,15].includes(slot)?1048576+32:70000))throw bad();
     const file=decode(raw);
     scratch(guest,slot).set(file);
     if(!guest.webLoad(slot,file.length))throw bad();

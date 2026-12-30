@@ -33,7 +33,7 @@ const MicaWire=(()=>{
   }
   function limit(name){
     if(name==="settings.json")return 4096;
-    if(name==="slot-08.mw")return 768*1024+24;
+    if(/^slot-(08|14|15)\.mw$/.test(name))return 768*1024+24;
     if(/^slot-(0\d|1[0-3])\.mw$/.test(name))return 51400;
     if(/^R\d{3,10}\.(mca|pcm)$/.test(name))return 0xfe0000;
     if(name==="music.hwm")return 0x700000;

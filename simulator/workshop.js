@@ -65,7 +65,7 @@ function workshopDemo(g,el,go,canvas){
     launched=true;controls.hidden=true;box.hidden=false;
     if(page){page.changeTab(tab);page.visible(true)}
     else page=makeWorkshop(host,{
-      tab,preview:g,appFirst:location.hash.slice(1),dock:MicaStage.attach,online:true,casaFirst:["#casa","#camera"].includes(location.hash),cameraFirst:location.hash==="#camera",send:source.send,read:source.read,wait:50,busy:toggle,
+      tab,pets:{extended:true},preview:g,appFirst:location.hash.slice(1),dock:MicaStage.attach,online:true,casaFirst:["#casa","#camera"].includes(location.hash),cameraFirst:location.hash==="#camera",send:source.send,read:source.read,wait:50,busy:toggle,
       approval(){host.scrollTop=0;bringWatch()},
       open(slot){go(11+slot);bringWatch()},
       changedPet(){

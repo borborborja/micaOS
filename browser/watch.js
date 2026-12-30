@@ -155,7 +155,7 @@ function openStudio(sub,physical=false){
     wristDraft=null;
     studio=makeWorkshop($("studio"),{...taskBridge,...webShop(true),
       homeDraft,backup:true,networkLabels:true,
-      tab:sub||"apps",preview:g,dock:MicaStage.attach,online:true,library:petLibrary,keys:true,firmware:dev.info.version,...bleService(dev),
+      tab:sub||"apps",preview:g,dock:MicaStage.attach,online:true,library:petLibrary,keys:true,firmware:dev.info.version,...bleService(dev),pets:{extended:true},
       networkChanged(state){if(radio===dev){dev.info.wifi=String(+(state.enabled&&state.rows.length>0));displayBLE(dev)}},
       layout(state){if(radio===dev){dev.appearance.face=Number(state.face);displayBLE(dev)}},
       busy(){queueMicrotask(micUI)},
@@ -165,7 +165,7 @@ function openStudio(sub,physical=false){
     return;
   }
   studio=makeWorkshop($("studio"),{...taskBridge,...webShop(false),
-    tab:sub||"apps",preview:g,dock:MicaStage.attach,online:true,live:true,library:petLibrary,
+    tab:sub||"apps",pets:{extended:true},preview:g,dock:MicaStage.attach,online:true,live:true,library:petLibrary,
     send:source.send,read:source.read,wait:50,
     open(slot){go(11+slot);bringWatch()},
     configureHome(){showTab("home")},
@@ -174,7 +174,7 @@ function openStudio(sub,physical=false){
     changedPet(){if(!prefsDirty)loadSettings()},
     changed(op){
       if(op==="-"&&g.webHome()<0&&previousHost){clearEditor();tickets.clear()}
-      if(["P","F","S","-","L"].includes(op))go(20);
+      if(["P","U","V","F","S","-","L"].includes(op))go(20);
       else if(op==="A"||op==="M")go(21);
       touchProfile();updateOverview();
     }

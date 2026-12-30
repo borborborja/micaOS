@@ -404,16 +404,36 @@ final class NetsimCheck {
     stage("Verified MPX2 through WebView, phone library, encrypted GATT and watch readback");
   }
   private void workshop()throws Exception{
-    test.runOnMainSync(screen::openWorkshop);
+    test.runOnMainSync(()->{
+      // The BLE host builds the real Studio but has no OTA partitions.
+      screen.link.installed=UpdateWire.announcement("3900015.18");
+      screen.openWorkshop();
+    });
     StudioCheck studio=new StudioCheck(test,screen);
     studio.until("!$('adopt').disabled && !$('pets').inert && $('samples').children.length===3",220);
     smooth(studio);
-    studio.js("[...$('samples').children].find(x=>x.textContent.includes('Troc')).querySelector('button').click()");
-    studio.until("$('petName').value==='Troc' && !$('quickSend').disabled");
-    studio.js("$('quickSend').click()");
-    decide("3-972bc072",true);
-    studio.until("$('status').textContent.includes('ja viu') && !$('pets').inert");
-    stage("Verified Troc on watch and after inventory refresh");
+    studio.until("$('petTargets').querySelectorAll('button:enabled').length===3");
+    for(String[] pet:new String[][]{{"1","Troc","972bc072"},{"2","Nuc","8452632e"}}){
+      studio.js("$('petTargets').querySelectorAll('button')["+pet[0]+"].click()");
+      studio.js("[...$('samples').children].find(x=>x.textContent.includes('"+pet[1]+"')).querySelector('button').click()");
+      studio.until("$('petName').value==='"+pet[1]+"' && !$('quickSend').disabled");
+      studio.js("$('quickSend').click()");
+      decide("3-"+pet[2],true);
+      studio.until("$('status').textContent.includes('ja viu') && !$('pets').inert && "+
+        "$('petOnWatch').textContent.includes('"+pet[2]+"')");
+    }
+    studio.until("['Sol','Troc','Nuc'].every(p=>$('petTargets').textContent.includes(p))");
+    studio.js("$('petTargets').querySelectorAll('button')[1].click()");
+    studio.js("$('petOnWatch').querySelector('.danger').click()");
+    decide("4-972bc072",true);
+    studio.until("!$('pets').inert && !$('petTargets').textContent.includes('Troc') && "+
+      "['Sol','Nuc'].every(p=>$('petTargets').textContent.includes(p))");
+    PetShelf shelf=new PetShelf(app);
+    for(int i=0;i<3;i++){
+      String id=(String)shelf.run(new org.json.JSONObject().put("op","selected").put("profile",i));
+      require(i==0?!id.isEmpty():i==1?id.isEmpty():id.equals("8452632e"),"Selected Pocket avatar "+i);
+    }
+    stage("Three pets on the watch, matching Pocket avatars and independent removal");
     studio.catalogueApp("aigua");
     decide("0-d2bb59ed",true);
     studio.leaveStore();

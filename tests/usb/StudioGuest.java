@@ -50,6 +50,7 @@ public final class StudioGuest implements EspUsb.Port {
     int seq=1;
     try(StudioSerial usb=new StudioSerial(new StudioGuest())){
       usb.open();
+      java.util.Map<Integer,String> pets=new java.util.LinkedHashMap<>();
       for(String entry:args){
         String[] parts=entry.split(",",3);
         String type=parts[0],crc=parts[1],id=hex(seq++,8);
@@ -74,9 +75,17 @@ public final class StudioGuest implements EspUsb.Port {
         usb.send(("@="+id).getBytes(US_ASCII));
         receive(usb,id);
         id=hex(seq++,8);
-        usb.send(("@?"+id).getBytes(US_ASCII));
+        int slot=type.equals("P")?8:type.equals("U")?14:type.equals("V")?15:0;
+        if(slot!=0)pets.put(slot,crc);
+        usb.send(("@?"+id+(slot!=0?"3":"")).getBytes(US_ASCII));
         String inventory=receive(usb,id);
         if(!inventory.contains(crc))throw new AssertionError("Missing "+type+" checksum");
+        for(java.util.Map.Entry<Integer,String> pet:pets.entrySet()){
+          boolean installed=false;
+          for(String row:inventory.split("\n"))
+            if(row.startsWith("P|")&&row.contains("|"+pet.getValue()+"|")&&row.endsWith("|"+pet.getKey()))installed=true;
+          if(!installed)throw new AssertionError("Lost pet in "+pet.getKey());
+        }
         System.err.println("USB "+type+" · "+data.length+" bytes · checked "+crc+
             " in "+(System.nanoTime()-start)/1000000+" ms");
       }

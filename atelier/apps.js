@@ -119,7 +119,7 @@ function renderApps() {
   if(!device)return;
   for(const [title,bytes] of [
     ["Fitxers disponibles",device.free],["Contingut de les apps",device.items.reduce((sum,a)=>sum+a.size,0)],
-    ["Mascota",device.custom?.size||0],
+    ["Mascotes",device.pets.filter(Boolean).reduce((sum,p)=>sum+p.size,0)],
     ...(!device.demo?[["RAM interna lliure",device.heap],["Mínim des de l’inici",device.minimum],["PSRAM lliure",device.psram]]:[])
   ]) {
     const line=el("div","info");

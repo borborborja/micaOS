@@ -16,6 +16,14 @@ final class WristVoice {
   WristVoice(Link owner){link=owner;}
   boolean active(){return turn!=null&&turn.capturing;}
   boolean busy(){return turn!=null;}
+  String question(String key){
+    return turn!=null&&turn.key.equals(key)&&turn.pending!=null&&turn.allowed()?turn.pending:null;
+  }
+  boolean progress(AgentActivity activity){
+    if(turn==null||!turn.node||turn.pending==null||!turn.allowed())return false;
+    turn.steps=activity.summary();
+    return true;
+  }
 
   private boolean authorized(){
     return WristService.keeping(link)&&link.permanent()&&link.authorized(Link.ALWAYS)&&
@@ -46,7 +54,10 @@ final class WristVoice {
   }
   void cancel(){
     Turn old=turn;turn=null;
-    if(old!=null)old.stop();
+    if(old!=null){
+      old.stop();
+      if(old.pending!=null&&link.ui!=null)link.ui.wristProgress(old.key);
+    }
   }
   void send(byte[] pcm,String language){turn.send(pcm,language);}
 
@@ -57,6 +68,11 @@ final class WristVoice {
     final boolean play,node;
     final int wire,mode;
     boolean capturing=true;
+    String pending,steps="";
+    void pending(String caption){
+      pending=caption;
+      if(link.ui!=null)link.ui.wristProgress(key);
+    }
     Thread worker;
     SpeechOutput reader;
     final Runnable timeout=()->{
@@ -98,6 +114,7 @@ final class WristVoice {
         link.send("ARevisa el mode i el permís de veu a Pocket");done();return;
       }
       DebugLog.record(Step.SERVICE_VOICE,node?mode:0);
+      if(node)pending(mode==NodeVoice.NOTE?"Nota de veu · Mica":"Pregunta de veu · Mica");
       link.send(mode==NodeVoice.NOTE?"A"+NodeVoice.progress(language,false):
         mode==NodeVoice.REALTIME?"AOpenClaw Realtime…":node?"ADictant a OpenClaw…":"ADictant al pont…");
       main.postDelayed(timeout,87500);
@@ -140,6 +157,7 @@ final class WristVoice {
         else{link.send("AObre Pocket per confirmar l’ordre local");link.send("D");}
         return;
       }
+      if(node)pending(question);
       link.send("A"+Alerts.clean(question,110));link.send("APensant…");
       String memory=brain.reference();
       JSONArray history=link.chats.page(key).history();
@@ -172,7 +190,8 @@ final class WristVoice {
         DebugLog.record(Step.ANSWER,route.index);
         String text=result.answer.isEmpty()?"Resposta de veu":result.answer;
         String caption=result.question.isEmpty()?(mode==NodeVoice.NOTE?"Nota de veu · Mica":"Pregunta de veu"):result.question;
-        link.chats.page(key).append(new String[]{caption,text});
+        pending=null;
+        link.chats.page(key).append(new String[]{caption,text},steps);
         if(link.ui!=null)link.ui.backgroundAnswer(key);
         link.reply(result.question,text);
         if(!play||!link.prefs.getBoolean("read",true)){done();return;}

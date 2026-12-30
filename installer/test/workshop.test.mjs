@@ -71,6 +71,29 @@ async function exportPet(page,click,format="MPX1"){
   else assert.equal(Pet.mpxInfo(bytes).count,bytes[4]);
   return bytes;
 }
+test("Three profile companions · separate approvals, inventory, replacement and removal",async t=>{
+  const {page,get,click,status,approve}=await workshop(t,"mascotes",360);
+  const target=i=>get("#petTargets button").nth(i);
+  assert.equal(await get("#petTargets button").count(),3);
+  const assign=async(i,name)=>{
+    await target(i).click();
+    assert.equal(await target(i).getAttribute("aria-pressed"),"true");
+    await get("#petName").fill(name);
+    await click("#adopt");await approve();
+    await status(/ja viu al rellotge/);
+    assert.match(await get("#petOnWatch").textContent(),new RegExp(name));
+  };
+  await assign(0,"Sol");
+  await assign(1,"Gala");
+  await assign(2,"Lluna");
+  assert.equal(await page.locator("#name").inputValue(),"Sol");
+  await target(1).click();
+  assert.match(await get("#petOnWatch").textContent(),/Gala/);
+  await click("#petOnWatch .danger");await approve();await status(/recuperat/);
+  assert.equal(await get("#petOnWatch .row").count(),0);
+  await target(2).click();assert.match(await get("#petOnWatch").textContent(),/Lluna/);
+  await target(0).click();assert.match(await get("#petOnWatch").textContent(),/Sol/);
+});
 test("create offline, name, edit, save, reject, adopt and restore an animated companion",async t=>{
   const {page,get,click,status,approve,screen}=await workshop(t);
   assert.equal(await get("#species option").count(),14);

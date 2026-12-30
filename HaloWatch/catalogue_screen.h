@@ -1,5 +1,6 @@
 #pragma once
 #include "src/catalogue.h"
+#include "src/node.h"
 #include "wifi_request.h"
 #include "wifi_screen.h"
 
@@ -43,6 +44,14 @@ static Type group;
 static unsigned sheet,total,pick,keyboard;
 static bool local,invalid;
 static int slot;
+static unsigned petProfile;
+static const char *profileName(unsigned index,char (&out)[80]){
+  const auto p=Mica::Node::status().profiles;
+  const auto *label=tr({"Profile","Perfil","Perfil","Profilo"});
+  if(p.enabled(index))snprintf(out,sizeof(out),"%s %u · %s",label,index+1,p.label(index));
+  else snprintf(out,sizeof(out),"%s %u",label,index+1);
+  return out;
+}
 static uint32_t fingerprint;
 static bool fresh,upgrade,active;
 static void leave(){
@@ -63,21 +72,22 @@ static unsigned count(Type t){
   for(unsigned i=0;i<shelf->index.count;++i)if(shelf->index.items[i].kind==t)++n;
   return n;
 }
-static Type kind(unsigned id){return Studio::isFace(id)?Type::Face:id==Studio::petSlot?Type::Pet:Type::App;}
+static Type kind(unsigned id){return Studio::isFace(id)?Type::Face:Studio::isPet(id)?Type::Pet:Type::App;}
 static const Mini::Info &app(unsigned id){
   return Studio::isFace(id)?shelf->device.faces[id-Studio::firstFace]:shelf->device.apps[id];
 }
 static bool damaged(unsigned id){return shelf->device.damaged&(1u<<id);}
 static bool used(unsigned id){
-  return damaged(id) || (id==Studio::petSlot?shelf->device.pet.bytes!=0:app(id).bytes!=0);
+  return damaged(id) || (Studio::isPet(id)?shelf->device.mascot(id).bytes!=0:app(id).bytes!=0);
 }
 static unsigned pages(){return (total+2)/3;}
 static void collect(){
   total=0;
   if(page==Sources)total=Net::sourceCount()+1;
   else if(page==Installed || page==Start){
-    for(unsigned i=Studio::firstFace;i<Studio::storageSlots;i++)if(used(i))shelf->entries[total++]=i;
-    if(used(Studio::petSlot))shelf->entries[total++]=Studio::petSlot;
+    for(unsigned i=Studio::firstFace;i<Studio::firstExtraPet;i++)if(used(i))shelf->entries[total++]=i;
+    for(unsigned i=0;i<Studio::petCount;++i)
+      if(used(Studio::petAt(i)))shelf->entries[total++]=Studio::petAt(i);
     for(unsigned i=0;i<Mini::slots;i++)if(used(i))shelf->entries[total++]=i;
   }else if(page==Browse){
     for(unsigned i=0;i<shelf->index.count;++i)
@@ -93,8 +103,8 @@ static Item fromDevice(unsigned id){
   Item o{};o.kind=kind(id);
   if(damaged(id)){
     snprintf(o.title,sizeof(o.title),"#%u",id+1);
-  }else if(id==Studio::petSlot){
-    const auto &p=shelf->device.pet;
+  }else if(Studio::isPet(id)){
+    const auto &p=shelf->device.mascot(id);
     strcpy(o.title,p.name);o.bytes=p.bytes;o.crc=p.crc;o.tint=3;
   }else {
     const auto &a=app(id);
@@ -104,17 +114,22 @@ static Item fromDevice(unsigned id){
   return o;
 }
 static int match(const Item &item){
-  if(item.kind==Type::Pet)return shelf->device.pet.bytes&&item.crc==shelf->device.pet.crc?int(Studio::petSlot):-1;
+  if(item.kind==Type::Pet){
+    const auto target=Studio::petAt(petProfile);
+    const auto &pet=shelf->device.mascot(target);
+    return pet.bytes && item.crc==pet.crc?int(target):-1;
+  }
   const bool face=item.kind==Type::Face;
-  for(unsigned i=face?Studio::firstFace:0;i<(face?Studio::storageSlots:Mini::slots);i++)
+  for(unsigned i=face?Studio::firstFace:0;i<(face?Studio::firstExtraPet:Mini::slots);i++)
     if(app(i).bytes && !strcmp(app(i).id,item.id))return int(i);
   return -1;
 }
-static bool selected(int id){return id>=int(Studio::firstFace) && ui.face==4+id-int(Studio::firstFace);}
+static bool selected(int id){return Studio::isFace(id) && ui.face==4+id-int(Studio::firstFace);}
 static void detail(unsigned i){
   local=page==Installed;
   auto &item=shelf->item;
   item=local?fromDevice(i):shelf->index.items[i];
+  if(item.kind==Type::Pet)petProfile=local?Studio::petNumber(i):Mica::Node::status().profiles.current;
   slot=local?int(i):match(item);
   const Item saved=slot<0?Item{}:fromDevice(unsigned(slot));
   fingerprint=saved.crc;
@@ -214,7 +229,7 @@ static void update(float){
       if(Net::running()){result=Phase::Busy;page=Result;}
       else {
         const auto &s=operation==Install?shelf->source:shelf->chosen;
-        Net::request(s,operation==Add,operation==Install?&shelf->item:nullptr);
+        Net::request(s,operation==Add,operation==Install?&shelf->item:nullptr,Studio::petAt(petProfile));
         page=Working;
       }
       radio.cancel();
@@ -257,7 +272,12 @@ static void update(float){
       if(page==Confirm)begin(Forget);else page=Confirm;
     }
   }else if(page==Detail){
-    if(action() && tapped(CX,248,316,61))begin(canActivate()?Activate:Install);
+    if(!local && shelf->item.kind==Type::Pet && tapped(CX,151,341,59)){
+      petProfile=(petProfile+1)%Studio::petCount;
+      slot=match(shelf->item);fresh=slot<0;
+      fingerprint=fresh?0:fromDevice(unsigned(slot)).crc;
+      upgrade=active=false;
+    }else if(action() && tapped(CX,248,316,61))begin(canActivate()?Activate:Install);
     else if(!fresh && tapped(CX,317,284,58))begin(Remove);
   }else if(page==Result && tapped(CX,300,284,60)){
     if((result==Phase::Full || result==Phase::Space) && operation==Install)list(Installed);
@@ -334,6 +354,8 @@ static void listing(Layer &l){
       else if(selected(matchId))note=tr({"Active face","Esfera activa","Esfera activa","Quadrante attivo"});
       else if(page==Browse)note=tr({"Installed","Instalado","Instal·lat","Installato"});
     }
+    char who[80];
+    if(page==Installed && item.kind==Type::Pet && item.bytes)note=profileName(Studio::petNumber(id),who);
     row(l,i,item.title,note,item.bytes?Mica::accents[item.tint]:warn);
   }
 }
@@ -346,14 +368,20 @@ static void describe(Layer &l){
   const char *note=item.subtitle;
   if(!item.bytes)note=tr({"Damaged file","Archivo dañado","Fitxer malmès","File danneggiato"});
   else if(active && !upgrade)note=tr({"Active face","Esfera activa","Esfera activa","Quadrante attivo"});
-  else if(item.kind==Type::Pet && fresh && used(Studio::petSlot))
-    note=tr({"Replaces your current pet","Sustituye a tu mascota","Canvia la mascota actual","Sostituisce la mascotte"});
   else if(!fresh && !upgrade && !canActivate())
     note=tr({"Installed","Instalado","Instal·lat","Installato"});
-  l.label(t24,note,CX,151,TEXT,.95f,359);
+  if(item.kind==Type::Pet){
+    char who[80];profileName(petProfile,who);
+    if(!local){
+      l.pill(CX,151,335,48,CARD_HI);
+      l.label(ic24,"\uf054",370,151,color,.7f);
+    }
+    l.label(t24,who,CX-(local?0:10),151,color,.95f,270);
+  }else l.label(t24,note,CX,151,TEXT,.95f,359);
   char size[49];
   if(item.bytes){
-    if(item.kind==Type::Pet)snprintf(size,sizeof(size),"%u B",unsigned(item.bytes));
+    if(item.kind==Type::Pet)snprintf(size,sizeof(size),"%u B%s",unsigned(item.bytes),
+        fresh && used(Studio::petAt(petProfile))?tr({" · Replace pet"," · Sustituir mascota"," · Substitueix mascota"," · Sostituisci mascotte"}):"");
     else snprintf(size,sizeof(size),"v%u · %u B",unsigned(item.revision),unsigned(item.bytes));
     l.label(t20,size,CX,188,DIM);
   }

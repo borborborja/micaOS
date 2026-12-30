@@ -122,17 +122,18 @@ final class BackupPlan {
   }
   private static String slot(Entry e,boolean encrypted)throws Exception{
     int slot=Integer.parseInt(e.leaf().substring(5,7));
-    byte[] b=read(e.file,slot==8?PetFormat.LIMIT+24:51400);
-    if(b.length<26||b[0]!='M'||b[1]!='W'||b[3]!=slot||!(b[2]=='1'||b[2]=='2'&&slot<8||b[2]=='3'&&slot==8))throw invalid();
+    boolean pet=slot==8||slot==14||slot==15;
+    byte[] b=read(e.file,pet?PetFormat.LIMIT+24:51400);
+    if(b.length<26||b[0]!='M'||b[1]!='W'||b[3]!=slot||!(b[2]=='1'||b[2]=='2'&&slot<8||b[2]=='3'&&pet))throw invalid();
     int at=b[2]=='2'?36:24,n=b[2]=='3'?get(b,4):(b[4]&255)+256*(b[5]&255);
     if(b[2]=='3'&&n<=65535)throw invalid();
     if(n<1||b.length!=at+n||get(b,at-8)!=crc(b,at,n)||get(b,at-4)!=crc(b,0,at-4))throw invalid();
     if(slot==9){if(n!=2)throw invalid();return "Menú d’apps";}
     if(n<5)throw invalid();
     String magic=new String(b,at,4,UTF_8);
-    if(slot==8){
+    if(pet){
       if(!PetFormat.valid(b,at))throw invalid();
-      return "Mascota · "+new String(b,at+8,b[at+6],UTF_8);
+      return (slot==8?"Mascota · ":"Mascota "+(slot-12)+" · ")+new String(b,at+8,b[at+6],UTF_8);
     }
     if(n>12288||slot>9&&!magic.equals("MIC2"))throw invalid();
     if(magic.equals("MHA1")){
@@ -157,6 +158,7 @@ final class BackupPlan {
       case "relay":return "Mica Pont i clau d’accés";
       case "lang":return "Idioma de dictat";
       case "read":return "Resposta parlada";
+      case "chatLastOnly":return "Mostra només l’última resposta";
       case "remember":return "Envia la memòria en cada consulta";
       case "nodeSpeech":return "Transcripció amb OpenClaw";
       case "relaySpeech":return "Transcripció amb Mica Pont";
@@ -168,7 +170,9 @@ final class BackupPlan {
       case "allowed":return "Aplicacions amb notificacions";
       case AgendaSync.LEAD:return "Avís abans de cada cita";
       case AgendaSync.PLACE:return "Inclou el lloc de les cites";
-      case "activePet":return "Mascota activa a Pocket";
+      case "activePet":return "Mascota del perfil 1";
+      case "activePet2":return "Mascota del perfil 2";
+      case "activePet3":return "Mascota del perfil 3";
       case "shopping":return "Llista de la compra";
       case "reminders":return "Recordatoris";
       case "memory":return "Memòria de l’assistent";
@@ -188,7 +192,7 @@ final class BackupPlan {
     if(key.equals(AgendaSync.LEAD))return p.getInt(key)+" min";
     if(key.equals("allowed"))return p.getJSONArray(key).length()+" aplicacions";
     if(Arrays.asList(BackupPhone.LISTS).contains(key))return p.getString(key).length()+" caràcters";
-    if(key.equals("activePet"))return p.getString(key);
+    if(Arrays.asList(BackupPhone.PETS).contains(key))return p.getString(key);
     return p.getBoolean(key)?"Sí":"No";
   }
   static void validate(BackupArchive a)throws Exception{new BackupPlan(a);}
@@ -269,7 +273,8 @@ final class BackupPlan {
       Choice c=new Choice(entry.watch(),key,section,label,detail+size(entry.size));
       c.entries.addAll(groups.get(group));choices.add(c);
     }
-    if(p.has("activePet")&&!groups.containsKey("pocket/pets/"+p.getString("activePet")+".json"))throw invalid();
+    for(String k:BackupPhone.PETS)
+      if(p.has(k)&&!groups.containsKey("pocket/pets/"+p.getString(k)+".json"))throw invalid();
     if(choices.isEmpty())throw new Problem("Aquesta còpia no conté cap element que es pugui restaurar.");
   }
   int count(){int n=0;for(Choice c:choices)if(c.selected)n++;return n;}
@@ -286,10 +291,10 @@ final class BackupPlan {
     if(count()==0)throw new Problem("Tria com a mínim un element.");
     JSONObject p=values(false,false);
     if(p.has("apiKey")&&!p.has("assistant"))throw new Problem("Per recuperar la clau, selecciona també l’assistent i el model.");
-    if(p.has("activePet")){
+    for(String key:BackupPhone.PETS)if(p.has(key)){
       boolean found=false;
-      for(Choice c:choices)if(c.selected&&!c.entries.isEmpty()&&c.entries.get(0).name.equals("pocket/pets/"+p.getString("activePet")+".json"))found=true;
-      if(!found)throw new Problem("Selecciona la mascota "+p.getString("activePet")+" o desmarca «Mascota activa a Pocket».");
+      for(Choice c:choices)if(c.selected&&!c.entries.isEmpty()&&c.entries.get(0).name.equals("pocket/pets/"+p.getString(key)+".json"))found=true;
+      if(!found)throw new Problem("Selecciona la mascota "+p.getString(key)+" o desmarca l’assignació del perfil.");
     }
   }
   void restoreWatch(BackupWire wire)throws Exception{

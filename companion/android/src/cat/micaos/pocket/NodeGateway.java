@@ -9,6 +9,7 @@ import java.net.URI;
 import java.util.Collections;
 import java.util.UUID;
 import java.util.ArrayList;
+import cat.micaos.pocket.AgentProfiles.Directory;
 import java.util.function.Consumer;
 
 // One TLS session. Each challenge goes to the watch; a signed connect can
@@ -19,6 +20,7 @@ final class NodeGateway extends WebSocketClient {
     void grant(NodeGateway socket,JSONObject auth);
     void down(NodeGateway socket,String why);
     void accepted(NodeGateway socket,String run);
+    default void activity(NodeGateway socket,AgentActivity.Event event){}
     void answer(NodeGateway socket,String run,String text,NodeDictation.Result voice);
     void liveAnswer(NodeGateway socket,String run,PocketRelay.Reply reply,String problem);
   }
@@ -34,24 +36,29 @@ final class NodeGateway extends WebSocketClient {
   private boolean sent,hello,closed;
   private String active="";
   private String destination=SESSION,listing="";
-  private Consumer<ArrayList<String>> listed;
+  private final ArrayList<Consumer<Directory>> listed=new ArrayList<>();
   String session(){return destination;}
   void target(AgentProfiles profiles){
     if(!chat||!active.isEmpty())throw new IllegalStateException();
     destination=profiles.session();
   }
-  void listAgents(Consumer<ArrayList<String>> callback){
-    if(!chat||closed||!hello||!listing.isEmpty()){callback.accept(new ArrayList<>());return;}
+  void listAgents(Consumer<Directory> callback){
+    if(!chat||closed||!hello){callback.accept(Directory.offline());return;}
+    if(listed.size()>=8){callback.accept(new Directory("Espera que acabi la consulta."));return;}
+    listed.add(callback);
+    if(!listing.isEmpty())return;
     String id="agents-"+UUID.randomUUID();
-    listing=id;listed=callback;
+    listing=id;
     try{send(request(id,"agents.list",new JSONObject()).toString());}
-    catch(Exception e){listed=null;listing="";callback.accept(new ArrayList<>());return;}
-    main.postDelayed(()->{if(listing.equals(id))deliverAgents(null);},5000);
+    catch(Exception e){deliverAgents(Directory.offline());return;}
+    main.postDelayed(()->{
+      if(listing.equals(id))deliverAgents(new Directory("OpenClaw triga massa a respondre."));
+    },8000);
   }
-  private void deliverAgents(JSONObject payload){
-    Consumer<ArrayList<String>> result=listed;
-    listed=null;listing="";
-    if(result!=null)result.accept(AgentProfiles.ids(payload));
+  private void deliverAgents(Directory result){
+    ArrayList<Consumer<Directory>> callbacks=new ArrayList<>(listed);
+    listed.clear();listing="";
+    for(Consumer<Directory> cb:callbacks)cb.accept(result);
   }
   private NodeDictation speech;
   private NodeRealtime live;
@@ -73,6 +80,17 @@ final class NodeGateway extends WebSocketClient {
       String type=msg.optString("type"),event=msg.optString("event");
       // The gateway can broadcast many unrelated events. Never persist,
       // display or forward them, including its initial snapshot.
+      JSONObject p=msg.optJSONObject("payload");
+      if(chat&&"event".equals(type)&&("agent".equals(event)||
+          "chat".equals(event)&&p!=null&&"status".equals(p.opt("state")))){
+        // Drop the payload on the reader thread, including all reasoning deltas.
+        AgentActivity.Event step="agent".equals(event)?AgentActivity.Event.read(p):AgentActivity.Event.status(p);
+        if(step!=null)main.post(()->{
+          if(hello&&!closed&&speech==null&&live==null&&active.equals(step.run)&&
+              (step.session==null||destination.equals(step.session)))listener.activity(this,step);
+        });
+        return;
+      }
       if("event".equals(type)&&!("connect.challenge".equals(event)||
           chat&&"talk.event".equals(event)||(chat?"chat":"node.invoke.request").equals(event)))return;
       if("res".equals(type)&&!("connect".equals(msg.optString("id"))||
@@ -85,7 +103,7 @@ final class NodeGateway extends WebSocketClient {
   void end(){
     if(closed)return;
     closed=true;active="";stopSpeech();
-    if(!listing.isEmpty())main.post(()->deliverAgents(null));
+    if(!listing.isEmpty())main.post(()->deliverAgents(Directory.offline()));
     close();
     // When TLS stalls before upgrade, close() alone can leave a reader.
     main.postDelayed(()->{
@@ -149,7 +167,14 @@ final class NodeGateway extends WebSocketClient {
       }
       if(!hello)return;
       if(chat&&"res".equals(type)&&!listing.isEmpty()&&listing.equals(msg.optString("id"))){
-        deliverAgents(msg.optBoolean("ok")?p:null);return;
+        if(msg.optBoolean("ok"))deliverAgents(Directory.read(p));
+        else{
+          JSONObject error=msg.optJSONObject("error");
+          String code=error==null?"":error.optString("code");
+          deliverAgents(new Directory("UNAVAILABLE".equals(code)?"OpenClaw no està disponible.":
+            "El servidor ha rebutjat la consulta d’agents. Revisa els permisos del xat."));
+        }
+        return;
       }
       if(!chat&&"event".equals(type)&&"node.invoke.request".equals(event)){
         JSONObject response=info(p,device);

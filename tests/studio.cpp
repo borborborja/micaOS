@@ -72,7 +72,7 @@ static void approve(const string &expected="+",bool yes=true) {
   assert(next()==expected && !busy());
 }
 static Catalog all(){Catalog c;catalog(c);return c;}
-static string drop(int slot,uint32_t crc){return "@-deadbeef"+std::to_string(slot)+hex(crc);}
+static string drop(int slot,uint32_t crc){return "@-deadbeef"+hex(slot,1)+hex(crc);}
 static string smoothAtlas(unsigned frames,unsigned unit){
   string atlas(Pet::detailHeader+2*frames,'\0');
   atlas.replace(0,4,"MPX2");atlas[4]=char(frames);atlas[6]=3;atlas[7]=char(unit);
@@ -427,7 +427,7 @@ static void designs() {
   auto fifth=map;fifth.replace(fifth.find("marea"),5,"white");
   transfer(fifth,'F');assert(next()=="!faces");
   transfer(map,'F');assert(next()=="!version");
-  assert(!send("@Sdeadbeef900000000") && !send("@-deadbeefeffffffff"));
+  assert(!send("@Sdeadbeef900000000") && !send("@-deadbeefgffffffff"));
   assert(send("@Sdeadbeefa00000000") && next()=="!stale");
   auto id=all().faces[0].crc;
   assert(send("@Sdeadbeefa"+hex(id)));approve();
@@ -729,6 +729,40 @@ int main() {
   assert(send("@?deadbeef") && next().find("H|415|")==0);
   for(unsigned i=0;i<8;i++)assert(next().find("A|"+std::to_string(i)+"|")==0);
   assert(next().find("P|51326|")==0 && next()=="=");
+  // Three independent profile portraits, including a large smooth atlas.
+  auto second=atlas;
+  second.replace(8,3,"Llu");
+  const auto third=smoothAtlas(73,12);
+  auto addPortrait=[&](char code,const string &body,unsigned index){
+    transfer(body,code);
+    auto review=request();
+    assert(review.kind==Kind::Adopt && review.slot==petAt(index));
+    assert(decide(review.token,true) && next()=="+");
+    assert(all().mascot(petAt(index)).crc==checksum(body.data(),body.size()));
+  };
+  addPortrait('U',second,1);addPortrait('V',third,2);
+  assert(!isFace(14) && isPet(15) && !isPet(16) && !isPet(9));
+  assert(!send("@Sdeadbeefe00000000") && !send("@-deadbeef900000000"));
+  Fixture::reboot();
+  assert(!strcmp(Mica::prefs.name,"Gat") && all().pet.crc==petCRC);
+  assert(pose(out,Mica::Idle,Mica::Tone::Calm,500,0,false,1));
+  assert(pose(out,Mica::Idle,Mica::Tone::Calm,500,0,false,2) && out.detail);
+  assert(!pose(out,Mica::Idle,Mica::Tone::Calm,500,0,false,3));
+  assert(send("@?deadbeef3"));auto header=next();
+  assert(header.substr(header.size()-2)=="|3");
+  for(unsigned i=0;i<8;i++)assert(next().find("A|"+std::to_string(i)+"|")==0);
+  assert(next().find("|Gat|8")!=string::npos && next().find("|Llu|14")!=string::npos &&
+         next().find("|Sol|15")!=string::npos && next()=="=");
+  assert(send("@?deadbeef"));next();
+  for(unsigned i=0;i<8;i++)next();
+  assert(next().find("|Gat")!=string::npos && next()=="=");
+  assert(send(drop(14,petCRC)) && next()=="!stale");
+  assert(send(drop(14,all().mascot(14).crc)));approve();
+  assert(!all().mascot(14).bytes && all().mascot(15).bytes && all().pet.crc==petCRC);
+  Fixture::damage(15);Fixture::reboot();
+  assert(all().damaged==32768 && !all().mascot(15).bytes && all().pet.crc==petCRC);
+  assert(send(drop(15,0)));approve();
+  assert(all().damaged==0 && !strcmp(Mica::prefs.name,"Gat"));
   checkSmooth(petCRC);assert(!strcmp(Mica::prefs.name,"Mica") && !all().pet.bytes);
   Fixture::damage(4);Fixture::reboot();
   assert(!open(4) && (all().damaged==16));

@@ -37,7 +37,8 @@ const MicaArchive=(()=>{
       return "Gravació "+name;
     }
     const slot=+name.slice(5,7),at=b[2]===50?36:24,n=b[2]===51?get(b,4):read16(b,4);
-    if(b.length<26||text(0,2)!=="MW"||b[3]!==slot||!(b[2]===49||b[2]===50&&slot<8||b[2]===51&&slot===8&&n>65535)||
+    const pet=[8,14,15].includes(slot);
+    if(b.length<26||text(0,2)!=="MW"||b[3]!==slot||!(b[2]===49||b[2]===50&&slot<8||b[2]===51&&pet&&n>65535)||
        b.length!==at+n||get(b,at-8)!==crc(b.subarray(at))||get(b,at-4)!==crc(b.subarray(0,at-4)))throw bad();
     if(slot===9){
       if(n!==2)throw bad();
@@ -45,8 +46,8 @@ const MicaArchive=(()=>{
     }
     if(n<5)throw bad();
     const type=text(at,4);
-    if(slot===8){
-      return "Mascota · "+MicaPet.mpxInfo(b.subarray(at)).name;
+    if(pet){
+      return (slot===8?"Mascota · ":"Mascota "+(slot-12)+" · ")+MicaPet.mpxInfo(b.subarray(at)).name;
     }
     if(n>12288||slot>9&&type!=="MIC2")throw bad();
     if(type==="MTS1")return "Tasques i llista";

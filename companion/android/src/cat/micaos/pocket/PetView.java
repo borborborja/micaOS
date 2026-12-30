@@ -31,13 +31,25 @@ final class PetView extends View {
     pixels=new int[156*unit*unit];
     indices=smooth?new byte[pixels.length]:null;
     palette=new int[smooth?256:16];
+    colors(pet,palette,smooth);
+    brush.setFilterBitmap(smooth);
+    setFocusable(true);setClickable(true);
+    setContentDescription(name(pet)+" · Toca per saltar");
+  }
+  private static void colors(byte[] pet,int[] palette,boolean smooth){
     for(int i=1;i<palette.length;i++){
       int p=32+3*(i&63),alpha=smooth?Math.round(((i>>6)+1)*255/4f):255;
       palette[i]=Color.argb(alpha,pet[p]&255,pet[p+1]&255,pet[p+2]&255);
     }
-    brush.setFilterBitmap(smooth);
-    setFocusable(true);setClickable(true);
-    setContentDescription(name(pet)+" · Toca per saltar");
+  }
+  static Bitmap thumbnail(byte[] pet){
+    if(pet==null)return null;
+    boolean smooth=PetFormat.smooth(pet);
+    int u=PetFormat.unit(pet);
+    int[] pixels=new int[156*u*u],palette=new int[smooth?256:16];
+    colors(pet,palette,smooth);
+    PetFormat.draw(pet,0,smooth?new byte[pixels.length]:null,palette,pixels);
+    return Bitmap.createBitmap(pixels,12*u,13*u,Bitmap.Config.ARGB_8888);
   }
   static int sector(float x,float y){return (16+(int)Math.round(Math.atan2(x,-y)*8/Math.PI))%16;}
   private void point(MotionEvent event){

@@ -140,6 +140,7 @@ final class VoiceSetup {
       else if(next==1&&link.installed!=null&&link.installed.beta>=15)
         ui.label(pane,"Toca el micròfon de la Mica, espera «Escoltant», parla i toca «Envia». També pots mantenir premut el nom i deixar-lo anar per enviar.",15,INK);
     }
+    if(node.offersProfiles())AgentPicker.buttons(ui,pane);
     if(here&&agent&&authorized)lockedPhone(remote,keeping,optimized,restricted,next);
     LinearLayout ai=block("1  ·  Assistent",agent);
     if(provider==0){
@@ -149,8 +150,7 @@ final class VoiceSetup {
     }else{
       ui.label(ai,node.active()&&node.profiles.external()?node.profiles.name():Brain.providers[provider],17,INK);
       if(node.active())ui.label(ai,node.status,15,nodeUp?MINT:PEACH);
-      if(node.offersProfiles())AgentPicker.buttons(ui,ai);
-      else if(nodeUp)ui.label(ai,"Per triar agents, actualitza també el rellotge.",14,MUTED);
+      if(!node.offersProfiles()&&nodeUp)ui.label(ai,"Per triar agents, actualitza també el rellotge.",14,MUTED);
       if(node.chatRecovery())ui.button(ai,"Recupera el xat",MINT,ui::recoverChat);
       if(agent)ui.button(ai,"Prova el xat escrit",INK,ui::openChat);
       ui.button(ai,node.active()&&!nodeUp?"Revisa el node OpenClaw":"Ajustos de l’assistent",

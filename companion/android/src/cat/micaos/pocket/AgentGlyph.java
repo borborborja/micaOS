@@ -10,8 +10,9 @@ final class AgentGlyph extends Drawable {
   private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
   private int opacity=255;
   private final int slot,size;
+  private final Bitmap portrait;
   AgentGlyph(Main m,int profile,int dp){
-    slot=profile;size=m.dp(dp);
+    slot=profile;size=m.dp(dp);portrait=m.portraits[profile];
     setBounds(0,0,size,size);
     p.setStrokeCap(Paint.Cap.ROUND);
   }
@@ -26,6 +27,10 @@ final class AgentGlyph extends Drawable {
     c.drawRoundRect(x-w/2,y-h/2,x+w/2,y+h/2,r,r,p);
   }
   @Override public void draw(Canvas c){
+    if(portrait!=null){
+      p.setAlpha(opacity);p.setFilterBitmap(portrait.getWidth()>36);
+      c.drawBitmap(portrait,null,getBounds(),p);return;
+    }
     int save=c.save();
     Rect b=getBounds();
     c.translate(b.exactCenterX(),b.exactCenterY());

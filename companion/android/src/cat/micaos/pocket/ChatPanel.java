@@ -19,7 +19,11 @@ final class ChatPanel {
   private String name;
   private EditText input;
   private View voice;
-  private TextView recipient;
+  private TextView recipient,waiting;
+  private View latest;
+  boolean lastOnly(){return m.prefs.getBoolean("chatLastOnly",false);}
+  int visibleStart(int count){return lastOnly()?Math.max(0,count-1):0;}
+  int anchor(){return latest==null?Integer.MAX_VALUE:Math.max(0,latest.getTop()-d(54));}
   ChatPanel(Main ui,LinearLayout root){
     m=ui;
     header=m.group(LinearLayout.HORIZONTAL);
@@ -35,7 +39,7 @@ final class ChatPanel {
   void reset(){
     header.removeAllViews();dock.removeAllViews();
     header.setVisibility(View.GONE);dock.setVisibility(View.GONE);
-    input=null;voice=null;recipient=null;
+    input=null;voice=latest=null;recipient=waiting=null;
   }
   private FrameLayout action(LinearLayout parent,int icon,String title,int ink,int surface,Runnable tap){
     FrameLayout hit=new FrameLayout(m);hit.setContentDescription(title);hit.setFocusable(true);
@@ -60,8 +64,14 @@ final class ChatPanel {
     ArrayList<Runnable> taps=new ArrayList<>();
     labels.add("Assistent i veu");taps.add(m::openVoiceSetup);
     if(m.link.node.offersProfiles()){
-      labels.add("Agents i perfils");taps.add(()->AgentPicker.edit(m));
+      labels.add("Agents i mascotes");taps.add(()->AgentPicker.edit(m));
     }
+    labels.add(lastOnly()?"Vista · Última resposta":"Vista · Xat");
+    taps.add(()->new AlertDialog.Builder(m).setTitle("Vista de la conversa")
+      .setSingleChoiceItems(new String[]{"Xat continu","Última pregunta i resposta"},lastOnly()?1:0,(d,i)->{
+        m.prefs.edit().putBoolean("chatLastOnly",i==1).apply();
+        d.dismiss();m.openChat();
+      }).setNegativeButton("Cancel·la",null).show());
     labels.add("Com es desa la conversa");
     taps.add(()->{
       String message=index==ClawNode.INDEX?
@@ -70,7 +80,7 @@ final class ChatPanel {
         index==0?"Les ordres locals es resolen en aquest telèfon.":
         "Aquest assistent rep el missatge i fins a quatre torns anteriors de la conversa.";
       new AlertDialog.Builder(m).setTitle("Conversa amb "+name)
-        .setMessage(message+"\n\nEl xat de Pocket és temporal. Desa al diari només allò que vulguis conservar. Al rellotge pots triar la durada a Ajustos → Historial del xat.")
+        .setMessage(message+"\n\nEl xat de Pocket és temporal. Canviar la vista no esborra missatges. Toca la mascota d’una resposta per desar-la al diari. Al rellotge pots triar la durada a Ajustos → Historial del xat.")
         .setPositiveButton("Fet",null).show();
     });
     if(hasChat){
@@ -92,11 +102,11 @@ final class ChatPanel {
     if(choose&&profiles.multiple()){
       AgentPicker.choices(m,m.put(header,m.group(LinearLayout.HORIZONTAL),0));
     }else{
-      Button current=m.button(header,name,INK,()->{
+      Button current=m.button(header,choose?name+"  ▾":name,INK,()->{
         if(m.link.node.offersProfiles())AgentPicker.edit(m);else m.openVoiceSetup();
       });
       current.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-      current.setContentDescription(name+(choose?". Agents i perfils":". Assistent i veu"));
+      current.setContentDescription(name+(choose?". Agents i mascotes":". Assistent i veu"));
       current.setTextColor(AgentGlyph.accent(slot));current.setPadding(d(13),0,d(12),0);
       current.setCompoundDrawablePadding(d(10));
       current.setCompoundDrawablesRelative(new AgentGlyph(m,slot,30),null,null,null);
@@ -120,51 +130,78 @@ final class ChatPanel {
       TextView line=m.label(body,index==ClawNode.INDEX?"OpenClaw · Mateixa sessió que a la Mica":
         Brain.providers[index]+" · "+m.prefs.getString("model",""),15,MUTED);
       line.setGravity(Gravity.CENTER);
+      if(choose)m.button(body,"Agents i mascotes",INK,()->AgentPicker.edit(m));
       TextView link=m.label(body,"Assistent i veu  ›",15,AgentGlyph.accent(slot));
       link.setGravity(Gravity.CENTER);link.setMinHeight(d(48));link.setOnClickListener(v->m.openVoiceSetup());
     }
   }
   private LinearLayout bubble(LinearLayout body,boolean mine){
-    LinearLayout pane=m.put(body,m.group(LinearLayout.VERTICAL),mine?16:6);
+    LinearLayout pane=m.put(body,m.group(LinearLayout.VERTICAL),mine?11:0);
     LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)pane.getLayoutParams();
     lp.width=-2;lp.gravity=mine?Gravity.END:Gravity.START;
-    if(mine)lp.setMarginStart(d(33));else lp.setMarginEnd(d(14));
-    pane.setPadding(d(15),d(8),d(15),d(12));
-    pane.setBackground(m.shape(mine?0xff173b34:CARD,19));
+    if(mine)lp.setMarginStart(d(44));
+    pane.setPadding(d(14),d(6),d(14),d(11));
+    android.graphics.drawable.GradientDrawable surface=m.shape(mine?0xff19463d:CARD,19);
+    float r=d(19),tip=d(5);
+    surface.setCornerRadii(new float[]{mine?r:tip,mine?r:tip,mine?tip:r,mine?tip:r,r,r,r,r});
+    pane.setBackground(surface);
     return pane;
   }
-  private TextView heading(LinearLayout pane,String text,int color){
-    TextView title=m.label(pane,text,13,color);
-    title.setTypeface(Typeface.create("sans-serif-medium",0));
-    title.setSingleLine();title.setEllipsize(TextUtils.TruncateAt.END);
-    return title;
-  }
-  LinearLayout answer(LinearLayout body,String[] pair,Runnable save){
+  private void mine(LinearLayout body,String text,String kind){
     LinearLayout mine=bubble(body,true);
-    heading(mine,pair.length>3?"Consulta de notes":pair.length>2?"Acció local":"Tu",MINT);
-    m.label(mine,pair[0],16,INK).setTextIsSelectable(true);
-    LinearLayout pane=bubble(body,false);
-    TextView who=heading(pane,pair.length==3?"Mica":name,AgentGlyph.accent(slot));
-    who.setCompoundDrawablesRelative(new AgentGlyph(m,slot,21),null,null,null);
-    who.setCompoundDrawablePadding(d(5));
+    if(!kind.isEmpty())m.label(mine,kind,13,MINT);
+    m.label(mine,text,16,0xffd5fff2).setTextIsSelectable(true);
+  }
+  private LinearLayout reply(LinearLayout body,boolean local,Runnable save){
+    LinearLayout row=m.put(body,m.group(LinearLayout.HORIZONTAL),8);
+    latest=row;
+    ImageView avatar=new ImageView(m);
+    avatar.setImageDrawable(new AgentGlyph(m,local?0:slot,32));
+    avatar.setBackground(new RippleDrawable(ColorStateList.valueOf(0x4079cbbf),
+      m.shape(AgentGlyph.surface(local?0:slot),23),null));
+    avatar.setScaleType(ImageView.ScaleType.CENTER);
+    row.addView(avatar,d(46),d(46));
+    String sender=local?"Mica":name;
+    avatar.setContentDescription(sender+(save==null?"":" · Desa al diari"));
+    if(save!=null){
+      avatar.setFocusable(true);avatar.setTooltipText("Desa al diari");
+      avatar.setOnClickListener(v->new AlertDialog.Builder(m).setTitle(sender)
+        .setItems(new String[]{"Desa al diari"},(dialog,i)->save.run()).setNegativeButton("Tanca",null).show());
+    }
+    LinearLayout pane=bubble(row,false);
+    LinearLayout.LayoutParams lp=(LinearLayout.LayoutParams)pane.getLayoutParams();
+    lp.weight=0;lp.setMarginStart(d(7));lp.setMarginEnd(d(16));
+    return pane;
+  }
+  LinearLayout answer(LinearLayout body,String[] pair,String summary,Runnable save){
+    mine(body,pair[0],pair.length>3?"Consulta de notes":pair.length>2?"Acció local":"");
+    LinearLayout pane=reply(body,pair.length==3,save);
     TextView text=m.label(pane,pair[1],17,INK);
     if(pair.length!=3)text.setText(Readable.display(pair[1]));
     text.setTextIsSelectable(true);
-    TextView diary=m.label(pane,"Desa al diari",14,MUTED);
-    diary.setMinHeight(d(48));diary.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-    diary.setOnClickListener(v->save.run());diary.setFocusable(true);
-    pane.setPadding(d(15),d(6),d(15),d(1));
+    if(summary!=null&&!summary.isEmpty()){
+      TextView action=m.label(pane,"Activitat de l’agent  ▾",14,AgentGlyph.accent(slot));
+      action.setMinHeight(d(48));action.setGravity(Gravity.CENTER_VERTICAL);action.setFocusable(true);
+      TextView details=m.label(pane,summary,14,MUTED);
+      details.setVisibility(View.GONE);
+      action.setOnClickListener(v->{
+        boolean open=details.getVisibility()!=View.VISIBLE;
+        details.setVisibility(open?View.VISIBLE:View.GONE);
+        action.setText(open?"Amaga l’activitat  ▴":"Activitat de l’agent  ▾");
+        if(open)details.post(()->details.requestRectangleOnScreen(new android.graphics.Rect(0,0,
+          details.getWidth(),details.getHeight())));
+      });
+    }
     return pane;
   }
   void pending(LinearLayout body,String text){
-    if(!text.isEmpty()){
-      LinearLayout mine=bubble(body,true);
-      heading(mine,"Tu",MINT);
-      m.label(mine,text,16,INK).setTextIsSelectable(true);
-    }
-    TextView waiting=m.label(body,name+" · Pensant…",15,AgentGlyph.accent(slot));
-    waiting.setPadding(d(10),d(8),0,0);
+    if(!text.isEmpty())mine(body,text,"");
+    waiting=m.label(reply(body,false,null),"Pensant…",15,AgentGlyph.accent(slot));
     waiting.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    activity(m.link.node.activity());
+  }
+  void activity(AgentActivity step){
+    if(waiting!=null&&step!=null)waiting.setText(step.display());
   }
   void keyboard(boolean showing,int available){
     if(input==null)return;

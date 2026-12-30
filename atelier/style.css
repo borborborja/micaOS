@@ -31,6 +31,18 @@ p{font-size:15px;color:var(--dim);margin:8px 0 15px}
 .heading .link,.connection .link{min-height:36px}
 .petHeading h2{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .petHeading{gap:7px}
+.petTarget:not(:empty){margin:4px 0 15px}
+.petTarget .profileTitle,#petPicks .profileTitle{margin:0 0 8px;font-size:14px;font-weight:650;color:var(--ink)}
+.profileGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.profileGrid button,.petStrip button{min-width:0;padding:8px 5px;border:1px solid transparent;border-radius:16px;display:grid;justify-items:center;gap:3px}
+.profileGrid button[aria-pressed=true]{color:var(--teal);background:#173830;border-color:var(--teal)}
+.profileGrid strong,.profileGrid small,.petStrip strong{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.profileGrid small{font-weight:450;font-size:12px;color:var(--dim)}
+.profileGrid canvas,.profileGrid .petNumber,.petStrip canvas{width:37px;height:40px;line-height:40px;text-align:center}
+.profileGrid .petNumber{color:inherit;font-weight:700;font-size:21px;border-radius:14px;background:#0002}
+.petStrip{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x proximity;padding:0 0 10px}
+.petStrip button{width:84px;scroll-snap-align:start}
+@media(max-width:350px){.profileGrid{gap:4px}.profileGrid button{font-size:13px}}
 #quickPin[aria-pressed=true]{color:var(--teal);background:var(--sub)}
 #pinHere[aria-pressed=true]{color:var(--teal)}
 #pets{scroll-margin-block-start:68px}
@@ -269,7 +281,7 @@ progress{width:100%;height:7px;display:block;accent-color:var(--teal);margin-top
 #physicalKeys label{margin:11px 0}
 #physicalKeys .tip{margin-bottom:3px}
 .connection #wifiTab{white-space:nowrap;flex:none}
-.connection #wifiTab[aria-pressed=true]{color:var(--text)}
+.connection #wifiTab[aria-pressed=true]{color:var(--ink)}
 .connection #wifiTab:not([hidden])~#sync{font-size:13px}
 .connection:has(#wifiTab:not([hidden])){flex-wrap:wrap;row-gap:0}
 .connection:has(#wifiTab:not([hidden])) #connection{flex:1;min-width:80px}

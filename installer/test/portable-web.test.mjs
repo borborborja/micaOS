@@ -89,8 +89,10 @@ test("Rejection, dropped connection and mismatched nonce never start a second re
 test("Untrusted filenames, oversized slots and invalid replies abort before applying settings",async()=>{
   let calls=0;
   const s=wire.session(true,async()=>{calls++;throw Error("unexpected")},()=>{},()=>false);
-  for(const file of ["../R001.pcm","settings.json","private.json","slot-13.mw","slot-14.mw","R03.pcm","R003.ogg"]){
+  for(const file of ["../R001.pcm","settings.json","private.json","slot-13.mw","slot-16.mw","R03.pcm","R003.ogg"]){
     await assert.rejects(s.restore({},new Map([[file,new Uint8Array(51401)]])),/transferència/);
   }
+  for(const file of ["slot-08.mw","slot-14.mw","slot-15.mw"])
+    await assert.rejects(s.restore({},new Map([[file,new Uint8Array(768*1024+25)]])),/transferència/);
   assert.equal(calls,0);
 });

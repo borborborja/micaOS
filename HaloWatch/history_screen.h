@@ -25,6 +25,8 @@ static void update(float){
     }
   }else if(tapped(CX,152,328,62)){
     choose(retention==Retention::Permanent?Retention::Temporary:Retention::Permanent);
+  }else if(tapped(CX,219,332,58)){
+    compact(!lastOnly);chatView.enter();
   }else if(tapped(CX,284,316,61))removing=int(slot);
   else if(tapped(CX,362,239,58))removing=int(destinations);
 }
@@ -44,16 +46,16 @@ static void layout(const HaloView &v){
     l.button(CX,276,264,58,tr({"Clear on watch","Borrar del reloj","Esborra de la Mica","Cancella qui"}),0x512930,0xFFB4AB);
     l.button(CX,361,203,54,tr({"Cancel","Cancelar","Cancel·la","Annulla"}),CARD_HI,TEXT);
   }else{
-    l.label(t20,tr({"8 turns per profile","8 turnos por perfil","8 torns per perfil","8 turni per profilo"}),CX,98,DIM);
+    if(viewError||storageError||!journal.available())l.label(t20,
+      tr({"Could not save","Error al guardar","Error en desar","Errore salvataggio"}),CX,96,0xFFB4AB);
+    else l.label(t20,tr({"8 turns · text only","8 turnos · solo texto","8 torns · només text","8 turni · solo testo"}),CX,96,DIM);
     const auto text=saving?tr({"Saving…","Guardando…","Desant…","Salvataggio…"}):keep?
       tr({"Keep after restart","Conservar al reiniciar","Conserva en reiniciar","Salva al riavvio"}):
       tr({"Until restart","Hasta reiniciar","Fins a reiniciar","Fino al riavvio"});
     l.button(CX,152,325,57,text,keep?tint():CARD_HI,keep?0x10201C:TEXT);
-    if(storageError||!journal.available())l.lines(tr({"Could not save. Check space.","Error al guardar. Revisa el espacio.","Error en desar. Revisa l’espai.","Errore. Controlla lo spazio."}),208,2,339,0xFFB4AB,t20);
-    else l.lines(keep?tr({"Only text. Tap to stop saving it on the watch.","Solo texto. Toca para dejar de guardarlo en el reloj.",
-                         "Només text. Toca per deixar de desar-lo al rellotge.","Solo testo. Tocca per disattivare il salvataggio."}):
-      tr({"Tap to keep text on this watch. No audio.","Toca para guardar texto en el reloj. Sin audio.",
-          "Toca per desar el text al rellotge. Sense àudio.","Tocca per salvare il testo qui. Niente audio."}),207,2,355,DIM,t20);
+    l.button(CX,219,325,54,lastOnly?
+      tr({"View · Last reply","Vista · Última respuesta","Vista · Última resposta","Vista · Ultima risposta"}):
+      tr({"View · Chat","Vista · Chat","Vista · Xat","Vista · Chat"}),CARD_HI,tint());
     char clear[88];
     snprintf(clear,sizeof(clear),"%s · %s",tr({"Clear","Borrar","Esborra","Cancella"}),name);
     l.button(CX,284,310,55,clear,CARD_HI,TEXT);

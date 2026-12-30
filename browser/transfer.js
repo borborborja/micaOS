@@ -24,6 +24,8 @@ function mappedDial(appearance,from,to){
   if(!target)throw Error("Instal·la la mateixa esfera als dos rellotges o copia el perfil amb l’esfera inclosa.");
   return {...appearance,face:target.slot-6};
 }
+const copyPets=[8,14,15],copyPetOps=["P","U","V"];
+function copiedPetKey(i){return i?"pet"+(i+1):"pet";}
 function transferOptions(prefix=""){
   if(usb)return;
   const usbOption=(...args)=>transferOption(prefix,...args);
@@ -64,8 +66,11 @@ function transferOptions(prefix=""){
       (entry===current?"Esfera activa · ":"Esfera · ")+format(entry.size),true);
     if(entry===current)box.onchange=()=>{if(box.checked)select.checked=true};
   }
-  const pet=record(g,8);
-  if(pet)usbOption("pet","Mascota · "+mpxInfo(pet).name,"Substitueix la mascota de la placa i activa l’esfera de la Mica.",true);
+  copyPets.forEach((slot,i)=>{
+    const pet=record(g,slot);
+    if(pet)usbOption(copiedPetKey(i),"Mascota · "+mpxInfo(pet).name,
+      "Substitueix la mascota del perfil "+(i+1)+". Els altres perfils es conserven.",true);
+  });
   usbOption("menu","Menú de micaOS","Visibilitat de les aplicacions del sistema.",!!record(g,9));
   if(prefix)return;
   const ok=!!navigator.serial&&!!BOARD_HASH;
@@ -78,7 +83,8 @@ function freezeProfile(prefix=""){
   const opts={settings:selected("settings")?settings():null,wifi:selected("wifi")?{...wifi}:null,
     link:selected("bridge")?direct?{generation:stagedRevision,host:stagedLink?.host,port:stagedLink?.port}:
       {generation:bridgeState.generation,host:bridgeState.saved?.host,port:+bridgeState.saved?.port}:null,
-    apps:[],faces:[],active:null,home:selected("house")?record(g,g.webHome())?.slice():null,pet:selected("pet")?record(g,8)?.slice():null,
+    apps:[],faces:[],active:null,home:selected("house")?record(g,g.webHome())?.slice():null,
+    pets:copyPets.map((slot,i)=>selected(copiedPetKey(i))?record(g,slot)?.slice():null),
     mask:selected("menu")?(record(g,9)?new DataView(record(g,9).slice().buffer).getUint16(0,true):0):null};
   if(opts.link&&(!opts.link.generation||!privateIP(opts.link.host)))throw Error("Inicia el pont amb la IP privada de la xarxa.");
   for(let i=0;i<8;i++){
@@ -221,7 +227,7 @@ function usbStudio(dev){
 }
 async function physical(dev){
   const status=dev.ble?await readDeviceInfo(dev):await boardStatus(dev);
-  const catalog=await dev.client.request("?");
+  const catalog=await dev.client.request("?","3");
   if(!catalog.ready||catalog.demo)throw Error("El taller de la placa no està disponible.");
   if(catalog.damage)throw Error("Hi ha contingut malmès a la placa. Revisa’l al Taller abans de continuar.");
   const home=catalog.items.some(x=>x.id==="casa")?await dev.client.request("D"):null;
@@ -288,11 +294,13 @@ function transferPlan(dev,board){
     if(matchesHome(home,want)&&want.tls)skipped.push("Configuració de Casa");
     else add("H","Desa Casa · "+want.url+" · "+want.tiles.length+" entitats i testimoni"+(want.tls?".":". El trànsit HTTP serà sense xifrar."),p.home,want);
   }
-  if(p.pet){
-    const pet=mpxInfo(p.pet);
-    if(catalog.custom?.crc===crc(p.pet)&&catalog.custom.size===p.pet.length)skipped.push(pet.name);
-    else add("P","Adopta "+pet.name+(catalog.custom?" en lloc de "+catalog.custom.title:"")+".",p.pet,pet);
-  }
+  (p.pets||[]).forEach((bytes,i)=>{
+    if(!bytes)return;
+    if(i>=catalog.pets.length)throw Error("Actualitza la Mica abans d’assignar més d’una mascota.");
+    const pet=mpxInfo(bytes),old=catalog.pets[i],target="Perfil "+(i+1)+" · ";
+    if(old?.crc===crc(bytes)&&old.size===bytes.length)skipped.push(target+pet.name);
+    else add(copyPetOps[i],target+"Adopta "+pet.name+(old?" en lloc de "+old.title:"")+".",bytes,pet);
+  });
   let room=4-catalog.faces.length;
   for(const entry of p.faces){
     const found=catalog.faces.find(x=>x.id===entry.id);
@@ -377,7 +385,7 @@ async function applyBoard(dev){
       throw Error("El pont ha canviat. Torna a revisar la placa.");
     initial.bridge=link;
   }
-  const adopts=checked.jobs.some(j=>j.op==="P"||j.op==="F")||!!p.active||!!p.settings?.pages;
+  const adopts=checked.jobs.some(j=>copyPetOps.includes(j.op)||j.op==="F")||!!p.active||!!p.settings?.pages;
   if(!adopts&&p.settings)Object.assign(initial,p.settings);
   feedback(dev.ble?"bleReport":"usbReport","Enviant l’hora i els ajustos seleccionats…");
   await configureBoard(dev,initial);dev.completed.push("hora i ajustos inicials");
@@ -393,12 +401,12 @@ async function applyBoard(dev){
       if(!matchesHome(await dev.client.request("D"),expected))throw Error("Casa no coincideix amb el perfil.");
       dev.completed.push("Casa");continue;
     }
-    const now=await dev.client.request("?");
-    if(op==="M"&&now.mask!==expected || op==="P"&&(now.custom?.crc!==crc(bytes)||now.custom.size!==bytes.length) ||
+    const now=await dev.client.request("?","3"),profile=copyPetOps.indexOf(op),pet=now.pets[profile];
+    if(op==="M"&&now.mask!==expected || profile>=0&&(pet?.crc!==crc(bytes)||pet.size!==bytes.length) ||
        op==="F"&&!now.faces.some(x=>x.active&&x.id===expected.id&&x.revision===expected.revision&&x.crc===expected.crc) ||
        op==="A"&&!now.items.some(x=>x.id===expected.id&&x.revision===expected.revision&&x.crc===expected.crc))
       throw Error("La lectura posterior no coincideix amb el canvi.");
-    dev.completed.push(op==="M"?"menú":op==="P"?expected.name:expected.title);
+    dev.completed.push(op==="M"?"menú":profile>=0?expected.name:expected.title);
   }
   // Slot order is private to each board. Resolve by ID after all installs
   // (a pet and each newly installed face can change the active appearance).

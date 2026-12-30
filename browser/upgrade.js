@@ -53,7 +53,7 @@ const MicaUpgrade=(()=>{
   }
   // Only for the update transaction. Normal Web profile operations continue
   // to require an exact image match. These are the SHA-256s of the signed
-  // Pocket RC15.8 through .16 firmware images with OTA support.
+  // Pocket RC15.8 through .17 firmware images with OTA support.
   function previous(hash){
     return !!UPDATE_KEYS.pocket&&$("version").textContent==="0.9.0-rc15"&&[
       "4c1d85fbdf5a8793064b294ff858aed928c094131eacbdbb0b20534c2c312faf",
@@ -64,7 +64,8 @@ const MicaUpgrade=(()=>{
       "f6e68c9df01788756d611b7b5716dd639d4da02f9cfd9563680a165730ff630d",
       "c6866ad3c4243eeb24e435c99491d055047f679b9958697e63b0b31371bb6084",
       "3a6079315fd4b570ec3fc44e53361d83c812d2d60797184b0e4f3a2b1580e09d",
-      "5cce4ecf8a890e1e2c540ee5e12c3293df632d7212467998710961fc9418e41f"
+      "5cce4ecf8a890e1e2c540ee5e12c3293df632d7212467998710961fc9418e41f",
+      "14d64bb7b560b3591b5624aaa9daf921e5159891fb9578e7f583886ae208ba1a"
     ].includes(hash);
   }
   return {name,newer,check,previous};

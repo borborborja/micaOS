@@ -169,11 +169,12 @@ function makeWorkshop(host,service) {
   for(const name of workshopTabs)$(name+"Tab").onclick=()=>changeTab(name);
   $("cancel").onclick=()=>{if(current){current.cancel=true;report("Cancel·lant…")}};
   $("sync").onclick=()=>transact("?");
-  function connect(flag,sameWatch=false) {
+  function connect(flag,sameWatch=false,pets=null) {
     if(removed)return;
     taskPanel.close();closeHome();
     if(sameWatch && deckDirty())stopDeck();
     else resetDeck();
+    if(pets)service.pets=pets;
     online=!!flag;pairedVersion=undefined;wifiPanel.reset();backupPanel?.reset();
     if(current)current.cancel=true;
     refreshWhenIdle=online && active && busy;

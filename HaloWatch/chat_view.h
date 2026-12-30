@@ -12,35 +12,27 @@ class ChatView {
   struct Block {
     uint16_t at[maxLines];
     unsigned rows;
-    int y,h;
+    int y,h,w;
   };
   struct Book {
     Thread source;
     Block blocks[2*Mica::Conversation::depth];
     int length;
+    unsigned first;
   };
   Book *book=nullptr;
   uint32_t version=0;
   unsigned profile=0;
   float scroll=0,start=0;
-  bool shown=false,initial=true;
+  float speed=0;
+  uint32_t last=0;
+  bool shown=false,initial=true,compact=false;
   const char *content(unsigned i) const {
     const auto &p=book->source.turns[i/2];
     return i%2?p.reply:*p.question?p.question:tr({"Voice note","Nota de voz","Nota de veu","Nota vocale"});
   }
   int extent()const{return max(0,book->length-height);}
   void move(float pos){scroll=fminf(float(extent()),fmaxf(0.f,pos));}
-  unsigned current() const {
-    unsigned i=0;
-    while(i+1<book->source.count && book->blocks[2*i+2].y<=scroll+height/2)++i;
-    return i;
-  }
-  void jump(unsigned i){
-    const auto &q=book->blocks[2*i],&a=book->blocks[2*i+1];
-    // For a short answer both bubbles are visible. A long reply opens at
-    // the question; scrolling upward reveals the rest, including its end.
-    move(q.y-fmaxf(0,(height-a.h-q.h-10)*.5f));
-  }
   bool load(){
     if(!book){
       void *ptr=ps_malloc(sizeof(Book));
@@ -48,21 +40,28 @@ class ChatView {
       book=new(ptr) Book{};
     }
     if(!Mica::Conversation::journal.snapshot(profile,book->source,version))return false;
+    if(!book->source.count)return false;
     book->length=0;
-    for(unsigned i=0;i<2u*book->source.count;++i){
-      auto &b=book->blocks[i];b.rows=0;
+    book->first=compact?2u*(book->source.count-1):0;
+    for(unsigned i=book->first;i<2u*book->source.count;++i){
+      auto &b=book->blocks[i];b.rows=0;b.w=48;
       const auto *text=content(i),*p=text;
       char line[162];
       while(*p && b.rows<maxLines){
         b.at[b.rows++]=uint16_t(p-text);
         p=Layer::wrap(p,width,t24,line);
+        b.w=max(b.w,int(halo_text_width(t24,line))+32);
       }
       b.y=book->length;
-      b.h=38+int(b.rows)*pitch;
-      book->length+=b.h+(i%2?18:10);
+      b.h=19+int(b.rows)*pitch;
+      book->length+=b.h+9;
     }
-    book->length-=18;
-    jump(book->source.count-1);
+    book->length-=9;
+    // Keep preceding messages visible above short replies. A long reply
+    // opens at its beginning, with as much of the question as fits.
+    const auto &q=book->blocks[2*book->source.count-2];
+    const auto &a=book->blocks[2*book->source.count-1];
+    move(q.h+a.h+9<=height?extent():max(q.y,a.y-77));
     return true;
   }
 public:
@@ -73,16 +72,16 @@ public:
   bool active()const{return shown;}
   int position()const{return int(scroll);}
   void close(){
-    shown=false;
+    shown=false;speed=0;last=0;
     if(book){memset(book,0,sizeof(*book));free(book);book=nullptr;}
   }
   void enter(){close();initial=true;}
   void observe(unsigned slot,bool open){
     uint32_t now;
     const auto count=Mica::Conversation::journal.count(slot,now);
-    if(slot!=profile || initial || version!=now){
+    if(slot!=profile || initial || version!=now || compact!=Mica::Conversation::lastOnly){
       if(!open)return;
-      close();initial=false;profile=slot;version=now;
+      close();initial=false;profile=slot;version=now;compact=Mica::Conversation::lastOnly;
       if(count)shown=load();
     }
   }
@@ -92,42 +91,51 @@ public:
   }
   void update(){
     auto &f=halo_finger;
-    if(f.pressed)start=scroll;
+    const uint32_t now=halo_ms();
+    const float dt=float(min(uint32_t(50),now-last));last=now;
+    if(f.pressed){start=scroll;speed=0;}
     if(f.drag_start && !f.horiz && f.y0>=top && f.y0<=bottom)halo_finger_claim(this);
-    if(f.owner==this&&(f.down||f.released))move(start+f.y0-f.y);
+    if(f.owner==this&&(f.down||f.released)){
+      const float before=scroll;
+      move(start+f.y0-f.y);
+      if(dt>0)speed=fmaxf(-1.35f,fminf(1.35f,.48f*speed+.52f*(scroll-before)/dt));
+    }else if(!f.down && fabsf(speed)>.035f){
+      move(scroll+speed*dt);speed*=expf(-dt/152.f);
+    }
     if(f.tap&&!f.owner){
-      const auto i=current();
-      if(tapped(119,385,61,60)&&i)jump(i-1);
-      if(tapped(347,385,61,60)&&i+1<book->source.count)jump(i+1);
+      if(tapped(119,385,61,60))move(0);
+      if(tapped(347,385,61,60))move(extent());
+    }
+  }
+  static void arrow(Layer &l,int x,int direction){
+    l.pill(x,383,50,48,CARD_HI);
+    l.pill(x,383,3,20,TEXT);
+    for(int i=1;i<=7;++i){
+      l.disc(x-i,383+direction*(10-i),1.6f,TEXT);
+      l.disc(x+i,383+direction*(10-i),1.6f,TEXT);
     }
   }
   void layout(Layer &l,const char *name,uint32_t accent,bool multiple){
-    const auto index=current();
-    char count[24];
-    snprintf(count,sizeof(count),"%u / %u",index+1,unsigned(book->source.count));
     l.pill(204,47,160,50,0x1C292C);
     l.label(t24,name,multiple?192:204,47,accent,.95f,multiple?112:142);
     if(multiple)l.label(ic24,"\uf054",262,47,accent,.67f);
     l.pill(317,47,50,50,CARD_HI);
     l.label(ic24,"\uf013",317,47,TEXT,.85f);
-    const int base=top-int(scroll)+(book->length<height?(height-book->length)/2:0);
-    for(unsigned i=0;i<2u*book->source.count;++i){
+    const int base=top-int(scroll)+max(0,height-book->length);
+    for(unsigned i=book->first;i<2u*book->source.count;++i){
       const auto &b=book->blocks[i];
       const int y=base+b.y,begin=max(top,y),end=min(bottom,y+b.h);
-      // Avoid fragments containing only a name or an empty edge.
-      if(end-y<54 || end-begin<24)continue;
+      if(end-begin<24)continue;
       const bool mine=!(i%2);
-      const float x=CX+(mine?17:-17);
-      l.pill(x,(begin+end)*.5f,306,end-begin,mine?0x193C35:0x20262E,1,16);
-      if(y>=top && y+27<=bottom)
-        l.label(t20,mine?tr({"You","Tú","Tu","Tu"}):name,x,y+17,mine?0x96EFD6:accent,.87f,width);
+      const int left=mine?407-b.w:59;
+      l.pill(left+b.w*.5f,(begin+end)*.5f,b.w,end-begin,mine?0x194439:0x232E35,1,16);
       const char *text=content(i);
       for(unsigned row=0;row<b.rows;++row){
-        const int center=y+42+int(row)*pitch;
+        const int center=y+23+int(row)*pitch;
         if(center-12<top)continue;
         if(center+12>bottom)break;
         char line[162];Layer::wrap(text+b.at[row],width,t24,line);
-        l.label(t24,line,x,center,TEXT,.96f,width);
+        l.label(t24,line,left+16+halo_text_width(t24,line)*.48f,center,mine?0xC5FFF0:TEXT,.96f,width);
       }
     }
     if(extent()>0){
@@ -135,12 +143,12 @@ public:
       l.pill(430,218,4,126,0x344144);
       l.pill(430,168+pos*100,4,26,accent);
     }
-    if(index)l.button(119,383,51,48,"<",CARD_HI,TEXT);
-    if(index+1<book->source.count)l.button(347,383,51,48,">",CARD_HI,TEXT);
+    if(scroll>1)arrow(l,119,-1);
+    if(extent()-scroll>1)arrow(l,347,1);
     l.pill(CX,384,156,56,accent);
     l.label(ic24,"\uf130",187,384,0x10201C,.91f);
     l.label(t24,tr({"Talk","Habla","Parla","Parla"}),253,384,0x10201C,.94f,95);
-    l.label(t20,count,CX,433,DIM,.9f);
+
   }
 };
 static ChatView chatView;

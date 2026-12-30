@@ -10,12 +10,13 @@ async function importDesign(data){
   const overlays=new Map(),add=[],replace=[],keep=[];
   const describe=(bytes,slot)=>{
     if(slot<8)return parseApp(appBody(bytes));
+    if(slot>=14)return {id:slot,title:"Mascota "+(slot-12)};
     if(slot<10)return {id:slot,title:slot===8?"Mascota":"Menú"};
     const face=MicaDesign.info(bytes);
     if(face.kind!=="face")throw invalid();
     return face;
   };
-  const existing=Array.from({length:14},(_,slot)=>{
+  const existing=Array.from({length:16},(_,slot)=>{
     const bytes=record(g,slot);
     return bytes&&describe(bytes.slice(),slot);
   });
@@ -23,10 +24,10 @@ async function importDesign(data){
   for(const [slot,bytes] of files.entries()){
     if(!bytes)continue;
     const packed=data.files[slot];
-    if(slot===8)mpxInfo(bytes);
+    if([8,14,15].includes(slot))mpxInfo(bytes);
     if(slot===9&&bytes.length!==2)throw invalid();
     const spec=describe(bytes,slot);
-    const start=slot<8?0:slot<10?slot:10,end=slot<8?8:slot<10?slot+1:14;
+    const start=slot<8?0:slot<10||slot>=14?slot:10,end=slot<8?8:slot<10||slot>=14?slot+1:14;
     const name=start+"-"+spec.id;
     if(seen.has(name))throw invalid();
     seen.add(name);

@@ -190,13 +190,18 @@ inline Journal journal;
 enum class Retention:uint8_t { Temporary, Permanent };
 inline std::atomic<Retention> retention{Retention::Temporary};
 inline std::atomic<bool> storageError{false},saving{false};
+// Display preference only. The history, provider session and retention are
+// independent, including when switching back to the full conversation.
+inline std::atomic<bool> lastOnly{false},viewError{false};
 #ifdef ARDUINO_ARCH_ESP32
 void begin();
 void poll();
 void choose(Retention next);
+void compact(bool on);
 #else
 inline void begin(){if(!journal.available())journal.begin(calloc(1,journal.bytes()));}
 inline void poll(){}
 inline void choose(Retention next){retention=next;}
+inline void compact(bool on){lastOnly=on;}
 #endif
 } // namespace Mica::Conversation

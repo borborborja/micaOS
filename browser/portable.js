@@ -13,7 +13,7 @@ function settings(guest=g){
     ...Object.fromEntries(MicaButtons.ids.map((k,i)=>[k,cText(guest,guest.keyApp(i),13)])),name:cText(guest,guest.nickname(),25),city:cText(guest,guest.cityName(),33)};
 }
 function record(guest,slot,body=true){
-  if(slot<0||slot>=14)return null;
+  if(slot<0||slot>=16)return null;
   const n=guest.webSize(slot);
   const skip=body&&n>24?(new Uint8Array(guest.memory.buffer,guest.webFile(slot),3)[2]===50?36:24):0;
   if(n<=skip)return null;
@@ -55,7 +55,7 @@ async function sealArchive(key,salt,payload){
 // Ignore test alarms, weather coordinates, networks, messages and audio.
 const designKeys=["name","pixel","color","face","lang","swipes","pages",...MicaButtons.keys,...MicaButtons.ids];
 
-const scratch=(guest=g,slot=-1)=>new Uint8Array(guest.memory.buffer,guest.webBuffer(),slot===8?768*1024+24:65536);
+const scratch=(guest=g,slot=-1)=>new Uint8Array(guest.memory.buffer,guest.webBuffer(),[8,14,15].includes(slot)?768*1024+24:65536);
 function putText(guest,ptr,cap,value){
   const bytes=enc.encode(value);
   if(bytes.length>=cap||bytes.includes(0))throw Error("Aquest camp és massa llarg.");
@@ -99,7 +99,7 @@ const invalidDesign=()=>new Error("El disseny és incompatible. La teva Mica es 
 function readDesign(data){
   const source=data?.design;
   if(data?.kind!=="design"||data.version!==1||!source||typeof source!=="object"||
-    !Array.isArray(data.files)||data.files.length!==14||!designKeys.every(k=>k==="pages"||Object.hasOwn(source,k))||
+    !Array.isArray(data.files)||![14,16].includes(data.files.length)||!designKeys.every(k=>k==="pages"||Object.hasOwn(source,k))||
     !Number.isInteger(source.face)||source.face<0||source.face>9||!Number.isInteger(source.pixel)||
     source.pixel<0||source.pixel>1||typeof source.name!=="string"||!source.name.trim())throw invalidDesign();
   const design=MicaButtons.checked(Object.fromEntries(designKeys.filter(k=>Object.hasOwn(source,k)).map(k=>[k,source[k]])));
@@ -107,7 +107,7 @@ function readDesign(data){
       design.pages&&!design.pages.includes(String(design.face))))throw invalidDesign();
   const files=data.files.map((packed,slot)=>{
     if(packed==="")return null;
-    if(typeof packed!=="string"||packed.length>(slot===8?1048576:70000))throw invalidDesign();
+    if(typeof packed!=="string"||packed.length>([8,14,15].includes(slot)?1048576+32:70000))throw invalidDesign();
     const bytes=decode(packed);
     if(!bytes.length||isHome(bytes)||isTasks(bytes)||isTimer(bytes)||base64(bytes)!==packed)throw invalidDesign();
     return bytes;

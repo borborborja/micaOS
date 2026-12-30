@@ -135,7 +135,7 @@ final class BackupWire implements Closeable {
     if(leaf.equals("settings.json"))return "els ajustos de la Mica";
     if(leaf.equals("private.json"))return "les xarxes protegides";
     if(leaf.equals("music.hwm"))return "la biblioteca de música";
-    if(leaf.equals("slot-08.mw"))return "la mascota";
+    if(leaf.matches("slot-(08|14|15)\\.mw"))return "la mascota";
     if(leaf.equals("slot-09.mw"))return "el menú";
     if(leaf.matches("slot-1[0-3]\\.mw"))return "l’esfera "+(Integer.parseInt(leaf.substring(5,7))-9);
     if(leaf.matches("slot-0[0-7]\\.mw"))return "l’app "+(Integer.parseInt(leaf.substring(5,7))+1);

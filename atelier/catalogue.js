@@ -98,7 +98,7 @@ if(!service.web&&service.tab!=="store"){
     const match=(a,b)=>a.kind===b.kind&&a.crc===b.crc&&a.title===b.title&&a.size===b.size&&(a.kind==="pet"||a.id===b.id);
     function installed(item){
       if(!device?.ready)return null;
-      if(item.kind==="pet")return device.custom;
+      if(item.kind==="pet")return watchPet();
       return (item.kind==="face"?device.faces:device.items).find(x=>x.id===item.id);
     }
     function state(item){
@@ -274,13 +274,13 @@ if(!service.web&&service.tab!=="store"){
       if(!device?.ready){
         place.append(el("p","tip","Desbloqueja la Mica i connecta-la per Bluetooth per veure què hi tens instal·lat."),connectButton());return;
       }
-      for(const [k,rows,max] of [["face",device.faces,4],["pet",device.custom?[device.custom]:[],1],["app",device.items,8]]){
+      for(const [k,rows,max] of [["face",device.faces,4],["pet",device.pets.filter(Boolean),device.pets.length],["app",device.items,8]]){
         const line=el("div","shopLine");line.append(el("h3","",kinds[k]),el("span","code",rows.length+" / "+max));place.append(line);
         if(!rows.length)place.append(el("p","tip",k==="pet"?"Personatge de fàbrica.":"Cap instal·lació pròpia."));
         for(const original of rows){
           const item={kind:k,...original},listed=repo?.items.find(i=>match(i,item));
           const card=el("div","shopLocal"),info=el("div","shopInfo"),words=el("div");
-          words.append(el("b","",item.title),el("small","",format(item.size)+(item.active?" · Activa":"")));
+          words.append(el("b","",item.title),el("small","",format(item.size)+(item.active?" · Activa":k==="pet"?" · "+profileLabel(petSlots.indexOf(item.slot)):"")));
           info.append(art(listed||item),words);
           const actions=el("div","shopLine");
           if(k==="face"&&!item.active)actions.append(action("Activa",()=>transact("S",hex(item.slot,1)+item.crc),"ghost"));
@@ -291,8 +291,8 @@ if(!service.web&&service.tab!=="store"){
       }
       if(device.damage){
         place.append(el("h3","","Fitxers malmesos"));
-        for(let i=0;i<14;i++)if(i!==9&&(device.damage&(1<<i))){
-          const item={slot:i,crc:"00000000",title:(i<8?"App "+(i+1):i===8?"Mascota":"Esfera "+(i-9))};
+        for(let i=0;i<16;i++)if(i!==9&&(device.damage&(1<<i))){
+          const item={slot:i,crc:"00000000",title:(i<8?"App "+(i+1):petSlots.includes(i)?"Mascota "+(petSlots.indexOf(i)+1):"Esfera "+(i-9))};
           const line=el("div","shopLine");line.append(el("b","",item.title),remove(item));place.append(line);
           if(danger?.slot===i)place.append(confirmRemoval(item));
         }
@@ -318,7 +318,7 @@ if(!service.web&&service.tab!=="store"){
         validate(item,bytes);
         if(!activeScreen()||busy||!online||device!==owner||selection!==item)
           throw Error("L’enllaç ha canviat. Comprova la Mica i torna-hi.");
-        tell("");await transact({app:"A",face:"F",pet:"P"}[item.kind],"",bytes);
+        tell("");await transact({app:"A",face:"F",pet:petOps[petProfile]}[item.kind],"",bytes);
       });
     }
     function detail(){
@@ -355,6 +355,11 @@ if(!service.web&&service.tab!=="store"){
       if(!device?.ready){
         place.append(connectButton(),el("p","tip","Per enviar aquest paquet, connecta la Mica i desbloqueja-la."));
         return;
+      }
+      if(item.kind==="pet"){
+        const targets=el("div","petTarget");
+        renderPetTargets(targets,render);place.append(targets);
+        if(petProfile>=device.pets.length)return;
       }
       if(stateNow.full){
         place.append(action("Allibera una plaça",()=>navigate("installed"),"primary wide","shopFull"));

@@ -132,12 +132,12 @@ struct Worker {
 
   bool owns() const {return epoch && !locked && (!link.shown().url[0] || !memcmp(peer,link.shown().peer,7));}
   void targets(){
-    // Both agent IDs have a restricted ASCII alphabet. Emit no credentials
+    // All agent IDs have a restricted ASCII alphabet. Emit no credentials
     // or chat text here, and keep the extension optional for old clients.
     const size_t n=strlen(packet);
     if(n && packet[n-1]=='}' && link.current.paired() && !link.review)
-      snprintf(packet+n-1,sizeof(packet)-n+1,",\"agents\":{\"a\":\"%s\",\"b\":\"%s\",\"provider\":%u,"
-        "\"alternate\":%lu,\"current\":%u,\"revision\":%lu}}",profiles.first,profiles.second,
+      snprintf(packet+n-1,sizeof(packet)-n+1,",\"agents\":{\"a\":\"%s\",\"b\":\"%s\",\"c\":\"%s\",\"provider\":%u,"
+        "\"alternate\":%lu,\"current\":%u,\"revision\":%lu}}",profiles.first,profiles.second,profiles.third,
         unsigned(profiles.provider),(unsigned long)profiles.alternate,unsigned(profiles.current),(unsigned long)profiles.revision);
   }
   void state(){
@@ -164,6 +164,7 @@ struct Worker {
     s.pocket=route==Route::Pocket;
     s.chat=(s.pocket?link.chatUp:node.ready() && link.current.chat[0]) && !locked;
     s.thinking=turn!=0 || voice==Voice::Opening || voice==Voice::Recording;
+    if(turn && !locked && voice!=Voice::Synthesizing)s.task=chat.activity.current;
     s.voice=voice;s.level=level;s.voiceMode=mode;s.micIssue=micIssue;
     s.noMicSignal=voice==Voice::Recording && noMicSignal;
     if(s.active && s.paired)s.profiles=profiles;
@@ -300,9 +301,13 @@ struct Worker {
        store.getBytes(voiceKey,&profile,sizeof(profile))==sizeof(profile) &&
        validMode(unsigned(profile.mode)) && profile.matches(link))
       mode=profile.mode;
-    Destinations saved;
-    if(store.isKey(agentsKey) && store.getBytesLength(agentsKey)==sizeof(saved) &&
-       store.getBytes(agentsKey,&saved,sizeof(saved))==sizeof(saved) &&
+    Destinations saved{};
+    // The old record ends just after the revision. Leave the extension
+    // zeroed, and validate both versions against the current owner.
+    constexpr size_t previous=offsetof(Destinations,profiles)+offsetof(Agents::Profiles,third);
+    const size_t size=store.isKey(agentsKey)?store.getBytesLength(agentsKey):0;
+    if((size==previous || size==sizeof(saved)) &&
+       store.getBytes(agentsKey,&saved,size)==size &&
        saved.owner.matches(link) && saved.profiles.valid())profiles=saved.profiles;
     store.end();
   }
@@ -320,7 +325,7 @@ struct Worker {
     if(!ok){phase=Phase::Storage;return;}
     if(strcmp(next.first,profiles.first))Conversation::journal.clear(0);
     if(strcmp(next.second,profiles.second))Conversation::journal.clear(1);
-    if(next.provider!=profiles.provider || next.alternate!=profiles.alternate)
+    if(next.provider!=profiles.provider || next.alternate!=profiles.alternate || strcmp(next.third,profiles.third))
       Conversation::journal.clear(Agents::other);
     profiles=next;
     voice=Voice::Idle;
@@ -447,7 +452,7 @@ struct Worker {
     }
     if(!link.ticket || number(p,"ticket")!=link.ticket)return;
     if(is(p,"op","agents")){
-      const auto a=value(p,"a"),b=value(p,"b");
+      const auto a=value(p,"a"),b=value(p,"b"),c=field(p,"c")?value(p,"c"):profiles.third;
       const auto provider=number(p,"provider"),current=number(p,"current"),alternate=number(p,"alternate");
       const auto integer=[&](const char *name,uint64_t n){
         const auto *v=field(p,name);
@@ -457,9 +462,10 @@ struct Worker {
          number(p,"previous")==profiles.revision && Agents::validId(a) &&
          integer("current",current) && integer("alternate",alternate) && integer("provider",provider) &&
          cJSON_IsString(field(p,"b")) && (!*b || Agents::validId(b)) && current<Agents::slots &&
+         (!field(p,"c") || cJSON_IsString(field(p,"c"))) && (!*c || Agents::validId(c)) &&
          provider<=6 && alternate<=UINT32_MAX){
         Agents::Profiles next;
-        strcpy(next.first,a);strcpy(next.second,b);
+        strcpy(next.first,a);strcpy(next.second,b);strcpy(next.third,c);
         next.provider=uint8_t(provider);next.alternate=uint32_t(alternate);
         next.current=uint8_t(current);next.revision=profiles.revision;
         setProfiles(next);
@@ -497,6 +503,10 @@ struct Worker {
         phase=ch==Channel::Chat && link.current.node[0]?Phase::NodeOnly:Phase::Refused;
       }else phase=Phase::Waiting;
       state();
+    }else if(is(p,"op","step") && turn && turn==request && link.chatUp){
+      const auto task=number(p,"task");
+      if(cJSON_IsNumber(field(p,"task")) && task<=unsigned(Task::Model) &&
+         field(p,"task")->valuedouble==double(task))chat.activity.current=Task(task);
     }else if(is(p,"op","reply") && turn && turn==request && link.chatUp){
       const char *text=value(p,"text");
       response[0]=0;

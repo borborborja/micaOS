@@ -9,6 +9,7 @@ static const char *name(const Profiles &p){return p.custom()?p.label(p.current):
 static void paint(Layer &l,unsigned slot,float x,float y,float s,Mica::Mood mood,uint32_t accent,
                   uint32_t ms,float level=0,float gaze=0,Mica::Tone tone=Mica::Tone::Calm){
   if(slot==0){draw_spirit(l,x,y,s,mood,accent,ms,level,gaze,tone);return;}
+  if(l.companion(x,y,4.9f*s,mood,tone,ms,-1,false,slot))return;
   const bool cat=slot==1;
   const auto main=color(slot);
   const uint32_t dark=cat?0x3E231E:0x211F46,face=cat?0xFFE5BD:0xDEDBFF;
@@ -72,28 +73,27 @@ static bool pick(const Profiles &profiles,int slot){
 static bool choose(const Profiles &p){
   if(!p.multiple())return false;
   if(tapped(388,234,80,103))return pick(p,p.next());
-  if(*p.second && p.provider && tapped(78,234,80,103))
+  if(p.enabled(1) && p.enabled(2) && tapped(78,234,80,103))
     return pick(p,(p.current+2)%3);
   return false;
 }
 static void shortcuts(Layer &l,const Profiles &p){
   if(!p.multiple())return;
-  for(unsigned i=1;i<=unsigned(*p.second&&p.provider?2:1);++i){
+  for(unsigned i=1;i<=unsigned(p.enabled(1)&&p.enabled(2)?2:1);++i){
     const auto slot=i==1?p.next():(p.current+2)%3;
     const auto c=color(slot);
     const int x=i==1?388:78;
     l.pill(x,230,78,94,0x1B2529,1,32);
-    if(slot==0){
-      if(!ui.pixel || !l.companion(x,217,1.52f,Mica::Idle,Mica::Tone::Calm,0)){
+    const bool portrait=(slot!=0 || ui.pixel) && l.companion(x,217,1.52f,Mica::Idle,Mica::Tone::Calm,0,-1,false,slot);
+    if(!portrait && slot==0){
         l.pill(x,218,49,35,c,1,16);l.pill(x,218,39,25,0x162529,1,13);
         l.disc(x-8,218,3,c);l.disc(x+8,218,3,c);l.pill(x+4,196,10,7,c);
-      }
-    }else if(slot==1){
+    }else if(!portrait && slot==1){
       l.disc(x-14,206,7,c);l.disc(x+14,206,7,c);
       l.pill(x,219,47,35,c,1,17);
       l.disc(x-9,217,3,0x472722);l.disc(x+9,217,3,0x472722);
       l.pill(x,227,12,8,0xFFE5BD);
-    }else{
+    }else if(!portrait){
       l.pill(x,218,48,36,c,1,10);l.pill(x,218,39,26,0x211F46,1,8);
       l.disc(x-9,218,3,0x95ECD0);l.disc(x+9,218,3,0x95ECD0);l.disc(x,196,4,c);
     }

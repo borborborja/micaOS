@@ -229,7 +229,7 @@ struct Store {
         if(!strcmp(item.name,name))break;
       }
       if(slot>=Studio::storageSlots ||
-          length>(slot==Studio::petSlot?Pet::maxBytes+Studio::Files::header:
+          length>(Studio::isPet(slot)?Pet::maxBytes+Studio::Files::header:
                   Scene::maxBytes+Studio::Files::extended))return Invalid;
       kind=Kind::Record;
     }
