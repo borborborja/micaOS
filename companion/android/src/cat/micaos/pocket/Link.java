@@ -444,6 +444,9 @@ final class Link implements AgendaSync.Sink {
       public void voiceStatus(String text){
         if(ui!=null){ui.refreshVoiceState();ui.status(text);}else wrist.refresh();
       }
+      public void agentChanged(){
+        if(ui!=null)ui.agentChanged();else wrist.refresh();
+      }
     });
   }
   void note(String s){
@@ -785,7 +788,15 @@ final class Link implements AgendaSync.Sink {
     send("Q"+words);
   }
   void reply(String text) {
+    reply("",text);
+  }
+  void reply(String question,String text) {
     DebugLog.record(Step.REPLY,0);
+    if(installed!=null&&installed.beta>=14){
+      java.util.List<String> quote=Voice.answer(question);
+      if(quote.isEmpty())send("q!");
+      else for(String part:quote)send("q"+part.substring(1));
+    }
     for(String packet:Voice.answer(text))send(packet);
     send("A"+Alerts.clean(text,110));
   }
@@ -838,7 +849,7 @@ final class Link implements AgendaSync.Sink {
     pending=null;stream=null;
   }
   private static boolean voiceFrame(byte[] d){
-    return d[0]=='P'||d[0]=='D'||d[0]=='A'||d[0]=='Q'||d[0]=='Z';
+    return d[0]=='P'||d[0]=='D'||d[0]=='A'||d[0]=='Q'||d[0]=='q'||d[0]=='Z';
   }
   private void receive(byte[] raw) {
     if(raw.length==0)return;
@@ -919,6 +930,12 @@ final class Link implements AgendaSync.Sink {
           wrist.cancel();turn=null;failed=true;voiceBlock="";
           // The watch accepts a reply only after F. Rejecting at B with
           // an immediate A/D would leave it waiting for the whole timeout.
+          int marker=payload.indexOf('/');
+          if(!node.acceptsTarget(marker<0?"":payload.substring(marker))){
+            DebugLog.record(Step.BLOCKED,7);
+            voiceBlock="Revisa el perfil actiu a Pocket";break;
+          }
+          if(marker>=0)payload=payload.substring(0,marker);
           if(!payload.matches("(ca|it|en|es)(T|[TV][1-4])?")){
             DebugLog.record(Step.BLOCKED,2);voiceBlock="Inici de veu invàlid";break;
           }

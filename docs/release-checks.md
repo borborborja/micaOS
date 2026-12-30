@@ -1,5 +1,16 @@
 # Validació de micaOS
 
+## Pocket 0.9.0-rc15.14 · Agents, historial i cable
+
+[Canvia de perfil](openclaw-node.md#agents-i-perfils) · [Conserva el text](openclaw-node.md#historial-al-rellotge) · [Instal·la contingut per USB](cataleg.md#envia-per-cable)
+
+- Hem comprovat la signatura de l’APK, el codi 29, el certificat de la beta anterior i la coincidència del firmware signat a Pocket, Mica Web i el fitxer OTA.
+- El simulador obre el micròfon amb una pulsació a l’inici. Prova la continuació del xat, el desplaçament, el canvi de mascota, la selecció de perfil i l’esborrat amb confirmació. Les proves natives cobreixen els límits de text, els documents incomplets i els canvis de perfil durant una escriptura.
+- En una instància aïllada d’OpenClaw 2026.12.23 hem alternat quatre preguntes entre dos agents. Hem comprovat que cadascun rep només el seu context. A Android hem obert la llista real d’agents, triat el segon i tornat al primer des de la interfície de Pocket. Les proves de veu utilitzen un proveïdor local de prova.
+- El convidat ESP32-S3 conserva el perfil, la pregunta rebuda per GATT i la resposta després de tallar el corrent. Després reprèn el xat de l’agent per Wi-Fi, canvia al primer agent i torna a activar l’historial temporal. La prova comprova també el rebuig de canvis antics.
+- Amb `tests/qemu/pocket_studio.py`, el controlador USB d’Android envia Daus, Aire · Litoral i una mascota de 51.326 bytes a l’ESP32-S3 emulat. El rellotge confirma cada canvi i Pocket verifica els tres CRC a l’inventari. El transport és un sòcol local.
+- **Pendent en maquinari.** Confirma el permís USB amb un telèfon i un cable de dades. Comprova la velocitat del Bluetooth, l’alliberament del micròfon en deixar anar el botó i el desbloqueig per patró al panell de la Waveshare.
+
 ## Pocket 0.9.0-rc15.13 · Parla amb el node OpenClaw
 
 [Tria com enviar la veu](openclaw-node.md#parla-des-del-canell) · [Localitza una fallada](diagnostic.md#si-prems-la-mascota-i-no-et-sent) · [Actualitza el rellotge](pocket-copies-ota.md#actualitza-sense-esborrar)

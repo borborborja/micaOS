@@ -4,6 +4,7 @@
 #include "node_note.h"
 #include "node_realtime.h"
 #include "node_audio.h"
+#include "agent_profiles.h"
 
 namespace Mica::Node {
 inline void uuid(char (&out)[37]){
@@ -16,7 +17,7 @@ inline void uuid(char (&out)[37]){
   snprintf(out,sizeof(out),"%.8s-%.4s-%.4s-%.4s-%.12s",hex,hex+8,hex+12,hex+16,hex+20);
 }
 
-inline bool chatRequest(char *out,size_t cap,const char *run,const char *text){
+inline bool chatRequest(char *out,size_t cap,const char *run,const char *text,const char *session=sessionKey){
   if(!*text || strlen(text)>MaxQuestion || !identifier(run,37))return false;
   cJSON *item=cJSON_CreateString(text);
   if(!item)return false;
@@ -25,7 +26,7 @@ inline bool chatRequest(char *out,size_t cap,const char *run,const char *text){
   if(!escaped)return false;
   int n=snprintf(out,cap,"{\"type\":\"req\",\"id\":\"ask\",\"method\":\"chat.send\",\"params\":{"
     "\"sessionKey\":\"%s\",\"message\":%s,\"deliver\":false,\"timeoutMs\":80000,\"idempotencyKey\":\"%s\"}}",
-    sessionKey,escaped,run);
+    session,escaped,run);
   cJSON_free(escaped);
   return n>0 && size_t(n)<cap;
 }
@@ -54,9 +55,13 @@ template<class Stream> class Gateway {
   Channel ch;
   Step step=Step::Closed;
   uint32_t last=0;
+  char session[64]="agent:main:mica";
  public:
   char run[37]={};
   explicit Gateway(Channel channel):ch(channel){}
+  bool target(const Agents::Profiles &p){
+    return ch==Channel::Chat && closed() && p.session(session);
+  }
   bool ready() const {return step==Step::Open;}
   bool closed() const {return step==Step::Closed;}
   void stop(){
@@ -75,21 +80,21 @@ template<class Stream> class Gateway {
   bool sendQuestion(const char *text,char *scratch,size_t cap){
     if(!ready() || ch!=Channel::Chat || run[0])return false;
     uuid(run);
-    return chatRequest(scratch,cap,run,text) && wire.send(scratch);
+    return chatRequest(scratch,cap,run,text,session) && wire.send(scratch);
   }
   template<class Allowed> bool note(Dictation &memory,PcmClip &clip,Allowed allowed){
     if(!ready() || ch!=Channel::Chat || run[0])return false;
     uuid(run);
-    const bool sent=sendNote(wire,run,clip,memory.chunk,sizeof(memory.chunk),allowed);
+    const bool sent=sendNote(wire,run,clip,memory.chunk,sizeof(memory.chunk),allowed,session);
     memory.reset();
     if(!sent)stop();
     return sent;
   }
   bool dictate(Dictation &dictation,const Clip &clip){
-    return ch==Channel::Chat && ready() && !*run && dictation.start(wire,clip);
+    return ch==Channel::Chat && ready() && !*run && dictation.start(wire,clip,session);
   }
   bool realtime(Realtime &live,const PcmClip &clip,bool spoken){
-    return ch==Channel::Chat && ready() && !*run && live.start(wire,clip,spoken);
+    return ch==Channel::Chat && ready() && !*run && live.start(wire,clip,spoken,session);
   }
   void closeVoice(Realtime &live){
     if(live.active && ready())live.close(wire);
@@ -103,7 +108,7 @@ template<class Stream> class Gateway {
     if(!run[0] || !ready())return;
     char line[256];
     snprintf(line,sizeof(line),"{\"type\":\"req\",\"id\":\"stop\",\"method\":\"chat.abort\","
-      "\"params\":{\"sessionKey\":\"%s\",\"runId\":\"%s\"}}",sessionKey,run);
+      "\"params\":{\"sessionKey\":\"%s\",\"runId\":\"%s\"}}",session,run);
     wire.send(line);
     run[0]=0;
   }
@@ -161,10 +166,10 @@ template<class Stream> class Gateway {
       if(is(msg,"type","res") && is(msg,"id","ask") &&
          (!cJSON_IsTrue(field(msg,"ok")) || is(p,"status","rejected") || is(p,"status","error") ||
           (field(p,"runId") && !is(p,"runId",run))))return Result::Failed;
-      if(assistant(msg,run)){
+      if(assistant(msg,run,session)){
         if(is(p,"state","error") || is(p,"state","aborted"))return Result::Failed;
         if(is(p,"state","final"))
-          return finalText(msg,run,reply,MaxAnswer)?Result::Answer:Result::Failed;
+          return finalText(msg,run,reply,MaxAnswer,session)?Result::Answer:Result::Failed;
       }
     }
     return Result::Idle;

@@ -553,7 +553,8 @@ enum : uint8_t {
   HALO_FX_COUNT
 };
 extern const char *const HALO_FX_NAME[HALO_FX_COUNT];
-void halo_nav_face_open(const HaloScreen &screen, uint8_t fx, float x, float y, float w, float h);
+void halo_nav_face_open(const HaloScreen &screen, uint8_t fx, float x, float y, float w, float h,
+                        bool immediate=false);
 // A vertical panel over the dial. Call on drag_start before the gallery
 // sees the gesture, or use drag=false to open from an accessibility control.
 void halo_nav_face_panel(const HaloScreen &screen,bool down,bool drag=true);

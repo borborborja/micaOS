@@ -8,6 +8,8 @@ import org.json.*;
 import java.net.URI;
 import java.util.Collections;
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.function.Consumer;
 
 // One TLS session. Each challenge goes to the watch; a signed connect can
 // only be returned to the socket, role and nonce that requested it.
@@ -31,6 +33,26 @@ final class NodeGateway extends WebSocketClient {
   private long ts;
   private boolean sent,hello,closed;
   private String active="";
+  private String destination=SESSION,listing="";
+  private Consumer<ArrayList<String>> listed;
+  String session(){return destination;}
+  void target(AgentProfiles profiles){
+    if(!chat||!active.isEmpty())throw new IllegalStateException();
+    destination=profiles.session();
+  }
+  void listAgents(Consumer<ArrayList<String>> callback){
+    if(!chat||closed||!hello||!listing.isEmpty()){callback.accept(new ArrayList<>());return;}
+    String id="agents-"+UUID.randomUUID();
+    listing=id;listed=callback;
+    try{send(request(id,"agents.list",new JSONObject()).toString());}
+    catch(Exception e){listed=null;listing="";callback.accept(new ArrayList<>());return;}
+    main.postDelayed(()->{if(listing.equals(id))deliverAgents(null);},5000);
+  }
+  private void deliverAgents(JSONObject payload){
+    Consumer<ArrayList<String>> result=listed;
+    listed=null;listing="";
+    if(result!=null)result.accept(AgentProfiles.ids(payload));
+  }
   private NodeDictation speech;
   private NodeRealtime live;
   NodeGateway(Handler handler,Listener owner,String url,String id,boolean role,long rid){
@@ -54,7 +76,8 @@ final class NodeGateway extends WebSocketClient {
       if("event".equals(type)&&!("connect.challenge".equals(event)||
           chat&&"talk.event".equals(event)||(chat?"chat":"node.invoke.request").equals(event)))return;
       if("res".equals(type)&&!("connect".equals(msg.optString("id"))||
-          chat&&(msg.optString("id").startsWith("ask-")||msg.optString("id").startsWith("mic-"))))return;
+          chat&&(msg.optString("id").startsWith("agents-")||msg.optString("id").startsWith("ask-")||
+                 msg.optString("id").startsWith("mic-"))))return;
       main.post(()->receive(msg));
     }catch(JSONException|StackOverflowError e){main.post(()->fail("wire"));}
   }
@@ -62,6 +85,7 @@ final class NodeGateway extends WebSocketClient {
   void end(){
     if(closed)return;
     closed=true;active="";stopSpeech();
+    if(!listing.isEmpty())main.post(()->deliverAgents(null));
     close();
     // When TLS stalls before upgrade, close() alone can leave a reader.
     main.postDelayed(()->{
@@ -124,6 +148,9 @@ final class NodeGateway extends WebSocketClient {
         listener.grant(this,grants(auth));return;
       }
       if(!hello)return;
+      if(chat&&"res".equals(type)&&!listing.isEmpty()&&listing.equals(msg.optString("id"))){
+        deliverAgents(msg.optBoolean("ok")?p:null);return;
+      }
       if(!chat&&"event".equals(type)&&"node.invoke.request".equals(event)){
         JSONObject response=info(p,device);
         if(response!=null)send(response.toString());
@@ -148,7 +175,7 @@ final class NodeGateway extends WebSocketClient {
              "error".equals(p.optString("status"))||p.has("runId")&&!active.equals(p.optString("runId"))))finish("");
           else listener.accepted(this,active);
         }else if("event".equals(type)&&"chat".equals(event)&&p!=null&&
-                 active.equals(p.optString("runId"))&&SESSION.equals(p.optString("sessionKey"))){
+                 active.equals(p.optString("runId"))&&destination.equals(p.optString("sessionKey"))){
           switch(p.optString("state")){
             case "error":case "aborted":finish("");break;
             case "final":finish(text(p.optJSONObject("message")));break;
@@ -205,12 +232,15 @@ final class NodeGateway extends WebSocketClient {
     return result.length()>64000?"":result.toString().trim();
   }
   static String question(String run,String question,JSONArray attachments)throws JSONException{
-    JSONObject params=new JSONObject().put("sessionKey",SESSION).put("message",question).put("deliver",false)
+    return question(run,question,attachments,SESSION);
+  }
+  static String question(String run,String question,JSONArray attachments,String session)throws JSONException{
+    JSONObject params=new JSONObject().put("sessionKey",session).put("message",question).put("deliver",false)
         .put("idempotencyKey",run).put("timeoutMs",80000);
     if(attachments!=null)params.put("attachments",attachments);
     return request("ask-"+run,"chat.send",params).toString();
   }
-  void ask(String run,String question)throws Exception{submit(run,question(run,question,null));}
+  void ask(String run,String question)throws Exception{submit(run,question(run,question,null,destination));}
   void submit(String run,String frame){
     if(!chat||!hello||closed||!active.isEmpty()||!isOpen())throw new IllegalStateException();
     active=run;
@@ -219,7 +249,7 @@ final class NodeGateway extends WebSocketClient {
   void realtime(String run,byte[] pcm,boolean spoken)throws Exception{
     if(!chat||!hello||closed||!active.isEmpty()||!isOpen())throw new IllegalStateException();
     active=run;
-    live=new NodeRealtime(this::send,run,pcm,spoken);
+    live=new NodeRealtime(this::send,run,pcm,spoken,destination);
     try{live.start();}catch(Exception e){active="";stopSpeech();throw e;}
   }
   void dictate(String run,byte[] audio)throws Exception{
@@ -241,7 +271,7 @@ final class NodeGateway extends WebSocketClient {
     if(!active.equals(run)||active.isEmpty())return;
     active="";
     if(speech!=null||live!=null){stopSpeech();return;}
-    try{send(request("abort-"+run,"chat.abort",new JSONObject().put("sessionKey",SESSION).put("runId",run)).toString());}
+    try{send(request("abort-"+run,"chat.abort",new JSONObject().put("sessionKey",destination).put("runId",run)).toString());}
     catch(Exception ignored){}
   }
 }

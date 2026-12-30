@@ -47,14 +47,14 @@ struct Dictation {
   unsigned sequence=0;
   void reset(){sodium_memzero(this,sizeof(*this));}
   ~Dictation(){reset();}
-  template<class Stream> bool start(Stream &wire,const Clip &recording){
+  template<class Stream> bool start(Stream &wire,const Clip &recording,const char *session=sessionKey){
     reset();
     if(recording.used<voiceRate/4 || recording.used>voiceLimit)return false;
     clip=&recording;
     state=Create;
-    strcpy(chunk,"{\"type\":\"req\",\"id\":\"dictate\",\"method\":\"talk.session.create\","
-      "\"params\":{\"mode\":\"transcription\",\"sessionKey\":\"agent:main:mica\","
-      "\"transport\":\"gateway-relay\",\"brain\":\"none\"}}");
+    snprintf(chunk,sizeof(chunk),"{\"type\":\"req\",\"id\":\"dictate\",\"method\":\"talk.session.create\","
+      "\"params\":{\"mode\":\"transcription\",\"sessionKey\":\"%s\","
+      "\"transport\":\"gateway-relay\",\"brain\":\"none\"}}",session);
     return wire.send(chunk);
   }
   template<class Stream> bool synthesize(Stream &wire,const char *answer){

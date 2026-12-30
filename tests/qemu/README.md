@@ -37,6 +37,10 @@ A `scenario.py`, l’entrada tàctil simulada envia una mostra per fotograma al 
 
 La prova del panell introdueix els vuit fitxers MICA1, les quatre esferes MICA2 i dues exportacions de Pocket en una zona reservada de la imatge de prova. El client intern envia les dades per HTTP. Es comproven el canvi de menú, una actualització d’app, els comptadors, la selecció d’esfera, les tres dreceres de BOOT, els gestos de l’esfera, la lectura K4 i el canvi d’ordre L1 amb confirmació, la substitució de mascota, la recuperació després del tall i l’espai alliberat en retirar els paquets. Les línies `MICA WEB` mostren la mida dels continguts i les mostres de flaix i RAM de l’ESP32 emulat.
 
+## Enviament de contingut des de Pocket per USB
+
+Amb la imatge de proves i un JDK 17, executa `python3 tests/qemu/pocket_studio.py`. El controlador USB de Pocket envia una app, una esfera i una mascota del catàleg al gestor de contingut del firmware. El sòcol local substitueix els extrems USB i el convidat accepta els tres avisos. Després de cada instal·lació, la prova llegeix l’inventari i comprova el CRC. Per validar l’alimentació, els permisos d’Android i el cable cal una prova física.
+
 ## Catàleg del rellotge per HTTPS
 
 La desena petició descarrega una part de l’esfera. El servidor envia els primers 4.096 bytes i espera que la Mica comuniqui que ha cancel·lat la baixada. La prova comprova que la ranura segueix buida abans d’autoritzar l’onzena petició. Després talla l’alimentació, comprova que l’esfera es manté activa i la desinstal·la amb el servidor aturat.

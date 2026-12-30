@@ -13,19 +13,19 @@ struct Realtime {
   const PcmClip *clip=nullptr;
   char sid[128]={},relay[128]={},pending[32]={};
   char marks[8][24]={};
-  char partial[MaxAnswer]={};
+  char partial[MaxAnswer]={},question[MaxQuestion+1]={};
   uint64_t lastSeq=0;
   void reset(){sodium_memzero(this,sizeof(*this));}
   ~Realtime(){reset();}
   template<class Stream>
-  bool start(Stream &wire,const PcmClip &pcm,bool sound){
+  bool start(Stream &wire,const PcmClip &pcm,bool sound,const char *session=sessionKey){
     reset();
     if(!pcm.realtime || !pcm.audibleLength())return false;
     clip=&pcm;spoken=sound;
     strcpy(pending,"live");
     char line[320];
     const int n=snprintf(line,sizeof(line),"{\"type\":\"req\",\"id\":\"live\",\"method\":\"talk.session.create\","
-      "\"params\":{\"sessionKey\":\"%s\",\"mode\":\"realtime\",\"transport\":\"gateway-relay\",\"brain\":\"agent-consult\"}}",sessionKey);
+      "\"params\":{\"sessionKey\":\"%s\",\"mode\":\"realtime\",\"transport\":\"gateway-relay\",\"brain\":\"agent-consult\"}}",session);
     active=n>0 && size_t(n)<sizeof(line) && wire.send(line);
     return active;
   }
@@ -116,6 +116,9 @@ struct Realtime {
       if(is(p,"type","clear")){
         partial[0]=reply[0]=0;
         Speaker::stop();
+      }else if(is(p,"type","transcript") && is(p,"role","user") && cJSON_IsTrue(field(p,"final"))){
+        const char *part=value(p,"text");
+        if(*part){question[0]=0;append(question,sizeof(question),part);}
       }else if(is(p,"type","transcript") && is(p,"role","assistant")){
         const char *part=value(p,"text");
         if(cJSON_IsTrue(field(p,"final"))){

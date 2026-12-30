@@ -1,5 +1,6 @@
 #include "node_binding.h"
 #include "node_realtime.h"
+#include "conversation.h"
 #include <vector>
 #include <cassert>
 #include <string>
@@ -186,8 +187,63 @@ void sign(const Record &r,Channel ch,const char *setup){
   assert(!me.connect(out,sizeof(out),r,ch,setup,"x|inject",1811123456789));
   assert(!me.connect(out,sizeof(out),r,ch,setup,"valid",4));
 }
+void profilesAndHistory(){
+  using namespace Mica::Conversation;
+  using namespace Mica::Agents;
+  Profiles p;
+  char session[64];
+  assert(p.valid() && p.session(session) && !strcmp(session,sessionKey) && !p.multiple());
+  for(auto id:{"","-bad","_bad","Main","one:two","abc/main","test\n","agent:main:mica","òrbita"})
+    assert(!validId(id));
+  assert(validId("1_a-z") && validId(std::string(48,'a').c_str()) && !validId(std::string(49,'a').c_str()));
+  strcpy(p.second,"main");assert(!p.valid());
+  strcpy(p.second,"gala");assert(p.valid() && p.next()==1);
+  p.current=1;assert(p.session(session) && !strcmp(session,"agent:gala:mica") && p.next()==0);
+  p.provider=2;assert(!p.valid());p.alternate=7;
+  p.current=p.next();assert(p.current==other && p.valid() && p.viaPhone() && !p.session(session) && !*session);
+  p.revision=UINT32_MAX;p.advance();assert(p.revision==1);
+  p.provider=7;assert(!p.valid());
+  char quoted[128]="[[q]]  Quin dia és? \n[[/q]]\n Avui és dilluns.",question[32]{};
+  assert(splitQuote(quoted,question,sizeof(question)) && !strcmp(question,"Quin dia és?") && !strcmp(quoted,"Avui és dilluns."));
+  for(auto malformed:{"[[q]]partial","[[q]][[/q]] answer","[[q]]no answer[[/q]] ","answer[[/q]]"}){
+    strcpy(quoted,malformed);
+    assert(!splitQuote(quoted,question,sizeof(question)) && !strcmp(quoted,malformed));
+  }
+  Journal one,two;
+  std::vector<uint8_t> a(one.bytes()),b(two.bytes()),disk(Archive::capacity);
+  assert(!one.begin(nullptr) && one.begin(a.data()) && two.begin(b.data()));
+  uint32_t version;
+  Thread copy;
+  assert(!one.snapshot(0,copy,version) && !one.changed());
+  one.add(0,"missing","");one.add(0,"\xff","bad");one.add(slots,"wrong","slot");
+  assert(!one.changed());
+  one.add(0,nullptr,"Sense\ntranscripció");
+  assert(one.snapshot(0,copy,version) && !*copy.turns[0].question && !strcmp(copy.turns[0].reply,"Sense transcripció"));
+  auto longText=std::string(1023,'x')+"🎧";
+  auto longReply=std::string(1839,'y')+"à";
+  for(unsigned j=0;j<slots;++j){
+    for(unsigned i=0;i<depth+3;++i)
+      one.add(j,("qüestió "+std::to_string(i)).c_str(),std::to_string(j).c_str());
+    one.add(j,longText.c_str(),longReply.c_str());
+    assert(one.snapshot(j,copy,version) && copy.count==depth && !strcmp(copy.turns[0].question,"qüestió 4"));
+    assert(strlen(copy.turns[depth-1].question)==1023 && strlen(copy.turns[depth-1].reply)==1839);
+  }
+  auto used=one.save(disk.data(),version);
+  assert(used<disk.size() && !two.restore(disk.data(),used-1) && !two.restore(disk.data(),used+1));
+  disk[4]=depth+1;assert(!two.restore(disk.data(),used));disk[4]=depth;
+  assert(two.restore(disk.data(),used) && !two.changed());
+  one.clear(1);one.saved(version);
+  assert(one.changed() && one.restore(disk.data(),used) && !one.count(1,version));
+  for(unsigned j=0;j<slots;++j){
+    assert(two.snapshot(j,copy,version) && copy.count==depth && copy.turns[0].reply[0]=='0'+int(j));
+    assert(one.count(j,version)==(j==1?0:depth));
+  }
+  one.clear();assert(one.save(disk.data(),version)==4+slots);one.saved(version);assert(!one.changed());
+  std::cout<<"Agent routes, voice quotes and isolated chat archives passed\n";
+}
 int main(){
   assert(sodium_init()>=0);
+  profilesAndHistory();
   bindingTests();
   speechTests();
   voiceTests();
@@ -232,6 +288,7 @@ int main(){
   Json final(R"({"type":"event","event":"chat","payload":{"state":"final","sessionKey":"agent:main:mica","runId":"b","message":{"role":"assistant","content":[{"type":"thinking","text":"private"},{"type":"text","text":"Molt bé"}]}}})");
   char answer[32]={};
   assert(!finalText(final.p,"a",answer,sizeof(answer)));
+  assert(!finalText(final.p,"b",answer,sizeof(answer),"agent:gala:mica"));
   assert(finalText(final.p,"b",answer,sizeof(answer)) && !strcmp(answer,"Molt bé"));
   assert(finalText(final.p,"b",answer,8) && !strcmp(answer,"Molt b"));
   std::cout<<"Node identity, grants, routes, framing and chat isolation passed\n";

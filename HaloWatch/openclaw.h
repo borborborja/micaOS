@@ -7,6 +7,7 @@
 #include "src/reminders.h"
 #include "spirit.h"
 #include "answer_view.h"
+#include "chat_view.h"
 #include "wifi_request.h"
 
 static Layer assistant;
@@ -26,6 +27,7 @@ static bool assistant_mobile() {
   if(pressing)return voiceRoute==VoiceRoute::Mobile;
   const auto phone=Phone::snapshot();
   if(assistantWifi || voiceWifi.active() || assistantSettings || phone.mode!=Phone::Connected)return false;
+  if(Mica::Node::status().profiles.viaPhone())return true;
   // Keep the route until the end of the utterance. A Wi-Fi network alone
   // cannot replace Pocket if no standalone voice bridge has been paired.
   return phone.streaming || phone.speaking || phone.answering ||
@@ -42,6 +44,7 @@ static void claw_stop() {
   assistantModes.close();
   assistantSettings=assistantWifi=false;
   answerView.close();
+  chatView.close();
   Mica::answer.clear();
   WatchClaw::stop();
   Phone::cancel();
@@ -52,6 +55,7 @@ static void claw_build() { WatchClaw::begin(); }
 static void claw_enter() {
   MDiag::record(MDiag::AssistantOpen);
   answerView.close();
+  chatView.enter();
   Mica::answer.clear();
   WatchClaw::enter();
   ptMode=Mica::options().pushToTalk();
@@ -134,6 +138,7 @@ static void assistant_hold(bool down) {
     else if(assistant_node(Mica::Node::status()) && Mica::Node::talk(true,!ui.textOnly()))voiceRoute=VoiceRoute::Node;
     else {MDiag::record(MDiag::Rejected,6);return;}
     MDiag::record(MDiag::Route,int(voiceRoute));
+    chatView.close();
   }
   if (down && ptMode && WatchClaw::active()) {
     const auto state=WatchClaw::snapshot().state;
@@ -255,7 +260,7 @@ static void assistant_preferences(Layer &l) {
     l.button(x,y,148,55,label,on?tint():CARD_HI,on?0x10201C:TEXT);
   };
   const auto node=Mica::Node::status();
-  if(node.active && node.paired && node.voiceMode==Mica::Node::VoiceMode::Note){
+  if(node.active && node.paired && !node.profiles.viaPhone() && node.voiceMode==Mica::Node::VoiceMode::Note){
     l.label(t24,tr({"Voice note · text only","Nota de voz · solo texto","Nota de veu · només text","Nota vocale · solo testo"}),CX,107,TEXT,1,326);
   }else{
     choice(153,107,!ui.textOnly(),tr({"Voice","Voz","Veu","Voce"}));
@@ -300,7 +305,7 @@ static void claw_update(float dt) {
   if (assistantWifi && !active() && s.state==Idle) assistantWifi=false;
   if (assistantSettings) {
     if(assistantModes.visible){assistantModes.update(n);return;}
-    if(!n.active || !n.paired || n.voiceMode!=Mica::Node::VoiceMode::Note){
+    if(!n.active || !n.paired || n.profiles.viaPhone() || n.voiceMode!=Mica::Node::VoiceMode::Note){
       if (tapped(153,107,148,61)) assistant_preference(ui.speech&2);
       if (tapped(313,107,148,61)) assistant_preference(ui.speech|1);
     }
@@ -314,11 +319,27 @@ static void claw_update(float dt) {
     if (tapped(CX,386,195,56)) {assistantSettings=false;assistantWifi=false;enter();}
     return;
   }
-  if (!active() && !p.streaming && !pressing && !n.thinking && tapped(CX,45,218,58)) {assistantSettings=true;return;}
+  if (!active() && !p.streaming && !p.speaking && !p.answering && !pressing && !n.thinking){
+    if(n.profiles.multiple() && (chatView.active()?tapped(204,47,162,58):tapped(379,162,98,72))){
+      AgentArt::pick(n.profiles,n.profiles.next());
+      return;
+    }
+    if (tapped(CX,45,220,58)) {assistantSettings=true;return;}
+  }
   const bool phone=assistant_mobile();
   const bool direct=!phone && assistant_node(n);
   const auto &f=halo_finger;
   const bool ready=s.state==Listening || s.state==Thinking || s.state==Speaking;
+  chatView.observe(n.profiles.current,!pressing&&!active()&&!p.streaming&&!n.thinking);
+  if(chatView.active() && !pressing && bootVoice==BootVoice::Off){
+    if(chatView.microphone()){
+      if(!recorder_busy() && !n.thinking && !p.answering && !p.speaking){
+        chatView.close();
+        if(phone || (direct && n.chat))assistant_hold(true);
+      }
+    }else chatView.update();
+    return;
+  }
   if (bootVoice!=BootVoice::Off) {
     MDiag::record(MDiag::Gesture,int(bootVoice));
     const auto request=bootVoice;
@@ -340,7 +361,8 @@ static void claw_update(float dt) {
   if(pressing && bootLatched && (tapped(CX,386,222,70) || tapped(CX,155,270,156))){
     assistant_hold(false);return;
   }
-  if (f.pressed && !f.owner && !bootLatched && fabsf(f.x-CX)<137 && f.y>=81 && f.y<=219) {
+  if (f.pressed && !f.owner && !bootLatched && fabsf(f.x-CX)<137 && f.y>=81 && f.y<=219 &&
+      !(n.profiles.multiple() && f.x>=330)) {
     if (phone || (direct && n.chat) || (ptMode && ready)) {
       assistant_hold(true);
     } else if (ready && !phone) {
@@ -414,6 +436,10 @@ static void claw_layout(const HaloView &v) {
     else assistant_preferences(l);
     l.finish();return;
   }
+  if(chatView.active() && !pressing){
+    chatView.layout(l,AgentArt::name(n.profiles),AgentArt::color(n.profiles.current),n.profiles.multiple());
+    l.finish();return;
+  }
   char header[38];
   snprintf(header,sizeof(header),"%s · %s",mobile?(phone.local?"Pocket Wi-Fi":"Bluetooth"):"Wi-Fi",
     (ui.textOnly() || ((mobile || direct) && n.active && n.voiceMode==Mica::Node::VoiceMode::Note))?
@@ -438,7 +464,14 @@ static void claw_layout(const HaloView &v) {
   }
   const auto mood = error ? Mica::Oops : waiting ? Mica::Thinking : voiceOut ?
       Mica::Speaking : voiceIn || pressing ? Mica::Listening : Mica::Idle;
-  draw_spirit(l,CX,155,.63f,mood,accent,ms,signalLevel,0,expression);
+  AgentArt::paint(l,n.profiles.current,CX,155,.63f,mood,accent,ms,signalLevel,0,expression);
+  if(n.profiles.custom()){
+    const bool pick=n.profiles.multiple() && !busy && !pressing && !phone.streaming;
+    const auto ink=AgentArt::color(n.profiles.current);
+    l.pill(379,162,98,pick?61:39,0x1C292C);
+    l.label(t20,n.profiles.label(n.profiles.current),pick?369:379,162,ink,.92f,pick?68:80);
+    if(pick)l.label(t20,">",410,162,ink);
+  }
   const char *state=claw_status(s.state);
   const char *preparing=tr({"Starting mic","Preparando micro","Preparant el micro","Avvio microfono"});
   if (mobile && pressing && !voiceIn && !phone.status[0] && !waiting)state=preparing;

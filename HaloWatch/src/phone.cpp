@@ -10,6 +10,7 @@
 #include "approval.h"
 #include "facts.h"
 #include "answer.h"
+#include "conversation.h"
 #include "appearance.h"
 #include "weather_wire.h"
 #include "device.h"
@@ -48,6 +49,11 @@ ble_gatt_svc_def services[2];
 std::atomic<bool> wanted, forget, synced, secure, subscribed, pressed, cancelled, writing;
 std::atomic<uint32_t> rejecting, forecastNonce,forecastStart,forecastNext;
 std::atomic<bool> forecastEnabled,forecastWanted,profileWanted;
+// Final question, separate from ephemeral 'Q' live captions and the action
+// parser. The slot is frozen at microphone start, including during playback.
+Mica::Answer spokenQuestion;
+std::atomic<bool> quoteReceived{false};
+std::atomic<unsigned> spokenSlot{0};
 std::atomic<bool> exporting, speaking, endVoice, audioReady, permission;
 std::atomic<uint16_t> conn{BLE_HS_CONN_HANDLE_NONE}, amplitude;
 // Reserved outside the range of HCI connection handles. Reserving the
@@ -592,6 +598,17 @@ int dispatch(uint16_t handle,char *buf,uint16_t n) {
           !Mica::approval.receive(true,reinterpret_cast<uint8_t *>(data),n-1,millis()))
         return BLE_ATT_ERR_UNLIKELY;
       break;
+    case 'q':
+      if(!audioReady || cancelled || !replyUntil || Mica::due(millis(),replyUntil))return BLE_ATT_ERR_UNLIKELY;
+      if(n==2 && data[0]=='!'){
+        spokenQuestion.clear();quoteReceived=true;
+      }else{
+        if(!spokenQuestion.part(reinterpret_cast<uint8_t *>(data),n-1)){
+          quoteReceived=false;return BLE_ATT_ERR_UNLIKELY;
+        }
+        quoteReceived=spokenQuestion.ready();
+      }
+      break;
     case 'Z':
       if (audioReady && !cancelled && replyUntil && !Mica::due(millis(),replyUntil)
           && !Mica::answer.part(reinterpret_cast<uint8_t *>(data),n-1))
@@ -629,6 +646,9 @@ int dispatch(uint16_t handle,char *buf,uint16_t n) {
     }
     case 'D':
       if (n!=1) return BLE_ATT_ERR_UNLIKELY;
+      if(audioReady && !cancelled && replyUntil && !Mica::due(millis(),replyUntil) &&
+         !Mica::locked && quoteReceived.exchange(false))
+        Mica::Conversation::journal.capture(spokenSlot,spokenQuestion,Mica::answer);
       if (audioReady) { speaking=speaker && xStreamBufferBytesAvailable(speaker); endVoice=true; replyUntil=0; }
       break;
     case 'L': case 'G': {
@@ -709,7 +729,9 @@ void voice(void *external) {
   unsigned sent=0;
   bool mic=false;
   const auto node=Mica::Node::status();
-  const auto choice=node.pocket && node.active && node.chat ? node.voiceMode : Mica::Node::VoiceMode::Legacy;
+  spokenSlot=node.profiles.current;
+  const auto choice=node.pocket && node.active && node.chat && !node.profiles.viaPhone() ?
+    node.voiceMode : Mica::Node::VoiceMode::Legacy;
   const bool spoken=!Mica::options().textOnly() && choice!=Mica::Node::VoiceMode::Note;
   if(node.active && node.pocket)MDiag::record(MDiag::NodeVoiceMode,int(choice));
   // The speaker is optional. Only a failed input should block a question.
@@ -723,9 +745,13 @@ void voice(void *external) {
   speaker=buffer ? xStreamBufferCreateStatic(48000*3+1,1,buffer,&control) : nullptr;
   const bool silent=!speaker;
   if(!cancelled && spoken && silent)MDiag::record(MDiag::TextFallback,!output?3:claimed?2:1);
-  char open[6];
+  char open[24];
   if(choice==Mica::Node::VoiceMode::Legacy)snprintf(open,sizeof(open),"B%s%s",watch_language_code(),silent?"T":"");
   else snprintf(open,sizeof(open),"B%s%c%c",watch_language_code(),silent?'T':'V','0'+int(choice));
+  if(node.active && node.profiles.custom()){
+    const size_t n=strlen(open);
+    snprintf(open+n,sizeof(open)-n,"/%u/%lu",unsigned(node.profiles.current),(unsigned long)node.profiles.revision);
+  }
   WatchMicIssue issue=pcm?WatchMicIssue::None:WatchMicIssue::Memory;
   bool ok=pcm && !cancelled && (mic=watch_mic_start(issue)) && text(open);
   MDiag::record(MDiag::MicStart,ok?1:0);
@@ -974,6 +1000,7 @@ static void pollVoice() {
     endVoice=false;
     recording=true;
     Mica::answer.clear();
+    spokenQuestion.clear();quoteReceived=false;
     caption("");
     if (!launchVoice()) {
       MDiag::record(MDiag::Rejected,9);

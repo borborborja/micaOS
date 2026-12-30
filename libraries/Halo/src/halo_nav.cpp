@@ -150,12 +150,14 @@ bool halo_nav_on_face() {
   return has_face && !over_on && !sheet_drag && sheet.x == 0 && sheet.target == 0;
 }
 
-void halo_nav_face_open(const HaloScreen &s, uint8_t fx, float x, float y, float w, float h) {
+void halo_nav_face_open(const HaloScreen &s, uint8_t fx, float x, float y, float w, float h, bool immediate) {
   if (!halo_nav_on_face()) return;
   panel_direction=0;panel_opening=false;
   over = s, over_on = true, over_fx = fx < HALO_FX_COUNT ? fx : 0, over_closing = false, over_drag = false;
   over_x = x, over_y = y, over_s = fmaxf(w, h) / HALO_W;
-  halo_spring_set(over_q, 0), halo_spring_set(over_pull, 0);
+  // A press that began on the face must receive release events immediately.
+  // The regular close transition and gestures are unchanged.
+  halo_spring_set(over_q, immediate?1:0), halo_spring_set(over_pull, 0);
   over_q.target = 1;
   if (over.enter) over.enter();
   const void *owner = halo_finger.owner;  // палец этого кадра (нажатие на элемент) — не ему

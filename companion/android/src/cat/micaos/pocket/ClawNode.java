@@ -28,6 +28,7 @@ final class ClawNode implements NodeGateway.Listener {
     boolean send(byte[] data);
     void status(String text,boolean refresh);
     default void voiceStatus(String text){status(text,false);}
+    default void agentChanged(){}
   }
   static final class Failure extends Exception {Failure(String text){super(text);}}
   private final Handler main=new Handler(Looper.getMainLooper());
@@ -45,6 +46,53 @@ final class ClawNode implements NodeGateway.Listener {
   // -1 is an older watch and 0 means no explicit setting on the watch yet.
   private volatile int reportedMode=-1;
   private int pendingMode;
+  volatile AgentProfiles profiles=AgentProfiles.SINGLE;
+  private AgentProfiles pendingAgents;
+  boolean selectingAgent(){return pendingAgents!=null;}
+  boolean usesNode(){return active()&&!profiles.external();}
+  boolean offersProfiles(){return chatReady()&&profiles.revision>0;}
+  boolean acceptsTarget(String tag){
+    if(selectingAgent())return false;
+    if(!active())return tag.isEmpty();
+    return profiles.voiceTag().equals(tag)&&(!profiles.external()||chatReady()&&profiles.matches(prefs));
+  }
+  void discover(java.util.function.Consumer<java.util.ArrayList<String>> result){
+    if(!offersProfiles()){result.accept(new java.util.ArrayList<>());return;}
+    int start=generation;
+    chat.listAgents(ids->result.accept(start==generation&&offersProfiles()?ids:new java.util.ArrayList<>()));
+  }
+  boolean chooseAgent(AgentProfiles next){
+    if(!offersProfiles()||selectingVoice()||turn!=null||pendingAgents!=null||profiles.revision!=next.revision||
+        !next.enabled(next.current)||!AgentProfiles.validId(next.first)||
+        !next.second.isEmpty()&&!AgentProfiles.validId(next.second)||next.first.equals(next.second)||
+        next.provider!=0&&!next.matches(prefs))return false;
+    if(next.same(profiles))return true;
+    pendingAgents=next;
+    if(!send(packet("agents","ticket",ticket,"id",device,"url",url,"previous",next.revision,
+        "a",next.first,"b",next.second,"provider",next.provider,"alternate",next.alternate,"current",next.current))){
+      pendingAgents=null;return false;
+    }
+    main.postDelayed(()->{
+      if(pendingAgents==next){
+        pendingAgents=null;
+        send(packet("info"));
+        ble.voiceStatus("Sense confirmació del perfil. Revisa la Mica abans de parlar.");
+      }
+    },6500);
+    return true;
+  }
+  private void observeAgent(JSONObject p)throws JSONException{
+    AgentProfiles next=AgentProfiles.read(p.has("agents")?p.getJSONObject("agents"):null);
+    boolean changed=!profiles.same(next)||profiles.revision!=next.revision;
+    AgentProfiles pending=pendingAgents;pendingAgents=null;
+    if(changed){
+      if(turn!=null)abort(turn);
+      profiles=next;
+      ble.agentChanged();
+    }
+    if(pending!=null)ble.voiceStatus(next.same(pending)?"Perfil actiu · "+next.name():
+        "No s’ha canviat de perfil. Acaba el torn i torna-ho a provar.");
+  }
   boolean selectingVoice(){return pendingMode!=0;}
   boolean voiceOnWatch(){return reportedMode>=0;}
   boolean defaultVoice(){return reportedMode==0;}
@@ -56,12 +104,13 @@ final class ClawNode implements NodeGateway.Listener {
     }
     return prefs.getBoolean("nodeSpeech",false)?NodeVoice.DICTATION:NodeVoice.ANDROID;
   }
-  boolean remoteVoice(){return active()&&voiceMode()!=NodeVoice.ANDROID;}
+  boolean remoteVoice(){return usesNode()&&voiceMode()!=NodeVoice.ANDROID;}
   boolean acceptsVoice(int choice){
     if(pendingMode!=0)return false;
-    return choice==0?(!active()||reportedMode<=0):chatReady()&&choice==reportedMode;
+    return choice==0?(!usesNode()||reportedMode<=0):usesNode()&&chatReady()&&choice==reportedMode;
   }
-  private void observeVoice(JSONObject p){
+  private void observeVoice(JSONObject p)throws JSONException{
+    observeAgent(p);
     int mode=p.optInt("voice",-1);
     if(mode!=0&&!NodeVoice.valid(mode))return;
     boolean changed=reportedMode!=mode;
@@ -73,7 +122,7 @@ final class ClawNode implements NodeGateway.Listener {
     }else if(changed&&ready)ble.status("Veu de la Mica · "+NodeVoice.name(voiceMode()),false);
   }
   boolean chooseVoice(int choice){
-    if(!NodeVoice.valid(choice)||!chatReady()||turn!=null||pendingMode!=0)return false;
+    if(!NodeVoice.valid(choice)||!chatReady()||turn!=null||pendingMode!=0||selectingAgent())return false;
     if(!voiceOnWatch()){
       prefs.edit().putInt("nodePhoneVoice",choice).putBoolean("nodeSpeech",choice==NodeVoice.DICTATION).apply();
       ble.voiceStatus("Mode de Pocket · "+NodeVoice.name(choice));return true;
@@ -141,6 +190,7 @@ final class ClawNode implements NodeGateway.Listener {
     return ble.send(data);
   }
   private void stop(){
+    pendingAgents=null;
     reportedMode=-1;pendingMode=0;
     pendingChat=missingChat=false;++retry;
     voiceResult=null;
@@ -232,6 +282,7 @@ final class ClawNode implements NodeGateway.Listener {
   }
   private void select(String origin,String id){
     SharedPreferences.Editor e=prefs.edit();
+    if(!saved(origin,id))profiles=AgentProfiles.SINGLE;
     if(!active())e.putInt("otherProvider",prefs.getInt("provider",0));
     if(!active()||!saved(origin,id))e.remove(Main.VOICE_PEER).remove("nodeSpeech").remove("nodePhoneVoice").putBoolean("remember",false);
     e.putInt("provider",INDEX).putString(PEER,ble.address()).putString(URL,origin).putString(ID,id)
@@ -257,6 +308,7 @@ final class ClawNode implements NodeGateway.Listener {
   void forgetLocal(){
     if(active())pause();
     stop();review=observed=seenId="";
+    profiles=AgentProfiles.SINGLE;
     SharedPreferences.Editor e=prefs.edit().remove(ID).remove(URL).remove(PEER).remove("nodePausePending").remove("nodeSpeech").remove("nodePhoneVoice");
     // Disabling sends nothing to the previous provider without user action.
     if(active())e.putInt("provider",0).remove(Main.VOICE_PEER).putBoolean("remember",false);
@@ -280,7 +332,11 @@ final class ClawNode implements NodeGateway.Listener {
       }
       if(ticket==0||ticket!=p.optLong("ticket"))return;
       long rid=p.optLong("rid");
-      if("ask".equals(op)){wrist(rid,p.getString("text"));return;}
+      if("ask".equals(op)){
+        if(!profiles.external()&&p.optLong("revision",0)==profiles.revision)wrist(rid,p.getString("text"));
+        else send(packet("reply","ticket",ticket,"rid",rid,"text",""));
+        return;
+      }
       if("abort".equals(op)&&turn!=null&&turn.watch==rid){abort(turn);return;}
       NodeGateway socket=node!=null && rid==node.request?node:chat!=null&&rid==chat.request?chat:null;
       if(socket==null)return;
@@ -470,7 +526,8 @@ final class ClawNode implements NodeGateway.Listener {
       (request.isEmpty()?"<requestId>":request)+"\n\nPocket ho tornarà a provar automàticament.";
   }
 
-  private static final class Call {
+  private final class Call {
+    final AgentProfiles target=profiles;
     final String id=UUID.randomUUID().toString();
     final long watch;
     final CountDownLatch complete=new CountDownLatch(1);
@@ -516,8 +573,12 @@ final class ClawNode implements NodeGateway.Listener {
       complete(work,"",status);return;
     }
     if(turn!=null){complete(work,"","Espera que acabi la consulta anterior.");return;}
+    if(selectingAgent()||profiles.external()||work.target!=profiles){
+      complete(work,"","Revisa quin agent tens actiu a la Mica.");return;
+    }
     turn=work;
     try{
+      chat.target(work.target);
       if(work.check&&work.clip.length==0)chat.dictate(work.id,work.clip);
       else if(work.mode==0)chat.ask(work.id,question);
       else if(!ble.address().equals(prefs.getString(Main.VOICE_PEER,""))||work.mode!=voiceMode()||selectingVoice()){
@@ -596,11 +657,14 @@ final class ClawNode implements NodeGateway.Listener {
     if(Looper.myLooper()!=Looper.getMainLooper()){main.post(this::cancel);return;}
     if(turn!=null&&turn.watch==0)abort(turn);
   }
-  String ask(String question)throws Exception{
+  String ask(String question)throws Exception{return ask(question,profiles);}
+  String ask(String question,AgentProfiles target)throws Exception{
     if(question.trim().isEmpty()||question.getBytes(UTF_8).length>96000)throw new Failure("Redueix el text i torna-hi.");
-    return submit(new Call(0),question).result;
+    Call work=new Call(0);
+    if(work.target!=target)throw new Failure(INTERRUPTED);
+    return submit(work,question).result;
   }
-  boolean dictationEnabled(){return active()&&voiceMode()==NodeVoice.DICTATION;}
+  boolean dictationEnabled(){return usesNode()&&voiceMode()==NodeVoice.DICTATION;}
   String dictate(byte[] pcm)throws Exception{
     if(!dictationEnabled())throw new Failure("Activa la transcripció amb OpenClaw a Ajustos → Veu.");
     Call work=new Call(0);
@@ -617,7 +681,7 @@ final class ClawNode implements NodeGateway.Listener {
     work.stillAllowed=stillAllowed;
     work.accepted=accepted;
     work.mode=NodeVoice.NOTE;
-    String frame=NodeVoice.note(work.id,pcm);
+    String frame=NodeVoice.note(work.id,pcm,work.target.session());
     work.duration=pcm.length/32;
     return submit(work,frame).result;
   }

@@ -27,7 +27,8 @@ final class VoiceSetup {
   // See Phone::VoiceGate. No identities, grants, endpoints or text on the wire.
   int gate(){
     if(ui.link.node.active()&&!nodeReady())return ui.link.node.chatApproval()?3:ui.link.node.chatRecovery()?7:2;
-    if(ui.link.node.selectingVoice())return 2;
+    if(ui.link.node.selectingVoice()||ui.link.node.selectingAgent())return 2;
+    if(ui.link.node.active()&&ui.link.node.profiles.external()&&!ui.link.node.profiles.matches(ui.prefs))return 8;
     if(!ui.nativeSpeech()&&!local)return 4;
     if(!authorized())return 5;
     if(!ui.nativeSpeech()&&!mic())return 6;
@@ -42,7 +43,9 @@ final class VoiceSetup {
     if(!ui.nativeSpeech()&&!local)return "Falta el reconeixement de veu";
     if(!authorized())return "Activa la veu en aquesta Mica";
     if(!ui.nativeSpeech()&&!mic())return "Permet el micròfon del mòbil";
-    return Brain.providers[provider()]+" · "+(ui.link.node.active()?NodeVoice.name(ui.link.node.voiceMode()):"Veu autoritzada");
+    if(ui.link.node.active())return ui.link.node.profiles.name()+" · "+
+      (ui.link.node.usesNode()?NodeVoice.name(ui.link.node.voiceMode()):"Via Pocket");
+    return Brain.providers[provider()]+" · Veu autoritzada";
   }
   void choose(){
     ClawNode node=ui.link.node;
@@ -86,7 +89,8 @@ final class VoiceSetup {
     int provider=provider();
     String key=link.channel()+"|"+provider+"|"+here+"|"+link.watchLocked+"|"+node.status+"|"+nodeUp+"|"+node.confirming()+"|"+
       local+"|"+remote+"|"+mic+"|"+authorized+"|"+saved+"|"+ui.ttsReady()+"|"+node.checkingVoice()+"|"+node.lastVoiceCheck()+"|"+
-      node.voiceMode()+"|"+node.selectingVoice()+"|"+node.voiceOnWatch()+"|"+node.defaultVoice();
+      node.voiceMode()+"|"+node.selectingVoice()+"|"+node.voiceOnWatch()+"|"+node.defaultVoice()+"|"+
+      node.profiles.revision+"|"+node.selectingAgent()+"|"+node.profiles.current;
     if(key.equals(last))return;
     last=key;
     pane.removeAllViews();
@@ -101,8 +105,10 @@ final class VoiceSetup {
       ui.button(ai,"Configura OpenClaw com a node",MINT,()->ui.openAssistantOptions(0,true));
       ui.button(ai,"Tria un altre assistent",INK,()->ui.openAssistantOptions(0,false));
     }else{
-      ui.label(ai,Brain.providers[provider],17,INK);
+      ui.label(ai,node.active()&&node.profiles.external()?node.profiles.name():Brain.providers[provider],17,INK);
       if(node.active())ui.label(ai,node.status,15,nodeUp?MINT:PEACH);
+      if(node.offersProfiles())AgentPicker.buttons(ui,ai);
+      else if(nodeUp)ui.label(ai,"Per triar agents, actualitza també el rellotge a la beta 14.",14,MUTED);
       if(node.chatRecovery())ui.button(ai,"Recupera el xat",MINT,ui::recoverChat);
       if(agent)ui.button(ai,"Prova el xat escrit",INK,ui::openChat);
       ui.button(ai,node.active()&&!nodeUp?"Revisa el node OpenClaw":"Ajustos de l’assistent",
@@ -113,8 +119,8 @@ final class VoiceSetup {
     boolean service=check==null||check==NodeDictation.Result.AVAILABLE||check==NodeDictation.Result.TRANSCRIBED||
       check==NodeDictation.Result.EMPTY;
     boolean canDictate=remote?(!node.dictationEnabled()||service):local&&mic;
-    LinearLayout speech=block(node.active()?"2  ·  Veu amb OpenClaw":"2  ·  Dictat",canDictate);
-    if(nodeUp){
+    LinearLayout speech=block(node.usesNode()?"2  ·  Veu amb OpenClaw":"2  ·  Dictat",canDictate);
+    if(nodeUp&&node.usesNode()){
       ui.button(speech,node.selectingVoice()?"Desant el mode a la Mica…":"Mode · "+NodeVoice.name(node.voiceMode())+"  ›",MINT,this::choose);
       ui.label(speech,node.defaultVoice()?"Amb Pocket ara fas servir "+NodeVoice.name(node.voiceMode())+
         ". Sense el mòbil, la Mica utilitza Dictat Talk. Tria un mode per desar-lo als dos dispositius.":
@@ -136,7 +142,7 @@ final class VoiceSetup {
         ui.label(speech,"Obre i tanca una sessió de Talk sense activar el micròfon ni enviar àudio.",14,MUTED);
       }
     }
-    if(!remote&&!local&&!node.active()){
+    if(!remote&&!local&&!node.usesNode()){
       ui.label(speech,provider==PocketRelay.INDEX?"Pots activar Whisper al pont si hi tens el dictat configurat.":
         "Pots instal·lar un reconeixedor local compatible o utilitzar el dictat d’un node OpenClaw o de Mica Pont.",14,MUTED);
     }
@@ -151,8 +157,10 @@ final class VoiceSetup {
     if(here&&!saved&&!node.selectingVoice())ui.button(permission,"Activa la veu en aquesta Mica",canDictate?MINT:INK,()->ui.shareWithWatch(true));
     if(here&&saved&&!authorized)ui.button(permission,"Revisa els permisos",INK,()->ui.openAssistantOptions(1,false));
     if(here&&authorized&&canDictate){
-      ui.label(permission,"Obre Assistent al rellotge. Mantén premuda la mascota, espera que digui «Escoltant», parla i deixa-la anar. Toca Llegeix per veure tota la resposta.",15,MINT);
-      if(nodeUp&&node.voiceOnWatch()&&(node.voiceMode()==NodeVoice.NOTE||node.voiceMode()==NodeVoice.REALTIME))
+      ui.label(permission,link.installed!=null&&link.installed.beta>=14?
+        "A l’inici, mantén premut el botó del micròfon amb el nom. Parla quan digui «Escoltant» i deixa’l anar. Continua amb el micròfon del xat.":
+        "Obre Assistent al rellotge. Mantén premuda la mascota, espera que digui «Escoltant», parla i deixa-la anar.",15,MINT);
+      if(nodeUp&&node.usesNode()&&node.voiceOnWatch()&&(node.voiceMode()==NodeVoice.NOTE||node.voiceMode()==NodeVoice.REALTIME))
         ui.label(permission,"Amb «Sempre connectada», Pocket pot respondre al rellotge encara que tanquis la pantalla de l’app.",14,MUTED);
       if(!ui.ttsReady()&&(!node.active()||node.dictationEnabled()||!remote)&&(provider!=PocketRelay.INDEX||!remote))
         ui.label(permission,"Si no sents la resposta, toca Llegeix a la Mica i revisa la síntesi de veu del mòbil.",14,MUTED);

@@ -65,7 +65,7 @@ final class WristVoice {
               link.send("A"+NodeVoice.progress(language,true));
             }
           },()->token==generation&&allowed(choice));
-          result=new PocketRelay.Reply("",Readable.plain(text),new short[0],false);
+          result=NodeVoice.quoted(text);
         }else result=link.node.realtime(pcm,play,()->token==generation&&allowed(choice));
         main.post(()->complete(token,choice,result,null));
       }catch(Exception e){
@@ -88,7 +88,7 @@ final class WristVoice {
       }
       DebugLog.record(Step.ANSWER,ClawNode.INDEX);
       String text=result.answer.isEmpty()?"Resposta de veu":result.answer;
-      link.reply(text);
+      link.reply(result.question,text);
       if(result.sound.length>0&&link.prefs.getBoolean("read",true))link.speak(result.sound,text);
       else link.send("D");
     }finally{

@@ -12,7 +12,7 @@ final class UsbFirmware {
   static final String FORMAT="MicaFR02";
   // esp_app_desc_t starts after the ESP image and first segment headers.
   static final int ELF_DIGEST=0x20+144;
-  static final int CAPACITY=0x480000,HEADER=132,MINIMUM=900015,BETA=13;
+  static final int CAPACITY=0x480000,HEADER=132,MINIMUM=900015,BETA=14;
   static final String BOOT="a672bb2ca37b0e5fe66fd6481e3e26a9bc14f462f773affbe74a9702ed9cbe57";
   static final String TABLE="cdbd686e8a8049f6bd9b0d59eb427f4c01cd1db466bfdb089dd136380a53ca0e";
   final byte[] image,boot,partitions;

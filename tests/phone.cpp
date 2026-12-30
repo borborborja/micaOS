@@ -374,6 +374,8 @@ void conversation(){
 }
 void silent(bool occupied=false,bool noOutput=false){
   using namespace Phone;
+  uint32_t stamp;
+  const auto previous=Mica::Conversation::journal.count(0,stamp);
   writes.clear();Mica::settings.speech=occupied||noOutput?0:1;speakerInUse=occupied;
   audioInitOk=!noOutput;
   if(noOutput)inputFixture=[](int16_t *,size_t){inputFixture=nullptr;return HALO_AUDIO_OVERRUN;};
@@ -386,12 +388,21 @@ void silent(bool occupied=false,bool noOutput=false){
     assert(value(writes[0])=="BcaT" && value(writes.back())=="F");
     auto unexpected=writes[1];unexpected[0]='P';
     assert(!push(unexpected) && !snapshot().speaking);
+    assert(!command("QNever a final question"));
+    if(noOutput)assert(!command("q!"));
+    else assert(!command("q+Ei, ") && !command("q.com estàs?"));
     assert(!command("Z=Bon dia!") && !command("ABon dia!") && !command("D"));
+    assert(command("q=late"));
     answered=true;
   };
   runJob();onTick=nullptr;
   assert(answered && !snapshot().streaming && Mica::answer.ready() && !fill && !micOn);
   assert(!strcmp(snapshot().status,"Bon dia!"));
+  Mica::Conversation::Thread chat;
+  assert(Mica::Conversation::journal.snapshot(0,chat,stamp) && chat.count==previous+1);
+  if(!noOutput)assert(!strcmp(chat.turns[previous].question,"Ei, com estàs?"));
+  assert(!strcmp(chat.turns[chat.count-1].reply,"Bon dia!"));
+  if(noOutput)assert(!*chat.turns[previous].question);
   Mica::settings.speech=0;speakerInUse=false;audioInitOk=true;
   puts("BLE · text-only response with no output buffer or speaker claim OK");
 }
@@ -582,6 +593,7 @@ void unpair(){
   puts("BLE · stale disconnect ignored, unauthenticated peer denied and bonds erased OK");
 }
 int main(){
+  Mica::Conversation::begin();
   std::ifstream ogg("build/test.ogg",std::ios::binary);
   Bytes clip((std::istreambuf_iterator<char>(ogg)),std::istreambuf_iterator<char>());
   assert(!clip.empty());

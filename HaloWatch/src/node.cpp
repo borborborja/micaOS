@@ -1,6 +1,7 @@
 #include "node.h"
 #if defined(ARDUINO_ARCH_ESP32) || defined(MICA_NODE_TEST)
 #include "node_gateway.h"
+#include "conversation.h"
 #include "diagnosis.h"
 #include "node_ws.h"
 #include "device.h"
@@ -18,6 +19,7 @@ namespace {
 constexpr char space[]="mica-node";
 constexpr char key[]="binding";
 constexpr char voiceKey[]="voice";
+constexpr char agentsKey[]="agents";
 // Keep the identity blob byte-for-byte compatible with earlier releases.
 // A change of gateway, identity or paired phone must not inherit consent
 // to send audio to the previous server.
@@ -32,10 +34,14 @@ struct VoiceProfile {
     memcpy(peer,link.current.peer,sizeof(peer));
   }
   bool matches(const Binding &link) const {
-    return validMode(unsigned(mode)) && link.current.paired() &&
+    return link.current.paired() &&
       !strncmp(url,link.current.url,sizeof(url)) && !strncmp(device,link.device.id,sizeof(device)) &&
       !memcmp(peer,link.current.peer,sizeof(peer));
   }
+};
+struct Destinations {
+  VoiceProfile owner;
+  Agents::Profiles profiles;
 };
 constexpr size_t queueSize=4;
 struct Line {uint32_t epoch=0;char text[MaxLine]={};};
@@ -59,6 +65,7 @@ bool save(const Record &record){
   if(closing || !store.begin(space,false))return false;
   const bool ok=store.putBytes(key,&record,sizeof(record))==sizeof(record);
   if(ok && !record.node[0] && store.isKey(voiceKey))store.remove(voiceKey);
+  if(ok && !record.node[0] && store.isKey(agentsKey))store.remove(agentsKey);
   store.end();
   return ok;
 }
@@ -117,12 +124,22 @@ struct Worker {
   Voice voice=Voice::Idle;
   WatchMicIssue micIssue=WatchMicIssue::None;
   VoiceMode mode=VoiceMode::Legacy;
+  Agents::Profiles profiles;
   bool voiceTurn=false;
   uint16_t level=0;
   int16_t stereo[960]={};
   char scratch[MaxLine]={},packet[MaxLine]={},input[MaxQuestion+1]={},response[MaxAnswer]={};
 
   bool owns() const {return epoch && !locked && (!link.shown().url[0] || !memcmp(peer,link.shown().peer,7));}
+  void targets(){
+    // Both agent IDs have a restricted ASCII alphabet. Emit no credentials
+    // or chat text here, and keep the extension optional for old clients.
+    const size_t n=strlen(packet);
+    if(n && packet[n-1]=='}' && link.current.paired() && !link.review)
+      snprintf(packet+n-1,sizeof(packet)-n+1,",\"agents\":{\"a\":\"%s\",\"b\":\"%s\",\"provider\":%u,"
+        "\"alternate\":%lu,\"current\":%u,\"revision\":%lu}}",profiles.first,profiles.second,
+        unsigned(profiles.provider),(unsigned long)profiles.alternate,unsigned(profiles.current),(unsigned long)profiles.revision);
+  }
   void state(){
     if(!epoch || locked)return;
     if(!owns()){send("{\"op\":\"state\",\"phase\":\"other\"}",epoch);return;}
@@ -132,6 +149,7 @@ struct Worker {
       name(phase),(unsigned long)link.ticket,r.url[0]?link.device.id:"",r.url,r.enabled?"true":"false",
       route==Route::Pocket?"pocket":route==Route::Wifi?"wifi":"none",
       link.review?"true":"false",r.chat[0]?"true":"false",unsigned(mode));
+    targets();
     send(packet,epoch);
   }
   void screen(){
@@ -147,6 +165,7 @@ struct Worker {
     s.chat=(s.pocket?link.chatUp:node.ready() && link.current.chat[0]) && !locked;
     s.thinking=turn!=0 || voice==Voice::Opening || voice==Voice::Recording;
     s.voice=voice;s.level=level;s.voiceMode=mode;s.micIssue=micIssue;
+    if(s.active && s.paired)s.profiles=profiles;
     Endpoint endpoint;
     if(endpoint.parse(link.shown().url)){
       if(endpoint.port==443)strcpy(s.host,endpoint.host);
@@ -171,7 +190,7 @@ struct Worker {
       MDiag::record(MDiag::Rejected,turn?6:!mail->hold?13:11);return;
     }
     MDiag::record(MDiag::NodeVoiceMode,int(mode));
-    if(mode==VoiceMode::Android){
+    if(mode==VoiceMode::Android || profiles.viaPhone()){
       mail->hold=false;voice=Voice::NeedPhone;return;
     }
     voice=Voice::Opening;
@@ -226,7 +245,7 @@ struct Worker {
     }
     voice=raw?Voice::Sending:Voice::Dictating;voiceTurn=true;
     started=millis();turn=newTicket();screen();
-    if(chat.start(link.current,started)!=Result::Idle)finish(false);
+    if(!chat.target(profiles) || chat.start(link.current,started)!=Result::Idle)finish(false);
   }
   void finish(bool ok){
     if(!turn)return;
@@ -242,7 +261,10 @@ struct Worker {
     }
     chat.stop();
     std::lock_guard<std::mutex> hold(mail->guard);
-    if(!locked && ok){strcpy(mail->response,response);phase=Phase::Online;}
+    if(!locked && ok){
+      Conversation::journal.add(profiles.current,input,response);
+      strcpy(mail->response,response);phase=Phase::Online;
+    }
     else if(!locked)phase=Phase::Interrupted;
     sodium_memzero(response,sizeof(response));
     sodium_memzero(input,sizeof(input));
@@ -269,11 +291,39 @@ struct Worker {
     Preferences store;
     VoiceProfile profile;
     mode=VoiceMode::Legacy;
+    profiles=Agents::Profiles{};
     if(!store.begin(space,true))return;
     if(store.isKey(voiceKey) && store.getBytesLength(voiceKey)==sizeof(profile) &&
-       store.getBytes(voiceKey,&profile,sizeof(profile))==sizeof(profile) && profile.matches(link))
+       store.getBytes(voiceKey,&profile,sizeof(profile))==sizeof(profile) &&
+       validMode(unsigned(profile.mode)) && profile.matches(link))
       mode=profile.mode;
+    Destinations saved;
+    if(store.isKey(agentsKey) && store.getBytesLength(agentsKey)==sizeof(saved) &&
+       store.getBytes(agentsKey,&saved,sizeof(saved))==sizeof(saved) &&
+       saved.owner.matches(link) && saved.profiles.valid())profiles=saved.profiles;
     store.end();
+  }
+  void setProfiles(Agents::Profiles next){
+    const auto phone=Phone::snapshot();
+    if(!next.valid() || locked || closing || !link.current.paired() || !link.current.enabled ||
+       link.review || turn || *input || mail->hold || mail->startMic ||
+       phone.streaming || phone.speaking || phone.answering)return;
+    next.advance();
+    Destinations saved{VoiceProfile(link,mode),next};
+    Preferences store;
+    if(!store.begin(space,false)){phase=Phase::Storage;return;}
+    const bool ok=store.putBytes(agentsKey,&saved,sizeof(saved))==sizeof(saved);
+    store.end();
+    if(!ok){phase=Phase::Storage;return;}
+    if(strcmp(next.first,profiles.first))Conversation::journal.clear(0);
+    if(strcmp(next.second,profiles.second))Conversation::journal.clear(1);
+    if(next.provider!=profiles.provider || next.alternate!=profiles.alternate)
+      Conversation::journal.clear(Agents::other);
+    profiles=next;
+    voice=Voice::Idle;
+    Mica::answer.clear();
+    std::lock_guard<std::mutex> hold(mail->guard);
+    sodium_memzero(mail->response,sizeof(mail->response));
   }
   void setVoice(uint64_t choice){
     if(!validMode(choice) || locked || closing || link.review || !link.current.paired() ||
@@ -327,7 +377,10 @@ struct Worker {
         abort();close();
         voice=Voice::Idle;
         phase=link.forget()?Phase::Empty:Phase::Storage;
-        if(phase==Phase::Empty)mode=VoiceMode::Legacy;
+        if(phase==Phase::Empty){
+          mode=VoiceMode::Legacy;profiles=Agents::Profiles{};
+          Conversation::journal.clear();
+        }
         {std::lock_guard<std::mutex> hold(mail->guard);
          sodium_memzero(mail->response,sizeof(mail->response));
          sodium_memzero(mail->question,sizeof(mail->question));}
@@ -337,20 +390,30 @@ struct Worker {
         close();idle();break;
       case Action::Abort:abort();break;
       case Action::SetVoice:setVoice(code);break;
+      case Action::SelectAgent:
+        if(profiles.enabled(code)){
+          auto next=profiles;next.current=uint8_t(code);setProfiles(next);
+        }
+        break;
       default:return;
     }
     state();
   }
   void accepted(Channel ch,uint32_t request,const cJSON *auth){
     Phase problem;
+    const VoiceProfile previous(link,mode);
     if(!link.grant(ch,request,auth,millis(),problem)){
       link.failed(ch);phase=problem;state();return;
     }
-    if(ch==Channel::Node)loadVoice();
+    if(ch==Channel::Node){
+      if(!previous.matches(link))Conversation::journal.clear();
+      loadVoice();
+    }
     phase=link.chatUp?Phase::Online:link.needsChat()||link.current.chat[0]?Phase::Connecting:Phase::NodeOnly;
     snprintf(packet,sizeof(packet),"{\"op\":\"accepted\",\"ticket\":%lu,\"rid\":%lu,\"chat\":%s,"
       "\"available\":%s,\"setup\":%s,\"voice\":%u}",(unsigned long)link.ticket,(unsigned long)request,
       ch==Channel::Chat?"true":"false",link.current.chat[0]?"true":"false",link.needsChat()?"true":"false",unsigned(mode));
+    targets();
     send(packet,epoch);
   }
   void receive(const cJSON *p){
@@ -380,6 +443,26 @@ struct Worker {
       state();return;
     }
     if(!link.ticket || number(p,"ticket")!=link.ticket)return;
+    if(is(p,"op","agents")){
+      const auto a=value(p,"a"),b=value(p,"b");
+      const auto provider=number(p,"provider"),current=number(p,"current"),alternate=number(p,"alternate");
+      const auto integer=[&](const char *name,uint64_t n){
+        const auto *v=field(p,name);
+        return cJSON_IsNumber(v) && v->valuedouble==double(n);
+      };
+      if(link.chatUp && is(p,"id",link.device.id) && is(p,"url",link.current.url) &&
+         number(p,"previous")==profiles.revision && Agents::validId(a) &&
+         integer("current",current) && integer("alternate",alternate) && integer("provider",provider) &&
+         cJSON_IsString(field(p,"b")) && (!*b || Agents::validId(b)) && current<Agents::slots &&
+         provider<=6 && alternate<=UINT32_MAX){
+        Agents::Profiles next;
+        strcpy(next.first,a);strcpy(next.second,b);
+        next.provider=uint8_t(provider);next.alternate=uint32_t(alternate);
+        next.current=uint8_t(current);next.revision=profiles.revision;
+        setProfiles(next);
+      }
+      state();return;
+    }
     if(is(p,"op","voice")){
       const auto *previous=field(p,"previous");
       if(link.chatUp && is(p,"id",link.device.id) && is(p,"url",link.current.url) &&
@@ -420,6 +503,7 @@ struct Worker {
   }
   void startTurn(){
     if(turn || !*input || locked)return;
+    if(profiles.viaPhone()){sodium_memzero(input,sizeof(input));phase=Phase::Interrupted;return;}
     const bool mobile=route==Route::Pocket && link.chatUp && link.ticket && owns();
     if(!mobile && !(route==Route::Wifi && node.ready() && link.current.chat[0])){
       phase=Phase::Interrupted;
@@ -431,12 +515,12 @@ struct Worker {
       cJSON *item=cJSON_CreateString(input);
       char *escaped=item?cJSON_PrintUnformatted(item):nullptr;
       cJSON_Delete(item);
-      int n=escaped?snprintf(packet,sizeof(packet),"{\"op\":\"ask\",\"ticket\":%lu,\"rid\":%lu,\"text\":%s}",
-        (unsigned long)link.ticket,(unsigned long)turn,escaped):0;
+      int n=escaped?snprintf(packet,sizeof(packet),"{\"op\":\"ask\",\"ticket\":%lu,\"rid\":%lu,\"revision\":%lu,\"text\":%s}",
+        (unsigned long)link.ticket,(unsigned long)turn,(unsigned long)profiles.revision,escaped):0;
       if(escaped)cJSON_free(escaped);
       if(n<=0 || size_t(n)>=sizeof(packet) || !send(packet,epoch))finish(false);
       sodium_memzero(packet,sizeof(packet));
-    }else if(chat.start(link.current,started)!=Result::Idle)finish(false);
+    }else if(!chat.target(profiles) || chat.start(link.current,started)!=Result::Idle)finish(false);
   }
   void offline(Result problem){
     const bool sent=turn!=0;
@@ -494,15 +578,19 @@ struct Worker {
     }else if(answer==Result::Transcript){
       voice=Voice::Thinking;
       started=millis();
+      input[0]=0;append(input,sizeof(input),speech.text);
       const bool sent=chat.sendQuestion(speech.text,scratch,sizeof(scratch));
       sodium_memzero(scratch,sizeof(scratch));
       speech.reset();clearClip();
       if(!sent)finish(false);
     }else if(answer==Result::Answer){
+      if(voiceTurn && mode==VoiceMode::Note)splitQuote(response,input,sizeof(input));
+      if(voiceTurn && mode==VoiceMode::Realtime){input[0]=0;append(input,sizeof(input),realtime.question);}
       if(voiceTurn && mode!=VoiceMode::Note && mode!=VoiceMode::Realtime && mail->speak && chat.speak(speech,response)){
         voice=Voice::Synthesizing;started=millis();
       }else finish(true);
     }else if(answer==Result::Play){
+      if(voiceTurn && mode==VoiceMode::Realtime){input[0]=0;append(input,sizeof(input),realtime.question);}
       chat.closeVoice(realtime);chat.stop();speech.reset();clearClip();
       if(Speaker::play()){voice=Voice::Playing;started=millis();}
       else{voice=Voice::TextReply;finish(true);}
@@ -658,7 +746,7 @@ bool ask(const char *text){
   if(!mail || locked || closing || !*text || strlen(text)>MaxQuestion ||
      !cleanText(reinterpret_cast<const uint8_t *>(text),strlen(text)))return false;
   std::lock_guard<std::mutex> hold(mail->guard);
-  if(!mail->screen.chat || mail->screen.thinking || *mail->question)return false;
+  if(!mail->screen.chat || mail->screen.profiles.viaPhone() || mail->screen.thinking || *mail->question)return false;
   strcpy(mail->question,text);
   mail->response[0]=0;
   mail->screen.thinking=true;mail->screen.reply=false;
@@ -670,6 +758,12 @@ bool answer(char *buffer,size_t cap){
   if(!mail->response[0])return false;
   buffer[0]=0;append(buffer,cap,mail->response);
   return true;
+}
+void dismissReply(){
+  if(!mail)return;
+  std::lock_guard<std::mutex> hold(mail->guard);
+  sodium_memzero(mail->response,sizeof(mail->response));
+  mail->screen.reply=false;
 }
 bool talk(bool down,bool spoken){
   if(!mail)return false;

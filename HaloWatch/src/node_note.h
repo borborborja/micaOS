@@ -50,18 +50,36 @@ struct PcmClip {
   }
 };
 
+// The Gateway can feed a transcript to the agent while leaving the user's
+// chat.history content blank. Ask for the quote in the SAME turn. Treat it
+// as display-only, never as a local command or another chat.send.
+constexpr char quoteRequest[]="For this voice note only, start the reply with the verbatim transcript in its original language between [[q]] and [[/q]]. Then answer the spoken request in writing. If the transcript is missing, omit those tags. Do not invent words.";
+inline bool splitQuote(char *answer,char *question,size_t limit){
+  if(strncmp(answer,"[[q]]",5))return false;
+  char *end=strstr(answer+5,"[[/q]]");
+  if(!end)return false;
+  char *text=answer+5,*reply=end+6;
+  while(*reply && uint8_t(*reply)<=32)++reply;
+  while(text<end && uint8_t(*text)<=32)++text;
+  while(end>text && uint8_t(end[-1])<=32)--end;
+  if(!*reply || text==end || size_t(end-text)>=limit)return false;
+  memcpy(question,text,end-text);question[end-text]=0;
+  memmove(answer,reply,strlen(reply)+1);
+  return true;
+}
+
 // One chat.send, with a normal file attachment, so the Gateway may use its
 // configured voice-note transcriber even if the chat model is text-only.
 // Fragment at multiples of three bytes to avoid interior base64 padding.
 // A partial message is discarded by closing the socket, never retried.
 template<class Stream,class Allowed>
-bool sendNote(Stream &wire,const char *run,PcmClip &note,char *chunk,size_t cap,Allowed allowed){
+bool sendNote(Stream &wire,const char *run,PcmClip &note,char *chunk,size_t cap,Allowed allowed,const char *session=sessionKey){
   constexpr size_t slice=6000;
   if(!identifier(run,37) || cap<slice*4/3+6 || !note.wav() || !allowed())return false;
   int n=snprintf(chunk,cap,"{\"type\":\"req\",\"id\":\"ask\",\"method\":\"chat.send\",\"params\":{"
-    "\"sessionKey\":\"%s\",\"message\":\"\",\"deliver\":false,\"timeoutMs\":80000,\"idempotencyKey\":\"%s\","
+    "\"sessionKey\":\"%s\",\"message\":\"%s\",\"deliver\":false,\"timeoutMs\":80000,\"idempotencyKey\":\"%s\","
     "\"attachments\":[{\"type\":\"file\",\"fileName\":\"mica.wav\",\"mimeType\":\"audio/wav\",\"content\":\"",
-    sessionKey,run);
+    session,quoteRequest,run);
   if(n<=0 || size_t(n)>=cap || !wire.part(chunk,n,true,false))return false;
   for(size_t at=0;at<note.used;at+=slice){
     const size_t count=note.used-at<slice?note.used-at:slice;

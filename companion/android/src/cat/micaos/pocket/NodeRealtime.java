@@ -34,7 +34,12 @@ final class NodeRealtime {
     }
     return out;
   }
+  private final String session;
   NodeRealtime(Consumer<String> send,String id,byte[] pcm,boolean spoken){
+    this(send,id,pcm,spoken,NodeGateway.SESSION);
+  }
+  NodeRealtime(Consumer<String> send,String id,byte[] pcm,boolean spoken,String destination){
+    session=destination;
     this.send=send;run=id;audio=pcm;sound=new short[spoken?16000*32:0];
   }
   private String rpc(String method,JSONObject params)throws JSONException{
@@ -45,7 +50,7 @@ final class NodeRealtime {
   }
   void start()throws JSONException{
     pending=rpc("create",new JSONObject().put("mode","realtime").put("transport","gateway-relay")
-      .put("brain","agent-consult").put("sessionKey",NodeGateway.SESSION));
+      .put("brain","agent-consult").put("sessionKey",session));
   }
   private void next()throws JSONException{
     if(!ready||sid.isEmpty()||!pending.isEmpty()||offset==audio.length||done)return;

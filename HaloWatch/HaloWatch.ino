@@ -9,6 +9,7 @@ SET_LOOP_TASK_STACK_SIZE(16384);
 #include "localization.h"
 #include "src/device.h"
 #include "src/diagnosis.h"
+#include "src/conversation.h"
 #include "src/studio.h"
 #include "src/backup.h"
 #include "src/casa_link.h"
@@ -345,6 +346,7 @@ static void menu_build() {
 #include "home_screen.h"
 #include "wifi_screen.h"
 #include "backup_screen.h"
+#include "history_screen.h"
 #include "settings.h"
 #include "workshop.h"
 #include "catalogue_screen.h"
@@ -386,7 +388,8 @@ static const HaloScreen &gallery_screen(int entry) {
 
 static void launch_from_face(int entry) {
   if (halo_nav_on_face() && !dp_locked)
-    halo_nav_face_open(gallery_screen(entry),HALO_FX_FADE,CX,370,240,64);
+    halo_nav_face_open(gallery_screen(entry),HALO_FX_FADE,CX,370,240,64,
+                       entry==ENTRY_OPENCLAW && halo_finger.owner==&homeMicrophone);
 }
 static void update(float dt) {
   if(MDiag::log.enabled)DiagnosisScreen::screenState();
@@ -527,6 +530,7 @@ static bool prepareArt() {
 void setup() {
   if(FormatScreen::startup())return;
   VoiceBackup::initMemory();
+  Mica::Conversation::begin();
   Mica::Node::begin();
   Mica::begin();
   if (!prepareArt()) {
@@ -587,6 +591,7 @@ void loop() {
   DiagnosisScreen::poll();
   Phone::poll();
   Mica::Node::poll();
+  Mica::Conversation::poll();
   if(!Mica::Portable::busy())VoiceBackup::poll();
   Nearby::poll();
   alarm_audio_poll();

@@ -264,7 +264,27 @@ public final class Main extends Activity {
   private final ExecutorService searchWorker=Executors.newSingleThreadExecutor();
   private volatile int searchId;
   private final ArrayList<String[]> remote=new ArrayList<>();
-  private final ArrayList<String[]> chat=new ArrayList<>();
+  private ArrayList<String[]> chat=new ArrayList<>();
+  private final java.util.LinkedHashMap<String,ArrayList<String[]>> conversations=new java.util.LinkedHashMap<>();
+  private String conversationKey="";
+  private void selectConversation(){
+    AgentProfiles selected=link.node.profiles;
+    String key=link.node.active()?prefs.getString(ClawNode.ID,"")+"/"+prefs.getString(ClawNode.URL,"")+"/"+
+      (selected.external()?"#"+selected.alternate:selected.name()):"local/"+prefs.getInt("provider",0)+"/"+prefs.getLong(AgentProfiles.OTHER_ID,0);
+    if(key.equals(conversationKey))return;
+    conversationKey=key;
+    chat=conversations.computeIfAbsent(key,k->new ArrayList<>());
+    while(conversations.size()>3)conversations.remove(conversations.keySet().iterator().next());
+  }
+  void agentChanged(){
+    if(tearingDown||isDestroyed()||brain==null||link==null)return;
+    cancelSpeech();selectConversation();refreshVoiceState();
+    if(tab==1)show(1);
+    status("Perfil actiu · "+link.node.profiles.name());
+  }
+  private void resetConversations(){
+    conversations.clear();conversationKey="";chat.clear();selectConversation();
+  }
   private String draft="",details="";
   private int tab,revision;
   private boolean sending,phoneReply;
@@ -465,6 +485,7 @@ public final class Main extends Activity {
     for(File f:Objects.requireNonNull(getCacheDir().listFiles()))if(f.getName().endsWith(".part")||
       f.getName().startsWith("mica-say-"))f.delete();
     brain=new Brain(prefs);speech=new Spoken(this);link=WristService.attach(this);brain.node=link.node;dashboard=new Dashboard(this);
+    selectConversation();
     diagnosticPanel=new DiagnosticPanel(this,state);
     diagnosticView=state!=null&&state.getBoolean("diagnosticView");
     if(state!=null)voiceFrom=state.getInt("voiceFrom",-1);
@@ -927,17 +948,19 @@ public final class Main extends Activity {
     return check;
   }
   private void chat(){
-    int index=prefs.getInt("provider",0);
+    selectConversation();
+    int index=brain.destination();
     title("Parla amb la Mica",index==0?"Ordres locals actives. Prova «Afegeix llet a la llista de la compra».":index==ClawNode.INDEX?link.node.status:Brain.providers[index]+"   ·   "+prefs.getString("model",""));
     if(index==0)button(body,"Configura l’assistent",MINT,this::openVoiceSetup);
     else button(body,"Assistent i veu",INK,this::openVoiceSetup);
+    if(link.node.offersProfiles())AgentPicker.buttons(this,body);
     if(!chat.isEmpty()){
       button(body,"Esborra la conversa",INK,()->{cancelSpeech();chat.clear();show(1);});
       for(String[] pair:chat){
         LinearLayout paper=card();
         tag(paper,pair.length>3?"CONSULTA DE NOTES":pair.length>2?"NOMÉS EN AQUEST MÒBIL":"TU",MUTED);
         label(paper,pair[0],16,INK).setTextIsSelectable(true);
-        tag(paper,"MICA",MINT);
+        tag(paper,link.node.active()?link.node.profiles.name():"MICA",MINT);
         TextView response=label(paper,pair[1],17,INK);
         if(pair.length!=3)response.setText(Readable.display(pair[1]));
         response.setTextIsSelectable(true);
@@ -1004,7 +1027,7 @@ public final class Main extends Activity {
   }
   private void realtime(byte[] captured,String language,boolean wrist){
     DebugLog.record(Step.REALTIME,wrist?1:0);
-    final boolean node=wrist&&link.node.active()&&link.node.voiceMode()==NodeVoice.REALTIME;
+    final boolean node=wrist&&link.node.usesNode()&&link.node.voiceMode()==NodeVoice.REALTIME;
     final int ticket=revision;
     final TalkAudio local=talkingHere;
     final boolean sound=wrist?watchSpeaker():prefs.getBoolean("read",true);
@@ -1028,7 +1051,7 @@ public final class Main extends Activity {
         DebugLog.record(Step.ANSWER,node?ClawNode.INDEX:PocketRelay.INDEX);
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed()||
-             (node?!link.node.active()||link.node.voiceMode()!=NodeVoice.REALTIME:!brain.realtime())||
+             (node?!link.node.usesNode()||link.node.voiceMode()!=NodeVoice.REALTIME:!brain.realtime())||
              (wrist&&(!link.connected||!voiceAllowed()))){
             Arrays.fill(result.sound,(short)0);return;
           }
@@ -1041,7 +1064,7 @@ public final class Main extends Activity {
           sending=false;
           try{
             if(wrist){
-              link.reply(words);
+              link.reply(result.question,words);
               if(play){link.speak(result.sound,words);voice=false;}else endSpeech(message);
             }else if(play){
               sending=true;
@@ -1095,13 +1118,14 @@ public final class Main extends Activity {
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed())return;
           sending=false;
-          if(!link.connected||!voiceAllowed()||!link.node.active()||link.node.voiceMode()!=NodeVoice.NOTE){
+          if(!link.connected||!voiceAllowed()||!link.node.usesNode()||link.node.voiceMode()!=NodeVoice.NOTE){
             endSpeech("Ha canviat la connexió. Revisa el xat abans de repetir la pregunta.");return;
           }
           receivedAt=SystemClock.uptimeMillis();
-          chat.add(new String[]{"Nota de veu · Mica",text});
+          PocketRelay.Reply turn=NodeVoice.quoted(text);
+          chat.add(new String[]{turn.question.isEmpty()?"Nota de veu · Mica":turn.question,turn.answer});
           if(chat.size()>24)chat.remove(0);
-          link.reply(Readable.plain(text));
+          link.reply(turn.question,turn.answer);
           endSpeech("Resposta rebuda en text");
           if(tab==1)show(1);
         });
@@ -1148,7 +1172,7 @@ public final class Main extends Activity {
     DebugLog.record(Step.DECODE_FAILED);
     voiceHelp("Revisa el dictat a Pocket",
       "Pocket no ha reconegut la veu. A Rellotge, obre Assistent i veu. Revisa el dictat local i l’idioma."+
-      (link.node.active()?" Si el VPS té transcripció, pots activar el dictat amb OpenClaw.":""),
+      (link.node.usesNode()?" Si el VPS té transcripció, pots activar el dictat amb OpenClaw.":""),
       "No s’ha reconegut la veu. Revisa el dictat i l’idioma.");
   }
   private boolean voiceAllowed(){
@@ -1163,7 +1187,7 @@ public final class Main extends Activity {
       DebugLog.record(Step.BLOCKED,Capture.active?3:!link.authorized(VOICE_PEER)?4:5);return;
     }
     watchInput=true;
-    watchMode=link.node.active()?link.node.voiceMode():0;
+    watchMode=link.node.usesNode()?link.node.voiceMode():0;
     if(nativeSpeech())return;
     String selected=Arrays.asList(languages).contains(language)?language:language();
     speech.begin(selected,text->{
@@ -1172,7 +1196,7 @@ public final class Main extends Activity {
   }
   void listen(byte[] block){speech.audio(block);}
   void recognize(byte[] audio,String language,boolean reply){
-    if(reply&&watchInput&&watchMode!=(link.node.active()?link.node.voiceMode():0)){
+    if(reply&&watchInput&&watchMode!=(link.node.usesNode()?link.node.voiceMode():0)){
       Arrays.fill(audio,(byte)0);cancelSpeech();
       link.send("AEl mode de veu ha canviat");link.send("D");return;
     }
@@ -1201,10 +1225,10 @@ public final class Main extends Activity {
     if(!Arrays.asList(languages).contains(language))language=language();
     final String selected=language;
     DebugLog.record(Step.RECOGNIZE,Arrays.asList(languages).indexOf(selected));
-    if(reply&&link.node.active()&&link.node.voiceMode()==NodeVoice.NOTE){
+    if(reply&&link.node.usesNode()&&link.node.voiceMode()==NodeVoice.NOTE){
       sendVoiceNote(audio,selected);return;
     }
-    if(reply&&(brain.realtime()||link.node.active()&&link.node.voiceMode()==NodeVoice.REALTIME)){
+    if(reply&&(brain.realtime()||link.node.usesNode()&&link.node.voiceMode()==NodeVoice.REALTIME)){
       realtime(audio,selected,true);return;
     }
     final boolean useNode=link.node.dictationEnabled();
@@ -1389,7 +1413,9 @@ public final class Main extends Activity {
       LocalAction action=LocalAction.parse(question);
       if(action!=null){DebugLog.record(Step.LOCAL);local(action.dated(language,java.time.ZonedDateTime.now()),language,reply);return;}
     }
-    int index=prefs.getInt("provider",0);
+    selectConversation();
+    Brain.Destination route=brain.target();
+    int index=route.index;
     DebugLog.record(Step.ASK,index);
     if(index==0){
       voiceHelp("Falta triar un assistent",
@@ -1411,11 +1437,14 @@ public final class Main extends Activity {
         }catch(JSONException ignored){}
       }
     }
-    String memory=prefs.getBoolean("remember",false)?prefs.getString("memory",""):"";
+    // Global reference notes belong to the configured default assistant.
+    // They never cross into the second agent or an alternate provider.
+    String memory=prefs.getBoolean("remember",false)&&(!link.node.active()||link.node.profiles.current==0)?
+      prefs.getString("memory",""):"";
     if(tab==1)show(1);
     current=worker.submit(()->{
       try{
-        String result=brain.ask(question,memory,history,language,reply||aloud);
+        String result=brain.ask(route,question,memory,history,language,reply||aloud);
         DebugLog.record(Step.ANSWER,index);
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed())return;
@@ -1427,7 +1456,7 @@ public final class Main extends Activity {
           String plain=Readable.plain(result);
           if(phoneReply && prefs.getBoolean("read",true))speech.readHere(plain,language);
           if(reply&&link.connected){
-            link.reply(plain);
+            link.reply(caption,plain);
             if(watchSpeaker())speech.read(plain,language);
             else endSpeech("Resposta rebuda en text");
           }
@@ -1466,7 +1495,7 @@ public final class Main extends Activity {
               if(isDestroyed()||ticket!=revision)return;
               try{
                 brain.link(relay,secret);
-                chat.clear();show(3);status("Pont vinculat. Ja pots esborrar la invitació.");
+                resetConversations();show(3);status("Pont vinculat. Ja pots esborrar la invitació.");
               }catch(Exception e){status("No s’ha pogut desar la clau. Revoca l’accés al pont.");}
             });
           }catch(Exception e){
@@ -1527,7 +1556,7 @@ public final class Main extends Activity {
     refreshVoiceState();
     if(tab==0&&dashboard!=null)dashboard.refresh();
     if(refresh){
-      cancelSpeech();chat.clear();updateSharing();
+      cancelSpeech();resetConversations();updateSharing();
       if(tab==1||tab==3)show(tab);
     }
     if(nodeLabel!=null){
@@ -1669,6 +1698,16 @@ public final class Main extends Activity {
     EditText api=input(ai,prefs.contains("key")?"Clau desada · deixa en blanc per conservar-la":"Clau d’accés (si cal)","",1);
     api.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
     TextView explain=label(ai,"",14,MUTED);
+    Button alongside=button(ai,"Desa com a perfil de Pocket",MINT,()->{
+      try{
+        if(!canChangeChannel()){status("Acaba el torn i torna-hi.");return;}
+        int which=provider.getSelectedItemPosition();
+        brain.save(which,endpoint.getText().toString(),model.getText().toString(),api.getText().toString().trim(),true);
+        api.setText("");
+        openVoiceSetup();status("A Agents i perfils, marca l’assistent que acabes de desar.");
+      }catch(IllegalArgumentException ex){status(ex.getMessage());}
+       catch(Exception ex){status("No s’ha pogut desar la clau al dispositiu.");}
+    });
     Button save=button(ai,"Desa l’assistent",MINT,()->{
       try{
         int which=provider.getSelectedItemPosition();
@@ -1678,13 +1717,13 @@ public final class Main extends Activity {
           if(brain.alternative()!=which){status("Importa una invitació amb Vincula el pont.");return;}
           cancelSpeech();link.node.pause();
           prefs.edit().putInt("provider",which).putBoolean("remember",false).remove(VOICE_PEER).apply();
-          chat.clear();show(3);status("Mica Pont activat.");return;
+          resetConversations();show(3);status("Mica Pont activat.");return;
         }
         String url=Brain.endpoint(which,endpoint.getText().toString());
         String id=model.getText().toString().trim();
         boolean changed=!url.equals(prefs.getString("url",""))||which!=index||!id.equals(prefs.getString("model",""));
         cancelSpeech();brain.save(which,url,id,api.getText().toString().trim());
-        if(changed){chat.clear();prefs.edit().putBoolean("remember",false).remove(VOICE_PEER).apply();}
+        if(changed){resetConversations();prefs.edit().putBoolean("remember",false).remove(VOICE_PEER).apply();}
         api.setText("");status("Configuració desada");show(3);
       }catch(IllegalArgumentException ex){status(ex.getMessage());}
        catch(Exception ex){status("Error en desar la clau al dispositiu.");}
@@ -1693,6 +1732,9 @@ public final class Main extends Activity {
       public void onNothingSelected(AdapterView<?> v){}
       public void onItemSelected(AdapterView<?> parent,View v,int which,long id){
         boolean same=which==brain.alternative(),node=which==ClawNode.INDEX;
+        boolean additional=index==ClawNode.INDEX&&which>0&&which<PocketRelay.INDEX;
+        alongside.setVisibility(additional?View.VISIBLE:View.GONE);
+        save.setText(additional?"Substitueix OpenClaw":"Desa l’assistent");
         nativePanel.setVisibility(node?View.VISIBLE:View.GONE);
         bridge.setVisibility(which==PocketRelay.INDEX?View.VISIBLE:View.GONE);
         shortcut.setVisibility(node?View.GONE:View.VISIBLE);

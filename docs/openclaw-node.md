@@ -1,10 +1,10 @@
 # Un sol node OpenClaw a la Mica
 
-Amb **Mica Pocket 0.9.0-rc15.13** per a Android i **micaOS 0.9.0-rc15 · beta 13**, el rellotge conserva la seva identitat. Si tens el mòbil a prop, Pocket porta la connexió al teu servidor per Bluetooth o per la [Wi-Fi local autoritzada](connexions.md#pocket-a-la-wi-fi-de-casa). En perdre el mòbil, la Mica es pot connectar directament al mateix servidor per una Wi-Fi coneguda. No cal un ordinador de pont.
+Amb **Mica Pocket 0.9.0-rc15.14** per a Android i **micaOS 0.9.0-rc15 · beta 14**, el rellotge conserva la seva identitat. Si tens el mòbil a prop, Pocket porta la connexió al teu servidor per Bluetooth o per la [Wi-Fi local autoritzada](connexions.md#pocket-a-la-wi-fi-de-casa). En perdre el mòbil, la Mica es pot connectar directament al mateix servidor per una Wi-Fi coneguda. No cal un ordinador de pont.
 
 ## Primera vinculació
 
-1. [Actualitza Pocket i la Mica](pocket.md). Amb la beta 8, 9, 10, 11 o 12, tria [OTA per Bluetooth](pocket-copies-ota.md). Amb una versió anterior, tria **Actualitza per USB** i mantén **Actualitza i conserva les dades**. Comprova **beta 13** a **Ajustos → Sistema** del rellotge.
+1. [Actualitza Pocket i la Mica](pocket.md). Amb la beta 8, 9, 10, 11, 12 o 13, tria [OTA per Bluetooth](pocket-copies-ota.md). Amb una versió anterior, tria **Actualitza per USB** i mantén **Actualitza i conserva les dades**. Comprova **beta 14** a **Ajustos → Sistema** del rellotge.
 2. Connecta la Mica per Bluetooth i desbloqueja-la. A Pocket, obre **Rellotge → Assistent i veu → Configura OpenClaw com a node**. A la beta 9 hi arribes per **Ajustos → Assistent → Configura OpenClaw com a node**.
 3. Al servidor on funciona el teu OpenClaw, genera un QR temporal amb l’adreça pública del teu gateway. Substitueix el domini de l’exemple. Cal un certificat de confiança i accés WebSocket segur des del mòbil i des de la xarxa del rellotge.
 
@@ -49,13 +49,13 @@ El codi de recuperació correspon a `openclaw qr --limited --url wss://openclaw.
 
 ## Parla des del canell
 
-Si el xat escrit ja funciona, conserva la vinculació. Actualitza Pocket i el firmware del rellotge a la beta 13. Per enviar un àudio com a missatge i rebre la resposta escrita, prova primer **Nota de veu**.
+Si el xat escrit ja funciona, conserva la vinculació. Actualitza Pocket i el firmware del rellotge a la beta 14. Per enviar un àudio com a missatge i rebre la resposta escrita, prova primer **Nota de veu**.
 
 Per fer-ho amb el mòbil a la butxaca, activa **Sempre connectada**. Amb la Mica desbloquejada i autoritzada, Pocket pot tramitar **Nota de veu** i **Realtime** encara que Android tanqui la pantalla de l’app. Cal que continuï activa la notificació de connexió. Per utilitzar el dictat a través del mòbil, obre Pocket.
 
 1. Amb la Mica connectada i desbloquejada, obre **Pocket → Rellotge → Assistent i veu → 2 · Veu amb OpenClaw**. Toca **Mode** i tria **Nota de veu · resposta escrita**. Revisa el domini del servidor i confirma amb **Tria aquest mode**.
 2. Si encara falta el permís, toca **Activa la veu en aquesta Mica** a l’apartat 3. Cal autoritzar cada rellotge per separat. Deixa Pocket obert durant la primera prova.
-3. Al rellotge, obre **Assistent** i mantén premuda la mascota. Quan vegis **Escoltant**, digues «Quin dia és avui?» i deixa-la anar. Pots parlar fins a 15 segons. Espera la resposta i toca **Llegeix** per veure-la sencera.
+3. A l’esfera de la mascota, mantén premut el micròfon amb el nom. També pots obrir **Assistent** i mantenir premuda la mascota. Quan vegis **Escoltant**, digues «Quin dia és avui?» i deixa-la anar. Pots parlar fins a 15 segons. Llegeix la resposta al xat. Fes lliscar el dit per desplaçar-te i mantén premut el micròfon per continuar.
 
 | Obre **Mode** al segon bloc | Tria **Nota de veu** | Comprova el permís al tercer bloc |
 |---|---|---|
@@ -74,11 +74,32 @@ També pots triar el mode des del rellotge a **Ajustos → Node OpenClaw → Veu
 | **Dictat Talk** | El servei de transcripció del gateway rep l’àudio i la pregunta escrita va al xat de l’agent. | Text i lectura opcional si hi ha síntesi disponible. Pots provar l’obertura del servei a Pocket sense gravar. |
 | **Dictat d’Android** | El mòbil reconeix la veu en local. L’agent només rep text. | Cal Pocket, permís de micròfon i reconeixement local compatible amb àudio extern. Sense mòbil, la Mica et demana que el connectis o canviïs de mode. |
 
-La nota de veu, Realtime i el dictat Talk funcionen per Pocket o directament per Wi-Fi. El servidor i els serveis que hi hagis configurat poden rebre i conservar àudio. El xat utilitza la sessió `agent:main:mica`. Si ja envies àudios per Telegram, comprova que el mateix gateway també pugui transcriure adjunts del xat. Les opcions de cada canal poden diferir.
+La nota de veu, Realtime i el dictat Talk funcionen per Pocket o directament per Wi-Fi. El servidor i els serveis que hi hagis configurat poden rebre i conservar àudio. El xat utilitza la sessió de l’agent seleccionat, per defecte `agent:main:mica`. Si ja envies àudios per Telegram, comprova que el mateix gateway també pugui transcriure adjunts del xat. Les opcions de cada canal poden diferir.
 
 El rellotge envia la pregunta quan deixes anar la mascota. A Realtime també és un torn amb inici i final. Per a una conversa amb micròfon obert, consulta [Realtime Talk amb Mica Pont](openclaw.md#openclaw-realtime). La tria **Veu** o **Text** de la capçalera regula la reproducció de la resposta. Les notes de veu sempre tornen en text.
 
 Si es talla la connexió, comprova el xat abans de repetir una ordre. La Mica no reenvia la mateixa pregunta per un altre mode. Si apareix un error, consulta [què indiquen els registres](diagnostic.md#si-prems-la-mascota-i-no-et-sent).
+
+## Agents i perfils
+
+| Primer agent | Segon agent | Dues preguntes | Historial |
+|---|---|---|---|
+| ![Mascota actual i accés al gat](previews/agent-main.png) | ![Gat actiu i accés a la Mica](previews/agent-gala.png) | ![Conversació amb el segon agent](previews/chat-second.png) | ![Retenció i esborrat del text](previews/chat-settings.png) |
+
+1. Connecta i desbloqueja la Mica. Amb el node i el xat disponibles, obre **Rellotge → Assistent i veu → Agents i perfils** o entra a **Xat**.
+2. Toca cada camp per triar un agent del servidor. Si el servidor no dona la llista, escriu l’identificador que mostra `openclaw agents list`. Per exemple, `main` i `gala` si tots dos existeixen. Deixa el segon camp buit per fer servir un sol agent.
+3. Toca **Desa a la Mica**. El canvi és efectiu quan el confirma el rellotge. Cada agent manté la seva pròpia sessió al servidor. Es conserva el mateix node amb la mateixa identitat quan passes de Pocket a Wi-Fi.
+4. A l’inici, la mascota del centre identifica l’agent actiu i el botó del micròfon en mostra el nom. El primer perfil conserva la mascota que has adoptat, el segon és un gat taronja. Toca una miniatura lateral per canviar. Dins del xat, toca el nom de dalt per passar al perfil següent. També pots tocar un perfil al mòbil.
+
+Per afegir un assistent diferent, tria primer un perfil OpenClaw. A **Ajustos de l’assistent**, configura el proveïdor i toca **Desa com a perfil de Pocket**. Torna a **Agents i perfils**, marca’l i desa. El robot lila identifica aquest perfil. Necessita el telèfon amb Pocket disponible i els seus permisos. Les claus de proveïdor es queden al mòbil. Si falta la connexió, torna a un dels agents del node per parlar directament per Wi-Fi.
+
+## Historial al rellotge
+
+Cada perfil mostra fins a vuit preguntes i respostes. Fes lliscar el dit per llegir-les o toca les fletxes per saltar de torn. En el mode **Nota de veu**, es demana la transcripció a l’agent juntament amb la resposta, en un sol enviament. Si no arriba la transcripció, hi veuràs **Nota de veu**. El text pot contenir errors de reconeixement.
+
+El rellotge manté una còpia breu i independent del context del servidor. Tria **Ajustos → Historial del xat** per conservar-la després de reiniciar o deixar-la només fins al pròxim reinici. El canvi a temporal elimina la còpia desada. També pots esborrar el text d’un perfil o de tots els perfils. Canviar l’identificador d’un perfil elimina el text d’aquell perfil a la Mica.
+
+La còpia desada conté només text, xifrat amb una clau local del rellotge. Queda fora dels registres i les còpies portables. La clau i el fitxer són al mateix dispositiu. Esborrar l’historial de la Mica conserva els xats del servidor i del mòbil. La continuïtat del context depèn de l’agent i del mode de veu triat.
 
 ## Prova el canvi de xarxa
 
@@ -97,7 +118,7 @@ A **Node OpenClaw** pots pausar, reprendre o desvincular. Treure el node de Pock
 
 La Mica crea la clau Ed25519 i desa les credencials del dispositiu a la memòria NVS. La clau privada no surt del rellotge. Aquesta memòria no ofereix per si sola protecció contra l’extracció física. Pocket transporta els permisos del dispositiu mentre la sessió és activa. No hi enganxis la clau general del gateway. Si comparteixes còpies completes de la memòria flaix pots exposar credencials.
 
-S’utilitzen els rols `node` i `operator` amb la mateixa identitat i només els permisos de xat `operator.read` i `operator.write`. La Mica només anuncia l’ordre remota `device.info` amb informació estàtica del model. L’agent pot disposar d’eines pròpies al servidor. Revisa’n els permisos i la retenció de l’historial. La conversa d’aquest node utilitza la sessió `agent:main:mica` per les dues vies. No comparteixis aquesta sessió entre usuaris.
+S’utilitzen els rols `node` i `operator` amb la mateixa identitat i només els permisos de xat `operator.read` i `operator.write`. La Mica només anuncia l’ordre remota `device.info` amb informació estàtica del model. L’agent pot disposar d’eines pròpies al servidor. Revisa’n els permisos i la retenció de l’historial. Cada agent del node utilitza la mateixa sessió `agent:<id>:mica` per les dues vies. No comparteixis aquesta sessió entre usuaris.
 
 Consulta la [guia del QR](https://docs.openclaw.ai/cli/qr), el [protocol de connexió](https://docs.openclaw.ai/gateway/protocol/handshake) i les [opcions de Talk](https://docs.openclaw.ai/nodes/talk). S’ha provat el protocol amb OpenClaw 2026.12.23 en un entorn aïllat, Android emulat i el firmware en QEMU.
 

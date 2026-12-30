@@ -44,6 +44,7 @@ class Gateway:
         self.tokens = {role: secrets.token_urlsafe(32) for role in ("node", "operator")}
         self.id = None
         self.roles, self.turns, self.errors = [], set(), []
+        self.session = SESSION
         self.live = set()
         self.pending_chat = False
         self.reject_chat = False
@@ -193,11 +194,17 @@ class Gateway:
                     assert role=="operator"
                     await self.talk(ws,request,samples)
                     continue
+                if request["method"]=="agents.list":
+                    assert role=="operator" and not request["params"]
+                    await ws.send(encode(dict(type="res",id=request["id"],ok=True,payload=dict(
+                        agents=[{"id":"main"},{"id":"pocket_lab_gala"},{"id":"bad/agent"}]))))
+                    self.session="agent:pocket_lab_gala:mica"
+                    continue
                 assert request["method"] == "chat.send" and role == "operator"
                 params = request["params"]
                 assert params["deliver"] is False
                 if "attachments" in params:
-                    assert params["message"]==""
+                    assert "[[q]]" in params["message"] and "[[/q]]" in params["message"]
                     item,=params["attachments"]
                     raw=base64.b64decode(item.pop("content"),validate=True)
                     assert item==dict(type="file",mimeType="audio/wav",fileName="mica.wav")
@@ -208,16 +215,18 @@ class Gateway:
                     self.notes+=1
                 else:
                     assert params["message"] == QUESTION
-                assert params["sessionKey"] == SESSION
+                assert params["sessionKey"] == self.session
                 run = params["idempotencyKey"]
                 assert run not in self.turns
                 self.turns.add(run)
                 await ws.send(encode(dict(type="res", id=request["id"], ok=True, payload=dict(runId=run))))
-                for key, rid in (("elsewhere",run), (SESSION,"unrelated"), (SESSION,run)):
-                    answer = ANSWER if key == SESSION and run == rid else "wrong"
+                for key, rid in ((SESSION if self.session!=SESSION else "elsewhere",run),
+                                 (self.session,"unrelated"),(self.session,run)):
+                    answer = ANSWER if key == self.session and run == rid else "wrong"
                     body = dict(sessionKey=key,runId=rid,state="final",message=dict(role="assistant",
                         content=[dict(type="thinking", text="private"),dict(type="text",text=answer)]))
                     await ws.send(encode(dict(type="event",event="chat",payload=body)))
+                if self.session=="agent:pocket_lab_gala:mica":self.session=SESSION
         except ConnectionClosed:
             pass
         except Exception as exc:
@@ -296,14 +305,14 @@ class Guest:
             value = await asyncio.wait_for(self.acks.get(), 6)
             assert value==expected, (data[:4] if not data.startswith("W") else "GATT",value)
 
-    async def watch(self, predicate, timeout=35):
+    async def watch(self, predicate, timeout=35, command="status"):
         end=time.monotonic()+timeout
         last=None
         while time.monotonic()<end:
-            await self.command("status")
+            await self.command(command)
             row=await asyncio.wait_for(self.status.get(),3)
             if last!=row:
-                print("watch phase, BLE, chat, busy, reply, Wi-Fi, voice, ID",*row,flush=True)
+                print("watch phase, BLE, chat, busy, reply, Wi-Fi, voice, ID" if command=="status" else command,*row,flush=True)
                 last=row
             if predicate(row):
                 return row
@@ -352,6 +361,9 @@ async def pocket_audio(guest,mode,duplex=False):
                 assert count>=22
                 break
             else:raise AssertionError(frame[:1])
+    if b"/" in mode:
+        for frame in ("q+Què ", "q.tal?", "Z=node-ok"):
+            await guest.command("W"+frame.encode().hex())
     await guest.command("W"+b"Anode-ok".hex())
     for data in sound:await guest.command("W"+data.hex())
     await guest.command("W44")
@@ -403,6 +415,7 @@ async def pocket(guest, gateway, root, port, first=True):
             ok=await guest.receive("accepted")
             assert ok["chat"]==bool(i)
         await guest.watch(lambda row:row[:3]==["6","1","1"])
+        session=SESSION
         if first:
             await guest.command("voice-stall")
             async with asyncio.timeout(3):
@@ -424,22 +437,39 @@ async def pocket(guest, gateway, root, port, first=True):
             await guest.send(op="voice",ticket=ticket,id=gateway.id,url=ORIGIN,previous=0,mode=4)
             assert (await guest.receive("state"))["voice"]==1
             await pocket_audio(guest,b"T1")
+            if getattr(gateway,"profiles_test",False):
+                assert ok["agents"]==dict(a="main",b="",provider=0,alternate=0,current=0,revision=1)
+                targets=dict(op="agents",ticket=ticket,id=gateway.id,url=ORIGIN,a="main",b="gala",
+                             provider=0,alternate=0,current=1,previous=1)
+                await guest.send(**{**targets,"b":"wrong:agent"})
+                assert (await guest.receive("state"))["agents"]==ok["agents"]
+                await guest.send(**targets)
+                changed=(await guest.receive("state",lambda m:m["agents"]["revision"]==2))["agents"]
+                assert changed==dict(a="main",b="gala",provider=0,alternate=0,current=1,revision=2)
+                await guest.send(**{**targets,"current":0})
+                assert (await guest.receive("state"))["agents"]==changed
+                await guest.command("history-on")
+                await pocket_audio(guest,b"T1/1/2")
+                session=gateway.session="agent:gala:mica"
         await guest.command("ask")
         ask=await guest.receive("ask")
         assert ask["text"]==QUESTION
         run=secrets.token_hex(16)
         await ws.send(encode(dict(type="req",id="ask",method="chat.send",
-            params=dict(sessionKey=SESSION,message=QUESTION,deliver=False,idempotencyKey=run))))
+            params=dict(sessionKey=session,message=QUESTION,deliver=False,idempotencyKey=run))))
         while True:
             msg=json.loads(await asyncio.wait_for(ws.recv(),8))
             p=msg.get("payload",{})
-            if msg.get("event")=="chat" and p.get("runId")==run and p.get("sessionKey")==SESSION and p["state"]=="final":
+            if msg.get("event")=="chat" and p.get("runId")==run and p.get("sessionKey")==session and p["state"]=="final":
                 break
         answer=next(item["text"] for item in p["message"]["content"] if item.get("type")=="text")
         assert answer==ANSWER
         await guest.send(op="reply",ticket=ticket,rid=ask["rid"],text=answer)
         await guest.watch(lambda row:row[3:5]==["0","1"])
         await guest.command("answer")
+        if session!=SESSION:
+            assert ask["revision"]==2
+            await guest.watch(lambda row:row==["1","2","1","0","0","0","2","2","1"],command="history")
     finally:
         await guest.command("drop")
         for ws in sockets:await ws.close()
@@ -544,7 +574,9 @@ async def diagnostics(guest):
 
 
 async def run(root,gateway=None,mobile=pocket):
-    if gateway is None:gateway=Gateway()
+    if gateway is None:
+        gateway=Gateway()
+        gateway.profiles_test=mobile is pocket
     new_authority(root,"127.0.0.1")
     ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.load_cert_chain(root/"server.pem",root/"server-key.pem")
@@ -575,7 +607,16 @@ async def run(root,gateway=None,mobile=pocket):
                             # torn down TLS handshake cannot hide a test issue.
                             await guest.watch(lambda row:row[:3]==["6","0","1"] and row[5]=="1")
                         else:
+                            if getattr(gateway,"profiles_test",False):
+                                await guest.watch(lambda row:row==["1","2","1","0","0","0","2","2","1"],command="history")
                             await direct(guest,gateway)
+                            if getattr(gateway,"profiles_test",False):
+                                await guest.command("agent-0")
+                                await guest.watch(lambda row:row[:2]==["0","3"] and row[6:]==["2","3","1"],command="history")
+                                gateway.session=SESSION
+                                await guest.command("history-off")
+                                await guest.watch(lambda row:row[2:5]==["0","0","0"],command="history")
+                                print("MICA CHAT PASS · profile, GATT quote, local retention, cold boot, direct Wi-Fi and switch",flush=True)
                             await alternatives(guest,gateway)
                             await dictate(guest,gateway)
                             await guest.command("forget")

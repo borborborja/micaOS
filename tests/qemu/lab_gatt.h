@@ -36,6 +36,28 @@ static int labCommand(const char *msg){
     if(!strcmp(msg,"allow"))return NodeLab::choose(true);
     if(!strcmp(msg,"decline"))return NodeLab::choose(false);
     if(!strcmp(msg,"ask"))return N::ask("node-fixture")?0:1;
+    if(!strcmp(msg,"history-on") || !strcmp(msg,"history-off")){
+      using namespace Mica::Conversation;
+      choose(!strcmp(msg,"history-on")?Retention::Permanent:Retention::Temporary);
+      return 0;
+    }
+    if(!strcmp(msg,"history")){
+      using namespace Mica::Conversation;
+      auto *book=static_cast<Thread *>(ps_malloc(sizeof(Thread)));
+      if(!book)return 1;
+      uint32_t stamp;
+      bool quote=journal.snapshot(1,*book,stamp) && book->count &&
+        !strcmp(book->turns[0].question,"Què tal?") && !strcmp(book->turns[0].reply,"node-ok");
+      free(book);
+      auto p=N::status().profiles;
+      LabSerial::printf("R%u %u %u %d %d %d %u %u %d\n",unsigned(p.current),unsigned(p.revision),
+        unsigned(retention.load()),int(saving.load()),int(storageError.load()),int(journal.changed()),
+        journal.count(0,stamp),journal.count(1,stamp),int(quote));
+      return 0;
+    }
+    if(!strncmp(msg,"agent-",6) && strlen(msg)==7){
+      N::action(N::Action::SelectAgent,msg[6]-'0');return 0;
+    }
     if(!strcmp(msg,"voice-stall")){
       simulateNoOutput=simulateNoClock=true;
       talk(true);pollVoice();

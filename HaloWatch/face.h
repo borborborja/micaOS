@@ -2,6 +2,7 @@
 #include "spirit.h"
 #include "dust.h"
 #include "src/phone.h"
+#include "agent_art.h"
 static void talk_from_face();
 static int homeMicrophone;
 #define FACE_DATE_Y 96
@@ -131,6 +132,7 @@ static void face_update(float dt) {
     return;
   }
   if(HomePages::widget){HomePages::widgetTap();return;}
+  if(ui.face==0 && !notice.serial && f.tap && !f.owner && AgentArt::choose(Mica::Node::status().profiles))return;
   const bool near=ui.face==0 && fabsf(f.x0-CX)<110 && fabsf(f.y0-235)<84;
   if (near && f.down && halo_ms()-f.t0>=400 && fabsf(f.x-f.x0)<66 && fabsf(f.y-f.y0)<65) {
     if (halo_finger_claim(&HomePages::touch) && !stroked) {
@@ -196,6 +198,7 @@ static void face_layout(const HaloView &v) {
     return;
   }
   const bool custom=Design::layout(v);
+  const auto profiles=ui.face==0?Mica::Node::status().profiles:Mica::Agents::Profiles{};
   if (ui.face==2 || ui.face==3) {
     facePulse=ms/80;
     if (v.a<1 || v.s!=1 || lastSecond!=faceSeconds || (ui.face==3 && lastPulse!=facePulse && faceSeconds<2)) {
@@ -233,7 +236,9 @@ static void face_layout(const HaloView &v) {
     l.label(t24,top,CX,50,valid ? 0xC9D1D1 : color,.96f,244);
     if (ui.face==0) {
       l.label(n48,faceTime,CX,108,TEXT,1.52f,268);
-      draw_spirit(l,CX,240,1.02f,sprite.mood,color,ms/(ui.economy?100:33)*(ui.economy?100:33),0,faceGaze);
+      AgentArt::paint(l,profiles.current,CX,240,profiles.multiple()?.93f:1.02f,sprite.mood,color,
+        ms/(ui.economy?100:33)*(ui.economy?100:33),0,faceGaze);
+      if(!notice.serial)AgentArt::shortcuts(l,profiles);
     }
     if (ui.face==2) {
       l.arc(CX,211,118,2,0,HALO_PI*2,0x2A3334);
@@ -278,11 +283,12 @@ static void face_layout(const HaloView &v) {
     l.label(n48,temp,272,362,TEXT,.95f,97);
   } else if(!custom) {
     const char *cta=tr({"Talk","Hablar","Parla", "Parla"});
-    l.pill(CX,375,236,ui.face==9?54:64,color);
+    auto micColor=AgentArt::color(profiles.current);
+    l.pill(CX,375,236,ui.face==9?54:64,micColor);
     l.disc(153,375,26,0x162E2B);
-    l.label(ic24,"\uf130",153,375,color);
+    l.label(ic24,"\uf130",153,375,micColor);
     l.pill(192,375,2,31,0x193E35,.33f);
-    const char *caption = ui.face==0 ? ui.name : cta;
+    const char *caption = ui.face==0 ? AgentArt::name(profiles) : cta;
     l.label(t24,caption,263,375,0x0C221F,1.07f,123);
   }
   if (Mica::cardCount(false) && !ui.dnd) l.disc(352,101,6,0xFFB36C);

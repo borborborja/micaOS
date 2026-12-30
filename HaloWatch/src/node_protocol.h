@@ -224,10 +224,10 @@ struct Fragments {
   }
 };
 
-inline bool assistant(const cJSON *event,const char *run){
+inline bool assistant(const cJSON *event,const char *run,const char *session=sessionKey){
   const auto *p=field(event,"payload");
   return *run && is(event,"type","event") && is(event,"event","chat") &&
-    is(p,"runId",run) && is(p,"sessionKey",sessionKey);
+    is(p,"runId",run) && is(p,"sessionKey",session);
 }
 inline void append(char *dst,size_t cap,const char *text,bool separate=true){
   size_t off=strlen(dst),n=strlen(text);
@@ -240,9 +240,9 @@ inline void append(char *dst,size_t cap,const char *text,bool separate=true){
   memcpy(dst+off,text,n);
   dst[off+n]=0;
 }
-inline bool finalText(const cJSON *event,const char *run,char *dst,size_t cap){
+inline bool finalText(const cJSON *event,const char *run,char *dst,size_t cap,const char *session=sessionKey){
   const auto *p=field(event,"payload"), *message=field(p,"message"), *content=field(message,"content");
-  if(!assistant(event,run) || !is(p,"state","final") || !is(message,"role","assistant"))return false;
+  if(!assistant(event,run,session) || !is(p,"state","final") || !is(message,"role","assistant"))return false;
   dst[0]=0;
   if(cJSON_IsArray(content)){
     const cJSON *part;

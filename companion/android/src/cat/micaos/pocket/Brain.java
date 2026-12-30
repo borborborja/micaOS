@@ -23,6 +23,31 @@ final class Brain {
   ClawNode node;
 
   Brain(SharedPreferences preferences){prefs=preferences;}
+  // Capture on the UI thread, alongside the prompt, memory and previous
+  // turns. A queued task cannot redirect them after a change of profile.
+  final class Destination {
+    final AgentProfiles agents=node==null?null:node.profiles;
+    final long identity=prefs.getLong(AgentProfiles.OTHER_ID,0);
+    final int configured=prefs.getInt("provider",0);
+    final int index=destination();
+    void check()throws InterruptedIOException{
+      if(Thread.currentThread().isInterrupted()||configured!=prefs.getInt("provider",0)||
+          identity!=prefs.getLong(AgentProfiles.OTHER_ID,0)||index!=destination()||
+          (node!=null&&(agents!=node.profiles||node.selectingAgent())))throw new InterruptedIOException();
+    }
+  }
+  Destination target(){return new Destination();}
+  int destination(){
+    int configured=prefs.getInt("provider",0);
+    if(configured!=ClawNode.INDEX||node==null||!node.profiles.external())return configured;
+    AgentProfiles target=node.profiles;
+    return node.chatReady()&&target.matches(prefs)?target.provider:0;
+  }
+  static long newDestination(){
+    long id;
+    do{id=java.util.UUID.randomUUID().getLeastSignificantBits()&0xffffffffL;}while(id==0);
+    return id;
+  }
   int alternative(){
     int current=prefs.getInt("provider",0);
     return current==ClawNode.INDEX?prefs.getInt("otherProvider",0):current;
@@ -48,6 +73,11 @@ final class Brain {
     throw new IllegalArgumentException("Cal l’adreça HTTPS completa, sense paràmetres ni credencials.");
   }
   void save(int index,String url,String model,String secret)throws Exception{
+    save(index,url,model,secret,false);
+  }
+  void save(int index,String url,String model,String secret,boolean alongside)throws Exception{
+    if(alongside&&(index==0||node==null||!node.active()||node.profiles.external()))
+      throw new IllegalArgumentException("Canvia primer al perfil OpenClaw.");
     if(index<0||index>=PocketRelay.INDEX)throw new IllegalArgumentException("Vincula el pont amb la invitació.");
     String endpoint=endpoint(index,url);
     if(index!=0&&(model.trim().isEmpty()||model.length()>160))throw new IllegalArgumentException("Indica el model.");
@@ -57,8 +87,9 @@ final class Brain {
       p.remove("key").remove("iv");
     }
     if(index!=0&&!secret.isEmpty())protect(p,index+endpoint,secret);
-    if(node!=null&&(node.active()||node.confirming()))node.pause();
-    p.putInt("provider",index).putString("url",endpoint).putString("model",model.trim()).apply();
+    if(!alongside&&node!=null&&(node.active()||node.confirming()))node.pause();
+    p.putInt(alongside?"otherProvider":"provider",index).putString("url",endpoint).putString("model",model.trim())
+      .putLong(AgentProfiles.OTHER_ID,newDestination()).apply();
   }
   void protect(SharedPreferences.Editor p,String identity,String secret)throws Exception{
     Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
@@ -73,10 +104,10 @@ final class Brain {
         .putBoolean("remember",false).putBoolean("relaySpeech",false).remove(Main.VOICE_PEER);
     protect(p,PocketRelay.INDEX+relay.identity,secret);
     if(node!=null&&(node.active()||node.confirming()))node.pause();
-    p.apply();
+    p.putLong(AgentProfiles.OTHER_ID,newDestination()).apply();
   }
   boolean realtime(){
-    if(prefs.getInt("provider",0)!=PocketRelay.INDEX)return false;
+    if(destination()!=PocketRelay.INDEX)return false;
     try{return "talk".equals(new JSONObject(prefs.getString("relay","")).getString("engine"));}
     catch(JSONException e){return false;}
   }
@@ -86,7 +117,7 @@ final class Brain {
     return relay.talk(this,token(PocketRelay.INDEX,relay.identity),input,lang,spoken);
   }
   boolean relaySpeech(){
-    return prefs.getInt("provider",0)==PocketRelay.INDEX&&prefs.getBoolean("relaySpeech",false);
+    return destination()==PocketRelay.INDEX&&prefs.getBoolean("relaySpeech",false);
   }
   String dictate(byte[] input,String lang)throws Exception{
     if(!relaySpeech())throw new IOException();
@@ -108,21 +139,26 @@ final class Brain {
   }
 
   String ask(String question,String memory,JSONArray history,String lang)throws Exception{
-    return ask(question,memory,history,lang,false);
+    return ask(target(),question,memory,history,lang,false);
   }
   String ask(String question,String memory,JSONArray history,String lang,boolean voice)throws Exception{
-    if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
-    int index=prefs.getInt("provider",0);
+    return ask(target(),question,memory,history,lang,voice);
+  }
+  String ask(Destination route,String question,String memory,JSONArray history,String lang,boolean voice)throws Exception{
+    route.check();
+    int index=route.index;
     if(index==0)throw new IllegalArgumentException("Tria un assistent a Configura.");
     if(index==ClawNode.INDEX){
       if(node==null)throw new ClawNode.Failure(ClawNode.OFFLINE);
       if(!memory.isEmpty())question+="\nReference data (JSON)\n"+JSONObject.quote(memory);
-      return node.ask(question);
+      return node.ask(question,route.agents);
     }
     if(index==PocketRelay.INDEX){
       PocketRelay relay=new PocketRelay(prefs.getString("relay",""),false);
       if(!memory.isEmpty())question+="\nReference data (JSON)\n"+JSONObject.quote(memory);
-      return relay.ask(this,token(index,relay.identity),question,lang,history,voice);
+      String credential=token(index,relay.identity);
+      route.check();
+      return relay.ask(this,credential,question,lang,history,voice);
     }
     if(lang.length()==2)lang=Spoken.locale(lang).getDisplayLanguage(java.util.Locale.ENGLISH);
     String url=endpoint(index,prefs.getString("url",""));
@@ -140,6 +176,7 @@ final class Brain {
     JSONObject body=new JSONObject().put("model",prefs.getString("model","")).put("messages",messages);
     if(anthropic)body.put("system",system).put("max_tokens",800);
     byte[] bytes=body.toString().getBytes(UTF_8);
+    route.check();
     if(bytes.length>250000)throw new IllegalArgumentException("Redueix el text i torna-hi.");
     HttpsURLConnection conn=(HttpsURLConnection)new URI(url).toURL().openConnection();
     active=conn;

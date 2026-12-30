@@ -142,13 +142,33 @@ final class NodeCheck {
   }
   static void basic()throws Exception{
     realtime();
+    JSONObject info=new JSONObject().put("a","main").put("b","gala").put("current",1)
+      .put("provider",2).put("alternate",98765).put("revision",4294967295L);
+    AgentProfiles selected=AgentProfiles.read(info);
+    require(selected.multiple()&&selected.session().equals("agent:gala:mica")&&
+      selected.voiceTag().equals("/1/4294967295")&&!selected.external(),"Separate agent chat");
+    for(Object invalid:new Object[]{"main","/bad","bad:session","Mixed","a b",JSONObject.NULL,78}){
+      try{AgentProfiles.read(new JSONObject(info.toString()).put("b",invalid));throw new AssertionError("Invalid id");}
+      catch(JSONException expected){}
+    }
+    for(Object invalid:new Object[]{"1",1.01,0,-1,4294967296L}){
+      try{AgentProfiles.read(new JSONObject(info.toString()).put("revision",invalid));throw new AssertionError("Invalid revision");}
+      catch(JSONException expected){}
+    }
+    AgentProfiles other=AgentProfiles.read(info.put("current",2));
+    try{other.session();throw new AssertionError("Pocket-only provider leaked to Node");}
+    catch(IllegalStateException expected){}
+    require(AgentProfiles.read(null).voiceTag().isEmpty(),"Compatibility with older watches");
+    PocketRelay.Reply quoted=NodeVoice.quoted("[[q]]  Com estàs? [[/q]]\n Molt bé.");
+    require(quoted.question.equals("Com estàs?")&&quoted.answer.equals("Molt bé.")&&
+      NodeVoice.quoted("No hi ha transcripció.").question.isEmpty(),"Question and reply");
     byte[] clip=new byte[480000];
     for(int i=0;i<clip.length;i++)clip[i]=(byte)i;
     JSONObject note=new JSONObject(NodeVoice.note("test",clip));
     JSONObject params=note.getJSONObject("params"),file=params.getJSONArray("attachments").getJSONObject(0);
     byte[] wave=Base64.decode(file.getString("content"),Base64.NO_WRAP);
     require("chat.send".equals(note.getString("method"))&&"audio/wav".equals(file.getString("mimeType"))&&
-      "file".equals(file.getString("type"))&&params.getString("message").isEmpty()&&!params.getBoolean("deliver")&&
+      "file".equals(file.getString("type"))&&params.getString("message").equals(NodeVoice.QUOTE)&&!params.getBoolean("deliver")&&
       "agent:main:mica".equals(params.getString("sessionKey"))&&wave.length==480044&&
       new String(wave,0,4,UTF_8).equals("RIFF")&&java.util.Arrays.equals(clip,java.util.Arrays.copyOfRange(wave,44,wave.length)),
       "Full size PCM16 note on the chat socket");
@@ -331,8 +351,26 @@ final class NodeCheck {
           choose(runner,n,NodeVoice.NOTE);
           p.edit().remove("nodeSpeech").remove(Main.VOICE_PEER).apply();
         }else require(n.voiceMode()==NodeVoice.NOTE&&n.voiceOnWatch(),"Remembered mode after reconnect");
+        boolean testSwitch=false;
+        if(!first){
+          BlockingQueue<java.util.ArrayList<String>> found=new LinkedBlockingQueue<>();
+          runner.runOnMainSync(()->n.discover(found::add));
+          java.util.ArrayList<String> ids=found.poll(7,TimeUnit.SECONDS);
+          require(ids!=null&&ids.contains("main")&&!ids.contains("bad/agent"),"Agent discovery");
+          testSwitch=ids.contains("pocket_lab_gala");
+          if(testSwitch){
+            Brain.Destination queued=brain.target();
+            switchAgent(runner,n,1);
+            require(n.acceptsTarget(n.profiles.voiceTag())&&!n.acceptsTarget(""),"Guard the selected agent");
+            try{
+              brain.ask(queued,"private","memo",new JSONArray(),"ca",false);
+              throw new AssertionError("Stale assistant selection");
+            }catch(InterruptedIOException expected){}
+          }
+        }
         String answer=brain.ask(question,"",new JSONArray(),"ca");
         require(n.chatReady()&&answer.equals("node-ok"),"Wrong conversation or agent unavailable");
+        if(testSwitch)switchAgent(runner,n,0);
         runner.runOnMainSync(n::reset);
         p.edit().commit();
         if(!first)p.edit().clear().commit();
@@ -341,5 +379,13 @@ final class NodeCheck {
         writer.interrupt();reader.interrupt();runner.runOnMainSync(n::reset);
       }
     }finally{SSLContext.setDefault(original);}
+  }
+  private static void switchAgent(Instrumentation runner,ClawNode n,int slot)throws Exception{
+    AgentProfiles previous=n.profiles;
+    AgentProfiles next=new AgentProfiles("main",slot==1?"pocket_lab_gala":"",0,0,slot,previous.revision);
+    runner.runOnMainSync(()->require(n.chooseAgent(next)&&!n.acceptsTarget(previous.voiceTag()),"Profile pending"));
+    for(int i=0;i<80&&n.profiles==previous;i++)Thread.sleep(100);
+    runner.runOnMainSync(()->require(n.profiles.same(next)&&n.profiles.revision!=previous.revision&&
+        !n.selectingAgent()&&!n.chooseAgent(previous),"Authenticated agent selection, stale edit denied"));
   }
 }

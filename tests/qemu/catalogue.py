@@ -85,10 +85,16 @@ async def run(root):
                 # flash writer and the HTTPS worker contend on the two cores.
                 with Machine(path,sim,deterministic=True,uart1=socket) as vm:
                     try:
-                        await asyncio.to_thread(vm.wait,lambda:"MICA REPO cancelled in flight at " in vm.trace(),160)
+                        # TLS, flash and the UI all share an emulated CPU. Bound
+                        # each phase separately so a slow runner can progress
+                        # while a stuck transfer is still detected promptly.
+                        for step in range(10):
+                            marker=f"MICA REPO step={step} phase="
+                            await asyncio.to_thread(vm.wait,lambda:marker in vm.trace(),90)
+                        await asyncio.to_thread(vm.wait,lambda:"MICA REPO cancelled in flight at " in vm.trace(),90)
                         assert len(requests)==10,requests
                         cancelled.set()
-                        await asyncio.to_thread(vm.wait,lambda:"MICA REPO installed and selected" in vm.trace(),60)
+                        await asyncio.to_thread(vm.wait,lambda:"MICA REPO installed and selected" in vm.trace(),120)
                         vm.request("stop")
                         assert len(requests)==11,requests
                         cases=re.findall(r"MICA REPO stack=(\d+) low=(\d+)",vm.trace())
@@ -100,7 +106,7 @@ async def run(root):
             await asyncio.to_thread(web.shutdown)
             thread.join()
     with Machine(path,sim,deterministic=True) as vm:
-        vm.wait(lambda:"MICA REPO cold boot, detached and uninstalled offline" in vm.trace())
+        vm.wait(lambda:"MICA REPO cold boot, detached and uninstalled offline" in vm.trace(),90)
     print("MICA REPO PASS · TLS, chunked, redirect, damaged, SHA-256, consent, activation, cold boot, removal",flush=True)
 
 

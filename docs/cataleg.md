@@ -1,14 +1,23 @@
 # Catàleg d’esferes, mascotes i apps
 
-[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **0.9.0-rc15.13**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
+[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **0.9.0-rc15.14**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
 
 ## Des del mòbil
 
 1. Obre **Rellotge → Catàleg**. Tria **Esferes**, **Mascotes** o **Apps**. Per exemple, toca **Aire · Litoral** per veure-la de prop.
-2. Connecta la Mica per Bluetooth i desbloqueja-la. Toca **Instal·la i activa**, **Adopta** o **Instal·la**. Comprova el nom i el codi que apareixen al rellotge i confirma-hi el canvi.
+2. Desbloqueja la Mica i connecta-la per Bluetooth o [per cable](#envia-per-cable). Toca **Instal·la i activa**, **Adopta** o **Instal·la**. Comprova el nom i el codi que apareixen al rellotge i confirma-hi el canvi.
 3. Per canviar d’esfera o treure contingut, obre **Catàleg → Instal·lats**. Toca **Activa** o **Desinstal·la**. Pots cancel·lar abans d’enviar l’ordre i també des del rellotge.
 
 Pocket inclou una còpia del [catàleg micaOS](https://raw.githubusercontent.com/borborborja/micaOS/codex/mica-pocket-usb/catalogue/index.micarepo). Pots obrir-la i enviar-ne el contingut sense internet. Amb **Repositoris → Actualitza** pots consultar-ne les novetats. **Còpia inclosa** recupera l’índex original de l’APK.
+
+## Envia per cable
+
+1. Amb la Mica encesa i desbloquejada, connecta-la a Android amb un cable de dades. El mòbil ha d’admetre USB host. Mantén el rellotge en funcionament normal.
+2. Obre **Catàleg** o **Taller**, toca **USB** i accepta el permís d’Android. Espera la marca **USB ✓**. Tanca abans altres aplicacions que facin servir el mateix port.
+3. Tria la mascota, l’esfera o l’app. Revisa el que vols instal·lar i accepta-ho a la pantalla de la Mica. Espera la confirmació abans de desendollar el cable.
+4. Si el cable es desconnecta, revisa **Instal·lats** abans de repetir. Amb **USB** pots tornar a provar la connexió o tornar al canal habitual de Pocket.
+
+L’enviament fa servir el gestor de contingut de la Mica. Conserva el firmware i les dades del rellotge. Per actualitzar el sistema ves a **Actualització i formatatge**.
 
 ## Instal·la un fitxer del mòbil
 

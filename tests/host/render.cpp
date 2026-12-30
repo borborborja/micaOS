@@ -1,4 +1,23 @@
+#define MICA_NODE_TEST 1
 #include "board.h"
+namespace Mica::Node {
+static Status fixture;
+void begin(){}
+void poll(){}
+bool receive(const void *,size_t,uint32_t){return false;}
+bool reviewing(){return false;}
+Status status(){return fixture;}
+void action(Action a,uint32_t code){
+  if(a==Action::SelectAgent && fixture.profiles.enabled(code)){
+    fixture.profiles.current=code;fixture.profiles.advance();
+  }
+}
+bool ask(const char *){return false;}
+bool answer(char *,size_t){return false;}
+void dismissReply(){fixture.reply=false;}
+bool talk(bool,bool){return false;}
+void cancelVoice(){}
+}
 static void captureScreen(const char *name,void(*paint)()) {
   memset(screen,0,sizeof(screen));
   for (int y=0;y<466;y+=HALO_ROWS) {
@@ -133,6 +152,74 @@ int main() {
     gesture("back","");
     Phone::sample=saved;
     puts("Home voice · hold anywhere on the mic pill, release, denied grant and safe tap OK");
+  }
+  {
+    using namespace Mica::Conversation;
+    auto &profile=Mica::Node::fixture;
+    const auto phone=Phone::sample;
+    Phone::sample.mode=Phone::Connected;
+    profile.paired=profile.active=profile.pocket=profile.chat=true;
+    profile.voiceMode=Mica::Node::VoiceMode::Note;
+    strcpy(profile.profiles.second,"gala");
+    journal.add(0,"Quin temps farà demà?","Sol a Girona. Màximes de 18 graus.");
+    tick(4);captureScreen("agent-main",draw);
+    gesture("tap","389 229");
+    assert(profile.profiles.current==1);
+    captureScreen("agent-gala",draw);
+    gesture("press","266 377 620",12);
+    assert(pressing && assistantShown && !chatView.active());
+    captureScreen("agent-listening",draw);
+    tick(40);assert(!pressing);
+    journal.add(1,"A quina hora surt el tren?","A les 8.15, des de la via 2.");
+    tick(10);assert(chatView.active());
+    captureScreen("chat-first",draw);
+    gesture("press","233 385 610",13);
+    assert(pressing && !chatView.active());
+    tick(36);
+    assert(!pressing);
+    journal.add(1,"I el següent?","A les 8.45. Arriba a Girona a les 9.20.");
+    tick(14);assert(chatView.active() && chatView.position()>0);
+    captureScreen("chat-second",draw);
+    const int latest=chatView.position();
+    gesture("drag","235 111 235 299 300",29);
+    assert(chatView.active() && chatView.position()<latest);
+    captureScreen("chat-scroll",draw);
+    gesture("tap","347 383");
+    assert(chatView.active() && chatView.position()==latest);
+    journal.add(1,"Resumeix les opcions.","El primer tren surt a les 8.15 i arriba a les 8.50. El següent surt mitja hora més tard. Si vols arribar abans de les nou, el primer és el que et convé. Pots comprar el bitllet a l’estació o des de l’aplicació.");
+    tick(12);captureScreen("chat-long",draw);
+    gesture("tap","209 48");
+    assert(profile.profiles.current==0 && chatView.active() && chatView.position()==0);
+    gesture("tap","207 48");
+    assert(profile.profiles.current==1 && chatView.active() && chatView.position()>0);
+    gesture("back","");
+    assert(!chatView.active() && halo_nav_on_face());
+    gesture("tap","388 225");
+    assert(profile.profiles.current==0);
+    gesture("tap","233 375");
+    assert(chatView.active() && chatView.position()==0);
+    gesture("back","");
+    profile.profiles.provider=2;profile.profiles.alternate=127;
+    tick(8);captureScreen("agent-three",draw);
+    gesture("tap","75 234");
+    assert(profile.profiles.current==2);
+    captureScreen("agent-pocket",draw);
+    halo_nav_face_open(HistoryScreen::screen,HALO_FX_FADE,CX,370,240,64);
+    tick(56);captureScreen("chat-settings",draw);
+    assert(retention==Retention::Temporary);
+    gesture("tap","233 152");
+    assert(retention==Retention::Permanent);
+    gesture("tap","233 362");
+    captureScreen("chat-clear",draw);
+    uint32_t stamp;
+    assert(journal.count(1,stamp)==3);
+    gesture("tap","233 276");
+    assert(!journal.count(0,stamp) && !journal.count(1,stamp));
+    gesture("tap","233 152");
+    assert(retention==Retention::Temporary);
+    gesture("back","");
+    profile=Mica::Node::Status{};Phone::sample=phone;
+    puts("Agent switching · isolated conversations, follow-up, scroll, retention and deletion OK");
   }
   gesture("tap","233 375");
   assert(assistantShown);
