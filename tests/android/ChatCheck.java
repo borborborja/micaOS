@@ -37,10 +37,25 @@ final class ChatCheck {
       !Rect.intersects(hit,box),"Composer must stay visible and separate from the send control");
     require(find(root,"Opcions del xat")!=null,"Missing chat options");
   }
+  private void navigation(Main page){
+    View root=page.getWindow().getDecorView();
+    for(String name:Main.tabs){
+      View item=find(root,name);
+      require(item!=null && item.isFocusable() && item.isClickable() && item.isShown(),"Missing tab "+name);
+      TextView text=DiagnosticCheck.find(item,name);
+      require(item.getWidth()>=page.dp(47) && item.getHeight()>=page.dp(47) &&
+          text!=null && text.getLineCount()==1 && text.getLayout().getEllipsisCount(0)==0,
+          "Tab split, clipped or too small: "+name);
+    }
+    TextView title=(TextView)find(root,"Mica Pocket");
+    require(title!=null && title.getLineCount()<=1,"App name must not push the dashboard offscreen");
+    require(title.getPaint().measureText(title.getText().toString())<=title.getWidth(),"Clipped app name");
+  }
   void run()throws Exception{
     Main page=(Main)test.startActivitySync(new Intent(test.getTargetContext(),Main.class)
       .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
     test.waitForIdleSync();
+    ui(()->{navigation(page);return true;});
     String draft="Pregunta pendent · 東京";
     test.runOnMainSync(page::openChat);
     test.waitForIdleSync();

@@ -1,6 +1,6 @@
 # Recull un diagnòstic de la Mica i de Pocket
 
-Amb **Mica Pocket 0.9.0-rc15.15** i **micaOS beta 15** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per OTA o USB conservant les dades](pocket-copies-ota.md).
+Amb **Mica Pocket 0.9.0-rc15.16** i **micaOS beta 16** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per OTA o USB conservant les dades](pocket-copies-ota.md).
 
 La secció **Notificacions** mostra si tens accés, quantes apps has seleccionat i quines opcions estan actives. El registre omet els noms de les apps, els missatges, les imatges i el text de les respostes.
 
@@ -9,6 +9,24 @@ La secció **Notificacions** mostra si tens accés, quantes apps has seleccionat
 Activa el registre als dos dispositius abans d’[enviar el codi d’OpenClaw](openclaw-node.md). L’informe separa l’enviament, la recepció de la petició a la Mica, la confirmació al canell, la connexió al servidor i l’obertura del xat. Si s’interromp, busca **sense confirmació de recepció**, **cancel·lat al rellotge**, **bloqueig durant la vinculació** o **Bluetooth perdut durant la vinculació**. No comparteixis el codi ni el QR.
 
 ## Si prems la mascota i no et sent
+
+Amb la beta 16, primer pots fer una prova sense activar els registres. Obre **Rellotge → Assistent i veu** a Pocket. Toca el micròfon a la Mica, espera **Escoltant**, fes una pregunta curta i toca **Envia**.
+
+| Què veus | Què pots comprovar |
+|---|---|
+| **Micro sense senyal** a la Mica | El micro porta almenys un segon retornant només zeros. Grava una nota i prova de reproduir-la. |
+| **No s’ha pogut gravar** | Llegeix-ne el motiu al canell. Si està transferint fitxers, espera que acabi i toca **Parla**. |
+| **Últim intent** no canvia al mòbil | Comprova l’enllaç i el perfil actiu. Si el node parla directament amb el VPS per Wi-Fi, la consulta no passa per Pocket. |
+| Pocket mostra la durada de l’àudio | El telèfon ha rebut la gravació. Revisa el mode de veu, els permisos i, si escau, la transcripció del servidor. |
+| Pocket té la resposta però no la veus al canell | Revisa la connexió i el xat abans de repetir una ordre. |
+
+**Últim intent** només conserva l’estat de la consulta actual o de la més recent, l’hora i la durada rebuda. S’esborra en desconnectar, bloquejar el rellotge o canviar d’agent. Obrir el diagnòstic no activa els registres.
+
+| Àudio i resposta rebuts | Gravació interrompuda al rellotge |
+|---|---|
+| ![Pocket indica l’hora de la consulta i la durada de l’àudio rebut](previews/pocket-voice-report.png) | ![Pocket explica on comprovar la gravació i com obrir el diagnòstic](previews/pocket-voice-error.png) |
+
+Les captures són d’una prova amb un rellotge emulat. A la dreta hem simulat una interrupció per comprovar el missatge.
 
 Si el xat escrit d’OpenClaw respon, prova primer **Pocket → Rellotge → Assistent i veu → Mode → Nota de veu**. El mode també es tria a **Ajustos → Node OpenClaw → Veu** al rellotge. Revisa el proveïdor, el reconeixement de veu i el permís del rellotge. Pots consultar les [instruccions per a OpenClaw](openclaw-node.md#si-la-mica-no-recull-la-veu) sense haver d’exportar cap registre.
 
@@ -32,7 +50,7 @@ Per comprovar el dictat de Talk, tria **Dictat Talk** i toca **Rellotge → Assi
 
 ## Què indica l’informe
 
-A la beta 15, compara els esdeveniments d’un mateix intent en aquest ordre.
+A la beta 16, compara els esdeveniments d’un mateix intent en aquest ordre.
 
 1. **Entrada de veu** indica si comparteix el circuit amb l’altaveu o funciona només amb el micròfon. Amb **només micròfon** pots rebre la resposta en text. Si la captura no comença, revisa l’error del micròfon, l’estat del controlador I2S i la memòria disponible.
 2. **Mostres per canal**, amplitud i paquets indiquen si hi ha senyal i si el rellotge ha enviat àudio. Una interrupció aïllada es pot recuperar. Si hi ha paquets però Pocket no rep el final del torn, revisa l’enllaç.

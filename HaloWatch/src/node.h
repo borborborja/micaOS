@@ -27,6 +27,7 @@ struct Status {
   VoiceMode voiceMode=VoiceMode::Legacy;
   Agents::Profiles profiles;
   uint16_t level=0;
+  bool noMicSignal=false;
   // A paused or unpaired node is not the first OpenClaw agent. Pocket
   // can still be using a different provider while the node is paused.
   unsigned conversation() const {return paired && active?profiles.current:Agents::slots;}

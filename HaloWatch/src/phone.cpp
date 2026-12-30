@@ -54,7 +54,7 @@ std::atomic<bool> forecastEnabled,forecastWanted,profileWanted;
 Mica::Answer spokenQuestion;
 std::atomic<bool> quoteReceived{false};
 std::atomic<unsigned> spokenSlot{0};
-std::atomic<bool> exporting, speaking, endVoice, audioReady, permission;
+std::atomic<bool> exporting, speaking, endVoice, audioReady, permission, noMicSignal;
 std::atomic<uint16_t> conn{BLE_HS_CONN_HANDLE_NONE}, amplitude;
 // Reserved outside the range of HCI connection handles. Reserving the
 // same slot for both transports prevents two active command streams.
@@ -194,10 +194,16 @@ void mode(Mode value) {
   state.pin=passkey;
   portEXIT_CRITICAL(&lock);
 }
-void caption(const char *text) {
+void caption(const char *text,bool failed=false) {
   portENTER_CRITICAL(&lock);
   cardText(state.status,sizeof(state.status),text);
+  state.captureFailed=failed;
   portEXIT_CRITICAL(&lock);
+}
+void missedPress(){
+  MDiag::record(MDiag::Rejected,13);
+  caption(tr({"Wait for Listening before speaking","Habla al ver «Escuchando»",
+    "Parla quan vegis «Escoltant»","Parla quando vedi «In ascolto»"}),true);
 }
 
 bool send(const void *p,size_t n,unsigned timeout=140,bool wakeReceipt=false,uint32_t epoch=0) {
@@ -769,6 +775,7 @@ void voice(void *external) {
   bool signal=false;
   const uint32_t start=millis();
   uint32_t receivedAt=start;
+  noMicSignal=false;
   listeningAt=ok?start:0;
   while (ok && linked() && pressed && !cancelled && !Mica::locked && millis()-start<15000) {
     auto &stereo=pcm->stereo;
@@ -785,6 +792,7 @@ void voice(void *external) {
     if(n<=0 || n>int(480-filled)){MDiag::record(MDiag::MicProblem,6);ok=false;break;}
     receivedAt=millis();
     signal=signal || watch_mic_signal(stereo+2*filled,n);
+    noMicSignal=!signal && receivedAt-start>=1000;
     levels.sample(stereo+2*filled,n);
     filled+=n;
     if (filled!=480) continue;
@@ -802,6 +810,8 @@ void voice(void *external) {
   if(pcm){Mica::Portable::wipe(pcm,sizeof(Samples));free(pcm);}
   levels.finish();
   MDiag::record(MDiag::BlePackets,sent);
+  const bool empty=ok && !sent && !pressed && linked() && !cancelled && !Mica::locked;
+  if(empty)ok=false;
   if(ok && sent>=13 && !signal && !endVoice && linked() && !cancelled && !Mica::locked){
     issue=WatchMicIssue::NoSignal;
     MDiag::record(MDiag::MicProblem,int(issue));ok=false;
@@ -849,8 +859,9 @@ void voice(void *external) {
   if(timedOut)caption(tr({"No reply · check Pocket chat","Sin respuesta · mira el chat de Pocket",
     "Sense resposta · mira el xat de Pocket","Nessuna risposta · guarda la chat"}));
   else if (!ok && !cancelled) {
-    if(!mic || issue==WatchMicIssue::NoSignal)caption(watch_mic_hint(issue));
-    else caption(tr({"Audio interrupted. Retry","Audio interrumpido. Reintenta","Àudio interromput. Torna-hi","Audio interrotto. Riprova"}));
+    if(empty)missedPress();
+    else if(!mic || issue==WatchMicIssue::NoSignal)caption(watch_mic_hint(issue),true);
+    else caption(tr({"Audio interrupted. Retry","Audio interrumpido. Reintenta","Àudio interromput. Torna-hi","Audio interrotto. Riprova"}),true);
   }
   amplitude=0;
   recording=false;
@@ -945,6 +956,7 @@ Snapshot snapshot() {
   s.answering=audioReady;
   s.speaking=speaking;
   s.listeningAt=listeningAt;
+  s.noMicSignal=s.listeningAt && noMicSignal;
   s.voiceGate=voiceGate.load();
   return s;
 }
@@ -984,6 +996,11 @@ void cancel() { Mica::approval.clear(true); cancelled=true; pressed=false; reply
 void allowNotes(bool on) { permissionUntil=millis()+600000; permission=on && linked() && !Mica::locked; }
 void talk(bool down) {
   const auto gate=voiceGate.load();
+  if(!down && !recording && pressed.exchange(false)){
+    if(linked() && !Mica::locked)missedPress();
+    return;
+  }
+  if(down && !recording)caption("");
   if(down && !recording && gate>VoiceGate::Ready){
     MDiag::record(MDiag::VoiceGate,int(gate));
     pressed=false;
@@ -1003,10 +1020,21 @@ static void pollDiagnostics(){
   }
 }
 static void pollVoice() {
-  if(pressed && Studio::busy()){MDiag::record(MDiag::Rejected,7);pressed=false;}
+  // A file transfer must never queue a microphone start for later. Give
+  // the user a reason and require a new, explicit press when it finishes.
+  if(pressed && !recording && (Studio::busy() || exporting || VoiceBackup::busyPhone())){
+    MDiag::record(MDiag::Rejected,7);pressed=false;
+    caption(tr({"Finish the transfer first","Espera a que acabe la transferencia",
+      "Espera que acabi la transferència","Attendi la fine del trasferimento"}),true);
+  }
   pollDiagnostics();
   if (pressed && !recording && !exporting && !Mica::locked) {
-    if (mtu(conn)<VoicePacket::bytes+3) { MDiag::record(MDiag::Rejected,8);caption("Bluetooth MTU < 168"); pressed=false; return; }
+    if (mtu(conn)<VoicePacket::bytes+3) {
+      MDiag::record(MDiag::Rejected,8);pressed=false;
+      caption(tr({"Reconnect Bluetooth · MTU < 168","Reconecta Bluetooth · MTU < 168",
+        "Reconnecta el Bluetooth · MTU < 168","Ricollega Bluetooth · MTU < 168"}),true);
+      return;
+    }
     cancelled=false;
     endVoice=false;
     recording=true;
@@ -1018,7 +1046,7 @@ static void pollVoice() {
       pressed=false;
       recording=false;
       caption(tr({"Low memory. Finish transfers","Falta memoria. Acaba las transferencias",
-        "Falta memòria. Acaba les transferències","Memoria insufficiente. Termina i trasferimenti"}));
+        "Falta memòria. Acaba les transferències","Memoria insufficiente. Termina i trasferimenti"}),true);
     }
   }
 }

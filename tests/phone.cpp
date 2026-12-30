@@ -314,7 +314,7 @@ void conversation(){
   writes.clear();
   assert(command("J11223344SMaduixes") && command("K12345678p"));
   negotiated=165;talk(true);poll();
-  assert(!scheduled&&!snapshot().streaming);
+  assert(!scheduled&&!snapshot().streaming && snapshot().captureFailed && strstr(snapshot().status,"MTU"));
   negotiated=247;talk(true);poll();
   assert(scheduled && snapshot().streaming);
   int phase=0,played=0;
@@ -503,12 +503,22 @@ void persistentPhone(){
   talk(true);poll();
   assert(!snapshot().streaming && !micOn);
   assert(!command("v1") && snapshot().voiceGate==VoiceGate::Ready);
+  exporting=true;talk(true);pollVoice();
+  assert(!snapshot().streaming && snapshot().captureFailed && strstr(snapshot().status,"transferència"));
+  exporting=false;pollVoice();
+  assert(!snapshot().streaming && !micOn && !pressed); // never start a delayed recording
+  talk(true);talk(false);pollVoice();
+  assert(!snapshot().streaming && snapshot().captureFailed && strstr(snapshot().status,"Escoltant"));
+  writes.clear();talk(true);pollVoice();talk(false);runJob();
+  assert(!micOn && !snapshot().streaming && snapshot().captureFailed && strstr(snapshot().status,"Escoltant"));
+  assert(value(writes.back())=="Xvoice");
+  for(auto &b:writes)assert(b[0]!='F');
   silent(false,true);
   for(auto issue:{WatchMicIssue::Missing,WatchMicIssue::Memory,WatchMicIssue::Bus}){
     micIssue=issue;writes.clear();
-    talk(true);poll();assert(snapshot().streaming);
+    talk(true);poll();assert(snapshot().streaming && !snapshot().captureFailed);
     runJob();
-    assert(!micOn && !fill && !snapshot().streaming);
+    assert(!micOn && !fill && !snapshot().streaming && snapshot().captureFailed);
     assert(strstr(snapshot().status,issue==WatchMicIssue::Missing?"ES7210":issue==WatchMicIssue::Memory?"memòria":"I2S"));
     for(auto &b:writes)assert(b[0]!='B' && b[0]!='F');
   }
@@ -516,13 +526,25 @@ void persistentPhone(){
   inputFixture=[](int16_t *dst,size_t frames){
     std::fill_n(dst,2*frames,0);
     micFrames+=frames;hostms+=frames/24;
-    if(micFrames>=480*25)Phone::talk(false);
+    if(micFrames==480*25)assert(!snapshot().noMicSignal);
+    if(micFrames>=480*60){assert(snapshot().noMicSignal);Phone::talk(false);}
     return int(frames);
   };
   writes.clear();talk(true);poll();runJob();inputFixture=nullptr;
   assert(!micOn && !fill && !snapshot().streaming && strstr(snapshot().status,"sense senyal"));
+  assert(!snapshot().noMicSignal && snapshot().captureFailed);
   assert(value(writes.back())=="Xvoice");
   for(auto &b:writes)assert(b[0]!='F');
+  // A quiet real input after flat samples must clear the warning immediately.
+  inputFixture=[](int16_t *dst,size_t frames){
+    std::fill_n(dst,2*frames,0);
+    micFrames+=frames;hostms+=frames/24;
+    if(micFrames==480*55){assert(snapshot().noMicSignal);dst[0]=dst[1]=1;}
+    if(micFrames==480*56){assert(!snapshot().noMicSignal);cancel();}
+    return int(frames);
+  };
+  talk(true);poll();runJob();inputFixture=nullptr;
+  assert(!micOn && !snapshot().noMicSignal && !snapshot().captureFailed && !snapshot().streaming);
   writes.clear();talk(true);poll();
   onTick=[](int n){if(n==20 && Phone::snapshot().answering)hostms+=90500;};
   runJob();onTick=nullptr;

@@ -91,14 +91,16 @@ final class DockPanel {
     boolean on=toggle.isChecked(),can=link.connected && !link.watchLocked && lan.supported && !lan.saving();
     boolean enroll=on && !lan.paired();
     int level=seek.getProgress()*5;
+    boolean changed=on!=lan.enabled || (on && level!=lan.level) || enroll;
+    boolean pending=draft && can && changed;
     status.setText(!link.connected?"Esperant la Mica…":link.watchLocked?"Desbloqueja la Mica per fer canvis.":
-        !lan.supported?"Llegint la configuració…":lan.detail());
-    status.setTextColor(lan.error.isEmpty()?MINT:PEACH);
+        !lan.supported?"Llegint la configuració…":pending?
+        (enroll?"Toca «Autoritza i activa» per permetre aquest mòbil.":"Canvis pendents. Toca «Aplica al rellotge»."):lan.detail());
+    status.setTextColor(pending || !lan.error.isEmpty()?PEACH:MINT);
     toggle.setEnabled(can);
     threshold.setText("Bateria mínima · "+level+" %");threshold.setTextColor(on?INK:MUTED);
     seek.setEnabled(can && on);seek.setStateDescription(level+" %");
     apply.setText(lan.saving()?"Aplicant…":enroll?"Autoritza i activa":"Aplica al rellotge");
-    boolean changed=on!=lan.enabled || (on && level!=lan.level) || enroll;
     apply.setEnabled(can && changed);apply.setAlpha(apply.isEnabled()?1f:.55f);
     forget.setVisibility(lan.paired()?View.VISIBLE:View.GONE);forget.setEnabled(can);
     updating=false;

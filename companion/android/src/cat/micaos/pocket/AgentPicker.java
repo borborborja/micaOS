@@ -31,7 +31,9 @@ final class AgentPicker {
   static void edit(Main m){new AgentPicker(m).open();}
   static void choices(Main m,LinearLayout row){
     AgentProfiles p=m.link.node.profiles;
-    boolean compact=m.getResources().getConfiguration().screenWidthDp<360;
+    boolean three=p.enabled(1)&&p.enabled(2);
+    boolean compact=m.getResources().getConfiguration().screenWidthDp<360||m.narrowText();
+    boolean stacked=three && (compact||m.getResources().getConfiguration().screenWidthDp<425);
     for(int i=0;i<3;i++)if(p.enabled(i)){
       int slot=i;
       Button b=m.button(row,p.label(i),INK,()->{
@@ -46,9 +48,11 @@ final class AgentPicker {
         android.content.res.ColorStateList.valueOf(0x4079cbbf),surface,null));
       b.setSelected(selected);b.setTextColor(selected?ink:INK);
       b.setContentDescription((selected?"Perfil actiu · ":"Canvia a ")+p.label(i));
-      b.setTextSize(compact?13:15);b.setMaxLines(1);b.setEllipsize(android.text.TextUtils.TruncateAt.END);
-      b.setCompoundDrawablesRelative(new AgentGlyph(m,i,compact?21:26),null,null,null);
-      b.setCompoundDrawablePadding(m.dp(4));
+      b.setTooltipText(p.label(i));
+      b.setTextSize(compact?13:15);b.setSingleLine();b.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+      AgentGlyph icon=new AgentGlyph(m,i,compact?21:26);
+      b.setCompoundDrawablesRelative(stacked?null:icon,stacked?icon:null,null,null);
+      b.setCompoundDrawablePadding(m.dp(stacked?1:4));
       b.setPadding(m.dp(compact?5:9),m.dp(5),m.dp(compact?5:9),m.dp(5));
       if(i>0)((LinearLayout.LayoutParams)b.getLayoutParams()).leftMargin=m.dp(6);
     }

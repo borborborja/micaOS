@@ -619,8 +619,12 @@ final class NetsimCheck {
     tap("speak-blocked");check("blocked");stage("Spoken request blocked without device authorisation");
     test.runOnMainSync(()->{
       require(!screen.prefs.contains(Main.VOICE_PEER),"Speech attempt did not grant voice");
+      require(screen.link.voiceProgress==VoiceProgress.HELP && screen.link.voiceMillis==500,
+        "Distinguish a missing permission from missing audio");
       screen.openVoiceSetup();
       android.view.View root=screen.getWindow().getDecorView();
+      require(DiagnosticCheck.find(root,"Obre el diagnòstic").getVisibility()==android.view.View.VISIBLE,
+        "Keep the last failed attempt reachable");
       require(DiagnosticCheck.find(root,"Activa la veu en aquesta Mica")!=null&&
         DiagnosticCheck.find(root,"Configura OpenClaw com a node")!=null,"Blocked voice recovery choices");
       screen.openWatch();
@@ -661,6 +665,8 @@ final class NetsimCheck {
         require(brain.realtime(),"Lost OpenClaw Realtime profile");
         test.runOnMainSync(()->screen.prefs.edit().putString(Main.VOICE_PEER,screen.link.peer()).putBoolean("read",true).apply());
         tap("speak-silent");await("check-silent","ok",65);
+        test.runOnMainSync(()->require(screen.link.voiceProgress==VoiceProgress.ANSWER &&
+            screen.link.voiceMillis>0,"Pocket received the reply to this wrist turn"));
         stage("OpenClaw Realtime · text only, correct transcript, zero audio packets");
         tap("speak-original");await("check-original","ok",65);
         stage("OpenClaw Realtime · original provider voice, 4 packets, 1920 watch samples, no local reading");

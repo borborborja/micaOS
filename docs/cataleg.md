@@ -1,6 +1,6 @@
 # Catàleg d’esferes, mascotes i apps
 
-[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **0.9.0-rc15.15**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
+[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **0.9.0-rc15.16**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
 
 ## Des del mòbil
 
@@ -17,7 +17,7 @@ Pocket inclou una còpia del [catàleg micaOS](https://raw.githubusercontent.com
 3. Tria la mascota, l’esfera o l’app. Revisa el que vols instal·lar i accepta-ho a la pantalla de la Mica. Espera la confirmació abans de desendollar el cable.
 4. Si el cable es desconnecta, revisa **Instal·lats** abans de repetir. Amb **USB** pots tornar a provar la connexió o tornar al canal habitual de Pocket.
 
-Amb la beta 15 pots deixar el Bluetooth de la Mica connectat. Acaba primer les gravacions, les consultes de veu i les altres transferències. Si tens firmware anterior i Pocket diu que el rellotge està ocupat, desconnecta el Bluetooth al rellotge i torna-ho a provar.
+Des de la beta 15 pots deixar el Bluetooth de la Mica connectat. Acaba primer les gravacions, les consultes de veu i les altres transferències. Si tens firmware anterior i Pocket diu que el rellotge està ocupat, desconnecta el Bluetooth al rellotge i torna-ho a provar.
 
 Si veus **USB !**, toca’l per tornar-ho a provar o per triar **Bluetooth o Wi-Fi**. En perdre el cable, Pocket atura la transferència. Cal triar expressament el nou canal.
 

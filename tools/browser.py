@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import json
+import subprocess
 from pathlib import Path
 if __package__:
     from . import diary
@@ -131,6 +132,9 @@ def pocket_bundle():
     image=(BUILD/"firmware/HaloWatch.ino.bin").read_bytes()
     header=pocket_ota.PROOF.read_bytes()
     pocket_ota.check(image, version, header)
+    # Android refreshes pocket.wasm only. A cached web.wasm can still contain
+    # the previous watch gestures even when the embedded OTA is up to date.
+    subprocess.run([str(ROOT/"tools/simulator.sh"),"--web-wasm"], cwd=ROOT, check=True)
     revision=f"{version}.{pocket_ota.BETA}"
     package=BUILD/f"micaOS-{revision}.micabeta"
     out=BUILD/f"Mica-Web-{revision}.html"
@@ -149,6 +153,10 @@ if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--pocket",action="store_true",help="bundle the already signed beta OTA in a separate web download")
     if cli.parse_args().pocket:
+        if __package__:
+            # The OTA utilities use sibling imports when run as scripts.
+            import sys
+            sys.path.insert(0, str(ROOT/"tools"))
         pocket_bundle()
     else:
         create()

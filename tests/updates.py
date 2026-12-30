@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Public bundle invariants and GitHub release gates. Never contact an account."""
+import base64
 import hashlib
 import json
 import os
@@ -12,10 +13,54 @@ from unittest.mock import Mock, patch
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
+import browser
 import package_installer
+import pocket_ota
 import publish_update
 import sign_ota
 import update_site
+
+
+class PocketWeb(unittest.TestCase):
+    def test_build_ignores_stale_watch(self):
+        with tempfile.TemporaryDirectory() as work, patch("builtins.print"):
+            out=Path(work)
+            stable=out/"Mica-Web.html"
+            stable.write_bytes(b"stable")
+            wasm=out/"simulator/web.wasm"
+            wasm.parent.mkdir()
+            wasm.write_bytes(b"old watch")
+            proof=out/"pocket.header"
+            proof.write_bytes(b"test header")
+            firmware=out/"firmware/HaloWatch.ino.bin"
+            firmware.parent.mkdir()
+            firmware.write_bytes(b"test image")
+            version=package_installer.firmware_version()
+            revision=f"{version}.{pocket_ota.BETA}"
+            web=out/f"Mica-Web-{revision}.html"
+            ota=out/f"micaOS-{revision}.micabeta"
+
+            def compile_web(command,*,cwd,check):
+                verify.assert_called_once_with(firmware.read_bytes(),version,proof.read_bytes())
+                self.assertEqual(command,[str(ROOT/"tools/simulator.sh"),"--web-wasm"])
+                self.assertEqual(cwd,ROOT)
+                self.assertTrue(check)
+                wasm.write_bytes(b"new watch")
+
+            with patch.object(browser,"BUILD",out), patch.object(pocket_ota,"PROOF",proof), \
+                    patch.object(pocket_ota,"check") as verify:
+                with patch.object(browser.subprocess,"run",side_effect=OSError("build failed")):
+                    with self.assertRaises(OSError):
+                        browser.pocket_bundle()
+                self.assertFalse(web.exists() or ota.exists())
+                verify.reset_mock()
+                with patch.object(browser.subprocess,"run",side_effect=compile_web):
+                    browser.pocket_bundle()
+            page=web.read_bytes()
+            self.assertIn(b">"+base64.b64encode(b"new watch")+b"<",page)
+            self.assertNotIn(b">"+base64.b64encode(b"old watch")+b"<",page)
+            self.assertEqual(ota.read_bytes(),proof.read_bytes()+firmware.read_bytes())
+            self.assertEqual(stable.read_bytes(),b"stable")
 
 
 class Site(unittest.TestCase):

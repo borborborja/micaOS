@@ -140,12 +140,19 @@ def boot(path, folder, expected, clean=False):
         vm.wait(lambda: vm.read("rtc_stage") >= 2 and vm.read("(anonymous namespace)::state") in (1, 8))
         assert vm.trace().count("SPI_FLASH_BOOT") == 1, vm.trace()
         assert not vm.read("Mica::storageError") & 255
-        assert vm.read("(anonymous namespace)::state") == expected, vm.trace()
-        assert vm.read("(anonymous namespace)::error") == (3 if expected == 8 else 0)
+        # A blank first boot logs two failed mounts before creating LittleFS.
+        # Capture the recorder's final state, not just those startup messages.
+        state = vm.read("(anonymous namespace)::state")
+        error = vm.read("(anonymous namespace)::error")
+        available = vm.read("(anonymous namespace)::availableBytes")
+        message = (f"Recorder state={state}, error={error}, available={available}, "
+                   f"expected state={expected}, clean boot={clean}\n{vm.trace()}")
+        assert state == expected, message
+        assert error == (3 if expected == 8 else 0), message
         scratch = vm.read("scratch_ptr")
         assert 0x3C000000 < scratch < 0x3E000000 and scratch == vm.read("global_stack")
         if expected == 1:
-            assert vm.read("(anonymous namespace)::availableBytes") >= 15 << 20
+            assert available >= 15 << 20, message
         if clean:
             assert "mount failed" not in vm.trace()
         assert "esp_core_dump_flash: Incorrect size" not in vm.trace()

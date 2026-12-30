@@ -5,12 +5,17 @@ import android.app.AlertDialog;
 import android.content.pm.PackageManager;
 import android.speech.SpeechRecognizer;
 import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.view.View;
 import static cat.micaos.pocket.Main.*;
 
 /** Explain the three separate decisions without connecting or granting any on a user's behalf. */
 final class VoiceSetup {
   private final Main ui;
   private LinearLayout pane;
+  private LinearLayout report;
+  private TextView message;
+  private View debug;
   private boolean local;
   private String last="";
   VoiceSetup(Main ui){this.ui=ui;}
@@ -83,7 +88,20 @@ final class VoiceSetup {
     pane=ui.put(parent,ui.group(LinearLayout.VERTICAL),0);last="";
     checkEngine();
   }
-  void detach(){pane=null;}
+  void detach(){pane=report=null;message=null;debug=null;}
+  void progress(){
+    if(report==null)return;
+    Link link=ui.link;
+    VoiceProgress step=link.voiceProgress;
+    boolean visible=step!=null && watch();
+    report.setVisibility(visible?View.VISIBLE:View.GONE);
+    if(!visible){message.setText("");return;}
+    String time=android.text.format.DateFormat.getTimeFormat(ui).format(new java.util.Date(link.voiceTime));
+    String duration=link.voiceMillis>0?String.format(java.util.Locale.forLanguageTag("ca")," · %.1f s",link.voiceMillis/1000f):"";
+    message.setText("Últim intent · "+time+duration+"\n"+step.description);
+    message.setTextColor(step.warning?PEACH:MINT);
+    debug.setVisibility(step.warning?View.VISIBLE:View.GONE);
+  }
   void refresh(){
     if(pane==null)return;
     Link link=ui.link;
@@ -104,6 +122,12 @@ final class VoiceSetup {
     final int next=gate();
     String channel=here?"Mica · "+link.channel():link.watchLocked?"Desbloqueja la Mica per comprovar els permisos.":"Connecta la Mica per autoritzar la veu.";
     ui.label(pane,here&&agent?channel+" · "+(next==1?"Veu a punt":summary()):channel,15,here&&(!agent||next==1)?MINT:PEACH);
+    report=ui.put(pane,ui.group(LinearLayout.VERTICAL),8);
+    report.setBackground(ui.shape(CARD,17));report.setPadding(ui.dp(15),ui.dp(6),ui.dp(15),ui.dp(12));
+    message=ui.label(report,"",15,INK);
+    message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    debug=ui.button(report,"Obre el diagnòstic",INK,()->ui.openDiagnostics(true));
+    progress();
     if(!here)ui.button(pane,"Torna al rellotge",INK,ui::openWatch);
     else if(agent){
       if(next==5&&!saved)ui.button(pane,"Activa la veu en aquesta Mica",MINT,()->ui.shareWithWatch(true));
@@ -112,7 +136,7 @@ final class VoiceSetup {
       else if(next==4&&node.usesNode())ui.button(pane,"Tria un mode de veu del servidor",MINT,this::choose);
       else if(next==8&&node.offersProfiles())ui.button(pane,"Revisa els perfils",MINT,()->AgentPicker.edit(ui));
       else if(next==1&&link.installed!=null&&link.installed.beta>=15)
-        ui.label(pane,"A l’inici de la Mica, mantén premut el nom i deixa’l anar per enviar. Per parlar sense mantenir-lo premut, toca el micròfon i després «Envia».",15,INK);
+        ui.label(pane,"Toca el micròfon de la Mica, espera «Escoltant», parla i toca «Envia». També pots mantenir premut el nom i deixar-lo anar per enviar.",15,INK);
     }
     LinearLayout ai=block("1  ·  Assistent",agent);
     if(provider==0){

@@ -1,5 +1,16 @@
 # Validació de micaOS
 
+## Pocket 0.9.0-rc15.16 · Nivell de veu i estat de l’última consulta
+
+[Comprova la veu](diagnostic.md#si-prems-la-mascota-i-no-et-sent) · [Configura els agents](openclaw-node.md#agents-i-perfils) · [Actualitza la Mica](pocket-copies-ota.md) · [Envia per USB](cataleg.md#envia-per-cable)
+
+- L’APK signat és `cat.micaos.android`, codi 31, SHA-256 `0a35c68c2c69abe15fb1d88439771c5e1ae454330ae6cc92cbbfd7de013bbd89`. El certificat coincideix amb el de la beta 15. El firmware inclòs a Pocket, Mica Web i el fitxer OTA és idèntic, de 3.287.680 bytes, SHA-256 `5cce4ecf8a890e1e2c540ee5e12c3293df632d7212467998710961fc9418e41f`.
+- Les proves natives cobreixen la pulsació massa curta, la fallada d’inici, el micròfon que només retorna zeros, el retorn del senyal i el límit de temps. La cancel·lació es respecta encara que el micròfon estigui a punt quan s’aixeca el dit. En acabar una transferència, el micro espera un altre toc.
+- A Android 16 hem instal·lat la beta 16 sobre la beta 15 de F-Droid, amb el mateix identificador i UID. A Android 14 hem revisat el xat amb teclat, les cinc pestanyes i les dreceres USB i OTA a 320 dp amb la lletra al 180 %.
+- Amb la Mica emulada, Pocket, OpenClaw 2026.12.23 i Whisper local, hem comprovat l’àudio i la resposta amb Pocket en primer i segon pla. També hem simulat una interrupció de la gravació. El resum desapareix quan es tanca l’enllaç.
+- El controlador de Pocket ha instal·lat una app, una esfera i una mascota per USB a l’ESP32-S3 emulat. Els 325 blocs de la mascota de 51.326 bytes s’han enviat en 82 escriptures. La prova verifica el CRC final i conserva l’enllaç amb el mòbil.
+- **Pendent en maquinari.** Confirma el nivell del micro en parlar, l’àudio de la primera paraula i el funcionament amb el teu servidor. Les proves de Bluetooth i USB en emuladors no mesuren l’abast ni la velocitat de la Waveshare física.
+
 ## Pocket 0.9.0-rc15.15 · Conversa i actualització des de l’inici
 
 [Com parlar](openclaw-node.md#parla-des-del-canell) · [Xat al mòbil](openclaw-node.md#escriu-des-del-mòbil) · [Enviament per USB](cataleg.md#envia-per-cable) · [Actualització OTA](pocket-copies-ota.md#actualitza-sense-esborrar)

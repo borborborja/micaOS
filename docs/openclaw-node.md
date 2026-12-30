@@ -1,10 +1,10 @@
 # Un sol node OpenClaw a la Mica
 
-Amb **Mica Pocket 0.9.0-rc15.15** per a Android i **micaOS 0.9.0-rc15 · beta 15**, el rellotge conserva la seva identitat. Si tens el mòbil a prop, Pocket porta la connexió al teu servidor per Bluetooth o per la [Wi-Fi local autoritzada](connexions.md#pocket-a-la-wi-fi-de-casa). En perdre el mòbil, la Mica es pot connectar directament al mateix servidor per una Wi-Fi coneguda. No cal un ordinador de pont.
+Amb **Mica Pocket 0.9.0-rc15.16** per a Android i **micaOS 0.9.0-rc15 · beta 16**, el rellotge conserva la seva identitat. Si tens el mòbil a prop, Pocket porta la connexió al teu servidor per Bluetooth o per la [Wi-Fi local autoritzada](connexions.md#pocket-a-la-wi-fi-de-casa). En perdre el mòbil, la Mica es pot connectar directament al mateix servidor per una Wi-Fi coneguda. No cal un ordinador de pont.
 
 ## Primera vinculació
 
-1. [Actualitza Pocket i la Mica](pocket.md). Amb la beta 8, 9, 10, 11, 12, 13 o 14, tria [OTA per Bluetooth](pocket-copies-ota.md). Amb una versió anterior, tria **Actualitza per USB** i mantén **Actualitza i conserva les dades**. Comprova **beta 15** a **Ajustos → Sistema** del rellotge.
+1. [Actualitza Pocket i la Mica](pocket.md). Amb la beta 8, 9, 10, 11, 12, 13, 14 o 15, tria [OTA per Bluetooth](pocket-copies-ota.md). Amb una versió anterior, tria **Actualitza per USB** i mantén **Actualitza i conserva les dades**. Comprova **beta 16** a **Ajustos → Sistema** del rellotge.
 2. Connecta la Mica per Bluetooth i desbloqueja-la. A Pocket, obre **Rellotge → Assistent i veu → Configura OpenClaw com a node**. A la beta 9 hi arribes per **Ajustos → Assistent → Configura OpenClaw com a node**.
 3. Al servidor on funciona el teu OpenClaw, genera un QR temporal amb l’adreça pública del teu gateway. Substitueix el domini de l’exemple. Cal un certificat de confiança i accés WebSocket segur des del mòbil i des de la xarxa del rellotge.
 
@@ -49,14 +49,22 @@ El codi de recuperació correspon a `openclaw qr --limited --url wss://openclaw.
 
 ## Parla des del canell
 
-Si el xat escrit ja funciona, conserva la vinculació. Actualitza Pocket i el firmware del rellotge a la beta 15. Per enviar un àudio com a missatge i rebre la resposta escrita, prova primer **Nota de veu**.
+Si el xat escrit ja funciona, conserva la vinculació. Actualitza Pocket i el firmware del rellotge a la beta 16. Per enviar un àudio com a missatge i rebre la resposta escrita, prova primer **Nota de veu**.
 
 Per fer-ho amb el mòbil a la butxaca, activa **Sempre connectada**. Amb la Mica desbloquejada i autoritzada, Pocket pot tramitar **Nota de veu** i **Realtime** encara que Android tanqui la pantalla de l’app. Cal que continuï activa la notificació de connexió. Per utilitzar el dictat a través del mòbil, obre Pocket.
 
 1. Amb la Mica connectada i desbloquejada, obre **Pocket → Rellotge → Assistent i veu → 2 · Veu amb OpenClaw**. Toca **Mode** i tria **Nota de veu · resposta escrita**. Revisa el domini del servidor i confirma amb **Tria aquest mode**.
 2. Si encara falta el permís, toca **Activa la veu en aquesta Mica** a l’apartat 3. Cal autoritzar cada rellotge per separat. Deixa Pocket obert durant la primera prova.
-3. A l’esfera de la mascota, mantén premut el micròfon amb el nom. També pots obrir **Assistent** i mantenir premuda la mascota. Quan vegis **Escoltant**, digues «Quin dia és avui?» i deixa-la anar. Pots parlar fins a 15 segons. Llegeix la resposta al xat. Fes lliscar el dit per llegir i mantén premut **Parla** per continuar.
+3. A l’esfera de la mascota, mantén premut el nom al costat del micròfon. També pots obrir **Assistent** i mantenir premuda la mascota. Quan vegis **Escoltant**, digues «Quin dia és avui?» i deixa-la anar. Pots parlar fins a 15 segons. Llegeix la resposta al xat. Fes lliscar el dit per llegir i mantén premut **Parla** per continuar.
 4. Si vols deixar anar el dit mentre parles, toca un cop la icona del micròfon a l’esfera o **Parla** al xat. Espera **Escoltant** i toca **Envia** quan acabis. La creu cancel·la la captura.
+
+Amb Pocket o amb el node directe per Wi-Fi tens fins a 15 segons des que prems el micròfon. El comptador de l’esquerra passa a taronja quan queden tres segons. Les barres reaccionen al so que capta la Mica. Si només apareixen punts i diu **Micro sense senyal**, prova la gravadora. Si la Mica està transferint arxius, espera que acabi i torna a prémer **Parla**. El micròfon no s’activarà sol quan acabi la transferència.
+
+| S’està preparant | Queden tres segons | Sense senyal | Transferència en curs |
+|---|---|---|---|
+| ![Espera abans de parlar](previews/mic-wait.png) | ![Nivell del micròfon i compte enrere](previews/mic-countdown.png) | ![El micro només retorna zeros](previews/mic-silent.png) | ![Prem Parla després de la transferència](previews/mic-transfer.png) |
+
+Si la consulta passa pel mòbil, obre **Rellotge → Assistent i veu**. A **Últim intent** veuràs si Pocket ha rebut l’àudio, quant dura i si ja té resposta. Consulta el [diagnòstic de veu](diagnostic.md#si-prems-la-mascota-i-no-et-sent) si la conversa no avança.
 
 | Mantén premut | Un toc al micròfon | Perfil del mòbil |
 |---|---|---|

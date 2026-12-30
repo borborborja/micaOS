@@ -220,10 +220,11 @@ void enable(bool){}
 void allowNotes(bool){}
 void refreshWeather(){}
 void eraseBonds(){}
-void talk(bool){}
+void talk(bool down){if(down){sample.captureFailed=false;sample.status[0]=0;}}
 uint32_t rejected;
 void decline(uint32_t call){rejected=call; Mica::alert={};}
-void cancel(){}
+unsigned voiceCancellations;
+void cancel(){++voiceCancellations;}
 void poll(){}
 #endif
 Snapshot snapshot(){sample.session=1;return sample;}

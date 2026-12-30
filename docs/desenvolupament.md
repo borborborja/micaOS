@@ -275,6 +275,8 @@ tools/android.sh --with-firmware
 tools/check_pocket_usb.sh
 ```
 
+Quan ja disposis de la imatge i de la capçalera signada del canal de proves, genera el paquet web amb `python3 -m tools.browser --pocket`. L’eina comprova la signatura, recompila el rellotge virtual des del codi actual i crea `Mica-Web-<versió>.<beta>.html` i `micaOS-<versió>.<beta>.micabeta` a `build/`. El fitxer `Mica-Web.html` del canal general es conserva. Abans de publicar, comprova que el firmware del paquet coincideixi amb el de l’APK.
+
 Per provar el carregador ROM, prepara el QEMU d’Espressif amb els tres pedaços de `tools/check_qemu.sh` i executa `tools/check_pocket_usb.sh build/micaOS-0.9.0-rc15.mica` amb el paquet signat original. S’utilitza una imatge temporal de 32 MiB i el port sèrie virtual. La prova comprova el canvi de partició i la conservació de la primera imatge i les dades. Per provar el mateix APK amb l’emulador d’Android, exporta `MICA_TEST_APK="$PWD/build/android/Mica-candidate.apk"` abans d’executar les proves d’Android. La instrumentació necessita la mateixa clau local que l’APK.
 
 **Format de la Mica.** El telèfon prova els dos modes d’instal·lació contra la ROM. En tots dos, només escriu l’aplicació inactiva i el seu selector. Per demanar un format s’utilitza el camp `seq_label` del selector nou, vinculat a la seqüència i a la imatge. L’ordre es reconeix només durant la primera arrencada pendent de validar. Una actualització ordinària, la primera instal·lació en blanc i els fitxers externs no demanen cap format.

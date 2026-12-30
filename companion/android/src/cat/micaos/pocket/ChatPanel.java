@@ -183,7 +183,8 @@ final class ChatPanel {
     final String name=this.name;
     recipient=new TextView(m);recipient.setText(name);recipient.setTextColor(AgentGlyph.accent(slot));
     recipient.setTextSize(14);recipient.setMaxWidth(d(m.getResources().getConfiguration().screenWidthDp<360?72:120));
-    recipient.setSingleLine();recipient.setEllipsize(TextUtils.TruncateAt.END);
+    recipient.setSingleLine();recipient.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+    recipient.setContentDescription("Perfil actiu · "+name);recipient.setTooltipText(name);
     recipient.setCompoundDrawablesRelative(new AgentGlyph(m,slot,21),null,null,null);
     recipient.setCompoundDrawablePadding(d(5));recipient.setVisibility(View.GONE);
     dock.addView(recipient,-2,-2);

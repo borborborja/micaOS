@@ -15,6 +15,7 @@ struct Snapshot {
   uint32_t session = 0;
   uint16_t level = 0;
   bool answering = false, speaking = false;
+  bool captureFailed = false, noMicSignal = false;
   uint32_t listeningAt = 0;
   char status[152] = {};
   VoiceGate voiceGate=VoiceGate::Legacy;

@@ -369,6 +369,16 @@ final class Link implements AgendaSync.Sink {
   private boolean measure;
   private Voice codec;
   private String voiceBlock="";
+  VoiceProgress voiceProgress;
+  long voiceTime;
+  int voiceMillis;
+  private void showVoice(VoiceProgress next){
+    if(next==null || next==VoiceProgress.START || next==VoiceProgress.WATCH)voiceMillis=0;
+    if(next==VoiceProgress.RECEIVED && turn!=null)voiceMillis=turn.size()/32;
+    voiceTime=next==null?0:System.currentTimeMillis();
+    voiceProgress=next;
+    if(ui!=null)ui.voiceSetup.progress();
+  }
   private final WristVoice wrist=new WristVoice(this);
   private String lang="ca",ext;
   private File pending;
@@ -446,6 +456,7 @@ final class Link implements AgendaSync.Sink {
         if(ui!=null){ui.refreshVoiceState();ui.status(text);}else wrist.refresh();
       }
       public void agentChanged(){
+        showVoice(null);
         if(ui!=null)ui.agentChanged();else wrist.refresh();
       }
     });
@@ -469,7 +480,7 @@ final class Link implements AgendaSync.Sink {
     diagnostics.stop();
     if(turn!=null)DebugLog.record(Step.VOICE_MISSED,turn.size()/32);
     generation++;copies.reset();
-    wrist.cancel();voiceBlock="";node.reset();
+    wrist.cancel();voiceBlock="";showVoice(null);node.reset();
     reviewing=manualAttempt=allowBond=negotiating=false;pairingHint="";
     main.removeCallbacksAndMessages(null);
     if(connected && ui!=null)ui.cancelSpeech();
@@ -803,6 +814,7 @@ final class Link implements AgendaSync.Sink {
     reply("",text);
   }
   void reply(String question,String text) {
+    if(voiceProgress==VoiceProgress.RECEIVED)showVoice(VoiceProgress.ANSWER);
     DebugLog.record(Step.REPLY,0);
     if(installed!=null&&installed.beta>=14){
       java.util.List<String> quote=Voice.answer(question);
@@ -815,6 +827,7 @@ final class Link implements AgendaSync.Sink {
   // Keep the actionable instructions under Llegeix. An explanation from
   // Pocket is not a successful assistant reply in the diagnostic timeline.
   void voiceHelp(String hint,String instructions){
+    if(voiceProgress==VoiceProgress.RECEIVED)showVoice(VoiceProgress.HELP);
     for(String packet:Voice.answer(instructions))send(packet);
     send("A"+hint);
   }
@@ -904,7 +917,7 @@ final class Link implements AgendaSync.Sink {
           diagnostics.refresh();
         }
         if(locked){
-          reportedGate=0;cancelBackup();notices.reset();wrist.cancel();turn=null;voiceBlock="";
+          reportedGate=0;cancelBackup();notices.reset();wrist.cancel();turn=null;voiceBlock="";showVoice(null);
           outgoing.removeIf(item->item[0]=='#'||item[0]=='v'||voiceFrame(item));node.locked();
         }
         if(watchLocked)flushCalendar(false);
@@ -940,6 +953,7 @@ final class Link implements AgendaSync.Sink {
         case 'B':
           outgoing.removeIf(Link::voiceFrame);
           wrist.cancel();turn=null;failed=true;voiceBlock="";
+          showVoice(VoiceProgress.START);
           // The watch accepts a reply only after F. Rejecting at B with
           // an immediate A/D would leave it waiting for the whole timeout.
           int marker=payload.indexOf('/');
@@ -974,6 +988,7 @@ final class Link implements AgendaSync.Sink {
             failed=true;
           }else{
             byte[] block=part.toByteArray();
+            if(turn.size()==0)showVoice(VoiceProgress.AUDIO);
             if(measure&&DebugLog.enabled){
               if(++voiceFrames==1)DebugLog.record(Step.FIRST_AUDIO);
               for(int i=1;i<block.length;i+=2)
@@ -990,11 +1005,14 @@ final class Link implements AgendaSync.Sink {
           }
           DebugLog.record(Step.VOICE_END,turn==null?1:failed?2:turn.size()<=3200?3:0);
           if(!voiceBlock.isEmpty()){
+            showVoice(VoiceProgress.BLOCKED);
             send("A"+voiceBlock);send("D");voiceBlock="";
           }else if(!failed && turn!=null && turn.size()>3200&&(wrist.active()||ui!=null)){
+            showVoice(VoiceProgress.RECEIVED);
             if(wrist.active())wrist.send(turn.toByteArray(),lang);
             else ui.recognize(turn.toByteArray(),lang,true);
           }else{
+            showVoice(turn!=null&&!failed?VoiceProgress.SHORT:VoiceProgress.LOST);
             wrist.cancel();if(ui!=null)ui.cancelSpeech();
             send(turn!=null&&!failed?"AMantén premuda la Mica mentre parles":"AÀudio interromput · revisa Pocket");send("D");
           }
@@ -1027,6 +1045,7 @@ final class Link implements AgendaSync.Sink {
         case 'K':ui.reading(payload);break;
         case 'I':
           DebugLog.record(Step.CANCEL,1);
+          if(!watchLocked && voiceProgress!=null)showVoice(VoiceProgress.STOPPED);
           outgoing.removeIf(Link::voiceFrame);
           turn=null;voiceBlock="";wrist.cancel();if(ui!=null)ui.cancelSpeech();note("Conversa aturada");break;
         case 'X':
@@ -1034,6 +1053,7 @@ final class Link implements AgendaSync.Sink {
             // A mic failure can arrive before B. It must not cancel an
             // unrelated chat question or speech request on the phone.
             DebugLog.record(Step.VOICE_END,4);
+            if(!watchLocked)showVoice(VoiceProgress.WATCH);
             if(turn!=null){
               if(wrist.active())wrist.cancel();else if(ui!=null)ui.cancelSpeech();
             }

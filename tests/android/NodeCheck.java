@@ -44,17 +44,22 @@ final class NodeCheck {
       java.util.Deque<byte[]> out=(java.util.Deque<byte[]>)queue.get(link);
       for(String header:new String[]{"BcaT","BesT1","BcaV0"}){
         receive.invoke(link,header.getBytes(UTF_8));
+        require(link.voiceProgress==VoiceProgress.START && link.voiceMillis==0,"Reset voice status at each start");
         receive.invoke(link,new byte[]{'V',0});
         require(out.isEmpty(),"The watch cannot read a rejection while recording");
         receive.invoke(link,new byte[]{'F'});
+        require(link.voiceProgress==VoiceProgress.BLOCKED && link.voiceMillis==0,"Rejected audio has no duration");
         String text=new String(out.removeFirst(),UTF_8);
         require(text.startsWith(header.equals("BcaT")?"AObre Mica":header.equals("BesT1")?"ARevisa el mode":"AInici")&&
           out.removeFirst()[0]=='D'&&out.isEmpty(),"Blocked turn must end with A and D");
       }
       for(String frame:new String[]{"BcaT","I","BcaT","Xvoice"})receive.invoke(link,frame.getBytes(UTF_8));
+      require(link.voiceProgress==VoiceProgress.WATCH && link.voiceMillis==0,"Capture error stays visible");
       link.watchLocked=true;
       for(String frame:new String[]{"BcaT1","V","F"})receive.invoke(link,frame.getBytes(UTF_8));
       require(out.isEmpty(),"No reply after cancel or lock");
+      link.close("Test");
+      require(link.voiceProgress==null && link.voiceTime==0,"Do not carry voice status to the next watch");
     }catch(ReflectiveOperationException error){throw new AssertionError(error);}
   }
   static void enrollment(Instrumentation runner){

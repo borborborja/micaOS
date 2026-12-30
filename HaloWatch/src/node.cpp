@@ -125,7 +125,7 @@ struct Worker {
   WatchMicIssue micIssue=WatchMicIssue::None;
   VoiceMode mode=VoiceMode::Legacy;
   Agents::Profiles profiles;
-  bool voiceTurn=false;
+  bool voiceTurn=false,noMicSignal=false;
   uint16_t level=0;
   int16_t stereo[960]={};
   char scratch[MaxLine]={},packet[MaxLine]={},input[MaxQuestion+1]={},response[MaxAnswer]={};
@@ -165,6 +165,7 @@ struct Worker {
     s.chat=(s.pocket?link.chatUp:node.ready() && link.current.chat[0]) && !locked;
     s.thinking=turn!=0 || voice==Voice::Opening || voice==Voice::Recording;
     s.voice=voice;s.level=level;s.voiceMode=mode;s.micIssue=micIssue;
+    s.noMicSignal=voice==Voice::Recording && noMicSignal;
     if(s.active && s.paired)s.profiles=profiles;
     Endpoint endpoint;
     if(endpoint.parse(link.shown().url)){
@@ -205,6 +206,7 @@ struct Worker {
       MDiag::record(MDiag::MicStart,0);
       mail->hold=false;free(block);voice=Voice::MicError;return;
     }
+    noMicSignal=false;
     voice=Voice::Recording;
     screen();
     bool signal=false;
@@ -226,6 +228,7 @@ struct Worker {
         MDiag::record(MDiag::MicProblem,6);micIssue=WatchMicIssue::Bus;voice=Voice::MicError;break;
       }
       signal=signal || watch_mic_signal(stereo,n);
+      noMicSignal=!signal && elapsed(millis(),at,1000);
       levels.sample(stereo,n);
       if(n>0){heardAt=millis();level=raw?pcm.consume(stereo,n):clip->consume(stereo,n);}
       else delay(2);

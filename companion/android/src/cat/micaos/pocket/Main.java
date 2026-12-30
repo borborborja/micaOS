@@ -262,7 +262,8 @@ public final class Main extends Activity {
     dashboard.reject();
     status("El rellotge ha rebutjat el canvi. Desbloqueja’l i revisa la connexió.");
   }
-  private LinearLayout body,nav,mast;
+  private LinearLayout body,mast;
+  private PocketTabs nav;
   private ChatPanel chatPanel;
   private boolean keyboard,chatReady,canPick;
   private int keyboardSpace;
@@ -423,6 +424,10 @@ public final class Main extends Activity {
     if(pendingAction!=null)decision(pendingAction.nonce+"-",voice);
   };
   int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+  boolean narrowText(){
+    android.content.res.Configuration c=getResources().getConfiguration();
+    return c.screenWidthDp<330*Math.max(1,c.fontScale);
+  }
   GradientDrawable shape(int color,int radius){
     GradientDrawable bg=new GradientDrawable();bg.setColor(color);bg.setCornerRadius(dp(radius));return bg;
   }
@@ -529,13 +534,13 @@ public final class Main extends Activity {
       return i;
     });
     mast=put(root,group(LinearLayout.HORIZONTAL),0);
-    mast.setPadding(dp(18),dp(10),dp(18),dp(10));
+    int edge=dp(narrowText()?12:18);
+    mast.setPadding(edge,dp(10),edge,dp(10));mast.setBaselineAligned(false);
     badge=new FrameLayout(this);systemBadge();
     badge.setClipToOutline(true);badge.setBackground(shape(CARD,13));
     mast.addView(badge,dp(40),dp(40));
-    TextView brand=label(mast,"Mica Pocket",20,INK);
-    ((LinearLayout.LayoutParams)brand.getLayoutParams()).leftMargin=dp(10);
-    brand.setLetterSpacing(-.02f);
+    TextView brand=put(mast,new PocketTabs.Brand(this),10);
+    ((LinearLayout.LayoutParams)brand.getLayoutParams()).rightMargin=dp(6);
     connection=new TextView(this);connection.setTextSize(12);connection.setPadding(dp(10),dp(7),dp(10),dp(7));
     connection.setGravity(Gravity.CENTER);connection.setCompoundDrawablePadding(dp(4));
     connection.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -552,8 +557,7 @@ public final class Main extends Activity {
     root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
     body=group(LinearLayout.VERTICAL);body.setPadding(dp(17),dp(3),dp(17),dp(24));scroll.addView(body);
     chatPanel=new ChatPanel(this,root);
-    nav=put(root,group(LinearLayout.HORIZONTAL),0);nav.setPadding(dp(5),dp(8),dp(5),dp(7));
-    nav.setBackgroundColor(DARK);
+    nav=put(root,new PocketTabs(this),0);
     getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{
       if(alertsPage!=null)closeAlerts();
       else if(diagnosticView)openDiagnostics(false);
@@ -584,7 +588,7 @@ public final class Main extends Activity {
   }
   void status(String s){
     if(isDestroyed()||tearingDown||status==null)return;
-    status.setOnClickListener(null);status.setClickable(false);
+    status.setOnClickListener(v->guide("Mica Pocket",s));
     status.setText(s);status.setTextColor(INK);timer.removeCallbacks(clearStatus);
     status.setVisibility(s.isEmpty()||s.equals("Cercant la Mica…")||s.equals("Esperant la Mica…")?View.GONE:View.VISIBLE);
     timer.postDelayed(clearStatus,6500);
@@ -616,21 +620,8 @@ public final class Main extends Activity {
     stashDraft();chatPanel.reset();
     if(player!=null){player.close();player=null;}
     if(tab!=i){details="";if(talkingHere!=null)cancelSpeech();}
-    tab=i;nodeLabel=null;backupKeep=null;body.removeAllViews();nav.removeAllViews();
-    for(final int j:new int[]{0,4,1,2,3}){
-      final boolean selected=j==tab;
-      LinearLayout item=put(nav,group(LinearLayout.VERTICAL),1);
-      item.setGravity(Gravity.CENTER);item.setPadding(0,dp(2),0,dp(3));
-      item.setOnClickListener(v->{details="";backFromAlerts=-1;voiceFrom=-1;diagnosticView=false;show(j);});item.setSelected(selected);item.setFocusable(true);
-      item.setContentDescription(tabs[j]);
-      FrameLayout glyph=new FrameLayout(this);
-      if(selected)glyph.setBackground(shape(0xff20433a,18));
-      glyph.addView(new PocketArt(this,j,selected?MINT:MUTED),new FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER));
-      item.addView(glyph,dp(54),dp(31));
-      TextView text=label(item,tabs[j],12,selected?MINT:MUTED);
-      text.setGravity(Gravity.CENTER);text.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-      ((LinearLayout.LayoutParams)text.getLayoutParams()).topMargin=dp(2);
-    }
+    tab=i;nodeLabel=null;backupKeep=null;body.removeAllViews();
+    nav.select(tab,j->{details="";backFromAlerts=-1;voiceFrom=-1;diagnosticView=false;show(j);});
     chatInsets();
     body.setPadding(dp(17),dp(3),dp(17),dp(i==1?10:24));
     if(i==0)dashboard.build(body);else if(i==4)agenda();else if(i==1)chat();else if(i==2)library();
@@ -1070,8 +1061,8 @@ public final class Main extends Activity {
     nav.setVisibility(compact?View.GONE:View.VISIBLE);
     mast.setVisibility(compact&&keyboardSpace<dp(420)?View.GONE:View.VISIBLE);
     boolean tight=compact&&keyboardSpace<dp(290);
-    status.setMaxLines(tight?1:compact?2:Integer.MAX_VALUE);
-    status.setEllipsize(compact?TextUtils.TruncateAt.END:null);
+    status.setMaxLines(tight?1:compact||narrowText()?2:3);
+    status.setEllipsize(TextUtils.TruncateAt.END);
     chatPanel.keyboard(compact,keyboardSpace);
   }
   private TalkAudio talkingHere;

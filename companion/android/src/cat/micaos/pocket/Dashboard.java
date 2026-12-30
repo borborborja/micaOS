@@ -77,12 +77,13 @@ final class Dashboard {
     final boolean on=link.connected||link.limited(), working=link.busy(), keeping=WristService.keeping(link);
     boolean upgrade=m.pocketOta&&link.installed!=null&&link.installed.pocketOtaAvailable();
     final WatchSettings w=link.settings;
+    boolean narrow=m.narrowText();
     if(m.cableHere){
       LinearLayout cable=m.put(body,group(LinearLayout.VERTICAL),3);
       cable.setBackground(m.shape(0xff16292e,20));cable.setPadding(dp(16),dp(10),dp(16),dp(15));
       TextView label=text(cable,"Cable USB detectat",19,SKY);
       label.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-      text(cable,"Desbloqueja la Mica per instal·lar-hi mascotes, esferes i apps.",15,INK);
+      text(cable,narrow?"Desbloqueja la Mica.":"Desbloqueja la Mica per instal·lar-hi mascotes, esferes i apps.",15,INK);
       m.button(cable,"Envia contingut per USB",MINT,()->m.openWorkshop("store",true));
       m.button(cable,"Actualització i formatatge",INK,m::openUpdates);
     }
@@ -106,11 +107,14 @@ final class Dashboard {
         working?"Acosta la Mica al mòbil i obre Bluetooth al rellotge.":
         !link.pairingError.isEmpty()?link.pairingError:
         "Al rellotge, obre Bluetooth i toca Mostra el PIN o Connecta. Tingues a mà les sis xifres.";
+    if(narrow && on && !link.limited() && !link.watchLocked)note="Connectat per "+link.channel()+".";
     text(info,note,14,0xffc1dbd5);
     int side=m.getResources().getConfiguration().screenWidthDp<370?98:125;
-    device.addView(new PocketArt(m,DEVICE,MINT),dp(side),dp(137));
-    if(upgrade&&link.connected&&!link.watchLocked&&!link.limited())
-      m.button(hero,"Comprova la beta "+UsbFirmware.BETA+" · OTA",MINT,m::checkPocketUpdate);
+    if(!narrow)device.addView(new PocketArt(m,DEVICE,MINT),dp(side),dp(137));
+    if(upgrade&&link.connected&&!link.watchLocked&&!link.limited()){
+      Button ota=m.button(hero,"Comprova la beta "+UsbFirmware.BETA+" · OTA",MINT,m::checkPocketUpdate);
+      ota.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
+    }
     Button connect=m.button(hero,on?"Desconnecta":working?"Cancel·la la connexió":link.lan.automatic()?"Connecta la Mica":"Connecta per Bluetooth",on||working?INK:MINT,()->{
       if(on||working)m.disconnect();else if(link.lan.automatic())link.connectKnown();else m.connect();
     });

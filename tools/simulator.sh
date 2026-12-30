@@ -35,6 +35,11 @@ if [[ "${1:-}" == --pocket ]]; then
   compile pocket -Oz
   exit
 fi
+if [[ "${1:-}" == --web-wasm ]]; then
+  # Standalone Pocket bundle. Leave both the demo and the stable HTML alone.
+  compile web -DMICA_WEB
+  exit
+fi
 compile mica
 compile web -DMICA_WEB
 
