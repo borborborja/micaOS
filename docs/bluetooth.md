@@ -34,6 +34,14 @@ La instrumentació local s’ha d’acabar amb `MICA CALENDAR PASS`, `MICA ANDRO
 
 ## Afegeix la veu i OpenClaw
 
+Per comprovar la veu amb el telèfon bloquejat, prepara [l’entorn d’OpenClaw](desenvolupament.md) i deixa l’ordre `openclaw` al PATH.
+
+```sh
+build/openclaw-tests/bin/python tests/openclaw_live.py --native android-ble
+```
+
+La prova fa servir un Gateway temporal i un proveïdor local de Realtime. A l’emulador buit, activa **Sempre connectada**, tanca la finestra de Pocket, bloqueja Android amb un PIN de prova i força el repòs profund amb l’excepció de bateria de Pocket. Talla el Bluetooth i comprova que la Mica es reconnecta i rep el text i l’àudio sense encendre la pantalla ni tenir permís per al micròfon del mòbil. En tornar a obrir Pocket, comprova que es conserva el resultat de l’últim intent. També verifica que els registres pendents durant el bloqueig del rellotge arriben una sola vegada, encara que ocupin més d’una pàgina.
+
 A macOS amb la veu Montse instal·lada pots provar el recorregut d’àudio. Prepara el [pont empaquetat i l’entorn de proves](desenvolupament.md), el fitxer de pesos de Whisper i Ollama local amb `qwen3:4b-instruct` disponible. Assegura’t que l’ordre `openclaw` sigui al PATH. Amb l’entorn Python de proves actiu, adapta el camí del model i el port local d’Ollama.
 
 ```sh

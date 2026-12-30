@@ -472,6 +472,9 @@ final class NetsimCheck {
     shell("input keyevent KEYCODE_WAKEUP");shell("wm dismiss-keyguard");
     address=probe("address");
     require(address.matches("E2(:[0-9A-F]{2}){5}"),"Wrong simulator");
+    launchPocket();
+  }
+  private void launchPocket()throws InterruptedException{
     screen=(Main)test.startActivitySync(new Intent(app,Main.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
     test.waitForIdleSync();
     Thread.sleep(1000);
@@ -503,7 +506,7 @@ final class NetsimCheck {
         speech();
         pocket();
       }finally{
-        test.runOnMainSync(()->{screen.link.close("Fi de la prova");screen.finish();});
+        test.runOnMainSync(()->{screen.link.close("Fi de la prova");if(!screen.isDestroyed())screen.finish();});
       }
     }
   }
@@ -525,7 +528,10 @@ final class NetsimCheck {
     tap("lock");
     waitWatch(true);
     int before=DebugLog.wristSize();
-    tap("diag-marker");
+    // Always span multiple pages, even if the last voice turn was already
+    // synced. The first page may contain only pre-lock events.
+    int added=DebugLog.PAGE+1;
+    for(int i=0;i<added;i++)tap("diag-marker");
     test.runOnMainSync(()->screen.link.diagnostics.refresh());
     tap("interrupt");
     for(int i=0;i<50&&linked();i++)Thread.sleep(50);
@@ -542,20 +548,28 @@ final class NetsimCheck {
     check("pocket");
     test.runOnMainSync(()->require(screen.link.settings.matches("Sr0"),"Missing raise-to-wake acknowledgement"));
     tap("unlock");waitWatch(false);
-    waitDiagnostics(()->DebugLog.wristSize()>before,"Locked marker missing after reconnection");
+    waitOnMain(()->DebugLog.wristSize()>before&&!screen.link.diagnostics.updating(),
+      "Diagnostic sync did not finish after reconnection");
     int marks=0;
     for(DebugLog.Row r:DebugLog.state().rows)if(r.watch&&r.id==3)marks++;
-    require(marks==2,"Replayed diagnostic page after reconnect");
+    int expected=1+added; // The first marker was recorded when diagnostics started.
+    require(marks==expected,"Missing or repeated diagnostic markers after reconnect: "+marks+" of "+expected);
+    stage("Restored all "+marks+" diagnostic markers exactly once across multiple pages");
     tap("diag-off");
     test.runOnMainSync(()->screen.link.diagnostics.refresh());
-    waitDiagnostics(DebugLog::watchOff,"Watch stop not acknowledged");
+    waitOnMain(DebugLog::watchOff,"Watch stop not acknowledged");
     test.runOnMainSync(()->{screen.link.diagnostics.stop();DebugLog.wipe();});
     test.runOnMainSync(()->screen.link.userStop());
     stage("Restored the approved link while locked and configured raise to wake, dark sleep and volume");
   }
-  private void waitDiagnostics(java.util.function.BooleanSupplier condition,String message)throws Exception{
-    for(int i=0;i<120&&!condition.getAsBoolean();i++)Thread.sleep(100);
-    require(condition.getAsBoolean(),message);
+  private void waitOnMain(java.util.function.BooleanSupplier condition,String message)throws Exception{
+    boolean[] done={false};
+    for(int i=0;i<120;i++){
+      test.runOnMainSync(()->done[0]=condition.getAsBoolean());
+      if(done[0])return;
+      Thread.sleep(100);
+    }
+    throw new AssertionError(message);
   }
   private android.widget.TextView button(String title){
     for(android.view.View root:android.view.inspector.WindowInspector.getGlobalWindowViews()){
@@ -595,10 +609,10 @@ final class NetsimCheck {
     check("offer");
     nodeMessage(ClawNode.SENDING);
     tap("node-show");
-    waitDiagnostics(()->ClawNode.REVIEW.equals(screen.link.node.status),"Missing GATT receipt");
+    waitOnMain(()->ClawNode.REVIEW.equals(screen.link.node.status),"Missing GATT receipt");
     nodeMessage(ClawNode.REVIEW);
     tap("node-decline");
-    waitDiagnostics(()->ClawNode.CANCELLED.equals(screen.link.node.status),"Missing watch cancellation");
+    waitOnMain(()->ClawNode.CANCELLED.equals(screen.link.node.status),"Missing watch cancellation");
     nodeMessage(ClawNode.CANCELLED);
     test.runOnMainSync(()->{
       button("Tanca").performClick();
@@ -611,11 +625,11 @@ final class NetsimCheck {
   }
   private void speech()throws Exception{
     test.runOnMainSync(()->{DebugLog.set(true);screen.link.diagnostics.refresh();});
-    waitDiagnostics(DebugLog::watchOff,"Watch off did not reply");
+    waitOnMain(DebugLog::watchOff,"Watch off did not reply");
     require(DebugLog.last()==0&&DebugLog.wristSize()==0,"Read watch settings without consent");
     tap("diagnostics");
     test.runOnMainSync(()->screen.link.diagnostics.refresh());
-    waitDiagnostics(()->DebugLog.wristSize()>18,"Missing second page of diagnostic events");
+    waitOnMain(()->DebugLog.wristSize()>18,"Missing second page of diagnostic events");
     tap("speak-blocked");check("blocked");stage("Spoken request blocked without device authorisation");
     test.runOnMainSync(()->{
       require(!screen.prefs.contains(Main.VOICE_PEER),"Speech attempt did not grant voice");
@@ -631,7 +645,7 @@ final class NetsimCheck {
       require(!screen.prefs.contains(Main.VOICE_PEER),"Guide did not grant voice");
     });
     test.runOnMainSync(()->screen.link.diagnostics.refresh());
-    waitDiagnostics(()->DebugLog.state().rows.stream().anyMatch(r->r.watch&&r.id==33),"Incomplete voice timeline");
+    waitOnMain(()->DebugLog.state().rows.stream().anyMatch(r->r.watch&&r.id==33),"Incomplete voice timeline");
     test.runOnMainSync(()->{
       String report=DiagnosticReport.make(screen);
       for(String expected:new String[]{"Pic mono · 1/32768","Paquets de veu enviats · 25","Àudio rebut · 500 ms",
@@ -641,7 +655,7 @@ final class NetsimCheck {
     });
     tap("speak-nosignal");check("nosignal");
     test.runOnMainSync(()->screen.link.diagnostics.refresh());
-    waitDiagnostics(()->DebugLog.state().rows.stream().anyMatch(r->r.watch&&r.id==26&&r.value==16),
+    waitOnMain(()->DebugLog.state().rows.stream().anyMatch(r->r.watch&&r.id==26&&r.value==16),
       "Missing digital silence diagnostic");
     test.runOnMainSync(()->{
       String report=DiagnosticReport.make(screen);
@@ -696,29 +710,60 @@ final class NetsimCheck {
         DiagnosticCheck.find(root,"Activa Sempre connectada")==null,"Stale activation after consent");
     });
     android.os.PowerManager pm=app.getSystemService(android.os.PowerManager.class);
+    android.app.KeyguardManager keys=app.getSystemService(android.app.KeyguardManager.class);
+    // netsim.py verifies the AVD and its temporary directory. Recheck here
+    // before setting a test PIN; never change an existing screen lock.
+    try(BufferedReader in=new BufferedReader(new InputStreamReader(new ParcelFileDescriptor.AutoCloseInputStream(
+        ui.executeShellCommand("getprop ro.boot.qemu.avd_name")),UTF_8))){
+      String avd=in.readLine();
+      require(avd!=null&&avd.matches("mica_radio_[a-zA-Z0-9]{8}")&&!keys.isDeviceSecure(),"Expected blank radio AVD");
+    }
+    String pin=String.valueOf(100000+new java.security.SecureRandom().nextInt(900000));
+    Link original=screen.link;
+    require(app.checkSelfPermission("android.permission.RECORD_AUDIO")!=android.content.pm.PackageManager.PERMISSION_GRANTED,
+      "The phone microphone must remain unavailable");
     try{
+      shell("locksettings set-pin "+pin);
+      shell("settings put secure lock_screen_lock_after_timeout 0");
+      shell("cmd deviceidle enable deep");
+      shell("dumpsys battery unplug");
+      shell("cmd deviceidle whitelist +"+app.getPackageName());
+      test.runOnMainSync(()->screen.finishAndRemoveTask());
+      waitOnMain(()->screen.isDestroyed(),"Pocket screen still open");
       shell("input keyevent KEYCODE_SLEEP");
-      Thread.sleep(1500);
-      require(!pm.isInteractive(),"Android display still active");
+      waitOnMain(()->keys.isDeviceSecure()&&keys.isDeviceLocked()&&!pm.isInteractive(),"Android did not lock");
+      shell("cmd deviceidle force-idle");
+      waitOnMain(()->pm.isDeviceIdleMode()&&!WristPower.optimized(app),"No deep idle with Pocket exempt");
+      test.runOnMainSync(()->require(original.ui==null&&WristService.keeping(original)&&!original.power.held(),
+        "Expected idle link without a screen or CPU reservation"));
       tap("interrupt");
       for(int i=0;i<50&&linked();i++)Thread.sleep(50);
       require(!linked(),"No GATT interruption with the phone asleep");
       waitWatch(false);
-      test.runOnMainSync(()->require(!screen.started&&screen.link.authorized(Link.ALWAYS)&&
-        screen.link.authorized(Main.VOICE_PEER),"Need an open app to reconnect"));
+      test.runOnMainSync(()->require(original.ui==null&&original.authorized(Link.ALWAYS)&&
+        original.authorized(Main.VOICE_PEER),"Need an open app to reconnect"));
       tap("speak-original");await("check-original","ok",65);
-      waitDiagnostics(()->DebugLog.state().rows.stream().anyMatch(r->r.is(DebugLog.Step.SERVICE_VOICE)),
+      waitOnMain(()->DebugLog.state().rows.stream().anyMatch(r->r.is(DebugLog.Step.SERVICE_VOICE)),
         "Missing service-owned voice turn");
-      for(int i=0;i<40&&screen.link.power.held();i++)Thread.sleep(100);
-      test.runOnMainSync(()->require(!screen.link.power.held()&&!screen.link.serviceVoice()&&
-        screen.link.voiceProgress==VoiceProgress.ANSWER&&screen.link.voiceInBackground&&screen.link.voiceMillis==500,
-        "Reply failed or CPU still reserved after playback"));
-      require(!pm.isInteractive(),"Receiving a wrist reply woke the phone");
-      stage("OpenClaw Realtime · screen off, bonded GATT rejoin, 4 packets, 1920 watch samples, CPU released");
+      waitOnMain(()->!original.power.held()&&!original.serviceVoice(),"CPU still reserved after playback");
+      test.runOnMainSync(()->require(original.ui==null&&original.voiceProgress==VoiceProgress.ANSWER&&
+        original.voiceInBackground&&original.voiceMillis==500,"Reply failed with Pocket closed"));
+      require(!pm.isInteractive()&&keys.isDeviceLocked()&&pm.isDeviceIdleMode(),
+        "Receiving a wrist reply woke the phone or reopened Pocket");
+      stage("OpenClaw Realtime · PIN, deep idle, Pocket closed, bonded GATT rejoin, 4 packets, 1920 watch samples, CPU released");
     }finally{
+      shell("cmd deviceidle unforce");
+      shell("cmd deviceidle whitelist -"+app.getPackageName());
+      shell("dumpsys battery reset");
+      shell("locksettings clear --old "+pin);
       shell("input keyevent KEYCODE_WAKEUP");shell("wm dismiss-keyguard");
-      test.runOnMainSync(()->{screen.link.userStop();screen.openWatch();});
     }
+    waitOnMain(()->!keys.isDeviceLocked()&&pm.isInteractive(),"Lab phone did not wake");
+    launchPocket();
+    test.runOnMainSync(()->{
+      require(screen.link==original&&screen.link.connected&&screen.link.voiceInBackground,"Lost background reply on return");
+      screen.link.userStop();screen.openWatch();
+    });
   }
   private void notes()throws Exception{
     test.runOnMainSync(()->screen.link.send("L"));
