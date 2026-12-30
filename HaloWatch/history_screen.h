@@ -11,11 +11,11 @@ static int removing=-1;
 static void enter(){removing=-1;}
 static void update(float){
   if(saving || Mica::locked)return;
-  auto p=Mica::Node::status().profiles;
+  const auto slot=Mica::Node::status().conversation();
   if(removing>=0){
     if(tapped(CX,361,204,62)){removing=-1;return;}
     if(tapped(CX,276,268,62)){
-      if(removing==int(Mica::Agents::slots)||removing==p.current){
+      if(removing==int(destinations)||removing==int(slot)){
         journal.clear(unsigned(removing));
         Mica::answer.clear();
         Mica::Node::dismissReply();
@@ -25,8 +25,8 @@ static void update(float){
     }
   }else if(tapped(CX,152,328,62)){
     choose(retention==Retention::Permanent?Retention::Temporary:Retention::Permanent);
-  }else if(tapped(CX,284,316,61))removing=p.current;
-  else if(tapped(CX,362,239,58))removing=Mica::Agents::slots;
+  }else if(tapped(CX,284,316,61))removing=int(slot);
+  else if(tapped(CX,362,239,58))removing=int(destinations);
 }
 static void layout(const HaloView &v){
   auto &l=page;
@@ -36,7 +36,7 @@ static void layout(const HaloView &v){
   const char *name=p.custom()?p.label(p.current):ui.name;
   l.label(t24,tr(title),CX,58,TEXT,1,266);
   if(removing>=0){
-    l.label(t24,removing==int(Mica::Agents::slots)?tr(wipe):name,CX,128,0xFFB4AB,1,279);
+    l.label(t24,removing==int(destinations)?tr(wipe):name,CX,128,0xFFB4AB,1,279);
     l.lines(tr({"Only on this watch. Your server and Pocket keep their chats.",
                 "Solo en el reloj. El servidor y Pocket conservan sus chats.",
                 "Només al rellotge. El servidor i Pocket conserven els xats.",

@@ -32,6 +32,12 @@ public final class UpdateActivity extends DevicePage {
       signed=bundled&&assets.contains("pocket.header");
     }catch(Exception ignored){}
     home();
+    // The dashboard shortcut only verifies the signed image and reads the
+    // version. Sending and installing still require independent decisions.
+    if(state==null&&signed&&getIntent().getBooleanExtra("checkIncluded",false)){
+      ota();
+      check(Source.POCKET,null);
+    }
   }
   @Override void back(){
     if(working||screen==Screen.HOME){super.back();return;}
@@ -48,8 +54,8 @@ public final class UpdateActivity extends DevicePage {
     UpdateWire.Version current=link==null?null:link.installed;
     label(body,"Waveshare 1.75C"+(current==null?" · micaOS":" · micaOS "+current.title()),14,MUTED);
     LinearLayout box=card();
-    heading(box,"Sense cable · OTA",PocketArt.BT,MINT);
-    if(current!=null&&signed&&current.pocketAvailable())label(box,"Beta "+BETA+" disponible a Pocket",16,MINT);
+    heading(box,"Sense cable · OTA",linked()&&link.wifi()?PocketArt.WIFI:PocketArt.BT,MINT);
+    if(current!=null&&signed&&current.pocketOtaAvailable())label(box,"Beta "+BETA+" disponible a Pocket",16,MINT);
     label(box,"Envia una actualització signada des de Pocket. La Mica conserva les dades.",15,MUTED);
     button(box,"Actualitza per OTA",MINT,this::ota);
     button(box,"Per Wi-Fi des del rellotge",INK,this::wifi);

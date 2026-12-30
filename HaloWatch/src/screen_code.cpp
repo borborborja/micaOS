@@ -21,7 +21,8 @@ bool derive(const Digits &pin,const Salt &salt,Digest &key){return kdf(pin,salt,
 #ifdef ARDUINO_ARCH_ESP32
 // Radio and storage work in loop() can stall for seconds. Wake a dedicated
 // task on the other core at finger-up. Keep an internal stack for NVS.
-static TaskHandle_t verifier;
+static std::atomic<TaskHandle_t> verifier{nullptr};
+static bool attempted;
 static void verifyTask(void *) {
   for(;;){
     ulTaskNotifyTake(pdTRUE,portMAX_DELAY);
@@ -29,17 +30,25 @@ static void verifyTask(void *) {
   }
 }
 void prepareVerifier() {
-  if(gate.enabled() && !gate.damaged() &&
-     xTaskCreatePinnedToCore(verifyTask,"mica_lock",5120,nullptr,3,&verifier,0)!=pdPASS)
-    verifier=nullptr;
+  // Only loop() and setup() create the worker. Requests from the frame
+  // task might arrive during creation, so publish the handle before the
+  // initial wake-up. A failed allocation keeps the single loop consumer.
+  if(attempted || !gate.enabled() || gate.damaged())return;
+  attempted=true;
+  TaskHandle_t task=nullptr;
+  if(xTaskCreatePinnedToCore(verifyTask,"mica_lock",5120,nullptr,3,&task,0)==pdPASS){
+    verifier=task;
+    xTaskNotifyGive(task);
+  }
 }
 void requestVerification() {
-  if(verifier)xTaskNotifyGive(verifier);
+  if(auto task=verifier.load())xTaskNotifyGive(task);
 }
-// The first setup before a reboot and low-memory startup retain the
-// synchronous worker. There is only ever one consumer of the gate.
+// Activating a PIN or pattern for the first time should not require a reboot.
 void pollVerifier() {
-  if(!verifier)gate.process();
+  if(verifier.load())return;
+  gate.process();
+  if(!attempted && gate.enabled())prepareVerifier();
 }
 #endif
 }

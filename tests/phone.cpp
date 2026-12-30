@@ -375,7 +375,7 @@ void conversation(){
 void silent(bool occupied=false,bool noOutput=false){
   using namespace Phone;
   uint32_t stamp;
-  const auto previous=Mica::Conversation::journal.count(0,stamp);
+  const auto previous=Mica::Conversation::journal.count(Mica::Conversation::standalone,stamp);
   writes.clear();Mica::settings.speech=occupied||noOutput?0:1;speakerInUse=occupied;
   audioInitOk=!noOutput;
   if(noOutput)inputFixture=[](int16_t *,size_t){inputFixture=nullptr;return HALO_AUDIO_OVERRUN;};
@@ -399,7 +399,8 @@ void silent(bool occupied=false,bool noOutput=false){
   assert(answered && !snapshot().streaming && Mica::answer.ready() && !fill && !micOn);
   assert(!strcmp(snapshot().status,"Bon dia!"));
   Mica::Conversation::Thread chat;
-  assert(Mica::Conversation::journal.snapshot(0,chat,stamp) && chat.count==previous+1);
+  assert(Mica::Conversation::journal.snapshot(Mica::Conversation::standalone,chat,stamp) && chat.count==previous+1);
+  assert(!Mica::Conversation::journal.count(0,stamp));
   if(!noOutput)assert(!strcmp(chat.turns[previous].question,"Ei, com estàs?"));
   assert(!strcmp(chat.turns[chat.count-1].reply,"Bon dia!"));
   if(noOutput)assert(!*chat.turns[previous].question);
@@ -490,7 +491,9 @@ void persistentPhone(){
   assert(!command("Sc1") && Mica::Screen::coverToSleep);
   poll();assert(value(writes[writes.size()-3])=="S41");
   assert(command("v0") && command("v9") && command("v11") && !command("v8"));
+  assert(command("v1/") && command("v1/0") && command("v1/-1") && command("v1/4294967296"));
   assert(snapshot().voiceGate==VoiceGate::OpenPocket);
+  assert(!command("v1/4294967295") && snapshot().voiceGate==VoiceGate::Ready);
   assert(!command("v7"));
   assert(snapshot().voiceGate==VoiceGate::Recover);
   talk(true);poll();

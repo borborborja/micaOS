@@ -47,7 +47,7 @@ bool save(uint8_t *buffer){
   uint32_t version;
   size_t size=journal.save(buffer+prefix,version);
   if(!size)return false;
-  if(size==4+Agents::slots){
+  if(size==Archive::empty){
     if(!removeIfPresent(path))return false;
   }else{
     if(recordings_free_bytes()<prefix+size)return false;

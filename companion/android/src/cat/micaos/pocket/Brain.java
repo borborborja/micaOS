@@ -22,7 +22,11 @@ final class Brain {
   volatile HttpsURLConnection active;
   ClawNode node;
 
-  Brain(SharedPreferences preferences){prefs=preferences;}
+  Brain(SharedPreferences preferences){
+    prefs=preferences;
+    if(alternative()>0 && prefs.getLong(AgentProfiles.OTHER_ID,0)==0)
+      prefs.edit().putLong(AgentProfiles.OTHER_ID,newDestination()).apply();
+  }
   // Capture on the UI thread, alongside the prompt, memory and previous
   // turns. A queued task cannot redirect them after a change of profile.
   final class Destination {
@@ -88,8 +92,10 @@ final class Brain {
     }
     if(index!=0&&!secret.isEmpty())protect(p,index+endpoint,secret);
     if(!alongside&&node!=null&&(node.active()||node.confirming()))node.pause();
-    p.putInt(alongside?"otherProvider":"provider",index).putString("url",endpoint).putString("model",model.trim())
-      .putLong(AgentProfiles.OTHER_ID,newDestination()).apply();
+    if(index!=alternative()||!secret.isEmpty()||!endpoint.equals(prefs.getString("url",""))||
+        !model.trim().equals(prefs.getString("model",""))||prefs.getLong(AgentProfiles.OTHER_ID,0)==0)
+      p.putLong(AgentProfiles.OTHER_ID,newDestination());
+    p.putInt(alongside?"otherProvider":"provider",index).putString("url",endpoint).putString("model",model.trim()).apply();
   }
   void protect(SharedPreferences.Editor p,String identity,String secret)throws Exception{
     Cipher c=Cipher.getInstance("AES/GCM/NoPadding");

@@ -59,13 +59,18 @@ public final class StudioGuest implements EspUsb.Port {
         int digits=data.length>65535?6:4,chunk=162-digits;
         long start=System.nanoTime();
         usb.send(("@+"+id+type+hex(data.length,digits)+crc).getBytes(US_ASCII));
+        byte[][] frames=new byte[(data.length+chunk-1)/chunk][];
         for(int pos=0;pos<data.length;pos+=chunk){
           byte[] header=("@:"+id+hex(pos,digits)).getBytes(US_ASCII);
           int n=Math.min(chunk,data.length-pos);
           byte[] frame=Arrays.copyOf(header,header.length+n);
           System.arraycopy(data,pos,frame,header.length,n);
-          usb.send(frame);
+          frames[pos/chunk]=frame;
         }
+        int writes=0;
+        for(int i=0;i<frames.length;writes++)i=usb.chunks(frames,i);
+        System.err.println("USB "+frames.length+" blocks in "+writes+" writes");
+        if(writes!=(frames.length+3)/4)throw new AssertionError("Unexpected USB window");
         usb.send(("@="+id).getBytes(US_ASCII));
         receive(usb,id);
         id=hex(seq++,8);

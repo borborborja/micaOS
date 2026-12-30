@@ -24,7 +24,7 @@ final class VoiceSetup {
   private boolean authorized(){return ui.link.authorized(VOICE_PEER);}
   private boolean nodeReady(){return ui.link.node.chatReady();}
   private boolean watch(){return !ui.link.peer().isEmpty()&&!ui.link.watchLocked;}
-  // See Phone::VoiceGate. No identities, grants, endpoints or text on the wire.
+  // See Phone::VoiceGate. This indicates readiness, never an authorization.
   int gate(){
     if(ui.link.node.active()&&!nodeReady())return ui.link.node.chatApproval()?3:ui.link.node.chatRecovery()?7:2;
     if(ui.link.node.selectingVoice()||ui.link.node.selectingAgent())return 2;
@@ -40,6 +40,8 @@ final class VoiceSetup {
     if(ui.link.node.chatRecovery())return "Node vinculat · Recupera el xat";
     if(ui.link.node.active()&&!nodeReady())return ui.link.node.chatApproval()?
       "Node aprovat · Aprova el xat al VPS":"Revisa la connexió amb OpenClaw";
+    if(ui.link.node.active()&&ui.link.node.profiles.external()&&!ui.link.node.profiles.matches(ui.prefs))
+      return "Revisa el perfil de Pocket";
     if(!ui.nativeSpeech()&&!local)return "Falta el reconeixement de veu";
     if(!authorized())return "Activa la veu en aquesta Mica";
     if(!ui.nativeSpeech()&&!mic())return "Permet el micròfon del mòbil";
@@ -49,10 +51,11 @@ final class VoiceSetup {
   }
   void choose(){
     ClawNode node=ui.link.node;
-    if(!nodeReady()||node.selectingVoice()){
+    if(!nodeReady()||!node.usesNode()||node.selectingVoice()||node.selectingAgent()){
       ui.status("Connecta la Mica i espera que el xat estigui disponible.");return;
     }
     final String origin=node.display(),id=ui.prefs.getString(ClawNode.ID,""),peer=ui.link.peer();
+    final AgentProfiles target=node.profiles;
     int[] modes={NodeVoice.NOTE,NodeVoice.REALTIME,NodeVoice.DICTATION,NodeVoice.ANDROID};
     String[] options={"Nota de veu · resposta escrita","Realtime · veu del VPS","Dictat Talk · veu a text","Dictat d’Android · local"};
     int selected=-1;
@@ -64,9 +67,10 @@ final class VoiceSetup {
         String what=choice==NodeVoice.ANDROID?"":"\n\nL’àudio (màxim 15 s) arribarà a "+origin+
           " i al servei que hi tinguis configurat. Pot quedar desat al servidor.";
         String where=node.voiceOnWatch()?"El canvi també es desarà a la Mica.":
-          "Només per a Pocket. Actualitza la Mica a la beta 13 per triar també al rellotge.";
+          "Només per a Pocket. Actualitza la Mica per triar també al rellotge.";
         ui.dialog(NodeVoice.name(choice),NodeVoice.detail(choice)+what+"\n\n"+where,"Tria aquest mode",()->{
-          if(!nodeReady()||!origin.equals(node.display())||!id.equals(ui.prefs.getString(ClawNode.ID,""))||!peer.equals(ui.link.peer())){
+          if(!nodeReady()||!node.usesNode()||target!=node.profiles||!origin.equals(node.display())||
+             !id.equals(ui.prefs.getString(ClawNode.ID,""))||!peer.equals(ui.link.peer())){
             ui.status("Ha canviat la connexió. Revisa el node.");return;
           }
           if(!node.chooseVoice(choice)){ui.status("Acaba primer la pregunta i torna-ho a provar.");return;}
@@ -90,15 +94,26 @@ final class VoiceSetup {
     String key=link.channel()+"|"+provider+"|"+here+"|"+link.watchLocked+"|"+node.status+"|"+nodeUp+"|"+node.confirming()+"|"+
       local+"|"+remote+"|"+mic+"|"+authorized+"|"+saved+"|"+ui.ttsReady()+"|"+node.checkingVoice()+"|"+node.lastVoiceCheck()+"|"+
       node.voiceMode()+"|"+node.selectingVoice()+"|"+node.voiceOnWatch()+"|"+node.defaultVoice()+"|"+
-      node.profiles.revision+"|"+node.selectingAgent()+"|"+node.profiles.current;
+      node.profiles.revision+"|"+node.selectingAgent()+"|"+node.profiles.current+"|"+gate()+"|"+
+      (link.installed!=null?link.installed.beta:0);
     if(key.equals(last))return;
     last=key;
     pane.removeAllViews();
     ui.label(pane,"Assistent i veu",27,INK);
-    ui.label(pane,here?"Mica connectada per "+link.channel():link.watchLocked?"Desbloqueja la Mica per comprovar els permisos.":"Connecta la Mica per autoritzar la veu.",15,here?MINT:PEACH);
-    if(!here)ui.button(pane,"Torna al rellotge",INK,ui::openWatch);
-
     boolean agent=provider!=0&&(!node.active()||nodeUp);
+    final int next=gate();
+    String channel=here?"Mica · "+link.channel():link.watchLocked?"Desbloqueja la Mica per comprovar els permisos.":"Connecta la Mica per autoritzar la veu.";
+    ui.label(pane,here&&agent?channel+" · "+(next==1?"Veu a punt":summary()):channel,15,here&&(!agent||next==1)?MINT:PEACH);
+    if(!here)ui.button(pane,"Torna al rellotge",INK,ui::openWatch);
+    else if(agent){
+      if(next==5&&!saved)ui.button(pane,"Activa la veu en aquesta Mica",MINT,()->ui.shareWithWatch(true));
+      else if(next==5)ui.button(pane,"Revisa els permisos",MINT,()->ui.openAssistantOptions(1,false));
+      else if(next==6)ui.button(pane,"Permet el micròfon del mòbil",MINT,ui::allowLocalMic);
+      else if(next==4&&node.usesNode())ui.button(pane,"Tria un mode de veu del servidor",MINT,this::choose);
+      else if(next==8&&node.offersProfiles())ui.button(pane,"Revisa els perfils",MINT,()->AgentPicker.edit(ui));
+      else if(next==1&&link.installed!=null&&link.installed.beta>=15)
+        ui.label(pane,"A l’inici de la Mica, mantén premut el nom i deixa’l anar per enviar. Per parlar sense mantenir-lo premut, toca el micròfon i després «Envia».",15,INK);
+    }
     LinearLayout ai=block("1  ·  Assistent",agent);
     if(provider==0){
       ui.label(ai,"Sense enviament. Pocket pot fer ordres locals, però les preguntes no arriben a cap agent.",15,INK);
@@ -108,7 +123,7 @@ final class VoiceSetup {
       ui.label(ai,node.active()&&node.profiles.external()?node.profiles.name():Brain.providers[provider],17,INK);
       if(node.active())ui.label(ai,node.status,15,nodeUp?MINT:PEACH);
       if(node.offersProfiles())AgentPicker.buttons(ui,ai);
-      else if(nodeUp)ui.label(ai,"Per triar agents, actualitza també el rellotge a la beta 14.",14,MUTED);
+      else if(nodeUp)ui.label(ai,"Per triar agents, actualitza també el rellotge.",14,MUTED);
       if(node.chatRecovery())ui.button(ai,"Recupera el xat",MINT,ui::recoverChat);
       if(agent)ui.button(ai,"Prova el xat escrit",INK,ui::openChat);
       ui.button(ai,node.active()&&!nodeUp?"Revisa el node OpenClaw":"Ajustos de l’assistent",
@@ -126,13 +141,13 @@ final class VoiceSetup {
         ". Sense el mòbil, la Mica utilitza Dictat Talk. Tria un mode per desar-lo als dos dispositius.":
         NodeVoice.detail(node.voiceMode()),15,INK);
       if(node.voiceMode()!=NodeVoice.NOTE)ui.label(speech,"Per enviar àudio i rebre text sense Realtime, tria Nota de veu.",14,MUTED);
-      if(!node.voiceOnWatch())ui.label(speech,"Actualitza la Mica a la beta 13 per sincronitzar el mode.",14,PEACH);
+      if(!node.voiceOnWatch())ui.label(speech,"Actualitza la Mica per sincronitzar el mode.",14,PEACH);
     }
     String message=remote?node.active()?"":"Veu a través de Mica Pont.":
       !local?"Android no ofereix reconeixement de veu local en aquest mòbil.":
       mic?"Reconeixedor local d’Android disponible.":"Falta el permís de micròfon d’Android per al dictat local.";
     if(!message.isEmpty())ui.label(speech,message,15,INK);
-    if(nodeUp&&node.voiceMode()==NodeVoice.DICTATION){
+    if(nodeUp&&node.usesNode()&&node.voiceMode()==NodeVoice.DICTATION){
       if(node.checkingVoice())ui.label(speech,"Comprovant Talk al VPS…",15,MINT);
       else{
         if(check!=null)ui.label(speech,check.hint,15,service?MINT:PEACH);
@@ -146,7 +161,7 @@ final class VoiceSetup {
       ui.label(speech,provider==PocketRelay.INDEX?"Pots activar Whisper al pont si hi tens el dictat configurat.":
         "Pots instal·lar un reconeixedor local compatible o utilitzar el dictat d’un node OpenClaw o de Mica Pont.",14,MUTED);
     }
-    if(!remote&&local&&!mic&&authorized)ui.button(speech,"Permet el micròfon",MINT,ui::allowLocalMic);
+    if(!remote&&local&&!mic&&authorized&&(!here||!agent||next!=6))ui.button(speech,"Permet el micròfon",MINT,ui::allowLocalMic);
     ui.button(speech,"Ajustos de veu",!nodeUp&&!canDictate&&agent?MINT:INK,()->ui.openAssistantOptions(1,false));
 
     LinearLayout permission=block("3  ·  Permís del rellotge",authorized);
@@ -154,10 +169,10 @@ final class VoiceSetup {
       "Aquesta Mica té permís per enviar les preguntes de veu a Pocket.":
       saved?"Hi ha una altra Mica autoritzada. Retira primer el seu permís a Ajustos de veu.":
       "Encara no has autoritzat aquesta Mica. Si canvies d’assistent, caldrà tornar-la a autoritzar.",15,INK);
-    if(here&&!saved&&!node.selectingVoice())ui.button(permission,"Activa la veu en aquesta Mica",canDictate?MINT:INK,()->ui.shareWithWatch(true));
-    if(here&&saved&&!authorized)ui.button(permission,"Revisa els permisos",INK,()->ui.openAssistantOptions(1,false));
+    if(here&&!saved&&!node.selectingVoice()&&(!agent||next!=5))ui.button(permission,"Activa la veu en aquesta Mica",canDictate?MINT:INK,()->ui.shareWithWatch(true));
+    if(here&&saved&&!authorized&&(!agent||next!=5))ui.button(permission,"Revisa els permisos",INK,()->ui.openAssistantOptions(1,false));
     if(here&&authorized&&canDictate){
-      ui.label(permission,link.installed!=null&&link.installed.beta>=14?
+      if(link.installed==null||link.installed.beta<15)ui.label(permission,link.installed!=null&&link.installed.beta>=14?
         "A l’inici, mantén premut el botó del micròfon amb el nom. Parla quan digui «Escoltant» i deixa’l anar. Continua amb el micròfon del xat.":
         "Obre Assistent al rellotge. Mantén premuda la mascota, espera que digui «Escoltant», parla i deixa-la anar.",15,MINT);
       if(nodeUp&&node.usesNode()&&node.voiceOnWatch()&&(node.voiceMode()==NodeVoice.NOTE||node.voiceMode()==NodeVoice.REALTIME))

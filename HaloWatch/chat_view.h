@@ -66,6 +66,10 @@ class ChatView {
     return true;
   }
 public:
+  bool available(unsigned slot) const {
+    uint32_t stamp;
+    return Mica::Conversation::journal.count(slot,stamp)!=0;
+  }
   bool active()const{return shown;}
   int position()const{return int(scroll);}
   void close(){
@@ -103,7 +107,7 @@ public:
     snprintf(count,sizeof(count),"%u / %u",index+1,unsigned(book->source.count));
     l.pill(204,47,160,50,0x1C292C);
     l.label(t24,name,multiple?192:204,47,accent,.95f,multiple?112:142);
-    if(multiple)l.label(t24,">",262,47,accent);
+    if(multiple)l.label(ic24,"\uf054",262,47,accent,.67f);
     l.pill(317,47,50,50,CARD_HI);
     l.label(ic24,"\uf013",317,47,TEXT,.85f);
     const int base=top-int(scroll)+(book->length<height?(height-book->length)/2:0);
@@ -135,7 +139,7 @@ public:
     if(index+1<book->source.count)l.button(347,383,51,48,">",CARD_HI,TEXT);
     l.pill(CX,384,156,56,accent);
     l.label(ic24,"\uf130",187,384,0x10201C,.91f);
-    l.label(t24,tr({"Hold","Mantén","Prem","Tieni"}),253,384,0x10201C,.94f,95);
+    l.label(t24,tr({"Talk","Habla","Parla","Parla"}),253,384,0x10201C,.94f,95);
     l.label(t20,count,CX,433,DIM,.9f);
   }
 };

@@ -42,6 +42,7 @@ public class Check extends Instrumentation {
         check(Appearance.parse(bad)==null,"Invalid style accepted");
       review();recording();commands();CalendarCheck.fixtures();packets();opus();brain();
       NodeCheck.basic();NodeCheck.enrollment(this);r.putString("node","MICA NODE QR PASS");
+      new ChatCheck(this).run();r.putString("chat","MICA CHAT UI PASS");
       new DiagnosticCheck(this).run();r.putString("diagnosis","MICA DIAGNOSTIC PASS");
       new PlaybackCheck(this).run();r.putString("playback","MICA PLAYBACK PASS");
       new BackupCheck(this).run();r.putString("backup","MICA BACKUP PASS");

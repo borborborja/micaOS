@@ -215,7 +215,7 @@ void profilesAndHistory(){
   uint32_t version;
   Thread copy;
   assert(!one.snapshot(0,copy,version) && !one.changed());
-  one.add(0,"missing","");one.add(0,"\xff","bad");one.add(slots,"wrong","slot");
+  one.add(0,"missing","");one.add(0,"\xff","bad");one.add(destinations,"wrong","slot");
   assert(!one.changed());
   one.add(0,nullptr,"Sense\ntranscripció");
   assert(one.snapshot(0,copy,version) && !*copy.turns[0].question && !strcmp(copy.turns[0].reply,"Sense transcripció"));
@@ -239,6 +239,22 @@ void profilesAndHistory(){
     assert(one.count(j,version)==(j==1?0:depth));
   }
   one.clear();assert(one.save(disk.data(),version)==4+slots);one.saved(version);assert(!one.changed());
+  assert(!memcmp(disk.data(),"MCH1",4));
+  two.identify(124);
+  two.add(standalone,"Pregunta","Resposta");
+  two.identify(124);
+  used=two.save(disk.data(),version);
+  assert(!memcmp(disk.data(),"MCH2",4));
+  assert(!one.restore(disk.data(),used-1) && !one.restore(disk.data(),used+1));
+  one.identify(124);
+  assert(one.restore(disk.data(),used) && one.count(standalone,version)==1);
+  one.identify(125);
+  assert(!one.count(standalone,version) && one.count(0,version)==depth && one.changed());
+  one.saved(version);
+  assert(one.restore(disk.data(),used) && !one.count(standalone,version) && one.changed());
+  assert(one.count(0,version)==depth && one.count(1,version)==depth);
+  two.clear(standalone);
+  assert(!two.count(standalone,version) && two.count(0,version)==depth);
   std::cout<<"Agent routes, voice quotes and isolated chat archives passed\n";
 }
 int main(){

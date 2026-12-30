@@ -1,5 +1,17 @@
 # Validació de micaOS
 
+## Pocket 0.9.0-rc15.15 · Conversa i actualització des de l’inici
+
+[Com parlar](openclaw-node.md#parla-des-del-canell) · [Xat al mòbil](openclaw-node.md#escriu-des-del-mòbil) · [Enviament per USB](cataleg.md#envia-per-cable) · [Actualització OTA](pocket-copies-ota.md#actualitza-sense-esborrar)
+
+- L’APK signat és `cat.micaos.android`, codi 30, SHA-256 `dd584c3ca082f3a93e885ba66831199d068d1ee52fa1bb1b197da713c6b24224`. El certificat coincideix amb el de la beta 14. Pocket, Mica Web i el fitxer OTA inclouen el mateix firmware signat de 3.283.040 bytes, SHA-256 `3a6079315fd4b570ec3fc44e53361d83c812d2d60797184b0e4f3a2b1580e09d`.
+- Les proves natives i el simulador distingeixen el toc curt al nom de la pulsació per parlar. També comproven el toc al micròfon, l’enviament, la cancel·lació i el retorn al xat. El perfil que depèn del mòbil indica quan falta Pocket i permet tornar a l’agent principal.
+- A Android 16 hem instal·lat l’APK de la beta 15 damunt del de la beta 14. Es conserven l’identificador de l’aplicació i el UID. Hem comprovat que la drecera de la portada verifica la signatura sense iniciar l’escriptura.
+- A Android 14 hem provat el canvi d’agent, els esborranys, la recepció en segon pla i la recreació de la pantalla. Amb una amplada de 320 dp i la lletra al 125 % hem revisat el selector i el xat amb teclat. En horitzontal es veuen el destinatari, el cursor i el botó d’enviament.
+- Amb OpenClaw 2026.12.23 en un entorn aïllat, quatre missatges alternats entre dos agents han mantingut dos contextos independents. Una frase de prova enviada des del rellotge emulat i transcrita amb Whisper local arriba al proveïdor de prova.
+- El controlador de Pocket i l’ESP32-S3 emulat han instal·lat una app, una esfera i una mascota. Per a la mascota de 51.326 bytes, 325 blocs s’han enviat en 82 escriptures de dades, amb confirmació individual i comprovació del CRC final. En una prova separada d’Android, retirar el cable abans d’obrir el catàleg deixa inactiu l’enviament fins que es torni a triar el canal.
+- **Prova física pendent.** Amb la Waveshare 1.75C, comprova la latència de la primera paraula, el canvi entre Bluetooth i Wi-Fi i la velocitat del cable. Els temps a QEMU no són una mesura de velocitat per USB físic.
+
 ## Pocket 0.9.0-rc15.14 · Agents, historial i cable
 
 [Canvia de perfil](openclaw-node.md#agents-i-perfils) · [Conserva el text](openclaw-node.md#historial-al-rellotge) · [Instal·la contingut per USB](cataleg.md#envia-per-cable)

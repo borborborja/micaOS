@@ -41,6 +41,8 @@ La prova del panell introdueix els vuit fitxers MICA1, les quatre esferes MICA2 
 
 Amb la imatge de proves i un JDK 17, executa `python3 tests/qemu/pocket_studio.py`. El controlador USB de Pocket envia una app, una esfera i una mascota del catàleg al gestor de contingut del firmware. El sòcol local substitueix els extrems USB i el convidat accepta els tres avisos. Després de cada instal·lació, la prova llegeix l’inventari i comprova el CRC. Per validar l’alimentació, els permisos d’Android i el cable cal una prova física.
 
+A la beta 15 el convidat manté la ràdio reservada per a Pocket, sense cap transferència activa. La resposta a `mica wv` indica si es poden agrupar fins a quatre paquets de dades en una escriptura. Cada paquet continua tenint confirmació pròpia. La prova verifica el nombre d’escriptures i el contingut final. El temps en aquest sòcol no prediu la velocitat d’un cable físic.
+
 ## Catàleg del rellotge per HTTPS
 
 La desena petició descarrega una part de l’esfera. El servidor envia els primers 4.096 bytes i espera que la Mica comuniqui que ha cancel·lat la baixada. La prova comprova que la ranura segueix buida abans d’autoritzar l’onzena petició. Després talla l’alimentació, comprova que l’esfera es manté activa i la desinstal·la amb el servidor aturat.

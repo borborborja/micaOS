@@ -20,7 +20,7 @@ static WifiRequest voiceWifi;
 enum class VoiceRoute:uint8_t { None, Mobile, Bridge, Node };
 static VoiceRoute voiceRoute;
 static bool assistant_node(const Mica::Node::Status &n) {
-  return voiceRoute==VoiceRoute::Node || (n.paired && n.active && !n.pocket &&
+  return voiceRoute==VoiceRoute::Node || (n.paired && n.active && !n.pocket && !n.profiles.viaPhone() &&
        !assistantWifi && !WatchClaw::active() && !voiceWifi.active() && !assistantSettings);
 }
 static bool assistant_mobile() {
@@ -118,6 +118,9 @@ static const char *claw_hint(WatchClaw::State state) {
 
 static bool assistantShown;
 static uint32_t assistantPressedAt;
+// An explicit microphone tap can stay open until Send. Holding the same
+// control always ends with the original release, even if the UI changed.
+static bool tapMic;
 static void assistant_hold(bool down) {
   if(down)MDiag::record(MDiag::Press);
   if (down && (recorder_busy() || voiceWifi.active() || assistantSettings || answerView.active() || Mica::approval.view().token)){
@@ -127,6 +130,7 @@ static void assistant_hold(bool down) {
   if (down==pressing)return;
   // Route the release to the same recorder even if Bluetooth changes mid-press.
   if(down) {
+    tapMic=false;
     if(assistant_mobile()){
       const auto phone=Phone::snapshot();
       if(!phone.streaming && phone.voiceGate>Phone::VoiceGate::Ready){
@@ -144,7 +148,7 @@ static void assistant_hold(bool down) {
     const auto state=WatchClaw::snapshot().state;
     if (state==WatchClaw::Thinking || state==WatchClaw::Speaking) WatchClaw::interrupt();
   }
-  if (!down) pressBoot=bootLatched=false;
+  if (!down) tapMic=pressBoot=bootLatched=false;
   pressing=down;
   if (down) assistantPressedAt=millis();
   else MDiag::record(MDiag::ReleaseMs,int(millis()-assistantPressedAt));
@@ -266,7 +270,12 @@ static void assistant_preferences(Layer &l) {
     choice(153,107,!ui.textOnly(),tr({"Voice","Voz","Veu","Voce"}));
     choice(313,107,ui.textOnly(),tr({"Text","Texto","Text","Testo"}));
   }
-  if(node.active && node.paired) {
+  if(node.active && node.paired && node.profiles.viaPhone()) {
+    l.label(t24,node.profiles.label(node.profiles.current),CX,178,AgentArt::color(node.profiles.current),1,338);
+    l.label(t20,tr({"Requires Mica Pocket","Necesita Mica Pocket","Cal Mica Pocket","Serve Mica Pocket"}),CX,217,TEXT,1,345);
+    l.label(t20,tr({"Switch to OpenClaw","Cambiar a OpenClaw","Canvia a OpenClaw","Passa a OpenClaw"}),CX,264,DIM,1,325);
+    l.button(CX,312,282,55,node.profiles.first,0x1B3933,tint());
+  }else if(node.active && node.paired) {
     l.label(t20,tr({"OpenClaw voice mode","Modo de voz de OpenClaw","Mode de veu d’OpenClaw","Modalità voce OpenClaw"}),CX,168,DIM);
     l.button(CX,217,278,55,NodeScreen::voiceLabel(node.voiceMode),0x1B3933,tint());
     l.button(CX,305,278,57,"Mica Pont · Wi-Fi",0x1B3933,tint());
@@ -304,18 +313,26 @@ static void claw_update(float dt) {
   }
   if (assistantWifi && !active() && s.state==Idle) assistantWifi=false;
   if (assistantSettings) {
-    if(assistantModes.visible){assistantModes.update(n);return;}
+    if(assistantModes.visible){
+      if(!n.active || n.profiles.viaPhone())assistantModes.close();
+      else assistantModes.update(n);
+      return;
+    }
     if(!n.active || !n.paired || n.profiles.viaPhone() || n.voiceMode!=Mica::Node::VoiceMode::Note){
       if (tapped(153,107,148,61)) assistant_preference(ui.speech&2);
       if (tapped(313,107,148,61)) assistant_preference(ui.speech|1);
     }
-    if(n.active && n.paired) {
+    if(n.active && n.paired && n.profiles.viaPhone()){
+      if(tapped(CX,312,282,58) && AgentArt::pick(n.profiles,0)){
+        assistantSettings=false;return;
+      }
+    }else if(n.active && n.paired) {
       if(tapped(CX,217,278,61)){assistantModes.open(n);return;}
     }else{
       if (tapped(153,217,148,61)) assistant_preference(ui.speech&1);
       if (tapped(313,217,148,61)) assistant_preference(ui.speech|2);
     }
-    if (tapped(CX,305,278,61)) {assistantSettings=false;voiceWifi.review();}
+    if (!n.profiles.viaPhone() && tapped(CX,305,278,61)) {assistantSettings=false;voiceWifi.review();}
     if (tapped(CX,386,195,56)) {assistantSettings=false;assistantWifi=false;enter();}
     return;
   }
@@ -324,18 +341,24 @@ static void claw_update(float dt) {
       AgentArt::pick(n.profiles,n.profiles.next());
       return;
     }
+    if (!chatView.active() && tapped(86,162,94,66) && chatView.available(n.conversation())){
+      chatView.enter();chatView.observe(n.conversation(),true);return;
+    }
     if (tapped(CX,45,220,58)) {assistantSettings=true;return;}
   }
   const bool phone=assistant_mobile();
   const bool direct=!phone && assistant_node(n);
   const auto &f=halo_finger;
   const bool ready=s.state==Listening || s.state==Thinking || s.state==Speaking;
-  chatView.observe(n.profiles.current,!pressing&&!active()&&!p.streaming&&!n.thinking);
+  chatView.observe(n.conversation(),!pressing&&!active()&&!p.streaming&&!n.thinking);
   if(chatView.active() && !pressing && bootVoice==BootVoice::Off){
     if(chatView.microphone()){
       if(!recorder_busy() && !n.thinking && !p.answering && !p.speaking){
         chatView.close();
-        if(phone || (direct && n.chat))assistant_hold(true);
+        if(phone || (direct && n.chat)){
+          assistant_hold(true);
+          tapMic=pressing;
+        }
       }
     }else chatView.update();
     return;
@@ -351,15 +374,28 @@ static void claw_update(float dt) {
       assistant_hold(true);
       pressBoot=pressing;
       bootLatched=pressing && request==BootVoice::Tap;
-    } else if (!direct && !active() && paired()) {
+    } else if (!direct && !active() && !n.profiles.viaPhone() && paired()) {
       // Wi-Fi consumes more power. Opening its review must never arm a
       // microphone for an unrelated later press.
       MDiag::record(MDiag::Rejected,2);voiceWifi.review();
     }else MDiag::record(MDiag::Rejected,direct?11:12);
     return;
   }
-  if(pressing && bootLatched && (tapped(CX,386,222,70) || tapped(CX,155,270,156))){
-    assistant_hold(false);return;
+  if(pressing && bootLatched){
+    if(tapped(326,386,70,69)){
+      claw_stop();chatView.enter();return;
+    }
+    if(tapped(193,386,181,70) || tapped(CX,155,248,156)){
+      assistant_hold(false);return;
+    }
+  }
+  if(pressing && !pressBoot && f.released && f.tap && halo_ms()-f.t0<260){
+    if(tapMic){tapMic=false;pressBoot=bootLatched=true;return;}
+    if(f.owner==&homeMicrophone){
+      // A deliberately slow tap on the name still means “open the chat”.
+      // Cancel any warm-up capture before it can become a submitted turn.
+      claw_stop();chatView.enter();return;
+    }
   }
   if (f.pressed && !f.owner && !bootLatched && fabsf(f.x-CX)<137 && f.y>=81 && f.y<=219 &&
       !(n.profiles.multiple() && f.x>=330)) {
@@ -373,7 +409,7 @@ static void claw_update(float dt) {
   }
   if (pressing && ((!pressBoot && (!f.down || (f.owner && f.owner!=&homeMicrophone))) ||
       millis()-assistantPressedAt>=((phone || direct) ? 15000u : 22000u))) assistant_hold(false);
-  if (!phone && !direct && !active() && tapped(CX,251,312,48)) {
+  if (!phone && !direct && !active() && !n.profiles.viaPhone() && tapped(CX,251,312,48)) {
     assistant_preference(ui.speech^2);
   }
   const bool readable=!pressing && (direct ? n.reply : Mica::answer.ready());
@@ -395,6 +431,7 @@ static void claw_update(float dt) {
     }
     else if (phone) { Phone::cancel(); halo_nav_back(); }
     else if (active()) stop();
+    else if (n.profiles.viaPhone())halo_nav_back();
     else if (s.state==Setup) halo_nav_back();
     else if(Mica::Connections::associated && paired() && p.mode!=Phone::Connected)
       voiceWifi.request();
@@ -411,7 +448,9 @@ static void claw_layout(const HaloView &v) {
   const bool mobile=assistant_mobile();
   const auto n=Mica::Node::status();
   const bool direct=!mobile && assistant_node(n);
-  const bool error=direct ? (!n.chat || (n.voice>=Voice::MicError && n.voice<=Voice::TalkError && n.voice!=Voice::TextReply)) : !mobile && s.state>=WiFiError;
+  const bool needPhone=!mobile && n.profiles.viaPhone() && !active();
+  const bool blocked=mobile && !phone.streaming && !phone.speaking && !phone.answering && phone.voiceGate>Phone::VoiceGate::Ready;
+  const bool error=needPhone || blocked || (direct ? (!n.chat || (n.voice>=Voice::MicError && n.voice<=Voice::TalkError && n.voice!=Voice::TextReply)) : !mobile && s.state>=WiFiError);
   const bool online=s.state==Listening || s.state==Thinking || s.state==Speaking;
   const bool hold=mobile || direct || (ptMode && online);
   const bool muted=online && s.muted;
@@ -423,7 +462,7 @@ static void claw_layout(const HaloView &v) {
     Mica::inflection(mobile ? phone.status : s.excerpt) : Mica::Tone::Calm;
   const uint32_t color=expression==Mica::Tone::Gentle ? 0xADC8FF : expression==Mica::Tone::Question ? 0xB6CEFF :
     expression==Mica::Tone::Joyful ? 0xFF9EAD : expression==Mica::Tone::Excited ? 0xFFDF76 : 0xFFB36C;
-  const uint32_t accent=error ? 0xFFA8A4 : waiting ? 0xCDB2FF : voiceOut ? color : tint();
+  const uint32_t accent=error ? 0xFFA8A4 : waiting ? 0xCDB2FF : voiceOut ? color : AgentArt::color(n.profiles.current);
   auto &l=assistant;
   if (!l.begin(v)) return;
   presentedOffer=0;
@@ -442,9 +481,10 @@ static void claw_layout(const HaloView &v) {
   }
   char header[38];
   snprintf(header,sizeof(header),"%s · %s",mobile?(phone.local?"Pocket Wi-Fi":"Bluetooth"):"Wi-Fi",
-    (ui.textOnly() || ((mobile || direct) && n.active && n.voiceMode==Mica::Node::VoiceMode::Note))?
+    (ui.textOnly() || ((mobile || direct) && n.active && !n.profiles.viaPhone() && n.voiceMode==Mica::Node::VoiceMode::Note))?
       tr({"Text","Texto","Text","Testo"}):tr({"Voice","Voz","Veu","Voce"}));
-  if (!busy && !phone.streaming) l.button(CX,46,218,43,header,CARD_HI,TEXT);
+  if(needPhone)strcpy(header,"Pocket");
+  if (!busy && !phone.streaming && !pressing) l.button(CX,46,218,43,header,CARD_HI,TEXT);
   else l.label(t24,header,CX,42,0xC7CCCC,.91f,202);
   const auto ms=halo_ms()/33*33;
   const float tick=(ms%1800)/1800.f*2*HALO_PI;
@@ -453,7 +493,7 @@ static void claw_layout(const HaloView &v) {
     const auto since=mobile && phone.listeningAt ? phone.listeningAt : assistantPressedAt;
     const float left=1-halo_clamp01(float(millis()-since)/duration);
     l.arc(CX,CX,224,6,0,2*HALO_PI,0x263936);
-    l.arc(CX,CX,224,6,0,left*2*HALO_PI,left<.2f?0xFFAB91:tint());
+    l.arc(CX,CX,224,6,0,left*2*HALO_PI,left<.2f?0xFFAB91:accent);
   }
   l.arc(CX,155,90,3,0,2*HALO_PI,0x212B2A);
   if (waiting) l.arc(CX,155,90,5,tick,tick+2,accent);
@@ -465,12 +505,16 @@ static void claw_layout(const HaloView &v) {
   const auto mood = error ? Mica::Oops : waiting ? Mica::Thinking : voiceOut ?
       Mica::Speaking : voiceIn || pressing ? Mica::Listening : Mica::Idle;
   AgentArt::paint(l,n.profiles.current,CX,155,.63f,mood,accent,ms,signalLevel,0,expression);
+  if(!busy && !pressing && !phone.streaming && !phone.speaking && !phone.answering &&
+      chatView.available(n.conversation())){
+    l.button(86,162,87,56,tr({"Chat","Chat","Xat","Chat"}),CARD_HI,TEXT);
+  }
   if(n.profiles.custom()){
     const bool pick=n.profiles.multiple() && !busy && !pressing && !phone.streaming;
     const auto ink=AgentArt::color(n.profiles.current);
     l.pill(379,162,98,pick?61:39,0x1C292C);
-    l.label(t20,n.profiles.label(n.profiles.current),pick?369:379,162,ink,.92f,pick?68:80);
-    if(pick)l.label(t20,">",410,162,ink);
+    l.label(t20,n.profiles.label(n.profiles.current),pick?369:379,162,ink,.92f,pick?62:80);
+    if(pick)l.label(ic24,"\uf054",414,162,ink,.63f);
   }
   const char *state=claw_status(s.state);
   const char *preparing=tr({"Starting mic","Preparando micro","Preparant el micro","Avvio microfono"});
@@ -535,10 +579,10 @@ static void claw_layout(const HaloView &v) {
       default:if(n.thinking)state=claw_status(Thinking);break;
     }
   }
-  if(n.active && n.chat && n.voiceMode!=Mica::Node::VoiceMode::Legacy &&
+  if(n.active && n.chat && !n.profiles.viaPhone() && n.voiceMode!=Mica::Node::VoiceMode::Legacy &&
      !busy && !pressing && ((mobile && !phone.status[0]) || (direct && n.voice==Voice::Idle)))
     hint=NodeScreen::voiceLabel(n.voiceMode);
-  if(mobile && !phone.streaming && !phone.answering && !phone.speaking && phone.voiceGate>Phone::VoiceGate::Ready){
+  if(blocked){
     using Gate=Phone::VoiceGate;
     hint=tr({"Pocket · Assistant and voice","Pocket · Asistente y voz","Pocket · Assistent i veu","Pocket · Assistente e voce"});
     switch(phone.voiceGate){
@@ -561,18 +605,37 @@ static void claw_layout(const HaloView &v) {
       default:break;
     }
   }
+  if(needPhone){
+    state=tr({"Connect Pocket","Conecta Pocket","Connecta Pocket","Collega Pocket"});
+    hint=tr({"Or tap the name to change agent","O toca el nombre para cambiar de agente",
+             "O toca el nom per canviar d’agent","O tocca il nome per cambiare agente"});
+  }
+  if(pressing && !voiceIn && !waiting && (mobile || direct) && !error)state=preparing;
   l.label(t24,state,CX,268,accent,1,397);
   if (pressBoot && pressing) hint=bootLatched ?
-      tr({"Tap Mica or press BOOT","Toca Mica o pulsa BOOT","Toca la Mica o prem BOOT","Tocca Mica o premi BOOT"}) :
+      tr({"Tap Send when done","Toca Enviar cuando termines","Toca Envia quan acabis","Tocca Invia quando hai finito"}) :
       tr({"Release BOOT to send","Suelta BOOT para enviar","Deixa anar BOOT per enviar","Rilascia BOOT per inviare"});
+  else if(pressing && (mobile || direct) && !error){
+    if(!voiceIn)hint=tr({"Keep holding…","Sigue pulsando…","Mantén premut…","Tieni premuto…"});
+    else if(!mobile || !phone.status[0])hint=tr({"Speak now","Habla ahora","Parla ara","Parla ora"});
+  }
   l.lines(hint,307,2,330,TEXT,t20);
   const char *action=direct && busy ? tr({"Stop","Parar","Atura","Ferma"}):
         direct && !n.chat ? tr({"Settings","Ajustes","Ajustos","Impostazioni"}):
-        direct || mobile || s.state==Setup ? tr({"Back","Atrás","Torna", "Indietro"}):
+        direct || mobile || needPhone || s.state==Setup ? tr({"Back","Atrás","Torna", "Indietro"}):
         busy ? tr({"End call","Colgar","Penja", "Riaggancia"}) : error ? tr({"Try again","Reintentar","Torna-hi", "Riprova"}):
         tr({"Start call","Iniciar llamada","Truca", "Chiama"});
   if(pressing && bootLatched){
-    l.button(CX,389,216,58,tr({"Send","Envía","Envia","Invia"}),accent);
+    l.button(193,384,174,56,tr({"Send","Enviar","Envia","Invia"}),accent);
+    l.pill(326,384,62,56,0x522B34);
+    l.label(t24,"X",326,384,0xFFB4AB);
+  } else if(pressing && (mobile || direct)){
+    if(voiceIn){
+      l.pill(CX,384,273,56,0x1B292B);
+      l.label(t24,tr({"Release to send","Suelta para enviar","Deixa anar per enviar","Rilascia per inviare"}),CX,384,accent,.92f,251);
+    }else{
+      for(int i=-2;i<=2;++i)l.disc(CX+i*20,384,4+2*sinf(tick*2+i),accent);
+    }
   } else if (!pressing && (direct ? n.reply : Mica::answer.ready())) {
     l.button(166,382,129,55,tr({"Read","Leer","Llegeix","Leggi"}),CARD_HI,TEXT);
     l.button(302,382,130,55,action,busy ? 0x4C2528:accent,busy ? 0xFFBDB9:0x10201C);

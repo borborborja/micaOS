@@ -13,7 +13,9 @@ def run(folder):
     image(flash, sim)
     with flash.open("r+b") as output:
         output.seek(0x910000)
-        output.write(b"MICAUSB1")
+        # A normal Pocket connection keeps Radio::Phone even when idle.
+        # Keep it reserved for this entire USB test. browser_usb.py covers Off.
+        output.write(b"MICAUSBP")
     android = ROOT / "companion/android/src/cat/micaos/pocket"
     sources = [android / (name + ".java") for name in ("EspUsb", "UsbFirmware", "StudioSerial")]
     sources.append(ROOT / "tests/usb/StudioGuest.java")
@@ -31,6 +33,7 @@ def run(folder):
         server.settimeout(15)
         with Machine(flash, sim, uart1=path) as vm, server.accept()[0] as wire:
             vm.wait(lambda: "MICA USB READY" in vm.trace())
+            assert "MICA USB PHONE IDLE" in vm.trace()
             try:
                 subprocess.run(["java", "-cp", folder, "cat.micaos.pocket.StudioGuest", *args],
                                stdin=wire, stdout=wire, check=True, timeout=160)

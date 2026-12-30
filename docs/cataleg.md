@@ -1,6 +1,6 @@
 # Catàleg d’esferes, mascotes i apps
 
-[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **0.9.0-rc15.14**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
+[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **0.9.0-rc15.15**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
 
 ## Des del mòbil
 
@@ -13,9 +13,13 @@ Pocket inclou una còpia del [catàleg micaOS](https://raw.githubusercontent.com
 ## Envia per cable
 
 1. Amb la Mica encesa i desbloquejada, connecta-la a Android amb un cable de dades. El mòbil ha d’admetre USB host. Mantén el rellotge en funcionament normal.
-2. Obre **Catàleg** o **Taller**, toca **USB** i accepta el permís d’Android. Espera la marca **USB ✓**. Tanca abans altres aplicacions que facin servir el mateix port.
+2. A **Rellotge → Cable USB detectat**, toca **Envia contingut per USB**. També pots obrir **Catàleg** o **Taller** i tocar **USB**. Accepta el permís d’Android. Espera la marca **USB ✓**. Tanca abans altres aplicacions que facin servir el mateix port.
 3. Tria la mascota, l’esfera o l’app. Revisa el que vols instal·lar i accepta-ho a la pantalla de la Mica. Espera la confirmació abans de desendollar el cable.
 4. Si el cable es desconnecta, revisa **Instal·lats** abans de repetir. Amb **USB** pots tornar a provar la connexió o tornar al canal habitual de Pocket.
+
+Amb la beta 15 pots deixar el Bluetooth de la Mica connectat. Acaba primer les gravacions, les consultes de veu i les altres transferències. Si tens firmware anterior i Pocket diu que el rellotge està ocupat, desconnecta el Bluetooth al rellotge i torna-ho a provar.
+
+Si veus **USB !**, toca’l per tornar-ho a provar o per triar **Bluetooth o Wi-Fi**. En perdre el cable, Pocket atura la transferència. Cal triar expressament el nou canal.
 
 L’enviament fa servir el gestor de contingut de la Mica. Conserva el firmware i les dades del rellotge. Per actualitzar el sistema ves a **Actualització i formatatge**.
 

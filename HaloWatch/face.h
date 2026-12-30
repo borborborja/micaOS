@@ -4,6 +4,7 @@
 #include "src/phone.h"
 #include "agent_art.h"
 static void talk_from_face();
+static void voice_shortcut(bool hold);
 static int homeMicrophone;
 #define FACE_DATE_Y 96
 #define FACE_TIME_Y 221
@@ -114,12 +115,13 @@ static void face_update(float dt) {
     sprite.tick(halo_ms(),-1,halo_battery().percent,halo_motion_count(),tapped(CX,171,210,164),false);
     return;
   }
-  // Only a visible microphone can own this gesture. Allow a short tap to
-  // open the chat, and let a swipe win before the hold is established.
-  if(!HomePages::widget && !notice.serial && !Mica::locked &&
-     !Mica::HomeOrder::installed(ui.face) && !(ui.face==1 && weather_hour(Mica::weather())>=0) &&
+  // Hold anywhere on the pill to speak until release. A tap on the icon
+  // toggles hands-free recording, a tap on the name opens the chat quietly.
+  const bool micVisible=!HomePages::widget && !notice.serial && !Mica::locked &&
+      !Mica::HomeOrder::installed(ui.face) && !(ui.face==1 && weather_hour(Mica::weather())>=0);
+  if(micVisible &&
      f.down && !f.dragging && !f.owner && fabsf(f.x0-CX)<=118 && fabsf(f.y0-375)<=32 &&
-     halo_ms()-f.t0>=115 && halo_finger_claim(&homeMicrophone)){
+     halo_ms()-f.t0>=(fabsf(f.x0-153)<=38?115u:155u) && halo_finger_claim(&homeMicrophone)){
     HomePages::pressArmed=false;
     talk_from_face();
     return;
@@ -164,6 +166,7 @@ static void face_update(float dt) {
   if (Mica::HomeOrder::installed(ui.face) && Design::visible){Design::tap(int(f.x),int(f.y));return;}
   if (f.y>327 && f.y<425 && fabsf(f.x-CX)<147) {
     if (ui.face==1 && weather_hour(Mica::weather())>=0) launch_from_face(ENTRY_WEATHER);
+    else if(micVisible && tapped(153,375,76,64))voice_shortcut(false);
     else launch_from_face(ENTRY_OPENCLAW);
   } else if (f.y<142) launch_from_face(halo_clock_valid()?ENTRY_TODAY:ENTRY_WEB);
   else if (ui.face!=0) launch_from_face(ENTRY_OPENCLAW);

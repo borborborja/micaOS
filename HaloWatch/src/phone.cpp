@@ -490,10 +490,17 @@ int dispatch(uint16_t handle,char *buf,uint16_t n) {
   }
   if (buf[0]!='P' && memchr(data,0,n-1)) return BLE_ATT_ERR_INVALID_ATTR_VALUE_LEN;
   switch (buf[0]) {
-    case 'v':
-      if(!trusted || n!=2 || *data<'1' || *data>'8')return BLE_ATT_ERR_UNLIKELY;
+    case 'v': {
+      if(!trusted || revokePeer || n<2 || *data<'1' || *data>'8')return BLE_ATT_ERR_UNLIKELY;
+      if(n!=2){
+        uint32_t id=0;
+        if(n<4 || data[1]!='/' || !decimal(data+2,n-3,id) || !id || Mica::locked)
+          return BLE_ATT_ERR_UNLIKELY;
+        Mica::Conversation::journal.identify(id);
+      }
       voiceGate=VoiceGate(*data-'0');
       break;
+    }
     case 'S': {
       if(!(n==2 && *data=='?') && (Studio::busy() || Mica::closing || Mica::otaPending ||
              !setDisplay(buf,n)))return BLE_ATT_ERR_UNLIKELY;
@@ -729,7 +736,7 @@ void voice(void *external) {
   unsigned sent=0;
   bool mic=false;
   const auto node=Mica::Node::status();
-  spokenSlot=node.profiles.current;
+  spokenSlot=node.conversation();
   const auto choice=node.pocket && node.active && node.chat && !node.profiles.viaPhone() ?
     node.voiceMode : Mica::Node::VoiceMode::Legacy;
   const bool spoken=!Mica::options().textOnly() && choice!=Mica::Node::VoiceMode::Note;
@@ -962,7 +969,11 @@ Mica::Connections::Mobile mobile(){
   if(conn!=BLE_HS_CONN_HANDLE_NONE || (!persistent && !resuming))return Mobile::Pairing;
   return Mobile::Waiting;
 }
-void eraseBonds() { MDiag::log.set(false);standalone();VoiceBackup::action(VoiceBackup::ForgetPhone);forget=true;wanted=true; }
+void eraseBonds() {
+  MDiag::log.set(false);
+  Mica::Conversation::journal.clear(Mica::Conversation::standalone);
+  standalone();VoiceBackup::action(VoiceBackup::ForgetPhone);forget=true;wanted=true;
+}
 void decline(uint32_t call) {
   if (linked() && !Mica::locked && call) {
     rejecting=call;

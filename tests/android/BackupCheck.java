@@ -81,6 +81,8 @@ final class BackupCheck {
     fromWeb();
     require(BackupSerial.encode(new byte[BackupWire.HEADER+BackupWire.USB_WRITE]).length<=512,"CDC queue");
     require(UpdateWire.announcement("3900015.7").pocketAvailable()&&
+      !UpdateWire.announcement("3900015.7").pocketOtaAvailable()&&
+      UpdateWire.announcement("3900015.8").pocketOtaAvailable()&&
       !UpdateWire.announcement("3900015."+UsbFirmware.BETA).pocketAvailable()&&
       !UpdateWire.announcement("3900015.0").pocketAvailable()&&UpdateWire.announcement("3900015.-1")==null,
       "OTA availability");

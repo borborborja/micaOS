@@ -79,6 +79,7 @@ public final class Main extends Activity {
   final VoiceSetup voiceSetup=new VoiceSetup(this);
   private int voiceFrom=-1;
   private boolean selectNode,jumpOptions;
+  private int extraProvider;
   private DiagnosticPanel diagnosticPanel;
   private boolean diagnosticView;
   boolean ttsReady(){return speech.ready();}
@@ -184,6 +185,7 @@ public final class Main extends Activity {
     });
   }
   void openUpdates(){startActivity(new Intent(this,UpdateActivity.class));}
+  void checkPocketUpdate(){startActivity(new Intent(this,UpdateActivity.class).putExtra("checkIncluded",true));}
   boolean cableHere,pocketOta;
   private boolean offerUsb;
   boolean offerCopy(){
@@ -196,7 +198,7 @@ public final class Main extends Activity {
     boolean attached=DevicePage.usbConnected(this);
     if(attached!=cableHere){
       cableHere=attached;offerUsb=attached;
-      if(tab==0)refreshDashboard();
+      linkChanged();
     }
   }
   void openBackups(boolean choose){
@@ -219,26 +221,28 @@ public final class Main extends Activity {
     if(nodeProgress!=null&&(!link.connected||link.watchLocked))updateNodeProgress(link.node.status);
     refreshVoiceState();
     boolean linked=link.connected||link.limited();
-    String label=linked?(link.watchLocked||link.limited()?"Bloquejada":"Connectada"):
+    boolean usb=cableHere&&!linked&&!link.busy();
+    String label=usb?"USB detectat":linked?(link.watchLocked||link.limited()?"Bloquejada":"Connectada"):
         link.radioOff&&!link.lan.automatic()?"Bluetooth apagat":link.waiting?"Reconnectant":link.busy()?"Connectant":"Sense connexió";
-    int mark=linked?(link.wifi()?PocketArt.WIFI:PocketArt.BT):-1;
+    int mark=usb?PocketArt.USB:linked?(link.wifi()?PocketArt.WIFI:PocketArt.BT):-1;
     if(channelMark!=mark){
       channelMark=mark;
       android.graphics.drawable.Drawable icon=null;
-      if(linked){
+      if(linked||usb){
         int size=dp(18);
         Bitmap bitmap=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
-        PocketArt art=new PocketArt(this,mark,MINT);
+        PocketArt art=new PocketArt(this,mark,usb?SKY:MINT);
         art.layout(0,0,size,size);art.draw(new Canvas(bitmap));
         icon=new android.graphics.drawable.BitmapDrawable(getResources(),bitmap);
         icon.setBounds(0,0,size,size);
       }
       connection.setCompoundDrawablesRelative(icon,null,null,null);
     }
-    connection.setText(linked?label:"●  "+label);
-    connection.setContentDescription(linked?label+" per "+link.channel():label);
-    connection.setTextColor(link.connected||link.limited()?MINT:link.busy()?PEACH:MUTED);
-    connection.setBackground(shape(linked?0xff17312b:CARD,30));
+    connection.setText(linked||usb?label:"●  "+label);
+    connection.setContentDescription(usb?"Cable USB detectat. Mostra les opcions del rellotge":linked?label+" per "+link.channel():label);
+    connection.setTextColor(usb?SKY:linked?MINT:link.busy()?PEACH:MUTED);
+    connection.setBackground(shape(usb?0xff16292e:linked?0xff17312b:CARD,30));
+    connection.setOnClickListener(v->{if(usb)openWatch();else dashboard.dock();});
     dashboard.dockChanged();
     if(alertsPage!=null)alertsPage.refresh();
     if(tab==0 && dashboard!=null)dashboard.refresh();
@@ -258,23 +262,34 @@ public final class Main extends Activity {
     dashboard.reject();
     status("El rellotge ha rebutjat el canvi. Desbloqueja’l i revisa la connexió.");
   }
-  private LinearLayout body,nav;
+  private LinearLayout body,nav,mast;
+  private ChatPanel chatPanel;
+  private boolean keyboard,chatReady,canPick;
+  private int keyboardSpace;
+  private String pendingInput="",pendingCaption="";
   private ScrollView scroll;
   private File notes,export;
   private final ExecutorService searchWorker=Executors.newSingleThreadExecutor();
   private volatile int searchId;
   private final ArrayList<String[]> remote=new ArrayList<>();
   private ArrayList<String[]> chat=new ArrayList<>();
-  private final java.util.LinkedHashMap<String,ArrayList<String[]>> conversations=new java.util.LinkedHashMap<>();
   private String conversationKey="";
+  private PocketChats.Page conversation;
+  private void stashDraft(){
+    if(composer!=null){draft=composer.getText().toString();composer=null;}
+    if(conversation!=null)conversation.draft=draft;
+  }
   private void selectConversation(){
-    AgentProfiles selected=link.node.profiles;
-    String key=link.node.active()?prefs.getString(ClawNode.ID,"")+"/"+prefs.getString(ClawNode.URL,"")+"/"+
-      (selected.external()?"#"+selected.alternate:selected.name()):"local/"+prefs.getInt("provider",0)+"/"+prefs.getLong(AgentProfiles.OTHER_ID,0);
+    String key=PocketChats.key(prefs,link.node);
     if(key.equals(conversationKey))return;
-    conversationKey=key;
-    chat=conversations.computeIfAbsent(key,k->new ArrayList<>());
-    while(conversations.size()>3)conversations.remove(conversations.keySet().iterator().next());
+    stashDraft();
+    conversationKey=key;conversation=link.chats.page(key);
+    draft=conversation.draft;chat=conversation.turns;
+  }
+  void backgroundAnswer(String key){
+    if(!tearingDown&&!isDestroyed()&&tab==1&&key.equals(conversationKey)){
+      show(1);status("Resposta a la Mica");
+    }
   }
   void agentChanged(){
     if(tearingDown||isDestroyed()||brain==null||link==null)return;
@@ -283,7 +298,8 @@ public final class Main extends Activity {
     status("Perfil actiu · "+link.node.profiles.name());
   }
   private void resetConversations(){
-    conversations.clear();conversationKey="";chat.clear();selectConversation();
+    composer=null;pendingCaption=pendingInput=draft="";
+    link.chats.clear();conversation=null;conversationKey="";selectConversation();
   }
   private String draft="",details="";
   private int tab,revision;
@@ -485,6 +501,8 @@ public final class Main extends Activity {
     for(File f:Objects.requireNonNull(getCacheDir().listFiles()))if(f.getName().endsWith(".part")||
       f.getName().startsWith("mica-say-"))f.delete();
     brain=new Brain(prefs);speech=new Spoken(this);link=WristService.attach(this);brain.node=link.node;dashboard=new Dashboard(this);
+    Object saved=getLastNonConfigurationInstance();
+    if(saved instanceof PocketChats&&!WristService.keeping(link))link.chats=(PocketChats)saved;
     selectConversation();
     diagnosticPanel=new DiagnosticPanel(this,state);
     diagnosticView=state!=null&&state.getBoolean("diagnosticView");
@@ -502,9 +520,15 @@ public final class Main extends Activity {
     getWindow().setDecorFitsSystemWindows(false);
     root.setOnApplyWindowInsetsListener((v,i)->{
       Insets in=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
-      v.setPadding(in.left,in.top,in.right,in.bottom);return i;
+      v.setPadding(in.left,in.top,in.right,in.bottom);
+      boolean visible=i.isVisible(WindowInsets.Type.ime());
+      int height=getWindowManager().getCurrentWindowMetrics().getBounds().height()-in.top-in.bottom;
+      if(visible!=keyboard||height!=keyboardSpace){
+        keyboard=visible;keyboardSpace=height;chatInsets();
+      }
+      return i;
     });
-    LinearLayout mast=put(root,group(LinearLayout.HORIZONTAL),0);
+    mast=put(root,group(LinearLayout.HORIZONTAL),0);
     mast.setPadding(dp(18),dp(10),dp(18),dp(10));
     badge=new FrameLayout(this);systemBadge();
     badge.setClipToOutline(true);badge.setBackground(shape(CARD,13));
@@ -514,15 +538,20 @@ public final class Main extends Activity {
     brand.setLetterSpacing(-.02f);
     connection=new TextView(this);connection.setTextSize(12);connection.setPadding(dp(10),dp(7),dp(10),dp(7));
     connection.setGravity(Gravity.CENTER);connection.setCompoundDrawablePadding(dp(4));
-    connection.setOnClickListener(v->dashboard.dock());
     connection.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     mast.addView(connection,-2,-2);
     status=label(root,"",14,INK);
     status.setPadding(dp(20),dp(4),dp(20),dp(8));status.setVisibility(View.GONE);
     status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     scroll=new ScrollView(this);
+    scroll.addOnLayoutChangeListener((view,l,t,r,b,ol,ot,or,ob)->{
+      if(tab!=1||b-t>=ob-ot||body==null||composer==null||!composer.hasFocus())return;
+      if(scroll.getScrollY()+ob-ot+dp(32)>=body.getHeight())
+        scroll.post(()->{if(tab==1&&composer!=null&&composer.hasFocus())scroll.scrollTo(0,body.getHeight());});
+    });
     root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
     body=group(LinearLayout.VERTICAL);body.setPadding(dp(17),dp(3),dp(17),dp(24));scroll.addView(body);
+    chatPanel=new ChatPanel(this,root);
     nav=put(root,group(LinearLayout.HORIZONTAL),0);nav.setPadding(dp(5),dp(8),dp(5),dp(7));
     nav.setBackgroundColor(DARK);
     getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,()->{
@@ -537,8 +566,15 @@ public final class Main extends Activity {
     if(link.connected){connectedPhone();link.send("H?");}
     if(state!=null&&state.getBoolean("nodeProgress")&&link.node.confirming())showNodeProgress(link.node.pendingOrigin());
     if("mica-alarmes".equals(getIntent().getAction()))openWake();
+    if(state!=null&&state.getBoolean("interruptedChat"))
+      status("S’ha interromput l’espera. Comprova la resposta abans de repetir la pregunta.");
+  }
+  @Override public Object onRetainNonConfigurationInstance(){
+    recoverInput();stashDraft();
+    return link.chats;
   }
   @Override public void onSaveInstanceState(Bundle state){
+    state.putBoolean("interruptedChat",sending);
     state.putBoolean("cableHere",cableHere);state.putBoolean("offerUsb",offerUsb);
     state.putInt("backFromAlerts",backFromAlerts);
     state.putInt("voiceFrom",voiceFrom);
@@ -565,6 +601,10 @@ public final class Main extends Activity {
     voiceFrom=-1;diagnosticView=false;backFromAlerts=-1;
     optionPage=section;selectNode=node;jumpOptions=true;show(3);
   }
+  void openExtraProvider(int provider){
+    if(!link.node.offersProfiles()||!canChangeChannel())return;
+    extraProvider=provider;openAssistantOptions(0,false);
+  }
   void allowLocalMic(){authorize(new String[]{Manifest.permission.RECORD_AUDIO},()->{voiceSetup.checkEngine();updateSharing();});}
   private void show(int i){
     if(isDestroyed())return;
@@ -573,7 +613,7 @@ public final class Main extends Activity {
     voiceSetup.detach();shareVoice=null;voiceState=null;
     if(i!=3){diagnosticView=false;backFromAlerts=-1;voiceFrom=-1;}
     searchId++;
-    if(composer!=null){draft=composer.getText().toString();composer=null;}
+    stashDraft();chatPanel.reset();
     if(player!=null){player.close();player=null;}
     if(tab!=i){details="";if(talkingHere!=null)cancelSpeech();}
     tab=i;nodeLabel=null;backupKeep=null;body.removeAllViews();nav.removeAllViews();
@@ -591,13 +631,19 @@ public final class Main extends Activity {
       text.setGravity(Gravity.CENTER);text.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
       ((LinearLayout.LayoutParams)text.getLayoutParams()).topMargin=dp(2);
     }
+    chatInsets();
+    body.setPadding(dp(17),dp(3),dp(17),dp(i==1?10:24));
     if(i==0)dashboard.build(body);else if(i==4)agenda();else if(i==1)chat();else if(i==2)library();
     else if(backFromAlerts>=0){alertsPage=new AlertPanel(this,body);alertsPage.attach();}
     else if(diagnosticView)diagnosticPanel.attach(body);
     else if(voiceFrom>=0)voiceSetup.attach(body);
     else settings();
     if(jumpOptions){jumpOptions=false;return;}
-    scroll.post(()->{if(tab==1&&chat.size()>1)scroll.fullScroll(View.FOCUS_DOWN);else scroll.scrollTo(0,0);});
+    scroll.post(()->{
+      if(tab!=i)return;
+      if(tab==1&&(!chat.isEmpty()||sending))scroll.scrollTo(0,body.getHeight());
+      else scroll.scrollTo(0,0);
+    });
   }
   private void authorize(String[] perms,Runnable action){
     for(String p:perms)if(checkSelfPermission(p)!=PackageManager.PERMISSION_GRANTED){
@@ -742,9 +788,13 @@ public final class Main extends Activity {
     if(!text.isEmpty())label(box,text,16,INK).setTextIsSelectable(true);
   }
   void openWorkshop(){openWorkshop("pets");}
-  void openWorkshop(String tab){
+  void openWorkshop(String tab){openWorkshop(tab,false);}
+  void openWorkshop(String tab,boolean usb){
     if(workshop!=null)return;
-    try{workshop=new Workshop(this,tab);workshop.show();}
+    try{
+      workshop=new Workshop(this,tab);workshop.show();
+      if(usb)workshop.chooseCable();
+    }
     catch(Exception e){
       if(workshop!=null)workshop.close();
       status("No s’ha pogut obrir el taller. Comprova Android System WebView.");
@@ -950,54 +1000,79 @@ public final class Main extends Activity {
   private void chat(){
     selectConversation();
     int index=brain.destination();
-    title("Parla amb la Mica",index==0?"Ordres locals actives. Prova «Afegeix llet a la llista de la compra».":index==ClawNode.INDEX?link.node.status:Brain.providers[index]+"   ·   "+prefs.getString("model",""));
-    if(index==0)button(body,"Configura l’assistent",MINT,this::openVoiceSetup);
-    else button(body,"Assistent i veu",INK,this::openVoiceSetup);
-    if(link.node.offersProfiles())AgentPicker.buttons(this,body);
-    if(!chat.isEmpty()){
-      button(body,"Esborra la conversa",INK,()->{cancelSpeech();chat.clear();show(1);});
-      for(String[] pair:chat){
-        LinearLayout paper=card();
-        tag(paper,pair.length>3?"CONSULTA DE NOTES":pair.length>2?"NOMÉS EN AQUEST MÒBIL":"TU",MUTED);
-        label(paper,pair[0],16,INK).setTextIsSelectable(true);
-        tag(paper,link.node.active()?link.node.profiles.name():"MICA",MINT);
-        TextView response=label(paper,pair[1],17,INK);
-        if(pair.length!=3)response.setText(Readable.display(pair[1]));
-        response.setTextIsSelectable(true);
-        for(int i=3;i<pair.length;i++){
-          File source=new File(notes,pair[i]);
-          if(source.isFile())button(paper,"Obre ["+pair[i]+"]",VIOLET,()->{details=source.getName();tab=2;show(2);});
-          else label(paper,"Nota eliminada",14,MUTED);
-        }
-        button(paper,"Al diari",INK,()->{
-          String before=prefs.getString("diary","");
-          String entry=DateFormat.getDateTimeInstance().format(new Date())+"\n"+pair[0]+"\n"+pair[1];
-          if(before.length()+entry.length()>7998){status("El diari és ple. Edita’l per continuar.");return;}
-          prefs.edit().putString("diary",entry+"\n\n"+before).apply();status("Desat al diari.");
-        });
+    String key=conversationKey;
+    chatReady=link.node.chatReady();canPick=link.node.offersProfiles();
+    chatPanel.start(index,body,!chat.isEmpty()||sending,()->{
+      if(!key.equals(conversationKey)||tab!=1){status("Ha canviat el perfil.");return;}
+      if(sending||voice){status("Acaba la pregunta o prem Atura.");return;}
+      chat.clear();show(1);status("Conversa esborrada del mòbil.");
+    });
+    for(String[] pair:chat){
+      LinearLayout paper=chatPanel.answer(body,pair,()->{
+        String before=prefs.getString("diary","");
+        String entry=DateFormat.getDateTimeInstance().format(new Date())+"\n"+pair[0]+"\n"+pair[1];
+        if(before.length()+entry.length()>7998){status("El diari és ple. Edita’l per continuar.");return;}
+        prefs.edit().putString("diary",entry+"\n\n"+before).apply();status("Desat al diari.");
+      });
+      for(int i=3;i<pair.length;i++){
+        File source=new File(notes,pair[i]);
+        if(source.isFile())button(paper,"Obre ["+pair[i]+"]",VIOLET,()->{details=source.getName();tab=2;show(2);});
+        else label(paper,"Nota eliminada",14,MUTED);
       }
     }
-    LinearLayout compose=card();
-    if(brain.realtime()){talkCard(compose);return;}
-    tag(compose,sending?"PENSANT…":"TORN NOU",MINT);
-    composer=input(compose,"Què vols saber?",draft,2);
-    composer.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8000)});
-    LinearLayout actions=row(compose);
-    button(actions,"Dicta",INK,()->authorize(new String[]{Manifest.permission.RECORD_AUDIO},()->recognize(null,language(),false)));
-    if(sending)button(actions,"Atura",RED,()->{cancelSpeech();show(1);});
-    else button(actions,"Envia",MINT,()->{
-      String text=composer.getText().toString().trim();
-      if(text.isEmpty())return;
-      ask(text,text,language(),false,false);
-    });
-    if(!sending)button(compose,"Parla i envia",INK,()->authorize(new String[]{Manifest.permission.RECORD_AUDIO},()->{
-      if(Capture.active){status("Atura primer la gravació.");return;}
-      stopPlayer();cancelSpeech();
-      String lang=language();
-      status("Escoltant · S’enviarà el text quan acabis.");
-      speech.recognize(null,lang,text->ask(text,text,lang,false,false,true));
-    }));
-    label(compose,index==ClawNode.INDEX?"La Mica i Pocket comparteixen una sessió al teu VPS. Si es talla la connexió, comprova el resultat abans de repetir una ordre.":index==PocketRelay.INDEX?"El xat del mòbil és temporal. Amb OpenClaw, el pont utilitza l’historial de la sessió de l’agent. La memòria és opcional.":"El xat és temporal. S’envien el missatge i fins a quatre torns anteriors. La memòria és opcional.",14,MUTED);
+    if(brain.realtime()){talkCard(card());return;}
+    if(sending)chatPanel.pending(body,pendingCaption);
+    composer=chatPanel.composer(draft,sending,
+      ()->authorize(new String[]{Manifest.permission.RECORD_AUDIO},()->{
+        if(currentComposer(key))recognize(null,language(),false);
+      }),
+      ()->authorize(new String[]{Manifest.permission.RECORD_AUDIO},()->{
+        if(!currentComposer(key))return;
+        if(Capture.active){status("Atura primer la gravació.");return;}
+        stopPlayer();cancelSpeech();int ticket=revision;
+        String lang=language();
+        status("Escoltant · S’enviarà el text quan acabis.");
+        speech.recognize(null,lang,text->{
+          if(ticket==revision&&currentComposer(key))ask(text,text,lang,false,false,true);
+        });
+      }),
+      ()->{
+        if(!currentComposer(key))return;
+        String text=composer.getText().toString().trim();
+        if(text.isEmpty())return;
+        if(brain.destination()==0&&LocalAction.parse(text)==null){openVoiceSetup();return;}
+        composer.setText("");draft="";
+        ask(text,text,language(),false,false);
+        if(sending)pendingInput=text;
+      },
+      ()->{boolean wrist=voice;cancelSpeech();if(wrist)link.send("D");show(1);status("Aturat");});
+    chatInsets();
+  }
+  private boolean currentComposer(String key){
+    if(tab!=1||composer==null||!key.equals(conversationKey)||isDestroyed()||tearingDown||
+        !key.equals(PocketChats.key(prefs,link.node)))return false;
+    if(sending||watchInput||voice||link.node.selectingAgent()){
+      status("Espera que la Mica acabi el torn o canviï de perfil.");return false;
+    }
+    return true;
+  }
+  private void recoverInput(){
+    if(!pendingInput.isEmpty()){
+      if(composer!=null){
+        if(composer.length()==0)composer.setText(pendingInput);
+      }else if(draft.isEmpty())draft=pendingInput;
+    }
+    pendingInput=pendingCaption="";
+  }
+  private void chatInsets(){
+    if(nav==null||chatPanel==null)return;
+    boolean compact=tab==1&&keyboard;
+    nav.setVisibility(compact?View.GONE:View.VISIBLE);
+    mast.setVisibility(compact&&keyboardSpace<dp(420)?View.GONE:View.VISIBLE);
+    boolean tight=compact&&keyboardSpace<dp(290);
+    status.setMaxLines(tight?1:compact?2:Integer.MAX_VALUE);
+    status.setEllipsize(compact?TextUtils.TruncateAt.END:null);
+    chatPanel.keyboard(compact,keyboardSpace);
   }
   private TalkAudio talkingHere;
   private boolean watchSilent;
@@ -1057,7 +1132,7 @@ public final class Main extends Activity {
           }
           String caption=result.question.isEmpty()?"Pregunta de veu":result.question;
           String words=result.answer.isEmpty()?"Resposta de veu":result.answer;
-          chat.add(new String[]{caption,words});if(chat.size()>24)chat.remove(0);
+          conversation.append(new String[]{caption,words});
           receivedAt=SystemClock.uptimeMillis();
           boolean play=result.sound.length>0&&prefs.getBoolean("read",true);
           String message=result.clipped?"Àudio limitat a 32 s. Obre el text per llegir la resta.":play?"Resposta de Realtime":"Resposta rebuda en text";
@@ -1123,8 +1198,7 @@ public final class Main extends Activity {
           }
           receivedAt=SystemClock.uptimeMillis();
           PocketRelay.Reply turn=NodeVoice.quoted(text);
-          chat.add(new String[]{turn.question.isEmpty()?"Nota de veu · Mica":turn.question,turn.answer});
-          if(chat.size()>24)chat.remove(0);
+          conversation.append(new String[]{turn.question.isEmpty()?"Nota de veu · Mica":turn.question,turn.answer});
           link.reply(turn.question,turn.answer);
           endSpeech("Resposta rebuda en text");
           if(tab==1)show(1);
@@ -1132,7 +1206,7 @@ public final class Main extends Activity {
       }catch(Exception e){
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed())return;
-          sending=false;
+          sending=false;recoverInput();
           DebugLog.record(Step.ASK_ERROR,DebugLog.error(e));
           String message=e instanceof ClawNode.Failure?e.getMessage():"Revisa el xat abans de repetir l’ordre.";
           voiceHelp("Revisa la nota a Pocket",message+" Comprova al VPS si el xat pot transcriure àudio o tria Dictat d’Android.",message);
@@ -1144,6 +1218,7 @@ public final class Main extends Activity {
   private int watchMode;
   private boolean watchInput;
   void cancelSpeech(){
+    recoverInput();
     if(watchInput||sending)DebugLog.record(Step.CANCEL,2);
     watchInput=false;
     revision++;
@@ -1269,11 +1344,17 @@ public final class Main extends Activity {
       });
       return;
     }
+    final String page=conversationKey;
+    final int ticket=revision;
     speech.recognize(audio,language,text->{
+      if(ticket!=revision||isDestroyed()||tearingDown)return;
       if(reply){link.send("A"+Alerts.clean(text,110));ask(text,text,selected,true,false);}
-      else{
-        if(composer!=null)composer.setText(text);
-        else draft=text;
+      else if(page.equals(conversationKey)&&page.equals(PocketChats.key(prefs,link.node))){
+        String old=composer==null?draft:composer.getText().toString();
+        String next=old.isEmpty()||Character.isWhitespace(old.charAt(old.length()-1))?old+text:old+" "+text;
+        if(next.length()>8000){status("El text és massa llarg. Escurça l’esborrany i torna a dictar.");return;}
+        if(composer!=null){composer.setText(next);composer.setSelection(composer.length());}
+        else conversation.draft=draft=next;
         status("Revisa el text abans d’enviar-lo.");
       }
     });
@@ -1282,7 +1363,7 @@ public final class Main extends Activity {
   private boolean allow(File audio,boolean on) {
     String key="lookup."+audio.getName();
     if(on)return prefs.edit().putBoolean(key,true).commit();
-    chat.removeIf(pair->pair.length==4&&pair[2].equals("lookup")&&pair[3].equals(audio.getName()));
+    link.chats.forgetLookup(audio.getName());
     return prefs.edit().remove(key).commit();
   }
   private void findNote(String query,String language,boolean reply){
@@ -1310,8 +1391,6 @@ public final class Main extends Activity {
     });
   }
   private void local(LocalAction action,String language,boolean fromWatch){
-    if(composer!=null)composer.setText("");
-    draft="";
     if(action.fact()){
       if(fromWatch){
         pendingReading=action;actionLang=language;sending=true;
@@ -1389,16 +1468,16 @@ public final class Main extends Activity {
     localResult(value,language,reply,null);
   }
   private void localResult(String value,String language,boolean reply,File source){
-    sending=false;receivedAt=SystemClock.uptimeMillis();
+    String prompt=pendingCaption.isEmpty()?(source==null?"Acció local":"Cerca local"):pendingCaption;
+    sending=false;pendingInput=pendingCaption="";receivedAt=SystemClock.uptimeMillis();
     // Private receipts and list contents are excluded from model context.
-    chat.add(source==null?new String[]{"Acció local",value,"local"}:
-      new String[]{"Cerca local",value,"lookup",source.getName()});
-    if(chat.size()>24)chat.remove(0);
+    conversation.append(source==null?new String[]{prompt,value,"local"}:
+      new String[]{prompt,value,"lookup",source.getName()});
     if(tab==1||tab==4)show(tab);
     status("Acció local");
     if(phoneReply && prefs.getBoolean("read",true))speech.readHere(value,language);
     if(reply&&link.connected){
-      link.reply(value);
+      link.reply(prompt,value);
       if(watchSpeaker())speech.read(Alerts.clean(value,900),language);
       else endSpeech("Resposta local en text");
     }
@@ -1408,12 +1487,15 @@ public final class Main extends Activity {
   }
   private void ask(String question,String caption,String language,boolean reply,boolean note,boolean aloud){
     cancelSpeech();
+    selectConversation();
     voice=reply;phoneReply=aloud;
     if(!note){
       LocalAction action=LocalAction.parse(question);
-      if(action!=null){DebugLog.record(Step.LOCAL);local(action.dated(language,java.time.ZonedDateTime.now()),language,reply);return;}
+      if(action!=null){
+        pendingCaption=caption;
+        DebugLog.record(Step.LOCAL);local(action.dated(language,java.time.ZonedDateTime.now()),language,reply);return;
+      }
     }
-    selectConversation();
     Brain.Destination route=brain.target();
     int index=route.index;
     DebugLog.record(Step.ASK,index);
@@ -1423,7 +1505,7 @@ public final class Main extends Activity {
         "Tria un assistent per enviar preguntes.");return;
     }
     final int ticket=revision;
-    sending=true;
+    sending=true;pendingCaption=caption;
     if(reply)link.send("APensant…");
     status("Esperant "+Brain.providers[index]+"…");
     JSONArray history=new JSONArray();
@@ -1448,9 +1530,8 @@ public final class Main extends Activity {
         DebugLog.record(Step.ANSWER,index);
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed())return;
-          sending=false;receivedAt=SystemClock.uptimeMillis();chat.add(new String[]{caption,result});
-          if(chat.size()>24)chat.remove(0);
-          if(composer!=null&&composer.getText().toString().trim().equals(question))composer.setText("");
+          sending=false;receivedAt=SystemClock.uptimeMillis();conversation.append(new String[]{caption,result});
+          pendingInput=pendingCaption="";
           if(note||tab==1)show(1);
           status("Resposta rebuda · "+Brain.providers[index]);
           String plain=Readable.plain(result);
@@ -1464,7 +1545,7 @@ public final class Main extends Activity {
       }catch(Exception e){
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed())return;
-          sending=false;
+          sending=false;recoverInput();
           DebugLog.record(Step.ASK_ERROR,DebugLog.error(e));
           voiceHelp("Revisa l’assistent a Pocket",
             "L’assistent no ha respost. Obre Pocket, Rellotge, Assistent i veu. Comprova la connexió i prova el xat escrit.",
@@ -1559,6 +1640,7 @@ public final class Main extends Activity {
       cancelSpeech();resetConversations();updateSharing();
       if(tab==1||tab==3)show(tab);
     }
+    if(!refresh&&tab==1&&(chatReady!=link.node.chatReady()||canPick!=link.node.offersProfiles()))show(1);
     if(nodeLabel!=null){
       nodeLabel.setText(text);
       stopSetup.setVisibility(link.node.confirming()?View.VISIBLE:View.GONE);
@@ -1675,8 +1757,9 @@ public final class Main extends Activity {
 
   private void assistant(LinearLayout ai){
     int index=prefs.getInt("provider",0);
-    Spinner provider=select(ai,Brain.providers,selectNode?ClawNode.INDEX:index);
-    selectNode=false;
+    boolean editingProfile=extraProvider>0 && index==ClawNode.INDEX;
+    Spinner provider=select(ai,Brain.providers,selectNode?ClawNode.INDEX:editingProfile?extraProvider:index);
+    extraProvider=0;selectNode=false;
     Button shortcut=button(ai,"Configura OpenClaw com a node",INK,()->provider.setSelection(ClawNode.INDEX));
     LinearLayout nativePanel=put(ai,group(LinearLayout.VERTICAL),4);
     nodeOptions(nativePanel);
@@ -1705,11 +1788,15 @@ public final class Main extends Activity {
         brain.save(which,endpoint.getText().toString(),model.getText().toString(),api.getText().toString().trim(),true);
         api.setText("");
         openVoiceSetup();status("A Agents i perfils, marca l’assistent que acabes de desar.");
+        if(link.node.offersProfiles())AgentPicker.edit(this);
       }catch(IllegalArgumentException ex){status(ex.getMessage());}
        catch(Exception ex){status("No s’ha pogut desar la clau al dispositiu.");}
     });
-    Button save=button(ai,"Desa l’assistent",MINT,()->{
+    Runnable replace=()->{
       try{
+        if(!canChangeChannel()||index!=prefs.getInt("provider",0)||!ai.isAttachedToWindow()){
+          status("Revisa el perfil actiu abans de canviar l’assistent.");return;
+        }
         int which=provider.getSelectedItemPosition();
         if(which==ClawNode.INDEX)return;
         if(which==PocketRelay.INDEX){
@@ -1721,12 +1808,22 @@ public final class Main extends Activity {
         }
         String url=Brain.endpoint(which,endpoint.getText().toString());
         String id=model.getText().toString().trim();
-        boolean changed=!url.equals(prefs.getString("url",""))||which!=index||!id.equals(prefs.getString("model",""));
+        boolean changed=!url.equals(prefs.getString("url",""))||which!=index||!id.equals(prefs.getString("model",""))||
+          !api.getText().toString().trim().isEmpty();
         cancelSpeech();brain.save(which,url,id,api.getText().toString().trim());
         if(changed){resetConversations();prefs.edit().putBoolean("remember",false).remove(VOICE_PEER).apply();}
         api.setText("");status("Configuració desada");show(3);
       }catch(IllegalArgumentException ex){status(ex.getMessage());}
        catch(Exception ex){status("Error en desar la clau al dispositiu.");}
+    };
+    Button save=button(ai,"Desa l’assistent",MINT,()->{
+      if(!canChangeChannel()){status("Acaba primer la pregunta.");return;}
+      int which=provider.getSelectedItemPosition();
+      if(link.node.active())dialog("Vols pausar el node OpenClaw?",
+        "Se substituirà l’assistent actiu i caldrà tornar a autoritzar la veu."+
+        (which>0&&which<PocketRelay.INDEX?" Per mantenir els dos assistents, cancel·la i tria «Desa com a perfil de Pocket».":""),
+        "Pausa el node",replace);
+      else replace.run();
     });
     provider.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
       public void onNothingSelected(AdapterView<?> v){}
@@ -1737,9 +1834,11 @@ public final class Main extends Activity {
         save.setText(additional?"Substitueix OpenClaw":"Desa l’assistent");
         nativePanel.setVisibility(node?View.VISIBLE:View.GONE);
         bridge.setVisibility(which==PocketRelay.INDEX?View.VISIBLE:View.GONE);
-        shortcut.setVisibility(node?View.GONE:View.VISIBLE);
+        shortcut.setVisibility(node||additional?View.GONE:View.VISIBLE);
         explain.setVisibility(node?View.GONE:View.VISIBLE);
-        save.setVisibility(node||which==PocketRelay.INDEX&&!same?View.GONE:View.VISIBLE);
+        save.setVisibility(node||editingProfile&&additional||which==PocketRelay.INDEX&&!same?View.GONE:View.VISIBLE);
+        save.setBackground(shape(additional?0xff27383a:MINT,16));
+        save.setTextColor(additional?INK:PAPER);
         endpoint.setEnabled(which==1||which==5);
         endpoint.setText(same?prefs.getString("url",""):Brain.urls[which]);
         model.setText(same?prefs.getString("model",""):which==1?"openclaw:main":"");
@@ -1749,6 +1848,7 @@ public final class Main extends Activity {
         explain.setText(which==0?"Desa aquesta opció per esborrar la clau i desactivar les consultes.":
           which==PocketRelay.INDEX?(same?"Mica Pont ja està vinculat.":"Prem Vincula el pont i tria el fitxer d’invitació.") :
           which==1?"Activa Chat Completions a OpenClaw. Utilitza una passarel·la HTTPS amb permisos limitats. Evita la clau d’administració.":
+          additional?"El perfil només rebrà les preguntes quan el triïs al rellotge o a Pocket. La clau es queda al mòbil.":
           "En desar, les consultes s’enviaran a aquest servei. Si canvies de destí caldrà reintroduir la clau.");
         if(node&&link.connected&&!link.watchLocked&&!link.node.confirming())link.node.probe();
       }
@@ -1783,6 +1883,9 @@ public final class Main extends Activity {
     voiceState=label(audio,voiceSetup.summary(),15,INK);
     if(brain.realtime()){
       label(audio,"OpenClaw Realtime processa la veu de cada pregunta. Al canell, deixa anar la mascota per enviar fins a 15 segons. La veu de resposta és la del proveïdor. Les notes llargues no s’hi envien.",15,MUTED);
+    }else if(index==ClawNode.INDEX&&link.node.profiles.external()){
+      label(audio,link.node.profiles.name()+" necessita Mica Pocket. Per canviar el mode de veu d’OpenClaw, tria primer un dels seus agents.",15,INK);
+      button(audio,"Agents i perfils",MINT,this::openVoiceSetup);
     }else if(index==ClawNode.INDEX){
       button(audio,"Tria el mode de veu d’OpenClaw",MINT,voiceSetup::choose);
       label(audio,"Nota de veu envia l’àudio al xat i sempre retorna text. Per sentir la resposta, tria Realtime o un mode de dictat.",14,MUTED);
@@ -2138,12 +2241,13 @@ public final class Main extends Activity {
     final int ticket=revision;
     sending=true;
     String lang=language();
+    Brain.Destination target=brain.target();
     show(1);
     current=worker.submit(()->{
       try{
         String answer=request.run((q,progress)->{
           runOnUiThread(()->{if(ticket==revision)status("Analitzant · "+progress+" de "+request.calls);});
-          return brain.ask(q,"",new JSONArray(),lang);
+          return brain.ask(target,q,"",new JSONArray(),lang,false);
         });
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed())return;
@@ -2151,8 +2255,7 @@ public final class Main extends Activity {
           String[] pair=new String[request.files.length+3];
           pair[0]=request.question;pair[1]=(request.partial?"Resposta sobre fragments seleccionats\n\n":"")+answer;pair[2]="notes";
           for(int i=0;i<request.files.length;i++)pair[i+3]=request.files[i].getName();
-          chat.add(pair);
-          if(chat.size()>24)chat.remove(0);
+          conversation.append(pair);
           status("Resposta rebuda.");
           if(request.summary){
             File f=request.files[0];
@@ -2262,6 +2365,7 @@ public final class Main extends Activity {
   @Override public void onDestroy(){
     if(alertsPage!=null)alertsPage.close();
     tearingDown=true;
+    if(WristService.keeping(link)){recoverInput();stashDraft();}
     unregisterReceiver(cableEvents);
     diagnosticPanel.destroy();
     if(workshop!=null)workshop.close();

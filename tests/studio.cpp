@@ -316,6 +316,11 @@ static void webTransfer() {
   using Usb::Result;
   linkType=Link::Usb;Usb::Packet packet;
   const auto app=readApp("aigua");
+  // With the mobile radio up, USB is only a catalogue transport.
+  for(auto frame:{"@Ndeadbeef","@Jdeadbeef","@Qdeadbeef","@+deadbeefW","@+deadbeefB","@+deadbeefH"})
+    assert(packet.append(0,true,reinterpret_cast<const uint8_t *>(frame),strlen(frame),true)==Result::Invalid);
+  for(auto frame:{"@?deadbeef","@Ddeadbeef","@Kdeadbeef","@+deadbeefA","@+deadbeefP","@+deadbeefF"})
+    assert(packet.content(reinterpret_cast<const uint8_t *>(frame),strlen(frame)));
   auto feed=[&](const string &frame) {
     for(unsigned i=0;i<frame.size();i+=36) {
       auto length=std::min<unsigned>(36,frame.size()-i);

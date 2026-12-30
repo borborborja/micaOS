@@ -148,6 +148,9 @@ final class Workshop {
     window.setLayout(-1,-1);
     web.loadDataWithBaseURL(URL,html,"text/html","UTF-8",URL);
   }
+  void chooseCable(){
+    if(!closed&&cable!=null&&!wired()&&transaction.isEmpty())cable.choose();
+  }
   void requestClose(){
     if(closed)return;
     if(!homePending&&!tasksPending&&!backupPending){close();return;}

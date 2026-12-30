@@ -1,6 +1,7 @@
 #pragma once
 #include <lab_serial.h>
 namespace LabSerial {
+static bool idlePhone;
 static bool selected(){
   static int chosen=-1;
   if(chosen<0){
@@ -9,7 +10,8 @@ static bool selected(){
     if(mu_part && esp_partition_read(mu_part,0,header,8)==ESP_OK){
       portable=!memcmp(header,"MBKUSB01",8) || !memcmp(header,"MBKBLE01",8);
       gatt=!memcmp(header,"MICABLE1",8) || !memcmp(header,"MBKBLE01",8);
-      chosen=portable || gatt || !memcmp(header,"MICAUSB1",8);
+      idlePhone=!memcmp(header,"MICAUSBP",8);
+      chosen=portable || gatt || idlePhone || !memcmp(header,"MICAUSB1",8);
     }
   }
   return chosen>0;
@@ -42,6 +44,10 @@ static bool scenario(){
   static bool ready;
   if(!ready){
     ready=true;active=!gatt;
+    if(idlePhone){
+      Mica::radio=Mica::Radio::Phone;
+      esp_rom_printf("MICA USB PHONE IDLE\n");
+    }
     esp_rom_printf("MICA USB READY\n");
     if(!portable && idx.pet.bytes){
       Casa::Profile p;Casa::View view;
@@ -79,6 +85,8 @@ static bool scenario(){
     }
   }
   if(gatt)pollGATT();
+  if(idlePhone && Mica::radio!=Mica::Radio::Phone)
+    esp_rom_printf("MICA FAIL USB released the mobile radio\n");
   // Decisions are generated only on this throwaway board with the test
   // marker. No command on a release build can approve a Studio operation.
   Studio::Ticket ticket;

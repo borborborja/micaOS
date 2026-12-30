@@ -581,6 +581,7 @@ extern volatile bool halo_quiet;  // идёт выдача данных в по�
 void halo_logf(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 #define LOG(...) halo_logf(__VA_ARGS__)
 void halo_serial_binary(bool on);  // своя выдача данных: журнал молчит, порт ждёт читателя
+size_t halo_serial_capacity();
 
 // ---------- Приборы: трасса (формат — как у AmoledBoard, читает tools/trace.py) ----------
 enum : uint8_t {

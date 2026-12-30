@@ -19,7 +19,15 @@ struct Packet {
   void expire(bool blocked) {
     if(index && (blocked || millis()-last>=2500))reset();
   }
-  Result append(unsigned part,bool final,const uint8_t *data,unsigned length) {
+  static bool content(const uint8_t *frame,unsigned size){
+    if(size<10 || frame[0]!='@')return false;
+    switch(frame[1]){
+      case '+':return size>10 && (frame[10]=='A' || frame[10]=='P' || frame[10]=='F');
+      case '?':case 'D':case 'K':case 'S':case ':':case '=':case '-':case 'X':return true;
+      default:return false;
+    }
+  }
+  Result append(unsigned part,bool final,const uint8_t *data,unsigned length,bool contentOnly=false) {
     expire(false);
     if(!part)reset();
     if(part!=index || !length || !data || length>36 || (!final && length!=36) ||
@@ -31,7 +39,7 @@ struct Packet {
     last=millis();++index;
     if(!final)return Result::More;
     // Studio checks the nonce, bounds, ordering and complete content CRC.
-    const bool ok=input(Link::Usb,bytes,used);
+    const bool ok=(!contentOnly || content(bytes,used)) && input(Link::Usb,bytes,used);
     reset();
     return ok?Result::Received:Result::Invalid;
   }

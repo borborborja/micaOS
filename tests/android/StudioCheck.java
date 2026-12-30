@@ -270,6 +270,29 @@ final class StudioCheck {
     until("$('taskEditor').hidden && !$('apps').inert");
     android.util.Log.i("MicaTest","Tasques · authenticated list read, edit and consent, verified replacement OK");
   }
+  private void cableShortcut()throws Exception{
+    if(DevicePage.usbConnected(activity))return;
+    Field field=Workshop.class.getDeclaredField("cable");field.setAccessible(true);
+    Method connected=Workshop.class.getDeclaredMethod("connected");connected.setAccessible(true);
+    test.runOnMainSync(()->{
+      // Simulate unplugging between displaying the shortcut and tapping it.
+      boolean radio=activity.link.connected;
+      try{
+        activity.cableHere=true;activity.openWatch();
+        android.widget.TextView send=DiagnosticCheck.find(activity.getWindow().getDecorView(),"Envia contingut per USB");
+        require(send!=null&&send.performClick()&&activity.workshop!=null,"USB shortcut must open the catalogue");
+        StudioCable cable=(StudioCable)field.get(activity.workshop);
+        activity.link.connected=true;
+        require(cable!=null&&cable.wired()&&!cable.active()&&Boolean.FALSE.equals(connected.invoke(activity.workshop)),
+          "A lost cable must not silently use Bluetooth or Wi-Fi");
+      }catch(ReflectiveOperationException e){throw new AssertionError(e);}
+      finally{
+        activity.link.connected=radio;activity.cableHere=false;
+        if(activity.workshop!=null)activity.workshop.close();
+        activity.openWatch();
+      }
+    });
+  }
   void run()throws Exception{
     Context app=test.getTargetContext();
     PetShelf shelf=new PetShelf(app);
@@ -280,6 +303,7 @@ final class StudioCheck {
     activity=(Main)test.startActivitySync(new Intent(app,Main.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
     String id=null;
     try{
+      cableShortcut();
       test.runOnMainSync(activity::openWorkshop);
       until("!$('quickPin').disabled && $('savedCount').textContent==='"+before.length()+" / 8'");
       until("$('adopt').disabled && $('browse').hidden && !$('catalog').children.length && $('appsTab').hidden && !$('designsTab').hidden && !window.Pocket");

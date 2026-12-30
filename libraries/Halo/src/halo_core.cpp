@@ -202,11 +202,15 @@ void hc_loop() {
   if (!safe && rtc_stage != 7 && millis() - boot_ms > 5000) rtc_stage = 7, rtc_crashes = 0;  // 5 с без падений
 }
 
+static size_t serial_capacity;
+size_t halo_serial_capacity(){return serial_capacity;}
+
 void hc_begin(const char *name) {
 #if ARDUINO_USB_MODE && ARDUINO_USB_CDC_ON_BOOT
-  // A 172-byte Studio frame occupies up to 277 bytes in the USB console.
-  // Hardware CDC drops input past its 256-byte default before hc_loop runs.
-  Serial.setRxBufferSize(512);
+  // Four Studio frames need at most 4 × 277 bytes. Only advertise a
+  // burst when the CDC queue could actually be allocated.
+  serial_capacity=Serial.setRxBufferSize(1152);
+  if(!serial_capacity)serial_capacity=Serial.setRxBufferSize(512);
   Serial.setTxBufferSize(4096);
 #endif
   Serial.begin(115200);

@@ -272,7 +272,7 @@ test("Ajustos · watch diagnostics require local consent, accept a marker and cl
   tick(750);g.action(39);tick(350);
   g.action(9);tick(1550);
   for(let n=0;n<3;n++)scrollSettings(g,tick);
-  tap(233,112);tick(1200);
+  tap(233,222);tick(1200); // Diagnòstic, between Idioma and Còpies d’àudio
   assert.equal(g.diagnosticCount(),0);
   tap(233,176);tick(800);
   const first=g.diagnosticCount();

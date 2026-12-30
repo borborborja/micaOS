@@ -8,7 +8,7 @@ import android.view.View;
  * live on the surrounding native controls, including at large font sizes. */
 final class PocketArt extends View {
   static final int WATCH=0,CHAT=1,NOTES=2,SETTINGS=3,CALENDAR=4,MOON=5,FACE=6,
-      WIFI=7,HOME=8,BELL=9,APPS=10,LOCK=11,USB=12,NEXT=13,BT=14,DEVICE=15;
+      WIFI=7,HOME=8,BELL=9,APPS=10,LOCK=11,USB=12,NEXT=13,BT=14,DEVICE=15,MIC=16,UP=17,MORE=18,STOP=19;
   private final int kind,color;
   private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
   PocketArt(Context context,int kind,int color){
@@ -71,6 +71,16 @@ final class PocketArt extends View {
     if(kind==DEVICE){watch(c);return;}
     stroke(1.8f,color);
     switch(kind){
+      case MIC:
+        c.drawRoundRect(-3.2f,-10,3.2f,2,3.2f,3.2f,p);
+        c.drawArc(-6.8f,-7,6.8f,6,0,180,false,p);
+        line(c,0,6,0,10);line(c,-3,10,3,10);break;
+      case UP:
+        line(c,-7,0,0,-7,7,0);line(c,0,-7,0,8);break;
+      case MORE:
+        fill(color);for(int i=-6;i<=6;i+=6)c.drawCircle(i,0,1.8f,p);break;
+      case STOP:
+        fill(color);c.drawRoundRect(-6,-6,6,6,2,2,p);break;
       case WATCH:
         c.drawRoundRect(-7,-7,7,7,5,5,p);
         line(c,-4,-7,-3,-10,3,-10,4,-7);line(c,-4,7,-3,10,3,10,4,7);

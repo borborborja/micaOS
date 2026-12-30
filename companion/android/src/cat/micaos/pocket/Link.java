@@ -21,6 +21,7 @@ final class Link implements AgendaSync.Sink {
   static final String ALWAYS="alwaysPeer", LAST="resumePeer";
   final Context app;
   final android.content.SharedPreferences prefs;
+  PocketChats chats=new PocketChats();
   final LanClient lan;
   Main ui;
   WatchSettings settings;
@@ -765,12 +766,23 @@ final class Link implements AgendaSync.Sink {
     outgoing.addFirst(text.getBytes(UTF_8));drain();
   }
   private int reportedGate;
+  private long reportedDestination;
   void voiceGate(int gate){
     if(!connected || watchLocked || peer().isEmpty() || installed==null || installed.beta<11 ||
-       gate==reportedGate || gate<1 || gate>(installed.beta>=13?8:7) || outgoing.size()>64)return;
-    outgoing.removeIf(d->d.length==2 && d[0]=='v');
+       gate<1 || gate>(installed.beta>=13?8:7) || outgoing.size()>64)return;
+    long destination=0;
+    if(installed.beta>=15 && !node.active() && prefs.getInt("provider",0)>0){
+      destination=prefs.getLong(AgentProfiles.OTHER_ID,0);
+      if(destination==0){
+        destination=Brain.newDestination();
+        prefs.edit().putLong(AgentProfiles.OTHER_ID,destination).apply();
+      }
+    }
+    if(gate==reportedGate && destination==reportedDestination)return;
+    outgoing.removeIf(d->d.length>=2 && d[0]=='v');
     reportedGate=gate;
-    send("v"+gate);
+    reportedDestination=destination;
+    send("v"+gate+(destination==0?"":"/"+destination));
   }
   void send(String s){
     if(!connected){note("Primer connecta la Mica.");return;}

@@ -112,7 +112,7 @@ shutil.copyfile(HERE / "node_radio.cpp", sketch.parent / "src/node_radio.cpp")
 text = sketch.read_text()
 assert text.count("void setup() {") == text.count("  Mica::poll();") == 1
 text = text.replace("void setup() {", '#include "scenario.h"\nvoid setup() {')
-text = text.replace("  Phone::poll();", "  if(!RouteLab::selected)Phone::poll();")
+text = text.replace("  Phone::poll();", "  if(!RouteLab::selected && !LabSerial::idlePhone)Phone::poll();")
 text = text.replace("  Mica::poll();", "  if(NodeLab::selected())Mica::needsSync=false;\n  Mica::poll();")
 text = text.replace("  Mica::poll();", "  if(LabSerial::selected() || DavClient::selected() || OnlineClient::selected() || CatalogueClient::selected())Mica::needsSync=false;\n  Mica::poll();\n  scenario();")
 text = text.replace("static void update(float dt) {", "namespace NodeLab {void finger();bool visible(bool);}\nstatic void reminderCheck();\nstatic void update(float dt) {")

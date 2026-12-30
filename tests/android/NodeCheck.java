@@ -93,7 +93,54 @@ final class NodeCheck {
       require(!n.confirming()&&p.getAll().isEmpty(),"Persisted aborted pairing");
       require(n.status.contains("perdut l’enllaç")&&n.status.contains("Torna a connectar"),
         "Missing transport-independent recovery instructions");
+      chatCopies(p,n);
     });
+  }
+  private static void chatCopies(SharedPreferences prefs,ClawNode node){
+    try{
+      Brain brain=new Brain(prefs);brain.node=node;
+      prefs.edit().putInt("provider",ClawNode.INDEX).putString(ClawNode.ID,"test")
+        .putString(ClawNode.URL,"wss://server.example.test/").apply();
+      PocketChats book=new PocketChats();
+      node.profiles=new AgentProfiles("main","gala",0,0,0,1);
+      String a=PocketChats.key(prefs,node);
+      book.page(a).draft="només main";
+      for(int i=0;i<30;i++)book.page(a).append(new String[]{"hello","turn "+i});
+      node.profiles=new AgentProfiles("main","gala",0,0,1,2);
+      String b=PocketChats.key(prefs,node);
+      require(!a.equals(b)&&book.page(b).draft.isEmpty()&&book.page(b).turns.isEmpty(),"Draft or replies leaked into agent B");
+      book.page(b).draft="només gala";
+      node.profiles=new AgentProfiles("main","gala",0,0,0,3);
+      require(PocketChats.key(prefs,node).equals(a)&&book.page(a).turns.size()==24&&
+        book.page(a).turns.get(0)[1].equals("turn 6")&&book.page(a).draft.equals("només main"),"Return to agent A");
+      brain.save(5,"https://other.example.test/api","test","",true);
+      long other=prefs.getLong(AgentProfiles.OTHER_ID,0);
+      brain.save(5,"https://other.example.test/api","test","",true);
+      require(other!=0&&other==prefs.getLong(AgentProfiles.OTHER_ID,0),"Saving the same provider must preserve the identity");
+      node.profiles=new AgentProfiles("main","gala",5,other,2,4);
+      String c=PocketChats.key(prefs,node);
+      require(!c.equals(a)&&!c.equals(b)&&book.page(c).turns.isEmpty(),"Third profile isolated");
+      for(String key:new String[]{a,b,c}){
+        book.page(key).append(new String[]{"Local","First note","lookup","123.wav"});
+        book.page(key).append(new String[]{"Local","Other note","lookup","456.wav"});
+      }
+      book.forgetLookup("123.wav");
+      for(String key:new String[]{a,b,c}){
+        require(book.page(key).turns.stream().noneMatch(turn->turn[1].equals("First note"))&&
+          book.page(key).turns.stream().anyMatch(turn->turn[1].equals("Other note")),
+          "Revoking one note must remove only its excerpts across all profiles");
+      }
+      prefs.edit().putInt("provider",5).apply();
+      String local=PocketChats.key(prefs,node);
+      require(!local.equals(c)&&book.page(local).turns.isEmpty(),"Pausing node must isolate the standalone assistant");
+      book.page(local).draft="only this provider";
+      brain.save(5,"https://other.example.test/api","new-model","");
+      require(!PocketChats.key(prefs,node).equals(local)&&book.page(PocketChats.key(prefs,node)).draft.isEmpty(),
+        "New model must never reuse the previous destination");
+      book.clear();
+      require(book.page(a).draft.isEmpty()&&book.page(a).turns.isEmpty(),"Erasing the in-memory book");
+    }catch(Exception e){throw new AssertionError(e);}
+    finally{prefs.edit().clear().apply();node.profiles=AgentProfiles.SINGLE;}
   }
   private static JSONObject live(String session,String tag,String kind)throws Exception{
     return new JSONObject().put("type","event").put("event","talk.event")

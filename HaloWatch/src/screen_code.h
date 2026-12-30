@@ -19,7 +19,7 @@ struct Entry {
   uint32_t failures=0;
 };
 static_assert(sizeof(Entry)==56);
-enum State : uint8_t { Idle, Requested, Complete };
+enum State : uint8_t { Idle, Requested, Processing, Complete };
 enum Job : uint8_t { Set, Remove, Verify };
 enum Result : uint8_t { OK, Incorrect, Wait, Error };
 enum Read : uint8_t { Absent, Loaded, Damaged };
@@ -156,7 +156,8 @@ public:
     return true;
   }
   void process(){
-    if(state!=Requested)return;
+    State expected=Requested;
+    if(!state.compare_exchange_strong(expected,Processing))return;
     result=run();
     wipe(digits,sizeof(digits));
     state=Complete;

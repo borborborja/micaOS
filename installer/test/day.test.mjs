@@ -53,6 +53,23 @@ test("One tap on the mic, tap to send, name remains a quiet entry and dismiss re
   visit(2);tap(233,378);assert.equal(g.dayPage(),2);
   tap(233,366);assert.equal(g.alertCount(),1);assert.equal(g.dayPage(),0);
 });
+test("Home voice hold starts before the transition ends and releasing sends without a second tap",async()=>{
+  for(const [x,ms] of [[153,560],[253,1650]]){
+    const {g,tick}=await fixture();
+    g.pointer(x,375,1);tick(70);
+    assert.equal(g.state()&(1<<16),0);
+    tick(110);
+    assert.ok(g.state()&1024);
+    assert.ok(g.state()&(1<<16));
+    tick(ms-180);
+    assert.ok(g.state()&(1<<16));
+    // Streaming includes the reply. A spoken answer without a second
+    // press verifies that the release reached the recorder.
+    g.pointer(x,375,0);tick(1230);
+    assert.ok(g.state()&(1<<17));
+    tick(3100);assert.equal(g.state()&(1<<16),0);
+  }
+});
 test("Simulated notes · keep exact frames across pause, ignore extra marks, keep the same clip and disarm the mic",async()=>{
   const {g,tick,tap,visit}=await fixture();
   visit(1);tap(233,316);tick(620);tap(358,316);assert.equal(g.noteMarks(),1);

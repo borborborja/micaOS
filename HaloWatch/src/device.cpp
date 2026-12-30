@@ -198,8 +198,12 @@ void clearUpload() {
   upload.clear();
   uploadTime=0;
 }
-static void usbStudio(const char *arg) {
+static void usbStudio(const char *arg,bool contentOnly) {
   using namespace Studio::Usb;
+  if(!strcmp(arg,"wv")){
+    Serial.println(halo_serial_capacity()>=4*277?"MICA WEB 4":"MICA WEB 1");
+    return;
+  }
   if(!strcmp(arg,"w") || !strcmp(arg,"w!")) {
     webPacket.reset();
     if(arg[1]=='!')Studio::cancel(Studio::Link::Usb);
@@ -218,7 +222,7 @@ static void usbStudio(const char *arg) {
   if(arg[1]>='0' && arg[1]<='4' && (arg[2]=='+' || arg[2]=='=') &&
      strlen(arg+3)<=48 && !mbedtls_base64_decode(part,sizeof(part),&decoded,
         reinterpret_cast<const uint8_t *>(arg+3),strlen(arg+3)))
-    result=webPacket.append(unsigned(arg[1]-'0'),arg[2]=='=',part,decoded);
+    result=webPacket.append(unsigned(arg[1]-'0'),arg[2]=='=',part,decoded,contentOnly);
   Casa::wipe(part,sizeof(part));
   if(result==Result::More)return;
   if(result==Result::Received)Serial.println("MICA WEB OK");
@@ -252,19 +256,26 @@ void usb(const char *arg) {
     halo_serial_binary(false);
     return;
   }
-  if (locked || closing || (radio != Radio::Off && radio != Radio::Sync)) {
+  const auto current=radio.load();
+  // An idle Pocket link normally owns the radio for the entire session.
+  // Allow the catalogue over a data cable without disconnecting the phone.
+  // Keep the normal radio exclusion for configuration and other USB commands.
+  const bool alongside=current==Radio::Phone && *arg=='w';
+  if (locked || closing || (current!=Radio::Off && current!=Radio::Sync && !alongside)) {
     clearUpload();webPacket.reset();Studio::cancel(Studio::Link::Usb);
     Serial.println("MICA ERR locked or busy");
     return;
   }
   if (*arg=='w') {
-    if(recordings_state()!=RecordingState::Idle || otaPending || !displayOK) {
+    const auto phone=alongside?Phone::snapshot():Phone::Snapshot{};
+    if(recordings_state()!=RecordingState::Idle || otaPending || !displayOK || Portable::busy() ||
+       phone.streaming || phone.speaking || phone.answering || phone.transferring) {
       webPacket.reset();Studio::cancel(Studio::Link::Usb);
       Serial.println("MICA ERR busy");return;
     }
     clearUpload();
     halo_serial_binary(true);
-    usbStudio(arg);
+    usbStudio(arg,alongside);
     halo_serial_binary(false);
     return;
   }
@@ -1024,7 +1035,7 @@ void poll() {
     if (!savePrefs()) dirty = (now+30000) | 1;
   }
   if (uploadTime && (locked || due(now,uploadTime+30000)))clearUpload();
-  webPacket.expire(locked || closing || (radio!=Radio::Off && radio!=Radio::Sync));
+  webPacket.expire(locked || closing || (radio!=Radio::Off && radio!=Radio::Sync && radio!=Radio::Phone));
   portalPoll();
   if(closing || (wifiPending && radio!=Radio::Test))cancelSync=true;
   const bool ready=displayOK && !otaPending && age>=2000 && now-lastNetworkEdit.load()>=450;

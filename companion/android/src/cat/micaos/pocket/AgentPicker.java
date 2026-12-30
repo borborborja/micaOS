@@ -28,20 +28,36 @@ final class AgentPicker {
     }
     alternate=key;
   }
+  static void edit(Main m){new AgentPicker(m).open();}
+  static void choices(Main m,LinearLayout row){
+    AgentProfiles p=m.link.node.profiles;
+    boolean compact=m.getResources().getConfiguration().screenWidthDp<360;
+    for(int i=0;i<3;i++)if(p.enabled(i)){
+      int slot=i;
+      Button b=m.button(row,p.label(i),INK,()->{
+        if(m.link.node.profiles!=p){m.status("Ha canviat el perfil. Torna-ho a provar.");return;}
+        new AgentPicker(m).switchTo(slot);
+      });
+      boolean selected=i==p.current;
+      int ink=AgentGlyph.accent(i);
+      android.graphics.drawable.GradientDrawable surface=m.shape(selected?AgentGlyph.surface(i):CARD,17);
+      if(selected)surface.setStroke(m.dp(1),ink);
+      b.setBackground(new android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(0x4079cbbf),surface,null));
+      b.setSelected(selected);b.setTextColor(selected?ink:INK);
+      b.setContentDescription((selected?"Perfil actiu · ":"Canvia a ")+p.label(i));
+      b.setTextSize(compact?13:15);b.setMaxLines(1);b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+      b.setCompoundDrawablesRelative(new AgentGlyph(m,i,compact?21:26),null,null,null);
+      b.setCompoundDrawablePadding(m.dp(4));
+      b.setPadding(m.dp(compact?5:9),m.dp(5),m.dp(compact?5:9),m.dp(5));
+      if(i>0)((LinearLayout.LayoutParams)b.getLayoutParams()).leftMargin=m.dp(6);
+    }
+  }
   static void buttons(Main m,LinearLayout target){
     AgentProfiles p=m.link.node.profiles;
-    if(p.multiple()){
-      LinearLayout row=m.row(target);
-      for(int i=0;i<3;i++)if(p.enabled(i)){
-        int slot=i;
-        Button b=m.button(row,p.label(i),i==p.current?MINT:INK,()->new AgentPicker(m).switchTo(slot));
-        b.setSelected(i==p.current);
-        b.setContentDescription((i==p.current?"Perfil actiu · ":"Canvia a ")+p.label(i));
-        b.setMaxLines(2);b.setEllipsize(android.text.TextUtils.TruncateAt.END);
-      }
-    }
+    if(p.multiple())choices(m,m.row(target));
     m.button(target,m.link.node.selectingAgent()?"Esperant la Mica…":p.multiple()?"Edita els perfils":"Agents i perfils · "+p.name()+"  ›",
-      INK,()->new AgentPicker(m).open());
+      INK,()->edit(m));
   }
   private boolean available(){
     return !ui.isDestroyed()&&!ui.isFinishing()&&node.offersProfiles()&&node.profiles==before&&
@@ -74,19 +90,29 @@ final class AgentPicker {
       else ui.status("Ha canviat la connexió. Torna a obrir els perfils.");
     });
   }
-  private AutoCompleteTextView field(LinearLayout box,String title,String value,ArrayList<String> ids){
-    TextView label=ui.label(box,title,15,INK);
+  private AutoCompleteTextView field(LinearLayout box,int slot,String title,String value,ArrayList<String> ids){
+    TextView label=ui.label(box,title,15,AgentGlyph.accent(slot));
+    label.setCompoundDrawablesRelative(new AgentGlyph(ui,slot,24),null,null,null);
+    label.setCompoundDrawablePadding(ui.dp(7));
+    label.setGravity(Gravity.CENTER_VERTICAL);label.setMinHeight(ui.dp(34));
     AutoCompleteTextView input=ui.put(box,new AutoCompleteTextView(ui),5);
     input.setId(View.generateViewId());label.setLabelFor(input.getId());
+    input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
     input.setSingleLine(true);input.setSaveEnabled(false);input.setTextSize(16);input.setTextColor(INK);
     input.setHintTextColor(MUTED);input.setHint("Identificador de l’agent");
     input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
     input.setBackground(ui.shape(DARK,12));
     int pad=ui.dp(12);input.setPadding(pad,pad,pad,pad);input.setMinHeight(ui.dp(49));
     input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(48)});
-    input.setAdapter(new ArrayAdapter<>(ui,android.R.layout.simple_dropdown_item_1line,ids));
+    ArrayAdapter<String> options=new ArrayAdapter<>(ui,android.R.layout.simple_dropdown_item_1line,ids);
+    input.setAdapter(options);
     input.setText(value,false);
-    input.setOnClickListener(v->{if(!ids.isEmpty())input.showDropDown();});
+    if(!ids.isEmpty()){
+      input.setCompoundDrawablesRelativeWithIntrinsicBounds(0,0,android.R.drawable.arrow_down_float,0);
+      input.setOnClickListener(v->{
+        options.getFilter().filter(null,count->{if(input.isShown())input.showDropDown();});
+      });
+    }
     input.setSelectAllOnFocus(true);
     return input;
   }
@@ -95,21 +121,48 @@ final class AgentPicker {
     fields.setPadding(ui.dp(22),ui.dp(8),ui.dp(22),ui.dp(6));scroll.addView(fields);
     ui.label(fields,ids.isEmpty()?"Escriu l’identificador que mostra «openclaw agents list».":
       "Toca un camp per triar un agent del teu servidor. Cada perfil té la seva conversa.",15,MUTED);
-    AutoCompleteTextView a=field(fields,"Perfil 1 · OpenClaw",before.first,ids);
-    AutoCompleteTextView b=field(fields,"Perfil 2 · opcional",before.second,ids);
+    AutoCompleteTextView a=field(fields,0,"Perfil 1 · OpenClaw",before.first,ids);
+    AutoCompleteTextView b=field(fields,1,"Perfil 2 · opcional",before.second,ids);
     CheckBox extra=null;
     if(other>0&&other<=PocketRelay.INDEX){
       extra=ui.put(fields,new CheckBox(ui),8);extra.setTextColor(INK);extra.setMinHeight(ui.dp(48));
       extra.setText("Inclou "+Brain.providers[other]+" · "+ui.prefs.getString("model",""));
+      extra.setCompoundDrawablesRelative(null,null,new AgentGlyph(ui,2,26),null);
       extra.setChecked(before.matches(ui.prefs));
       ui.label(fields,"Aquest perfil necessita Pocket. Quan el triïs, només aquest assistent rebrà les preguntes.",14,MUTED);
-    }else{
-      ui.label(fields,"Per afegir una altra IA, tria un proveïdor als ajustos de l’assistent i desa’l com a perfil de Pocket.",14,MUTED);
+    }
+    Button addAssistant=null;
+    if(other!=PocketRelay.INDEX){
+      addAssistant=ui.button(fields,other==0?"Afegeix un altre assistent":"Configura l’assistent de Pocket",VIOLET,()->{});
+      addAssistant.setCompoundDrawablesRelative(new AgentGlyph(ui,2,24),null,null,null);
+      addAssistant.setCompoundDrawablePadding(ui.dp(5));
     }
     TextView hint=ui.label(fields,"Canviar un identificador esborra la còpia del xat d’aquell perfil al rellotge. El xat del servidor es conserva.",14,PEACH);
+    hint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
     final CheckBox include=extra;
     AlertDialog dialog=new AlertDialog.Builder(ui).setTitle("Agents i perfils").setView(scroll)
       .setNegativeButton("Cancel·la",null).setPositiveButton("Desa a la Mica",null).show();
+    if(ui.getResources().getConfiguration().screenWidthDp<360)
+      dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.WRAP_CONTENT);
+    dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setAllCaps(false);
+    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setAllCaps(false);
+    hint.addOnLayoutChangeListener((view,l,t,r,d,ol,ot,or,od)->{
+      if(od>ot&&d-t!=od-ot)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    });
+    if(addAssistant!=null)addAssistant.setOnClickListener(v->{
+      if(!available()||!ui.canChangeChannel()||before.external()){
+        hint.setText("Tria primer un agent d’OpenClaw i deixa la Mica desbloquejada.");return;
+      }
+      if(!a.getText().toString().trim().equals(before.first)||!b.getText().toString().trim().equals(before.second)||
+          include!=null&&include.isChecked()!=before.matches(ui.prefs)){
+        hint.setText("Desa primer els canvis a la Mica. Després torna a obrir els perfils.");return;
+      }
+      String[] options=java.util.Arrays.copyOfRange(Brain.providers,1,PocketRelay.INDEX);
+      new AlertDialog.Builder(ui).setTitle("Assistent de Pocket").setItems(options,(d,i)->{
+        if(!available()||!ui.canChangeChannel()){hint.setText("Revisa el perfil i la connexió.");return;}
+        dialog.dismiss();ui.openExtraProvider(i+1);
+      }).setNegativeButton("Torna",null).show();
+    });
     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
       String first=a.getText().toString().trim().toLowerCase(Locale.ROOT);
       String second=b.getText().toString().trim().toLowerCase(Locale.ROOT);

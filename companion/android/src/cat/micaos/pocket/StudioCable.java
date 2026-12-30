@@ -21,7 +21,7 @@ final class StudioCable {
   private final Button button;
   private UsbDevice attached;
   private volatile StudioSerial port;
-  private boolean closed,opening;
+  private boolean closed,opening,wantsUsb;
   private int generation;
 
   private void explain(String message){
@@ -49,10 +49,13 @@ final class StudioCable {
     update();
   }
   boolean active(){return port!=null;}
-  boolean wired(){return attached!=null;}
+  // Keep the user's choice on permission denial, detach and failed discovery.
+  // A retry must never silently use the radio, possibly on a different watch.
+  boolean wired(){return wantsUsb;}
   private void update(){
     button.setText(active()?"USB ✓":opening?"…":wired()?"USB !":"USB");
-    button.setContentDescription(active()?"Connexió USB activa. Canvia de connexió":"Envia per cable USB");
+    button.setContentDescription(active()?"Connexió USB activa. Canvia de connexió":opening?
+      "Connectant per USB":wired()?"Sense connexió USB. Torna-ho a provar o canvia de canal":"Envia per cable USB");
     button.setEnabled(!opening);
   }
   void choose(){
@@ -60,13 +63,14 @@ final class StudioCable {
     if(wired()){
       new AlertDialog.Builder(ui).setTitle("Connexió del catàleg i del taller")
           .setMessage(active()?"S’està utilitzant el cable.":"El cable s’ha desconnectat. Torna a connectar-lo o canvia de canal.")
-          .setNegativeButton("Bluetooth o Wi-Fi",(d,w)->{disconnect();attached=null;update();changed.run();})
+          .setNegativeButton("Bluetooth o Wi-Fi",(d,w)->{disconnect();wantsUsb=false;attached=null;update();changed.run();})
           .setPositiveButton(active()?"Continua per USB":"Torna-ho a provar",(d,w)->{if(!active())request();})
           .show();
     }else request();
   }
   private void request(){
-    if(UsbService.busy()){explain("Espera que acabi l’actualització.");return;}
+    wantsUsb=true;
+    if(UsbService.busy()){failed("Espera que acabi l’actualització.");return;}
     try{
       UsbDevice found=UsbPort.find(manager);
       attached=found;
@@ -76,7 +80,7 @@ final class StudioCable {
       PendingIntent result=PendingIntent.getBroadcast(ui,found.getDeviceId(),
           new Intent(grant).setPackage(ui.getPackageName()),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
       manager.requestPermission(found,result);
-    }catch(IOException e){explain(e.getMessage());}
+    }catch(IOException e){failed(e.getMessage());}
     catch(RuntimeException e){failed("Android no ha pogut obrir el port USB.");}
   }
   private void connect(){
@@ -125,9 +129,10 @@ final class StudioCable {
       try{
         Object reply=Boolean.TRUE;
         if(frames!=null){
-          for(byte[] frame:frames){
+          for(int i=0;i<frames.length;){
             if(link!=port)throw new IOException();
-            link.send(frame);
+            if(frames.length==1)link.send(frames[i++]);
+            else i=link.chunks(frames,i);
           }
         }else{
           JSONArray lines=new JSONArray();

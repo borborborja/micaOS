@@ -218,7 +218,8 @@ static void talk_from_face(){
   if(assistant_mobile() || (assistant_node(n) && n.chat)){
     MDiag::record(MDiag::Gesture,4);
     assistant_hold(true);
-  }else if(!assistant_node(n) && WatchClaw::paired() && !WatchClaw::active()){
+    tapMic=pressing && fabsf(halo_finger.x0-153)<=38;
+  }else if(!n.profiles.viaPhone() && !assistant_node(n) && WatchClaw::paired() && !WatchClaw::active()){
     voiceWifi.review();
   }
 }

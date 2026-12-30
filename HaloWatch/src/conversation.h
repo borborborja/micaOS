@@ -11,6 +11,7 @@ namespace Mica::Conversation {
 // One bounded, local reading copy per destination. OpenClaw maintains the
 // authoritative context. These quotes are never fed back as commands.
 constexpr unsigned depth=8;
+constexpr unsigned standalone=Agents::slots, destinations=standalone+1;
 struct Turn {
   char question[1025],reply[Answer::limit+1];
   static bool copy(char *out,size_t cap,const char *in){
@@ -37,14 +38,19 @@ struct Thread {
   }
 };
 struct Archive {
-  Thread threads[Agents::slots];
+  Thread threads[destinations];
+  uint32_t owner;
   // Lengths are bounded by the fixed fields and checked before any copy.
-  // Persist only the used text, not 69 kB of mostly empty storage.
-  static constexpr size_t capacity=4+sizeof(threads);
+  // Write the beta 14 format when only node profiles have messages.
+  static constexpr size_t capacity=8+sizeof(threads);
+  static constexpr size_t empty=4+Agents::slots;
   size_t encode(uint8_t *out) const {
-    memcpy(out,"MCH1",4);
+    const bool extended=threads[standalone].count;
+    memcpy(out,extended?"MCH2":"MCH1",4);
     size_t n=4;
-    for(const auto &t:threads){
+    if(extended)for(unsigned i=0;i<4;i++)out[n++]=uint8_t(owner>>(i*8));
+    for(unsigned j=0;j<(extended?destinations:Agents::slots);++j){
+      const auto &t=threads[j];
       out[n++]=t.count;
       for(unsigned i=0;i<t.count;++i){
         const auto &p=t.turns[i];
@@ -57,11 +63,17 @@ struct Archive {
     return n;
   }
   bool decode(const uint8_t *in,size_t n){
-    if(n<4 || n>capacity || memcmp(in,"MCH1",4))return false;
+    if(n<empty || n>capacity)return false;
+    const bool extended=!memcmp(in,"MCH2",4);
+    if(extended?n<8+destinations:memcmp(in,"MCH1",4)!=0)return false;
     size_t at=4;
-    for(auto &t:threads){
-      if(at==n || in[at]>depth)return false;
+    owner=0;
+    if(extended)for(unsigned i=0;i<4;i++)owner|=uint32_t(in[at++])<<(i*8);
+    for(unsigned j=0;j<destinations;++j){
+      auto &t=threads[j];
       memset(&t,0,sizeof(t));
+      if(j==standalone&&!extended)break;
+      if(at==n || in[at]>depth)return false;
       const unsigned count=in[at++];
       for(unsigned i=0;i<count;++i){
         auto field=[&](char *dst,size_t cap){
@@ -86,7 +98,18 @@ class Journal {
   struct Area {Archive data;Turn next;Answer::Text incoming;};
   Area *area=nullptr;
   uint32_t version=0;
+  uint32_t destination=0;
   bool dirty=false;
+  void reconcile(){
+    auto &data=area->data;
+    if(destination && data.owner!=destination){
+      if(data.threads[standalone].count){
+        memset(&data.threads[standalone],0,sizeof(Thread));
+        ++version;dirty=true;
+      }
+      data.owner=destination;
+    }
+  }
   void publish(unsigned slot){
     area->data.threads[slot].push(area->next);
     ++version;dirty=true;
@@ -99,15 +122,22 @@ class Journal {
   }
   static constexpr size_t bytes(){return sizeof(Area);}
   bool available()const{return area;}
+  // Pocket supplies a random, non-secret configuration id. A new endpoint
+  // must never inherit the text of the previous standalone assistant.
+  void identify(uint32_t id){
+    if(!area || !id)return;
+    std::lock_guard<std::mutex> hold(guard);
+    destination=id;reconcile();
+  }
   void add(unsigned slot,const char *question,const char *reply){
-    if(!area||slot>=Agents::slots)return;
+    if(!area||slot>=destinations)return;
     std::lock_guard<std::mutex> hold(guard);
     if(area->next.set(question,reply))publish(slot);
     memset(&area->next,0,sizeof(Turn));
   }
   // Fragment assembly lives in Answer, never on a radio task's small stack.
   void capture(unsigned slot,Answer &question,Answer &reply){
-    if(!area||slot>=Agents::slots)return;
+    if(!area||slot>=destinations)return;
     std::lock_guard<std::mutex> hold(guard);
     auto &scratch=area->incoming;
     bool ok=!question.copy(scratch)||Turn::copy(area->next.question,sizeof(area->next.question),scratch.value);
@@ -116,20 +146,20 @@ class Journal {
     memset(scratch.value,0,sizeof(scratch.value));
     memset(&area->next,0,sizeof(Turn));
   }
-  void clear(unsigned slot=Agents::slots){
+  void clear(unsigned slot=destinations){
     if(!area)return;
     std::lock_guard<std::mutex> hold(guard);
-    if(slot>=Agents::slots)memset(&area->data,0,sizeof(Archive));
+    if(slot>=destinations){memset(&area->data,0,sizeof(Archive));area->data.owner=destination;}
     else memset(&area->data.threads[slot],0,sizeof(Thread));
     ++version;dirty=true;
   }
   unsigned count(unsigned slot,uint32_t &stamp){
     std::lock_guard<std::mutex> hold(guard);
     stamp=version;
-    return area && slot<Agents::slots?area->data.threads[slot].count:0;
+    return area && slot<destinations?area->data.threads[slot].count:0;
   }
   bool snapshot(unsigned slot,Thread &out,uint32_t &stamp){
-    if(!area || slot>=Agents::slots)return false;
+    if(!area || slot>=destinations)return false;
     std::lock_guard<std::mutex> hold(guard);
     stamp=version;out=area->data.threads[slot];return out.count;
   }
@@ -151,7 +181,8 @@ class Journal {
     std::lock_guard<std::mutex> hold(guard);
     // A pairing change or deletion while mounting wins over the disk.
     if(dirty)return true;
-    if(!area->data.decode(data,size)){memset(&area->data,0,sizeof(Archive));return false;}
+    if(!area->data.decode(data,size)){memset(&area->data,0,sizeof(Archive));area->data.owner=destination;return false;}
+    reconcile();
     ++version;return true;
   }
 };

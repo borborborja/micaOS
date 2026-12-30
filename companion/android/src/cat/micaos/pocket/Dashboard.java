@@ -75,7 +75,17 @@ final class Dashboard {
   void build(LinearLayout body){
     signature=key();
     final boolean on=link.connected||link.limited(), working=link.busy(), keeping=WristService.keeping(link);
+    boolean upgrade=m.pocketOta&&link.installed!=null&&link.installed.pocketOtaAvailable();
     final WatchSettings w=link.settings;
+    if(m.cableHere){
+      LinearLayout cable=m.put(body,group(LinearLayout.VERTICAL),3);
+      cable.setBackground(m.shape(0xff16292e,20));cable.setPadding(dp(16),dp(10),dp(16),dp(15));
+      TextView label=text(cable,"Cable USB detectat",19,SKY);
+      label.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+      text(cable,"Desbloqueja la Mica per instal·lar-hi mascotes, esferes i apps.",15,INK);
+      m.button(cable,"Envia contingut per USB",MINT,()->m.openWorkshop("store",true));
+      m.button(cable,"Actualització i formatatge",INK,m::openUpdates);
+    }
     LinearLayout hero=m.put(body,group(LinearLayout.VERTICAL),3);
     int[] colors={0xff203d39,0xff152e2c,0xff122824};
     GradientDrawable bg=new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors);
@@ -99,6 +109,8 @@ final class Dashboard {
     text(info,note,14,0xffc1dbd5);
     int side=m.getResources().getConfiguration().screenWidthDp<370?98:125;
     device.addView(new PocketArt(m,DEVICE,MINT),dp(side),dp(137));
+    if(upgrade&&link.connected&&!link.watchLocked&&!link.limited())
+      m.button(hero,"Comprova la beta "+UsbFirmware.BETA+" · OTA",MINT,m::checkPocketUpdate);
     Button connect=m.button(hero,on?"Desconnecta":working?"Cancel·la la connexió":link.lan.automatic()?"Connecta la Mica":"Connecta per Bluetooth",on||working?INK:MINT,()->{
       if(on||working)m.disconnect();else if(link.lan.automatic())link.connectKnown();else m.connect();
     });
@@ -139,8 +151,7 @@ final class Dashboard {
     action(body,APPS,MINT,"Catàleg","Instal·la per USB, Bluetooth o Wi-Fi",()->m.openWorkshop("store"));
     action(body,FACE,VIOLET,"Taller","Crea i edita mascotes, esferes i apps",()->m.openWorkshop("pets"));
     title(body,"Sistema");
-    boolean upgrade=m.pocketOta&&link.installed!=null&&link.installed.pocketAvailable();
-    action(body,USB,upgrade?MINT:PEACH,"Actualització i formatatge",upgrade?
+    if(!m.cableHere)action(body,USB,upgrade?MINT:PEACH,"Actualització i formatatge",upgrade?
       "OTA disponible · beta "+UsbFirmware.BETA:link.installed==null?"OTA per Bluetooth o cable USB":
       "Instal·lada "+link.installed.title()+" · OTA i USB",m::openUpdates);
     action(body,NOTES,SKY,"Còpies i restauració","Desa, comparteix o recupera dades",()->m.openBackups(false));

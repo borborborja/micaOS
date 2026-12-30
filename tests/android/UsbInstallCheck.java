@@ -70,6 +70,20 @@ final class UsbInstallCheck {
   }
   void run()throws Exception{
     updates();
+    if(java.util.Arrays.asList(test.getTargetContext().getAssets().list("")).contains("pocket.header")){
+      UpdateActivity review=(UpdateActivity)test.startActivitySync(new Intent(test.getTargetContext(),UpdateActivity.class)
+        .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("checkIncluded",true));
+      try{
+        for(int i=0;i<150&&ui(()->review.working);i++)Thread.sleep(100);
+        ui(()->{
+          View root=review.getWindow().getDecorView();
+          require(find(root,TextView.class,"Signatura verificada")!=null &&
+            find(root,Button.class,"Envia per ")==null && !UsbService.busy(),
+            "The dashboard shortcut must verify locally and never install by itself");
+          return true;
+        });
+      }finally{test.runOnMainSync(review::finish);test.waitForIdleSync();}
+    }
     page=(UsbInstall)test.startActivitySync(new Intent(test.getTargetContext(),UsbInstall.class)
         .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
     try{

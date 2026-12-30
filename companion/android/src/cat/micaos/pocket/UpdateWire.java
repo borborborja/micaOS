@@ -17,6 +17,7 @@ final class UpdateWire {
     }
     String title(){return name(base,beta);}
     boolean pocketAvailable(){return beta>0&&base==MINIMUM&&beta<BETA;}
+    boolean pocketOtaAvailable(){return beta>=8&&pocketAvailable();}
   }
   static Version announcement(String payload){
     if(!payload.matches("3[1-9][0-9]{0,8}[.]([1-9][0-9]{0,7}|0)"))return null;

@@ -45,6 +45,7 @@ final class WristVoice {
   }
   void send(byte[] pcm,String language){
     final int choice=mode,token=++generation;
+    final String key=PocketChats.key(link.prefs,link.node);
     final boolean play=spoken;
     mode=0;
     if(!allowed(choice)){
@@ -67,19 +68,21 @@ final class WristVoice {
           },()->token==generation&&allowed(choice));
           result=NodeVoice.quoted(text);
         }else result=link.node.realtime(pcm,play,()->token==generation&&allowed(choice));
-        main.post(()->complete(token,choice,result,null));
+        main.post(()->complete(token,choice,key,result,null));
       }catch(Exception e){
-        main.post(()->complete(token,choice,null,e));
+        main.post(()->complete(token,choice,key,null,e));
       }finally{Arrays.fill(pcm,(byte)0);}
     },"mica-wrist-voice");
     worker.start();
   }
-  private void complete(int token,int choice,PocketRelay.Reply result,Exception error){
+  private void complete(int token,int choice,String key,PocketRelay.Reply result,Exception error){
     try{
       if(token!=generation)return;
       worker=null;
       if(link.watchLocked||!link.connected)return;
-      if(!allowed(choice)){link.send("ATorn interromput · revisa Pocket");link.send("D");return;}
+      if(!allowed(choice)||!key.equals(PocketChats.key(link.prefs,link.node))){
+        link.send("ATorn interromput · revisa Pocket");link.send("D");return;
+      }
       if(error!=null){
         DebugLog.record(Step.ASK_ERROR,DebugLog.error(error));
         String reason=error instanceof ClawNode.Failure?error.getMessage():"Revisa el xat abans de repetir la pregunta.";
@@ -88,6 +91,8 @@ final class WristVoice {
       }
       DebugLog.record(Step.ANSWER,ClawNode.INDEX);
       String text=result.answer.isEmpty()?"Resposta de veu":result.answer;
+      link.chats.page(key).append(new String[]{result.question.isEmpty()?"Nota de veu · Mica":result.question,text});
+      if(link.ui!=null)link.ui.backgroundAnswer(key);
       link.reply(result.question,text);
       if(result.sound.length>0&&link.prefs.getBoolean("read",true))link.speak(result.sound,text);
       else link.send("D");
