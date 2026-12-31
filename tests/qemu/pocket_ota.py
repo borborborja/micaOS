@@ -30,7 +30,9 @@ def run(folder):
                     break
                 time.sleep(0.1)
             assert job.poll() is None and socket.exists()
-            with Machine(flash, sim, uart1=socket) as vm:
+            # Use the same instruction clock as online.py. Parallel translation
+            # can abort the host just as the guest starts verifying the update.
+            with Machine(flash, sim, deterministic=True, uart1=socket) as vm:
                 try:
                     vm.wait(lambda: "MICA USB READY" in vm.trace())
                     job.stdin.write(b"go\n")
@@ -61,7 +63,7 @@ def run(folder):
         finally:
             job.kill()
             job.wait()
-    with Machine(flash, sim, uart1=None) as vm:
+    with Machine(flash, sim, deterministic=True, uart1=None) as vm:
         vm.wait(lambda: "MICA USB READY" in vm.trace())
         print("MICA POCKET OTA rollback PASS", flush=True)
 

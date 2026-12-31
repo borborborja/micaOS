@@ -148,11 +148,13 @@
       const mode=g.voiceState();
       tip=mode&8?"El canvi de ràdio és simulat. Toca «Usa el Wi-Fi» per veure què passa sense el telèfon.":
         mode&4?"Tria com vols rebre la resposta i com vols parlar-hi sense el mòbil.":
-        mode&16?"Conversa de mostra per Wi-Fi. Penja per tornar al mòbil o toca Llegeix per obrir la resposta.":
-        mode&1 && mode&64?"En mode text, toca Llegeix per obrir la resposta. Per sentir-ne la veu, toca el botó de dalt.":
-        state&(1<<17)?"La Mica et respon. Toca Llegeix per passar les pàgines o torna a prémer el personatge per interrompre-la.":
+        mode&16?"Conversa de mostra per Wi-Fi. Llisca per llegir els missatges. Penja per tornar al mòbil.":
+        mode&512?"La Mica prepara la resposta. Pots lliscar per llegir els missatges anteriors.":
+        mode&256 && state&(1<<17)?"Ja pots llegir la resposta dins del xat. Toca «Atura la veu» per seguir llegint en silenci.":
+        mode&2048?"Toca «Xat» per veure els missatges anteriors o mantén premut «Parla» per continuar.":
+        mode&256?"Llisca per llegir la conversa. Mantén premut «Parla» per fer una altra pregunta.":
         state&(1<<16)?"Deixa anar el botó o el personatge i espera la resposta de mostra.":
-        "Prem la mascota o BOOT per parlar. Toca Bluetooth per triar text, veu o Wi-Fi. La conversa és de mostra.";
+        "Prem la mascota o BOOT per parlar. Toca l’engranatge per triar el xat i la veu. La conversa és de mostra.";
     } else if(g.wifiPage()){
       route=49;label="Wi-Fi · Simulació";
       tip="Són xarxes de mostra. Prova el teclat amb una clau inventada de vuit caràcters o més.";

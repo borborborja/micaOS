@@ -26,6 +26,8 @@ async function demo(t,width=1280,height=840,mobile=false) {
     }
   };
   const rect=()=>canvas.boundingBox();
+  const voice=(mask,expected=mask)=>page.waitForFunction(([m,v])=>
+    (Number(document.querySelector("canvas").dataset.voice)&m)===v,[mask,expected]);
   const finger=async(x,y,release=false)=>{
     const b=await rect();
     await page.mouse.move(b.x+x*b.width/466,b.y+y*b.height/466);
@@ -42,7 +44,7 @@ async function demo(t,width=1280,height=840,mobile=false) {
     await button.click();
   };
   await wait(256);
-  return {page,canvas,read,wait,go,rect,finger};
+  return {page,canvas,read,wait,voice,go,rect,finger};
 }
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 test("offline watch code renders at native dimensions, supports keyboard and customization",async t=>{
@@ -79,8 +81,8 @@ test("offline watch code renders at native dimensions, supports keyboard and cus
   await wait(0x1ff,388);
   assert.equal(await page.locator("#name").inputValue(),"Mica");
 });
-test("real touch recognizer handles swipes, presses, speech and cancel",async t=>{
-  const {page,rect,finger,go,wait}=await demo(t);
+test("real touch recognizer handles swipes, chat during speech, scroll, stop and follow-up",async t=>{
+  const {page,rect,finger,go,wait,voice,read}=await demo(t);
   const b=await rect();
   await finger(378,237);
   for(let i=0;i<10;i++){
@@ -101,13 +103,24 @@ test("real touch recognizer handles swipes, presses, speech and cancel",async t=
   await wait(1<<16);
   await pause(200);
   await page.mouse.up();
+  await voice(256|512);
   await wait(1<<17);
-  await finger(166,381,true);
-  await wait(1<<26);
-  await finger(340,368,true);
-  await wait(1<<27);
-  await finger(233,367,true);
-  await wait(1<<26,0);
+  await voice(256|512|64,256|64);
+  assert.equal((await read())&(1<<26),0,"the reply is inline, without opening the reader");
+  await finger(233,383,true);
+  await wait(3<<16,0);
+  await voice(256);
+  await finger(347,385,true);
+  await voice(256|1024);
+  await finger(119,385,true);
+  await voice(256|1024,256);
+  await finger(233,383);
+  await wait(1<<16);
+  await pause(500);
+  await page.mouse.up();
+  await wait(1<<17);
+  await voice(256|512|1024,256|1024);
+  assert.equal((await read())&(1<<26),0);
   await go(20);
   await wait(256|(3<<16),256);
   await go(32);
@@ -404,15 +417,13 @@ test("alarm pairing, one-shot and daily recurrence, Stop and Snooze on either si
   await page.locator("#wakeDailyOff").waitFor({state:"hidden"});
 });
 test("voice settings, silent reply, Wi-Fi warning, cancel and Bluetooth return",async t=>{
-  const {page,go,finger,wait}=await demo(t);
-  const voice=(mask,expected=mask)=>page.waitForFunction(([m,v])=>
-    (Number(document.querySelector("canvas").dataset.voice)&m)===v,[mask,expected]);
+  const {page,go,finger,wait,voice}=await demo(t);
   await go(0);await wait(1024);await voice(32);
   await pause(500);await finger(233,46,true);await voice(4);
   await finger(313,107,true);await voice(1);
   await finger(233,386,true);await voice(4,0);
   await finger(233,155);await wait(1<<16);await pause(220);await page.mouse.up();
-  await voice(64);await wait(3<<16,0);
+  await voice(64|256);await wait(3<<16,0);
   await finger(233,46,true);await voice(4);
   await finger(233,305,true);await voice(8|128);
   await finger(233,386,true);await voice(8|16|128,128);

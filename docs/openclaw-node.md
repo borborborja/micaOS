@@ -136,6 +136,12 @@ Si veus **Llegeix** amb un avís de Pocket, obre’l per consultar què cal revi
 
 A **Xat** veuràs els missatges seguits per defecte. El text pendent es queda al perfil original quan canvies d’agent. Pocket manté a la memòria fins a 24 torns per conversa. Pots tancar el teclat per llegir més missatges.
 
+| Última pregunta i resposta | Xat continu |
+|---|---|
+| <img src="previews/pocket-chat-last.png" width="240" alt="L’última pregunta i el botó Mostra tot el xat"> | <img src="previews/pocket-chat-thread.png" width="240" alt="Les dues preguntes sobre el tren i les respostes al mateix fil"> |
+
+Les captures fan servir el mateix exemple del tren per comparar les vistes. El mòbil i el rellotge mantenen historials locals independents.
+
 - Per veure només l’últim torn, toca **⋯ → Vista · Xat continu → Última pregunta i resposta**. Toca **Mostra tot el xat** per recuperar els missatges anteriors.
 - Amb el micròfon pots triar **Dicta i revisa el text** o **Parla i envia**. Amb el dictat, el text s’afegeix al final de l’esborrany.
 - Toca la mascota d’una resposta i tria **Desa al diari** per conservar el text. **Esborra la conversa d’aquest perfil** esborra els missatges temporals d’aquest perfil a Pocket. Les còpies del canell i del servidor són independents.

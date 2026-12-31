@@ -67,8 +67,33 @@ test("Home voice hold starts before the transition ends and releasing sends with
     // press verifies that the release reached the recorder.
     g.pointer(x,375,0);tick(1230);
     assert.ok(g.state()&(1<<17));
+    assert.equal(g.voiceState()&(256|512),256,"chat replaces waiting while speech plays");
+    assert.equal(g.state()&(1<<26),0,"the watch does not open a single-reply reader");
     tick(3100);assert.equal(g.state()&(1<<16),0);
   }
+});
+test("Voice chat · send from the face and the chat, select latest turn, restore the thread",async()=>{
+  const {g,tap,tick,visit}=await fixture();
+  const chat=256,waiting=512,scrolled=1024,earlier=2048;
+  const view=()=>g.voiceState()&(chat|waiting|scrolled|earlier);
+  tap(153,375);tick(1000);tap(193,386);
+  assert.equal(view()&(chat|waiting),chat|waiting);
+  tick(1200);assert.equal(view()&(chat|waiting),chat);
+  tap(233,385); // Stop audio without hiding either bubble.
+  assert.equal(g.state()&(3<<16),0);
+  tap(233,385);tick(600); // Talk, then Send.
+  assert.ok(g.state()&(1<<16));
+  tap(193,386);tick(4200);
+  assert.equal(view(),chat|scrolled);
+  tap(317,47);tap(313,257);tap(233,386);
+  assert.equal(view()&(chat|earlier),chat|earlier);
+  tap(148,47);
+  assert.equal(view(),chat|scrolled);
+  tap(119,385);assert.equal(view(),chat);
+  tap(347,385);assert.equal(view(),chat|scrolled);
+  visit(20);tap(253,375);tick(1000);
+  assert.equal(view(),chat|scrolled);
+  assert.equal(g.state()&(3<<16),0,"opening history must not record");
 });
 test("Simulated notes · keep exact frames across pause, ignore extra marks, keep the same clip and disarm the mic",async()=>{
   const {g,tick,tap,visit}=await fixture();

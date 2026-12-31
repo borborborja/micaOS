@@ -146,6 +146,9 @@ void talk(bool down){
 #endif
   if (down) {
     Mica::answer.clear();
+#ifndef MICA_WEB
+    sample.chatReply=false;
+#endif
     sample.listeningAt=millis();sample.status[0]=0;
     sample.speaking=sample.answering=false;sample.streaming=true;
     Demo::speechStart=0;
@@ -220,7 +223,15 @@ void poll(){
       "=Bon dia! Som a 12 graus. A Girona farà sol i a la tarda arribaran alguns núvols. Si surts al matí, et farà servei una jaqueta lleugera. Al migdia la temperatura pujarà una mica. Que tinguis un bon dia!",
       "=Buongiorno! Ci sono 12 gradi. A Girona ci sarà il sole e qualche nuvola nel pomeriggio. Se esci al mattino, porta una giacca leggera. A mezzogiorno farà un po’ più caldo. Buona giornata!"
     });
-    Mica::answer.part((const uint8_t *)reply,strlen(reply));
+    // Simulate Pocket's final q and Z packets while audio is still playing.
+    // A bare Z is reserved for help that opens in the separate reader.
+    Mica::Conversation::PocketTurn turn;
+    char query[96];
+    snprintf(query,sizeof(query),"=%s",script(false));
+    turn.quote((const uint8_t *)query,strlen(query));
+    turn.receive(Mica::Conversation::journal,Mica::Node::status().conversation(),
+                 Mica::answer,(const uint8_t *)reply,strlen(reply));
+    sample.chatReply=turn.visible();
   }
   if (elapsed>=(ui.textOnly()?1100u:4000u)) {
     sample.streaming=sample.answering=false;
@@ -604,8 +615,15 @@ API(render) uint32_t *render(int elapsed) {
   return Demo::pixels;
 }
 API(voiceState) uint32_t voiceState() {
+#ifndef MICA_WEB
+  const auto &chat=WatchClaw::active()?callView:chatView;
+  const bool visible=assistantShown && !assistantSettings && !voiceWifi.active() && chat.active();
+  const unsigned conversation=visible?(256u|(chat.waiting()<<9)|((chat.position()>0)<<10)|(chat.earlier()<<11)):0u;
+#else
+  constexpr unsigned conversation=0;
+#endif
   return ui.speech|(assistantSettings<<2)|(voiceWifi.active()<<3)|(WatchClaw::active()<<4)|
-    (assistant_mobile()<<5)|(Mica::answer.ready()<<6)|(Phone::sample.mode==Phone::Connected?128u:0);
+    (assistant_mobile()<<5)|(Mica::answer.ready()<<6)|(Phone::sample.mode==Phone::Connected?128u:0)|conversation;
 }
 API(state) uint32_t state() {
   return (ui.face&3)|(ui.pixel<<2)|(ui.color<<3)|(uint32_t(watch_language())<<6)|(halo_nav_on_face()<<8)|

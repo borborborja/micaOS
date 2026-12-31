@@ -1,5 +1,28 @@
 # Validació de micaOS
 
+## Pocket 0.9.0-rc15.19 · El xat de veu al rellotge
+
+[Activa el xat continu](openclaw-node.md#xat-continu-al-canell) · [Tria la durada de l’historial](openclaw-node.md#historial-al-rellotge) · [Envia la beta al rellotge](pocket-copies-ota.md)
+
+- Tres compilacions aïllades han produït els mateixos quatre fitxers de programari. L’APK `cat.micaos.android` té el codi 35 i el certificat de la beta 18. El firmware ocupa 3.305.168 bytes. El paquet signat inclòs a l’APK i a Mica Web coincideix byte a byte amb el fitxer OTA.
+- A Android 16 hem instal·lat la beta 19 sobre la 18 i hem reiniciat l’emulador. Es conserven l’UID, la preferència de vista, dues llistes de prova, una gravació i el text associat. El servei es reprèn quan estava activat i es manté aturat quan estava desactivat. A Android 14 han passat els deu grups de proves, inclosa la recuperació del fil i l’esborrany amb **Mostra tot el xat**.
+- Hem simulat el dit al micròfon de l’esfera, a la mascota d’**Assistent** i a **Parla**. Amb Pocket, l’ESP32-S3 emulat i un servidor OpenClaw local amb àudio de prova, les cinc consultes han mostrat el xat abans del senyal de final d’àudio. N’hem fet tres amb Android bloquejat amb PIN i en repòs profund, amb el servei autoritzat.
+- Hem verificat l’anunci de versió en una reconnexió sense perfil sincronitzat, la recepció de text fragmentat, l’activitat de l’agent, el canvi a Wi-Fi directe i la separació dels perfils després de reiniciar. Les proves de pantalla cobreixen el desplaçament, el botó **Xat** des de l’últim torn, l’aturada de la veu, l’escriptura i el fil temporal de Mica Pont.
+- A Pocket hem comprovat que la drecera **Comprova la beta 19 · OTA** apareix amb la beta 18 enllaçada i desbloquejada. S’amaga amb el bloqueig actiu i quan ja s’ha actualitzat. A la demostració del navegador hem simulat l’enviament des de l’esfera i des del xat, l’aturada de la veu i el canvi de vista. Reobrir el fil amb un toc al nom deixa el micròfon apagat.
+- Les 46 proves de Mica Web i els enllaços amb el rellotge han passat. Hem comprovat la guia sense connexió a set amplades de pantalla. A l’ESP32-S3 emulat hem verificat la vinculació de la xarxa local i la restauració per USB i Bluetooth després d’un reinici. El controlador Bluetooth virtual d’Android ha reprès el vincle xifrat i ha recuperat el diagnòstic del rellotge.
+- Hem provat l’OTA extreta de l’APK a l’ESP32-S3 emulat. El rellotge ha rebutjat una signatura incorrecta i ha permès repetir l’enviament interromput. Hem comparat la partició escrita amb la imatge signada i n’hem comprovat l’arrencada. Un tall abans de validar-la ha recuperat la imatge anterior. En la prova de recuperació s’han conservat la configuració, una xarxa privada de prova, una gravació i una aplicació local.
+- Un primer intent s’ha interromput al 100 % amb un error de memòria de QEMU a l’amfitrió. La transferència completa i la recuperació han passat dues vegades amb el mateix APK, una amb la configuració inicial i una altra amb `-icount 3`.
+
+| Fitxer | SHA-256 |
+|---|---|
+| Mica Pocket | `f74411e39c418c4dcef54060a52358c3bc2fea132fe945906283df972084fb76` |
+| Firmware | `4bc0bd03d0be3324709de5fb02a9479d6c3a19f68bb9d266d9d93f07101791ec` |
+| Paquet OTA | `7e1808c7046c1d661f14a0e22c8c75758effe336125295d8edeb6d50e6e00b36` |
+| Mica Web | `45f9d7bab81166ac2f01b4be85b1bbfd15dbffdc216c6a27f8241c626275ba83` |
+| Guia sense connexió | `d1edb8f006bc6e0e99b114de980717767545d3ed45f3edc1f414f2eededd7a50` |
+
+Aquestes proves utilitzen emuladors, un model de prova, àudio sintètic i xarxa local. Queda pendent comprovar la placa física, el micròfon i el servidor de l’usuari. Si el proveïdor no retorna la transcripció, el rellotge mostra **Nota de veu**.
+
 ## Pocket 0.9.0-rc15.18 · Agents, mascotes i activitat del xat
 
 [Tria els perfils](openclaw-node.md#agents-i-perfils) · [Segueix les tasques](openclaw-node.md#què-està-fent-lagent) · [Assigna una mascota](taller.md#porta-la-al-canell) · [Actualitza el rellotge](pocket-copies-ota.md)
