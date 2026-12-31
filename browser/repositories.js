@@ -42,8 +42,8 @@ const MicaRepositories=(()=>{
     });
     return {name,url,builtin:url===builtin,items};
   }
-  async function get(url,limit){
-    const cancel=new AbortController(),timer=setTimeout(()=>cancel.abort(),15000);
+  async function get(url,limit,cancel=new AbortController(),timeout=15000){
+    const timer=setTimeout(()=>cancel.abort(),timeout);
     try{
       const response=await fetch(url,{signal:cancel.signal,redirect:"error",credentials:"omit",
         referrerPolicy:"no-referrer",cache:"no-store",mode:"cors"});
@@ -59,7 +59,7 @@ const MicaRepositories=(()=>{
       }
       return out.subarray(0,used);
     }catch{throw Error("No s’ha pogut llegir el repositori. Comprova l’adreça, la connexió i si el servidor permet l’accés des del navegador.")}
-    finally{clearTimeout(timer)}
+    finally{clearTimeout(timer);cancel.abort()}
   }
   function create(remote){
     const included=parse(builtin,index),repos=new Map([[builtin,included]]);
@@ -98,5 +98,5 @@ const MicaRepositories=(()=>{
       return btoa(out);
     };
   }
-  return {create,address,valid};
+  return {create,address,valid,fetchBytes:get};
 })();

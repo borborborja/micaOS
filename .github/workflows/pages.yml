@@ -1,4 +1,4 @@
-name: micaOS · refresh the web installer
+name: micaOS · website, watch manager and USB installer
 
 on:
   workflow_dispatch:
@@ -43,6 +43,7 @@ jobs:
           flags=()
           [[ "$version" != *-rc* ]] || flags+=(--candidate)
           python3 tools/refresh_web.py build/installer "${flags[@]}"
+          python3 tools/website.py build/installer build/site --pinned
       - name: Exercise browser verification, compressed downloads and signed recovery
         run: |
           if command -v google-chrome >/dev/null; then
@@ -51,9 +52,10 @@ jobs:
             npm exec --prefix installer -- playwright-core install --with-deps chromium
           fi
           node --test installer/test/updates.test.mjs
+          MICA_SITE_TEST=1 node --test --test-concurrency=2 installer/test/website.test.mjs installer/test/watch-link.test.mjs
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         with:
-          path: build/installer/
+          path: build/site/
 
   publish:
     needs: prepare
@@ -66,6 +68,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy installer
+      - name: Deploy the project, watch manager and installer
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

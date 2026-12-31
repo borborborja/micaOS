@@ -21,12 +21,20 @@
     <h3>Notes de la Mica</h3>
     <p>Obre les gravacions i les marques del canell. Per a notes llargues també pots baixar l’àudio Ogg amb el panell Wi-Fi.</p>
     <button class="pk-primary" id="webNotes">Llegeix per Bluetooth</button>
+    <div id="cableNotes" hidden>
+     <p class="pk-hint">El cable utilitza el permís de còpia del rellotge. La web llegirà els fitxers i mostrarà només les gravacions en aquesta pestanya.</p>
+     <button class="pk-primary" id="readCableNotes" type="button">Llegeix les notes per USB</button>
+     <button class="pk-secondary" id="stopCableNotes" type="button" hidden>Atura la lectura</button>
+     <p class="pk-hint" id="cableNotesInfo" role="status" hidden></p>
+     <div id="cableRecordings"></div>
+    </div>
     <button class="pk-secondary" data-tab="access">Utilitza el punt d’accés</button>
   </div>
   <div class="pk-card">
     <h3>Al navegador</h3>
     <p>Obre una gravació Ogg o WAV per escoltar-la, consultar-ne les marques i preparar una nota.</p>
     <button class="pk-secondary" id="webOpenAudio">Obre un àudio</button>
+    <p class="feedback" id="audioProblem" role="status" hidden></p>
     <button class="pk-secondary" data-go="1">Gravadora virtual</button>
   </div>
 </section>
@@ -37,14 +45,8 @@
     <p id="webBuildNote"></p>
     <button class="pk-secondary" data-tab="backup">Fes una còpia abans d’actualitzar</button>
   </div>
-  <div class="pk-card">
-    <h3>Actualitza sense cable</h3>
-    <p>Al punt d’accés, obre <b>Actualització i formatatge</b>, tria el paquet signat i compara el codi amb el de la pantalla. La Mica et demanarà confirmació.</p>
-    <button class="pk-primary" data-tab="access">Obre el panell Wi-Fi</button>
-    <p>Per enviar la versió inclosa a Pocket, al mòbil ves a <b>Actualització i formatatge → Actualitza per OTA</b>.</p>
-  </div>
   <div class="pk-card" id="bleUpdate">
-    <h3>Envia un paquet signat</h3>
+    <h3>Actualitza per Bluetooth o USB</h3>
     <div id="fwBundle" hidden>
       <p>La web inclou el mateix firmware que Pocket. Si tens la beta 8 o posterior, el pots enviar directament. Per a versions anteriors, actualitza primer per USB amb Pocket.</p>
       <button class="pk-primary" id="fwUse">Tria la versió inclosa</button>
@@ -52,11 +54,17 @@
     </div>
     <p id="fileKinds">Tria el fitxer .mica per a la Waveshare 1.75C. Es comprovaran la signatura, la versió i l’empremta abans d’enviar-lo.</p>
     <label>Paquet de micaOS<input type="file" id="fwFile" accept=".mica"></label>
-    <p id="fwReview" class="pk-hint" hidden></p>
+    <p id="fwReview" class="pk-hint" role="status" hidden></p>
     <button class="pk-primary" id="fwBLE">Comprova per Bluetooth</button>
     <button class="pk-secondary" id="fwUSB">Comprova per USB</button>
     <p id="fwTransfer" role="status" hidden></p>
     <button class="pk-danger" id="fwCancel" hidden>Atura l’enviament</button>
+  </div>
+  <div class="pk-card">
+    <h3>Actualitza per Wi-Fi</h3>
+    <p>Al punt d’accés, obre <b>Actualització i formatatge</b>, tria el paquet signat i compara el codi amb el de la pantalla. La Mica et demanarà confirmació.</p>
+    <button class="pk-secondary" data-tab="access">Obre el panell Wi-Fi</button>
+    <p>Per enviar la versió inclosa a Pocket, al mòbil ves a <b>Actualització i formatatge → Actualitza per OTA</b>.</p>
   </div>
   <div class="pk-card" id="installerCard">
     <h3>Actualitza per USB</h3>
@@ -101,6 +109,7 @@
   <div class="pk-card"><h3>Estat de la Mica</h3>
     <dl id="webHealth"></dl>
     <button class="pk-primary" id="webLogs">Desa l’informe del rellotge</button>
+    <button class="pk-secondary" id="webLogsCable" hidden>Desa l’estat per USB</button>
     <p id="webReport" class="pk-hint" role="status"></p>
     <p>Activa <b>Diagnòstic</b> a la Mica abans de reproduir el problema. El registre no inclou veus, textos ni claus. Amb Pocket pots combinar-lo amb el del mòbil.</p>
     <button class="pk-secondary" data-tab="access">Informe des del punt d’accés</button>

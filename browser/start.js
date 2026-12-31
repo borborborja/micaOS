@@ -19,6 +19,8 @@ function showTab(next,sub,physical=physicalStudio){
   if(next==="studio" && physical!==physicalStudio && studio?.dirtyHome &&
      !confirm("Descarta els canvis de l’inici i canvia de rellotge?"))return;
   if(!mayLeaveDevice(next,sub))return;
+  if(["notes","paper"].includes(tab)&&!["notes","paper"].includes(next))clearCableNotes();
+  feedback("watchNotice");
   if(tab==="ble"&&next!=="ble"){disableWrist();watchFiles.changedTab()}
   if(tab==="studio"&&next!=="studio")studio?.visible(false);
   if(tab==="paper"&&next!=="paper")paper.close();
@@ -43,9 +45,9 @@ function showTab(next,sub,physical=physicalStudio){
   if(tab==="transfer")transferOptions();
   if(tab==="ble"&&radio?.verified)transferOptions("bt-");
   if(tab==="voice"||tab==="transfer"||tab==="ble")refreshBridge();
-  if(matchMedia("(max-width:880px)").matches)
-    $(next==="studio" && sub==="arrange"?"studio":"toolbox").scrollIntoView({block:"start"});
-  else if(scrollY>60)window.scrollTo({top:0});
+  if(matchMedia("(max-width:880px)").matches&&next==="studio"&&sub==="arrange")
+    $("studio").scrollIntoView({block:"start"});
+  else window.scrollTo({top:0});
 }
 function suspend(){
   if(!g)return;
@@ -61,11 +63,13 @@ const [guest,state,vaultInfo]=await Promise.all([
 ]);
 revision=vaultInfo.revision||"";vaultDamaged=vaultInfo.damaged===true;
 setupSettings();setupControls();setupVoice();notes.setup();paper.setup();audioImport.setup();agenda.setup();setupHome();setupProfiles();setupTransfer();
+if(website)putSettings(guest,{...settings(guest),lang:siteLanguage==="es"?1:0});
 installGuest(guest);showState(state);setupBluetooth();profileLabel();
 if(vaultInfo.error)feedback("profileReport",vaultInfo.error,true);
 if(direct)prepareDirect();
 for(const button of all("[data-tab]"))button.onclick=()=>showTab(button.dataset.tab,button.dataset.sub);
 setupManager();
+website?.apply();
 $("prepareNetworks").onclick=()=>{
   showTab("settings");
   if(tab!=="settings")return;
@@ -73,15 +77,20 @@ $("prepareNetworks").onclick=()=>{
   $("wifiOptions").scrollIntoView({block:"start"});
 };
 $("arrangeHome").onclick=()=>{
-  if(wristDraft && !radio?.verified)showTab("ble");
-  else showTab("studio","arrange",!!radio?.verified);
+  if(wristDraft && !activeWatch())showTab("ble");
+  else showTab("studio","arrange",!!activeWatch());
 };
-if(location.hash==="#calendari"){showTab("agenda");go(48)}
-else if(location.hash==="#wifi"){showTab("settings");$("wifiOptions").open=true;go(49)}
-else if(location.hash==="#ordena")showTab("studio","arrange",false);
-else if(direct&&["#usb","#bluetooth"].includes(location.hash)){showTab(location.hash==="#usb"?"transfer":"ble");window.scrollTo({top:0})}
-else {showTab("start");window.scrollTo({top:0})}
-window.addEventListener("pagehide",()=>{suspend();disconnectBLE();if(usb)closeUSB()});
+function initialPage(){
+  const route={"#usb":"transfer","#bluetooth":"ble","#wifi-panel":"access","#update":"update","#backup":"backup","#catalogue":"catalogue"};
+  if(location.hash==="#calendari"){showTab("agenda");go(48)}
+  else if(location.hash==="#wifi"){showTab("settings");$("wifiOptions").open=true;go(49)}
+  else if(location.hash==="#ordena")showTab("studio","arrange",false);
+  else if(direct&&Object.hasOwn(route,location.hash))webAction(route[location.hash]);
+  else showTab("start");
+}
+initialPage();
+if(direct&&!$("embeddedControl"))window.addEventListener("hashchange",initialPage);
+window.addEventListener("pagehide",()=>{suspend();disconnectBLE();disconnectCable();if(usb)closeUSB()});
 window.addEventListener("pageshow",e=>{if(e.persisted)location.reload()});
 window.addEventListener("blur",()=>{if(notes.recording())notes.stop();if(call?.mic)endCall()});
 window.addEventListener("focus",()=>{if(!document.hidden&&!usb)refreshBridge()});
@@ -90,7 +99,7 @@ document.addEventListener("visibilitychange",()=>{
   else{g.webSync(localTime(settings().zone));clockAt=performance.now();prev=0;refreshBridge()}
 });
 function preventLoss(event){
-  if(notes.dirty()||agenda.dirty()||usb||btBusy()||studio?.busy||studio?.dirtyHome||studio?.dirtyTasks||studio?.dirtyBackup||studio?.dirtyWifi||wristDraft||saveWork||activeChanges()||prefsDirty||houseBusy||houseDirty){
+  if(notes.dirty()||agenda.dirty()||usb||btBusy()||linkDirty||linkBusy||studio?.busy||studio?.dirtyHome||studio?.dirtyTasks||studio?.dirtyBackup||studio?.dirtyWifi||wristDraft||saveWork||activeChanges()||prefsDirty||houseBusy||houseDirty){
     event.preventDefault();event.returnValue=true;
   }
 }

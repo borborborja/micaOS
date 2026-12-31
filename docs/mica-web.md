@@ -1,12 +1,16 @@
 # Mica Web
 
-Amb la **1.0.0** pots gestionar el rellotge des de [Mica Web per al navegador](https://github.com/borborborja/micaOS/releases/download/micaOS-v1.0.0/Mica-Web-1.0.0.html) o entrar al **punt d’accés** de la Mica. Tots dos gestors tenen les cinc pestanyes de Pocket. A **Taller → Mascotes**, tria un dels tres perfils per canviar la seva mascota. Amb un firmware anterior comprova primer si hi ha una actualització. La web que va dins del rellotge s’actualitza amb el [firmware](pocket-copies-ota.md).
+Amb **micaOS 1.0.0** pots gestionar el rellotge des de [Mica Web](https://borborborja.github.io/micaOS/Mica-Web.html) sense instal·lar Pocket. La web actual funciona amb el firmware de la 1.0.0. Per a la primera instal·lació en una placa nova, obre l’[instal·lador USB](https://borborborja.github.io/micaOS/install.html).
 
 ## Comença pel rellotge
 
-1. **Amb Bluetooth o USB**, baixa el fitxer HTML de la 1.0.0 i obre’l amb Chrome o Edge en un ordinador compatible. A **Rellotge**, tria com et vols connectar. Si només has fet canvis al rellotge virtual, revisa’ls abans de passar-los a la placa. El nom del dispositiu i l’estat de la connexió indiquen on treballes.
-2. **Amb el punt d’accés**, obre **Apps → Panell web** a la Mica. Escaneja el primer QR per entrar a la seva xarxa. Mantén la connexió encara que el mòbil indiqui que no té internet. Toca el QR del rellotge i escaneja el segon o obre [el panell local](http://192.168.4.1/). Introdueix el PIN temporal. Tanca el panell quan acabis per tornar a Bluetooth o al Wi-Fi habitual.
-3. **Per mantenir la sessió Bluetooth del navegador**, marca **Mantén la connexió**. Evita el tancament després de deu minuts d’inactivitat mentre la pestanya continua oberta. La selecció es descarta quan desconnectes. En un mòbil, el sistema pot suspendre la pestanya. Per mantenir l’enllaç en segon pla utilitza **Sempre connectada** a Pocket.
+Desbloqueja la Mica i tria una connexió. Mica Web demana permís al navegador quan prems el botó de connexió. La capçalera indica si treballes amb el rellotge virtual o amb la Mica per USB o Bluetooth.
+
+- **[USB](https://borborborja.github.io/micaOS/Mica-Web.html#usb)**. Tanca l’instal·lador i el panell Wi-Fi, atura la gravadora i desactiva el Bluetooth del rellotge. Connecta un cable de dades. Obre Mica Web amb Chrome o Edge per a ordinador i tria el port de la Mica. Pots passar dels ajustos al catàleg i a les còpies amb el mateix port obert. Si es desconnecta el cable, torna a triar el port i revisa els canvis pendents.
+- **[Bluetooth](https://borborborja.github.io/micaOS/Mica-Web.html#bluetooth)**. Desconnecta Pocket si ja està connectat al rellotge. Obre Bluetooth a la Mica i tria-la al navegador. Si et demana un PIN, comprova el que apareix al canell.
+- **[Punt d’accés](https://borborborja.github.io/micaOS/Mica-Web.html#wifi-panel)**. Obre **Apps → Panell web** a la Mica. Escaneja el primer QR per entrar a la seva xarxa. Mantén la connexió encara que el mòbil indiqui que no té internet. Toca el QR del rellotge i escaneja el segon o obre [el panell local](http://192.168.4.1/). Introdueix el PIN temporal. Tanca el panell quan acabis per tornar a Bluetooth o al Wi-Fi habitual.
+
+Amb USB o Bluetooth, l’opció **Mantén la connexió** evita la desconnexió després de deu minuts d’inactivitat mentre la pestanya continua oberta. Es desmarca quan desconnectes. El sistema pot suspendre la pestanya en segon pla. Per mantenir l’enllaç al mòbil utilitza **Sempre connectada** a Pocket.
 
 El PIN del panell és temporal. El codi de bloqueig i el PIN de Bluetooth són diferents. Si falles cinc vegades, la Mica tanca la xarxa. Toca **Obre**, connecta’t a la xarxa que mostra el primer QR i toca’l per veure el PIN nou. Per tornar a vincular el mòbil amb Pocket, tria **Bluetooth**.
 
@@ -15,20 +19,20 @@ El PIN del panell és temporal. El codi de bloqueig i el PIN de Bluetooth són d
 | Pestanya | Què hi trobaràs |
 |---|---|
 | **Rellotge** | Connexió, notificacions, catàleg, taller, actualització, còpies i diagnòstic. |
-| **Agenda** | Calendari i cites. Al punt d’accés pots carregar un calendari ICS, revisar fins a 96 cites dels pròxims 76 dies i triar si inclous els llocs abans de reemplaçar l’agenda. |
+| **Agenda** | Pots enviar cites per Bluetooth. Al punt d’accés pots carregar un calendari ICS, revisar fins a 96 cites dels pròxims 76 dies i triar si inclous els llocs abans de reemplaçar l’agenda. |
 | **Xat** | Ajustos de l’assistent i opcions de connexió. Per conversar des del rellotge, tanca el punt d’accés. Per vincular el node amb el codi temporal, obre [Pocket](openclaw-node.md). |
-| **Notes** | Gravacions del rellotge des del panell, àudios i eines de treball locals des de Mica Web. |
+| **Notes** | Escolta les gravacions i les marques per Bluetooth, USB o des del panell. Per USB, la Mica demana permís de còpia per llegir els fitxers. La web en mostra només les gravacions a la pestanya. |
 | **Ajustos** | Pantalla, activació amb el canell, repòs, bloqueig, aparença, prioritat de connexions, xarxes conegudes, inici, ginys, apps, alarma, temps i botons. |
 
-El **Catàleg** reuneix esferes, mascotes i apps. Permet instal·lar fitxers locals i desinstal·lar el contingut del rellotge. El catàleg integrat funciona sense internet. Mica Web permet afegir repositoris si el navegador pot accedir-hi. Des del punt d’accés pots desar una font perquè el rellotge la consulti quan torni a tenir internet. Al **Taller** pots crear, previsualitzar i editar. En importar un full de [ChatGPT Pets](taller.md#importa-una-mascota-de-chatgpt-pets) compara els estils **Píxel** i **Suau** sota la imatge.
+El **[Catàleg](https://borborborja.github.io/micaOS/Mica-Web.html#catalogue)** reuneix esferes, mascotes i apps. Permet instal·lar fitxers locals i desinstal·lar el contingut del rellotge. El catàleg integrat funciona sense internet. Mica Web permet afegir repositoris HTTPS durant la sessió si el servidor autoritza el navegador. Per desar una adreça al rellotge, envia-la per Bluetooth. Des del punt d’accés pots desar una font perquè el rellotge la consulti quan torni a tenir internet. A **Taller → Mascotes**, tria un dels tres perfils per canviar la seva mascota. En importar un full de [ChatGPT Pets](taller.md#importa-una-mascota-de-chatgpt-pets) compara els estils **Píxel** i **Suau** sota la imatge.
 
 ## Dades i sistema
 
 - **Xarxes de la Mica** permet marcar una xarxa amb clau com a **Casa** o **De confiança**. La prioritat es configura per separat amb les fletxes. L’autorització inicial del mòbil es fa per Bluetooth des de [Pocket](connexions.md#pocket-a-la-wi-fi-de-casa).
 
-- **Còpies i restauració** permet desar els ajustos compatibles en JSON o incloure els fitxers del rellotge en un ZIP. Per restaurar, obre l’arxiu, marca només els camps i fitxers que vulguis i revisa’ls abans de confirmar. Per als fitxers cal autorització al canell. El ZIP web pot contenir àudios personals i es desa sense xifrar. Per a les dades privades i els fitxers del mòbil utilitza les [còpies protegides de Pocket](pocket-copies-ota.md).
-- **Diagnòstic** permet desar l’estat del dispositiu i els esdeveniments disponibles. Activa el registre al rellotge abans de reproduir una incidència. Per incloure els registres del telèfon, genera [l’informe conjunt a Pocket](diagnostic.md).
-- **Actualització i formatatge** inclou el paquet signat a la web descarregable. Amb les betes de la 8 a la 20 al canell, selecciona **Tria micaOS 1.0.0 inclòs** i comprova l’enviament per Bluetooth o USB. El panell de la 1.0.0 admet els paquets oficials signats amb extensió `.mica`. Compara el codi i confirma a la Mica. Si encara tens una beta anterior a la 8, fes servir [Pocket per USB](pocket.md#actualitza-amb-un-cable-des-dandroid). El formatatge és independent de l’actualització i requereix confirmació al rellotge.
+- **[Còpies i restauració](https://borborborja.github.io/micaOS/Mica-Web.html#backup)** permet desar els ajustos compatibles en JSON o incloure els fitxers del rellotge en un ZIP. Per restaurar, obre l’arxiu, marca només els camps i fitxers que vulguis i revisa’ls abans de confirmar. Per als fitxers cal autorització al canell. El ZIP web pot contenir àudios personals i es desa sense xifrar. Per a les dades privades i els fitxers del mòbil utilitza les [còpies protegides de Pocket](pocket-copies-ota.md).
+- **Diagnòstic** permet desar l’estat del dispositiu per USB. Per incloure els esdeveniments, tria Bluetooth o el panell Wi-Fi. Activa el registre al rellotge abans de reproduir una incidència. Per incloure els registres del telèfon, genera [l’informe conjunt a Pocket](diagnostic.md).
+- A **[Actualització i formatatge](https://borborborja.github.io/micaOS/Mica-Web.html#update)**, prem **Cerca l’actualització oficial** per baixar el paquet i verificar-ne la signatura. Per instal·lar-lo, tria USB o Bluetooth i confirma al rellotge. El [fitxer descarregable de la 1.0.0](https://github.com/borborborja/micaOS/releases/download/micaOS-v1.0.0/Mica-Web-1.0.0.html) conserva el gestor original amb el paquet inclòs i pot tornar a demanar el port per a cada operació. Amb les betes de la 8 a la 20 al canell, selecciona **Tria micaOS 1.0.0 inclòs** i comprova l’enviament per Bluetooth o USB. El panell de la 1.0.0 admet els paquets oficials signats amb extensió `.mica`. Compara el codi i confirma a la Mica. Si encara tens una beta anterior a la 8, fes servir [Pocket per USB](pocket.md#actualitza-amb-un-cable-des-dandroid). El formatatge és independent de l’actualització i requereix confirmació al rellotge.
 
 El PIN i el patró de desbloqueig es configuren al canell. L’accés a les notificacions d’Android i la tria de les aplicacions es gestionen al [telèfon](notificacions.md).
 
@@ -40,9 +44,9 @@ El PIN i el patró de desbloqueig es configuren al canell. L’accés a les noti
 
 ## Quin accés trio si faig servir la versió estable?
 
-Els enllaços següents obren les eines de la versió estable. La descàrrega de dalt també inclou el firmware per actualitzar sense internet.
+Els enllaços següents obren les eines de la versió estable. La descàrrega de la 1.0.0 també inclou el firmware per actualitzar sense internet.
 
-- **Ja tinc el rellotge i vull configurar-lo**. [Obre el gestor de l’instal·lador](https://borborborja.github.io/micaOS/Mica-Web.html) amb Chrome o Edge. La web es pot utilitzar amb el fitxer descarregat. Permet enviar configuració, apps i perfils per USB o Bluetooth. A **Connecta** també tens els passos per al panell i per a Pocket. Desa una còpia xifrada si vols recuperar els canvis un altre dia.
+- **Ja tinc el rellotge i vull configurar-lo**. [Obre Mica Web](https://borborborja.github.io/micaOS/Mica-Web.html) amb Chrome o Edge. La web es pot utilitzar amb el fitxer descarregat. Permet enviar configuració, apps i perfils per USB o Bluetooth. A **Connecta** també tens els passos per al panell i per a Pocket. Desa una còpia xifrada si vols recuperar els canvis un altre dia.
 - **Vull provar la veu, els calendaris remots o les càmeres**. Obre Mica Web amb el servei local que s’explica a continuació. Disposaràs del mateix gestor i de les connexions als teus serveis.
 - **Només vull provar la interfície**. [Prova la Mica amb exemples](https://borborborja.github.io/micaOS/Prova-micaOS.html). La llista de Wi-Fi del simulador és fictícia. Pots exportar-ne el disseny i portar-lo al gestor.
 

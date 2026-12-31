@@ -1,8 +1,8 @@
 <p align="center"><a href="README.md">English</a> &nbsp;·&nbsp; <a href="README.es.md">Español</a> &nbsp;·&nbsp; <strong>Català</strong></p>
 
-[![micaOS 1.0 · Un assistent de veu al canell](docs/showcase/mica-ca.webp)](https://borborborja.github.io/micaOS/Prova-micaOS.html)
+[![micaOS 1.0 · Un assistent de veu al canell](docs/showcase/mica-ca.webp)](https://borborborja.github.io/micaOS/)
 
-<p align="center"><a href="https://borborborja.github.io/micaOS/Prova-micaOS.html"><strong>Prova el rellotge</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/micaOS/"><strong>Instal·la per USB</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/micaOS/Mica-Web.html"><strong>Mica Web</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/fdroid/#cat.micaos.android"><strong>Android · F-Droid</strong></a> &nbsp; · &nbsp; <a href="https://github.com/borborborja/micaOS/releases/tag/micaOS-v1.0.0"><strong>Baixa la 1.0.0</strong></a></p>
+<p align="center"><a href="https://borborborja.github.io/micaOS/Prova-micaOS.html"><strong>Prova el rellotge</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/micaOS/install.html"><strong>Instal·la per USB</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/micaOS/Mica-Web.html"><strong>Mica Web</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/fdroid/#cat.micaos.android"><strong>Android · F-Droid</strong></a> &nbsp; · &nbsp; <a href="https://github.com/borborborja/micaOS/releases/tag/micaOS-v1.0.0"><strong>Baixa la 1.0.0</strong></a></p>
 
 **micaOS és un sistema operatiu de codi obert per al rellotge [Waveshare ESP32-S3 Touch AMOLED 1.75C](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C).** Mantén premut el micròfon de l’esfera, pregunta quan surt el tren i després digues «I el següent?». Veuràs tota la conversa al rellotge. Si surts sense el mòbil, pots gravar notes, consultar l’agenda desada i parlar amb el teu node d’OpenClaw per Wi-Fi.
 
@@ -54,9 +54,11 @@
 
 ## Instal·la o actualitza
 
+**Ja tens micaOS al canell?** Obre [Mica Web](https://borborborja.github.io/micaOS/Mica-Web.html) i connecta la Mica per [USB](https://borborborja.github.io/micaOS/Mica-Web.html#usb) o [Bluetooth](https://borborborja.github.io/micaOS/Mica-Web.html#bluetooth). Pots canviar els ajustos, instal·lar esferes i fer una còpia del rellotge sense el mòbil. Per rebre les notificacions d’Android necessites Pocket.
+
 1. **Comprova el model.** Aquesta versió és per a la **1.75C** amb pantalla rodona de 466 × 466, 32 MiB de memòria flaix i 8 MiB de PSRAM. Comprova la referència a la placa o a la capsa.
-2. **Primera instal·lació.** Connecta un cable USB-C de dades i obre l’[instal·lador](https://borborborja.github.io/micaOS/) amb Chrome o Edge per a ordinador. Prem **Fes una còpia** i desa el fitxer de 32 MiB en un lloc privat. Tria **Instal·la per USB**, selecciona el mateix port i espera que acabi la verificació.
-3. **Vincula el mòbil o fes servir el navegador.** Instal·la Pocket des de [Borja · Apps a F-Droid](https://borborborja.github.io/fdroid/#cat.micaos.android) o baixa l’[APK signat](https://github.com/borborborja/micaOS/releases/download/micaOS-v1.0.0/Mica-Pocket-1.0.0.apk). Per configurar la Mica sense cap app, obre el panell web del rellotge i segueix els dos codis QR. [Mica Web](https://borborborja.github.io/micaOS/Mica-Web.html) també admet USB i Bluetooth als navegadors compatibles.
+2. **Primera instal·lació.** Connecta un cable USB-C de dades i obre l’[instal·lador](https://borborborja.github.io/micaOS/install.html) amb Chrome o Edge per a ordinador. Prem **Fes una còpia** i desa el fitxer de 32 MiB en un lloc privat. Tria **Instal·la per USB**, selecciona el mateix port i espera que acabi la verificació.
+3. **Vincula el mòbil o fes servir el navegador.** Instal·la Pocket des de [Borja · Apps a F-Droid](https://borborborja.github.io/fdroid/#cat.micaos.android) o baixa l’[APK signat](https://github.com/borborborja/micaOS/releases/download/micaOS-v1.0.0/Mica-Pocket-1.0.0.apk). Per configurar la Mica sense cap app, obre el panell web del rellotge i segueix els dos codis QR.
 
 > **Vens de la beta 20 de Pocket?** Actualitza la mateixa aplicació, desbloqueja el rellotge i toca **Rellotge → Comprova micaOS 1.0.0 · OTA**. Compara el codi i confirma al canell. Aquesta via funciona des de les betes 8 a 20 de Pocket. Amb les anteriors, fes servir l’USB i tria **Actualitza i conserva les dades**. El formatatge esborra les dades.
 

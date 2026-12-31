@@ -5,7 +5,7 @@ const gattID=last=>"818fc000-7191-4918-b703-491a2a69010"+last;
 let radio=null,physicalStudio=false,wristDraft=null;
 const btBusy=()=>!!radio&&(radio.working||!!radio.plan);
 const missingBLE="Utilitza un navegador amb Web Bluetooth, activa el Bluetooth i dona-li permís al sistema.";
-const physicalTip=dev=>"Destí físic · "+dev.appearance.name+". Confirma els canvis al canell. El perfil local conserva els dissenys que desis.";
+const physicalTip=dev=>"Rellotge físic · "+dev.appearance.name+" · "+modeOf(dev)+". Confirma els canvis al canell.";
 function connectedBLE(dev){
   if(dev!==radio||!dev.device?.gatt.connected)throw Error("La Mica s’ha desconnectat.");
 }
@@ -103,12 +103,12 @@ function displayBLE(dev){
   refreshManager();
   $("bleName").textContent=dev.appearance.name;
   if(physicalStudio)$("studioTip").textContent=physicalTip(dev);
-  $("bleLink").textContent="Enllaçat";$("connectDevice").title=dev.appearance.name+" · Bluetooth";
+  $("bleLink").textContent="Bluetooth";$("connectDevice").title=dev.appearance.name+" · Bluetooth";
   const state=dev.info;
   const face=MicaButtons.clockNames[dev.appearance.face]||"personalitzada "+(dev.appearance.face-3);
-  $("bleInfo").textContent="Esfera "+face+(state.battery>=0?" · "+state.battery+" % de bateria":"")+" · micaOS "+state.version;
+  $("bleInfo").textContent=webText("Esfera")+" "+face+(state.battery>=0?" · "+state.battery+" %":"")+" · micaOS "+state.version;
   $("bleMeta").textContent=[state.wifi==="1"?"Wi-Fi desat":"Sense Wi-Fi",state.ai==="1"?"Pont vinculat":"Sense pont",
-    state.clock==="1"?"Hora configurada":"Falta l’hora"].join(" · ");
+    state.clock==="1"?"Hora configurada":"Falta l’hora"].map(webText).join(" · ");
 }
 async function readDeviceInfo(dev,upgrade=false){
   const lines=await dev.client.request("I");
@@ -130,7 +130,7 @@ async function readDeviceInfo(dev,upgrade=false){
   return dev.info;
 }
 function homeDestination(){
-  const ready=!!radio?.verified,pending=!ready&&!!wristDraft;
+  const ready=!!activeWatch(),pending=!ready&&!!wristDraft;
   show("pendingWrist",pending);$("discardWrist").disabled=!!radio;
   $("arrangeWrist").textContent=pending?"Torna a connectar la Mica per continuar l’esborrany":"Arrossega les pàgines del rellotge connectat";
   show("arrangeWrist",ready||pending);show("homeSummary",!ready&&!pending);
@@ -181,7 +181,7 @@ function disconnectBLE(dev=radio,reason=""){
   if(reason){
     const message=reason+(wristDraft?" Torna a connectar el mateix rellotge per revisar l’esborrany de l’inici.":"")+(wasSending?" S’ha tallat una operació. Torna a llegir l’inventari abans de repetir-la.":"");
     feedback("bleReport",message,!!wasSending);
-    if(tab!=="ble")notify(message,!!wasSending);
+    if(tab!=="ble")feedback("watchNotice",message,!!wasSending);
   }
 }
 function bleService(dev){
@@ -192,7 +192,9 @@ function bleService(dev){
   };
 }
 async function connectBLE(upgrade=false){
+  if(serialPeer)throw Error("Desconnecta l’USB abans de connectar per Bluetooth.");
   if(radio||usb||houseBusy||profileBusy||call||notes.busy()||media||studio?.busy||voiceBusy)throw Error("Acaba les connexions o canvis en curs.");
+  feedback("watchNotice");
   if(!navigator.bluetooth?.requestDevice||!BOARD_HASH)throw Error(missingBLE);
   const dev=radio={ble:true,working:true,verified:false,completed:[],inbox:[],seen:0};
   show("previousUpdate",false);
@@ -309,7 +311,7 @@ function setupBluetooth(){
   $("bleArrange").onclick=()=>showTab("studio","arrange",true);
   $("bleStudio").onclick=()=>showTab("studio","apps",true);
   $("toVirtual").onclick=()=>switchStudio(false);
-  $("toWrist").onclick=()=>radio?.verified?switchStudio(true):showTab("ble");
+  $("toWrist").onclick=()=>activeWatch()?switchStudio(true):showTab(hasBluetooth()?"ble":"transfer");
   const button=(id,fn)=>$(id).onclick=()=>runBLE(id,fn);
   button("refreshBLE",async dev=>{
     await queryAppearance(dev);await readDeviceInfo(dev);

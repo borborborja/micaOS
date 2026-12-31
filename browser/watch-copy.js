@@ -74,13 +74,15 @@ const MicaSettingsCopy=(()=>{
     a.download=name;a.href=uri;a.click();setTimeout(()=>URL.revokeObjectURL(uri),30000);
   }
   function panel(host,options){
-    const {el,button}=MicaDesk;
+    const {el}=MicaDesk;
+    const tr=options.translate||(s=>s);
+    const button=(caption,...args)=>MicaDesk.button(tr(caption),...args);
     let generation=0,last=null,writing=false;
     const card=el("div","pk-card"),choices=el("div","pk-card"),message=el("p","pk-hint");
-    const report=(s,bad=false)=>{message.textContent=s;message.classList.toggle("danger",bad);message.hidden=!s};
+    const report=(s,bad=false)=>{message.textContent=tr(s);message.classList.toggle("danger",bad);message.hidden=!s};
     message.setAttribute("role","status");message.hidden=true;choices.hidden=true;choices.id="copyReview";
     const upload=el("input");upload.type="file";upload.accept=".json,application/json"+(options.archive?",.zip,application/zip":"");upload.hidden=true;upload.id="copyFile";
-    const status=el("p","",options.description);
+    const status=el("p","",tr(options.description));
     const deliver=(blob,filename)=>{
       last=new File([blob],filename,{type:blob.type});
       (options.download||download)(last,filename);
@@ -103,7 +105,7 @@ const MicaSettingsCopy=(()=>{
     choose.id="copyRestore";
     card.append(el("h3","",options.title||"Configuració portable"),status,save);
     if(options.entries||options.collect){
-      const zip=button(options.collect?"Desa els ajustos i els fitxers en ZIP":"Desa el ZIP · "+options.entries.size+" fitxers",async()=>{
+      const zip=button(options.collect?"Desa els ajustos i els fitxers en ZIP":tr("Desa el ZIP")+" · "+options.entries.size+" "+tr("fitxers"),async()=>{
         const mine=generation;
         try{
           card.inert=true;report("Preparant la còpia amb fitxers…");
@@ -116,8 +118,8 @@ const MicaSettingsCopy=(()=>{
       });
       zip.id="copyZIP";card.append(zip);
     }
-    card.append(share,choose,upload,el("p","pk-hint","El JSON inclou els ajustos i, si n’hi ha, el lloc de la previsió. Les claus, el bloqueig i les dades del mòbil queden fora."));
-    if(options.archive)card.append(el("p","pk-hint","Admet JSON i ZIP de Mica Web i Pocket. Per a còpies xifrades o dades del telèfon, fes servir Pocket."));
+    card.append(share,choose,upload,el("p","pk-hint",tr("El JSON inclou els ajustos i, si n’hi ha, el lloc de la previsió. Les claus, el bloqueig i les dades del mòbil queden fora.")));
+    if(options.archive)card.append(el("p","pk-hint",tr("Admet JSON i ZIP de Mica Web i Pocket. Per a còpies xifrades o dades del telèfon, fes servir Pocket.")));
     const reset=()=>{++generation;last=null;share.hidden=true;choices.hidden=true;choices.replaceChildren();upload.value="";report("")};
     upload.onchange=async()=>{
       const file=upload.files[0];if(!file||writing)return;
@@ -141,7 +143,7 @@ const MicaSettingsCopy=(()=>{
             else{selected[k]=data[k];if(refs[k])selected[refs[k]]=data[refs[k]]}
           }
           if(!Object.keys(selected).length&&!files.size||mine!==generation||writing)return;
-          if(!confirm(options.confirm+(files.size?"\nFitxers seleccionats: "+files.size+". Cada fitxer es desa per separat.":"")))return;
+          if(!confirm(tr(options.confirm)+(files.size?"\n"+tr("Fitxers seleccionats")+" · "+files.size+". "+tr("Cada fitxer es desa per separat."):"")))return;
           writing=true;choices.inert=card.inert=true;
           try{
             await options.restore(selected,files);
@@ -159,11 +161,11 @@ const MicaSettingsCopy=(()=>{
           const item=el("label","pk-check"),c=el("input"),words=el("span");
           c.type="checkbox";c.value=k;c.onchange=update;
           const now=value(k,actual),next=value(k,data);
-          words.append(el("b","",label),el("small","",now===next?next:now+" → "+next));
+          words.append(el("b","",tr(label)),el("small","",now===next?next:now+" → "+next));
           item.append(c,words);list.append(item);rows.push([k,c]);
         }
         if(entries?.size){
-          list.append(el("h3","","Fitxers del rellotge"));
+          list.append(el("h3","",tr("Fitxers del rellotge")));
           for(const [name,bytes] of entries){
             const item=el("label","pk-check"),c=el("input"),words=el("span");
             c.type="checkbox";c.value=name;c.onchange=update;
@@ -175,9 +177,9 @@ const MicaSettingsCopy=(()=>{
         const all=button("Selecciona-ho tot",()=>{
           const enabled=rows.some(([,c])=>!c.checked);
           for(const [,c] of rows)c.checked=enabled;
-          all.textContent=enabled?"Desmarca-ho tot":"Selecciona-ho tot";update();
+          all.textContent=tr(enabled?"Desmarca-ho tot":"Selecciona-ho tot");update();
         },"pk-secondary");
-        update();choices.append(el("h3","","Què vols restaurar?"),el("p","",file.name),all,list,apply,button("Cancel·la",reset,"pk-secondary"));
+        update();choices.append(el("h3","",tr("Què vols restaurar?")),el("p","",file.name),all,list,apply,button("Cancel·la",reset,"pk-secondary"));
         choices.hidden=false;choices.scrollIntoView({block:"start"});
       }catch(e){if(mine===generation)report(e.message,true)}
     };

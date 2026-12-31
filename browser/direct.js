@@ -10,7 +10,7 @@ function dropStagedLink(){
 function prepareDirect(){
   const inside=$("embeddedControl")!==null;
   const liveSite=document.querySelector('meta[name="mica-site"]');
-  const target=inside?location.pathname:liveSite?"index.html":$("fwIncluded")?"https://borborborja.github.io/micaOS/":
+  const target=inside?location.pathname:liveSite?(hostedDesk?"install.html"+siteQuery:"index.html"):$("fwIncluded")?"https://borborborja.github.io/micaOS/":
     location.pathname.endsWith("/Pont/Mica-Web.html")?"../Installa-micaOS.html":"Installa-micaOS.html";
   const installer=$("installer");
   $("openUpdate").href=target+"#actualitza";
@@ -22,7 +22,7 @@ function prepareDirect(){
   if(inside){
     installer.onclick=e=>{
       e.preventDefault();
-      if(usb||btBusy()||studio?.busy||radio){notify("Desconnecta la Mica abans d’obrir l’instal·lador.");return}
+      if(usb||serialPeer||btBusy()||studio?.busy||radio){notify("Desconnecta la Mica abans d’obrir l’instal·lador.");return}
       if((activeChanges()||prefsDirty||houseDirty||studio?.dirtyHome||notes.count()||agenda.dirty())&&
           !confirm("Si tornes a l’instal·lador, perdràs els canvis sense desar. Vols continuar?"))return;
       window.removeEventListener("beforeunload",preventLoss);

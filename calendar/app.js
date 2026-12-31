@@ -1,5 +1,5 @@
 function mount(host){
-  const view=calendarView(),reader=workerParser();
+  const view=calendarView(host.locale,host.label),reader=workerParser();
   const native=host.mode==="pocket",fileOnly=host.mode==="file",offline=host.mode==="demo"||fileOnly;
   const now=()=>Math.floor(Date.now()/1000);
   const windowAt=()=>clock.windowAt(now(),host.zone?.()||Intl.DateTimeFormat().resolvedOptions().timeZone);

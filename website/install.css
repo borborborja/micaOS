@@ -1,0 +1,50 @@
+/* The signed installer also works as an unmodified standalone download. */
+:root{color-scheme:dark;--ink:#f1faf8;--soft:#b6c8c6;--accent:#8be8d3;--line:#253736;--mint:#8be8d3;--bg:#0a1111;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,Roboto,Arial,sans-serif}
+body{max-width:1190px}
+header{margin-bottom:10px}
+.brand{font-weight:710;gap:11px}
+.brand span span{color:var(--mint);font-weight:inherit}
+nav,.switch{background:#121f20;border:1px solid #263836}
+nav a,.switch button{color:var(--soft);font-weight:550}
+nav a[aria-current],.switch button[aria-pressed=true]{background:#21453d;color:var(--mint)}
+.local i{background:var(--mint);box-shadow:0 0 0 5px #14322b}
+h1,h2{font-weight:680;letter-spacing:-.06em;line-height:1.04}
+h1{font-size:clamp(54px,6.1vw,83px)}
+h1 span,h2 span{color:var(--mint)}
+button,nav a:hover:not([aria-current]),.switch button:hover:enabled{color:var(--ink);background:#243637}
+button:hover:enabled{background:#324946}
+button.primary{background:var(--mint);color:#08241f}
+button.primary span{color:inherit}
+button.primary:hover:enabled{background:#aaf3e3;color:#0b211c}
+.sheet,.manage{background:#152323;border-color:#263e3a}
+.sheet,.copy,.left,.hero>.copy,.hero>figure{min-width:0}
+.sheet{overflow-wrap:anywhere}
+input,select{border-color:#3b4e4c}
+.sub{background:#1b3430;color:var(--mint)}
+.manage b,.manage span,.manage small,#eraseInfo[data-state=done],#restoreInfo[data-state=done]{color:var(--accent)}
+.manage small{color:var(--soft)}
+#status[data-state=error],.status[data-state=error],#eraseInfo[data-state=error],#restoreInfo[data-state=error],#testIssues{color:#ffb7ab}
+#erase,#restore{color:#ffd7ce;background:#47282b;border-color:#7e4945}
+:focus-visible,.manage:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+.preview{background:radial-gradient(circle,#48746d 1px,transparent 1.4px) center/23px 23px,radial-gradient(ellipse at 50% 45%,#1a534c,#112a27 53%,#0d1e1d 90%);overflow:hidden}
+.unit:before,.unit:after{border-color:#2f5e56}
+.unit::before,.unit::after{max-height:115%}
+.preview figcaption{position:relative;z-index:1}
+.preview figcaption small,.preview figcaption .small{background:#0d1e1d;padding-inline:10px;border-radius:10px}
+@media(max-width:800px){
+ .brand{gap:6px}
+ .brand img{width:33px;height:33px}
+ nav a,.switch button{padding-inline:clamp(6px,2.4vw,16px)}
+ .brand,.switch{max-width:100%}
+ .controls{gap:10px}
+ .controls button{white-space:normal}
+ .switch button{min-width:0;font-size:13px}
+}
+@media(max-width:460px){
+ h1{font-size:clamp(42px,12vw,52px)}
+ nav a{font-size:clamp(11px,3vw,14px);padding-inline:6px}
+ .eyebrow{font-size:10px}
+ .preview{border-radius:26px}
+ .preview .switch button{padding-inline:8px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

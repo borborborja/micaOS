@@ -137,27 +137,28 @@ function switchStudio(physical){
   openStudio(studio?.tab||"apps",physical);
 }
 function openStudio(sub,physical=false){
-  if(physical&&!radio?.verified){showTab("ble");return}
+  const dev=activeWatch();
+  if(physical&&!dev){showTab(hasBluetooth()?"ble":"transfer");return}
   if(physical!==physicalStudio){
     studio?.close();studio=null;physicalStudio=physical;
   }
   $("toVirtual").setAttribute("aria-pressed",!physical);$("toWrist").setAttribute("aria-pressed",physical);
   $("studioTip").classList.toggle("physical",physical);
-  $("studioTip").textContent=physical?physicalTip(radio):
-    "Desa el perfil per conservar l’inici, les apps, els dissenys i la mascota.";
+  $("studioTip").textContent=physical?physicalTip(dev):
+    webText("Desa el perfil per conservar l’inici, les apps, els dissenys i la mascota.");
   if(studio){
     if(sub)studio.changeTab(sub);
     studio.visible(true);return;
   }
   if(physical){
-    const dev=radio;
-    const homeDraft=wristDraft?.peer===dev.device.id?wristDraft?.draft:null;
+    const homeDraft=dev.ble&&wristDraft?.peer===dev.device.id?wristDraft?.draft:null;
     wristDraft=null;
     studio=makeWorkshop($("studio"),{...taskBridge,...webShop(true),
       homeDraft,backup:true,networkLabels:true,
-      tab:sub||"apps",preview:g,dock:MicaStage.attach,online:true,library:petLibrary,keys:true,firmware:dev.info.version,...bleService(dev),pets:{extended:true},
-      networkChanged(state){if(radio===dev){dev.info.wifi=String(+(state.enabled&&state.rows.length>0));displayBLE(dev)}},
-      layout(state){if(radio===dev){dev.appearance.face=Number(state.face);displayBLE(dev)}},
+      tab:sub||"apps",preview:g,dock:MicaStage.attach,online:true,library:petLibrary,keys:true,firmware:dev.info.version,
+      ...(dev.ble?bleService(dev):usbService(dev)),pets:{extended:true,wired:!dev.ble},
+      networkChanged(state){if(activeWatch()===dev){dev.info.wifi=String(+(state.enabled&&state.rows.length>0));dev.ble?displayBLE(dev):refreshManager()}},
+      layout(state){if(activeWatch()===dev){dev.appearance.face=Number(state.face);dev.ble?displayBLE(dev):refreshManager()}},
       busy(){queueMicrotask(micUI)},
       approval(){notify("Comprova el codi i confirma al rellotge físic.",false,10000)},
       changed(){notify("Canvi verificat al rellotge físic.")}
@@ -242,11 +243,11 @@ function view(state){
   else if(g.portalStage()){title="Punt d’accés";tip="El punt d’accés requereix la placa. Pots personalitzar la Mica des d’Ajustos."}
   else if(state&256){
     const face=g.dial();
-    title="Esfera · "+(MicaButtons.clockNames[face]||MicaButtons.catalog(g,source.string).faces[face-4]||"Mica");
+    title=webText("Esfera")+" · "+(MicaButtons.clockNames[face]||MicaButtons.catalog(g,source.string).faces[face-4]||"Mica");
     tip="Mantén premuda l’esfera per editar l’inici. "+
       (swipes===2?"Llisca avall per veure les notificacions.":"Llisca avall per obrir les dreceres.");
   }else if(state&512){title="Aplicacions";tip="Desplaça el menú amunt o avall i toca una aplicació."}
-  $("view").textContent=title;$("hint").textContent=tip;
+  $("view").textContent=title;$("hint").textContent=webText(tip);
   canvas.dataset.calendar=String(g.calendarView());canvas.dataset.date=String(g.calendarDay());
   canvas.dataset.calendarSize=String(g.calendarSize());
   canvas.dataset.wifi=String(g.wifiPage());canvas.dataset.wifiVersion=String(g.wifiVersion());canvas.dataset.wifiCount=String(g.wifiCount());

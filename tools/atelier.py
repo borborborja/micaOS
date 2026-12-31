@@ -106,7 +106,7 @@ def desk(page, *, embedded):
     if embedded:
         # The AP never has to request a package from another server. Omit
         # network code entirely, including in the simulator's copy of the AP.
-        repos = (repos[:repos.index("  async function get(url,limit)")] +
+        repos = (repos[:repos.index("  async function get(")] +
                  '  async function get(){throw Error("Catàleg sense internet.")}\n' +
                  repos[repos.index("  function create(remote)"):])
     scripts = src("pocket.js") + "\n" + repos.replace("/*BUILTIN_STORE*/[]", desk_assets(embedded))

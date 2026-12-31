@@ -58,31 +58,31 @@ async function validated(data,overlays=new Map()){
 function activeChanges(){return changeId!==savedId}
 function profileLabel(){
   const locked=!!revision&&!profileKey;
-  $("profileLink").textContent=vaultDamaged?"Recupera el perfil":locked?"Obre el perfil":profileKey?"El meu perfil":"Desa el perfil";
-  $("saveState").textContent=vaultDamaged?"Perfil malmès":conflict?"Revisa la còpia":saveWork?"Desant…":locked?"Perfil bloquejat":
-    profileKey?(activeChanges()?"Canvis pendents":"Perfil xifrat al Mac"):activeChanges()?"Canvis sense desar":"Només en aquesta sessió";
+  $("profileLink").textContent=webText(vaultDamaged?"Recupera el perfil":locked?"Obre el perfil":profileKey?"El meu perfil":"Desa el perfil");
+  $("saveState").textContent=webText(vaultDamaged?"Perfil malmès":conflict?"Revisa la còpia":saveWork?"Desant…":locked?"Perfil bloquejat":
+    profileKey?(activeChanges()?"Canvis pendents":"Perfil xifrat al Mac"):activeChanges()?"Canvis sense desar":"Només en aquesta sessió");
   $("saveState").dataset.dirty=String(activeChanges()||conflict);
   $("welcomeBack").textContent=vaultDamaged?"Recupera el perfil":"Obre el perfil desat";
   show("welcomeBack",locked);
 }
 function profileView(){
   const locked=!!revision&&!profileKey,load=!!importing||locked,active=!!profileKey&&!importing;
-  const s=settings(),home=currentHome();
-  $("profileTitle").textContent=importing?"Importa una còpia":locked?"Obre la teva Mica":active?"El teu perfil":"Desa la teva Mica";
-  $("saveInfo").textContent=importing?"Introdueix la contrasenya de la còpia. Podràs revisar el canvi abans d’aplicar-lo.":
+  const s=settings(),home=currentHome(),apps=Array.from({length:8},(_,i)=>record(g,i)).filter(Boolean).length;
+  $("profileTitle").textContent=webText(importing?"Importa una còpia":locked?"Obre la teva Mica":active?"El teu perfil":"Desa la teva Mica");
+  $("saveInfo").textContent=webText(importing?"Introdueix la contrasenya de la còpia. Podràs revisar el canvi abans d’aplicar-lo.":
     direct?"Els canvis duren fins que tanques la pestanya. Desa un fitxer .micaweb xifrat o importa una còpia de Mica Web.":
     locked?"Hi ha un perfil xifrat en aquest Mac. Obre’l per recuperar els ajustos i les apps.":
     active?"El desament automàtic està activat en aquesta pestanya. Bloqueja el perfil abans de deixar el Mac.":
-    "Xifra el que has preparat i recupera-ho quan vulguis. Els canvis aplicats es desaran automàticament en aquest Mac.";
-  $("profileItems").replaceChildren(node("b","Sessió actual · "+s.name),
+    "Xifra el que has preparat i recupera-ho quan vulguis. Els canvis aplicats es desaran automàticament en aquest Mac.");
+  $("profileItems").replaceChildren(node("b",webText("Sessió actual")+" · "+s.name),
     node("p",[s.daily?"Alarma "+pad(Math.floor(s.alarm/60))+":"+pad(s.alarm%60):"",
       agenda.subscriptions().length?agenda.subscriptions().length+" subscripcions amb les dades d’accés":"",
       wifi.ssid?"Wi-Fi · "+MicaWireless.profile(wifi).length:"",home?home.tiles.length+" entitats":"",record(g,8)?"Mascota personalitzada":"",
-      Array.from({length:8},(_,i)=>record(g,i)).filter(Boolean).length+" apps"].filter(Boolean).join(" · ")));
+      apps+(apps===1?" app":" apps")].filter(Boolean).join(" · ")));
   show("phraseRow",!active);show("repeatRow",!active&&!load);show("keepPhrase",!active&&!load);
   show("cancelLoad",!!importing);show("lock",active);
   show("export",!importing);show("import",!importing);show("removeProfile",active&&!!revision);
-  $("persist").textContent=importing?"Revisa la còpia":locked?"Desbloqueja":active?"Desa ara":"Desa i xifra";
+  $("persist").textContent=webText(importing?"Revisa la còpia":locked?"Desbloqueja":active?"Desa ara":"Desa i xifra");
   const recover=vaultDamaged&&!importing;
   show("persist",!recover&&(!direct||!!importing));
   if(recover){
@@ -119,8 +119,9 @@ function requireApplied(){
   if(prefsDirty)throw Error("Obre Ajustos i aplica o descarta els canvis pendents.");
   if(houseDirty)throw Error("Obre Casa i desa o cancel·la els canvis pendents.");
 }
-function safeToReplace(){
+function safeToReplace(allowCable=false){
   if(radio)throw Error("Desconnecta primer el rellotge físic a Bluetooth.");
+  if(serialPeer&&!allowCable)throw Error("Desconnecta primer el rellotge físic per USB.");
   if(notes.busy())throw Error("Atura primer la nota de veu.");
   if(usb||houseBusy||lookup||voiceBusy||call||media||studio?.busy)throw Error("Acaba les connexions i els canvis en curs abans de substituir el perfil.");
 }

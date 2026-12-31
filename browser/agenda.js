@@ -15,7 +15,7 @@ const agenda=(()=>{
     expected=batch.length-2;nextPush=Date.now()+600000;zone=settings().zone;
   }
   function options(){
-    return {mode:direct?"file":"web",zone:name,extra:localRows,publish,
+    return {mode:direct?"file":"web",zone:name,extra:localRows,publish,locale:siteLanguage,label:webText,
       request:(req,signal)=>api("/web/calendar",req,{signal}),
       save:async()=>{},changed:()=>touchProfile(),
       confirm:label=>confirm("Vols eliminar la subscripció a «"+label+"» d’aquesta Mica?"),

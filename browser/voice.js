@@ -67,7 +67,7 @@ function showState(state){
   if(tab==="ble"&&changed&&radio?.verified&&!btBusy())transferOptions("bt-");
   show("voiceSetup",!live&&!direct);show("voiceLive",live);
   show("keyboard",live&&s.engine==="agent");
-  $("connected").textContent=direct?"Control local":live?"Pont connectat":"Sessió local";
+  $("connected").textContent=direct?webText("Control local"):live?"Pont connectat":"Sessió local";
   $("topStatus").querySelector(".dot").classList.add("on");
   $("voiceInfo").textContent=direct?"Per parlar amb OpenClaw des de l’ordinador, obre Mica Web amb el pont local. Al canell, pots utilitzar Pocket o el pont per Wi-Fi.":!live?"Connecta la passarel·la que atendrà les teves preguntes.":
     s.engine==="agent"?"Toca el micròfon per parlar o escriu una pregunta en silenci.":
@@ -154,7 +154,7 @@ function micUI(){
   $("speak").dataset.on=String(on);
   for(const id of ["toWrist","toVirtual"])$(id).disabled=!!studio?.busy;
   $("speak").disabled=notes.busy()||!!media||!!usb||btBusy()||houseBusy||!!studio?.busy||profileBusy;
-  $("speakLabel").textContent=on?(call.listening?"Envia":"Atura el torn"):bridgeState.running?"Parla amb la Mica":direct?"Configura la veu":"Connecta la veu";
+  $("speakLabel").textContent=on?(call.listening?"Envia":"Atura el torn"):bridgeState.running?"Parla amb la Mica":direct?webText("Configura la veu"):"Connecta la veu";
   $("forgetTurn").disabled=on;updateReply(g.voiceState());wristUI();
   keyboardUI();
 }

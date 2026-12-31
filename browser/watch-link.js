@@ -6,7 +6,8 @@ const linkWatching=()=>tab==="watchPrefs"||tab==="backup";
 const hostFor=()=>tab==="backup"?$("readFromWatch"):$("watchSettingsLinks");
 function mayLeaveDevice(next){
   if(linkBusy)return false;
-  if(linkWatching()&&next!==tab&&linkDirty&&!confirm("Descarta els canvis que encara no has desat a la Mica?"))return false;
+  if(linkWatching()&&linkDirty&&!confirm("Descarta els canvis que encara no has desat a la Mica?"))return false;
+  if(linkWatching()&&next!==tab)resetDevice();
   return true;
 }
 function resetDevice(){
@@ -18,25 +19,28 @@ function resetDevice(){
 function clearDeviceState(dev){
   dev.reply?.(null);
   upgradeView.lost(dev);
-  if(snapshotLink?.peer===dev){
+  if(!dev.ble)clearCableNotes();
+  if(snapshotLink?.peer===dev||dev.port&&snapshotLink?.peer===dev.port){
     resetDevice();linkLost=true;
     if(linkWatching())linkNotice("S’ha perdut la connexió. Torna a llegir el rellotge.",true);
   }
 }
 function linkNotice(msg,bad=false){
   const area=$("linkNotice");
-  area.classList.toggle("danger",bad);area.hidden=!msg;area.textContent=msg;
+  area.classList.toggle("danger",bad);area.hidden=!msg;area.textContent=webText(msg);
 }
 function linkControls(dev){
   for(const id of ["watchSettingsLinks","readFromWatch"]){
     const place=$(id);
     const ble=place.querySelector(".linkBLE"),cable=place.querySelector(".linkUSB");
     if(!ble)continue;
-    ble.textContent=dev?"Llegeix per Bluetooth":"Connecta per Bluetooth";
-    ble.disabled=linkBusy||!!usb||btBusy();
+    ble.textContent=webText(dev?.ble?"Llegeix per Bluetooth":"Connecta per Bluetooth");
+    ble.disabled=linkBusy||!!usb||!!serialPeer||btBusy()||!hasBluetooth();
+    ble.hidden=!!serialPeer;cable.hidden=!!radio?.verified;
+    cable.className="linkUSB "+(serialPeer||!hasBluetooth()?"pk-primary":"pk-secondary");
     cable.disabled=linkBusy||!!radio||!navigator.serial||!BOARD_HASH;
-    place.querySelector(".cableTip").textContent=radio?"Per utilitzar USB, desconnecta el Bluetooth de la web.":
-      navigator.serial&&BOARD_HASH?"Connecta el cable a la Mica engegada i desbloquejada.":"Per utilitzar el cable, obre Mica Web a Chrome o Edge en un ordinador.";
+    place.querySelector(".cableTip").textContent=dev?webText("Connexió actual")+" · "+modeOf(dev)+" · "+dev.appearance.name:
+      webText(hasSerial()?"Connecta el cable a la Mica engegada i desbloquejada.":"Per utilitzar el cable, obre Mica Web a Chrome o Edge en un ordinador.");
   }
 }
 async function waitPacket(dev,request,timeout){
@@ -69,18 +73,18 @@ async function withLink(cable,peer,task,progress=linkNotice,upgrade=false){
   if(linkBusy||usb||btBusy()||studio?.busy||profileBusy||houseBusy||voiceBusy||call||notes.busy()||media)
     throw Error("Acaba les connexions o operacions en curs.");
   if(cable){
-    safeToReplace();
+    safeToReplace(true);
     if(!BOARD_HASH||!navigator.serial)throw Error("El navegador no admet la connexió USB.");
   }else if(!radio?.verified||radio.upgradeOnly&&!upgrade||peer&&radio!==peer)throw Error("Torna a llegir la Mica per Bluetooth.");
-  const dev=cable?usb={profile:{},decoder:new TextDecoder(),buffer:"",completed:[],working:true}:radio;
+  const dev=cable?beginUSB():radio;
   linkBusy=true;dev.working=true;stopCopy=false;
   $("grabFiles").disabled=true;$("stopCopy").hidden=tab!=="backup";
   const wire=MicaWire.session(cable,cable?(request,timeout)=>wiredPacket(dev,request,timeout):
     (request,timeout)=>waitPacket(dev,request,timeout),progress,()=>stopCopy||!!dev.stop||upgradeView.cancelled(dev));
   try{
     if(cable){
-      micUI();linkControls(null);progress("Tria la Mica i deixa-la a l’esfera.");
-      await usbSession(dev);
+      micUI();linkControls(serialPeer);progress(serialPeer?"Comprovant la Mica…":"Tria la Mica i deixa-la a l’esfera.");
+      if(!dev.port)await usbSession(dev);
       if(peer&&dev.port!==peer)throw Error("El port ha canviat. Torna a llegir el rellotge abans de restaurar.");
       await boardStatus(dev,true,upgrade);
     }else{
@@ -88,10 +92,11 @@ async function withLink(cable,peer,task,progress=linkNotice,upgrade=false){
     }
     const result=await task(wire,dev);
     if(!cable)connectedBLE(dev);
+    else if(dev.closed||usb!==dev)throw cancelled();
     return result;
   }finally{
     await wire.close();
-    if(cable&&usb===dev)await closeUSB();
+    if(cable&&usb===dev)await closeUSB(dev);
     else if(!cable&&radio===dev){dev.working=false;controlsBLE();nextIdle(dev)}
     $("grabFiles").disabled=false;$("stopCopy").hidden=true;
     linkBusy=false;refreshManager();
@@ -108,11 +113,15 @@ async function readWatch(cable){
     }
     const received=await withLink(cable,null,async(wire,dev)=>{
       const {state,entries}=await wire.collect(files);
-      return {cable,peer:cable?dev.port:dev,state:MicaSettingsCopy.fields(state),entries:files?entries:null};
+      const settings=MicaSettingsCopy.fields(state);
+      const shortcuts=tab==="watchPrefs"&&(!linkSub||linkSub==="buttons")&&MicaButtons.keys.every(key=>key in settings);
+      const apps=shortcuts?(await dev.client.request("?","3")).items:null;
+      return {cable,peer:cable?dev.port:dev,state:settings,apps,entries:files?entries:null};
     });
     resetDevice();snapshotLink=received;
+    if(cable&&serialPeer&&received.state.name){serialPeer.appearance.name=received.state.name;refreshManager()}
     if(tab==="backup")showCopy(received);else physicalOptions(received);
-    linkNotice("Ajustos llegits · "+received.state.name+" · "+(cable?"USB":"Bluetooth"));
+    linkNotice(webText("Ajustos llegits")+" · "+received.state.name+" · "+(cable?"USB":"Bluetooth"));
     (tab==="backup"?$("webCopy"):$("watchOptions")).scrollIntoView({block:"start"});
   }catch(e){linkNotice(!cable?describeBLE(e):e.name==="NotFoundError"?"No s’ha triat la Mica.":e.message,true)}
 }
@@ -125,13 +134,15 @@ async function applyTo(snapshot,selected,entries){
     if(!cable&&["face","pixel","color","lang","name"].some(k=>k in clean))await queryAppearance(dev);
   });
   Object.assign(snapshot.state,clean);
+  if(cable&&serialPeer&&clean.name){serialPeer.appearance.name=clean.name;refreshManager()}
   if(entries?.size)snapshot.entries=null;
   linkNotice("La Mica ha confirmat la restauració.");
 }
 function showCopy(snapshot){
   copyPanel?.reset();$("webCopy").replaceChildren();
   copyPanel=MicaSettingsCopy.panel($("webCopy"),{
-    title:snapshot?"Mica física · "+snapshot.state.name:"Rellotge virtual",
+    translate:webText,
+    title:snapshot?webText("Mica física")+" · "+snapshot.state.name:webText("Rellotge virtual"),
     archive:snapshot&&MicaArchive,entries:snapshot?.entries,
     state:()=>snapshot?snapshot.state:settings(),
     description:snapshot?"Desa els ajustos llegits del canell o tria quins vols restaurar-hi.":
@@ -161,10 +172,10 @@ function manageTransfers(next,sub){
   linkSub=sub||"";
   hostFor().after($("linkNotice"));linkNotice("");
   if(tab==="backup"){
-    if(!snapshotLink&&!copyPanel&&!linkLost)showCopy(null);
+    if(!snapshotLink&&!copyPanel&&!linkLost&&!activeWatch())showCopy(null);
     if(snapshotLink)showCopy(snapshotLink);
   }else{
-    $("physicalTitle").textContent=MicaDesk.sectionName[sub]||"Ajustos del rellotge";
+    $("physicalTitle").textContent=webText(MicaDesk.sectionName[sub]||"Ajustos del rellotge");
     if(snapshotLink)physicalOptions(snapshotLink);
   }
 }
@@ -192,8 +203,18 @@ async function watchLog(dev){
   }
   throw Error("El registre ha canviat durant la lectura.");
 }
-async function downloadLog(){
+async function downloadLog(cable){
   try{
+    if(cable){
+      const state=await withLink(true,serialPeer?.port,async(wire,dev)=>{
+        const info=dev.info;
+        return {version:info.version,battery:info.battery,usb:info.usb==="1",clockOK:info.clock==="1",
+          storageOK:info.nvs==="1",flashBytes:+info.flash,psramBytes:+info.ram,paired:info.ai==="1"};
+      },s=>feedback("webReport",s));
+      MicaSettingsCopy.download(MicaReport.report("usb",state,null),"Mica-estat.json");
+      feedback("webReport","Estat USB desat. Per incloure els esdeveniments del rellotge, utilitza Bluetooth o el panell Wi-Fi.");
+      return;
+    }
     if(!radio?.verified){
       feedback("webReport","Tria la Mica i comprova el PIN al rellotge.");
       await connectBLE();
@@ -204,7 +225,7 @@ async function downloadLog(){
     const state={version:dev.info.version,battery:dev.info.battery,paired:dev.info.ai==="1",clockOK:dev.info.clock==="1"};
     MicaSettingsCopy.download(MicaReport.report("bluetooth",state,report),"Mica-estat.json");
     feedback("webReport",report?"Informe preparat · "+report.events.length+" esdeveniments.":"Informe d’estat. Activa Diagnòstic a la Mica per incloure els últims esdeveniments.");
-  }catch(e){feedback("webReport",describeBLE(e),true)}
+  }catch(e){feedback("webReport",cable?cableError(e):describeBLE(e),true)}
 }
 function setupTransfers(){
   const {el,button}=MicaDesk;
@@ -216,7 +237,8 @@ function setupTransfers(){
   }
   const msg=el("p","pk-hint");
   msg.hidden=true;msg.id="linkNotice";msg.setAttribute("role","status");$("watchSettingsLinks").after(msg);
-  $("webLogs").onclick=downloadLog;
+  $("webLogs").onclick=()=>downloadLog(!!serialPeer);
+  $("webLogsCable").onclick=()=>downloadLog(true);
 }
 // Read and write only the values the user changed. Device-dependent app
 // identifiers are never remapped onto a different installed slot.
@@ -226,14 +248,19 @@ function physicalOptions(snapshot){
   const groups={appearance:["name","lang","face","pixel","color"],display:["brightness","volume","idle","dark","aod","raise","cover","economy","dnd","lightTone","lightLevel"],
     wifi:["order"],buttons:["shortcut","triple","hold","swipes"],alarm:["zone","daily","alarm","alarmSound"],
     weather:["weather","city","lat","lon"],voice:["speech"]};
-  const form=el("form","watch-settings"),inputs=new Map(),save=button("Desa a la Mica",null);
+  const form=el("form","watch-settings"),inputs=new Map(),save=button(webText("Desa a la Mica"),null);
   const target=el("div","pk-card");
-  target.append(el("h3","",state.name),el("p","pk-hint","Rellotge físic · "+(snapshot.cable?"USB":"Bluetooth")));
+  target.append(el("h3","",state.name),el("p","pk-hint",webText("Rellotge físic")+" · "+(snapshot.cable?"USB":"Bluetooth")));
   form.append(target);
   const collect=()=>{
     const fields={};
     for(const [k,control] of inputs){
       let next=control.value;
+      if(refs[k]&&next.startsWith("app.")){
+        const id=next.slice(4);
+        if(state[k]!==16||state[refs[k]]!==id){fields[k]=16;fields[refs[k]]=id}
+        continue;
+      }
       if(control.type==="checkbox")next=Number(control.checked);
       else if(k==="alarm")next=control.valueAsNumber/60000;
       else if(k==="lat"||k==="lon")next=Math.round(control.valueAsNumber*10000);
@@ -249,17 +276,17 @@ function physicalOptions(snapshot){
   for(const [group,keys] of Object.entries(groups)){
     if(linkSub&&group!==linkSub)continue;
     const card=el("fieldset","pk-card");
-    card.append(el("h3","",MicaDesk.sectionName[group]));
+    card.append(el("h3","",webText(MicaDesk.sectionName[group])));
     for(const key of keys){
       if(!Object.hasOwn(state,key))continue;
-      const title=el("label","",labels[key]),v=state[key];
+      const title=el("label","",webText(labels[key])),v=state[key];
       let choices=titles[key];
       if(refs[key])choices=[...MicaButtons.names,...v===16?[state[refs[key]]]:[]];
       if(key==="face")choices=MicaButtons.clockNames.map((name,i)=>name||(i===v?"Personalitzada "+(v-3):null));
       if(key==="lightLevel")choices=[null,"Baixa","Mitjana","Alta"];
       const field=el(choices?"select":"input");
       if(choices){
-        choices.forEach((s,i)=>{if(s)field.add(new Option(s,String(i)))});
+        choices.forEach((s,i)=>{if(s)field.add(new Option(refs[key]&&i===16?s:webText(s),String(i)))});
         field.value=String(v);
       }else if(key==="city"||key==="name"){
         field.type="text";field.value=v;field.required=key==="name";field.maxLength=key==="city"?32:24;
@@ -280,26 +307,26 @@ function physicalOptions(snapshot){
       if(field.type==="checkbox")title.prepend(field);else title.append(field);
       card.append(title);
     }
-    if(group==="wifi")card.append(button("Gestiona les xarxes",()=>snapshot.cable?showTab("transfer"):showTab("studio","wifi",true),"pk-secondary"));
-    if(group==="buttons")card.append(el("p","pk-hint","Per assignar una app instal·lada a un botó, obre Bluetooth → Botó BOOT."));
-    if(group==="display")card.append(el("p","pk-hint","Amb la pantalla ambient desactivada, l’esfera queda negra durant el repòs."));
+    if(group==="wifi")card.append(button(webText("Gestiona les xarxes"),()=>activeWatch()?showTab("studio","wifi",true):showTab("transfer"),"pk-secondary"));
+    if(group==="buttons"&&snapshot.apps)MicaButtons.show(k=>refs[k]?inputs.get(k):null,state,snapshot.apps);
+    if(group==="display")card.append(el("p","pk-hint",webText("Amb la pantalla ambient desactivada, l’esfera queda negra durant el repòs.")));
     form.append(card);
   }
   save.type="submit";save.id="savePhysical";form.autocomplete="off";
   form.oninput=changed;form.onchange=changed;
   const notice=el("p","pk-hint");notice.setAttribute("role","status");
-  form.append(notice,save,button("Desfés els canvis",()=>physicalOptions(snapshot),"pk-secondary"));
+  form.append(notice,save,button(webText("Desfés els canvis"),()=>physicalOptions(snapshot),"pk-secondary"));
   form.onsubmit=async event=>{
     event.preventDefault();
     if(linkBusy||!linkDirty)return;
-    const change=collect(),summary=Object.keys(change).map(k=>labels[k]).filter(Boolean).join(", ");
-    if(!confirm("Desa aquests canvis a la Mica física?\n"+summary))return;
+    const change=collect(),summary=Object.keys(change).map(k=>labels[k]).filter(Boolean).map(webText).join(", ");
+    if(!confirm(webText("Desa aquests canvis a la Mica física?")+"\n"+summary))return;
     form.inert=true;notice.textContent="";
     try{
       const data=MicaSettingsCopy.fields(change);
       $("linkNotice").scrollIntoView({block:"center"});
       await applyTo(snapshot,data);
-      if(snapshotLink===snapshot){physicalOptions(snapshot);linkNotice("Ajustos confirmats al rellotge · "+summary)}
+      if(snapshotLink===snapshot){physicalOptions(snapshot);linkNotice(webText("Ajustos confirmats al rellotge")+" · "+summary)}
     }catch(e){notice.textContent=e.message;linkNotice(e.message,true)}
     finally{form.inert=false}
   };

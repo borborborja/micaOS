@@ -3,11 +3,12 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
+import {fileURLToPath} from "node:url";
 import {crc32} from "node:zlib";
 import {chromium} from "playwright-core";
 import {central} from "../fixtures/gatt.mjs";
 
-const app=new URL("../../build/Mica-Web.html",import.meta.url);
+const app=new URL(process.env.MICA_SITE_TEST==="1"?"../../build/site/Mica-Web.html":"../../build/Mica-Web.html",import.meta.url);
 const source=await readFile(app,"utf8");
 const digest=source.match(/const BOARD_HASH="([a-f0-9]*)"/)[1];
 const word=n=>{const b=Buffer.alloc(4);b.writeUInt32LE(n);return b};
@@ -18,9 +19,9 @@ async function setup(t,cable){
   p.on("pageerror",err=>errors.push(err.message));
   p.on("request",r=>{if(/^https?:/.test(r.url()))errors.push(r.url().slice(0,40))});
   t.after(async()=>{await browser.close();assert.deepEqual(errors,[])});
-  const board={hash:digest,history:[],flags:[],saved:{},refuse:false};
+  const board={hash:digest,history:[],flags:[],saved:{},refuse:false,commands:[],clips:[]};
   const item=JSON.stringify({name:"Rellotge",raise:1,aod:1,idle:1,dark:0,volume:62,brightness:5,
-    lang:2,zone:1,speech:2,city:"",lockMinutes:30,ssid:"excluded",wifi0:{password:"excluded"}});
+    lang:2,zone:1,speech:2,city:"",shortcut:0,triple:11,hold:13,order:1,lockMinutes:30,ssid:"excluded",wifi0:{password:"excluded"}});
   let files,mode,writing,seq,received,id;
   function packet(bytes){
     if(bytes[0]===37){
@@ -40,7 +41,7 @@ async function setup(t,cable){
     switch(op){
       case "G":
         files=[["settings.json",Buffer.from(item)]];
-        if(payload[0]===1)files.push(["R001.pcm",Buffer.alloc(360,22)]);
+        if(payload[0]===1)files.push(["R001.pcm",Buffer.alloc(360,22)],...board.clips);
         return reply(1);
       case "P":return reply(1);
       case "?":return reply(board.refuse?2:0);
@@ -66,20 +67,69 @@ async function setup(t,cable){
     }
   }
   if(cable){
+    const inbox=[];
+    let payload,token,checksum,length,apps=[];
+    const hex=bytes=>crc32(bytes).toString(16).padStart(8,"0");
+    const studio=q=>{
+      let parts=[],ack=[];
+      for(const line of q.split("\n")){
+        const m=/^mica w(\d+)([+=])(.+)$/.exec(line);
+        assert(m&&Number(m[1])===parts.length);
+        parts.push(Buffer.from(m[3],"base64"));
+        if(m[2]!== "=")continue;
+        const bytes=Buffer.concat(parts),data=bytes.toString("latin1");
+        parts=[];ack.push("MICA WEB OK");
+        const key=data.slice(2,10),send=row=>inbox.push("MICA WEB @"+key+row);
+        assert(/^@.[0-9a-f]{8}/.test(data));
+        if(data[1]==="?"){
+          send("H|0|854324|9000|7400|4200000|"+apps.length+"|0|0|1|0|3");
+          apps.forEach(send);send("=");
+        }else if(data[1]==="K"){
+          const row="K|4|0||0|-,-,-,-";
+          send(row+"|"+hex(Buffer.from(row)));send("=");
+        }else if(data[1]==="+"){
+          assert.equal(data[10],"A");
+          token=key;payload=Buffer.alloc(0);length=parseInt(data.slice(11,15),16);checksum=data.slice(15);
+        }else if(data[1]===":"){
+          assert.equal(key,token);assert.equal(parseInt(data.slice(10,14),16),payload.length);
+          payload=Buffer.concat([payload,bytes.subarray(14)]);
+        }else if(data[1]==="="){
+          assert.equal(key,token);assert.equal(length,payload.length);assert.equal(checksum,hex(payload));
+          board.app=payload;
+          apps=["A|0|llengua|1|"+length+"|"+checksum+"|Paraules|4"];
+          send("?");send("+");
+        }else errors.push("Unknown Studio operation "+data[1]);
+      }
+      assert.equal(parts.length,0);
+      board.window=Math.max(board.window||0,ack.length);
+      return ack.join("\n");
+    };
     await p.exposeFunction("serial",async(q,v)=>{
-      if(q==="mica status")return "MICA "+(board.version||v)+" ready clock=1 wifi=0 ai=0 lock=0 battery=-1 flash=33554432 ram=8388608 rec=1 ota=0 nvs=1 radio=0";
+      board.commands.push(q);
+      if(q==="mica status")return "MICA "+(board.version||v)+" ready clock=1 wifi=0 ai=0 lock="+Number(!!board.locked)+" battery=67 flash=33554432 ram=8388608 rec=1 ota=0 nvs=1 radio=0";
       if(q==="mica image")return "MICA IMAGE "+board.hash;
       if(q==="mica w")return "MICA WEB 1";
+      if(q==="mica wv")return "MICA WEB "+(board.limit||4);
+      if(q==="mica w?")return inbox.shift()||"MICA WEB -";
+      if(q==="mica w!")return "MICA WEB OK";
+      if(q.startsWith("mica w0"))return studio(q);
+      if(q==="mica begin"){board.config="";return "MICA READY"}
+      if(q.startsWith("mica +")){board.config+=q.slice(6);return "MICA CHUNK "+board.config.length}
+      if(q==="mica end")return "MICA SAVED";
       if(!q.startsWith("mica b")){errors.push(q);return "MICA ERR unknown"}
       const data=Buffer.concat(q.split("\n").map(line=>Buffer.from(line.slice(9),"base64")));
       return "MICA BK "+packet(data).toString("base64");
     });
     await p.addInitScript(()=>{
       let port;
+      window.usage={requested:0,opened:0,closed:0};
+      window.unplug=()=>port.dispatchEvent(new Event("disconnect"));
       Object.defineProperty(navigator,"serial",{value:{async requestPort(){
-        if(!port||window.swap)port={
-          async setSignals(){},async close(){},
+        window.usage.requested++;
+        if(!port||window.swap)port=Object.assign(new EventTarget(),{
+          async setSignals(){},async close(){window.usage.closed++},
           async open(){
+            window.usage.opened++;
             let stream;
             this.readable=new ReadableStream({start(c){stream=c}});
             this.writable=new WritableStream({async write(bytes){
@@ -88,7 +138,7 @@ async function setup(t,cable){
               stream.enqueue(data.slice(0,8));stream.enqueue(data.slice(8));
             }});
           }
-        };
+        });
         return port;
       }}});
     });
@@ -212,3 +262,136 @@ for(const cable of [true,false])for(const unknown of ["version","hash"])
     await p.locator("#fwTransfer").filter({hasText:"no coincideix"}).waitFor();
     assert.deepEqual(board.history,[]);
   });
+
+const usbOnly={skip:!digest&&"Compile the watch first"};
+async function pairUSB(p){
+  await p.click("#usbTab");await p.click("#connectUSB");
+  await p.locator("#pkMode").filter({hasText:"USB"}).waitFor();
+}
+test("USB session · one choice, clock, backups, settings, unplug and fresh consent",usbOnly,async t=>{
+  const {p,board,action,read}=await setup(t,true);
+  await pairUSB(p);
+  assert.deepEqual(board.commands,["mica status","mica image","mica w"]);
+  assert.match(await p.textContent("#pkMeta"),/67 %/);
+  assert.equal(await p.isVisible("#endSession"),true);
+  await p.check("#keepWeb");
+  await p.click("#bleTab");assert(await p.isDisabled("#connectBLE"));
+  await p.click("#usbTab");assert(await p.isChecked("#keepWeb"));
+  await p.click("#syncUSB");
+  await p.locator("#cableReport").filter({hasText:"Hora sincronitzada i verificada"}).waitFor();
+  assert.deepEqual(Object.keys(JSON.parse(Buffer.from(board.config,"base64"))),["utc"]);
+  await action("backup");await read("readFromWatch");
+  await p.locator("#copyJSON").waitFor();
+  const copy=JSON.parse(await download(p,"copyJSON"));
+  assert.equal(copy.watch.name,"Rellotge");assert.doesNotMatch(JSON.stringify(copy),/excluded|lockMinutes/);
+  await action("display");await read("watchSettingsLinks");
+  await p.uncheck('#watchOptions input[name="raise"]');
+  p.once("dialog",d=>d.accept());await p.click("#savePhysical");
+  await p.locator("#linkNotice").filter({hasText:"Ajustos confirmats"}).waitFor();
+  assert.deepEqual(JSON.parse(board.saved["settings.json"]),{raise:0});
+  assert.deepEqual(await p.evaluate(()=>window.usage),{requested:1,opened:1,closed:0});
+  await p.check('#watchOptions input[name="raise"]');
+  await p.evaluate(()=>window.unplug());
+  await p.locator("#linkNotice").filter({hasText:"perdut"}).waitFor();
+  assert.equal(await p.locator("#savePhysical").count(),0);
+  assert.equal(await p.isChecked("#keepWeb"),false);
+  assert.equal(await p.isVisible("#endSession"),false);
+  assert.deepEqual(await p.evaluate(()=>window.usage),{requested:1,opened:1,closed:1});
+  await p.click("#pkNav [data-tab=start]");
+  await p.evaluate(()=>{window.swap=true});
+  await pairUSB(p);await p.click("#endSession");
+  await p.waitForFunction(()=>window.usage.closed===2);
+  assert.equal(board.commands.at(-1),"mica w");
+  assert.deepEqual(board.flags,[0,0,0]);
+});
+test("USB session · unplug while reviewing cancels the plan before selecting another port",usbOnly,async t=>{
+  const {p,board}=await setup(t,true);
+  await pairUSB(p);await p.click("#usbTab");
+  await p.click("#inspect");
+  await p.locator("#transfer").waitFor();
+  await p.evaluate(()=>window.unplug());
+  await p.waitForFunction(()=>window.usage.closed===1);
+  assert(!await p.isVisible("#transfer"));
+  assert.equal(await p.locator("#review li").count(),0);
+  await p.evaluate(()=>{window.swap=true});
+  await pairUSB(p);await p.click("#usbTab");
+  assert(!await p.isVisible("#transfer"));
+  assert(!board.commands.includes("mica begin"));
+  await p.click("#disconnectUSB");
+  await p.waitForFunction(()=>window.usage.closed===2);
+});
+test("USB · one-time diagnostic read contains no simulator profile or event log",usbOnly,async t=>{
+  const {p,board,action}=await setup(t,true);
+  await action("diagnosis");
+  const report=JSON.parse(await download(p,"webLogsCable"));
+  assert.equal(report.link,"usb");assert.equal(report.log,null);
+  assert.equal(report.watch.version,board.version);assert.equal(report.watch.battery,67);
+  assert.equal(Object.hasOwn(report.watch,"ssid"),false);
+  assert.deepEqual(board.commands,["mica status","mica image","mica w"]);
+  assert.deepEqual(await p.evaluate(()=>window.usage),{requested:1,opened:1,closed:1});
+});
+test("USB · the exact installed release is identified before any OTA write",
+  {skip:process.env.MICA_SITE_TEST!=="1"&&"Needs the signed website bundle"},async t=>{
+  const {p,board,action}=await setup(t,true);
+  await pairUSB(p);await action("update");
+  await p.setInputFiles("#fwFile",fileURLToPath(new URL("latest.mica",app)));
+  await p.locator("#fwReview").filter({hasText:"ja té aquesta versió"}).waitFor();
+  assert(await p.isDisabled("#fwUSB"));
+  assert.deepEqual(board.commands,["mica status","mica image","mica w"]);
+  await p.evaluate(()=>window.unplug());
+  await p.waitForFunction(()=>window.usage.closed===1);
+  assert(await p.isEnabled("#fwUSB"));
+  assert.doesNotMatch(await p.textContent("#fwReview"),/ja té aquesta versió/);
+});
+for(const denial of ["locked","wrong image"])test("USB session · no changes when "+denial,usbOnly,async t=>{
+  const {p,board}=await setup(t,true);
+  if(denial==="locked")board.locked=true;else board.hash="1".repeat(64);
+  await p.click("#usbTab");await p.click("#connectUSB");
+  await p.locator("#cableReport.bad").waitFor();
+  await p.waitForFunction(()=>window.usage.closed===1);
+  assert.deepEqual(board.commands,board.locked?["mica status"]:["mica status","mica image"]);
+  assert(!await p.isVisible("#endSession"));assert(await p.isEnabled("#connectUSB"));
+});
+for(const limit of [1,4])test("USB session · catalogue delivery and BOOT app assignment, window "+limit,usbOnly,async t=>{
+  const {p,board,action,read}=await setup(t,true);
+  board.limit=limit;
+  await pairUSB(p);await action("catalogue");
+  await p.locator("#store:not([inert]) #shop-app").waitFor();
+  assert.equal(await p.getAttribute("#toWrist","aria-pressed"),"true");
+  const buffer=await readFile(new URL("../../apps/llengua.micaapp",import.meta.url));
+  await p.setInputFiles("#shopFile",{buffer,name:"llengua.micaapp",mimeType:"application/octet-stream"});
+  await p.click("#shopInstall");
+  await p.locator("#shopInstall").filter({hasText:"Instal·lada"}).waitFor();
+  assert.deepEqual(board.app,buffer);
+  assert.equal(board.window,limit);
+  await action("buttons");await read("watchSettingsLinks");
+  await p.selectOption('#watchOptions [name="shortcut"]',"app.llengua");
+  p.once("dialog",d=>d.accept());await p.click("#savePhysical");
+  await p.locator("#linkNotice").filter({hasText:"Ajustos confirmats"}).waitFor();
+  assert.deepEqual(JSON.parse(board.saved["settings.json"]),{shortcut:16,doubleApp:"llengua"});
+  assert.deepEqual(await p.evaluate(()=>window.usage),{requested:1,opened:1,closed:0});
+});
+test("USB session · WAV, compact voice packets and marks stay in the tab",usbOnly,async t=>{
+  const {p,board}=await setup(t,true);
+  const clip=Buffer.alloc(16+53*41);
+  clip.write("MICA");clip.set([1,2,41,20],4);clip[16+41*2]=1;
+  board.clips=[["R009.mca",clip],["R032.mca",Buffer.of(1,2)],["slot-00.mw",Buffer.of(1,2)]];
+  await pairUSB(p);await p.click("#pkNav [data-tab=notes]");
+  await p.click("#readCableNotes");await p.locator("#cableRecordings button").first().waitFor();
+  assert.match(await p.textContent("#cableNotesInfo"),/obrir · 1/);
+  assert.equal(await p.locator("#cableRecordings button").count(),2);
+  await p.locator("#cableRecordings button").filter({hasText:"R009"}).click();
+  const ogg=await download(p,"fileOriginal");
+  assert.equal(ogg.toString("ascii",0,4),"OggS");
+  assert.equal(ogg.toString("ascii",28,36),"OpusHead");
+  assert.equal(ogg.length,97+41*53+2*27);
+  assert.equal(ogg.readUInt32LE(97+27+41*50+6),53*960);
+  assert.match((await download(p,"fileMarks")).toString(),/1,40/);
+  await p.click("#pkNav [data-tab=notes]");
+  await p.locator("#cableRecordings button").filter({hasText:"R001"}).click();
+  const wav=await download(p,"fileOriginal");
+  assert.equal(wav.readUInt32LE(24),24000);assert.equal(wav.readUInt16LE(22),2);
+  assert.deepEqual(wav.subarray(44),Buffer.alloc(360,22));
+  await p.click("#pkNav [data-tab=start]");assert.equal(await p.locator("#cableRecordings button").count(),0);
+  assert.deepEqual(board.flags,[1]);
+});

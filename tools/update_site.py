@@ -45,13 +45,13 @@ def verify_file(path,public,version):
     return blob
 
 
-def check_site(folder, *, pinned=False):
+def check_site(folder, *, pinned=False, installer="index.html"):
     key=folder/"ota-public.pem"
     if pinned and key.read_bytes()!=public_key():
         raise ValueError("Signer differs from the release identity in tools/ota-release.spki")
     version=firmware_version()
     blob=verify_file(folder/"latest.mica",key,version)
-    html=(folder/"index.html").read_text(encoding="utf-8")
+    html=(folder/installer).read_text(encoding="utf-8")
     bundle=json.loads(re.search(r'id="payload">(\{.+?\})</script>',html)[1])
     manifest=bundle["site"]
     der=sign_ota.openssl("ec","-pubin","-in",key,"-outform","DER")

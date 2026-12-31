@@ -17,8 +17,11 @@ let commandCount=0,config=0,approvals=0,mode="bad-hash",links=0;
 try{
   await laboratory(async({page,tap,screen,tab})=>{
     await provision({page,tap,tab,staged:standalone?link:null});
-    await tab("transfer");await page.uncheck("#copy-face10");await page.check("#copy-wifi");await page.check("#copy-house");await page.check("#copy-bridge");
-    assert(!await page.isChecked("#copy-tasks"));await page.check("#copy-tasks");
+    const select=async()=>{
+      await tab("transfer");await page.uncheck("#copy-face10");await page.check("#copy-wifi");await page.check("#copy-house");await page.check("#copy-bridge");
+      assert(!await page.isChecked("#copy-tasks"));await page.check("#copy-tasks");
+    };
+    await select();
     const review=async()=>{
       await page.click("#inspect");
       await page.waitForFunction(()=>!document.querySelector("#review").hidden||document.querySelector("#usbReport").classList.contains("bad"));
@@ -31,14 +34,24 @@ try{
     assert.equal(config,0);assert.equal(links,0);
     await screen("usb-review");await page.click("#cancelUSB");await page.locator("#inspect").waitFor();
     assert.equal(config,0);assert.equal(links,0);
+    await page.click("#connectUSB");
+    await page.locator("#pkMode").filter({hasText:"USB"}).waitFor();
+    const choices=await page.evaluate(()=>window.portsChosen);
+    await tab("catalogue");
+    await page.locator("#store:not([inert]) #shop-app").waitFor();
+    assert.equal(await page.getAttribute("#toWrist","aria-pressed"),"true");
+    await select();
     await review();assert(await page.isVisible("#review"),await page.textContent("#usbReport"));
     await page.click("#transfer");
     await page.locator("#inspect").waitFor({timeout:118000});
     const result=await page.textContent("#usbReport");
     assert.match(result,/Configuració rebuda/);
+    assert.equal(await page.evaluate(()=>window.portsChosen),choices);
     assert.equal(config,2);assert.equal(approvals,9);assert.equal(links,standalone?0:1);
     console.log("Serial console ·",commandCount,"writes, modified digest refused, preview cancelled, nine approved updates including Pomodoro, Tasques, opt-in list, MICA2 app, remapped face and BOOT readback OK");
     await screen("usb-done");
+    await page.click("#disconnectUSB");
+    await page.locator("#connectUSB:enabled").waitFor();
     await page.click("#usbNetworks summary");
     await wireless({page,box:page.locator("#usbWifiBody"),screen,kind:"usb"});
     await archive({page,box:page.locator("#usbBackup"),screen,kind:"usb"});
@@ -49,7 +62,8 @@ try{
   },{standalone,timeout:17000,before:async page=>{
     if(!standalone)await labRoutes(page,digest,link,()=>links++);
     await page.exposeFunction("writeMicaConsole",async raw=>{
-      assert(raw.endsWith("\n")&&raw.length<=512&&raw.trim().split("\n").every(s=>s.length<=63&&s.startsWith("mica ")));
+      const limit=raw.startsWith("mica w0")?4*277:512;
+      assert(raw.endsWith("\n")&&raw.length<=limit&&raw.trim().split("\n").every(s=>s.length<=63&&s.startsWith("mica ")));
       commandCount++;
       if(raw==="mica begin\n")config++;
       if(!peer.write(raw))await once(peer,"drain");
@@ -83,7 +97,8 @@ try{
         async close(){dest=null},
         async setSignals(){}
       };
-      Object.defineProperty(navigator,"serial",{value:{requestPort:async()=>port}});
+      window.portsChosen=0;
+      Object.defineProperty(navigator,"serial",{value:{requestPort:async()=>{window.portsChosen++;return port}}});
     });
   }});
 }finally{peer.destroy();cable.close()}

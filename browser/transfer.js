@@ -113,17 +113,20 @@ function boardError(line){
   return Error("El rellotge ha rebutjat el canvi. Revisa la instal·lació i els ajustos.");
 }
 async function serialCommand(dev,command,accept,timeout=5000){
-  if(dev!==usb||dev.closed)throw cancelled();
+  if((dev!==usb&&dev!==serialPeer)||dev.closed)throw cancelled();
+  if(dev.exchanging)throw Error("Hi ha una altra operació USB en curs.");
+  dev.exchanging=true;
+  if(dev===serialPeer)idleCable(dev);
   let timer;
   const expires=new Promise((_,fail)=>timer=setTimeout(()=>fail(Error("La Mica no respon. Comprova el cable i torna a revisar la placa.")),timeout));
   try{
     await Promise.race([dev.writer.write(enc.encode(command+"\n")),expires]);
     for(;;){
-      if(dev.closed||dev!==usb)throw cancelled();
+      if(dev.closed||(dev!==usb&&dev!==serialPeer))throw cancelled();
       while(dev.buffer.includes("\n")){
         const n=dev.buffer.indexOf("\n"),reply=dev.buffer.slice(0,n).trim();
         dev.buffer=dev.buffer.slice(n+1);
-        if(reply.startsWith("MICA ERR"))throw boardError(reply);
+        if(reply.startsWith("MICA ERR"))throw Object.assign(boardError(reply),{board:true});
         if(accept(reply))return reply;
       }
       const {value,done}=await Promise.race([dev.reader.read(),expires]);
@@ -131,7 +134,12 @@ async function serialCommand(dev,command,accept,timeout=5000){
       dev.buffer+=dev.decoder.decode(value,{stream:true});
       if(dev.buffer.length>8192)throw Error("Resposta inesperada del port USB.");
     }
-  }finally{clearTimeout(timer)}
+  }catch(e){
+    // A timed-out read can still consume the next reply. Never reuse that
+    // stream, and never retry a write on a replacement port.
+    if(dev===serialPeer&&!e.board)disconnectCable(dev,"S’ha interromput la connexió USB. Torna a connectar la Mica.");
+    throw e;
+  }finally{clearTimeout(timer);dev.exchanging=false}
 }
 const exact=(d,q,a)=>serialCommand(d,q,line=>line===a);
 async function usbStatus(dev){
@@ -158,12 +166,13 @@ async function boardStatus(dev,verify=true,upgrade=false){
       throw Error("L’empremta del firmware no coincideix amb aquest paquet. No s’hi ha enviat cap clau.");
     if(!upgrade)await exact(dev,"mica w","MICA WEB 1");
   }
+  if(!upgrade)updateCableInfo(dev,version,info);
   return info;
 }
 async function recoverUSB(setTime){
-  safeToReplace();
+  safeToReplace(true);
   if(!navigator.serial)throw Error("Obre Mica Web a Chrome o Edge en un ordinador.");
-  const dev=usb={profile:{},decoder:new TextDecoder(),buffer:"",completed:[],working:true};
+  const dev=beginUSB();
   const advice=$("linkAdviceUSB");
   advice.replaceChildren();
   show("linkAdviceUSB",false);show("timeOnlyUSB",false);
@@ -171,7 +180,7 @@ async function recoverUSB(setTime){
   micUI();
   feedback("linkReportUSB","Tria el port de la Mica engegada.");
   try{
-    await usbSession(dev);
+    if(!dev.port)await usbSession(dev);
     if(setTime){
       // Recheck hardware, image, lock and recorder on this connection. The
       // virtual profile and any saved credentials never enter this payload.
@@ -204,26 +213,55 @@ async function recoverUSB(setTime){
     const message=e.name==="NotFoundError"?"No s’ha triat cap placa.":e.name==="NetworkError"?
       "Tanca qualsevol altre programa que utilitzi el port USB i comprova el cable de dades.":e.message;
     feedback("linkReportUSB",(dev.completed.length?"Hora enviada. ":"")+message,true);
-  }finally{await closeUSB()}
+  }finally{await closeUSB(dev)}
 }
-function usbStudio(dev){
-  const service={
+function usbFrames(bytes){
+  if(!bytes.length||bytes.length>172)throw Error("Paquet USB incorrecte.");
+  const lines=[];
+  for(let i=0;i<bytes.length;i+=36){
+    const part=bytes.subarray(i,i+36);
+    lines.push("mica w"+(i/36)+(i+part.length===bytes.length?"=":"+")+base64(part));
+  }
+  return lines.join("\n");
+}
+function usbService(dev){
+  return {
     async send(bytes){
       if(dev.stop)throw cancelled();
-      const lines=[];
-      for(let i=0;i<bytes.length;i+=36){
-        const part=bytes.subarray(i,i+36);
-        lines.push("mica w"+(i/36)+(i+part.length===bytes.length?"=":"+")+base64(part));
+      await exact(dev,usbFrames(bytes),"MICA WEB OK");
+    },
+    // Only group @: chunks with the same ticket. As in Pocket, the
+    // watch advertises a safe window and must acknowledge every frame.
+    async batch(frames){
+      if(!frames.length||frames.length>16||frames.some(f=>f.length<15||f[0]!==64||f[1]!==58||
+          !frames[0].subarray(2,10).every((n,i)=>f[i+2]===n)))throw Error("Bloc USB incorrecte.");
+      if(!dev.window){
+        const answer=await serialCommand(dev,"mica wv",s=>/^MICA WEB [14]$/.test(s));
+        dev.window=answer==="MICA WEB 4"?4:1;
       }
-      await exact(dev,lines.join("\n"),"MICA WEB OK");
+      for(let i=0;i<frames.length;i+=dev.window){
+        if(dev.stop)throw cancelled();
+        const lines=frames.slice(i,i+dev.window).map(usbFrames);
+        let received=0;
+        try{
+          await serialCommand(dev,lines.join("\n"),s=>s==="MICA WEB OK"&&++received===lines.length);
+        }catch(e){
+          if(dev===serialPeer)disconnectCable(dev,"Enviament USB incomplet. Revisa la Mica abans de repetir-lo.");
+          throw e;
+        }
+      }
     },
     async read(){
       if(dev.stop)throw cancelled();
       const line=await serialCommand(dev,"mica w?",s=>s.startsWith("MICA WEB @")||s==="MICA WEB -");
       return line==="MICA WEB -"?[]:[line.substring(9)];
     },
-    approval(){show("progress",false)},wait:48
+    approval(){show("progress",false)},wait:20
   };
+}
+function usbStudio(dev){
+  const service=usbService(dev);
+  if(!dev.persistent)delete service.batch;
   return studioClient(service,(msg,bad,value)=>{
     feedback(dev.networks?"usbWifiFeedback":"usbReport",msg,bad);show("progress",value!=null&&!dev.networks);if(value!=null)$("progress").value=value;
   });
@@ -251,7 +289,7 @@ function mergeTasks(device,other){
 }
 function transferPlan(dev,board){
   const {status,catalog,home}=board,p=dev.profile;
-  const summary=["Sincronitza l’hora del Mac."],jobs=[],skipped=[];
+  const summary=["Sincronitza l’hora de l’ordinador."],jobs=[],skipped=[];
   const radio=p.wifi||status.wifi==="1";
   if(!radio&&(p.link||p.home))throw Error("La placa necessita una xarxa Wi-Fi per a Casa o per al pont. Tria-la abans d’enviar.");
   if(p.settings){
@@ -332,7 +370,7 @@ function transferPlan(dev,board){
   }else if(!p.settings&&jobs.some(job=>job.op==="F"))summary.push("S’activarà l’última esfera instal·lada.");
   if(p.mask!=null&&p.mask!==catalog.mask)add("M","Aplica el menú de les apps del sistema.",null,p.mask);
   if(skipped.length)summary.push("Ja a la placa, es conserven · "+skipped.join(", ")+".");
-  const adopts=jobs.some(j=>j.op==="P"||j.op==="F")||!!p.active||!!p.settings?.pages;
+  const adopts=jobs.some(j=>copyPetOps.includes(j.op)||j.op==="F")||!!p.active||!!p.settings?.pages;
   const extra=dev.ble?(+(!!(p.wifi||p.link||p.settings&&!adopts))+(!!(adopts&&p.settings))):0;
   const approvals=jobs.filter(j=>j.op!=="M").length+extra+Number(jobs.some(j=>j.op==="T"&&j.expected.read));
   summary.push(approvals?"Confirmacions a l’esfera del rellotge · "+approvals+".":"No hi ha cap canvi pendent de confirmació.");
@@ -446,22 +484,41 @@ async function applyBoard(dev){
      transferPlan(dev,final).jobs.some(job=>job.op!=="H"&&job.op!=="T"))
     throw Error("No s’ha pogut verificar l’estat final. Torna a revisar la placa.");
 }
-async function closeUSB(){
-  const dev=usb;if(!dev||dev.closed)return;
-  dev.closed=true;clearTimeout(dev.expires);dev.client?.cancel();
-  if(dev.networks){wifiUSB.reset();copiesUSB.reset();show("leaveWifiUSB",false)}
+async function releaseUSB(dev){
+  if(dev.closed)return;
+  dev.closed=true;clearTimeout(dev.expires);clearTimeout(dev.idle);dev.client?.cancel();
+  if(dev.dropped)dev.port?.removeEventListener?.("disconnect",dev.dropped);
   if(dev.writer&&dev.abortable&&dev.stop){
     try{await Promise.race([dev.writer.write(enc.encode("mica w!\n")),delay(350)])}catch{}
   }
   try{await dev.reader?.cancel()}catch{}
   try{dev.reader?.releaseLock()}catch{}
   try{dev.writer?.releaseLock()}catch{}
-  try{await dev.port?.close()}catch{}
-  dev.profile.home?.fill(0);dev.profile=null;
+  if(dev.opened)try{await dev.port.close()}catch{}
+}
+function beginUSB(profile={}){
+  const dev=serialPeer||{decoder:new TextDecoder(),buffer:""};
+  usb=Object.assign(dev,{profile,completed:[],working:true,stop:false});
+  return dev;
+}
+async function closeUSB(dev=usb){
+  if(!dev||usb!==dev)return;
+  clearTimeout(dev.expires);
+  if(dev.networks){wifiUSB.reset();copiesUSB.reset();show("leaveWifiUSB",false)}
+  if(dev!==serialPeer||dev.stop){
+    if(dev===serialPeer)await disconnectCable(dev);
+    else await releaseUSB(dev);
+  }
+  if(usb===dev)finishUSB(dev);
+}
+function finishUSB(dev){
+  dev.profile?.home?.fill(0);dev.profile=null;
+  dev.plan=null;dev.working=false;dev.completed=[];
+  if(dev===serialPeer)idleCable(dev);
   usb=null;$("usbNetworks").inert=false;$("selections").disabled=false;$("inspect").disabled=!navigator.serial||!BOARD_HASH;
   show("progress",false);show("review",false);show("cancelUSB",false);show("transfer",false);show("inspect",true);
   $("cancelUSB").textContent="Desconnecta";$("review").replaceChildren();
-  micUI();
+  micUI();refreshManager();
 }
 function transferFailure(dev,e){
   const message=e.name==="NotFoundError"?"No s’ha triat cap placa.":e.name==="AbortError"?"Enviament aturat.":
@@ -470,7 +527,10 @@ function transferFailure(dev,e){
 }
 async function usbSession(dev){
   dev.port=await navigator.serial.requestPort({filters:usbFilters});
+  if(dev.closed||dev.stop||usb!==dev)throw cancelled();
   await dev.port.open({baudRate:115200,bufferSize:16384});
+  if(dev.closed||dev.stop||usb!==dev){await dev.port.close();throw cancelled()}
+  dev.opened=true;
   await dev.port.setSignals({dataTerminalReady:true,requestToSend:false});
   dev.reader=dev.port.readable.getReader();dev.writer=dev.port.writable.getWriter();
   dev.client=usbStudio(dev);
@@ -529,15 +589,15 @@ $("usbNetworks").ontoggle=()=>{
 };
 async function inspect(){
   if(radio)throw Error("Desconnecta primer el rellotge a Bluetooth.");
-  safeToReplace();
+  safeToReplace(true);
   if(!BOARD_HASH||!navigator.serial)throw Error("Obre la versió completa a Chrome o Edge.");
   requireApplied();
-  const dev=usb={profile:freezeProfile(),decoder:new TextDecoder(),buffer:"",completed:[],working:true};
+  const dev=beginUSB(freezeProfile());
   micUI();$("selections").disabled=true;
   feedback("usbReport","Selecciona la placa amb micaOS en marxa.");
   try{
     $("usbNetworks").inert=true;
-    await usbSession(dev);
+    if(!dev.port)await usbSession(dev);
     feedback("usbReport","Verificant micaOS i les apps de la placa…");
     const board=await physical(dev);
     dev.abortable=true;dev.plan=transferPlan(dev,board);
@@ -546,7 +606,7 @@ async function inspect(){
     dev.expires=setTimeout(()=>{
       if(usb===dev&&!dev.working){closeUSB();feedback("usbReport","La revisió ha caducat. Torna a connectar la placa.")}
     },120000);
-  }catch(e){transferFailure(dev,e);await closeUSB()}
+  }catch(e){transferFailure(dev,e);await closeUSB(dev)}
 }
 function setupTransfer(){
   operation("checkLinkUSB","linkReportUSB",()=>recoverUSB(false));

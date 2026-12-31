@@ -75,18 +75,27 @@ const MicaUpgrade=(()=>{
 })();
 
 const upgradeView=(()=>{
-  let selected=null,request=0,reading=false,sending=null,cancel=false,confirmed=false;
+  let selected=null,request=0,reading=false,sending=null,cancel=false,confirmed=false,download=null;
+  const installedHere=()=>!!selected&&activeWatch()?.info?.version===MicaUpgrade.name(selected)&&
+    selected.header.subarray(16,48).every((b,i)=>b===parseInt(BOARD_HASH.slice(2*i,2*i+2),16));
   function refresh(){
+    const same=installedHere();
     $("fwFile").disabled=linkBusy||reading||btBusy();
     $("fwUse").disabled=$("fwSave").disabled=$("fwFile").disabled;
-    $("fwBLE").disabled=!!usb||linkBusy||btBusy()||reading;
-    $("fwUSB").disabled=!!radio||!navigator.serial||!BOARD_HASH||linkBusy||reading;
-    $("fwBLE").textContent=radio?.verified?selected?"Envia per Bluetooth":"Comprova per Bluetooth":"Connecta per Bluetooth";
-    $("fwUSB").textContent=selected?"Envia per USB":"Comprova per USB";
+    $("fwBLE").disabled=same||!!usb||!!serialPeer||!hasBluetooth()||linkBusy||btBusy()||reading;
+    $("fwUSB").disabled=same||!!radio||!!usb||!hasSerial()||linkBusy||reading;
+    $("fwBLE").textContent=webText(radio?.verified?selected?"Envia per Bluetooth":"Comprova per Bluetooth":"Connecta per Bluetooth");
+    $("fwUSB").textContent=webText(selected?"Envia per USB":"Comprova per USB");
+    if(selected)feedback("fwReview",webText("Signatura vàlida")+" · "+MicaUpgrade.name(selected)+" · SHA-256 "+selected.code+
+      (same?" · "+webText("La Mica ja té aquesta versió."):""));
+    $("fwBLE").hidden=!!serialPeer;$("fwUSB").hidden=!!radio?.verified;
+    $("fwUSB").classList.toggle("pk-primary",!!serialPeer||!hasBluetooth());
+    $("fwUSB").classList.toggle("pk-secondary",!serialPeer&&hasBluetooth());
     show("fwCancel",!!sending&&!cancel&&!confirmed);
   }
   function reset(){
     if(sending)return;
+    download?.abort();download=null;
     ++request;reading=false;selected=null;$("fwFile").value="";
     feedback("fwReview");feedback("fwTransfer");
   }
@@ -134,19 +143,28 @@ const upgradeView=(()=>{
       $("fwFile").accept=".mica,.micabeta";
       $("fileKinds").textContent="Tria un fitxer .mica o .micabeta signat per a la Waveshare 1.75C. Comprova l’empremta i confirma al rellotge abans d’enviar i de reiniciar.";
     }
-    async function prepare(file,save=false){
+    async function prepare(file,save=false,remote=false){
       const ticket=++request;
+      download?.abort();download=null;
       selected=null;feedback("fwTransfer");feedback("fwReview");
-      if(!file){refresh();return}
+      if(!file&&!remote){reading=false;refresh();return}
       reading=true;refresh();
       try{
+        if(remote){
+          feedback("fwReview","Baixant el paquet oficial i comprovant la signatura…");
+          download=new AbortController();
+          try{
+            const bytes=await MicaRepositories.fetchBytes("latest.mica",0x480000+132,download,60000);
+            if(ticket!==request)return;
+            file=new File([bytes],"latest.mica",{type:"application/octet-stream"});
+          }catch{throw Error("No s’ha pogut baixar l’actualització. Revisa la connexió o tria un fitxer .mica.")}
+        }
         const verified=await MicaUpgrade.check(file,UPDATE_KEYS);
         if(ticket!==request)return;
         selected=verified;
-        feedback("fwReview","Signatura vàlida · "+MicaUpgrade.name(selected)+" · SHA-256 "+selected.code);
         if(save)MicaSettingsCopy.download(file,file.name);
       }catch(e){if(ticket===request)feedback("fwReview",e.message,true)}
-      finally{if(ticket===request){reading=false;refresh()}}
+      finally{if(ticket===request){reading=false;download=null;refresh()}}
     }
     $("fwFile").onchange=()=>prepare($("fwFile").files[0]);
     const included=$("fwIncluded");
@@ -161,6 +179,13 @@ const upgradeView=(()=>{
           prepare(new File([bytes],included.dataset.name,{type:"application/octet-stream"}),save);
         }catch{message("No s’ha pogut llegir el paquet inclòs.",true)}
       };
+      $("fwUse").onclick=()=>use(false);
+      $("fwSave").onclick=()=>use(true);
+    }else if(hostedDesk&&location.protocol!=="file:"&&UPDATE_KEYS.release){
+      show("fwBundle",true);
+      $("fwBundle").querySelector("p").textContent="Comprova la versió oficial sense instal·lar-la. Per enviar-la, tria la connexió i confirma l’actualització al canell.";
+      $("fwUse").textContent="Cerca l’actualització oficial";
+      const use=save=>{$("fwFile").value="";prepare(null,save,true)};
       $("fwUse").onclick=()=>use(false);
       $("fwSave").onclick=()=>use(true);
     }

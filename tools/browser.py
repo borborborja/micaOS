@@ -83,21 +83,24 @@ def shell(doc, *, offline=False):
     return doc.replace("/*STYLE*/","\n".join(styles))
 
 
-def render():
+def render(*, image_bytes=None, wasm=None, public_pem=None):
     ino=BUILD/"firmware/HaloWatch.ino.bin"
-    raw=ino.read_bytes() if ino.is_file() else b""
+    raw=image_bytes if image_bytes is not None else (ino.read_bytes() if ino.is_file() else b"")
+    if wasm is None:
+        wasm=(BUILD/"simulator/web.wasm").read_bytes()
+    public_pem=public_pem or BUILD/"mica/ota-public.pem"
     image=hashlib.sha256(raw).hexdigest() if raw else ""
     keys={}
     for channel in ("release","pocket"):
         key=(ROOT/"tools"/("ota-"+channel+".spki")).read_text(encoding="ascii").strip()
-        if channel=="release" and (BUILD/"mica/ota-public.pem").exists():
-            lines=(BUILD/"mica/ota-public.pem").read_text(encoding="ascii").splitlines()
+        if channel=="release" and public_pem.exists():
+            lines=public_pem.read_text(encoding="ascii").splitlines()
             key="".join(line for line in lines if not line.startswith("-"))
         der=base64.b64decode(key,validate=True)
         if len(der)==91 and der in raw:
             keys[channel]=key
     client="\n".join((SRC/(f+".js")).read_text() for f in (
-        "common","direct","portable","watch","voice","question","notes","paper","audio-import","agenda","home","profile","design-import","transfer","bluetooth","watch-files","wrist","portable-wire","watch-archive","watch-link","upgrade","manager","start"))
+        "common","direct","portable","watch","voice","question","notes","paper","audio-import","agenda","home","profile","design-import","transfer","bluetooth","cable","watch-files","wrist","portable-wire","watch-archive","watch-link","cable-notes","upgrade","manager","start"))
     client=client.replace("/*MIC_WORKLET*/",json.dumps((SRC/"microphone.js").read_text()))
     controls=segment((ROOT/"simulator/app.js").read_text(),"  let finger=null;","  function personalize(")
     client=client.replace("/*WATCH_INPUT*/",controls.replace('document.addEventListener("keydown"', 'canvas.addEventListener("keydown"'))
@@ -108,7 +111,7 @@ def render():
     assert "</script" not in code.lower()
     doc=shell(interface("index.html"))
     for mark,content in (
-        (">WASM<",">"+base64.b64encode((BUILD/"simulator/web.wasm").read_bytes()).decode()+"<"),
+        (">WASM<",">"+base64.b64encode(wasm).decode()+"<"),
         ("/*JS*/",code)
     ):
         assert doc.count(mark)==1

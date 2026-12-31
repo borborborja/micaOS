@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 import zipfile
 
@@ -38,12 +39,19 @@ def refresh(target, candidate):
 
 
 def live(target, candidate):
+    if not (target / "install.html").is_file():
+        from website import stage
+        with TemporaryDirectory() as temp:
+            stage(target, Path(temp), pinned=True)
+            return live(Path(temp), candidate)
     published(approved(target / "latest.mica", candidate=candidate))
     base = update_url().rsplit("/", 1)[0] + "/"
-    application = (target / "app.js").read_bytes()
-    fingerprint = hashlib.sha256(application).hexdigest()[:16]
-    for suffix, expected in (("", (target / "index.html").read_bytes()),
-                             (f"app.js?v={fingerprint}", application)):
+    for name in ("index.html", "es.html", "en.html", "install.html", "Mica-Web.html",
+                 "Prova-micaOS.html", "home.css", "home.js", "app.js", "style.css", "mica.svg"):
+        expected = (target / name).read_bytes()
+        suffix = "" if name == "index.html" else name
+        if name.endswith((".css", ".js")):
+            suffix += "?v=" + hashlib.sha256(expected).hexdigest()[:16]
         with urlopen(base + suffix, timeout=30) as response:
             if response.url != base + suffix or response.read(len(expected) + 1) != expected:
                 raise ValueError(f"GitHub Pages is serving a different {suffix or 'index'}")

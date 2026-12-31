@@ -1,12 +1,12 @@
 <p align="center"><a href="README.md">English</a> &nbsp;·&nbsp; <strong>Español</strong> &nbsp;·&nbsp; <a href="README.ca.md">Català</a></p>
 
-[![micaOS 1.0 · Un asistente de voz en tu muñeca](docs/showcase/mica-es.webp)](https://borborborja.github.io/micaOS/Prova-micaOS.html)
+[![micaOS 1.0 · Un asistente de voz en tu muñeca](docs/showcase/mica-es.webp)](https://borborborja.github.io/micaOS/es.html)
 
-<p align="center"><a href="https://borborborja.github.io/micaOS/Prova-micaOS.html"><strong>Probar el reloj</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/micaOS/"><strong>Instalar por USB</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/micaOS/Mica-Web.html"><strong>Mica Web</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/fdroid/#cat.micaos.android"><strong>Android · F-Droid</strong></a> &nbsp; · &nbsp; <a href="https://github.com/borborborja/micaOS/releases/tag/micaOS-v1.0.0"><strong>Descargar la 1.0.0</strong></a></p>
+<p align="center"><a href="https://borborborja.github.io/micaOS/Prova-micaOS.html?lang=es"><strong>Probar el reloj</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/micaOS/install.html?lang=es"><strong>Instalar por USB</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/micaOS/Mica-Web.html?lang=es"><strong>Mica Web</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/fdroid/#cat.micaos.android"><strong>Android · F-Droid</strong></a> &nbsp; · &nbsp; <a href="https://github.com/borborborja/micaOS/releases/tag/micaOS-v1.0.0"><strong>Descargar la 1.0.0</strong></a></p>
 
 **micaOS es un sistema operativo de código abierto para el reloj [Waveshare ESP32-S3 Touch AMOLED 1.75C](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C).** Mantén pulsado el micrófono de la esfera, pregunta a qué hora sale el tren y después «¿Y el siguiente?». Verás toda la conversación en el reloj. Si sales sin el móvil, puedes grabar notas, consultar la agenda guardada y hablar con tu nodo de OpenClaw por Wi-Fi.
 
-**¿Todavía no tienes la placa?** [Abre el simulador](https://borborborja.github.io/micaOS/Prova-micaOS.html) y desliza el dedo por la esfera. Usa la interfaz del reloj con datos de ejemplo. Puedes probarla sin instalar nada.
+**¿Todavía no tienes la placa?** [Abre el simulador](https://borborborja.github.io/micaOS/Prova-micaOS.html?lang=es) y desliza el dedo por la esfera. Usa la interfaz del reloj con datos de ejemplo. Puedes probarla sin instalar nada.
 
 ## Habla desde la esfera
 
@@ -54,9 +54,11 @@
 
 ## Instalación y actualización
 
+**¿Ya tienes micaOS en el reloj?** Abre [Mica Web](https://borborborja.github.io/micaOS/Mica-Web.html?lang=es) y conecta la Mica por [USB](https://borborborja.github.io/micaOS/Mica-Web.html?lang=es#usb) o [Bluetooth](https://borborborja.github.io/micaOS/Mica-Web.html?lang=es#bluetooth). Puedes cambiar los ajustes, instalar esferas y hacer una copia del reloj sin el móvil. Para recibir notificaciones de Android necesitas Pocket.
+
 1. **Comprueba el modelo.** Esta versión es para la **1.75C** con pantalla redonda de 466 × 466, 32 MiB de memoria flash y 8 MiB de PSRAM. Verifica la referencia en la placa o en la caja.
-2. **Primera instalación.** Conecta un cable USB-C de datos y abre el [instalador](https://borborborja.github.io/micaOS/) en Chrome o Edge de escritorio. Pulsa **Fes una còpia** y guarda la copia de 32 MiB en un lugar privado. Elige **Instal·la per USB**, selecciona el mismo puerto y espera la verificación.
-3. **Vincula el móvil o usa el navegador.** Instala Pocket desde [Borja · Apps en F-Droid](https://borborborja.github.io/fdroid/#cat.micaos.android) o descarga el [APK firmado](https://github.com/borborborja/micaOS/releases/download/micaOS-v1.0.0/Mica-Pocket-1.0.0.apk). Para configurar la Mica sin app, abre el panel web del reloj y sigue los dos códigos QR. [Mica Web](https://borborborja.github.io/micaOS/Mica-Web.html) también admite USB y Bluetooth en navegadores compatibles.
+2. **Primera instalación.** Conecta un cable USB-C de datos y abre el [instalador](https://borborborja.github.io/micaOS/install.html?lang=es) en Chrome o Edge de escritorio. Pulsa **Hacer copia** y guarda la copia de 32 MiB en un lugar privado. Elige **Instalar por USB**, selecciona el mismo puerto y espera la verificación.
+3. **Vincula el móvil o usa el navegador.** Instala Pocket desde [Borja · Apps en F-Droid](https://borborborja.github.io/fdroid/#cat.micaos.android) o descarga el [APK firmado](https://github.com/borborborja/micaOS/releases/download/micaOS-v1.0.0/Mica-Pocket-1.0.0.apk). Para configurar la Mica sin app, abre el panel web del reloj y sigue los dos códigos QR.
 
 > **¿Vienes de la beta 20 de Pocket?** Actualiza la misma aplicación, desbloquea el reloj y pulsa **Rellotge → Comprova micaOS 1.0.0 · OTA**. Compara el código y confirma en la Mica. Esta vía funciona desde las betas 8 a 20 de Pocket. Con las anteriores, usa USB y selecciona **Actualitza i conserva les dades**. El formateo borra los datos.
 

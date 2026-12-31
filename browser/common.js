@@ -10,8 +10,10 @@ const node=(tag,value,cls="")=>{
   const n=document.createElement(tag);n.className=cls;n.textContent=value;return n;
 };
 const show=(id,visible)=>{$(id).hidden=!visible};
+const website=/*WEBSITE_LABELS*/null;
+const webText=website?.text||(value=>value);
 function feedback(id,message="",bad=false){
-  const n=$(id);n.classList.toggle("bad",bad);n.hidden=!message;n.textContent=message;
+  const n=$(id);n.classList.toggle("bad",bad);n.hidden=!message;n.textContent=webText(message);
 }
 let tipTimer;
 function notify(msg,bad=false,ms=6500){
@@ -36,6 +38,9 @@ $("program").remove();
 // The physical controls and encrypted files also work with no local
 // service. Only the authenticated /mica document may use the loopback API.
 const direct=!(location.protocol==="http:" && location.hostname==="127.0.0.1" && location.pathname==="/mica");
+const hostedDesk=direct&&!!document.querySelector('meta[name="mica-site"][content="2"]');
+const siteLanguage=website?.language||"ca";
+const siteQuery=website?"?lang="+siteLanguage:"";
 if(!isSecureContext || window!==window.top)
   throw Error("Obre Mica Web en una pestanya de Chrome o Edge, amb el fitxer descarregat o per HTTPS.");
 let session="";
@@ -48,6 +53,12 @@ if(!direct){
   const csp=document.createElement("meta");
   csp.httpEquiv="Content-Security-Policy";
   csp.content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'unsafe-inline'; connect-src 'none'; media-src data: blob:; img-src data: blob:; worker-src blob:; base-uri 'none'; form-action 'none'";
+  // A hosted manager may check its signed OTA and read a public repository
+  // chosen by the user. Local profiles and the embedded installer stay offline.
+  if(hostedDesk){
+    csp.content=csp.content.replace("img-src data:","img-src 'self' data:")
+      .replace("connect-src 'none'", "connect-src 'self' https:");
+  }
   document.head.append(csp);
 }
 let bridgeState={},g,source,tab="",studio=null,houseBusy=false,usb=null,media=null,call=null;

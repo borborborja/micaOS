@@ -82,6 +82,7 @@ jobs:
         run: |
           tools/build_installer.sh
           python3 tools/update_site.py stage --zip build/micaOS-web.zip build/pages
+          python3 tools/website.py build/pages build/site
       - name: Compile the requested channel using only the pinned public key
         if: inputs.publish || inputs.publish_candidate || inputs.sign_candidate
         env:
@@ -111,7 +112,9 @@ jobs:
           python3 tools/package_installer.py --channel "$CHANNEL"
       - name: Verify the signing identity and stage the static site
         if: inputs.publish || inputs.publish_candidate || inputs.sign_candidate
-        run: python3 tools/update_site.py stage --pinned --zip build/micaOS-web.zip build/pages
+        run: |
+          python3 tools/update_site.py stage --pinned --zip build/micaOS-web.zip build/pages
+          python3 tools/website.py build/pages build/site --pinned
       - name: Exercise C++ UI, audio, mobile wire formats, local agent and signed releases
         env:
           CXX: clang++
@@ -132,6 +135,7 @@ jobs:
             npm exec --prefix installer -- playwright-core install --with-deps chromium
           fi
           npm test --prefix installer -- --test-concurrency=2
+          MICA_SITE_TEST=1 node --test installer/test/website.test.mjs
       - name: Downloadable signed OS for USB and OTA
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -194,7 +198,7 @@ jobs:
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4.0.0
         if: (inputs.publish || inputs.publish_candidate) && github.ref == 'refs/heads/main'
         with:
-          path: build/pages/
+          path: build/site/
 
   pocket-android:
     runs-on: ubuntu-latest

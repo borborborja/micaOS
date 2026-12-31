@@ -64,9 +64,9 @@ const audioImport=(()=>{
       try{
         if(file.size>87000000)throw Error("La nota supera els 87 MB.");
         const ext=formatOf(new Uint8Array(await file.slice(0,64).arrayBuffer()),file.size);
-        if(ticket!==revision||tab!=="voice"||g.state()&(4096|(1<<19))||!replace())return;
+        if(ticket!==revision||!["voice","notes"].includes(tab)||g.state()&(4096|(1<<19))||!replace())return;
         accepted({wav:file.slice(0,file.size,"audio/"+ext),name:file.name,ext,marks:[]});
-      }catch(e){if(ticket===revision)feedback("fileStatus",e.message,true)}
+      }catch(e){if(ticket===revision)feedback(tab==="notes"?"audioProblem":"fileStatus",e.message,true)}
     };
     $("fileOriginal").onclick=()=>download(false);$("fileMarks").onclick=()=>download(true);
     $("fileDiscard").onclick=()=>{

@@ -12,7 +12,7 @@
 <body>
 <!--ICONS-->
 <header>
- <div class="brand"><svg><use href="#mark"/></svg><strong>Mica Web</strong></div>
+ <div class="brand"><svg aria-hidden="true"><use href="#mark"/></svg><strong>Mica Web</strong></div>
  <div id="topStatus"><span class="dot"></span><span id="connected">Obrint…</span></div>
  <button id="connectDevice" data-tab="ble" class="deviceButton"><svg><use href="#i-ble"/></svg><span id="bleLink">Connecta</span></button>
  <button class="profileButton" data-tab="profile"><svg><use href="#i-lock"/></svg><span id="profileLink">Desa el perfil</span></button>
@@ -23,10 +23,11 @@
  <div id="toolbox">
 <!--NAV-->
   <div id="pages">
+   <p role="status" id="watchNotice" hidden></p>
    <button id="pkBack" class="pk-back" type="button" data-tab="start" hidden><svg><use href="#i-left"/></svg>Torna al rellotge</button>
    <div id="transports" class="choice" role="group" aria-label="Connexió amb el dispositiu" hidden>
     <button data-tab="ble" id="bleTab" aria-label="Bluetooth"><svg><use href="#i-ble"/></svg><span>Bluetooth</span></button>
-    <button data-tab="transfer"><svg><use href="#i-usb"/></svg>USB</button>
+    <button data-tab="transfer" id="usbTab"><svg><use href="#i-usb"/></svg><span>USB</span></button>
     <button data-tab="access"><svg><use href="#i-wifi"/></svg>Panell Wi-Fi</button>
     <button data-tab="pocket"><svg><use href="#i-phone"/></svg>Pocket</button>
    </div>
@@ -79,7 +80,8 @@
    <section data-page="agenda" hidden>
     <div class="row between"><button data-tab="start" class="flat"><svg><use href="#i-left"/></svg>Inici</button><span class="mono" id="dayZone"></span></div>
     <h2>Calendari</h2>
-    <button class="full" id="openCalendar" data-go="48">Obre el calendari al rellotge</button>
+    <p id="agendaLink" class="small"></p>
+    <button class="full" id="openCalendar" data-go="48">Obre el calendari virtual</button>
     <!--CALENDAR-->
     <h3>Cites puntuals</h3>
     <p>Crea esborranys o prepara cites per a l’agenda. Només es conserven en aquesta pestanya. Per al rellotge s’aplica el període indicat al calendari.</p>
@@ -101,6 +103,12 @@
    <section data-page="voice" hidden>
     <div class="kicker"><i></i> Assistent</div>
     <h2>Xat i assistent</h2>
+    <div class="summary" id="watchAssistant">
+     <b>Assistent i veu del rellotge</b>
+     <p>Tria si vols llegir o escoltar la resposta i si prefereixes mantenir premut el micròfon o conversar.</p>
+     <button class="primary full" id="voiceDevicePrefs" data-tab="watchPrefs" data-sub="voice">Configura la resposta de la Mica</button>
+     <button class="full" id="voicePets">Mascotes dels tres perfils</button>
+    </div>
     <div class="summary" id="nodeGuide">
      <b>Node OpenClaw</b>
      <p>Vincula’l des de Pocket amb el codi d’un sol ús. La Mica conserva la identitat i pot utilitzar el mòbil per Bluetooth o una xarxa Wi-Fi coneguda.</p>
@@ -214,6 +222,7 @@
      <button id="toWrist" aria-pressed="false"><svg><use href="#i-ble"/></svg>Rellotge físic</button>
     </div>
     <p class="small" id="studioTip">Desa el perfil per conservar l’inici, les apps, els dissenys i la mascota.</p>
+    <button class="full" id="wifiPriority" data-tab="watchPrefs" data-sub="wifi" hidden>Prioritat entre Bluetooth i Wi-Fi</button>
     <div id="studio"></div>
    </section>
 <section data-page="settings" hidden>
@@ -340,12 +349,13 @@
    <section data-page="ble" hidden>
     <div class="kicker blue"><i></i> Bluetooth</div><h2>Rellotge físic</h2>
     <div id="bleIntro">
-     <p class="lead">Connecta una Mica amb micaOS per gestionar les apps, l’aspecte i els ajustos des del navegador.</p>
+     <p id="usbBlocksBLE" class="note" hidden>Ja tens la Mica connectada per USB. Per canviar el canal, desconnecta el cable des de la pestanya USB.</p>
+     <p class="lead">Gestiona la Mica sense cable ni mòbil.</p>
      <div class="summary">
       <b>1 · Prepara la Mica</b>
-      <p>Desbloqueja el rellotge, obre Bluetooth i toca «Connecta». Desconnecta Pocket si ja està connectat.</p>
+      <p>Desconnecta Pocket. Al rellotge, obre Bluetooth i toca «Mostra el PIN Bluetooth» o «Connecta».</p>
       <b>2 · Vincula-la des del navegador</b>
-      <p>Tria «micaOS» al selector. Si et demana el PIN, introdueix-hi les sis xifres que mostra el rellotge. Comprova que és la teva Mica.</p>
+      <p>Tria «micaOS». Si et demana el PIN, escriu les sis xifres que mostra la teva Mica.</p>
       <p class="small" id="pendingWrist" hidden>Tens canvis de l’inici pendents. Torna a connectar la mateixa Mica i toca «Ordena l’inici». <button class="inline" id="discardWrist">Descarta l’esborrany</button></p>
       <button id="connectBLE" class="primary full"><svg><use href="#i-ble"/></svg>Connecta per Bluetooth</button>
       <button id="previousUpdate" data-tab="update" class="full" hidden>Actualitza la beta anterior</button>
@@ -356,7 +366,8 @@
      <div class="summary device">
       <div class="row between"><b id="bleName"></b><button id="disconnectBLE" class="small">Desconnecta</button></div>
       <p id="bleInfo"></p><p id="bleMeta" class="small"></p>
-      <div class="row"><button id="bleArrange" class="primary"><svg><use href="#i-tiles"/></svg>Ordena l’inici</button><button id="bleStudio">Taller</button><button id="bleKeys">Botó BOOT</button><button id="refreshBLE">Actualitza</button></div>
+      <button class="primary full" type="button" data-tab="start">Gestiona el rellotge</button>
+      <div class="row"><button id="bleArrange"><svg><use href="#i-tiles"/></svg>Ordena l’inici</button><button id="bleStudio">Taller</button><button id="bleKeys">Botó BOOT</button><button id="refreshBLE">Actualitza</button></div>
      </div>
      <div id="bleKeepBox">
       <label class="check"><input id="keepWeb" type="checkbox" autocomplete="off"><span><b>Mantén la connexió</b><small id="keepHint"></small></span></label>
@@ -399,8 +410,25 @@
     <p class="small">El navegador utilitza una connexió alhora. Desconnecta’l per tornar al mòbil. Utilitza Pocket per als calendaris, les notificacions i les alarmes compartides en segon pla.</p>
    </section>
    <section data-page="transfer" hidden>
-    <div class="kicker blue"><i></i> USB</div><h2>De la web al canell</h2>
-    <p class="lead">Amb micaOS instal·lat pots enviar el perfil per USB i gestionar les xarxes i les còpies d’àudio. No cal tornar a instal·lar el sistema.</p>
+    <div class="kicker blue"><i></i> USB</div><h2>Rellotge físic</h2>
+    <div id="usbIntro">
+     <p class="lead">Connecta un cable USB de dades. No cal mòbil ni reinstal·lar micaOS.</p>
+     <div class="summary">
+      <b>1 · Prepara la Mica</b>
+      <p>Engega-la i desbloqueja-la. Tanca el Bluetooth, el panell Wi-Fi, la gravadora i l’instal·lador USB.</p>
+      <b>2 · Selecciona el port</b>
+      <p>Tria el port de la Waveshare. La web verificarà el firmware sense modificar cap ajust.</p>
+      <button type="button" id="connectUSB" class="primary full"><svg aria-hidden="true"><use href="#i-usb"/></svg>Connecta per USB</button>
+      <p class="note" id="cableHelp" hidden></p>
+     </div>
+    </div>
+    <div id="usbConnected" class="summary device" hidden>
+     <div class="row between"><b id="usbDeviceName"></b><button type="button" id="disconnectUSB" class="small">Desconnecta</button></div>
+     <p id="usbDeviceInfo"></p>
+     <button type="button" class="primary full" data-tab="start">Gestiona el rellotge</button>
+     <div class="row"><button id="syncUSB">Sincronitza l’hora</button><button data-tab="backup">Còpies i restauració</button></div>
+    </div>
+    <p class="feedback" role="status" id="cableReport" hidden></p>
     <div class="summary" id="usbRecovery">
      <b>La Mica no se sincronitza?</b>
      <p>Connecta el cable de dades amb la Mica engegada. Pots deixar el Bluetooth actiu per fer el diagnòstic.</p>
@@ -419,7 +447,7 @@
       <p class="small">El PIN es confirma a Android. El cable no pot recuperar una vinculació que s’ha esborrat.</p>
      </details>
     </div>
-    <div class="summary"><b>1 · Instal·la micaOS <span id="build"></span></b>
+    <div class="summary" id="usbFirst"><b>Primera instal·lació · micaOS <span id="build"></span></b>
      <p>Fes una còpia de la placa abans de la primera instal·lació. Quan hagis acabat, tanca l’instal·lador i torna aquí.</p>
      <a id="installer" class="button" rel="noopener" target="_blank" href="/usb">Obre l’instal·lador ↗</a>
      <p>Ja la tens instal·lada? <a id="openUpdate" rel="noopener" target="_blank" href="/usb#actualitza">Actualitza la Mica per Wi-Fi ↗</a></p></div>
@@ -431,11 +459,12 @@
      <p id="usbWifiFeedback" class="feedback" role="status" hidden></p>
      <button id="leaveWifiUSB" class="full" hidden>Desconnecta l’USB</button>
     </details>
-    <h3>2 · Tria què vols passar</h3>
+    <h3>Copia el perfil del rellotge virtual</h3>
+    <p>Opcional. Tria només els canvis que vols enviar al canell.</p>
     <fieldset id="selections"></fieldset>
     <p class="small">Les apps i la mascota requereixen confirmació al rellotge. Es conservaran les altres apps de la placa. Les converses, els comptadors de les miniapps, les fotos i la clau d’OpenClaw es queden fora.</p>
     <p id="usbWarning" class="note" hidden></p>
-    <h3>3 · Revisa la placa</h3>
+    <h3>Revisa els canvis</h3>
     <p>Connecta-la amb un cable de dades. Desbloqueja-la i desactiva el Bluetooth, la gravadora i el panell Wi-Fi. Utilitza Chrome o Edge d’escriptori.</p>
     <button id="inspect" class="full primary">Connecta i revisa</button>
     <div id="review" hidden></div>

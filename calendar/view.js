@@ -12,11 +12,14 @@ function swatch(el,index){
   el.style.setProperty("--swatch",palette[index&7]);
   return el;
 }
-function calendarView(){
+function calendarView(locale="ca",label=text=>text){
   const {day,midnight,weekday,wall}=clock;
+  const days=locale==="en"?["Mo","Tu","We","Th","Fr","Sa","Su"]:
+    locale==="es"?["Lu","Ma","Mi","Ju","Vi","Sá","Do"]:["Dl","Dt","Dc","Dj","Dv","Ds","Dg"];
+  const count=n=>n+" "+label(n===1?"cita":"cites");
   const format=options=>{
-    const f=new Intl.DateTimeFormat("ca-ES",{timeZone:"UTC",...options});
-    return t=>{const s=f.format(t*1000);return s[0].toLocaleUpperCase("ca")+s.slice(1)};
+    const f=new Intl.DateTimeFormat(locale,{timeZone:"UTC",...options});
+    return t=>{const s=f.format(t*1000);return s[0].toLocaleUpperCase(locale)+s.slice(1)};
   };
   const full=format({weekday:"long",day:"numeric",month:"long"});
   const month=format({month:"long",year:"numeric"});
@@ -41,7 +44,7 @@ function calendarView(){
     area.replaceChildren();
     area.hidden=mode==="day"||mode==="list";
     if(area.hidden)return;
-    for(const text of ["Dl","Dt","Dc","Dj","Dv","Ds","Dg"])area.append(node("span",text));
+    for(const text of days)area.append(node("span",text));
     const first=mode==="month"?offset(0):selected;
     const start=first-weekday(first)*day;
     const end=mode==="month"?start+Math.ceil((offset(1)-start)/(day*7))*7*day:start+7*day;
@@ -53,7 +56,7 @@ function calendarView(){
       b.setAttribute("aria-pressed",String(d===selected));
       if(d===today){b.classList.add("mcNow");b.setAttribute("aria-current","date")}
       const hits=matches(d),dots=node("span","","mcDots");
-      b.setAttribute("aria-label",full(d)+(hits.length?", "+hits.length+(hits.length===1?" cita":" cites"):""));
+      b.setAttribute("aria-label",full(d)+(hits.length?", "+count(hits.length):""));
       for(const row of hits.slice(0,3))dots.append(swatch(node("i"),row.color));
       b.append(dots);area.append(b);
     }
@@ -62,7 +65,7 @@ function calendarView(){
     const row=swatch(node("div","","mcEvent"),e.color);
     const live=e.start<=now&&now<e.end&&!e.allDay;
     const several=midnight(e.end-1)!==midnight(e.start);
-    const when=node("div",e.allDay?"Tot el dia":e.start<d?brief(e.start):clock.hhmm(e.start),"mcHour");
+    const when=node("div",e.allDay?label("Tot el dia"):e.start<d?brief(e.start):clock.hhmm(e.start),"mcHour");
     if(!e.allDay)when.append(node("small",e.end>d+day?brief(e.end):clock.hhmm(e.end)));
     const main=node("div");
     main.append(node("b",e.title));
@@ -88,10 +91,10 @@ function calendarView(){
     grid();
     const area=get("Events");
     area.replaceChildren();
-    const heading=d=>node("div",(d===today?"Avui · ":"")+full(d),"mcDate");
+    const heading=d=>node("div",(d===today?label("Avui")+" · ":"")+full(d),"mcDate");
     const rows=mode==="list"?list.filter(e=>e.end>selected):matches(selected);
     if(mode!=="list"&&mode!=="day")area.append(heading(selected));
-    if(!rows.length)area.append(node("div",mode==="list"?"Cap cita fins al final del període.":"Cap cita per a aquest dia.","mcEmpty"));
+    if(!rows.length)area.append(node("div",label(mode==="list"?"Cap cita fins al final del període.":"Cap cita per a aquest dia."),"mcEmpty"));
     let last=-1;
     for(const e of rows.slice(0,limit)){
       const d=Math.max(selected,midnight(e.start));
@@ -115,8 +118,8 @@ function calendarView(){
       const start=wall(e.from,z),end=wall(e.to,z);
       return {...e,start,end:end<=start?start+e.to-e.from:end};
     });
-    get("Span").textContent=brief(from)+" – "+brief(to-day)+" · "+z+" · "+list.length+(list.length===1?" cita":" cites")+
-      (list.length>96?" · Se n’envien 96.":"")+(partial?" · Dades parcials":"");
+    get("Span").textContent=brief(from)+" – "+brief(to-day)+" · "+z+" · "+count(list.length)+
+      (list.length>96?" · "+label("Se n’envien 96."):"")+(partial?" · "+label("Dades parcials"):"");
     render();
   }
   function clear(){

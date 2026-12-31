@@ -25,7 +25,9 @@ body>header{height:74px}
 #openAP{margin:7px 0 16px}
 #pkActions #transports{background:none;border:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
 #pkActions #transports button{flex-direction:column;min-width:0;padding:9px 0;background:#304844;border-radius:16px;font-size:13px;color:var(--ink);gap:5px}
-#pkActions #transports #bleTab{background:var(--mint);color:#082720}
+#pkActions #transports[data-preferred=ble] #bleTab,
+#pkActions #transports[data-preferred=usb] #usbTab,
+#pkActions #transports[data-preferred=wifi] [data-tab=access]{background:var(--mint);color:#082720}
 #pkActions #transports button:hover{filter:brightness(1.13)}
 #pkActions #transports button svg{width:21px;height:21px}
 #transports button{overflow-wrap:anywhere}
@@ -72,8 +74,8 @@ body>header{height:74px}
  #toolbox #pkNav{margin:0}
  #desk .view-watch{display:flex;width:100%;margin-top:8px}
  #stage>.view-watch{max-width:350px;margin-bottom:16px}
- body[data-web=start] #desk{display:flex;flex-direction:column-reverse}
- body[data-web=start] #toolbox,body[data-web=start] #stage{width:100%}
+ body[data-web] #desk{display:flex;flex-direction:column-reverse}
+ body[data-web] #toolbox,body[data-web] #stage{width:100%}
  #savePhysical{bottom:calc(82px + env(safe-area-inset-bottom))}
  #pkBoard h1{font-size:clamp(23px,6.6vw,29px)}
  #pages>[data-page=settings]{padding-inline:14px}
@@ -95,4 +97,34 @@ body>header{height:74px}
  #pkActions #transports button{font-size:12px}
  .brand strong{font-size:17px}
  #stage .mono{font-size:9px}
+}
+
+a.brand{color:inherit;text-decoration:none}
+a.brand img{margin-right:10px}
+#pkBelow{display:grid;gap:8px}
+#endSession{grid-column:1/-1;margin-top:8px;background:#102320ad;min-height:42px}
+#linkTarget{margin:21px 0 -7px;color:var(--pk-mint)}
+#watchNotice:not([hidden]){padding:14px 16px;background:#1a3532;color:#dbfff7;border-radius:16px;margin:0 0 12px}
+#watchNotice.bad:not([hidden]){background:#44292c;color:#ffcbc0}
+#webSettingsLinks .pk-row{background:#243335;justify-content:start;padding:11px 14px;text-align:left;gap:13px}
+#webSettingsLinks .pk-row>svg{margin-left:auto}
+#webSettingsLinks .pk-mark{flex:none}
+#webSettingsLinks .pk-label{flex:1}
+[data-page=settings] #virtualSettings{display:none}
+#wifiPriority{margin:0 0 15px}
+#usbConnected+#bleKeepBox{background:#223332;margin-bottom:12px}
+#cableReport,#cableNotesInfo{overflow-wrap:anywhere}
+#cableRecordings button{justify-content:space-between}
+#cableRecordings button small{color:var(--pk-mint)}
+#watchNotice,#cableReport,#cableNotesInfo,#webReport,#fwReview,#fwTransfer{scroll-margin-block:24px}
+@media(max-width:580px){
+ #bleIntro .summary,#usbIntro .summary{padding:14px;margin:12px 0}
+ #bleIntro p,#usbIntro p{margin-block:8px 14px}
+ #bleIntro .lead,#usbIntro .lead{font-size:15px}
+ a.brand img{margin-right:5px;width:33px;height:33px}
+ #pkBelow .view-watch{margin-top:0}
+ body>header .deviceButton{position:relative}
+ body>header .deviceButton span{position:static;clip-path:none;width:auto;height:auto;font-size:12px}
+ body>header .profileButton span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%)}
+ body>header .profileButton{width:43px;min-width:43px}
 }

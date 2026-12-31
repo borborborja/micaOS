@@ -1,12 +1,12 @@
 <p align="center"><strong>English</strong> &nbsp;·&nbsp; <a href="README.es.md">Español</a> &nbsp;·&nbsp; <a href="README.ca.md">Català</a></p>
 
-[![micaOS 1.0 · A voice assistant on your wrist](docs/showcase/mica-en.webp)](https://borborborja.github.io/micaOS/Prova-micaOS.html)
+[![micaOS 1.0 · A voice assistant on your wrist](docs/showcase/mica-en.webp)](https://borborborja.github.io/micaOS/en.html)
 
-<p align="center"><a href="https://borborborja.github.io/micaOS/Prova-micaOS.html"><strong>Try the watch</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/micaOS/"><strong>Install via USB</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/micaOS/Mica-Web.html"><strong>Mica Web</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/fdroid/#cat.micaos.android"><strong>Android · F-Droid</strong></a> &nbsp; · &nbsp; <a href="https://github.com/borborborja/micaOS/releases/tag/micaOS-v1.0.0"><strong>Get 1.0.0</strong></a></p>
+<p align="center"><a href="https://borborborja.github.io/micaOS/Prova-micaOS.html?lang=en"><strong>Try the watch</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/micaOS/install.html?lang=en"><strong>Install via USB</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/micaOS/Mica-Web.html?lang=en"><strong>Mica Web</strong></a> &nbsp; · &nbsp; <a href="https://borborborja.github.io/fdroid/#cat.micaos.android"><strong>Android · F-Droid</strong></a> &nbsp; · &nbsp; <a href="https://github.com/borborborja/micaOS/releases/tag/micaOS-v1.0.0"><strong>Get 1.0.0</strong></a></p>
 
 **micaOS is an open-source smartwatch OS for the [Waveshare ESP32-S3 Touch AMOLED 1.75C](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C).** Hold the microphone on the watch face, ask when the train leaves, then ask “And the next one?” Both turns stay in the same conversation. Leave your phone at home and you can still record notes, check your saved calendar and use a configured OpenClaw node over Wi-Fi.
 
-**No board yet?** [Open the simulator](https://borborborja.github.io/micaOS/Prova-micaOS.html) and swipe across the display. It runs the watch interface in your browser with sample data. The installer and the simulator are separate.
+**No board yet?** [Open the simulator](https://borborborja.github.io/micaOS/Prova-micaOS.html?lang=en) and swipe across the display. It runs the watch interface in your browser with sample data. The installer and the simulator are separate.
 
 ## A conversation on your wrist
 
@@ -54,9 +54,11 @@
 
 ## Install or update
 
+**Already running micaOS?** Open [Mica Web](https://borborborja.github.io/micaOS/Mica-Web.html?lang=en) and connect your watch via [USB](https://borborborja.github.io/micaOS/Mica-Web.html?lang=en#usb) or [Bluetooth](https://borborborja.github.io/micaOS/Mica-Web.html?lang=en#bluetooth). You can change settings, install watch faces and back up your watch without a phone. To forward Android notifications, use Pocket.
+
 1. **Check the hardware.** This build targets the **1.75C** only, with a 466 × 466 round display, 32 MiB flash and 8 MiB PSRAM. Check the exact model on the board or box.
-2. **First installation.** Connect a USB-C data cable, open the [installer](https://borborborja.github.io/micaOS/) in desktop Chrome or Edge and choose **Fes una còpia**. Keep the 32 MiB backup private. Select **Instal·la per USB**, choose the same port and wait for verification.
-3. **Pair or go phone-free.** Install Pocket from [Borja · Apps on F-Droid](https://borborborja.github.io/fdroid/#cat.micaos.android) or the [signed APK](https://github.com/borborborja/micaOS/releases/download/micaOS-v1.0.0/Mica-Pocket-1.0.0.apk). To configure without an app, open the watch’s web panel and follow the two QR codes. [Mica Web](https://borborborja.github.io/micaOS/Mica-Web.html) also supports USB and Bluetooth in compatible browsers.
+2. **First installation.** Connect a USB-C data cable, open the [installer](https://borborborja.github.io/micaOS/install.html?lang=en) in desktop Chrome or Edge and choose **Back up**. Keep the 32 MiB backup private. Select **Install via USB**, choose the same port and wait for verification.
+3. **Pair or go phone-free.** Install Pocket from [Borja · Apps on F-Droid](https://borborborja.github.io/fdroid/#cat.micaos.android) or the [signed APK](https://github.com/borborborja/micaOS/releases/download/micaOS-v1.0.0/Mica-Pocket-1.0.0.apk). To configure without an app, open the watch’s web panel and follow the two QR codes.
 
 > **Upgrading from Pocket beta 20?** Update the existing Android app, unlock the watch and tap **Rellotge → Comprova micaOS 1.0.0 · OTA**. Check the code on the watch and confirm. Pocket betas 8–20 support this route. For earlier Pocket betas use USB and select **Actualitza i conserva les dades**. Formatting erases your data.
 

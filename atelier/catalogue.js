@@ -416,10 +416,10 @@ if(!service.web&&service.tab!=="store"){
         field.onkeydown=e=>{if(e.key==="Enter"&&!add.disabled)add.click()};
         form.append(name,field,caption,title,add,el("small","",
           "La Mica llegirà el repositori quan obris Apps → Catàleg amb connexió a internet. Confirma l’adreça al canell. El catàleg inclòs funciona sense internet."));
-        if(service.web.virtual)form.replaceChildren(el("p","tip","Connecta una Mica per Bluetooth per afegir-hi un repositori per URL. També pots instal·lar des d’un fitxer."));
+        if(service.web.virtual||service.pets?.wired)form.replaceChildren(el("p","tip","Connecta una Mica per Bluetooth per afegir-hi un repositori per URL. També pots instal·lar des d’un fitxer."));
       }else{
         form.append(name,field,add,el("small","","Només HTTPS. El servidor veu les peticions d’índex, miniatures i paquets. Afegeix només fonts de confiança."));
-        if(service.web)form.append(el("small","","El navegador conserva les fonts afegides durant aquesta sessió. Per guardar-ne una al rellotge, envia-li l’adreça."));
+        if(service.web)form.append(el("small","","El navegador conserva les fonts afegides durant aquesta sessió. Per desar-ne una al rellotge, envia-li l’adreça per Bluetooth."));
       }
       place.append(form);
       for(const source of sources){
@@ -440,9 +440,9 @@ if(!service.web&&service.tab!=="store"){
         }),"ghost"));
         tools.append(action(builtin?"Còpia inclosa":"Treu de "+client,()=>{danger=source;render();$("repoDelete").scrollIntoView({block:"nearest"})},builtin?"link":"danger"));
         if(!service.web?.offline)box.append(tools);
-        if(!builtin&&device?.ready&&!service.web?.virtual){
+        if(!builtin&&device?.ready&&!service.web?.virtual&&!(service.web&&service.pets?.wired)){
           box.append(action("Envia l’adreça a la Mica",()=>transact("R","",enc.encode("R1|"+source.name+"|"+url)),"ghost wide"),
-             el("small","","Amb USB beta 5, confirma al rellotge per consultar-lo sense mòbil."));
+             el("small","","Confirma l’adreça al rellotge per consultar el repositori sense mòbil."));
         }
         if(danger===source){
           const note=el("div","shopConfirm");

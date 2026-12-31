@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#091212">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>micaOS · {{title}}</title>
+  <meta name="description" content="{{intro}}">
+  <meta property="og:title" content="micaOS · {{title}}">
+  <meta property="og:description" content="{{intro}}">
+  <meta property="og:image" content="{{base}}cover-{{lang}}.webp">
+  <link rel="alternate" hreflang="ca" href="index.html">
+  <link rel="alternate" hreflang="es" href="es.html">
+  <link rel="alternate" hreflang="en" href="en.html">
+  <link rel="icon" href="mica.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="home.css?v={{style}}">
+  <script src="home.js?v={{script}}" defer></script>
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" class="icons"><defs>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="watch" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M7.5 6 9 2h6l1.5 4m-9 12L9 22h6l1.5-4M12 8.5v4l2.5 1.5"/></symbol>
+    <symbol id="usb" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="12" rx="3"/><path d="M9 7V2h6v5m-3 12v3m-2-10h4"/></symbol>
+    <symbol id="bluetooth" viewBox="0 0 24 24"><path d="M6 6 18 17l-6 5V2l6 5L6 18"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><rect x="5.5" y="2" width="13" height="20" rx="3"/><path d="M11 18.5h2"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M7 5.3q0-1.6 1.5-.8L20 11.3q1.2.7 0 1.4L8.5 19.5q-1.5.8-1.5-.8Z"/></symbol>
+  </defs></svg>
+  <div class="frame">
+  <header>
+    <a class="brand" href="{{home}}" aria-label="micaOS"><img src="mica.svg" width="44" height="44" alt="">mica<span>OS</span></a>
+    <nav aria-label="{{navigation}}">
+      <a href="install.html{{query}}#install-panel">{{install}}</a>
+      <a href="#connect">{{connect}}</a>
+      <a href="https://github.com/borborborja/micaOS">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </nav>
+    <div class="languages" role="group" aria-label="{{language}}">
+      <a lang="ca" hreflang="ca" href="index.html" aria-label="Català">CA</a>
+      <a lang="es" hreflang="es" href="es.html" aria-label="Español">ES</a>
+      <a lang="en" hreflang="en" href="en.html" aria-label="English">EN</a>
+    </div>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="heading">
+      <div class="copy">
+        <a class="version" href="https://github.com/borborborja/micaOS/releases/tag/micaOS-v{{version}}">
+          <span aria-hidden="true"></span>micaOS {{version}}<i></i>{{open}}
+        </a>
+        <h1 id="heading">{{headline}} <em>{{accent}}</em></h1>
+        <p>{{intro}}</p>
+        <div class="actions">
+          <a class="primary" href="Mica-Web.html{{query}}"><svg aria-hidden="true"><use href="#watch"/></svg>{{manage}}</a>
+          <a href="Prova-micaOS.html{{query}}"><svg aria-hidden="true"><use href="#play"/></svg>{{demo}}</a>
+        </div>
+        <p class="start">{{new}} <a href="install.html{{query}}#install-panel">{{installUsb}} <svg aria-hidden="true"><use href="#arrow"/></svg></a></p>
+      </div>
+      <figure aria-label="{{preview}}">
+        <div class="orbit">
+          <div class="rings" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+          <div class="device">
+            <i></i><i></i>
+            <div class="bezel"><div class="glass">
+              <img src="{{face}}" width="466" height="466" alt="{{faceAlt}}" fetchpriority="high">
+              <img src="chat-thread-{{lang}}.png" width="466" height="466" alt="{{chatAlt}}" hidden>
+              <img src="recording-{{lang}}.png" width="466" height="466" alt="{{notesAlt}}" hidden>
+              <img src="agent-gala-{{lang}}.png" width="466" height="466" alt="{{petsAlt}}" hidden>
+              <img src="analog-{{lang}}.png" width="466" height="466" alt="{{facesAlt}}" hidden>
+            </div></div>
+          </div>
+        </div>
+        <figcaption hidden>
+          <div class="selector" role="group" aria-label="{{preview}}">
+            <button type="button" aria-pressed="true">Mica</button>
+            <button type="button" aria-pressed="false">{{chat}}</button>
+            <button type="button" aria-pressed="false">{{notes}}</button>
+            <button type="button" aria-pressed="false">{{pets}}</button>
+            <button type="button" aria-pressed="false">{{faces}}</button>
+          </div>
+          <span class="sr" role="status"></span>
+        </figcaption>
+      </figure>
+    </section>
+    <section class="connect" id="connect" aria-labelledby="connect-title">
+      <div class="section-title">
+        <h2 id="connect-title">{{choose}}</h2>
+        <p>{{independent}}</p>
+      </div>
+      <div class="ways">
+        <a href="Mica-Web.html{{query}}#usb">
+          <div class="name"><span><svg aria-hidden="true"><use href="#usb"/></svg></span>USB<svg aria-hidden="true"><use href="#arrow"/></svg></div>
+          <p>{{usb}}</p>
+        </a>
+        <a href="Mica-Web.html{{query}}#bluetooth">
+          <div class="name"><span><svg aria-hidden="true"><use href="#bluetooth"/></svg></span>Bluetooth<svg aria-hidden="true"><use href="#arrow"/></svg></div>
+          <p>{{bluetooth}}</p>
+        </a>
+        <a href="https://borborborja.github.io/fdroid/#cat.micaos.android">
+          <div class="name"><span><svg aria-hidden="true"><use href="#phone"/></svg></span>Mica Pocket<svg aria-hidden="true"><use href="#external"/></svg></div>
+          <p>{{android}}</p>
+        </a>
+      </div>
+      <details>
+        <summary>{{faq}}</summary>
+        <p>{{answer}} <a href="Mica-Web.html{{query}}#wifi-panel">{{panel}} <svg aria-hidden="true"><use href="#arrow"/></svg></a></p>
+      </details>
+      <details>
+        <summary>{{model}}</summary>
+        <p>{{board}} <a href="https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-1.75C">{{spec}} <svg aria-hidden="true"><use href="#external"/></svg></a></p>
+      </details>
+      <details>
+        <summary>{{update}}</summary>
+        <p>{{safety}} <a href="Mica-Web.html{{query}}#update">{{updates}} <svg aria-hidden="true"><use href="#arrow"/></svg></a></p>
+      </details>
+    </section>
+  </main>
+  <footer>
+    <span>micaOS · <a href="LICENSE">MIT</a> · {{credit}} <a href="https://github.com/PopaSpinka/HaloWatch">HaloWatch</a></span>
+    <div>
+      <a href="install.html{{query}}#actualitza">{{firmware}}</a>
+      <a href="https://github.com/borborborja/micaOS/blob/main/{{readme}}">{{guide}}</a>
+      <a href="https://github.com/borborborja/micaOS">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </div>
+  </footer>
+  </div>
+</body>
+</html>
