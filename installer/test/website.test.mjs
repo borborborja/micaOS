@@ -20,6 +20,8 @@ const fits=async(p,width)=>{
 test("Hosted website",{skip:!enabled&&"Stage with tools/website.py and set MICA_SITE_TEST=1"},async t=>{
   const assets=new Map(await Promise.all((await readdir(site)).map(async name=>[name,await readFile(new URL(name,site))])));
   const firmware=assets.get("latest.mica"),expected=digest(firmware.subarray(132));
+  const {site:manifest}=JSON.parse(assets.get("install.html").toString().match(/id="payload">(.+?)<\/script>/)[1]);
+  assert(["candidate","stable"].includes(manifest.channel));
   assert.equal(firmware.subarray(16,48).toString("hex"),expected);
   assert(assets.get("Mica-Web.html").includes('const BOARD_HASH="'+expected+'"'));
   const server=createServer((req,res)=>{
@@ -108,6 +110,26 @@ test("Hosted website",{skip:!enabled&&"Stage with tools/website.py and set MICA_
     await p.click("header .brand");await p.locator(".selector button").first().waitFor();
     assert.equal(await p.getAttribute("html","lang"),language);
   });
+  await t.test("Localised tools keep the watch name intact, even if it matches a label",async t=>{
+    const {p,requests}=await fixture(t);
+    await p.goto(base+"Mica-Web.html?lang=en");
+    const tab=key=>p.click("#pkNav [data-tab="+key+"]");
+    await p.locator("#pkBoard").waitFor();
+    await tab("agenda");
+    assert.equal(await p.textContent("#mcGrid span:first-child"),"Mo");
+    await tab("voice");
+    assert.equal(await p.textContent("#voiceDevicePrefs"),"Set up Mica’s replies");
+    await tab("notes");await p.locator("#readCableNotes").waitFor();
+    await tab("settings");await p.fill("#name","Desa");await p.click("#apply");
+    await tab("start");await p.click("#pkBoard [data-action=backup]");
+    await message(p,"copyJSON","Save settings as JSON");
+    const pending=p.waitForEvent("download");
+    await p.click("#copyJSON");
+    const saved=JSON.parse(await readFile(await (await pending).path(),"utf8"));
+    assert.equal(saved.watch.name,"Desa");
+    assert.deepEqual(await p.evaluate(()=>window.pickers),[]);
+    assert(!requests.some(r=>r.startsWith("latest.mica")));
+  });
   await t.test("Legacy links still reach installer and manager · no forwarded secrets",async t=>{
     const {p}=await fixture(t);
     await p.goto(base+"es.html?ignored=private#actualitza");
@@ -117,7 +139,9 @@ test("Hosted website",{skip:!enabled&&"Stage with tools/website.py and set MICA_
     await p.locator("#install:enabled").waitFor();
     assert.equal(await p.getAttribute("html","lang"),"es");
     assert.equal((await p.textContent("#page-title")).includes("Instala"),true);
-    assert.equal(await p.textContent("#releaseKind"),"Versión estable");
+    assert.equal(await p.textContent("#releaseVersion"),manifest.version);
+    assert.equal(await p.textContent("#releaseKind"),manifest.channel==="stable"?
+      "Versión estable":"Candidata · Pendiente de validar en la placa");
     for(const width of [320,390,810,1080])await fits(p,width);
     await p.locator("#install-panel .manage").first().click();
     await p.locator("#pkBoard").waitFor();
