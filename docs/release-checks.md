@@ -1,5 +1,33 @@
 # Validació de micaOS
 
+## Pocket 0.9.0-rc15.20 · Idiomes de veu
+
+[Tria un o dos idiomes](pocket.md#idiomes-de-veu) · [Configura OpenClaw](openclaw-node.md#idiomes-i-transcripció) · [Actualitza la Mica](pocket-copies-ota.md)
+
+### Transcripció
+
+- A Android 14 hem provat el català fix, la parella català i castellà i una gravació que passa del català al castellà després d’una pausa. Whisper ha transcrit els dos trams sense connexió. També hem comprovat que es pot invertir l’ordre, treure el segon idioma, cancel·lar una edició i restaurar còpies antigues amb un sol idioma.
+- A Android 16 hem descarregat el model de 190 MB des de **Notes**, n’hem comprovat la integritat, hem transcrit en català i hem tret el model sense perdre la gravació ni el text. El reconeixedor d’Android d’aquest emulador no oferia català. El canvi automàtic del sistema depèn del servei i dels idiomes instal·lats. A Android 13 Pocket demana només el principal al sistema.
+- Per comprovar el selector de Whisper en ordinador hem utilitzat els primers 15 fragments de 3 a 11 segons de cada conjunt de desenvolupament `ca_es` i `es_419` de [Google FLEURS](https://huggingface.co/datasets/google/fleurs) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Hem repetit la prova després de codificar i descodificar l’àudio amb l’ADPCM de la Mica. Amb el català com a principal, ha triat l’idioma correcte en els 30 fragments en totes dues passades. La taxa d’error de paraules, ignorant majúscules i puntuació, ha estat del 10,67 % en català i del 4,18 % en castellà. Són les mateixes 30 mostres i els resultats no prediuen la precisió amb un altre micròfon, veus, soroll o frases molt curtes.
+- Amb **Nota de veu** i **Whisper al mòbil** hem simulat l’àudio del canell amb Pocket en primer pla i amb l’activitat tancada, pantalla bloquejada amb PIN i Android en repòs. El servidor de prova ha rebut el text sense l’adjunt d’àudio. Si falta el model, la consulta s’atura. La Mica que treballa sola per Wi-Fi envia l’àudio a OpenClaw, on el servidor tria el motor de transcripció.
+
+### Actualització i connexions
+
+- Hem instal·lat la beta 20 sobre la 19 a l’emulador d’Android 16 i l’hem reiniciat. S’han conservat l’UID, el vincle, l’idioma anterior sense afegir-ne cap altre, la vista de xat, dues llistes de prova i una gravació Ogg amb el text. **Sempre connectada** s’ha reprès quan estava activada i ha quedat aturada quan estava desactivada.
+- Hem comprovat la tria d’idiomes amb els controls del rellotge i de Pocket. La Mica emulada ha mantingut la parella després d’un reinici complet. El controlador Bluetooth virtual d’Android ha recuperat la preferència en reconnectar amb el rellotge bloquejat. El bloqueig impedeix modificar-la a distància.
+- Dues compilacions han produït el mateix APK `cat.micaos.android` amb el codi 36, el certificat de la beta 19 i biblioteques natives per a quatre arquitectures. El firmware ocupa 3.313.024 bytes, el 70,21 % d’una partició OTA. L’APK i Mica Web porten el mateix paquet signat que el fitxer OTA.
+- A l’ESP32-S3 emulat hem verificat el rebuig d’una signatura incorrecta, la repetició d’una transferència interrompuda, el contingut de la partició i l’arrencada del nou firmware. Un tall abans de validar la nova imatge ha recuperat l’anterior.
+
+| Fitxer | SHA-256 |
+|---|---|
+| Mica Pocket | `3f679a70c6f5fe69e25cc64be4f2b20002176b9933fc81305d924d55786536ca` |
+| Firmware | `3768e8470b6a1c8e978ef243fb27c7ae2e671bf1b103e3447f17d0d4e207a1ac` |
+| Paquet OTA | `313db8d19292a0c42e1a10803bb5bb25ae9cf5e5a92580afc4b7ce00e9a5a457` |
+| Mica Web | `762265af80560f03bf5541deef292a08b92f2ede464d02172b17b73fcd1c600b` |
+| Guia sense connexió | `dcc50e52e59cfa2303b84a3fdcd9c6890d437495688133f0b0739f8c098cc1e6` |
+
+Queda pendent comprovar el micròfon i el Bluetooth físics de la Mica, el telèfon i el servidor de l’usuari. Les proves de veu de la beta 20 no han utilitzat cap gravació privada.
+
 ## Pocket 0.9.0-rc15.19 · El xat de veu al rellotge
 
 [Activa el xat continu](openclaw-node.md#xat-continu-al-canell) · [Tria la durada de l’historial](openclaw-node.md#historial-al-rellotge) · [Envia la beta al rellotge](pocket-copies-ota.md)
