@@ -13,7 +13,7 @@ enum class Type:uint8_t { Face,Pet,App };
 struct Source {
   char name[maxName+1],url[maxUrl+1];
 };
-constexpr Source builtin={"micaOS","https://raw.githubusercontent.com/borborborja/micaOS/codex/mica-pocket-usb/catalogue/index.micarepo"};
+constexpr Source builtin={"micaOS","https://raw.githubusercontent.com/borborborja/micaOS/main/catalogue/index.micarepo"};
 struct Item {
   Type kind;
   char id[13],title[25],subtitle[31],digest[65];

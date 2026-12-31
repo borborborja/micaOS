@@ -54,7 +54,7 @@ public final class UsbService extends Service {
     PendingIntent open=PendingIntent.getActivity(this,NOTICE,new Intent(this,UsbInstall.class)
       .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),
       PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-    return new Notification.Builder(this,CHANNEL).setSmallIcon(getApplicationInfo().icon)
+    return new Notification.Builder(this,CHANNEL).setSmallIcon(PocketArt.glyph(this))
       .setContentTitle("Mica · Instal·lació per USB").setContentText(message)
       .setOngoing(true).setOnlyAlertOnce(true).setContentIntent(open)
       .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)

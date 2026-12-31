@@ -67,7 +67,7 @@ async function setup(t,cable){
   }
   if(cable){
     await p.exposeFunction("serial",async(q,v)=>{
-      if(q==="mica status")return "MICA "+v+" ready clock=1 wifi=0 ai=0 lock=0 battery=-1 flash=33554432 ram=8388608 rec=1 ota=0 nvs=1 radio=0";
+      if(q==="mica status")return "MICA "+(board.version||v)+" ready clock=1 wifi=0 ai=0 lock=0 battery=-1 flash=33554432 ram=8388608 rec=1 ota=0 nvs=1 radio=0";
       if(q==="mica image")return "MICA IMAGE "+board.hash;
       if(q==="mica w")return "MICA WEB 1";
       if(!q.startsWith("mica b")){errors.push(q);return "MICA ERR unknown"}
@@ -170,7 +170,7 @@ for(const cable of [true,false])test((cable?"USB":"Bluetooth")+" · wrist permis
   }
   assert.equal(await p.locator('#name').inputValue(),"Mica");
 });
-const pocket=source.includes('"pocket": "MFkw');
+const canUpdate=source.includes('"release": "MFkw')||source.includes('"pocket": "MFkw');
 for(const [beta,hash] of [
   [8,"4c1d85fbdf5a8793064b294ff858aed928c094131eacbdbb0b20534c2c312faf"],
   [9,"20bedc44aad5878acb72c7c5e60b9b26420c06c1a9044ad37e198c0a47e6be76"],
@@ -183,11 +183,12 @@ for(const [beta,hash] of [
   [16,"5cce4ecf8a890e1e2c540ee5e12c3293df632d7212467998710961fc9418e41f"],
   [17,"14d64bb7b560b3591b5624aaa9daf921e5159891fb9578e7f583886ae208ba1a"],
   [18,"69abfa6091ce923b19d96aa1e6c533783e941834883e3057153bd6e5b6553db4"],
-  [19,"4bc0bd03d0be3324709de5fb02a9479d6c3a19f68bb9d266d9d93f07101791ec"]
+  [19,"4bc0bd03d0be3324709de5fb02a9479d6c3a19f68bb9d266d9d93f07101791ec"],
+  [20,"3768e8470b6a1c8e978ef243fb27c7ae2e671bf1b103e3447f17d0d4e207a1ac"]
 ])for(const cable of [true,false])test((cable?"USB":"Bluetooth")+" · signed Pocket beta "+beta+" is only accepted for updates",
-  {skip:!pocket&&"Requires the Pocket channel"},async t=>{
+  {skip:!canUpdate&&"Requires a populated OTA key"},async t=>{
   const {p,board,action}=await setup(t,cable);
-  board.hash=hash;board.beta=beta;
+  board.version="0.9.0-rc15";board.hash=hash;board.beta=beta;
   await action("update");
   await p.click(cable?"#fwUSB":"#fwBLE");
   await p.locator("#fwTransfer").filter({hasText:"beta "+beta}).waitFor();
@@ -199,3 +200,15 @@ for(const [beta,hash] of [
     assert.deepEqual(board.history,["V"]);
   }
 });
+
+for(const cable of [true,false])for(const unknown of ["version","hash"])
+  test((cable?"USB":"Bluetooth")+" · refuse an unrecognised beta "+unknown+" before the OTA handshake",
+  {skip:!canUpdate&&"Requires a populated OTA key"},async t=>{
+    const {p,board,action}=await setup(t,cable);
+    board.version=unknown==="version"?"0.9.0-rc14":"0.9.0-rc15";
+    board.hash=unknown==="hash"?"f".repeat(64):"3768e8470b6a1c8e978ef243fb27c7ae2e671bf1b103e3447f17d0d4e207a1ac";
+    await action("update");
+    await p.click(cable?"#fwUSB":"#fwBLE");
+    await p.locator("#fwTransfer").filter({hasText:"no coincideix"}).waitFor();
+    assert.deepEqual(board.history,[]);
+  });

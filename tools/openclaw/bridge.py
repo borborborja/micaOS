@@ -222,7 +222,7 @@ class Gateway:
         await self.ws.send(json.dumps({
             "type": "req", "id": "connect", "method": "connect", "params": {
                 "minProtocol": 3, "maxProtocol": 4, "role": "operator", "scopes": self.scopes,
-                "client": {"id": "gateway-client", "mode": mode, "version": "0.9.0",
+                "client": {"id": "gateway-client", "mode": mode, "version": "1.0.0",
                            "platform": platform, "deviceFamily": "micaos",
                            "displayName": "micaOS voice bridge"},
                 "device": {"id": device_id, "publicKey": encode64(public_key),

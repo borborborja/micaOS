@@ -83,7 +83,11 @@ final class BackupCheck {
     require(UpdateWire.announcement("3900015.7").pocketAvailable()&&
       !UpdateWire.announcement("3900015.7").pocketOtaAvailable()&&
       UpdateWire.announcement("3900015.8").pocketOtaAvailable()&&
-      !UpdateWire.announcement("3900015."+UsbFirmware.BETA).pocketAvailable()&&
+      UpdateWire.announcement("3900015.20").pocketOtaAvailable()&&
+      !UpdateWire.announcement("3900015.19").supports(20)&&
+      !UpdateWire.announcement("3"+UsbFirmware.CURRENT+".0").pocketAvailable()&&
+      UpdateWire.announcement("310000999.0").supports(20)&&
+      UpdateWire.announcement("310000999.0").title().equals("1.0.0")&&
       !UpdateWire.announcement("3900015.0").pocketAvailable()&&UpdateWire.announcement("3900015.-1")==null,
       "OTA availability");
     Fixture c=new Fixture(target,BackupFile.work(target));

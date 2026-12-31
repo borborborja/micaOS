@@ -53,7 +53,7 @@ final class DiagnosticPanel {
     phone=ui.label(device,"",15,MINT);
     wrist=ui.label(device,"",15,MUTED);
     hint=ui.label(device,"",14,INK);
-    ui.label(device,"A la Mica, obre Ajustos → Diagnòstic → Activa el registre. Cal USB beta 7 o posterior.",14,MUTED);
+    ui.label(device,"A la Mica, obre Ajustos → Diagnòstic → Activa el registre.",14,MUTED);
     poll=ui.button(device,"Recull ara",INK,()->{sync.refresh();timer.postDelayed(tick,250);});
     LinearLayout p=card();
     ui.label(p,"Reprodueix el problema",19,INK);

@@ -9,6 +9,11 @@ import android.view.View;
 final class PocketArt extends View {
   static final int WATCH=0,CHAT=1,NOTES=2,SETTINGS=3,CALENDAR=4,MOON=5,FACE=6,
       WIFI=7,HOME=8,BELL=9,APPS=10,LOCK=11,USB=12,NEXT=13,BT=14,DEVICE=15,MIC=16,UP=17,MORE=18,STOP=19;
+  // The launcher adds its own adaptive mask. The status bar only uses the ink.
+  static int glyph(Context context){
+    return context.getResources().getIdentifier("mica","drawable",context.getPackageName());
+  }
+
   private final int kind,color;
   private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
   PocketArt(Context context,int kind,int color){

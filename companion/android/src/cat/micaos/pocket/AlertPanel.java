@@ -61,7 +61,7 @@ final class AlertPanel {
     box=card();
     ui.label(box,"On són les notificacions?",18,INK);
     hint=ui.label(box,"",14,MUTED);
-    ui.label(box,"Les accions i les imatges necessiten la beta 9 o posterior al rellotge. Pots comprovar la versió a Actualització i formatatge.",14,MUTED);
+    ui.label(box,"Si falten imatges o accions, comprova la versió de la Mica a Actualització i formatatge.",14,MUTED);
     ui.button(box,"Actualització i formatatge",INK,ui::openUpdates);
     refresh();
   }

@@ -155,7 +155,7 @@ struct Identity {
       "{\"type\":\"req\",\"id\":\"connect\",\"method\":\"connect\",\"params\":{"
       "\"minProtocol\":3,\"maxProtocol\":4,\"client\":{\"id\":\"%s\","
       "\"displayName\":\"Mica\",\"platform\":\"esp32\",\"deviceFamily\":\"esp32\","
-      "\"version\":\"0.9.0\",\"mode\":\"%s\"},\"role\":\"%s\",\"scopes\":[%s],"
+      "\"version\":\"1.0.0\",\"mode\":\"%s\"},\"role\":\"%s\",\"scopes\":[%s],"
       "\"caps\":[\"hello-health-on-demand\",\"hello-presence-self\",\"hello-feature-catalog-v1\"%s],"
       "\"commands\":[%s],\"auth\":{\"%s\":\"%s\"},\"device\":{\"id\":\"%s\","
       "\"publicKey\":\"%s\",\"signature\":\"%s\",\"signedAt\":%llu,\"nonce\":\"%s\"}}}",

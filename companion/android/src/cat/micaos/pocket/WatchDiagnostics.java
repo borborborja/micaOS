@@ -106,7 +106,7 @@ final class WatchDiagnostics {
   static String config(byte[] b,long at){
     int[] s=new int[b.length];
     for(int i=0;i<s.length;++i)s[i]=b[i]&255;
-    StringBuilder out=new StringBuilder("micaOS · USB beta ").append(s[0]).append(" · ").append(pick(s[1],"en","es","ca","it"))
+    StringBuilder out=new StringBuilder("micaOS").append(s[0]>0?" · USB beta "+s[0]:"").append(" · ").append(pick(s[1],"en","es","ca","it"))
       .append(" · comptador d’activitat de 32 bits ").append(at).append(" ms\n");
     int[][] fields={{4,2},{5,3},{40,33},{7,5},{46,6},{10,7},{6,4},{52,30},{9,19},{44,17},{45,9},{49,25},{50,26},{39,13},{34,11},{35,12},{38,16},{41,31},{42,32},{8,18}};
     for(int[] f:fields)out.append(describe(f[0],s[f[1]])).append('\n');

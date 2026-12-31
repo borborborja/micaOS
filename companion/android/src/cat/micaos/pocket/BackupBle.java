@@ -19,7 +19,7 @@ final class BackupBle implements BackupWire.Port {
   void rejected(byte[] sent){if(!closed&&sent==waiting)replies.offer(RETRY);}
   void lost(){closed=true;replies.clear();replies.offer(STOP);}
   private static IOException offline(){
-    return new BackupWire.Problem("Cal Bluetooth i la Mica desbloquejada. Torna a connectar-la i comprova que té la beta 8 o posterior.");
+    return new BackupWire.Problem("Cal Bluetooth i la Mica desbloquejada. Torna a connectar-la i comprova si hi ha actualitzacions.");
   }
   public byte[] exchange(byte[] request,int timeoutMs)throws IOException{
     replies.clear();

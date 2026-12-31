@@ -199,7 +199,7 @@ final class Workshop {
     return new JSONObject().put("profiles",names).put("wired",wired())
       .put("selected",requestedPet>=0?requestedPet:known?p.current:0)
       .put("assign",requestedPet>=0)
-      .put("extended",wired()||known&&p.supportsThird||ui.link.installed!=null&&ui.link.installed.beta>=18);
+      .put("extended",wired()||known&&p.supportsThird||ui.link.installed!=null&&ui.link.installed.supports(18));
   }
   void connection(){
     if(!wired())routeChanged();

@@ -1,4 +1,5 @@
 <resources>
+  <color name="mica_launcher_background">#112A29</color>
   <style name="Mica" parent="@android:style/Theme.Material.NoActionBar">
     <item name="android:windowBackground">#0C1112</item>
     <item name="android:statusBarColor">#0C1112</item>

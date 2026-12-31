@@ -48,7 +48,7 @@ embed.add_file_reference(wrist.product_reference).settings={'ATTRIBUTES'=>['Remo
     s['GENERATE_INFOPLIST_FILE']='NO'
     s['INFOPLIST_FILE']=is_watch ? 'Watch/Watch.plist' : 'Resources/iOS.plist'
     s['PRODUCT_NAME']='$(TARGET_NAME)'
-    s['MARKETING_VERSION']='0.9.0'
+    s['MARKETING_VERSION']='1.0.0'
     s.delete('ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME')
     s['ASSETCATALOG_COMPILER_APPICON_NAME']='AppIcon'
     s['LD_RUNPATH_SEARCH_PATHS']=['$(inherited)','@executable_path/Frameworks']

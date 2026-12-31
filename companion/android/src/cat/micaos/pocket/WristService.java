@@ -152,7 +152,7 @@ public final class WristService extends Service {
       Intent open=new Intent(this,Main.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP);
       Intent stop=new Intent(this,WristService.class).setAction("disconnect").putExtra("session",session);
       int opts=PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT;
-      Notification n=new Notification.Builder(this,CHANNEL).setSmallIcon(getApplicationInfo().icon)
+      Notification n=new Notification.Builder(this,CHANNEL).setSmallIcon(PocketArt.glyph(this))
         .setContentTitle("Mica · Sempre connectada").setContentText(text)
         .setContentIntent(PendingIntent.getActivity(this,24,open,opts))
         .addAction(new Notification.Action.Builder(null,"Desconnecta",PendingIntent.getService(this,session.hashCode(),stop,opts)).build())

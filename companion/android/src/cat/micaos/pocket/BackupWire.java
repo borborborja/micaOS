@@ -33,7 +33,7 @@ final class BackupWire implements Closeable {
     "","No hi ha prou espai o posicions lliures a la Mica.","El fitxer està malmès.",
     "No s’ha pogut llegir o escriure la memòria de la Mica.","La sessió ha caducat o s’ha cancel·lat.",
     "Una altra app, esfera o biblioteca ocupa aquest espai. S’ha conservat l’original.",
-    "Actualitza la Mica a la beta 8 o posterior.","",
+    "Actualitza la Mica a Actualització i formatatge.","",
     "El rellotge ha rebutjat la signatura del firmware.",
     "El paquet no és més recent o és d’un altre canal. S’ha conservat la versió del rellotge.",
     "Connecta la Mica al carregador o carrega-la almenys fins al 35 %.",

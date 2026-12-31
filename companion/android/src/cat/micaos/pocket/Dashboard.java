@@ -99,7 +99,7 @@ final class Dashboard {
         working?(link.pairingHint.isEmpty()?"Cercant…":"Connectant…"):
         !link.pairingError.isEmpty()?"No s’ha connectat":"El teu rellotge",25,INK);
     head.setLetterSpacing(-.025f);head.setMaxLines(2);head.setEllipsize(android.text.TextUtils.TruncateAt.END);
-    String note=link.limited()?link.channel()+" · Prem BOOT per desbloquejar. Amb versions anteriors, mantén premut PWR.":on?(link.watchLocked?link.channel()+" · Bloquejat. Pots canviar els ajustos de la pantalla i l’esfera.":"Connectat per "+link.channel()+". Els canvis s’apliquen al rellotge."):
+    String note=link.limited()?link.channel()+" · Prem BOOT per desbloquejar. En versions antigues, mantén premut PWR.":on?(link.watchLocked?link.channel()+" · Bloquejat. Pots canviar els ajustos de la pantalla i l’esfera.":"Connectat per "+link.channel()+". Els canvis s’apliquen al rellotge."):
         link.waiting&&link.lan.automatic()?"Cercant per Wi-Fi local o Bluetooth. Comprova que la Mica estigui endollada i a la mateixa xarxa.":
         link.radioOff?"Activa el Bluetooth del mòbil. L’enllaç es reprendrà sol.":
         link.waiting?"Quan torni a ser a prop, la Mica es connectarà sola.":
@@ -112,7 +112,7 @@ final class Dashboard {
     int side=m.getResources().getConfiguration().screenWidthDp<370?98:125;
     if(!narrow)device.addView(new PocketArt(m,DEVICE,MINT),dp(side),dp(137));
     if(upgrade&&link.connected&&!link.watchLocked&&!link.limited()){
-      Button ota=m.button(hero,"Comprova la beta "+UsbFirmware.BETA+" · OTA",MINT,m::checkPocketUpdate);
+      Button ota=m.button(hero,"Comprova micaOS "+UsbFirmware.VERSION+" · OTA",MINT,m::checkPocketUpdate);
       ota.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_BALANCED);
     }
     Button connect=m.button(hero,on?"Desconnecta":working?"Cancel·la la connexió":link.lan.automatic()?"Connecta la Mica":"Connecta per Bluetooth",on||working?INK:MINT,()->{
@@ -156,7 +156,7 @@ final class Dashboard {
     action(body,FACE,VIOLET,"Taller","Crea i edita mascotes, esferes i apps",()->m.openWorkshop("pets"));
     title(body,"Sistema");
     if(!m.cableHere)action(body,USB,upgrade?MINT:PEACH,"Actualització i formatatge",upgrade?
-      "OTA disponible · beta "+UsbFirmware.BETA:link.installed==null?"OTA per Bluetooth o cable USB":
+      "OTA disponible · micaOS "+UsbFirmware.VERSION:link.installed==null?"OTA per Bluetooth o cable USB":
       "Instal·lada "+link.installed.title()+" · OTA i USB",m::openUpdates);
     action(body,NOTES,SKY,"Còpies i restauració","Desa, comparteix o recupera dades",()->m.openBackups(false));
     title(body,"Configura el rellotge");
@@ -174,12 +174,12 @@ final class Dashboard {
     String current=w!=null && w.hasSleep?w.lockLabel()+".\n\n":"";
     m.guide("Bloqueig de pantalla",current+
         "A la Mica, obre Ajustos → Bloqueig. Tria un PIN de 6 xifres o uneix almenys 4 punts i repeteix el dibuix.\n\n"+
-        "Amb USB beta 4 o posterior, toca Bloqueja en repòs. El bloqueig pot ser immediat o al cap de 5, 10, 15, 20 o 30 minuts. Durant aquest temps, qualsevol persona pot obrir el rellotge.\n\n"+
+        "Toca Bloqueja en repòs. El bloqueig pot ser immediat o al cap de 5, 10, 15, 20 o 30 minuts. Durant aquest temps, qualsevol persona pot obrir el rellotge.\n\n"+
         "El temps comença quan la pantalla entra sola en repòs. Si la bloqueges a mà o reinicies la Mica, et demanarà el codi de seguida.\n\n"+
         "Per canviar de mètode, treu primer el bloqueig actual. Si oblides el codi, caldrà esborrar les dades locals.");
   }
   private void buttonsGuide(){
-    m.guide("Botons i apagada","Amb USB beta 4 o posterior, prem BOOT una vegada per activar la Mica i obrir el PIN o el patró, si en tens. Amb versions anteriors, mantén premut PWR.\n\n"+
+    m.guide("Botons i apagada","Prem BOOT una vegada per activar la Mica i obrir el PIN o el patró, si en tens. En versions antigues, mantén premut PWR.\n\n"+
         "Per veure l’hora, aixeca el canell. Pots activar o desactivar el gest a Pantalla i repòs.\n\n"+
         "Per apagar, mantén premuts BOOT i PWR alhora. Deixa’ls anar quan aparegui el menú i llisca per apagar. També hi pots entrar des del botó vermell de les dreceres.\n\n"+
         "Amb la Mica desbloquejada, el menú permet bloquejar-la o obrir Bluetooth.");
@@ -189,7 +189,7 @@ final class Dashboard {
       .setItems(new String[]{"Xarxes de la Mica","Punt d’accés de la Mica · Sense vincular","Internet des del mòbil","Prioritat de connexió al rellotge","Wi-Fi amb USB · Control local"},(d,i)->{
         if(i==4){dock();return;}
         if(i==0){m.needsWatch(()->workshop("wifi"));return;}
-        if(i==3){m.guide("Prioritat de connexió","Al rellotge amb USB beta 3 o posterior, obre Ajustos → Connexions i tria Bluetooth » Wi-Fi o l’ordre invers. Amb Quan calgui estalvies bateria.\n\nDesa fins a cinc xarxes de 2,4 GHz a Wi-Fi. Android no comparteix les claus amb Pocket. Per recuperar el Bluetooth amb l’app en segon pla, activa Sempre connectada.");return;}
+        if(i==3){m.guide("Prioritat de connexió","Al rellotge, obre Ajustos → Connexions i tria Bluetooth » Wi-Fi o l’ordre invers. Amb Quan calgui estalvies bateria.\n\nDesa fins a cinc xarxes de 2,4 GHz a Wi-Fi. Android no comparteix les claus amb Pocket. Per recuperar el Bluetooth amb l’app en segon pla, activa Sempre connectada.");return;}
         if(i==2){m.guide("Comparteix internet","Activa el punt d’accés del mòbil a 2,4 GHz. Al rellotge obre Ajustos → Wi-Fi → Cerca xarxes, tria la xarxa del mòbil i escriu la clau. No cal Bluetooth.");return;}
         new AlertDialog.Builder(m).setTitle("Sense Bluetooth")
           .setMessage("1. Al rellotge, obre Apps → Panell web.\n\n2. Escaneja el primer QR amb la càmera del mòbil i mantén la connexió encara que no hi hagi internet.\n\n3. Toca el QR del rellotge i escaneja el segon, o obre http://192.168.4.1 al navegador. Escriu el PIN del rellotge.")
@@ -200,14 +200,14 @@ final class Dashboard {
       }).setNegativeButton("Tanca",null).show();
   }
   private void workshop(String page){
-    if(link.watchLocked)m.guide("Desbloqueja la Mica","Prem BOOT i desbloqueja el rellotge per gestionar les xarxes, l’inici o les apps. Amb versions anteriors, mantén premut PWR.");
+    if(link.watchLocked)m.guide("Desbloqueja la Mica","Prem BOOT i desbloqueja el rellotge per gestionar les xarxes, l’inici o les apps. En versions antigues, mantén premut PWR.");
     else m.openWorkshop(page);
   }
   private void openDisplay(){
     m.needsWatch(()->{
       if(link.settings==null){
         new AlertDialog.Builder(m).setTitle("Actualitza el rellotge")
-          .setMessage("Aquesta Mica encara no ha enviat els ajustos de pantalla. Si tens la RC15, instal·la la versió de prova amb un cable USB.")
+          .setMessage("Aquesta Mica encara no ha enviat els ajustos de pantalla. Si tens la RC15 original, actualitza el rellotge per Wi-Fi o amb un cable USB.")
           .setPositiveButton("Actualització i formatatge",(d,w)->m.openUpdates()).setNegativeButton("Tanca",null).show();
         return;
       }

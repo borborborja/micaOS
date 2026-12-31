@@ -15,7 +15,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 /** Static repositories. Only an explicit add/refresh or an item in a saved
  * index can request HTTPS. Packages and previews never provide URLs or code. */
 final class Repositories {
-  static final String BUILTIN="https://raw.githubusercontent.com/borborborja/micaOS/codex/mica-pocket-usb/catalogue/index.micarepo";
+  static final String BUILTIN="https://raw.githubusercontent.com/borborborja/micaOS/main/catalogue/index.micarepo";
   static final int INDEX_LIMIT=20480,MAX_REPOS=12,PICTURE_LIMIT=98304;
   private static final String INVALID="Índex no vàlid. Tria una adreça del catàleg micaOS.";
   private static final String NETWORK="No es pot contactar amb el repositori. Comprova l’adreça i la connexió.";
@@ -137,6 +137,9 @@ final class Repositories {
   private byte[] builtin(String path,int max)throws IOException{
     return read(app.getAssets().open("catalogue/"+path),max,Long.MAX_VALUE);
   }
+  // Legacy snapshots are still on disk after an in-place update. Do not list
+  // a second copy of the bundled catalogue as a user-added repository.
+  private static final String OLD_BUILTIN=BUILTIN.replace("/main/","/codex/mica-pocket-usb/");
   private LinkedHashMap<String,JSONObject> list()throws Exception{
     if(cached!=null)return cached;
     LinkedHashMap<String,JSONObject> known=new LinkedHashMap<>();
@@ -152,7 +155,7 @@ final class Repositories {
           int n=0;while(n<bytes.length&&bytes[n]!='\n')n++;
           if(n>192||n>=bytes.length)continue;
           String url=address(new String(bytes,0,n,UTF_8));
-          if(!saved(url).getBaseFile().equals(file))continue;
+          if(OLD_BUILTIN.equals(url)||!saved(url).getBaseFile().equals(file))continue;
           JSONObject repo=parse(url,Arrays.copyOfRange(bytes,n+1,bytes.length));
           if(known.size()<=MAX_REPOS||known.containsKey(url))known.put(url,repo);
         }catch(Exception ignored){/* Keep working repositories and the built-in snapshot. */}

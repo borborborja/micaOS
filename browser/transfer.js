@@ -144,14 +144,17 @@ async function usbStatus(dev){
 }
 async function boardStatus(dev,verify=true,upgrade=false){
   const {version,mode,info}=await usbStatus(dev);
-  if(version!==$("build").textContent||mode!=="ready"||+info.flash!==33554432||!(+info.ram>=0x780000&&+info.ram<=8388608))
+  const current=version===$("build").textContent;
+  const migrating=verify&&upgrade&&version==="0.9.0-rc15";
+  if(!(current||migrating)||mode!=="ready"||+info.flash!==33554432||!(+info.ram>=0x780000&&+info.ram<=8388608))
     throw Error("La placa o la versió no coincideixen. Instal·la el firmware d’aquest paquet.");
   if(info.lock!=="0"||!["0","1"].includes(info.radio))throw boardError("MICA ERR locked");
   if(info.ota!=="0"||info.rec!=="1")throw boardError("MICA ERR busy");
   if(info.nvs!=="1")throw Error("La memòria de configuració de la placa té una incidència.");
   if(verify){
     const reply=await serialCommand(dev,"mica image",s=>/^MICA IMAGE [0-9a-f]{64}$/.test(s),12000);
-    if(!BOARD_HASH||reply!=="MICA IMAGE "+BOARD_HASH&&!(upgrade&&MicaUpgrade.previous(reply.slice(11))))
+    const matches=current&&reply==="MICA IMAGE "+BOARD_HASH;
+    if(!BOARD_HASH||!matches&&!(upgrade&&MicaUpgrade.previous(version,reply.slice(11))))
       throw Error("L’empremta del firmware no coincideix amb aquest paquet. No s’hi ha enviat cap clau.");
     if(!upgrade)await exact(dev,"mica w","MICA WEB 1");
   }

@@ -120,7 +120,7 @@ final class VoiceSetup {
       local+"|"+remote+"|"+mic+"|"+authorized+"|"+saved+"|"+ui.ttsReady()+"|"+node.checkingVoice()+"|"+node.lastVoiceCheck()+"|"+
       node.voiceMode()+"|"+node.selectingVoice()+"|"+node.voiceOnWatch()+"|"+node.defaultVoice()+"|"+
       node.profiles.revision+"|"+node.selectingAgent()+"|"+node.profiles.current+"|"+gate()+"|"+
-      (link.installed!=null?link.installed.beta:0)+"|"+keeping+"|"+optimized+"|"+restricted+"|"+
+      (link.installed!=null?link.installed.title():"")+"|"+keeping+"|"+optimized+"|"+restricted+"|"+
       SpeechLanguages.read(ui.prefs).wire()+"|"+link.spokenLanguages().wire()+"|"+link.languageControl+"|"+link.localNote();
     if(key.equals(last))return;
     last=key;
@@ -143,13 +143,13 @@ final class VoiceSetup {
       else if(next==6)ui.button(pane,"Permet el micròfon del mòbil",MINT,ui::allowLocalMic);
       else if(next==4&&node.usesNode()&&!ui.link.missingVoiceModel())ui.button(pane,"Tria un mode de veu del servidor",MINT,this::choose);
       else if(next==8&&node.offersProfiles())ui.button(pane,"Revisa els perfils",MINT,()->AgentPicker.edit(ui));
-      else if(next==1&&link.installed!=null&&link.installed.beta>=15){
+      else if(next==1&&link.installed!=null&&link.installed.supports(15)){
         ui.label(pane,"Toca el micròfon de la Mica, espera «Escoltant», parla i toca «Envia». També pots mantenir premut el nom i deixar-lo anar per enviar.",15,INK);
-        if(link.installed.beta>=19)
+        if(link.installed.supports(19))
           ui.label(pane,"Al rellotge, toca l’engranatge de l’assistent i tria «Xat continu». Llisca per llegir els missatges i toca «Parla» per continuar.",15,MINT);
         else if(link.installed.pocketOtaAvailable()){
           ui.label(pane,"La Mica té la beta "+link.installed.beta+". Actualitza el rellotge per veure la resposta directament al xat, fins i tot mentre sona la veu.",15,PEACH);
-          ui.button(pane,"Comprova la beta "+UsbFirmware.BETA+" · OTA",MINT,ui::checkPocketUpdate);
+          ui.button(pane,"Comprova micaOS "+UsbFirmware.VERSION+" · OTA",MINT,ui::checkPocketUpdate);
         }
       }
     }
@@ -223,7 +223,7 @@ final class VoiceSetup {
     if(here&&!saved&&!node.selectingVoice()&&(!agent||next!=5))ui.button(permission,"Activa la veu en aquesta Mica",canDictate?MINT:INK,()->ui.shareWithWatch(true));
     if(here&&saved&&!authorized&&(!agent||next!=5))ui.button(permission,"Revisa els permisos",INK,()->ui.openAssistantOptions(1,false));
     if(here&&authorized&&canDictate){
-      if(link.installed==null||link.installed.beta<15)ui.label(permission,link.installed!=null&&link.installed.beta>=14?
+      if(link.installed==null||!link.installed.supports(15))ui.label(permission,link.installed!=null&&link.installed.supports(14)?
         "A l’inici, mantén premut el botó del micròfon amb el nom. Parla quan digui «Escoltant» i deixa’l anar. Continua amb el micròfon del xat.":
         "Obre Assistent al rellotge. Mantén premuda la mascota, espera que digui «Escoltant», parla i deixa-la anar.",15,MINT);
       if(!ui.ttsReady()&&(!node.active()||node.dictationEnabled()||!remote)&&(provider!=PocketRelay.INDEX||!remote))

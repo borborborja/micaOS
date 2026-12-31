@@ -25,6 +25,34 @@ public class Check extends Instrumentation {
     session=args!=null&&"display".equals(args.getString("wrist"));
     start();
   }
+  private void launcher()throws Exception{
+    Context app=getTargetContext();
+    android.graphics.drawable.Drawable icon=app.getApplicationInfo().loadIcon(app.getPackageManager());
+    check(icon instanceof android.graphics.drawable.AdaptiveIconDrawable,"Android must mask the launcher icon");
+    android.graphics.drawable.AdaptiveIconDrawable adaptive=(android.graphics.drawable.AdaptiveIconDrawable)icon;
+    android.graphics.drawable.Drawable monochrome=adaptive.getMonochrome();
+    check(monochrome!=null,"Missing themed launcher icon");
+    for(android.graphics.drawable.Drawable layer:new android.graphics.drawable.Drawable[]{
+        adaptive.getBackground(),adaptive.getForeground(),monochrome,app.getDrawable(PocketArt.glyph(app))}){
+      android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(108,108,android.graphics.Bitmap.Config.ARGB_8888);
+      layer.setBounds(0,0,108,108);layer.draw(new android.graphics.Canvas(image));
+      boolean bg=layer==adaptive.getBackground();
+      int painted=0;
+      for(int y=0;y<108;y++)for(int x=0;x<108;x++){
+        int alpha=image.getPixel(x,y)>>>24;
+        if(bg){check(alpha==255,"Launcher background must be full bleed");continue;}
+        if(alpha>0){
+          painted++;
+          if(layer==adaptive.getForeground()||layer==monochrome)
+            check(Math.hypot(x-53.5,y-53.5)<33,"Clipped outside the adaptive safe area");
+        }
+      }
+      if(!bg)check(painted>500&&painted<5000&&image.getPixel(54,54)==0&&image.getPixel(0,0)==0,
+        "Expected a hollow mark without an opaque tile");
+      image.recycle();
+    }
+  }
+
   @Override public void onStart(){
     Bundle r=new Bundle();
     try{
@@ -33,6 +61,7 @@ public class Check extends Instrumentation {
       }
       if(radio!=null){new NetsimCheck(this).run(radio,lan!=null);r.putString("result","MICA NETSIM PASS");finish(-1,r);return;}
       if(pocket){relay();r.putString("result","MICA POCKET PASS");finish(-1,r);return;}
+      launcher();r.putString("launcher","MICA ADAPTIVE ICON PASS");
       if(Arrays.asList(getTargetContext().getAssets().list("")).contains("pocket.properties")){
         new UsbInstallCheck(this).run();r.putString("usb","MICA USB UI PASS");
       }

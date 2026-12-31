@@ -55,13 +55,13 @@ public final class UpdateActivity extends DevicePage {
     label(body,"Waveshare 1.75C"+(current==null?" · micaOS":" · micaOS "+current.title()),14,MUTED);
     LinearLayout box=card();
     heading(box,"Sense cable · OTA",linked()&&link.wifi()?PocketArt.WIFI:PocketArt.BT,MINT);
-    if(current!=null&&signed&&current.pocketOtaAvailable())label(box,"Beta "+BETA+" disponible a Pocket",16,MINT);
+    if(current!=null&&signed&&current.pocketOtaAvailable())label(box,"micaOS "+VERSION+" disponible a Pocket",16,MINT);
     label(box,"Envia una actualització signada des de Pocket. La Mica conserva les dades.",15,MUTED);
     button(box,"Actualitza per OTA",MINT,this::ota);
     button(box,"Per Wi-Fi des del rellotge",INK,this::wifi);
     box=card();
     heading(box,"Amb cable USB",PocketArt.USB,SKY);
-    label(box,bundled?"Inclou "+name(MINIMUM,BETA)+". Si tens la beta 7 o una versió anterior, instal·la-la una vegada per activar l’OTA de Pocket.":
+    label(box,bundled?"Inclou "+VERSION+". Si tens la beta 7 o una versió anterior, instal·la-la una vegada per activar l’OTA de Pocket.":
       "Connecta la Mica amb un cable de dades. Pots triar un fitxer .mica signat.",15,MUTED);
     button(box,"Actualitza per USB",INK,()->usb(false));
     box=card();
@@ -71,7 +71,7 @@ public final class UpdateActivity extends DevicePage {
   }
   private void wifi(){
     new AlertDialog.Builder(this).setTitle("OTA per Wi-Fi")
-      .setMessage("Al rellotge, desa una xarxa Wi-Fi i obre Ajustos → Sistema → Actualitzacions → Cerca.\n\nSi hi ha una versió oficial més recent, toca Baixa i confirma el reinici a la Mica. Si et demana alliberar la ràdio, desconnecta el Bluetooth.\n\nLes betes incloses a Pocket s’actualitzen des del mòbil.")
+      .setMessage("Al rellotge, desa una xarxa Wi-Fi i obre Ajustos → Sistema → Actualitzacions → Cerca.\n\nSi hi ha una versió oficial més recent, toca Baixa i confirma el reinici a la Mica. Si et demana alliberar la ràdio, desconnecta el Bluetooth.\n\nTambé pots enviar la versió inclosa a Pocket amb «Actualitza per OTA».")
       .setPositiveButton("Entesos",null).show();
   }
   private void format(){
@@ -97,7 +97,7 @@ public final class UpdateActivity extends DevicePage {
       "Pots verificar un paquet ara. Per comparar-lo i enviar-lo, connecta la Mica a Pocket i desbloqueja-la.",15,MUTED);
     if(!linked())button(box,"Torna a Rellotge",INK,this::finish);
     if(signed)button(box,"Comprova la versió inclosa",MINT,()->check(Source.POCKET,null));
-    label(box,"Per estrenar l’OTA amb una Mica anterior, actualitza-la una vegada per USB i conserva les dades.",14,MUTED);
+    label(box,"Amb la beta 7 o una versió anterior, actualitza una vegada per USB i conserva les dades.",14,MUTED);
     button(box,"Actualitza per USB",INK,()->usb(false));
     box=card();
     heading(box,"Canal oficial",PocketArt.WIFI,SKY);
@@ -142,7 +142,7 @@ public final class UpdateActivity extends DevicePage {
       try(InputStream input=getAssets().open("pocket.properties")){p.load(input);}
       return UpdateWire.bundled(UsbFirmware.bundled(asset("pocket.bin",CAPACITY),
         asset("bootloader.bin",32768),asset("partitions.bin",4096),p),
-        asset("pocket.header",HEADER),asset("mica-pocket.der",512));
+        asset("pocket.header",HEADER),asset("mica-release.der",512));
     }
     byte[] blob;
     if(source==Source.RELEASE){

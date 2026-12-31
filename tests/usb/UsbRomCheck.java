@@ -79,6 +79,13 @@ final class UsbRomCheck {
           port.pause(200);
         }
         byte[] after=java.nio.file.Files.readAllBytes(drive.toPath());
+        // The bundled image and latest.mica are identical from 1.0 onwards.
+        // A normal reinstall must not write a byte or switch OTA slots.
+        if(!format&&Arrays.equals(original.image,updated.image)){
+          check(after,0,before);
+          System.out.println("MICA S3 ROM PASS · same release, entire flash unchanged");
+          return;
+        }
         check(after,0,Arrays.copyOf(before,0xf000));
         check(after,0x10000,Arrays.copyOfRange(before,0x10000,0x490000));
         check(after,0x490000,updated.image);

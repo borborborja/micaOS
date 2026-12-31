@@ -101,7 +101,7 @@ async function physicalPreferences(){
   }
   const release=/^0\.9\.0-rc(\d+)$/.exec(pairedVersion);
   if(release && +release[1]<7)return null;
-  const extended=(release && +release[1]>=8)||pairedVersion==="0.9.0";
+  const extended=(release && +release[1]>=8)||pairedVersion==="0.9.0"||/^[1-9]\d?\.\d{1,2}\.\d{1,2}(?:-rc\d+)?$/.test(pairedVersion);
   return requestStudio("K",extended?"2":"");
 }
 async function requestStudio(op,detail="",bytes=null) {

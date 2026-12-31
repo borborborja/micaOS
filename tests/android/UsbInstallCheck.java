@@ -57,7 +57,7 @@ final class UsbInstallCheck {
         for(int i=0;i<150 && ui(()->hub.working);i++)Thread.sleep(100);
         ui(()->{
           require(find(root,TextView.class,"Signatura verificada")!=null &&
-              find(root,TextView.class,"Inclosa a Pocket · "+UsbFirmware.name(UsbFirmware.MINIMUM,UsbFirmware.BETA))!=null,
+              find(root,TextView.class,"Inclosa a Pocket · "+UsbFirmware.VERSION)!=null,
               "Offline verification of actual APK firmware");
           require(find(root,Button.class,"Envia per Bluetooth")==null && !UsbService.busy(),
               "No update without comparing to a connected watch");

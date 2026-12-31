@@ -76,7 +76,7 @@ final class WakeAlarms {
     return PendingIntent.getBroadcast(c,CLOCK_ID,i,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
   }
   static Notification notification(Context c,Event e) {
-    return new Notification.Builder(c,CHANNEL).setSmallIcon(c.getApplicationInfo().icon)
+    return new Notification.Builder(c,CHANNEL).setSmallIcon(PocketArt.glyph(c))
       .setContentTitle("Alarma de la Mica").setContentText("Atura-la o ajorna-la cinc minuts.")
       .setShowWhen(true).setWhen(e.time*1000).setContentIntent(open(c))
       .addAction(new Notification.Action.Builder(null,"Atura",action(c,e,"stop")).build())

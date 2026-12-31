@@ -44,9 +44,9 @@ final class BackupSerial implements BackupWire.Port {
           }catch(IllegalArgumentException ignored){}
         }else if(s.startsWith("MICA ERR backup"))return null;
         else if(s.startsWith("MICA ERR locked"))
-          throw new BackupWire.Problem("Desbloqueja la Mica i deixa-la a l’esfera. Cal la beta 8 o posterior.");
+          throw new BackupWire.Problem("Desbloqueja la Mica i deixa-la a l’esfera.");
         else if(s.startsWith("MICA ERR"))
-          throw new BackupWire.Problem("Cal actualitzar la Mica a la beta 8 o posterior. Tria «Actualitza i conserva les dades».");
+          throw new BackupWire.Problem("Cal actualitzar la Mica per USB. Tria «Actualitza i conserva les dades».");
       }
     }
     return null;

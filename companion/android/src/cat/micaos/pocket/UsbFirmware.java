@@ -6,13 +6,15 @@ import java.security.*;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.*;
 
-/** Two separate trust paths. The Android app can carry its own payload
- * inside the signed APK. External files always require a release signature. */
+/** USB recovery and wireless updates share the signed public firmware.
+ * The bootloader and partition table are pinned independently. */
 final class UsbFirmware {
   static final String FORMAT="MicaFR02";
   // esp_app_desc_t starts after the ESP image and first segment headers.
   static final int ELF_DIGEST=0x20+144;
-  static final int CAPACITY=0x480000,HEADER=132,MINIMUM=900015,BETA=20;
+  static final int CAPACITY=0x480000,HEADER=132;
+  static final int RC15=900015,FIRST_RELEASE=10_000_999,CURRENT=FIRST_RELEASE;
+  static final String VERSION=name(CURRENT,0);
   static final String BOOT="a672bb2ca37b0e5fe66fd6481e3e26a9bc14f462f773affbe74a9702ed9cbe57";
   static final String TABLE="cdbd686e8a8049f6bd9b0d59eb427f4c01cd1db466bfdb089dd136380a53ca0e";
   final byte[] image,boot,partitions;
@@ -57,24 +59,25 @@ final class UsbFirmware {
   static UsbFirmware bundled(byte[] image,byte[] boot,byte[] table,Properties metadata)throws IOException{
     String version=metadata.getProperty("version","");
     if(!FORMAT.equals(metadata.getProperty("format")) || image.length<ELF_DIGEST+32 || le(image,32)!=0xabcd5432 ||
-        !version.matches("[0-9.]+(-rc[0-9]+)?")||!hash(image).equals(metadata.getProperty("sha256"))||
+        !VERSION.equals(version)||!String.valueOf(CURRENT).equals(metadata.getProperty("revision"))||
+        !hash(image).equals(metadata.getProperty("sha256"))||
         !hash(boot).equals(BOOT)||!hash(table).equals(TABLE))
-      throw new IOException("El paquet de prova no és vàlid.");
-    return new UsbFirmware(image,boot,table,version+" · beta "+BETA);
+      throw new IOException("El firmware inclòs a Pocket no és vàlid.");
+    return new UsbFirmware(image,boot,table,version);
   }
   static String name(int revision,int beta){
     int v=revision/1000;
     return v/10000+"."+v/100%100+"."+v%100+(revision%1000==999?"":"-rc"+revision%1000)
       +(beta>0?" · beta "+beta:"");
   }
-  static void verify(byte[] blob,int length,byte[] key,boolean pocket)throws IOException{
+  static void verify(byte[] blob,int length,byte[] key)throws IOException{
     final String error="Cal un paquet .mica signat per micaOS per a la Waveshare 1.75C.";
     if(blob.length<HEADER||length<256||length>CAPACITY||le(blob,12)!=length||
-       !new String(blob,0,12,StandardCharsets.US_ASCII).equals(pocket?"MPKT-S3-175C":"MICA-S3-175C")||
-       (pocket?le(blob,48)!=BETA||le(blob,52)!=MINIMUM:!new String(blob,48,4,StandardCharsets.US_ASCII).equals("SIG2")))
+       !new String(blob,0,12,StandardCharsets.US_ASCII).equals("MICA-S3-175C")||
+       !new String(blob,48,4,StandardCharsets.US_ASCII).equals("SIG2"))
       throw new IOException(error);
     int revision=le(blob,52),n=le(blob,56);
-    if(n<8||n>72||revision<MINIMUM||revision>=1000000000||revision%1000==0)throw new IOException(error);
+    if(n<8||n>72||revision<FIRST_RELEASE||revision>=1000000000||revision%1000==0)throw new IOException(error);
     for(int i=60+n;i<HEADER;i++)if(blob[i]!=0)throw new IOException(error);
     try{
       Signature signature=Signature.getInstance("SHA256withECDSA");
@@ -84,7 +87,7 @@ final class UsbFirmware {
     }catch(GeneralSecurityException e){throw new IOException(error,e);}
   }
   static UsbFirmware release(byte[] blob,byte[] key)throws IOException{
-    verify(blob,blob.length-HEADER,key,false);
+    verify(blob,blob.length-HEADER,key);
     byte[] image=Arrays.copyOfRange(blob,HEADER,blob.length);
     if(!MessageDigest.isEqual(digest("SHA-256").digest(image),Arrays.copyOfRange(blob,16,48)))
       throw new IOException("El firmware no coincideix amb la signatura.");

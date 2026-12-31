@@ -66,7 +66,7 @@ final class DiagnosticSync {
     if(!DebugLog.enabled)return "Recollida aturada al mòbil.";
     if(link.watchLocked||link.limited())return "Desbloqueja la Mica per recollir el registre.";
     if(!link.connected)return "Quan tornis a connectar la Mica per Bluetooth es recolliran els últims esdeveniments.";
-    if(lastError!=0)return "Sense resposta de diagnòstic. Acaba la conversa, desbloqueja la Mica i comprova que té USB beta 7 o posterior.";
+    if(lastError!=0)return "Sense resposta de diagnòstic. Acaba la conversa, desbloqueja la Mica i revisa la connexió.";
     if(queued)return "Esperant que acabi la transferència en curs.";
     if(more)return "Recollint l’historial de la Mica…";
     if(DebugLog.watchOff())return "Registre aturat al rellotge. Activa’l a la Mica.";

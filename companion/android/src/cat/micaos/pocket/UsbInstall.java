@@ -199,6 +199,7 @@ public final class UsbInstall extends Activity {
           try(InputStream input=getAssets().open("pocket.properties")){p.load(input);}
           value=UsbFirmware.bundled(asset("pocket.bin",UsbFirmware.CAPACITY),asset("bootloader.bin",32768),
               asset("partitions.bin",4096),p);
+          UpdateWire.bundled(value,asset("pocket.header",UsbFirmware.HEADER),asset("mica-release.der",512));
         }else{
           byte[] blob=UsbFirmware.read(getContentResolver().openInputStream(uri),UsbFirmware.CAPACITY+UsbFirmware.HEADER);
           value=UsbFirmware.release(blob,asset("mica-release.der",512));

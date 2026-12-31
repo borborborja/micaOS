@@ -886,6 +886,6 @@ private struct SettingsPane:View {
         #if os(iOS)
         PhoneAlerts(watch:store.watch)
         #endif
-        Text("Mica Pocket · 0.9.0-rc15").font(.caption).foregroundStyle(Paint.muted)
+        Text("Mica Pocket · 1.0.0").font(.caption).foregroundStyle(Paint.muted)
     }
 }

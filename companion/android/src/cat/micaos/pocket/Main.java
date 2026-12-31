@@ -76,7 +76,9 @@ public final class Main extends Activity {
   }
   private void systemBadge(){
     ImageView icon=new ImageView(this);
-    icon.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
+    icon.setImageResource(PocketArt.glyph(this));
+    int pad=dp(6);
+    icon.setPadding(pad,pad,pad,pad);
     badge.addView(icon,-1,-1);
   }
   private Brain brain;
@@ -107,7 +109,7 @@ public final class Main extends Activity {
   void refreshVoiceState(){
     voiceSetup.refresh();
     if(voiceState!=null)voiceState.setText(voiceSetup.summary());
-    if(link!=null&&link.installed!=null&&link.installed.beta>=11)
+    if(link!=null&&link.installed!=null&&link.installed.supports(11))
       link.voiceReady(voiceSetup.gate());
   }
   void alertStatus(){

@@ -42,7 +42,7 @@ final class LanClient {
   String detail(){
     if(!error.isEmpty())return error;
     if(saving())return "Esperant la confirmació de la Mica…";
-    if(!supported)return "Disponible amb la beta 12 de micaOS.";
+    if(!supported)return "Actualitza la Mica per activar el control per Wi-Fi.";
     if(!enabled)return "Desactivada. Es manté la prioritat habitual.";
     if((flags&16)==0)return "Activa la Wi-Fi al rellotge.";
     if((flags&32)==0)return "Desa una xarxa Wi-Fi al rellotge.";

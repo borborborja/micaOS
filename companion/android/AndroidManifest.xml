@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cat.micaos.android" android:versionCode="36" android:versionName="0.9.0-rc15.20">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cat.micaos.android" android:versionCode="37" android:versionName="1.0.0">
   <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="35"/>
   <uses-feature android:name="android.hardware.usb.host" android:required="false"/>
   <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
@@ -27,7 +27,7 @@
     <intent><action android:name="android.speech.RecognitionService"/></intent>
     <intent><action android:name="android.intent.action.TTS_SERVICE"/></intent>
   </queries>
-  <application android:allowBackup="false" android:label="Mica Pocket" android:icon="@drawable/mica"
+  <application android:allowBackup="false" android:label="Mica Pocket" android:icon="@mipmap/mica" android:roundIcon="@mipmap/mica"
     android:enableOnBackInvokedCallback="true" android:theme="@style/Mica" android:usesCleartextTraffic="false">
     <uses-library android:name="org.apache.http.legacy" android:required="true"/>
     <provider android:name="cat.micaos.pocket.DiagnosticFile" android:authorities="cat.micaos.android.diagnostic"

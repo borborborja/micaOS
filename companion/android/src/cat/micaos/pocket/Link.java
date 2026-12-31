@@ -872,10 +872,10 @@ final class Link implements AgendaSync.Sink {
   private int reportedGate;
   private long reportedDestination;
   void voiceGate(int gate){
-    if(!connected || watchLocked || peer().isEmpty() || installed==null || installed.beta<11 ||
-       gate<1 || gate>(installed.beta>=13?8:7) || outgoing.size()>64)return;
+    if(!connected || watchLocked || peer().isEmpty() || installed==null || !installed.supports(11) ||
+       gate<1 || gate>(installed.supports(13)?8:7) || outgoing.size()>64)return;
     long destination=0;
-    if(installed.beta>=15 && !node.active() && prefs.getInt("provider",0)>0){
+    if(installed.supports(15) && !node.active() && prefs.getInt("provider",0)>0){
       destination=prefs.getLong(AgentProfiles.OTHER_ID,0);
       if(destination==0){
         destination=Brain.newDestination();
@@ -910,7 +910,7 @@ final class Link implements AgendaSync.Sink {
   void reply(String question,String text) {
     if(voiceProgress==VoiceProgress.RECEIVED)showVoice(VoiceProgress.ANSWER);
     DebugLog.record(Step.REPLY,0);
-    if(installed!=null&&installed.beta>=14){
+    if(installed!=null&&installed.supports(14)){
       java.util.List<String> quote=Voice.answer(question);
       if(quote.isEmpty())send("q!");
       else for(String part:quote)send("q"+part.substring(1));
@@ -993,7 +993,7 @@ final class Link implements AgendaSync.Sink {
         UpdateWire.Version advertised=UpdateWire.announcement(payload);
         if(advertised!=null&&connected&&!peer().isEmpty()){
           installed=advertised;
-          if(installed.beta>=12 && !lan.supported)send("&?");
+          if(installed.supports(12) && !lan.supported)send("&?");
           if(ui!=null)ui.linkChanged();else wrist.refresh();
         }
         return;

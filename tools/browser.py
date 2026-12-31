@@ -122,6 +122,27 @@ def create():
     print(f"{out.name} ({out.stat().st_size} bytes)")
 
 
+def release_bundle():
+    """Add the verified public update to a standalone copy of Mica Web."""
+    import sign_ota
+    from package_installer import firmware_version
+    from update_site import approved
+    version=firmware_version()
+    package=BUILD/f"micaOS-{version}.mica"
+    data=approved(package,candidate="-rc" in version)
+    image=(BUILD/"firmware/HaloWatch.ino.bin").read_bytes()
+    if data[sign_ota.HEADER:]!=image:
+        raise ValueError("Mica Web and the signed firmware must have the same image")
+    subprocess.run([str(ROOT/"tools/simulator.sh"),"--web-wasm"], cwd=ROOT, check=True)
+    doc=render()
+    assert doc.count("</head>")==1 and f'const BOARD_HASH="{hashlib.sha256(image).hexdigest()}"' in doc
+    tag=(f'<script type="application/octet-stream" id="fwIncluded" data-name="{package.name}">'
+         +base64.b64encode(data).decode("ascii")+'</script>')
+    out=BUILD/f"Mica-Web-{version}.html"
+    out.write_text(doc.replace("</head>",tag+"</head>"),encoding="utf-8")
+    print(f"{out.name} ({out.stat().st_size} bytes) · {package.name}")
+
+
 def pocket_bundle():
     """Optional standalone beta file. It cannot change the stable site,
     generate signatures, or package a different image from the one in Pocket."""
@@ -151,12 +172,15 @@ def pocket_bundle():
 if __name__=="__main__":
     import argparse
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--pocket",action="store_true",help="bundle the already signed beta OTA in a separate web download")
-    if cli.parse_args().pocket:
+    group=cli.add_mutually_exclusive_group()
+    group.add_argument("--release",action="store_true",help="embed a verified public .mica in an offline download")
+    group.add_argument("--pocket",action="store_true",help="bundle the already signed beta OTA in a separate web download")
+    options=cli.parse_args()
+    if options.pocket or options.release:
         if __package__:
             # The OTA utilities use sibling imports when run as scripts.
             import sys
             sys.path.insert(0, str(ROOT/"tools"))
-        pocket_bundle()
+        (pocket_bundle if options.pocket else release_bundle)()
     else:
         create()

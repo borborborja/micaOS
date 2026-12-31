@@ -74,7 +74,7 @@ public final class BackupActivity extends DevicePage {
     label(make,"Pantalla, connexions, dreceres i preferències.",14,MUTED);
     button(make,"Còpia completa · ZIP",INK,()->create(true));
     label(make,"Inclou també notes, llistes, mascotes, esferes, apps i fitxers associats.",14,MUTED);
-    label(body,"Per copiar la Mica cal el firmware beta 8 o posterior. Les còpies automàtiques de veu continuen funcionant per separat.",14,MUTED);
+    label(body,"Per copiar la Mica, connecta-la i desbloqueja-la. Les còpies automàtiques de veu continuen funcionant per separat.",14,MUTED);
   }
   private void create(boolean everything){
     screen=Screen.CREATE;full=everything;

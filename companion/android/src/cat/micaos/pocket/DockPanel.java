@@ -40,8 +40,8 @@ final class DockPanel {
       else m.dialog("Wi-Fi amb USB","Connecta per Bluetooth amb la Mica desbloquejada per autoritzar aquest mòbil una vegada. Després podràs controlar-la a la mateixa xarxa mentre estigui endollada.","Connecta",m::connect);
       return;
     }
-    if(!lan.supported && (link.installed==null || link.installed.beta<12)){
-      m.dialog("Actualitza la Mica","El control per Wi-Fi amb USB necessita micaOS beta 12 o posterior. Instal·la l’actualització des de Pocket.","Actualització i formatatge",m::openUpdates);
+    if(!lan.supported && (link.installed==null || !link.installed.supports(12))){
+      m.dialog("Actualitza la Mica","Actualitza la Mica des de Pocket per controlar-la per Wi-Fi quan estigui endollada.","Actualització i formatatge",m::openUpdates);
       return;
     }
     ScrollView scroll=new ScrollView(m);

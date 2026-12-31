@@ -1,7 +1,7 @@
 // Static catalogue adapter for Studio. The access point does not have WAN
 // access. On the stand-alone web, remote repositories are opt-in per session.
 const MicaRepositories=(()=>{
-  const builtin="https://raw.githubusercontent.com/borborborja/micaOS/codex/mica-pocket-usb/catalogue/index.micarepo";
+  const builtin="https://raw.githubusercontent.com/borborborja/micaOS/main/catalogue/index.micarepo";
   const [index,assets]=/*BUILTIN_STORE*/[];
   const bytes=new TextEncoder(),text=new TextDecoder("utf-8",{fatal:true});
   function address(value){

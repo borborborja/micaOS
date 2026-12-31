@@ -50,7 +50,9 @@ function refreshManager(){
     dashboard.label("wifi",dev.info.wifi==="1"?"Xarxes conegudes · Gestiona la llista":"Afegeix la primera xarxa");
   }else{
     dashboard.state("Sense connexió","Connecta la Mica","Tria com vols connectar-la o prova els canvis al rellotge virtual.",false);
-    $("pkMeta").textContent=$("fwIncluded")?"micaOS · beta "+$("fwIncluded").dataset.beta+" inclosa":"";
+    const included=$("fwIncluded");
+    $("pkMeta").textContent=included?.dataset.beta?"micaOS · beta "+included.dataset.beta+" inclosa":
+      "micaOS "+$("version").textContent;
     dashboard.label("wifi","Prepara xarxes o obre el panell Wi-Fi");
   }
   $("webBuild").textContent=dev?"Mica · "+dev.info.version:"Mica Web · "+$("version").textContent;
@@ -107,14 +109,14 @@ function setupManager(){
   const {button}=MicaDesk;
   $("webInstaller").href=$("openUpdate").href;
   if($("fwIncluded")){
-    $("installerCard").querySelector("h3").textContent="Primera instal·lació de la beta";
+    $("installerCard").querySelector("h3").textContent="Primera instal·lació per USB";
     $("installerCard").querySelector("p").textContent="Al mòbil, obre Mica Pocket → Rellotge → Actualització i formatatge → Actualitza per USB. Connecta la Mica amb un cable de dades i tria «Actualitza i conserva les dades».";
     $("webInstaller").textContent="Mica Pocket a F-Droid ↗";
     $("webInstaller").href="https://borborborja.github.io/fdroid/#cat.micaos.android";
     const link=document.createElement("a");
     link.href=$("webInstaller").href;link.rel="noopener noreferrer";link.target="_blank";
     link.textContent="Mica Pocket a F-Droid ↗";
-    $("pocketInstall").replaceChildren("A Android, obre ",link," i actualitza la mateixa aplicació. Aquesta beta inclou el firmware de la Mica.");
+    $("pocketInstall").replaceChildren("A Android, obre ",link," i actualitza la mateixa aplicació. Pocket inclou el firmware de la Mica.");
   }else if(direct&&location.protocol==="file:"&&!$("embeddedControl")){
     $("webInstallNote").textContent="L’enllaç necessita l’instal·lador local al costat de Mica Web. També pots obrir-lo des de la pàgina de micaOS.";
     show("webInstallNote",true);

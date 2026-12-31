@@ -114,17 +114,18 @@ async function readDeviceInfo(dev,upgrade=false){
   const lines=await dev.client.request("I");
   const parts=lines[0]?.split("|")||[];
   const [kind,proto,version,wifi,ai,clock,power,digest]=parts;
+  const previous=MicaUpgrade.previous(version,digest);
+  const matches=version===$("version").textContent&&digest===BOARD_HASH;
   if(lines.length!==1||parts.length!==8||kind!=="I"||proto!=="1"||![wifi,ai,clock].every(v=>/^[01]$/.test(v))||
-     !/^(?:-1|[0-9]{1,2}|100)$/.test(power)||!BOARD_HASH||version!==$("version").textContent||
-     digest!==BOARD_HASH&&!(upgrade&&MicaUpgrade.previous(digest))){
-    const previous=!!digest&&MicaUpgrade.previous(digest);
+     !/^(?:-1|[0-9]{1,2}|100)$/.test(power)||!BOARD_HASH||
+     !matches&&!(upgrade&&previous)){
     show("previousUpdate",previous);
     const reason=previous?"Tens una beta anterior. Obre «Actualització i formatatge» per actualitzar-la per Bluetooth o USB.":
       "El firmware no coincideix amb aquesta edició. Obre Mica Web de la mateixa versió o actualitza la Mica per Wi-Fi o USB.";
     if(dev.verified)disconnectBLE(dev,reason);
     throw Error(reason);
   }
-  dev.upgradeOnly=digest!==BOARD_HASH;
+  dev.upgradeOnly=!matches;
   dev.info={version,wifi,ai,clock,battery:+power,slot:digest};
   return dev.info;
 }

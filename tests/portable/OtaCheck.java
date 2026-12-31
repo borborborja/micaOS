@@ -17,17 +17,22 @@ public final class OtaCheck {
       Properties p=new Properties();
       p.load(new ByteArrayInputStream(read(apk,"pocket.properties")));
       UsbFirmware data=UsbFirmware.bundled(read(apk,"pocket.bin"),read(apk,"bootloader.bin"),read(apk,"partitions.bin"),p);
-      byte[] proof=read(apk,"pocket.header"),key=read(apk,"mica-pocket.der");
+      byte[] proof=read(apk,"pocket.header"),key=read(apk,"mica-release.der");
       for(int index:new int[]{0,12,16,48,52,56,61,131}){
         byte[] bad=proof.clone();bad[index]^=1;
         try{UpdateWire.bundled(data,bad,key);throw new AssertionError("Invalid proof");}catch(IOException expected){}
       }
-      try{UpdateWire.bundled(data,proof,read(apk,"mica-release.der"));throw new AssertionError("Cross-channel");}catch(IOException expected){}
+      assert apk.getEntry("assets/mica-pocket.der")==null;
+      byte[] badKey=key.clone();badKey[badKey.length-1]^=1;
+      try{UpdateWire.bundled(data,proof,badKey);throw new AssertionError("Wrong trust anchor");}catch(IOException expected){}
+      byte[] legacy=proof.clone();System.arraycopy("MPKT-S3-175C".getBytes(UTF_8),0,legacy,0,12);
+      try{UpdateWire.bundled(data,legacy,key);throw new AssertionError("Legacy channel");}catch(IOException expected){}
       UpdateWire offer=UpdateWire.bundled(data,proof,key);
       assert !offer.newer(offer.version);
-      assert !offer.newer(new UpdateWire.Version(MINIMUM,0,true));
-      assert !offer.newer(new UpdateWire.Version(MINIMUM+1,1,true));
-      assert offer.newer(new UpdateWire.Version(MINIMUM,BETA-1,true));
+      assert offer.version.base==CURRENT && offer.version.beta==0;
+      assert !offer.newer(new UpdateWire.Version(CURRENT+1000,0,true));
+      assert offer.newer(new UpdateWire.Version(RC15,20,true));
+      assert offer.newer(new UpdateWire.Version(RC15,8,true));
       return offer;
     }
   }
@@ -36,7 +41,7 @@ public final class OtaCheck {
     UpdateWire.Version v;
     try(BackupWire w=new BackupWire(peer,(message,n)->{})){
       v=UpdateWire.installed(w);
-      assert v.charged && v.base==MINIMUM && v.beta==BETA-1:v.title();
+      assert v.charged && v.base==RC15 && v.beta==20:v.title();
       byte[] damage=candidate.header.clone();damage[61]^=1;
       try{w.command('U',damage,damage.length);throw new AssertionError("Wrist accepted a modified signature");}
       catch(BackupWire.Problem e){assert e.getMessage().contains("signatura"):e;}

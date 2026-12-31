@@ -16,8 +16,13 @@ final class UpdateWire {
       this.base=base;this.beta=beta;this.charged=charged;
     }
     String title(){return name(base,beta);}
-    boolean pocketAvailable(){return beta>0&&base==MINIMUM&&beta<BETA;}
-    boolean pocketOtaAvailable(){return beta>=8&&pocketAvailable();}
+    // RC15 used a separate beta counter. Official releases report zero
+    // there, even though they include the features from every Pocket beta.
+    boolean supports(int firstBeta){
+      return base>=FIRST_RELEASE||base==RC15&&beta>=firstBeta;
+    }
+    boolean pocketAvailable(){return base<CURRENT&&supports(1);}
+    boolean pocketOtaAvailable(){return pocketAvailable()&&supports(8);}
   }
   static Version announcement(String payload){
     if(!payload.matches("3[1-9][0-9]{0,8}[.]([1-9][0-9]{0,7}|0)"))return null;
@@ -37,25 +42,24 @@ final class UpdateWire {
   final byte[] header,image;
   final Version version;
   final String shortHash;
-  private UpdateWire(byte[] proof,byte[] image,byte[] key,boolean pocket)throws IOException{
+  private UpdateWire(byte[] proof,byte[] image,byte[] key)throws IOException{
     if(proof.length!=UsbFirmware.HEADER)throw new IOException();
-    UsbFirmware.verify(proof,image.length,key,pocket);
+    UsbFirmware.verify(proof,image.length,key);
     byte[] sha=digest("SHA-256").digest(image);
     if(!MessageDigest.isEqual(sha,Arrays.copyOfRange(proof,16,48)))throw new IOException();
     this.image=image;header=proof;
-    version=new Version(le(proof,52),pocket?le(proof,48):0,true);
+    version=new Version(le(proof,52),0,true);
     shortHash=hex(sha).substring(0,8);
   }
   static UpdateWire bundled(UsbFirmware data,byte[] proof,byte[] key)throws IOException{
-    if(data.boot==null)throw new IOException();
-    return new UpdateWire(proof,data.image,key,true);
+    if(data.boot==null||proof.length!=UsbFirmware.HEADER||le(proof,52)!=CURRENT)throw new IOException();
+    return new UpdateWire(proof,data.image,key);
   }
   static UpdateWire release(byte[] blob,byte[] key)throws IOException{
     UsbFirmware checked=UsbFirmware.release(blob,key);
-    return new UpdateWire(Arrays.copyOfRange(blob,0,UsbFirmware.HEADER),checked.image,key,false);
+    return new UpdateWire(Arrays.copyOfRange(blob,0,UsbFirmware.HEADER),checked.image,key);
   }
   boolean newer(Version current){
-    if(version.beta!=0)return current.beta>0&&version.base==current.base&&version.beta>current.beta;
     return version.base>current.base&&(current.base%1000!=999||version.base%1000==999);
   }
   void send(BackupWire wire,Version previous)throws IOException{

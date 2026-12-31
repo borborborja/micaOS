@@ -53,9 +53,9 @@ const MicaUpgrade=(()=>{
   }
   // Only for the update transaction. Normal Web profile operations continue
   // to require an exact image match. These are the SHA-256s of the signed
-  // Pocket RC15.8 through .19 firmware images with OTA support.
-  function previous(hash){
-    return !!UPDATE_KEYS.pocket&&$("version").textContent==="0.9.0-rc15"&&[
+  // Pocket RC15.8 through .20 firmware images with OTA support.
+  function previous(version,hash){
+    return !!(UPDATE_KEYS.release||UPDATE_KEYS.pocket)&&version==="0.9.0-rc15"&&[
       "4c1d85fbdf5a8793064b294ff858aed928c094131eacbdbb0b20534c2c312faf",
       "20bedc44aad5878acb72c7c5e60b9b26420c06c1a9044ad37e198c0a47e6be76",
       "c2bce6226176f428a4a8e2e043df43a39d1b2d6fc9ff1c886386bc25b18e254b",
@@ -67,7 +67,8 @@ const MicaUpgrade=(()=>{
       "5cce4ecf8a890e1e2c540ee5e12c3293df632d7212467998710961fc9418e41f",
       "14d64bb7b560b3591b5624aaa9daf921e5159891fb9578e7f583886ae208ba1a",
       "69abfa6091ce923b19d96aa1e6c533783e941834883e3057153bd6e5b6553db4",
-      "4bc0bd03d0be3324709de5fb02a9479d6c3a19f68bb9d266d9d93f07101791ec"
+      "4bc0bd03d0be3324709de5fb02a9479d6c3a19f68bb9d266d9d93f07101791ec",
+      "3768e8470b6a1c8e978ef243fb27c7ae2e671bf1b103e3447f17d0d4e207a1ac"
     ].includes(hash);
   }
   return {name,newer,check,previous};
@@ -149,9 +150,10 @@ const upgradeView=(()=>{
     }
     $("fwFile").onchange=()=>prepare($("fwFile").files[0]);
     const included=$("fwIncluded");
-    if(included&&UPDATE_KEYS.pocket){
+    if(included&&(included.dataset.beta?UPDATE_KEYS.pocket:UPDATE_KEYS.release)){
       show("fwBundle",true);
-      $("fwUse").textContent="Tria la beta "+included.dataset.beta+" inclosa";
+      $("fwUse").textContent=included.dataset.beta?"Tria la beta "+included.dataset.beta+" inclosa":
+        "Tria micaOS "+$("version").textContent+" inclòs";
       const use=save=>{
         $("fwFile").value="";
         try{

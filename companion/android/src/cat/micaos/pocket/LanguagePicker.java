@@ -63,8 +63,8 @@ final class LanguagePicker {
       }
     }else if(!notes){
       ui.label(pane,ui.link.connected&&ui.link.watchLocked?"Desbloqueja la Mica per aplicar-li els idiomes.":
-        ui.link.connected&&ui.link.installed!=null&&ui.link.installed.beta<20?
-        "Pots desar els idiomes a Pocket. Per triar-los també al rellotge, actualitza la Mica a la beta 20 o posterior.":
+        ui.link.connected&&ui.link.installed!=null&&!ui.link.installed.supports(20)?
+        "Pots desar els idiomes a Pocket. Per triar-los també al rellotge, actualitza la Mica a la versió 1.0.0.":
         "Connecta la Mica actualitzada per desar-hi els idiomes i fer-los servir sense mòbil.",14,MUTED);
     }
     ui.button(pane,"Comprova els idiomes d’Android",SKY,this::check);
