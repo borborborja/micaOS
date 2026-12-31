@@ -66,8 +66,8 @@ final class ChatPanel {
     if(m.link.node.offersProfiles()){
       labels.add("Agents i mascotes");taps.add(()->AgentPicker.edit(m));
     }
-    labels.add(lastOnly()?"Vista · Última resposta":"Vista · Xat");
-    taps.add(()->new AlertDialog.Builder(m).setTitle("Vista de la conversa")
+    labels.add(lastOnly()?"Vista · Últim torn":"Vista · Xat continu");
+    taps.add(()->new AlertDialog.Builder(m).setTitle("Vista del xat a Pocket")
       .setSingleChoiceItems(new String[]{"Xat continu","Última pregunta i resposta"},lastOnly()?1:0,(d,i)->{
         m.prefs.edit().putBoolean("chatLastOnly",i==1).apply();
         d.dismiss();m.openChat();
@@ -80,7 +80,7 @@ final class ChatPanel {
         index==0?"Les ordres locals es resolen en aquest telèfon.":
         "Aquest assistent rep el missatge i fins a quatre torns anteriors de la conversa.";
       new AlertDialog.Builder(m).setTitle("Conversa amb "+name)
-        .setMessage(message+"\n\nEl xat de Pocket és temporal. Canviar la vista no esborra missatges. Toca la mascota d’una resposta per desar-la al diari. Al rellotge pots triar la durada a Ajustos → Historial del xat.")
+        .setMessage(message+"\n\nEl xat de Pocket és temporal. Canviar la vista no esborra missatges. Toca la mascota d’una resposta per desar-la al diari. Al rellotge, tria la vista i la durada a Ajustos → Historial del xat.")
         .setPositiveButton("Fet",null).show();
     });
     if(hasChat){
@@ -114,6 +114,12 @@ final class ChatPanel {
       current.setSingleLine();current.setEllipsize(TextUtils.TruncateAt.END);
     }
     action(header,PocketArt.MORE,"Opcions del xat",INK,CARD,()->options(index,hasChat,erase));
+    if(lastOnly() && hasChat){
+      m.button(body,"Mostra tot el xat",AgentGlyph.accent(slot),()->{
+        m.prefs.edit().putBoolean("chatLastOnly",false).apply();
+        m.openChat();
+      });
+    }
     if(index==0||node.active()&&!node.chatReady()){
       final boolean local=index==0&&!node.active();
       LinearLayout card=m.put(body,m.group(LinearLayout.VERTICAL),8);

@@ -105,7 +105,7 @@ static const SeRow SE_ROWS[] = {
     {ConnectionScreen::title, {"Bluetooth and Wi-Fi","Bluetooth y Wi-Fi","Bluetooth i Wi-Fi","Bluetooth e Wi-Fi"}, "\uf0c1", 0x8BEBCC, &ConnectionScreen::screen},
     {WifiScreen::title, {"networks and status","redes y estado","xarxes i estat","reti e stato"}, "\uf0c1", 0xA8C7FA, &WifiScreen::screen},
     {NodeScreen::title, {"chat and server","chat y servidor","xat i servidor","chat e server"}, "\uf0c1", 0x8BEBCC, &NodeScreen::screen},
-    {HistoryScreen::title, {"keep or clear","guardar o borrar","desar o esborrar","salva o cancella"}, "\uf130", 0xCDB2FF, &HistoryScreen::screen},
+    {HistoryScreen::title, {"view and storage","vista y guardado","vista i desament","vista e salvataggio"}, "\uf130", 0xCDB2FF, &HistoryScreen::screen},
     {UI_DISPLAY, {"brightness and sleep","brillo y reposo","brillantor i repòs","luce e riposo"}, "\uf042", 0xFDD663, &DISPLAY_SCREEN},
     {UI_BATTERY, {"level and history", "nivel e historial", "nivell i historial", "livello e cronologia"}, "\uf240", 0x5CF08A, &BATTERY_SCREEN},
     {UI_LANGUAGE, {"", "", "", ""}, "\uf0ac", SE_LANG_ACCENT, &LANGUAGE_SCREEN},

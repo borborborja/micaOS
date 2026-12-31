@@ -30,12 +30,13 @@ struct Turn {
 struct Thread {
   uint8_t count;
   Turn turns[depth];
-  void push(const Turn &t){
+  Turn &append(){
     if(count==depth){
       memmove(turns,turns+1,sizeof(Turn)*(depth-1));--count;
     }
-    turns[count++]=t;
+    return turns[count++];
   }
+  void push(const Turn &t){append()=t;}
 };
 struct Archive {
   Thread threads[destinations];
@@ -136,15 +137,17 @@ class Journal {
     memset(&area->next,0,sizeof(Turn));
   }
   // Fragment assembly lives in Answer, never on a radio task's small stack.
-  void capture(unsigned slot,Answer &question,Answer &reply){
-    if(!area||slot>=destinations)return;
+  bool capture(unsigned slot,Answer &question,Answer &reply){
+    if(!area||slot>=destinations)return false;
     std::lock_guard<std::mutex> hold(guard);
     auto &scratch=area->incoming;
     bool ok=!question.copy(scratch)||Turn::copy(area->next.question,sizeof(area->next.question),scratch.value);
-    if(ok && reply.copy(scratch) && *scratch.value &&
-       Turn::copy(area->next.reply,sizeof(area->next.reply),scratch.value))publish(slot);
+    ok=ok && reply.copy(scratch) && *scratch.value &&
+       Turn::copy(area->next.reply,sizeof(area->next.reply),scratch.value);
+    if(ok)publish(slot);
     memset(scratch.value,0,sizeof(scratch.value));
     memset(&area->next,0,sizeof(Turn));
+    return ok;
   }
   void clear(unsigned slot=destinations){
     if(!area)return;
@@ -187,6 +190,35 @@ class Journal {
   }
 };
 inline Journal journal;
+
+// Pocket sends one final q (or q! for unavailable speech recognition) before
+// the Z text. D closes the audio stream, sometimes much later. Unquoted Z is
+// also used for troubleshooting instructions and must stay out of history.
+class PocketTurn {
+  Answer question;
+  std::atomic<bool> quoted{false},published{false};
+public:
+  void reset(){
+    quoted=false;published=false;
+    question.clear();
+  }
+  bool visible()const{return published;}
+  bool quote(const uint8_t *data,size_t bytes){
+    if(published)return false;
+    if(bytes==1 && *data=='!'){question.clear();quoted=true;return true;}
+    const bool ok=question.part(data,bytes);
+    quoted=ok && question.ready();
+    return ok;
+  }
+  bool receive(Journal &log,unsigned slot,Answer &reply,const uint8_t *data,size_t bytes){
+    if(published || !reply.part(data,bytes))return false;
+    if(reply.ready() && quoted.exchange(false)){
+      published=log.capture(slot,question,reply);
+      question.clear();
+    }
+    return true;
+  }
+};
 enum class Retention:uint8_t { Temporary, Permanent };
 inline std::atomic<Retention> retention{Retention::Temporary};
 inline std::atomic<bool> storageError{false},saving{false};

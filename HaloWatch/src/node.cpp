@@ -125,7 +125,7 @@ struct Worker {
   WatchMicIssue micIssue=WatchMicIssue::None;
   VoiceMode mode=VoiceMode::Legacy;
   Agents::Profiles profiles;
-  bool voiceTurn=false,noMicSignal=false;
+  bool voiceTurn=false,noMicSignal=false,published=false;
   uint16_t level=0;
   int16_t stereo[960]={};
   char scratch[MaxLine]={},packet[MaxLine]={},input[MaxQuestion+1]={},response[MaxAnswer]={};
@@ -251,6 +251,16 @@ struct Worker {
     started=millis();turn=newTicket();screen();
     if(!chat.target(profiles) || chat.start(link.current,started)!=Result::Idle)finish(false);
   }
+  // The text is final before optional TTS or playback. Stopping the speaker
+  // must neither discard the answer nor add the same turn a second time.
+  void publishText(){
+    if(published || !*response)return;
+    std::lock_guard<std::mutex> hold(mail->guard);
+    if(locked || closing)return;
+    Conversation::journal.add(profiles.current,input,response);
+    strcpy(mail->response,response);
+    published=true;
+  }
   void finish(bool ok){
     if(!turn)return;
     MDiag::record(MDiag::NodeTurn,ok);
@@ -264,12 +274,9 @@ struct Worker {
       voiceTurn=false;
     }
     chat.stop();
-    std::lock_guard<std::mutex> hold(mail->guard);
-    if(!locked && ok){
-      Conversation::journal.add(profiles.current,input,response);
-      strcpy(mail->response,response);phase=Phase::Online;
-    }
-    else if(!locked)phase=Phase::Interrupted;
+    if(ok)publishText();
+    if(!locked)phase=published?Phase::Online:Phase::Interrupted;
+    published=false;
     sodium_memzero(response,sizeof(response));
     sodium_memzero(input,sizeof(input));
   }
@@ -599,11 +606,13 @@ struct Worker {
     }else if(answer==Result::Answer){
       if(voiceTurn && mode==VoiceMode::Note)splitQuote(response,input,sizeof(input));
       if(voiceTurn && mode==VoiceMode::Realtime){input[0]=0;append(input,sizeof(input),realtime.question);}
+      publishText();
       if(voiceTurn && mode!=VoiceMode::Note && mode!=VoiceMode::Realtime && mail->speak && chat.speak(speech,response)){
         voice=Voice::Synthesizing;started=millis();
       }else finish(true);
     }else if(answer==Result::Play){
       if(voiceTurn && mode==VoiceMode::Realtime){input[0]=0;append(input,sizeof(input),realtime.question);}
+      publishText();
       chat.closeVoice(realtime);chat.stop();speech.reset();clearClip();
       if(Speaker::play()){voice=Voice::Playing;started=millis();}
       else{voice=Voice::TextReply;finish(true);}

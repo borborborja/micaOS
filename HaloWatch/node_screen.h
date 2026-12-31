@@ -1,6 +1,8 @@
 #pragma once
 #include "node_voice.h"
 #include "answer_view.h"
+#include "chat_view.h"
+#include "agent_art.h"
 
 namespace NodeScreen {
 using Mica::Node::Phase;
@@ -15,23 +17,32 @@ static constexpr LocalText write={"Write","Escribe","Escriu","Scrivi"};
 static constexpr uint32_t warn=0xFFABA0;
 static Layer panel;
 static AnswerView reader;
+static ChatView written;
 static bool overlay;
 static int keyboard;
 static bool typing,removing,awaiting;
 static VoicePicker voicePicker;
 static char *draft,*result;
 static constexpr unsigned limit=192;
-static void enter(){
-  if(!draft)draft=static_cast<char *>(ps_malloc(limit+1));
-  if(!result)result=static_cast<char *>(ps_malloc(1400));
+static void leave(){
   if(draft)memset(draft,0,limit+1);
   if(result)memset(result,0,1400);
-  reader.close();
+  reader.close();written.close();
   keyboard=0;typing=removing=awaiting=false;
   voicePicker.close();
 }
-static void openAnswer(){
-  if(result && Mica::Node::answer(result,1400)){
+static void enter(){
+  if(!draft)draft=static_cast<char *>(ps_malloc(limit+1));
+  if(!result)result=static_cast<char *>(ps_malloc(1400));
+  leave();
+}
+static bool hasChat(const Status &s){
+  return s.paired && s.active && !s.profiles.viaPhone() && written.available(s.conversation());
+}
+static void openChat(const Status &s){
+  written.enter();
+  if(hasChat(s))written.observe(s.conversation(),true);
+  if(!written.active() && s.reply && result && Mica::Node::answer(result,1400)){
     reader.open(result);
     memset(result,0,1400);
   }
@@ -67,7 +78,8 @@ static void type(){
   }else if(tapped(321,397,76,54)){
     while(n && draft[n-1]==' ')draft[--n]=0;
     if(n && Mica::Node::ask(draft)){
-      memset(draft,0,limit+1);typing=false;awaiting=true;
+      typing=false;awaiting=true;
+      written.wait(Mica::Node::status().conversation(),draft,activity(Mica::Node::Task::Wait));
     }else if(n)key_message(tr({"Check connection","Revisa la conexión","Revisa la connexió","Verifica la connessione"}));
   }else for(int i=0;i<30;i++)if(tapped(TaskApp::col(i),TaskApp::row(i),58,52)){
     char glyph[5];TaskApp::key(keyboard,i,glyph);
@@ -79,8 +91,7 @@ static void type(){
 }
 static void update(float){
   if(dp_locked || Mica::locked || Mica::closing){
-    reader.close();typing=awaiting=removing=false;voicePicker.close();
-    if(draft)memset(draft,0,limit+1);
+    leave();
     return;
   }
   const auto s=Mica::Node::status();
@@ -95,7 +106,28 @@ static void update(float){
     else if(tapped(318,334,150,60)){removing=false;action(Action::Forget);}
     return;
   }
-  if(awaiting&&!s.thinking){awaiting=false;if(s.reply)openAnswer();return;}
+  if(awaiting){
+    if(!s.thinking || tapped(CX,384,156,56)){
+      awaiting=false;written.close();
+      memset(draft,0,limit+1);
+      if(s.thinking)action(Action::Abort);
+      else if(s.reply)openChat(s);
+    }else{
+      written.wait(s.conversation(),draft,status(s));
+      written.update();
+    }
+    return;
+  }
+  if(written.active()){
+    if(!hasChat(s) || tapped(317,47,56,56)){written.close();return;}
+    written.observe(s.conversation(),true);
+    if(!written.active() || written.reveal())return;
+    if(tapped(CX,384,156,56)){
+      if(s.chat && !s.thinking && draft){keyboard=0;typing=true;}
+      else key_message(tr({"Check connection","Revisa la conexión","Revisa la connexió","Verifica la connessione"}));
+    }else written.update();
+    return;
+  }
   if(!s.paired){
     if(tapped(CX,318,236,63))halo_nav_open(MOBILE);
     return;
@@ -105,7 +137,7 @@ static void update(float){
     else if(s.chat && draft){keyboard=0;typing=true;}
     else action(s.active?Action::Retry:Action::Resume);
   }else if(tapped(148,250,148,54)){
-    if(s.reply)openAnswer();else halo_nav_open(ConnectionScreen::screen);
+    if(s.reply || hasChat(s))openChat(s);else halo_nav_open(ConnectionScreen::screen);
   }else if(tapped(318,250,148,54))action(s.active?Action::Pause:Action::Resume);
   else if(tapped(CX,315,310,54))voicePicker.open(s);
   else if(tapped(CX,380,215,52))removing=true;
@@ -166,6 +198,8 @@ static void layout(const HaloView &v){
   else if(voicePicker.visible && s.paired)voicePicker.layout(l,s);
   else if(reader.active())reader.layout(l);
   else if(typing)TaskApp::drawKeyboard(l,draft,keyboard,limit,tr(write));
+  else if(written.active())written.layout(l,AgentArt::name(s.profiles),AgentArt::color(s.profiles.current),false,
+    awaiting?ChatView::Action::Cancel:ChatView::Action::Write);
   else{
     l.label(t_title,tr(title),CX,49,TEXT,1,245);
     l.label(t24,status(s),CX,s.paired?91:110,s.phase==Phase::Online?tint():TEXT,1,332);
@@ -181,7 +215,7 @@ static void layout(const HaloView &v){
       auto resume=tr({"Resume","Reanuda","Reprèn","Riprendi"});
       l.button(CX,184,315,55,s.thinking?tr(cancel):s.chat?tr(write):s.active?
         tr({"Reconnect","Reconecta","Torna a connectar","Riconnetti"}):resume,tint());
-      l.button(148,250,148,54,s.reply?tr({"Reply","Respuesta","Resposta","Risposta"}):tr(ConnectionScreen::title),CARD_HI,TEXT);
+      l.button(148,250,148,54,s.reply || hasChat(s)?tr({"Chat","Chat","Xat","Chat"}):tr(ConnectionScreen::title),CARD_HI,TEXT);
       l.button(318,250,148,54,s.active?tr({"Pause","Pausa","Pausa","Pausa"}):resume,CARD_HI,TEXT);
       snprintf(line,sizeof(line),"%s · %s",tr({"Voice","Voz","Veu","Voce"}),voiceLabel(s.voiceMode));
       l.button(CX,315,310,54,line,0x1B3933,tint());
@@ -191,6 +225,6 @@ static void layout(const HaloView &v){
   l.finish();
 }
 static void draw(){panel.draw();}
-static const HaloScreen screen={enter,update,layout,draw,false,HALO_HOME_BOTH};
+static const HaloScreen screen={enter,update,layout,draw,false,HALO_HOME_BOTH,leave};
 static void show(){halo_nav_open(screen);}
 } // namespace NodeScreen

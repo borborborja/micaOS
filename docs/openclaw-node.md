@@ -1,10 +1,10 @@
 # Un sol node OpenClaw a la Mica
 
-Amb **Mica Pocket 0.9.0-rc15.18** per a Android i **micaOS 0.9.0-rc15 · beta 18**, el rellotge conserva la seva identitat. Si tens el mòbil a prop, Pocket porta la connexió al teu servidor per Bluetooth o per la [Wi-Fi local autoritzada](connexions.md#pocket-a-la-wi-fi-de-casa). En perdre el mòbil, la Mica es pot connectar directament al mateix servidor per una Wi-Fi coneguda. No cal un ordinador de pont.
+Amb **Mica Pocket 0.9.0-rc15.19** per a Android i **micaOS 0.9.0-rc15 · beta 19**, el rellotge conserva la seva identitat. Si tens el mòbil a prop, Pocket porta la connexió al teu servidor per Bluetooth o per la [Wi-Fi local autoritzada](connexions.md#pocket-a-la-wi-fi-de-casa). En perdre el mòbil, la Mica es pot connectar directament al mateix servidor per una Wi-Fi coneguda. No cal un ordinador de pont.
 
 ## Primera vinculació
 
-1. [Actualitza Pocket i la Mica](pocket.md). Amb la beta 8, 9, 10, 11, 12, 13, 14, 15, 16 o 17, tria [OTA per Bluetooth](pocket-copies-ota.md). Amb una versió anterior, tria **Actualitza per USB** i mantén **Actualitza i conserva les dades**. Comprova **beta 18** a **Ajustos → Sistema** del rellotge.
+1. [Actualitza Pocket i la Mica](pocket.md). Amb la beta 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 o 18, tria [OTA per Bluetooth](pocket-copies-ota.md). Amb una versió anterior, tria **Actualitza per USB** i mantén **Actualitza i conserva les dades**. Comprova **beta 19** a **Ajustos → Sistema** del rellotge.
 2. Connecta la Mica per Bluetooth i desbloqueja-la. A Pocket, obre **Rellotge → Assistent i veu → Configura OpenClaw com a node**. A la beta 9 hi arribes per **Ajustos → Assistent → Configura OpenClaw com a node**.
 3. Al servidor on funciona el teu OpenClaw, genera un QR temporal amb l’adreça pública del teu gateway. Substitueix el domini de l’exemple. Cal un certificat de confiança i accés WebSocket segur des del mòbil i des de la xarxa del rellotge.
 
@@ -49,7 +49,7 @@ El codi de recuperació correspon a `openclaw qr --limited --url wss://openclaw.
 
 ## Parla des del canell
 
-Si el xat escrit ja funciona, conserva la vinculació. Actualitza Pocket. Si la Mica ja té la beta 18, no cal tornar a instal·lar el firmware. Per enviar un àudio com a missatge i rebre la resposta escrita, prova primer **Nota de veu**.
+Si el xat escrit ja funciona, conserva la vinculació. Actualitza Pocket i comprova **Ajustos → Sistema** al rellotge. La vista nova requereix la beta 19 a la Mica. Si ja hi figura, conserva el firmware. Per enviar un àudio com a missatge i rebre la resposta escrita, prova primer **Nota de veu**.
 
 Amb el [mòbil bloquejat](pocket.md#parla-amb-la-mica-amb-el-mòbil-bloquejat) i **Sempre connectada** pots fer servir **Nota de veu**, **Realtime** i **Dictat Talk**. Pocket manté el perfil que has triat i rep l’àudio de la Mica. El **Dictat d’Android** necessita Pocket obert.
 
@@ -111,11 +111,32 @@ Per afegir un proveïdor diferent, desa primer els canvis i selecciona un agent 
 
 A Pocket, toca una altra mascota a la capçalera del xat. Al rellotge, toca una mascota lateral a l’esfera o el nom de dalt dins del xat per passar al perfil següent. Espera la confirmació abans de parlar. La mascota del centre i el nom al costat del micròfon identifiquen qui t’atén. Cada agent d’OpenClaw té la seva sessió al servidor. Quan passes de Pocket a la Wi-Fi directa, fas servir el mateix node.
 
+## Xat continu al canell
+
+El rellotge obre la conversa per defecte amb la beta 19. Per triar la vista, obre **Assistent**, toca l’engranatge de dalt i tria **Xat continu → Fet**. Si tens seleccionat **Últim torn**, quan hi hagi missatges anteriors veuràs el botó **Xat** a dalt a l’esquerra. Toca’l per tornar al fil complet.
+
+| Entra a l’assistent | Tria la vista | Recupera el fil | Continua parlant |
+|---|---|---|---|
+| ![Engranatge a la capçalera](previews/chat-entry.png) | ![Selector de vista](previews/chat-options.png) | ![Botó Xat al costat del nom](previews/chat-last.png) | ![Dues preguntes amb resposta](previews/chat-thread.png) |
+
+1. A l’esfera, mantén premut el nom de la mascota. També pots obrir **Assistent** i mantenir premuda la mascota. Quan digui **Escoltant**, parla i deixa anar el dit.
+2. El xat mostra l’espera o la tasca actual. Quan arriba la resposta, veuràs la teva pregunta a la dreta i el text de l’agent a l’esquerra. Si falta la transcripció, hi dirà **Nota de veu**.
+3. Llisca pel fil per llegir. Les fletxes salten al principi i al final. Si sona la resposta, pots tocar **Atura la veu** i seguir llegint.
+4. Toca **Parla** i després **Envia**, o mantén premut **Parla** fins que acabis la pregunta següent. El text de cada agent queda al seu fil.
+
+| Mentre sona la resposta | Resposta llarga | Amb el teclat |
+|---|---|---|
+| ![Pregunta i resposta durant la veu](previews/chat-playback.png) | ![Llisca per continuar llegint](previews/chat-long.png) | ![Dues consultes escrites](previews/chat-written.png) |
+
+També pots obrir **Ajustos → Node OpenClaw → Escriu** i enviar una pregunta amb el teclat. Veuràs la conversa del mateix perfil amb el botó **Escriu** a sota. La fletxa de dalt torna a la configuració del node.
+
+Si veus **Llegeix** amb un avís de Pocket, obre’l per consultar què cal revisar. Aquests avisos no s’afegeixen al fil de l’agent. Si encara reps respostes soltes, comprova **Ajustos → Sistema → beta 19** al rellotge. [Actualitza’l des de Pocket](pocket-copies-ota.md) si cal.
+
 ## Escriu des del mòbil
 
 A **Xat** veuràs els missatges seguits per defecte. El text pendent es queda al perfil original quan canvies d’agent. Pocket manté a la memòria fins a 24 torns per conversa. Pots tancar el teclat per llegir més missatges.
 
-- Per veure només l’últim torn, toca **⋯ → Vista · Xat → Última pregunta i resposta**. Pots tornar a **Xat continu** sense esborrar els missatges.
+- Per veure només l’últim torn, toca **⋯ → Vista · Xat continu → Última pregunta i resposta**. Toca **Mostra tot el xat** per recuperar els missatges anteriors.
 - Amb el micròfon pots triar **Dicta i revisa el text** o **Parla i envia**. Amb el dictat, el text s’afegeix al final de l’esborrany.
 - Toca la mascota d’una resposta i tria **Desa al diari** per conservar el text. **Esborra la conversa d’aquest perfil** esborra els missatges temporals d’aquest perfil a Pocket. Les còpies del canell i del servidor són independents.
 - Si canvies l’orientació mentre esperes una resposta i s’interromp la consulta, comprova el xat al servidor abans de tornar a enviar l’ordre.
@@ -138,7 +159,7 @@ Les etiquetes descriuen el tipus d’acció. S’ometen les ordres, els paràmet
 |---|---|---|---|
 | ![Mascota actual i accés al gat](previews/agent-main.png) | ![Gat actiu i accés a la Mica](previews/agent-gala.png) | ![Conversa amb el segon agent](previews/chat-second.png) | ![Vista, durada i esborrat del text](previews/chat-settings.png) |
 
-A **Ajustos → Historial del xat**, toca **Vista · Xat** per alternar entre el xat continu i l’última pregunta amb la resposta. Aquesta opció és independent de la vista del mòbil i de quant temps conserves el text. Cada perfil mostra fins a vuit preguntes i respostes. Llisca per llegir-les o toca les fletxes per saltar al principi o al final.
+A **Ajustos → Historial del xat**, toca **Vista · Xat continu** o **Vista · Últim torn** per alternar entre el xat continu i l’última pregunta amb la resposta. Aquesta opció és independent de la vista del mòbil i de quant temps conserves el text. Cada perfil mostra fins a vuit preguntes i respostes. Llisca per llegir-les o toca les fletxes per saltar al principi o al final.
 
 En el mode **Nota de veu**, es demana la transcripció a l’agent juntament amb la resposta, en un sol enviament. Si no arriba la transcripció, hi veuràs **Nota de veu**. El text pot contenir errors de reconeixement.
 

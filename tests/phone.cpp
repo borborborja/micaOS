@@ -345,6 +345,7 @@ void conversation(){
       assert(!command("Z+Primera part.") && !Mica::answer.ready());
       assert(!command("Z- Una mica més."));
       assert(!command("Z. Ja està!") && Mica::answer.ready());
+      assert(!snapshot().chatReply); // unquoted Pocket help stays private to the reader
       Mica::Answer::Text full;
       assert(Mica::answer.copy(full) && !strcmp(full.value,"Primera part. Una mica més. Ja està!"));
       assert(!command("QTard") && !strcmp(snapshot().status,"Afegit a la compra"));
@@ -391,7 +392,12 @@ void silent(bool occupied=false,bool noOutput=false){
     assert(!command("QNever a final question"));
     if(noOutput)assert(!command("q!"));
     else assert(!command("q+Ei, ") && !command("q.com estàs?"));
-    assert(!command("Z=Bon dia!") && !command("ABon dia!") && !command("D"));
+    assert(!command("Z+Bon ") && !snapshot().chatReply);
+    assert(Mica::Conversation::journal.count(Mica::Conversation::standalone,stamp)==previous);
+    assert(!command("Z.dia!") && snapshot().chatReply && snapshot().streaming);
+    assert(Mica::Conversation::journal.count(Mica::Conversation::standalone,stamp)==previous+1);
+    assert(command("q=duplicate") && command("Z=duplicate"));
+    assert(!command("ABon dia!") && !command("D"));
     assert(command("q=late"));
     answered=true;
   };

@@ -51,8 +51,7 @@ std::atomic<uint32_t> rejecting, forecastNonce,forecastStart,forecastNext;
 std::atomic<bool> forecastEnabled,forecastWanted,profileWanted;
 // Final question, separate from ephemeral 'Q' live captions and the action
 // parser. The slot is frozen at microphone start, including during playback.
-Mica::Answer spokenQuestion;
-std::atomic<bool> quoteReceived{false};
+Mica::Conversation::PocketTurn spokenTurn;
 std::atomic<unsigned> spokenSlot{0};
 std::atomic<bool> exporting, speaking, endVoice, audioReady, permission, noMicSignal;
 std::atomic<uint16_t> conn{BLE_HS_CONN_HANDLE_NONE}, amplitude;
@@ -613,18 +612,12 @@ int dispatch(uint16_t handle,char *buf,uint16_t n) {
       break;
     case 'q':
       if(!audioReady || cancelled || !replyUntil || Mica::due(millis(),replyUntil))return BLE_ATT_ERR_UNLIKELY;
-      if(n==2 && data[0]=='!'){
-        spokenQuestion.clear();quoteReceived=true;
-      }else{
-        if(!spokenQuestion.part(reinterpret_cast<uint8_t *>(data),n-1)){
-          quoteReceived=false;return BLE_ATT_ERR_UNLIKELY;
-        }
-        quoteReceived=spokenQuestion.ready();
-      }
+      if(!spokenTurn.quote(reinterpret_cast<uint8_t *>(data),n-1))return BLE_ATT_ERR_UNLIKELY;
       break;
     case 'Z':
-      if (audioReady && !cancelled && replyUntil && !Mica::due(millis(),replyUntil)
-          && !Mica::answer.part(reinterpret_cast<uint8_t *>(data),n-1))
+      if (audioReady && !cancelled && !Mica::locked && replyUntil && !Mica::due(millis(),replyUntil)
+          && !spokenTurn.receive(Mica::Conversation::journal,spokenSlot,Mica::answer,
+                                reinterpret_cast<uint8_t *>(data),n-1))
         return BLE_ATT_ERR_UNLIKELY;
       break;
     case 'Q':
@@ -659,9 +652,6 @@ int dispatch(uint16_t handle,char *buf,uint16_t n) {
     }
     case 'D':
       if (n!=1) return BLE_ATT_ERR_UNLIKELY;
-      if(audioReady && !cancelled && replyUntil && !Mica::due(millis(),replyUntil) &&
-         !Mica::locked && quoteReceived.exchange(false))
-        Mica::Conversation::journal.capture(spokenSlot,spokenQuestion,Mica::answer);
       if (audioReady) { speaking=speaker && xStreamBufferBytesAvailable(speaker); endVoice=true; replyUntil=0; }
       break;
     case 'L': case 'G': {
@@ -823,6 +813,12 @@ void voice(void *external) {
     portENTER_CRITICAL(&lock);
     pendingFact={};mayReport=true;
     portEXIT_CRITICAL(&lock);
+    // A turn can start during a reconnect, before the normal profile sync.
+    // Without the version Pocket cannot tell whether we accept q packets.
+    if(voiceGate==VoiceGate::Legacy && trusted && !revokePeer){
+      char version[31];
+      if(Mica::Portable::announcement(version,sizeof(version)))text(version);
+    }
     audioReady=true;
     ok=text("F");
   } else if (linked() && !cancelled) text("Xvoice");
@@ -954,6 +950,7 @@ Snapshot snapshot() {
   s.transferring=exporting || VoiceBackup::busyPhone();
   s.level=amplitude;
   s.answering=audioReady;
+  s.chatReply=spokenTurn.visible();
   s.speaking=speaking;
   s.listeningAt=listeningAt;
   s.noMicSignal=s.listeningAt && noMicSignal;
@@ -1037,9 +1034,9 @@ static void pollVoice() {
     }
     cancelled=false;
     endVoice=false;
-    recording=true;
     Mica::answer.clear();
-    spokenQuestion.clear();quoteReceived=false;
+    spokenTurn.reset();
+    recording=true;
     caption("");
     if (!launchVoice()) {
       MDiag::record(MDiag::Rejected,9);

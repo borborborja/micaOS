@@ -87,6 +87,7 @@ static void setExcerpt(bool assistant, const uint8_t *text, size_t length) {
   }
   memcpy(status.excerpt, text, length);
   status.excerpt[length] = 0;
+  if(!assistant)memcpy(status.question,status.excerpt,length+1);
   portEXIT_CRITICAL(&snapshotLock);
 }
 

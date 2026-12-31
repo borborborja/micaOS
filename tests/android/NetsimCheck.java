@@ -406,7 +406,7 @@ final class NetsimCheck {
   private void workshop()throws Exception{
     test.runOnMainSync(()->{
       // The BLE host builds the real Studio but has no OTA partitions.
-      screen.link.installed=UpdateWire.announcement("3900015.18");
+      screen.link.installed=UpdateWire.announcement("3900015."+UsbFirmware.BETA);
       screen.openWorkshop();
     });
     StudioCheck studio=new StudioCheck(test,screen);

@@ -1247,7 +1247,7 @@ public final class Main extends Activity {
           conversation.append(new String[]{caption,words});
           receivedAt=SystemClock.uptimeMillis();
           boolean play=result.sound.length>0&&prefs.getBoolean("read",true);
-          String message=result.clipped?"Àudio limitat a 32 s. Obre el text per llegir la resta.":play?"Resposta de Realtime":"Resposta rebuda en text";
+          String message=result.clipped?"Àudio limitat a 32 s. Llegeix la resta al xat.":play?"Resposta de Realtime":"Resposta rebuda en text";
           sending=false;
           try{
             if(wrist){

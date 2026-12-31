@@ -1,6 +1,6 @@
 # Catàleg d’esferes, mascotes i apps
 
-[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **0.9.0-rc15.18**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
+[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **0.9.0-rc15.19**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
 
 ## Des del mòbil
 
@@ -39,7 +39,7 @@ Cal la **beta 5 o posterior**. Per actualitzar el firmware amb el telèfon, segu
 
 1. Desa una xarxa Wi-Fi de 2,4 GHz amb accés a internet a **Ajustos → Wi-Fi**. Comprova la data i l’hora.
 2. Des de l’esfera, entra a **Apps → Catàleg → Explora per Wi-Fi**. Confirma la connexió. Mentre s’usa el Wi-Fi, el Bluetooth es pot interrompre. En acabar es recupera la política de connexió del rellotge.
-3. Tria una categoria, passa pàgina amb les fletxes o lliscant i toca el contingut. Per instal·lar una mascota a la beta 18, toca el perfil per canviar el destinatari. Revisa la mida, prem **Instal·la** i confirma. La Mica descarrega l’índex i només el paquet triat. Les miniatures es mostren a Pocket.
+3. Tria una categoria, passa pàgina amb les fletxes o lliscant i toca el contingut. Per instal·lar una mascota a la beta 19, toca el perfil per canviar el destinatari. Revisa la mida, prem **Instal·la** i confirma. La Mica descarrega l’índex i només el paquet triat. Les miniatures es mostren a Pocket.
 4. **Catàleg → Instal·lats** funciona sense cap connexió. Toca l’element i tria **Activa** o **Desinstal·la**. Revisa l’avís abans d’acceptar-lo. Si ho cancel·les, es conserva l’element.
 
 Hi ha lloc per a quatre esferes pròpies, tres mascotes personalitzades i vuit apps. Si desinstal·les l’esfera activa, se’n recupera una de disponible. Quan retires una mascota es recupera el personatge inicial d’aquell perfil. Les altres mascotes es conserven. Desinstal·lar una app elimina les dades locals que hi estan associades. Les opcions de fàbrica es conserven.

@@ -353,8 +353,12 @@ class Guest:
                     if msg["op"]==op and predicate(msg):
                         return msg
 
-async def pocket_audio(guest,mode,duplex=False):
+async def pocket_audio(guest,mode,duplex=False,*,cold=False):
     """Exercise the real BLE worker, first without a DAC, then in duplex."""
+    # On a cold reconnect Pocket may not have received the watch version.
+    # A ready link already sent its gate and needs no extra announcement.
+    if not cold:await guest.command("W"+b"v1".hex())
+    announced=False
     await guest.command("voice-duplex" if duplex else "voice-press")
     sound=[]
     count=0
@@ -369,13 +373,22 @@ async def pocket_audio(guest,mode,duplex=False):
                 count+=1
                 if duplex and count<=7:sound.append(b"P"+frame[1:])
                 if count==22:await guest.command("voice-release")
+            elif frame.startswith(b"S3"):
+                assert cold and not announced and count>=22
+                assert re.fullmatch(rb"S3[1-9]\d{0,9}\.\d{1,10}",frame),frame
+                announced=True
             elif frame==b"F":
-                assert count>=22
+                assert count>=22 and announced==cold
                 break
             else:raise AssertionError(frame[:1])
     if b"/" in mode:
         for frame in ("q+Què ", "q.tal?", "Z=node-ok"):
             await guest.command("W"+frame.encode().hex())
+        # Don't send D yet. The transcription and answer must already be
+        # readable on the selected profile, before audio playback ends.
+        await guest.watch(lambda row:row[:2]==["1","2"] and row[7:]==["1","1"],
+                          timeout=5,command="history")
+        print("MICA CHAT PASS · quoted answer visible before audio end",flush=True)
     await guest.command("W"+b"Anode-ok".hex())
     for data in sound:await guest.command("W"+data.hex())
     await guest.command("W44")
@@ -437,7 +450,7 @@ async def pocket(guest, gateway, root, port, first=True):
                         assert frame==b"Xvoice",frame[:1]
                         break
             print("MICA POCKET AUDIO PASS · RX startup timeout released the microphone",flush=True)
-            await pocket_audio(guest,b"T")
+            await pocket_audio(guest,b"T",cold=True)
             await pocket_audio(guest,b"",True)
         else:
             await guest.send(op="voice",ticket=ticket,id=gateway.id,url=ORIGIN,previous="0",mode=4)

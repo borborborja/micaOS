@@ -233,9 +233,13 @@ final class ChatCheck {
       next.openChat();
       require(thread.turns.size()==2&&DiagnosticCheck.find(root,"A la via dos")==null&&
         DiagnosticCheck.find(root,"A les vuit")!=null,"Last reply without erasing history");
-      next.prefs.edit().remove("chatLastOnly").apply();
-      next.openChat();
-      require(DiagnosticCheck.find(root,"A la via dos")!=null,"Restore chat view");
+      TextView all=DiagnosticCheck.find(root,"Mostra tot el xat");
+      require(all!=null && all.performClick() && !next.prefs.getBoolean("chatLastOnly",true) &&
+          DiagnosticCheck.find(root,"Mostra tot el xat")==null &&
+          DiagnosticCheck.find(root,"On és el tren?")!=null && DiagnosticCheck.find(root,"A la via dos")!=null &&
+          DiagnosticCheck.find(root,"A quina hora?")!=null && DiagnosticCheck.find(root,"A les vuit")!=null,
+          "Restore both questions and answers from the compact view");
+      require(draft.contentEquals(((EditText)find(root,null)).getText()),"Changing the view lost the draft");
       return true;
     });
     try{profiles(next);}finally{test.runOnMainSync(next::finish);}

@@ -17,6 +17,7 @@ struct Snapshot {
   bool assistant = false;
   bool muted = false, push = false;
   char excerpt[152] = {};
+  char question[152] = {};
 };
 
 void begin();

@@ -14,6 +14,8 @@ micaOS pot funcionar sense compte i sense serveis al núvol. Per començar amb e
 
 Pocket manté a la memòria del procés fins a 24 torns de text i un esborrany per conversa, amb un màxim de quatre converses. Si actives **Sempre connectada**, el servei també pot recollir respostes mentre l’app és en segon pla. El xat pot mostrar fins a vuit etiquetes d’activitat d’OpenClaw per torn. Omet els paràmetres i els resultats de les eines. Les converses temporals i aquestes etiquetes queden fora de les còpies i dels registres. El text que desis al diari es conserva a part. Si retires el permís de cerca d’una nota, Pocket en treu els extractes dels xats temporals.
 
+El xat d’una trucada Wi-Fi amb Mica Pont es manté a la memòria només mentre dura la trucada. Els missatges provisionals i els avisos d’ajuda queden fora de l’historial.
+
 La Mica mostra fins a vuit torns de text per perfil. Per defecte aquesta còpia desapareix en reiniciar. Si actives la persistència a [Historial del xat](openclaw-node.md#historial-al-rellotge), el text es desa xifrat amb una clau aleatòria a la mateixa Mica. Els registres i les exportacions portables exclouen el fitxer i la clau. Per eliminar les còpies locals, tria **Esborra-ho tot** al rellotge i esborra els xats a Pocket. Revisa també la retenció al servidor.
 
 Amb **Sempre connectada** i el permís de veu de la Mica, Pocket pot transmetre les preguntes iniciades al rellotge desbloquejat en mode **Nota de veu** o **Realtime** encara que la pantalla de l’app estigui tancada. El servei no activa el micròfon del mòbil. Desconnecta des de la notificació o retira el permís de veu per impedir nous enviaments.

@@ -12,7 +12,12 @@ void action(Action a,uint32_t code){
     fixture.profiles.current=code;fixture.profiles.advance();
   }
 }
-bool ask(const char *){return false;}
+static std::string typed;
+bool ask(const char *text){
+  if(!fixture.chat || fixture.thinking || !*text)return false;
+  typed=text;fixture.thinking=true;fixture.reply=false;
+  return true;
+}
 bool answer(char *,size_t){return false;}
 void dismissReply(){fixture.reply=false;}
 bool talk(bool,bool){return false;}
@@ -228,21 +233,41 @@ int main() {
     Phone::sample.level=0;
     Phone::sample.listeningAt=0;Phone::sample.streaming=false;
     tick(40);assert(!pressing);
-    Phone::sample.answering=true;
+    Phone::sample.streaming=Phone::sample.answering=true;
     strcpy(Phone::sample.status,"Consultant una pàgina…");
-    tick(3);assert(!chatView.active());
+    tick(3);assert(chatView.active() && chatView.waiting());
     captureScreen("chat-task-mobile",draw);
-    Phone::sample.answering=false;Phone::sample.status[0]=0;
+    Phone::sample.streaming=Phone::sample.answering=false;Phone::sample.status[0]=0;
     Phone::sample.mode=Phone::Off;profile.pocket=false;
     profile.thinking=true;profile.task=Mica::Node::Task::Search;
     profile.voice=Mica::Node::Voice::Thinking;
-    tick(3);assert(assistant_node(profile) && !chatView.active());
+    tick(3);assert(assistant_node(profile) && chatView.active() && chatView.waiting());
     captureScreen("chat-task-direct",draw);
     profile.thinking=false;profile.task=Mica::Node::Task::None;
     profile.voice=Mica::Node::Voice::Idle;
     Phone::sample.mode=Phone::Connected;profile.pocket=true;
-    journal.add(1,"A quina hora surt el tren?","A les 8.15, des de la via 2.");
-    tick(10);assert(chatView.active());
+    // Exercise the real BLE text assembler. The full answer arrives well
+    // before Android finishes TTS. Reading never requires tapping "Read".
+    PocketTurn mobile;
+    Phone::sample.streaming=Phone::sample.answering=true;
+    auto packet=[&](const char *data){
+      const auto bytes=reinterpret_cast<const uint8_t *>(data+1);
+      if(*data=='q')return mobile.quote(bytes,strlen(data+1));
+      const bool ok=mobile.receive(journal,profile.conversation(),Mica::answer,bytes,strlen(data+1));
+      Phone::sample.chatReply=mobile.visible();return ok;
+    };
+    assert(packet("q=A quina hora surt el tren?") && packet("Z+A les 8.15, "));
+    tick(3);assert(chatView.waiting());
+    assert(packet("Z.des de la via 2."));
+    Phone::sample.speaking=true;
+    tick(2);assert(chatView.active() && !chatView.waiting() && !answerView.active());
+    captureScreen("chat-playback",draw);
+    const unsigned before=Phone::voiceCancellations;
+    gesture("tap","233 384");
+    assert(Phone::voiceCancellations==before+1 && chatView.active() && !pressing);
+    Phone::sample.speaking=Phone::sample.streaming=Phone::sample.answering=Phone::sample.chatReply=false;
+    Mica::answer.clear();
+    tick(10);assert(chatView.active() && !chatView.waiting());
     captureScreen("chat-first",draw);
     gesture("tap","220 385");
     assert(pressing && bootLatched && !chatView.active());
@@ -260,9 +285,24 @@ int main() {
     journal.add(1,"I el següent?","A les 8.45. Arriba a Girona a les 9.20.");
     tick(14);assert(chatView.active() && chatView.position()>0);
     captureScreen("chat-second",draw);
-    compact(true);tick(12);assert(chatView.active() && chatView.position()==0);
+    gesture("tap","317 47");
+    assert(assistantSettings && !lastOnly);
+    captureScreen("chat-options",draw);
+    gesture("tap","313 257");
+    gesture("tap","233 386");
+    assert(!assistantSettings && lastOnly && chatView.active() && chatView.position()==0);
     captureScreen("chat-last",draw);
-    compact(false);tick(12);assert(chatView.active() && chatView.position()>0);
+    assert(chatView.earlier());
+    gesture("tap","148 47");
+    assert(!lastOnly && !chatView.earlier() && chatView.position()>0 && profile.profiles.current==1);
+    gesture("tap","317 47");
+    gesture("tap","313 257");
+    gesture("tap","233 386");
+    assert(chatView.earlier());
+    gesture("tap","317 47");
+    gesture("tap","153 257");
+    gesture("tap","233 386");
+    assert(!lastOnly && chatView.active() && chatView.position()>0);
     const int latest=chatView.position();
     gesture("drag","235 111 235 299 300",29);
     assert(chatView.active() && chatView.position()<latest);
@@ -329,6 +369,84 @@ int main() {
     gesture("tap","233 152");
     assert(retention==Retention::Temporary);
     gesture("back","");
+    // Written OpenClaw requests must stay in the same conversation too.
+    profile.active=true;profile.profiles.current=0;
+    halo_nav_face_open(NodeScreen::screen,HALO_FX_FADE,CX,370,240,64);
+    tick(56);
+    gesture("tap","233 184");
+    for(unsigned i=0;i<2;++i){
+      assert(NodeScreen::typing);
+      const char *q=i?"I a la tarda?":"Plourà a Vic?";
+      strcpy(NodeScreen::draft,q);
+      gesture("tap","321 397");
+      assert(profile.thinking && Mica::Node::typed==q && NodeScreen::written.waiting());
+      if(i)captureScreen("chat-typing",draw);
+      journal.add(0,q,i?"A partir de les cinc.":"Al matí farà sol.");
+      profile.thinking=false;profile.reply=true;tick(8);
+      assert(NodeScreen::written.active() && !NodeScreen::written.waiting() && !NodeScreen::reader.active());
+      if(!i)gesture("tap","233 384");
+    }
+    captureScreen("chat-written",draw);
+    compact(true);tick(3);
+    assert(NodeScreen::written.earlier());
+    gesture("tap","148 47");
+    assert(!lastOnly && NodeScreen::written.active() && !NodeScreen::typing);
+    gesture("tap","317 47");
+    assert(!NodeScreen::written.active());
+    gesture("tap","148 250");
+    assert(NodeScreen::written.active() && !NodeScreen::reader.active());
+    gesture("back","");
+    assert(!NodeScreen::written.active());
+    journal.clear();
+    // The normal Assistant icon also starts a conversation on a fresh watch,
+    // with no node or transcript. Neither q! nor UI progress is a message.
+    profile=Mica::Node::Status{};mobile.reset();
+    Phone::sample.mode=Phone::Connected;
+    gesture("tap","233 375");
+    assert(assistantShown && !chatView.active());
+    captureScreen("chat-entry",draw);
+    gesture("tap","317 46");
+    assert(assistantSettings);
+    gesture("tap","233 386");
+    assert(!assistantSettings && !chatView.active());
+    gesture("press","231 155 610",13);
+    assert(pressing && voiceRoute==VoiceRoute::Mobile);
+    Phone::sample.streaming=true;tick(36);
+    assert(!pressing);
+    Phone::sample.answering=true;
+    tick(4);assert(chatView.waiting() && !journal.count(standalone,stamp));
+    assert(packet("q!") && packet("Z=Bon dia!"));
+    tick(4);
+    assert(!chatView.waiting() && chatView.active() && !answerView.active());
+    Phone::sample.streaming=Phone::sample.answering=false;tick(6);
+    assert(chatView.active() && journal.count(standalone,stamp)==1);
+    gesture("back","");
+    // Wi-Fi voice can deliver text before synthesis finishes. It must not
+    // flash the old answer reader, or append the answer again on playback.
+    Phone::sample.mode=Phone::Off;profile.paired=profile.active=profile.chat=true;
+    gesture("tap","233 375");
+    profile.voice=Mica::Node::Voice::Thinking;profile.thinking=true;
+    tick(3);assert(chatView.waiting());
+    journal.add(0,"Quant falta?","Dos minuts.");
+    profile.voice=Mica::Node::Voice::Synthesizing;profile.reply=true;
+    tick(3);assert(chatView.active() && !chatView.waiting() && !answerView.active());
+    profile.voice=Mica::Node::Voice::Playing;
+    tick(3);assert(chatView.active() && !answerView.active());
+    profile.voice=Mica::Node::Voice::Idle;profile.thinking=false;
+    tick(3);assert(chatView.active() && journal.count(0,stamp)==1);
+    // Two short exchanges fit together. A fresh reply must appear even if
+    // the scroll position and the visible agent have not changed.
+    journal.clear(0);
+    journal.add(0,"Quan surt el tren?","A les 8.15, via 2.");
+    tick(3);assert(chatView.active() && chatView.position()==0);
+    journal.add(0,"I el següent?","A les 8.45, via 3.");
+    tick(4);assert(chatView.active() && chatView.position()==0 && journal.count(0,stamp)==2);
+    captureScreen("chat-thread",draw);
+    compact(true);tick(3);assert(chatView.earlier());
+    gesture("tap","148 47");
+    assert(!lastOnly && !chatView.earlier() && chatView.active() && !assistantSettings);
+    gesture("back","");
+    journal.clear();
     profile=Mica::Node::Status{};Phone::sample=phone;
     puts("Agent switching · isolated conversations, follow-up, scroll, retention and deletion OK");
   }
@@ -358,6 +476,7 @@ int main() {
   WatchClaw::sample.state=WatchClaw::Thinking;
   WatchClaw::sample.task='A';
   strcpy(WatchClaw::sample.excerpt,"Què tinc a l’agenda avui?");
+  strcpy(WatchClaw::sample.question,WatchClaw::sample.excerpt);
   tick(8);
   captureScreen("agent",draw);
   WatchClaw::sample.state=WatchClaw::Speaking;
@@ -365,15 +484,22 @@ int main() {
   assert(Mica::answer.part((const uint8_t *)text,sizeof(text)-1));
   strcpy(WatchClaw::sample.excerpt,"Bon dia! A les deu tens la reunió amb l’equip.");
   tick(10);
-  captureScreen("whole",draw);
-  gesture("tap","166 381");
-  assert(answerView.active() && WatchClaw::readingNow);
-  captureScreen("reply",draw);
-  gesture("swipe","left");
-  assert(answerView.page()==1);
-  captureScreen("reply2",draw);
-  gesture("tap","233 367");
-  assert(!answerView.active() && !WatchClaw::readingNow);
+  assert(callView.active() && !answerView.active() && !Mica::answer.ready());
+  captureScreen("chat-bridge",draw);
+  gesture("tap","347 383");
+  assert(callView.position()>0);
+  gesture("tap","233 383");
+  assert(WatchClaw::sample.muted && callView.active());
+  gesture("tap","233 383");
+  assert(!WatchClaw::sample.muted);
+  strcpy(WatchClaw::sample.question,"I demà?");
+  const char tomorrow[]="=No tens cap reunió.";
+  assert(Mica::answer.part((const uint8_t *)tomorrow,sizeof(tomorrow)-1));
+  tick(4);
+  assert(callView.active() && callView.position()>0);
+  uint32_t version;
+  assert(!Mica::Conversation::journal.count(Mica::Conversation::standalone,version));
+  captureScreen("chat-bridge-next",draw);
   const char offer[]="58c78d95SLlet i mandarines";
   assert(Mica::approval.receive(false,(const uint8_t *)offer,sizeof(offer)-1,millis()));
   tick(28);
@@ -425,7 +551,26 @@ int main() {
   assert(Mica::reminders.count()==1);
   Mica::simulateFailedCommit=false;
   gesture("swipe","up edge");
-  assert(!WatchClaw::active() && halo_nav_on_face());
+  assert(!WatchClaw::active() && !callView.active() && halo_nav_on_face());
+  {
+    // Unquoted help remains readable without being added as a fake answer.
+    const auto saved=Phone::sample;
+    Phone::sample.mode=Phone::Connected;
+    gesture("tap","233 375");
+    assert(Mica::answer.part((const uint8_t *)text,sizeof(text)-1));
+    tick(10);
+    captureScreen("whole",draw);
+    gesture("tap","166 381");
+    assert(answerView.active() && WatchClaw::readingNow);
+    captureScreen("reply",draw);
+    gesture("swipe","left");
+    assert(answerView.page()==1);
+    captureScreen("reply2",draw);
+    gesture("tap","233 367");
+    assert(!answerView.active() && !WatchClaw::readingNow);
+    gesture("back","");
+    Phone::sample=saved;
+  }
   assert(Mica::reminders.add(hostTime,90,"Posar la rentadora"));
   clockPage=4;
   clocks_layout({});

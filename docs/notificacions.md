@@ -1,6 +1,6 @@
 # Notificacions del mòbil
 
-Amb **Mica Pocket 0.9.0-rc15.18** i **micaOS beta 18**, pots triar quines aplicacions d’Android t’interessen i gestionar-ne les notificacions al canell. Pocket envia les notificacions per Bluetooth o, si actives [Wi-Fi amb USB](connexions.md#pocket-a-la-wi-fi-de-casa), per la mateixa xarxa local autoritzada. No cal configurar OpenClaw, cap servidor ni cap compte.
+Amb **Mica Pocket 0.9.0-rc15.19** i **micaOS beta 19**, pots triar quines aplicacions d’Android t’interessen i gestionar-ne les notificacions al canell. Pocket envia les notificacions per Bluetooth o, si actives [Wi-Fi amb USB](connexions.md#pocket-a-la-wi-fi-de-casa), per la mateixa xarxa local autoritzada. No cal configurar OpenClaw, cap servidor ni cap compte.
 
 | Accés des de Rellotge | Permisos i aplicacions |
 |---|---|
@@ -10,7 +10,7 @@ Amb **Mica Pocket 0.9.0-rc15.18** i **micaOS beta 18**, pots triar quines aplica
 
 ## Activa-les a Pocket
 
-1. [Actualitza Pocket](pocket.md) des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android). Si el rellotge ja té la **beta 8, 9, 10, 11, 12, 13, 14, 15, 16 o 17**, comprova que tingui almenys un 35 % de bateria o que estigui carregant. Obre **Rellotge → Actualització i formatatge → Actualitza per OTA → Comprova la versió inclosa**. Tria **Envia per Bluetooth** i confirma el codi al canell. Amb una versió anterior, [fes servir el cable USB](pocket.md#actualitza-amb-un-cable-des-dandroid) i conserva les dades.
+1. [Actualitza Pocket](pocket.md) des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android). Si el rellotge ja té la **beta 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 o 18**, comprova que tingui almenys un 35 % de bateria o que estigui carregant. Obre **Rellotge → Actualització i formatatge → Actualitza per OTA → Comprova la versió inclosa**. Tria **Envia per Bluetooth** i confirma el codi al canell. Amb una versió anterior, [fes servir el cable USB](pocket.md#actualitza-amb-un-cable-des-dandroid) i conserva les dades.
 2. Connecta la Mica per Bluetooth i desbloqueja-la. A Pocket, obre **Rellotge → Notificacions del mòbil**, sota **Wi-Fi amb USB**. També hi pots entrar des d’**Ajustos**.
 3. Toca **Tria aplicacions**. Cerca una app pel nom o pel paquet, marca-la i prem **Desa**. La llista inclou les apps amb icona al llançador i, quan hi ha permís, les que tenen notificacions actives.
 4. Prem **Dona accés a les notificacions**. Android et mostrarà el permís de Mica Pocket. Aquest permís permet llegir totes les notificacions accessibles del perfil actual. Pocket només envia al rellotge les de les apps que has marcat.

@@ -49,6 +49,16 @@ public:
     memcpy(destination.value,buffer.value,used+1);
     return true;
   }
+  // The live Wi-Fi bridge hands each complete text to the screen once.
+  // A new U or Z cannot replace the buffer between copying and clearing.
+  bool take(char (&destination)[limit+1]) {
+    std::lock_guard<std::mutex> hold(mutex);
+    if(!complete)return false;
+    memcpy(destination,buffer.value,used+1);
+    used=0;complete=false;
+    memset(buffer.value,0,sizeof(buffer.value));
+    return true;
+  }
 };
 inline Answer answer;
 }

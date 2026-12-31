@@ -54,8 +54,8 @@ static void layout(const HaloView &v){
       tr({"Until restart","Hasta reiniciar","Fins a reiniciar","Fino al riavvio"});
     l.button(CX,152,325,57,text,keep?tint():CARD_HI,keep?0x10201C:TEXT);
     l.button(CX,219,325,54,lastOnly?
-      tr({"View · Last reply","Vista · Última respuesta","Vista · Última resposta","Vista · Ultima risposta"}):
-      tr({"View · Chat","Vista · Chat","Vista · Xat","Vista · Chat"}),CARD_HI,tint());
+      tr({"View · Latest turn","Vista · Último turno","Vista · Últim torn","Vista · Ultimo turno"}):
+      tr({"View · Full chat","Vista · Chat continuo","Vista · Xat continu","Vista · Chat intera"}),CARD_HI,tint());
     char clear[88];
     snprintf(clear,sizeof(clear),"%s · %s",tr({"Clear","Borrar","Esborra","Cancella"}),name);
     l.button(CX,284,310,55,clear,CARD_HI,TEXT);

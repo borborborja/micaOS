@@ -14,7 +14,7 @@ struct Snapshot {
   bool access = false, permanent = false, resuming = false, saveFailed = false, forgetting = false;
   uint32_t session = 0;
   uint16_t level = 0;
-  bool answering = false, speaking = false;
+  bool answering = false, speaking = false, chatReply = false;
   bool captureFailed = false, noMicSignal = false;
   uint32_t listeningAt = 0;
   char status[152] = {};
