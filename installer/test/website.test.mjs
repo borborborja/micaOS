@@ -76,6 +76,8 @@ test("Hosted website",{skip:!enabled&&"Stage with tools/website.py and set MICA_
     await p.goto(base+page);
     assert.equal(await p.getAttribute("html","lang"),language);
     assert.equal(await p.getAttribute(".languages [aria-current=page]","lang"),language);
+    for (const link of await p.locator(".languages a").all())
+      assert((await link.getAttribute("aria-label")).startsWith((await link.innerText()).trim()));
     assert((await p.textContent("h1")).includes(headline));
     assert.equal(await p.locator(".selector button").count(),5);
     assert.equal(await p.locator(".glass img:visible").count(),1);
@@ -95,6 +97,7 @@ test("Hosted website",{skip:!enabled&&"Stage with tools/website.py and set MICA_
     assert.equal(await p.getAttribute(".actions a.primary","href"),"Mica-Web.html"+query);
     await p.click('#connect a[href$="#usb"]');
     await p.locator("#connectUSB").waitFor();
+    assert.equal(await p.getByRole("heading",{level:1}).count(),1);
     assert.equal(p.url(),base+"Mica-Web.html"+query+"#usb");
     assert.equal((await p.textContent("#connectUSB")).trim(),cable);
     assert.equal(await p.getAttribute("html","lang"),language);
@@ -123,6 +126,11 @@ test("Hosted website",{skip:!enabled&&"Stage with tools/website.py and set MICA_
     await tab("settings");await p.fill("#name","Desa");await p.click("#apply");
     await tab("start");await p.click("#pkBoard [data-action=backup]");
     await message(p,"copyJSON","Save settings as JSON");
+    const bluetooth=p.locator("#readFromWatch .linkBLE");
+    await bluetooth.hover();
+    // The global hover rule used to turn the primary button dark on dark.
+    assert.equal(await bluetooth.evaluate(el=>getComputedStyle(el).backgroundColor),
+      await p.locator("#copyJSON").evaluate(el=>getComputedStyle(el).backgroundColor));
     const pending=p.waitForEvent("download");
     await p.click("#copyJSON");
     const saved=JSON.parse(await readFile(await (await pending).path(),"utf8"));

@@ -243,7 +243,7 @@ if(!service.web&&service.tab!=="store"){
         for(const item of repo.items){
           if(item.kind!==kind||!norm(item.title+" "+item.subtitle).includes(norm(query.trim())))continue;
           const card=action("",()=>navigate("detail",item),"shopCard");
-          card.dataset.item=item.id;card.setAttribute("aria-label",item.title);
+          card.dataset.item=item.id;
           const badge=state(item).badge;
           const text=el("div","shopCopy");
           text.append(el("b","",item.title),el("small",badge?"on":"",badge||(kind==="app"?item.subtitle:format(item.size))));

@@ -3,6 +3,9 @@
 :root{--paper:var(--pk-bg);--panel:var(--pk-surface);--ink:var(--pk-ink);--mute:var(--pk-dim);--mint:var(--pk-mint)}
 body{background:var(--paper);font-family:system-ui,-apple-system,Roboto,Arial,sans-serif}
 body>header{height:74px}
+.webTitle{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(100%)}
+body[data-web="start"] .webTitle{display:none}
+button.pk-primary:hover:enabled{background:var(--pk-mint)}
 .brand strong{font-size:22px;letter-spacing:-.7px;font-weight:650;white-space:nowrap}
 .brand svg{height:42px;width:42px;padding:8px;background:#152927;border-radius:14px}
 #desk{grid-template-columns:minmax(0,1.04fr) minmax(0,1fr);padding-top:24px;gap:4%}

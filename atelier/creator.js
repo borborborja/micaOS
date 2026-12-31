@@ -28,10 +28,10 @@ function renderPetTargets(box,after){
     });
     b.disabled=i>0&&device?.ready&&!extended;
     b.setAttribute("aria-pressed",i===petProfile);
-    b.setAttribute("aria-label",name+" · "+portrait);
     b.title=name+" · "+portrait;
-    b.append(entry?profileCanvas(entry):el("span","petNumber",String(i+1)),
-      el("strong","",name),el("small","",portrait));
+    const icon=entry?profileCanvas(entry):el("span","petNumber",String(i+1));
+    icon.setAttribute("aria-hidden","true");
+    b.append(icon,el("strong","",name),el("small","",portrait));
     grid.append(b);
   }
   if(device?.ready&&!extended)
@@ -246,7 +246,7 @@ function renderPetStatus() {
   }
   $("adopt").disabled=$("quickSend").hidden=!device?.ready||petProfile>=device.pets.length;
   $("adopt").textContent=device?.pets?.length===3?"Assigna a "+profileLabel(petProfile):"Envia al rellotge";
-  $("quickSend").textContent=device?.pets?.length===3?"Assigna ↑":"Envia ↑";
+  labelPetAction();
   $("adopt").hidden=!!service.library&&!device?.ready;
   $("quickPin").hidden=!service.library||!!device?.ready;
   $("pinHere").hidden=!service.library;
@@ -273,11 +273,17 @@ async function togglePin(){
   revealDesign();
   report(id?"La trobaràs a la portada quan tanquis el taller. Toca-la per fer-la saltar.":"La mascota continua a la col·lecció.");
 }
+function labelPetAction(){
+  const action=device?.pets?.length===3?"Assigna":"Envia";
+  const name=trimName($("petName").value)||"la mascota";
+  $("quickSend").textContent=action+" ↑";
+  $("quickSend").setAttribute("aria-label",action+" "+name+" al rellotge · "+profileLabel(petProfile));
+}
 function titlePet() {
   updatePin();
   const name=trimName($("petName").value);
   $("petHeading").textContent=name||"La teva mascota";
-  $("quickSend").setAttribute("aria-label",name?"Envia "+name+" al rellotge · "+profileLabel(petProfile):"Envia la mascota al rellotge");
+  labelPetAction();
 }
 function revealDesign() {
   $("prompt").blur();
@@ -497,7 +503,7 @@ function setupCreator(){
     (useAI?" Amb IA, la descripció es comparteix amb "+(service.provider||"el model configurat")+" per triar les peces.":"");
   $("pose").onchange=()=>{still=false;refreshMotion();updateSpec()};
   function refreshMotion(){
-    $("pause").textContent=still?"▶":"II";
+    $("pause").textContent=still?"▶":"⏸︎";
     $("pause").setAttribute("aria-label",still?"Reprodueix l’animació":"Atura l’animació");
   }
   still=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches||false;

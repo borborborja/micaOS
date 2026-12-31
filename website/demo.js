@@ -6,6 +6,7 @@ home.className = brand.className;
 home.style.cssText = "color:inherit;text-decoration:none";
 home.append(...brand.childNodes);
 brand.replaceWith(home);
+document.querySelector(".shelfTitle > h3")?.setAttribute("aria-level","2");
 
 // Wait for the simulator to initialise before translating sample UI. Later
 // user input, imported appointments and custom watch names are left alone.
