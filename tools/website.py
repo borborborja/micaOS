@@ -64,6 +64,9 @@ def labels(*groups):
             if (not key or key in phrases or not isinstance(translations, list) or len(translations) != 2
                     or not all(isinstance(s, str) and s.strip() for s in translations)):
                 raise ValueError(f"Bad translation in {group}: {key}")
+            slots = sorted(re.findall(r"\{\d+\}", key))
+            if any(sorted(re.findall(r"\{\d+\}", value)) != slots for value in translations):
+                raise ValueError(f"Lost template value in {group}: {key}")
             phrases[key] = translations
     script = (SITE / "language.js").read_text(encoding="utf-8").strip()
     return script.replace("/*LABELS*/{}", json.dumps(phrases, ensure_ascii=False).replace("<", "\\u003c"))

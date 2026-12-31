@@ -12,7 +12,7 @@ const app=new URL(process.env.MICA_SITE_TEST==="1"?"../../build/site/Mica-Web.ht
 const source=await readFile(app,"utf8");
 const digest=source.match(/const BOARD_HASH="([a-f0-9]*)"/)[1];
 const word=n=>{const b=Buffer.alloc(4);b.writeUInt32LE(n);return b};
-async function setup(t,cable){
+async function setup(t,cable,language=""){
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||undefined,args:['--enable-blink-features=WebBluetooth']});
   const p=await browser.newPage({viewport:{width:375,height:812}});
   const errors=[];p.setDefaultTimeout(7500);
@@ -155,7 +155,7 @@ async function setup(t,cable){
       return 0;
     });
   }
-  await p.goto(app.href);
+  await p.goto(app.href+(language?"?lang="+language:""));
   await p.locator("body.direct #transports").waitFor();
   board.version=await p.locator("#version").textContent();
   const action=async key=>{await p.click("#pkNav [data-tab=start]");await p.click("[data-action="+key+"]")};
@@ -264,6 +264,26 @@ for(const cable of [true,false])for(const unknown of ["version","hash"])
   });
 
 const usbOnly={skip:!digest&&"Compile the watch first"};
+for(const [language,cancel,summary,first,connected] of [
+  ["es","Cancelar revisión","Aplica los ajustes de","Sincroniza la hora del ordenador.","sigue conectada"],
+  ["en","Cancel review","Apply settings for","Sync the time with your computer.","still connected"]
+])test("USB session · "+language+" localises the review and keeps the profile name literal",
+  {skip:process.env.MICA_SITE_TEST!=="1"&&"Needs the signed website bundle"},async t=>{
+    const {p,board}=await setup(t,true,language);
+    const name="Desa $& {0}";
+    await p.click("#pkNav [data-tab=settings]");
+    await p.fill("#name",name);await p.click("#apply");
+    await p.click("#pkNav [data-tab=start]");
+    await pairUSB(p);await p.click("#usbTab");
+    await p.click("#inspect");await p.locator("#transfer").waitFor();
+    assert.equal(await p.textContent("#cancelUSB"),cancel);
+    assert.equal(await p.textContent("#review li:first-child"),first);
+    assert((await p.textContent("#review")).includes(summary+" "+name));
+    await p.click("#cancelUSB");
+    assert((await p.textContent("#usbReport")).includes(connected));
+    assert(!board.commands.includes("mica begin"));
+    await p.click("#disconnectUSB");
+  });
 async function pairUSB(p){
   await p.click("#usbTab");await p.click("#connectUSB");
   await p.locator("#pkMode").filter({hasText:"USB"}).waitFor();
@@ -304,6 +324,34 @@ test("USB session · one choice, clock, backups, settings, unplug and fresh cons
   assert.equal(board.commands.at(-1),"mica w");
   assert.deepEqual(board.flags,[0,0,0]);
 });
+test("USB session · cancel and expiry discard only the review, with no second chooser or write",usbOnly,async t=>{
+  const {p,board}=await setup(t,true);
+  await pairUSB(p);await p.click("#usbTab");
+  assert.equal(await p.textContent("#cableReport"),"Connexió USB verificada.");
+  assert(!await p.isVisible("#usbReviewHelp"));
+  const review=async()=>{
+    await p.click("#inspect");await p.locator("#transfer").waitFor();
+    assert(!await p.isVisible("#cableReport"));
+    assert(await p.isDisabled("#syncUSB"));
+    assert(await p.isDisabled("#disconnectUSB"));
+    assert.equal(await p.textContent("#cancelUSB"),"Cancel·la la revisió");
+  };
+  await review();await p.click("#cancelUSB");
+  await p.locator("#usbReport").filter({hasText:"continua connectada"}).waitFor();
+  assert(!await p.isVisible("#transfer"));
+  await p.clock.install();
+  await review();await p.clock.fastForward(120001);
+  await p.locator("#usbReport").filter({hasText:"Torna a revisar els canvis"}).waitFor();
+  assert.equal(await p.locator("#review li").count(),0);
+  assert(!board.commands.includes("mica begin"));
+  assert.deepEqual(await p.evaluate(()=>window.usage),{requested:1,opened:1,closed:0});
+  await p.click("#syncUSB");
+  await p.locator("#cableReport").filter({hasText:"Hora sincronitzada i verificada"}).waitFor();
+  assert(!await p.isVisible("#usbReport"));
+  await p.click("#disconnectUSB");
+  await p.waitForFunction(()=>window.usage.closed===1);
+  assert(await p.isVisible("#usbReviewHelp"));
+});
 test("USB session · unplug while reviewing cancels the plan before selecting another port",usbOnly,async t=>{
   const {p,board}=await setup(t,true);
   await pairUSB(p);await p.click("#usbTab");
@@ -312,10 +360,12 @@ test("USB session · unplug while reviewing cancels the plan before selecting an
   await p.evaluate(()=>window.unplug());
   await p.waitForFunction(()=>window.usage.closed===1);
   assert(!await p.isVisible("#transfer"));
+  assert(!await p.isVisible("#usbReport"));
   assert.equal(await p.locator("#review li").count(),0);
   await p.evaluate(()=>{window.swap=true});
   await pairUSB(p);await p.click("#usbTab");
   assert(!await p.isVisible("#transfer"));
+  assert(!await p.isVisible("#usbReport"));
   assert(!board.commands.includes("mica begin"));
   await p.click("#disconnectUSB");
   await p.waitForFunction(()=>window.usage.closed===2);

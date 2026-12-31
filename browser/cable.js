@@ -35,6 +35,7 @@ async function disconnectCable(dev=serialPeer,reason=""){
   // Reviewing a virtual profile holds the lease without a running task.
   // An unplug also cancels its expiry timer, so dispose of the plan here.
   if(usb===dev&&!dev.working)finishUSB(dev);
+  if(!working)feedback("usbReport");
   clearDeviceState(dev);
   if(wasStudio){
     // Unlike a Bluetooth device ID, a port is not a reusable watch identity.
@@ -63,6 +64,10 @@ async function connectCable(){
   if(serialPeer||usb||radio||linkBusy||profileBusy||!hasSerial())return;
   try{safeToReplace()}catch(e){feedback("cableReport",e.message,true);return}
   feedback("watchNotice");
+  feedback("usbReport");
+  feedback("linkReportUSB");
+  $("linkAdviceUSB").replaceChildren();
+  show("linkAdviceUSB",false);show("timeOnlyUSB",false);
   const dev=beginUSB();
   dev.persistent=true;
   dev.appearance={name:"Mica"};
@@ -82,7 +87,7 @@ async function connectCable(){
     dev.port.addEventListener?.("disconnect",dev.dropped);
     dev.reader.closed?.then(dev.dropped,dev.dropped);
     idleCable(dev);
-    feedback("cableReport","Connexió USB verificada. No s’ha modificat cap dada.");
+    feedback("cableReport","Connexió USB verificada.");
   }catch(e){feedback("cableReport",cableError(e),true)}
   finally{
     await closeUSB(dev);
@@ -100,6 +105,7 @@ function refreshCable(){
   $("usbDeviceName").textContent=dev?dev.appearance.name+" · USB":"";
   $("usbDeviceInfo").textContent=dev?cableState(dev):"";
   show("usbConnected",!!dev);show("usbIntro",!dev);
+  show("usbReviewHelp",!dev);
   show("usbNetworks",!dev);
   show("usbFirst",!dev);
   show("usbRecovery",!dev);
@@ -115,6 +121,7 @@ function setupCable(){
   $("syncUSB").onclick=async()=>{
     if(!serialPeer||usb)return;
     const dev=beginUSB();
+    feedback("usbReport");
     feedback("cableReport","Sincronitzant l’hora…");
     refreshManager();
     try{

@@ -2,6 +2,11 @@
 // Inspect the exact running image before opening a Studio transaction or
 // asking the local service for the separate, watch-scoped TLS credentials.
 const usbFilters=[{usbVendorId:0x303a,usbProductId:0x1001}];
+// Translate fixed prompts only. Names, file titles and SSIDs are literal
+// values, even when they contain dollar signs, braces or a translated word.
+function reviewText(template,...values){
+  return webText(template).replace(/\{(\d+)\}/g,(_,n)=>values[n]);
+}
 const privateIP=host=>/^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(host);
 function transferOption(prefix,id,title,info,checked=false,enabled=true){
   const row=node("label","","check"),box=document.createElement("input"),note=node("span","");
@@ -33,13 +38,13 @@ function transferOptions(prefix=""){
   const home=currentHome(),s=direct?stagedLink:bridgeState.saved;
   const lan=(direct?!!s:bridgeState.running)&&privateIP(s?.host);
   const local=settings(),faces=localFaces(),current=faces.find(f=>f.slot===local.face+6);
-  const box=usbOption("settings","Esfera, inici, botó BOOT, alarma i ajustos",local.name+" · "+(current?.title||MicaButtons.clockNames[local.face])+
-    (local.weather?" · Inclou les coordenades del temps":""),true);
+  const box=usbOption("settings",webText("Esfera, inici, botó BOOT, alarma i ajustos"),local.name+" · "+(current?.title||webText(MicaButtons.clockNames[local.face]))+
+    (local.weather?" · "+webText("Inclou les coordenades del temps"):""),true);
   const networks=MicaWireless.profile(wifi);
-  usbOption("wifi",networks.length>1?"Xarxes Wi-Fi · "+networks.length:"Xarxa Wi-Fi"+(wifi.ssid?" · "+wifi.ssid:""),
-    networks.length?"Inclou les claus i posa aquestes xarxes al davant. Es conserven les altres.":"Prepara-les a Ajustos.",false,!!wifi.ssid);
-  usbOption("bridge","Enllaç amb el pont",lan?s.host+":"+s.port+" · Certificat i clau exclusiva per al rellotge.":
-    direct?"Tria mica-private.json a Veu.":"Inicia el pont a Veu amb la IP privada del Mac.",false,lan);
+  usbOption("wifi",networks.length>1?webText("Xarxes Wi-Fi")+" · "+networks.length:webText("Xarxa Wi-Fi")+(wifi.ssid?" · "+wifi.ssid:""),
+    webText(networks.length?"Inclou les claus i posa aquestes xarxes al davant. Es conserven les altres.":"Prepara-les a Ajustos."),false,!!wifi.ssid);
+  usbOption("bridge",webText("Enllaç amb el pont"),lan?s.host+":"+s.port+" · "+webText("Certificat i clau exclusiva per al rellotge."):
+    webText(direct?"Tria mica-private.json a Veu.":"Inicia el pont a Veu amb la IP privada del Mac."),false,lan);
   for(let i=0;i<8;i++){
     const raw=record(g,i);
     if(!raw)continue;
@@ -48,30 +53,30 @@ function transferOptions(prefix=""){
     if(isTasks(raw)){
       const list=MicaTasks.load(raw);
       if(list.rows.length){
-        const opt=usbOption("tasks","Llista de tasques · "+list.rows.length,
-          "Combina les tasques sense sobreescriure canvis. Les dades d’accés a CalDAV es queden aquí.");
+        const opt=usbOption("tasks",webText("Llista de tasques")+" · "+list.rows.length,
+          webText("Combina les tasques sense sobreescriure canvis. Les dades d’accés a CalDAV es queden aquí."));
         opt.onchange=()=>{if(opt.checked)$(prefix+"copy-app"+i).checked=true};
         $(prefix+"copy-app"+i).onchange=e=>{if(!e.target.checked)opt.checked=false};
       }
     }
     if(isHome(raw)){
-      const opt=usbOption("house","Connexió de Casa · "+home.url,home.tiles.length+
-        " entitats, permisos, giny i testimoni"+(home.tls?".":" · HTTP sense xifrar."));
+      const opt=usbOption("house",webText("Connexió de Casa")+" · "+home.url,
+        reviewText("{0} entitats, permisos, giny i testimoni.",home.tiles.length)+(home.tls?"":" "+webText("El trànsit HTTP serà sense xifrar.")));
       opt.onchange=()=>{if(opt.checked)$(prefix+"copy-app"+i).checked=true};
       $(prefix+"copy-app"+i).onchange=e=>{if(!e.target.checked)opt.checked=false};
     }
   }
   for(const entry of faces){
     const select=usbOption("face"+entry.slot,entry.title+" · v"+entry.revision,
-      (entry===current?"Esfera activa · ":"Esfera · ")+format(entry.size),true);
+      webText(entry===current?"Esfera activa":"Esfera")+" · "+format(entry.size),true);
     if(entry===current)box.onchange=()=>{if(box.checked)select.checked=true};
   }
   copyPets.forEach((slot,i)=>{
     const pet=record(g,slot);
-    if(pet)usbOption(copiedPetKey(i),"Mascota · "+mpxInfo(pet).name,
-      "Substitueix la mascota del perfil "+(i+1)+". Els altres perfils es conserven.",true);
+    if(pet)usbOption(copiedPetKey(i),webText("Mascota")+" · "+mpxInfo(pet).name,
+      reviewText("Substitueix la mascota del perfil {0}. Els altres perfils es conserven.",i+1),true);
   });
-  usbOption("menu","Menú de micaOS","Visibilitat de les aplicacions del sistema.",!!record(g,9));
+  usbOption("menu",webText("Menú de micaOS"),webText("Visibilitat de les aplicacions del sistema."),!!record(g,9));
   if(prefix)return;
   const ok=!!navigator.serial&&!!BOARD_HASH;
   $("inspect").disabled=!ok;
@@ -289,23 +294,23 @@ function mergeTasks(device,other){
 }
 function transferPlan(dev,board){
   const {status,catalog,home}=board,p=dev.profile;
-  const summary=["Sincronitza l’hora de l’ordinador."],jobs=[],skipped=[];
+  const summary=[webText("Sincronitza l’hora de l’ordinador.")],jobs=[],skipped=[];
   const radio=p.wifi||status.wifi==="1";
   if(!radio&&(p.link||p.home))throw Error("La placa necessita una xarxa Wi-Fi per a Casa o per al pont. Tria-la abans d’enviar.");
   if(p.settings){
-    summary.push("Aplica els ajustos de "+p.settings.name+" amb l’alarma "+(p.settings.daily?"activada.":"desactivada."));
+    summary.push(reviewText(p.settings.daily?"Aplica els ajustos de {0} amb l’alarma activada.":"Aplica els ajustos de {0} amb l’alarma desactivada.",p.settings.name));
     for(const id of MicaButtons.ids.map(k=>p.settings[k]).filter(Boolean)){
       if(id!=="llanterna"&&id!=="calendari"&&![...p.apps,...catalog.items].some(app=>app.id===id))
-        summary.push("Faltarà instal·lar "+id+" per fer servir la seva drecera de BOOT.");
+        summary.push(reviewText("Faltarà instal·lar {0} per fer servir la seva drecera de BOOT.",id));
     }
   }
   if(p.wifi){
     const networks=MicaWireless.profile(p.wifi);
     if(networks.length>1 && dev.ble && /^0\.9\.0-rc(?:[0-9]|1[01])$/.test(status.version))throw Error("Actualitza la Mica a la RC12 per enviar més d’una xarxa.");
-    for(const entry of networks)summary.push("Desa la xarxa "+entry.ssid+(entry.secured?" amb la contrasenya.":" sense contrasenya."));
-    summary.push("Preferida · "+p.wifi.ssid+". Activa la Wi-Fi automàtica. Si ja n’hi ha cinc, oblida’n una abans d’afegir-ne una altra.");
+    for(const entry of networks)summary.push(reviewText(entry.secured?"Desa la xarxa {0} amb la contrasenya.":"Desa la xarxa {0} sense contrasenya.",entry.ssid));
+    summary.push(reviewText("Preferida · {0}. Activa la Wi-Fi automàtica. Si ja n’hi ha cinc, oblida’n una abans d’afegir-ne una altra.",p.wifi.ssid));
   }
-  if(p.link)summary.push("Vincula el pont "+p.link.host+":"+p.link.port+".");
+  if(p.link)summary.push(reviewText("Vincula el pont {0}.",p.link.host+":"+p.link.port));
   let free=catalog.free,slots=8-catalog.items.length;
   const add=(op,title,bytes,expected)=>{
     const overhead=op==="A"&&expected.kind==="app"?36:24;
@@ -314,7 +319,7 @@ function transferPlan(dev,board){
     summary.push(title);jobs.push({op,bytes,expected});
   };
   if(p.wifi&&home&&!home.tls&&!p.home)
-    summary.push("Casa utilitza HTTP. Si canvies de xarxa, torna a configurar-la perquè quedi vinculada al nou Wi-Fi.");
+    summary.push(webText("Casa utilitza HTTP. Si canvies de xarxa, torna a configurar-la perquè quedi vinculada al nou Wi-Fi."));
   for(const entry of p.apps){
     const found=catalog.items.find(x=>x.id===entry.id);
     if(found&&found.revision>=entry.revision){
@@ -322,25 +327,25 @@ function transferPlan(dev,board){
       skipped.push(entry.title);continue;
     }
     if(!found&&--slots<0)throw Error("No hi caben totes les apps. Selecciona’n menys o fes lloc al Taller.");
-    add("A",(found?"Actualitza ":"Instal·la ")+entry.title+" · v"+entry.revision+".",entry.bytes,entry);
+    add("A",reviewText(found?"Actualitza {0} · v{1}.":"Instal·la {0} · v{1}.",entry.title,entry.revision),entry.bytes,entry);
   }
   if((p.apps.some(x=>["pomodoro","tasques"].includes(x.id)) || /[PT]/.test(p.settings?.pages||"")) &&
       /^0\.9\.0-rc(?:\d|1[0-2])$/.test(status.version))throw Error("Actualitza micaOS a la RC13 per instal·lar Pomodoro o Tasques.");
   if(p.tasks){
     const read=catalog.items.some(x=>x.id==="tasques");
-    add("T","Combina "+p.tasks.rows.length+" tasques. "+(read?"Confirma la lectura i el canvi al canell.":"No s’envien les claus de CalDAV."),null,{...p.tasks,read});
+    add("T",reviewText("Combina {0} tasques.",p.tasks.rows.length)+" "+webText(read?"Confirma la lectura i el canvi al canell.":"No s’envien les claus de CalDAV."),null,{...p.tasks,read});
   }
   if(p.home){
     const want=parseHouse(p.home);
-    if(matchesHome(home,want)&&want.tls)skipped.push("Configuració de Casa");
-    else add("H","Desa Casa · "+want.url+" · "+want.tiles.length+" entitats i testimoni"+(want.tls?".":". El trànsit HTTP serà sense xifrar."),p.home,want);
+    if(matchesHome(home,want)&&want.tls)skipped.push(webText("Configuració de Casa"));
+    else add("H",reviewText("Desa Casa · {0} · {1} entitats i testimoni.",want.url,want.tiles.length)+(want.tls?"":" "+webText("El trànsit HTTP serà sense xifrar.")),p.home,want);
   }
   (p.pets||[]).forEach((bytes,i)=>{
     if(!bytes)return;
     if(i>=catalog.pets.length)throw Error("Actualitza la Mica abans d’assignar més d’una mascota.");
-    const pet=mpxInfo(bytes),old=catalog.pets[i],target="Perfil "+(i+1)+" · ";
+    const pet=mpxInfo(bytes),old=catalog.pets[i],target=webText("Perfil")+" "+(i+1)+" · ";
     if(old?.crc===crc(bytes)&&old.size===bytes.length)skipped.push(target+pet.name);
-    else add(copyPetOps[i],target+"Adopta "+pet.name+(old?" en lloc de "+old.title:"")+".",bytes,pet);
+    else add(copyPetOps[i],target+reviewText(old?"Adopta {0} en lloc de {1}.":"Adopta {0}.",pet.name,old?.title),bytes,pet);
   });
   let room=4-catalog.faces.length;
   for(const entry of p.faces){
@@ -350,7 +355,7 @@ function transferPlan(dev,board){
       skipped.push(entry.title);continue;
     }
     if(!found&&--room<0)throw Error("No hi caben totes les esferes. Tria’n menys o retira’n alguna al Taller.");
-    add("F",(found?"Actualitza l’esfera ":"Instal·la l’esfera ")+entry.title+" · v"+entry.revision+".",entry.bytes,entry);
+    add("F",reviewText(found?"Actualitza l’esfera {0} · v{1}.":"Instal·la l’esfera {0} · v{1}.",entry.title,entry.revision),entry.bytes,entry);
   }
   if(p.settings?.pages){
     for(const [code,id] of [["P","pomodoro"],["T","tasques"]]){
@@ -361,25 +366,25 @@ function transferPlan(dev,board){
       if(!p.faces.includes(entry)&&!catalog.faces.some(x=>x.id===entry.id&&x.crc===entry.crc))
         throw Error("Inclou l’esfera "+entry.title+" per copiar la pantalla d’inici.");
     }
-    summary.push("Copia l’ordre de les esferes i els ginys. "+(p.home?"Casa seguirà la configuració que envies.":"Casa conservarà la configuració de la placa."));
+    summary.push(webText("Copia l’ordre de les esferes i els ginys.")+" "+webText(p.home?"Casa seguirà la configuració que envies.":"Casa conservarà la configuració de la placa."));
   }
   if(p.active){
     if(!p.faces.includes(p.active)&&!catalog.faces.some(x=>x.id===p.active.id&&x.crc===p.active.crc))
       throw Error("Inclou l’esfera "+p.active.title+" per aplicar els ajustos.");
-    summary.push("Activa l’esfera "+p.active.title+" a la plaça que ocupa al rellotge.");
-  }else if(!p.settings&&jobs.some(job=>job.op==="F"))summary.push("S’activarà l’última esfera instal·lada.");
-  if(p.mask!=null&&p.mask!==catalog.mask)add("M","Aplica el menú de les apps del sistema.",null,p.mask);
-  if(skipped.length)summary.push("Ja a la placa, es conserven · "+skipped.join(", ")+".");
+    summary.push(reviewText("Activa l’esfera {0} a la plaça que ocupa al rellotge.",p.active.title));
+  }else if(!p.settings&&jobs.some(job=>job.op==="F"))summary.push(webText("S’activarà l’última esfera instal·lada."));
+  if(p.mask!=null&&p.mask!==catalog.mask)add("M",webText("Aplica el menú de les apps del sistema."),null,p.mask);
+  if(skipped.length)summary.push(reviewText("Ja a la placa, es conserven · {0}.",skipped.join(", ")));
   const adopts=jobs.some(j=>copyPetOps.includes(j.op)||j.op==="F")||!!p.active||!!p.settings?.pages;
   const extra=dev.ble?(+(!!(p.wifi||p.link||p.settings&&!adopts))+(!!(adopts&&p.settings))):0;
   const approvals=jobs.filter(j=>j.op!=="M").length+extra+Number(jobs.some(j=>j.op==="T"&&j.expected.read));
-  summary.push(approvals?"Confirmacions a l’esfera del rellotge · "+approvals+".":"No hi ha cap canvi pendent de confirmació.");
+  summary.push(approvals?reviewText("Confirmacions a l’esfera del rellotge · {0}.",approvals):webText("No hi ha cap canvi pendent de confirmació."));
   return {jobs,summary,remaining:free,identity:JSON.stringify([status.slot,status.wifi,status.ai,catalog.mask,catalog.items,catalog.faces,catalog.custom,home,summary])};
 }
 function stageTransfer(dev){
   const list=node("ul","");
   for(const line of dev.plan.summary)list.append(node("li",line));
-  $("review").replaceChildren(node("b","Waveshare 1.75C · Imatge verificada"),node("p","SHA-256 · "+BOARD_HASH.slice(0,16)+"…","mono"),list);
+  $("review").replaceChildren(node("b",webText("Waveshare 1.75C · Imatge verificada")),node("p","SHA-256 · "+BOARD_HASH.slice(0,16)+"…","mono"),list);
   show("review",true);show("transfer",true);$("transfer").disabled=false;
   $("transfer").scrollIntoView({block:"nearest"});
 }
@@ -498,6 +503,7 @@ async function releaseUSB(dev){
 }
 function beginUSB(profile={}){
   const dev=serialPeer||{decoder:new TextDecoder(),buffer:""};
+  clearTimeout(dev.idle);
   usb=Object.assign(dev,{profile,completed:[],working:true,stop:false});
   return dev;
 }
@@ -517,7 +523,7 @@ function finishUSB(dev){
   if(dev===serialPeer)idleCable(dev);
   usb=null;$("usbNetworks").inert=false;$("selections").disabled=false;$("inspect").disabled=!navigator.serial||!BOARD_HASH;
   show("progress",false);show("review",false);show("cancelUSB",false);show("transfer",false);show("inspect",true);
-  $("cancelUSB").textContent="Desconnecta";$("review").replaceChildren();
+  $("cancelUSB").textContent=webText("Desconnecta");$("review").replaceChildren();
   micUI();refreshManager();
 }
 function transferFailure(dev,e){
@@ -593,18 +599,25 @@ async function inspect(){
   if(!BOARD_HASH||!navigator.serial)throw Error("Obre la versió completa a Chrome o Edge.");
   requireApplied();
   const dev=beginUSB(freezeProfile());
-  micUI();$("selections").disabled=true;
-  feedback("usbReport","Selecciona la placa amb micaOS en marxa.");
+  micUI();refreshManager();$("selections").disabled=true;
+  feedback("cableReport");
   try{
     $("usbNetworks").inert=true;
-    if(!dev.port)await usbSession(dev);
+    if(!dev.port){
+      feedback("usbReport","Selecciona la placa amb micaOS en marxa.");
+      await usbSession(dev);
+    }
     feedback("usbReport","Verificant micaOS i les apps de la placa…");
     const board=await physical(dev);
     dev.abortable=true;dev.plan=transferPlan(dev,board);
+    $("cancelUSB").textContent=webText(dev===serialPeer?"Cancel·la la revisió":"Desconnecta");
     dev.working=false;show("inspect",false);show("cancelUSB",true);feedback("usbReport","Revisa els canvis. Encara no s’ha escrit cap dada.");
     stageTransfer(dev);
     dev.expires=setTimeout(()=>{
-      if(usb===dev&&!dev.working){closeUSB();feedback("usbReport","La revisió ha caducat. Torna a connectar la placa.")}
+      if(usb===dev&&!dev.working){
+        closeUSB(dev);
+        feedback("usbReport",dev===serialPeer?"La revisió ha caducat. Torna a revisar els canvis.":"La revisió ha caducat. Torna a connectar la placa.");
+      }
     },120000);
   }catch(e){transferFailure(dev,e);await closeUSB(dev)}
 }
@@ -616,16 +629,21 @@ function setupTransfer(){
     const dev=usb;
     if(!dev?.plan||dev.working)return;
     clearTimeout(dev.expires);dev.working=true;
-    $("transfer").disabled=true;$("cancelUSB").textContent="Atura l’enviament";
+    $("transfer").disabled=true;$("cancelUSB").textContent=webText("Atura l’enviament");
     feedback("usbReport","Comprovant que la placa coincideix amb la revisió…");
     try{
       await applyBoard(dev);
       feedback("usbReport","Configuració rebuda. S’han verificat la imatge, l’estat del rellotge i els canvis del Taller. Comprova les connexions a l’esfera.");
     }catch(e){transferFailure(dev,e)}
-    finally{await closeUSB()}
+    finally{await closeUSB(dev)}
   };
   $("cancelUSB").onclick=()=>{
     if(!usb)return;
+    if(usb===serialPeer&&!usb.working){
+      closeUSB(usb);
+      feedback("usbReport","Revisió cancel·lada. La Mica continua connectada per USB.");
+      return;
+    }
     usb.stop=true;usb.client?.cancel();
     if(!usb.working){closeUSB();feedback("usbReport","Placa desconnectada sense canvis.")}
   };

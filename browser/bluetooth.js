@@ -255,8 +255,8 @@ async function reviewBLE(dev){
     dev.plan=transferPlan(dev,board);
     const list=node("ul","");
     for(const line of dev.plan.summary)list.append(node("li",line));
-    $("bt-review").replaceChildren(node("b","Mica física · "+dev.appearance.name),list,
-      node("p","Revisa els codis a l’esfera abans d’acceptar cada canvi.","small"));
+    $("bt-review").replaceChildren(node("b",webText("Mica física")+" · "+dev.appearance.name),list,
+      node("p",webText("Revisa els codis a l’esfera abans d’acceptar cada canvi."),"small"));
     dev.expires=setTimeout(()=>{
       if(dev===radio&&!dev.working){clearPlanBLE(dev);controlsBLE();feedback("bleReport","La revisió ha caducat. Torna a revisar els canvis.")}
     },120000);
