@@ -1,5 +1,14 @@
 # Validació de micaOS
 
+## micaOS i Mica Pocket 1.0.0
+
+[Actualitza sense formatar](pocket-copies-ota.md) · [Consulta les proves de GitHub Actions](https://github.com/borborborja/micaOS/actions/workflows/firmware.yml) · [Revisa la versió publicada](https://github.com/borborborja/micaOS/releases/tag/micaOS-v1.0.0)
+
+- A Android 16 hem instal·lat Pocket sobre la beta 20 al mateix emulador. La icona adaptativa segueix el contorn circular del llançador. A Android 14 també hem comprovat la forma, la capa monocroma i les icones de les notificacions.
+- A Mica Web hem simulat l’enllaç per USB i Bluetooth amb les imatges conegudes de les betes de la 8 a la 20. Si la imatge és d’una beta anterior només es permet actualitzar. Les altres operacions requereixen la coincidència amb la versió instal·lada.
+- Amb la ROM de l’ESP32-S3 a QEMU hem comparat els 32 MiB abans i després d’intentar reinstal·lar per USB una imatge idèntica. La memòria ha quedat intacta. La prova separada de formatatge ha escrit l’altra partició i la petició de confirmació.
+- La 1.0.0 es publica com a estable amb proves de programari i emulació. En aquest llançament no s’ha repetit la validació manual de la pantalla, els botons, el micròfon, l’altaveu, les ràdios ni l’autonomia en una placa física.
+
 ## Pocket 0.9.0-rc15.20 · Idiomes de veu
 
 [Tria un o dos idiomes](pocket.md#idiomes-de-veu) · [Configura OpenClaw](openclaw-node.md#idiomes-i-transcripció) · [Actualitza la Mica](pocket-copies-ota.md)

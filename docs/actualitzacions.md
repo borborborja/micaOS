@@ -1,15 +1,15 @@
 # Instal·la i actualitza micaOS
 
-**Canal oficial.** El sistema per a la Waveshare ESP32-S3 Touch AMOLED **1.75C** es distribueix en un `.mica` signat. La RC15 ocupa 2,74 MB. El pots baixar amb el mòbil, obrir amb l’instal·lador USB o rebre directament al rellotge per Wi-Fi (OTA).
+**Canal oficial.** El sistema per a la Waveshare ESP32-S3 Touch AMOLED **1.75C** es distribueix en un `.mica` signat. El fitxer de la 1.0.0 ocupa uns 3,31 MB. El pots baixar amb el mòbil, obrir amb l’instal·lador USB o rebre directament al rellotge per Wi-Fi (OTA).
 
 | Què tens ara? | Quin camí et convé? |
 |---|---|
 | Una placa nova o un sistema que no arrenca | Obre l’[instal·lador](https://borborborja.github.io/micaOS/) en un ordinador, fes una còpia i utilitza **Instal·la per USB**. |
-| RC13 o RC14 amb la mateixa clau | Baixa la RC15 a **[Actualitza](https://borborborja.github.io/micaOS/#actualitza)** i passa el fitxer pel **Panell web** del rellotge. |
+| RC13 o RC14 amb la mateixa clau | Baixa la 1.0.0 a **[Actualitza](https://borborborja.github.io/micaOS/#actualitza)** i passa el fitxer pel **Panell web** del rellotge. |
 | La RC15 o una versió posterior | Obre **Ajustos → Sistema → Actualitzacions**. Només cal internet per Wi-Fi. |
 | Un fitxer desat i cap connexió a internet | Des del mòbil, obre el panell del rellotge. Des de l’ordinador també pots obrir **Actualitza → Ja tinc un .mica** a l’instal·lador local. |
 
-La RC15 és la **primera candidata del canal públic de micaOS**. Les RC13 i RC14 eren versions internes. Si en tens una, utilitza el panell Wi-Fi per fer el primer salt. Abans d’actualitzar, exporta les [notes importants](copies-audio.md) i conserva una [còpia de recuperació](guia.md).
+La **1.0.0 és la primera versió estable**. Abans es va publicar la RC15 com a candidata. Les RC13 i RC14 eren versions internes. Si en tens una, utilitza el panell Wi-Fi per fer el primer salt. Abans d’actualitzar, exporta les [notes importants](copies-audio.md) i conserva una [còpia de recuperació](guia.md).
 
 ## Des de Mica Pocket per a Android
 
@@ -17,9 +17,9 @@ Obre **Rellotge → Actualització i formatatge**. Des de la beta 8 del rellotge
 
 ## Des de Mica Web
 
-El [gestor de la beta 20](mica-web.md) permet enviar el paquet inclòs per Bluetooth o USB a les betes 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 i 19. Obre **Rellotge → Actualització i formatatge**, selecciona la versió inclosa i comprova l’enllaç. Accepta únicament si coincideix el codi del canell. L’actualització es conserva separada del formatatge.
+El [gestor de la 1.0.0](mica-web.md) permet enviar el paquet inclòs per Bluetooth o USB a les betes de Pocket de la 8 a la 20. Obre **Rellotge → Actualització i formatatge**, selecciona la versió inclosa i comprova l’enllaç. Accepta únicament si coincideix el codi del canell. L’actualització es conserva separada del formatatge.
 
-El panell Wi-Fi antic només reconeix paquets oficials. A partir de la beta 10, el panell de la versió de prova també admet un fitxer signat del canal Pocket amb extensió `.micabeta` i revisió posterior. No cal canviar el nom del fitxer.
+A partir de la 1.0.0 fes servir el fitxer oficial `latest.mica` al panell Wi-Fi. Els antics `.micabeta` només servien per passar d’una beta de Pocket a una altra.
 
 ## Des del rellotge
 
@@ -94,7 +94,7 @@ Si només has canviat l’instal·lador, executa [micaOS · refresh the web inst
 
 ### Comprovació local i allotjament propi
 
-També pots baixar el [web de la RC15 per a allotjament propi](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/micaOS-web-0.9.0-rc15-pages.zip) amb el mateix fitxer OTA signat. Mantén les respostes sense compressió quan el rellotge demani la versió amb `Accept-Encoding: identity`.
+També pots baixar el [web de la 1.0.0 per a allotjament propi](https://github.com/borborborja/micaOS/releases/download/micaOS-v1.0.0/micaOS-web.zip) amb el mateix fitxer OTA signat. Mantén les respostes sense compressió quan el rellotge demani la versió amb `Accept-Encoding: identity`.
 
 Després de [compilar el projecte](desenvolupament.md), prepara una carpeta nova. L’opció `--pinned` comprova que la identitat és la de la distribució. Omet-la només si estàs provant una compilació amb clau pròpia de laboratori.
 

@@ -1,10 +1,10 @@
 # Mica Web
 
-Amb la **beta 20** pots gestionar el rellotge des de [Mica Web per al navegador](https://github.com/borborborja/micaOS/releases/download/pocket-v0.9.0-rc15.20/Mica-Web-0.9.0-rc15.20.html) o entrar al **punt d’accés** de la Mica. Tots dos gestors tenen les cinc pestanyes de Pocket. A **Taller → Mascotes**, tria un dels tres perfils per canviar la seva mascota. Amb un firmware anterior comprova primer si hi ha una actualització. La web que va dins del rellotge s’actualitza amb el [firmware](pocket-copies-ota.md).
+Amb la **1.0.0** pots gestionar el rellotge des de [Mica Web per al navegador](https://github.com/borborborja/micaOS/releases/download/micaOS-v1.0.0/Mica-Web-1.0.0.html) o entrar al **punt d’accés** de la Mica. Tots dos gestors tenen les cinc pestanyes de Pocket. A **Taller → Mascotes**, tria un dels tres perfils per canviar la seva mascota. Amb un firmware anterior comprova primer si hi ha una actualització. La web que va dins del rellotge s’actualitza amb el [firmware](pocket-copies-ota.md).
 
 ## Comença pel rellotge
 
-1. **Amb Bluetooth o USB**, baixa el fitxer HTML de la beta i obre’l amb Chrome o Edge en un ordinador compatible. A **Rellotge**, tria com et vols connectar. Si només has fet canvis al rellotge virtual, revisa’ls abans de passar-los a la placa. El nom del dispositiu i l’estat de la connexió indiquen on treballes.
+1. **Amb Bluetooth o USB**, baixa el fitxer HTML de la 1.0.0 i obre’l amb Chrome o Edge en un ordinador compatible. A **Rellotge**, tria com et vols connectar. Si només has fet canvis al rellotge virtual, revisa’ls abans de passar-los a la placa. El nom del dispositiu i l’estat de la connexió indiquen on treballes.
 2. **Amb el punt d’accés**, obre **Apps → Panell web** a la Mica. Escaneja el primer QR per entrar a la seva xarxa. Mantén la connexió encara que el mòbil indiqui que no té internet. Toca el QR del rellotge i escaneja el segon o obre [el panell local](http://192.168.4.1/). Introdueix el PIN temporal. Tanca el panell quan acabis per tornar a Bluetooth o al Wi-Fi habitual.
 3. **Per mantenir la sessió Bluetooth del navegador**, marca **Mantén la connexió**. Evita el tancament després de deu minuts d’inactivitat mentre la pestanya continua oberta. La selecció es descarta quan desconnectes. En un mòbil, el sistema pot suspendre la pestanya. Per mantenir l’enllaç en segon pla utilitza **Sempre connectada** a Pocket.
 
@@ -28,7 +28,7 @@ El **Catàleg** reuneix esferes, mascotes i apps. Permet instal·lar fitxers loc
 
 - **Còpies i restauració** permet desar els ajustos compatibles en JSON o incloure els fitxers del rellotge en un ZIP. Per restaurar, obre l’arxiu, marca només els camps i fitxers que vulguis i revisa’ls abans de confirmar. Per als fitxers cal autorització al canell. El ZIP web pot contenir àudios personals i es desa sense xifrar. Per a les dades privades i els fitxers del mòbil utilitza les [còpies protegides de Pocket](pocket-copies-ota.md).
 - **Diagnòstic** permet desar l’estat del dispositiu i els esdeveniments disponibles. Activa el registre al rellotge abans de reproduir una incidència. Per incloure els registres del telèfon, genera [l’informe conjunt a Pocket](diagnostic.md).
-- **Actualització i formatatge** inclou el paquet signat a la web descarregable. Amb la beta 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 o 19 al canell, selecciona **Tria la beta 20 inclosa** i comprova l’enviament per Bluetooth o USB. El panell del rellotge admet els fitxers oficials i, a partir de la beta 10 de Pocket, els paquets de prova signats per a aquest canal. Compara el codi i confirma a la Mica. Per instal·lar la primera beta en una placa més antiga, fes servir [Pocket per USB](pocket.md#actualitza-amb-un-cable-des-dandroid). El formatatge és independent de l’actualització i requereix confirmació al rellotge.
+- **Actualització i formatatge** inclou el paquet signat a la web descarregable. Amb les betes de la 8 a la 20 al canell, selecciona **Tria micaOS 1.0.0 inclòs** i comprova l’enviament per Bluetooth o USB. El panell de la 1.0.0 admet els paquets oficials signats amb extensió `.mica`. Compara el codi i confirma a la Mica. Si encara tens una beta anterior a la 8, fes servir [Pocket per USB](pocket.md#actualitza-amb-un-cable-des-dandroid). El formatatge és independent de l’actualització i requereix confirmació al rellotge.
 
 El PIN i el patró de desbloqueig es configuren al canell. L’accés a les notificacions d’Android i la tria de les aplicacions es gestionen al [telèfon](notificacions.md).
 
@@ -40,7 +40,7 @@ El PIN i el patró de desbloqueig es configuren al canell. L’accés a les noti
 
 ## Quin accés trio si faig servir la versió estable?
 
-Els enllaços següents obren les eines de la versió estable. Per a les mascotes suaus i el nou panell de la beta 20, fes servir la descàrrega de dalt.
+Els enllaços següents obren les eines de la versió estable. La descàrrega de dalt també inclou el firmware per actualitzar sense internet.
 
 - **Ja tinc el rellotge i vull configurar-lo**. [Obre el gestor de l’instal·lador](https://borborborja.github.io/micaOS/Mica-Web.html) amb Chrome o Edge. La web es pot utilitzar amb el fitxer descarregat. Permet enviar configuració, apps i perfils per USB o Bluetooth. A **Connecta** també tens els passos per al panell i per a Pocket. Desa una còpia xifrada si vols recuperar els canvis un altre dia.
 - **Vull provar la veu, els calendaris remots o les càmeres**. Obre Mica Web amb el servei local que s’explica a continuació. Disposaràs del mateix gestor i de les connexions als teus serveis.

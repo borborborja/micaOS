@@ -1,10 +1,10 @@
 # Un sol node OpenClaw a la Mica
 
-Amb **Mica Pocket 0.9.0-rc15.20** per a Android i **micaOS 0.9.0-rc15 · beta 20**, el rellotge conserva la seva identitat. Si tens el mòbil a prop, Pocket porta la connexió al teu servidor per Bluetooth o per la [Wi-Fi local autoritzada](connexions.md#pocket-a-la-wi-fi-de-casa). En perdre el mòbil, la Mica es pot connectar directament al mateix servidor per una Wi-Fi coneguda. No cal un ordinador de pont.
+Amb **Mica Pocket 1.0.0** per a Android i **micaOS 1.0.0**, el rellotge conserva la seva identitat. Si tens el mòbil a prop, Pocket porta la connexió al teu servidor per Bluetooth o per la [Wi-Fi local autoritzada](connexions.md#pocket-a-la-wi-fi-de-casa). En perdre el mòbil, la Mica es pot connectar directament al mateix servidor per una Wi-Fi coneguda. No cal un ordinador de pont.
 
 ## Primera vinculació
 
-1. [Actualitza Pocket i la Mica](pocket.md). Amb la beta 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 o 19, tria [OTA per Bluetooth](pocket-copies-ota.md). Amb una versió anterior, tria **Actualitza per USB** i mantén **Actualitza i conserva les dades**. Comprova **beta 20** a **Ajustos → Sistema** del rellotge.
+1. [Actualitza Pocket i la Mica](pocket.md). Amb les betes de la 8 a la 20, tria [OTA per Bluetooth](pocket-copies-ota.md). Amb una versió anterior, tria **Actualitza per USB** i mantén **Actualitza i conserva les dades**. Comprova **1.0.0** a **Ajustos → Sistema** del rellotge.
 2. Connecta la Mica per Bluetooth i desbloqueja-la. A Pocket, obre **Rellotge → Assistent i veu → Configura OpenClaw com a node**. A la beta 9 hi arribes per **Ajustos → Assistent → Configura OpenClaw com a node**.
 3. Al servidor on funciona el teu OpenClaw, genera un QR temporal amb l’adreça pública del teu gateway. Substitueix el domini de l’exemple. Cal un certificat de confiança i accés WebSocket segur des del mòbil i des de la xarxa del rellotge.
 
@@ -49,7 +49,7 @@ El codi de recuperació correspon a `openclaw qr --limited --url wss://openclaw.
 
 ## Parla des del canell
 
-Si el xat escrit ja funciona, conserva la vinculació. Actualitza Pocket i comprova **Ajustos → Sistema** al rellotge. El xat continu requereix la beta 19 o posterior. Per seleccionar els idiomes al canell cal la beta 20. Si ja hi figura, conserva el firmware. Per enviar un àudio com a missatge i rebre la resposta escrita, prova primer **Nota de veu**.
+Si el xat escrit ja funciona, conserva la vinculació. Actualitza Pocket i comprova **Ajustos → Sistema** al rellotge. La 1.0.0 inclou el xat continu i la tria d’un o dos idiomes per al dictat. Per enviar un àudio com a missatge i rebre la resposta escrita, prova primer **Nota de veu**.
 
 Amb el [mòbil bloquejat](pocket.md#parla-amb-la-mica-amb-el-mòbil-bloquejat) i **Sempre connectada** pots fer servir **Nota de veu**, **Realtime** i **Dictat Talk**. Pocket manté el perfil que has triat i rep l’àudio de la Mica. El **Dictat d’Android** necessita Pocket obert.
 
@@ -143,7 +143,7 @@ Des de la beta 19, el rellotge obre la conversa per defecte. Per triar la vista,
 
 També pots obrir **Ajustos → Node OpenClaw → Escriu** i enviar una pregunta amb el teclat. Veuràs la conversa del mateix perfil amb el botó **Escriu** a sota. La fletxa de dalt torna a la configuració del node.
 
-Si veus **Llegeix** amb un avís de Pocket, obre’l per consultar què cal revisar. Aquests avisos no s’afegeixen al fil de l’agent. Si encara reps respostes soltes, comprova **Ajustos → Sistema → beta 20** al rellotge. [Actualitza’l des de Pocket](pocket-copies-ota.md) si cal.
+Si veus **Llegeix** amb un avís de Pocket, obre’l per consultar què cal revisar. Aquests avisos no s’afegeixen al fil de l’agent. Si encara reps respostes soltes, comprova **Ajustos → Sistema → 1.0.0** al rellotge. [Actualitza’l des de Pocket](pocket-copies-ota.md) si cal.
 
 ## Escriu des del mòbil
 

@@ -1,16 +1,16 @@
 # Còpies, restauració i actualitzacions de la Mica
 
-A [Mica Pocket per a Android](pocket.md) **0.9.0-rc15.20**, obre **Rellotge → Sistema** o **Ajustos**. Tria l’operació que vols fer. Amb la beta 20, la còpia completa pot incloure les mascotes dels tres perfils. Les converses temporals i el resum de tasques es mantenen fora de la còpia. Pots restaurar els idiomes de veu de Pocket com una sola opció. Per aplicar-los al rellotge obre [Idiomes de veu](pocket.md#idiomes-de-veu) després de restaurar. El model de Whisper es descarrega a part.
+A [Mica Pocket per a Android](pocket.md) **1.0.0**, obre **Rellotge → Sistema** o **Ajustos**. Tria l’operació que vols fer. Amb la versió 1.0.0, la còpia completa pot incloure les mascotes dels tres perfils. Les converses temporals i el resum de tasques es mantenen fora de la còpia. Pots restaurar els idiomes de veu de Pocket com una sola opció. Per aplicar-los al rellotge obre [Idiomes de veu](pocket.md#idiomes-de-veu) després de restaurar. El model de Whisper es descarrega a part.
 
 | Còpies i restauració | Actualització i formatatge |
 |---|---|
 | ![Tria una còpia o crea un JSON o ZIP](previews/pocket-copies.png) | ![Actualització sense cable, amb USB i opcions de formatatge](previews/pocket-actualitzacions.png) |
 
-**Si tens una beta de la 8 a la 19 al rellotge**, connecta la Mica, desbloqueja-la i toca **Rellotge → Comprova la beta 20 · OTA**. També hi arribes des d’**Actualització i formatatge → Actualitza per OTA → Comprova la versió inclosa**. Pocket llegeix la versió instal·lada i verifica la signatura abans de proposar cap canvi.
+**Si tens una beta de la 8 a la 20 al rellotge**, connecta la Mica, desbloqueja-la i toca **Rellotge → Comprova micaOS 1.0.0 · OTA**. També hi arribes des d’**Actualització i formatatge → Actualitza per OTA → Comprova la versió inclosa**. Pocket llegeix la versió instal·lada i verifica la signatura abans de proposar cap canvi.
 
-Revisa el nom i la versió. Toca **Envia per Bluetooth** o **Envia per Wi-Fi** segons l’enllaç de Pocket. Compara el codi i confirma al rellotge. Espera que es reiniciï i comprova **Ajustos → Sistema → beta 20**.
+Revisa el nom i la versió. Toca **Envia per Bluetooth** o **Envia per Wi-Fi** segons l’enllaç de Pocket. Compara el codi i confirma al rellotge. Espera que es reiniciï i comprova **Ajustos → Sistema → 1.0.0**.
 
-**Si tens la beta 7 o una versió anterior al rellotge**, primer cal [actualitzar una vegada amb USB](pocket.md#actualitza-amb-un-cable-des-dandroid). A **Actualització i formatatge → Actualitza per USB**, deixa seleccionat **Actualitza i conserva les dades**. Després comprova que a **Ajustos → Sistema** de la Mica hi diu **beta 20**. Això activa les còpies del rellotge i la recepció d’actualitzacions per Bluetooth. Ja pots copiar les dades de Pocket per separat abans de fer aquest pas.
+**Si tens la beta 7 o una versió anterior al rellotge**, primer cal [actualitzar una vegada amb USB](pocket.md#actualitza-amb-un-cable-des-dandroid). A **Actualització i formatatge → Actualitza per USB**, deixa seleccionat **Actualitza i conserva les dades**. Després comprova que a **Ajustos → Sistema** de la Mica hi diu **1.0.0**. Això activa les còpies del rellotge i la recepció d’actualitzacions per Bluetooth. Ja pots copiar les dades de Pocket per separat abans de fer aquest pas.
 
 ## Desa o comparteix una còpia
 
@@ -50,14 +50,14 @@ Els valors marcats substitueixen els actuals. Els fitxers s’apliquen un a un. 
 Des de la beta 12, Pocket també pot utilitzar la [Wi-Fi local autoritzada](connexions.md#pocket-a-la-wi-fi-de-casa) per a les còpies i les properes actualitzacions. El nom del canal apareix als botons. Si utilitzes Wi-Fi, deixa la Mica endollada durant tota la transferència i mantén la mateixa xarxa. Les etiquetes de confiança i l’autorització del mòbil queden fora de les còpies.
 
 1. Connecta la Mica per Bluetooth i desbloqueja-la. Tingues com a mínim un 35 % de bateria al rellotge o connecta-hi el carregador.
-2. Obre **Actualització i formatatge → Actualitza per OTA**. **Comprova la versió inclosa** verifica la beta de l’APK sense internet. **Cerca a internet** consulta la versió oficial de micaOS. **Tria un fitxer .mica** obre una publicació oficial signada. Pots verificar un paquet fins i tot sense el rellotge connectat.
-3. Pocket compara la versió amb la Mica abans d’oferir **Envia per Bluetooth**. Només s’ofereixen versions compatibles més recents. En connectar un rellotge compatible, la portada també indica si Pocket ja porta una beta més nova del mateix canal.
+2. Obre **Actualització i formatatge → Actualitza per OTA**. **Comprova la versió inclosa** verifica la versió de l’APK sense internet. **Cerca a internet** consulta la versió oficial de micaOS. **Tria un fitxer .mica** obre una publicació oficial signada. Pots verificar un paquet fins i tot sense el rellotge connectat.
+3. Pocket compara la versió amb la Mica abans d’oferir **Envia per Bluetooth**. Només s’ofereixen versions compatibles més recents. En connectar un rellotge compatible, la portada també indica si Pocket porta una versió més nova que la del rellotge.
 4. Confirma el codi i les vuit xifres de l’empremta a la Mica. Toca **Permet** i deixa Pocket obert amb el rellotge a prop. La transferència pot durar uns minuts.
 5. El rellotge prepara la segona partició i verifica el contingut. Confirma **Reinicia** quan acabi. Espera que arrenqui, deixa’l encès almenys 15 segons i torna a mirar **Ajustos → Sistema**. Si es talla la transferència abans d’autoritzar el reinici, torna a començar.
 
 ### Wi-Fi des del rellotge
 
-A **Ajustos → Sistema → Actualitzacions → Cerca**, la Mica pot buscar una [actualització oficial per Wi-Fi](actualitzacions.md) sense el mòbil. Les betes de Pocket es distribueixen dins l’APK. Una RC15 oficial amb la mateixa revisió base no substitueix automàticament la beta.
+A **Ajustos → Sistema → Actualitzacions → Cerca**, la Mica pot buscar una [actualització oficial per Wi-Fi](actualitzacions.md) sense el mòbil. El paquet de la 1.0.0 és el mateix al canal oficial i a Pocket.
 
 ### Formatatge
 

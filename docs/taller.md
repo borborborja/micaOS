@@ -65,7 +65,7 @@ El generador ofereix catorze cossos i variacions de les peces. Per fer una forma
 
 ![Aprovació al canell amb el nom i el codi corresponent](previews/troc-approve.png)
 
-Amb la beta 20 pots tenir **tres mascotes personalitzades al rellotge**, una per perfil. A [Agents i mascotes](openclaw-node.md#agents-i-perfils) pots obrir el Taller amb l’agent ja seleccionat. Per USB, comprova el número de perfil. Si tens una versió anterior, actualitza el rellotge abans d’enviar la segona mascota.
+Amb la versió 1.0.0 pots tenir **tres mascotes personalitzades al rellotge**, una per perfil. A [Agents i mascotes](openclaw-node.md#agents-i-perfils) pots obrir el Taller amb l’agent ja seleccionat. Per USB, comprova el número de perfil. Si tens una versió anterior, actualitza el rellotge abans d’enviar la segona mascota.
 
 Enviar o restaurar una mascota només afecta el perfil seleccionat. **Desa o exporta l’anterior abans de canviar-la**. El taller llegeix el nom, el format i el codi del rellotge, sense copiar-ne els fotogrames de tornada. Esborrar una mascota de Pocket és independent de retirar-la del rellotge. Les figures en 3D i l’Apple Watch tenen el seu propi personatge i no importen els fulls del taller.
 

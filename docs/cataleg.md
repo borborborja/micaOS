@@ -1,6 +1,6 @@
 # Catàleg d’esferes, mascotes i apps
 
-[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **0.9.0-rc15.20**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
+[Instal·la Mica Pocket](pocket.md) a Android i comprova que a **Ajustos** hi diu **1.0.0**. El catàleg és dins la mateixa aplicació. La portada inclou nou esferes, tres mascotes i catorze apps. Les cinc esferes [Aire](../extras/aire/) es desen al rellotge quan les tries.
 
 ## Des del mòbil
 
@@ -8,7 +8,7 @@
 2. Desbloqueja la Mica i connecta-la per Bluetooth o [per cable](#envia-per-cable). Toca **Instal·la i activa**, **Adopta** o **Instal·la**. Comprova el nom i el codi que apareixen al rellotge i confirma-hi el canvi.
 3. Per canviar d’esfera o treure contingut, obre **Catàleg → Instal·lats**. Toca **Activa** o **Desinstal·la**. Pots cancel·lar abans d’enviar l’ordre i també des del rellotge.
 
-Pocket inclou una còpia del [catàleg micaOS](https://raw.githubusercontent.com/borborborja/micaOS/codex/mica-pocket-usb/catalogue/index.micarepo). Pots obrir-la i enviar-ne el contingut sense internet. Amb **Repositoris → Actualitza** pots consultar-ne les novetats. **Còpia inclosa** recupera l’índex original de l’APK.
+Pocket inclou una còpia del [catàleg micaOS](https://raw.githubusercontent.com/borborborja/micaOS/main/catalogue/index.micarepo). Pots obrir-la i enviar-ne el contingut sense internet. Amb **Repositoris → Actualitza** pots consultar-ne les novetats. **Còpia inclosa** recupera l’índex original de l’APK.
 
 ## Envia per cable
 
@@ -39,7 +39,7 @@ Cal la **beta 5 o posterior**. Per actualitzar el firmware amb el telèfon, segu
 
 1. Desa una xarxa Wi-Fi de 2,4 GHz amb accés a internet a **Ajustos → Wi-Fi**. Comprova la data i l’hora.
 2. Des de l’esfera, entra a **Apps → Catàleg → Explora per Wi-Fi**. Confirma la connexió. Mentre s’usa el Wi-Fi, el Bluetooth es pot interrompre. En acabar es recupera la política de connexió del rellotge.
-3. Tria una categoria, passa pàgina amb les fletxes o lliscant i toca el contingut. Per instal·lar una mascota a la beta 20, toca el perfil per canviar el destinatari. Revisa la mida, prem **Instal·la** i confirma. La Mica descarrega l’índex i només el paquet triat. Les miniatures es mostren a Pocket.
+3. Tria una categoria, passa pàgina amb les fletxes o lliscant i toca el contingut. Per instal·lar una mascota a la versió 1.0.0, toca el perfil per canviar el destinatari. Revisa la mida, prem **Instal·la** i confirma. La Mica descarrega l’índex i només el paquet triat. Les miniatures es mostren a Pocket.
 4. **Catàleg → Instal·lats** funciona sense cap connexió. Toca l’element i tria **Activa** o **Desinstal·la**. Revisa l’avís abans d’acceptar-lo. Si ho cancel·les, es conserva l’element.
 
 Hi ha lloc per a quatre esferes pròpies, tres mascotes personalitzades i vuit apps. Si desinstal·les l’esfera activa, se’n recupera una de disponible. Quan retires una mascota es recupera el personatge inicial d’aquell perfil. Les altres mascotes es conserven. Desinstal·lar una app elimina les dades locals que hi estan associades. Les opcions de fàbrica es conserven.
