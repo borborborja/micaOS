@@ -29,6 +29,14 @@ mkdir "$temp/assets"
 c++ -std=c++17 -IHaloWatch/src tests/voice.cpp -o "$temp/check"
 "$temp/check" "$temp/assets/voice.sample"
 cp build/test.ogg "$temp/assets/test.ogg"
+if [[ -n "${MICA_WHISPER_TEST_MODEL:-}" ]]; then
+  # Synthetic speech and pinned weights only in the instrumentation APK.
+  cp "$MICA_WHISPER_TEST_MODEL" "$temp/assets/ggml-small-q5_1.bin"
+  # Keep the original 22.05 kHz Catalan recording to exercise Pocket's resampler.
+  espeak-ng -v ca -s 140 -w "$temp/assets/speech-ca.wav" "Bon dia, avui parlarem en català. Demà al matí aniré a la biblioteca de Girona a buscar un llibre per llegir."
+  espeak-ng -v es -s 140 -w "$temp/es.wav" "Buenos días. Esta tarde voy a la biblioteca de Madrid a buscar un libro para leer en casa."
+  ffmpeg -y -v error -i "$temp/es.wav" -ar 16000 -ac 1 "$temp/assets/speech-es.wav"
+fi
 cp tests/intents.tsv tests/drafts.tsv tests/coat.js "$temp/assets/"
 node tests/smooth.cjs "$temp/assets/Sol.micapet"
 if [[ -n "${MICA_TEST_WEB_BACKUPS:-}" ]]; then
@@ -45,7 +53,7 @@ openssl req -newkey rsa:2048 -nodes -x509 -days 1 -subj '/CN=Calendar Fixture' -
 openssl pkcs8 -topk8 -nocrypt -in cal.pem -outform DER -out assets/test.der
 extra=$(python3 "$base/tools/android_libs.py")
 javac --release 8 -encoding UTF-8 -classpath "$platform:$http:$extra" -d classes "$src"/*.java
-javac --release 8 -encoding UTF-8 -classpath "$platform:classes:$extra" -d test "$base/tests/android/Check.java" "$base/tests/android/ChatCheck.java" "$base/tests/android/LanCheck.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/CalendarPageCheck.java" "$base/tests/android/StudioCheck.java" "$base/tests/android/NetsimCheck.java" "$base/tests/android/DemoClock.java" "$base/tests/android/UsbInstallCheck.java" "$base/tests/android/NodeCheck.java" "$base/tests/android/DiagnosticCheck.java" "$base/tests/android/PlaybackCheck.java" "$base/tests/android/BackupCheck.java"
+javac --release 8 -encoding UTF-8 -classpath "$platform:classes:$extra" -d test "$base/tests/android/Check.java" "$base/tests/android/ChatCheck.java" "$base/tests/android/LanCheck.java" "$base/tests/android/CalendarCheck.java" "$base/tests/android/CalendarPageCheck.java" "$base/tests/android/StudioCheck.java" "$base/tests/android/NetsimCheck.java" "$base/tests/android/DemoClock.java" "$base/tests/android/UsbInstallCheck.java" "$base/tests/android/NodeCheck.java" "$base/tests/android/DiagnosticCheck.java" "$base/tests/android/PlaybackCheck.java" "$base/tests/android/WhisperCheck.java" "$base/tests/android/BackupCheck.java"
 javac --release 8 -encoding UTF-8 -cp classes -d classes "$base/tests/android/WakeCheck.java" "$base/tests/android/InboxCheck.java" "$base/tests/android/AlertWireCheck.java"
 java -cp classes cat.micaos.pocket.AlertWireCheck
 java -cp classes cat.micaos.pocket.WakeCheck
@@ -94,6 +102,7 @@ else
 fi
 grep -q 'MICA WORKSHOP PASS' result.log
 grep -q 'MICA NODE QR PASS' result.log
+if [[ -n "${MICA_WHISPER_TEST_MODEL:-}" ]]; then grep -q 'MICA WHISPER PASS' result.log; fi
 grep -q 'MICA CHAT UI PASS' result.log
 grep -q 'MICA DIAGNOSTIC PASS' result.log
 grep -q 'MICA PLAYBACK PASS' result.log

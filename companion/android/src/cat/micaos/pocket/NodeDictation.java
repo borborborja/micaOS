@@ -63,9 +63,9 @@ final class NodeDictation {
     socket.send(new JSONObject().put("type","req").put("id",pending)
       .put("method","talk.session."+method).put("params",params).toString());
   }
-  void start()throws JSONException{
+  void start(SpeechLanguages languages)throws JSONException{
     send("create",new JSONObject().put("mode","transcription").put("sessionKey",socket.session())
-      .put("transport","gateway-relay").put("brain","none"));
+      .put("transport","gateway-relay").put("brain","none").put("language",languages.code()));
   }
   private void next()throws JSONException{
     if(!ready||sid.isEmpty()||!pending.isEmpty()||draining)return;

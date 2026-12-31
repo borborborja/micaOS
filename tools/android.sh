@@ -26,6 +26,7 @@ if [[ $# != 0 && ( $# != 1 || "$1" != --with-firmware ) ]]; then
 fi
 python3 "$src/../../tools/pocket_usb.py" "$temp/assets" "$@"
 python3 "$src/../../tools/diary.py" "$temp/assets/Calendari.html"
+"$src/../../tools/android_speech.sh" "$temp"
 "$src/../../tools/simulator.sh" --pocket
 python3 "$src/../../tools/atelier.py" --android --preview "$src/../../build/simulator/pocket.wasm" "$temp/assets/Taller.html"
 "$bt/aapt2" compile --dir "$src/res" -o res.zip
@@ -34,6 +35,7 @@ javac -encoding UTF-8 --release 8 -classpath "$platform:$http:$extra" -d classes
 jar cf app.jar -C classes .
 "$bt/d8" --min-api 33 --lib "$platform" --lib "$http" --output dex app.jar "${jars[@]}"
 (export TZ=UTC && touch -t 200001010000 META-INF/services/* && zip -Xq base.apk META-INF/services/*)
+(export TZ=UTC && touch -t 200001010000 lib/*/*.so && zip -Xq base.apk lib/*/*.so)
 # Keep timestamps from changing the signed APK when reproducing the build.
 (cd dex && export TZ=UTC && touch -t 200001010000 classes*.dex && zip -Xq ../base.apk classes*.dex)
 "$bt/zipalign" -P 16 -f 4 base.apk aligned.apk

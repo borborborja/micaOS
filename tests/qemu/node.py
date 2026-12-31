@@ -64,7 +64,7 @@ class Gateway:
                 payload = dict(type=kind, relaySessionId=relay, **kwargs)
                 await ws.send(encode(dict(type="event",event="talk.event",payload=payload)))
             if method=="talk.session.create":
-                assert params==dict(mode="realtime",transport="gateway-relay",brain="agent-consult",sessionKey=SESSION)
+                assert params==dict(mode="realtime",transport="gateway-relay",brain="agent-consult",sessionKey=SESSION,language="ca")
                 samples.clear()
                 await live("ready")
                 response["payload"]=dict(sessionId="live-1",relaySessionId="events-1",
@@ -90,7 +90,7 @@ class Gateway:
             await ws.send(encode(response))
             return
         if method=="talk.session.create":
-            assert params==dict(mode="transcription",transport="gateway-relay",brain="none",sessionKey=SESSION)
+            assert params==dict(mode="transcription",transport="gateway-relay",brain="none",sessionKey=SESSION,language="ca")
             samples.clear()
             await event("ready")
             response["payload"]=dict(sessionId="talk-1",transcriptionSessionId="fixture-1",
@@ -206,6 +206,8 @@ class Gateway:
                 assert params["deliver"] is False
                 if "attachments" in params:
                     assert "[[q]]" in params["message"] and "[[/q]]" in params["message"]
+                    assert "Català (ca) / Castellano (es)" in params["message"] and "sense traduir" in params["message"]
+                    assert "language" not in params
                     item,=params["attachments"]
                     raw=base64.b64decode(item.pop("content"),validate=True)
                     assert item==dict(type="file",mimeType="audio/wav",fileName="mica.wav")
@@ -367,7 +369,7 @@ async def pocket_audio(guest,mode,duplex=False,*,cold=False):
             frame=await guest.frames.get()
             if frame[:1]==b"#":continue
             if frame[:1]==b"B":
-                assert re.fullmatch(b"B(ca|en|it|es)"+mode,frame),frame
+                assert re.fullmatch(b"Bca"+mode,frame),frame
             elif frame[:1]==b"V":
                 assert len(frame)==165 and frame[1]==count%256 and len(set(frame[5:]))>3
                 count+=1
@@ -400,6 +402,8 @@ async def pocket_audio(guest,mode,duplex=False,*,cold=False):
 async def pocket(guest, gateway, root, port, first=True):
     await guest.command("bond")
     if first:
+        await guest.command("W"+b"Sl12".hex())
+        await guest.command("is-speech-12")
         await guest.send(op="pair",url=ORIGIN,code=gateway.code,ttl=360000)
         await guest.receive("state",lambda m:m["phase"]=="review")
         await guest.watch(lambda row:row[0]=="1" and row[-1]=="visible")
@@ -646,6 +650,8 @@ async def run(root,gateway=None,mobile=pocket):
                             # torn down TLS handshake cannot hide a test issue.
                             await guest.watch(lambda row:row[:3]==["6","0","1"] and row[5]=="1")
                         else:
+                            await guest.command("is-speech-12")
+                            print("MICA SPEECH PASS · ca + es saved across cold boot",flush=True)
                             if getattr(gateway,"profiles_test",False):
                                 await guest.watch(lambda row:row==["1","2","1","0","0","0","2","2","1"],command="history")
                             await direct(guest,gateway)

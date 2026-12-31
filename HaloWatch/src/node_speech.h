@@ -1,5 +1,6 @@
 #pragma once
 #include "node_protocol.h"
+#include "speech_languages.h"
 
 namespace Mica::Node {
 // Talk's transcription relay accepts mono G.711 µ-law at 8 kHz.
@@ -47,14 +48,14 @@ struct Dictation {
   unsigned sequence=0;
   void reset(){sodium_memzero(this,sizeof(*this));}
   ~Dictation(){reset();}
-  template<class Stream> bool start(Stream &wire,const Clip &recording,const char *session=sessionKey){
+  template<class Stream> bool start(Stream &wire,const Clip &recording,const char *session=sessionKey,Speech::Languages languages={}){
     reset();
-    if(recording.used<voiceRate/4 || recording.used>voiceLimit)return false;
+    if(!languages.valid() || recording.used<voiceRate/4 || recording.used>voiceLimit)return false;
     clip=&recording;
     state=Create;
     snprintf(chunk,sizeof(chunk),"{\"type\":\"req\",\"id\":\"dictate\",\"method\":\"talk.session.create\","
       "\"params\":{\"mode\":\"transcription\",\"sessionKey\":\"%s\","
-      "\"transport\":\"gateway-relay\",\"brain\":\"none\"}}",session);
+      "\"transport\":\"gateway-relay\",\"brain\":\"none\",\"language\":\"%s\"}}",session,languages.code());
     return wire.send(chunk);
   }
   template<class Stream> bool synthesize(Stream &wire,const char *answer){

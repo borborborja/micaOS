@@ -83,6 +83,7 @@ static int labCommand(const char *msg){
       simulateNoOutput=false;return 0;
     }
     if(!strcmp(msg,"voice"))return N::talk(true,true)?0:1;
+    if(!strcmp(msg,"is-speech-12"))return Mica::Speech::preference==12?0:1;
     if(!strncmp(msg,"mode-",5) && strlen(msg)==6){
       N::action(N::Action::SetVoice,msg[5]-'0');return 0;
     }
@@ -153,6 +154,9 @@ void LabSerial::pollGATT(){
       if(node && (scratch[0]=='T'||scratch[0]=='E'))NodeLab::downstream(scratch);
       else {
         const int status=Phone::labCommand(scratch);
+        // RouteLab replaces Phone::poll(). Drain its deferred language write
+        // here, after the simulated GATT callback has returned.
+        if(node)Phone::pollLanguages();
         LabSerial::printf("A%d\n",status);
       }
       pos=0;

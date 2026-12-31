@@ -544,9 +544,20 @@ final class NetsimCheck {
   private void pocket()throws Exception{
     tap("always-on");
     waitWatch(false);
+    waitOnMain(()->screen.link.acceptsLanguages(),"No consented language control");
+    test.runOnMainSync(()->{
+      Link link=screen.link;
+      SpeechLanguages pair=new SpeechLanguages(0,1);
+      require(!link.changeLanguages(pair,"00:01:02:03:04:05"),"Stale language dialog addressed another watch");
+      require(link.changeLanguages(pair,link.peer()),"Send Catalan + Spanish");
+    });
+    waitOnMain(()->screen.link.acceptsLanguages()&&screen.link.spokenLanguages().wire().equals("12"),
+      "Missing speech preference acknowledgement");
     test.runOnMainSync(()->WristService.keep(screen.link));
     tap("lock");
     waitWatch(true);
+    test.runOnMainSync(()->require(!screen.link.changeLanguages(new SpeechLanguages(2,-1),screen.link.peer()),
+      "Speech language write while locked"));
     int before=DebugLog.wristSize();
     // Always span multiple pages, even if the last voice turn was already
     // synced. The first page may contain only pre-lock events.
@@ -568,6 +579,9 @@ final class NetsimCheck {
     check("pocket");
     test.runOnMainSync(()->require(screen.link.settings.matches("Sr0"),"Missing raise-to-wake acknowledgement"));
     tap("unlock");waitWatch(false);
+    waitOnMain(()->screen.link.languageControl&&screen.link.spokenLanguages().wire().equals("12"),
+      "The voice languages did not survive the locked reconnect");
+    stage("Restored ca + es after a locked reconnect");
     waitOnMain(()->DebugLog.wristSize()>before&&!screen.link.diagnostics.updating(),
       "Diagnostic sync did not finish after reconnection");
     int marks=0;

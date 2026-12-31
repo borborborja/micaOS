@@ -42,6 +42,7 @@ public class Check extends Instrumentation {
         check(Appearance.parse(bad)==null,"Invalid style accepted");
       review();recording();commands();CalendarCheck.fixtures();packets();opus();brain();
       NodeCheck.basic();NodeCheck.enrollment(this);r.putString("node","MICA NODE QR PASS");
+      r.putString("speech",WhisperCheck.run(this));
       new ChatCheck(this).run();r.putString("chat","MICA CHAT UI PASS");
       new DiagnosticCheck(this).run();r.putString("diagnosis","MICA DIAGNOSTIC PASS");
       new PlaybackCheck(this).run();r.putString("playback","MICA PLAYBACK PASS");
@@ -126,6 +127,35 @@ public class Check extends Instrumentation {
     check(Arrays.equals(Files.readAllBytes(rescued.toPath()),Files.readAllBytes(regular.toPath())),"Rescue mismatch");
     ByteArrayOutputStream out=new ByteArrayOutputStream();Audio.decode(rescued,out::write,5);
     check(out.size()==64000 && Arrays.equals(Arrays.copyOfRange(out.toByteArray(),0,data.length),data),"PCM mismatch");
+    // A word spans the old 14 s boundary. The last quiet gap is at 12 s.
+    byte[] longNote=new byte[32000*16];
+    Arrays.fill(longNote,(byte)31);
+    Arrays.fill(longNote,32000*12,32000*12+6400,(byte)0);
+    out.reset();
+    java.util.List<Integer> sections=new java.util.ArrayList<>();
+    Audio.Pcm split=new Audio.Pcm(bytes->{sections.add(bytes.length);out.write(bytes);},16);
+    split.add(java.nio.ByteBuffer.wrap(longNote),16000,1);
+    split.flush();
+    check(sections.size()==2&&sections.get(0)>32000*12&&sections.get(0)<32000*12+6400&&
+      Arrays.equals(out.toByteArray(),longNote),"A quiet boundary without gaps, overlap or lost samples");
+    for(int tone:new int[]{2000,12000}){
+      out.reset();
+      Audio.Pcm resampler=new Audio.Pcm(out::write,2);
+      for(int i=0;i<48000;){
+        int size=Math.min(113,48000-i);
+        java.nio.ByteBuffer block=java.nio.ByteBuffer.allocate(2*size).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for(int k=0;k<size;k++,i++)block.putShort((short)(15000*Math.sin(i*2*Math.PI*tone/48000.0)));
+        block.flip();
+        resampler.add(block,48000,1);
+      }
+      resampler.flush();
+      check(out.size()==32000,"Resampled duration");
+      double energy=0;
+      java.nio.ByteBuffer samples=java.nio.ByteBuffer.wrap(out.toByteArray()).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+      for(int i=100;i<15900;i++)energy+=Math.pow(samples.getShort(i*2),2);
+      double rms=Math.sqrt(energy/15800);
+      check(tone==2000?rms>10000:rms<30,"Speech passband and antialiasing");
+    }
     for(File f:dir.listFiles())f.delete();
     dir.delete();
   }

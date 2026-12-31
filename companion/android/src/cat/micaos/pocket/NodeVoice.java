@@ -43,9 +43,8 @@ final class NodeVoice {
   // The Gateway's regular attachment path supports transcription with
   // tools.media, including text-only agents. Never request native-audio.
   static String note(String run,byte[] pcm)throws Exception{
-    return note(run,pcm,NodeGateway.SESSION);
+    return note(run,pcm,NodeGateway.SESSION,new SpeechLanguages(0,-1));
   }
-  static final String QUOTE="For this voice note only, start the reply with the verbatim transcript in its original language between [[q]] and [[/q]]. Then answer the spoken request in writing. If the transcript is missing, omit those tags. Do not invent words.";
   static PocketRelay.Reply quoted(String text){
     String question="",answer=text.trim();
     if(answer.startsWith("[[q]]")){
@@ -59,7 +58,7 @@ final class NodeVoice {
     }
     return new PocketRelay.Reply(question,Readable.plain(answer),new short[0],false);
   }
-  static String note(String run,byte[] pcm,String session)throws Exception{
+  static String note(String run,byte[] pcm,String session,SpeechLanguages languages)throws Exception{
     check(pcm);
     byte[] wav=new byte[44+pcm.length];
     try{
@@ -69,7 +68,7 @@ final class NodeVoice {
       b.putShort((short)2).putShort((short)16).putInt(0x61746164).putInt(pcm.length).put(pcm);
       JSONObject file=new JSONObject().put("type","file").put("fileName","mica.wav").put("mimeType","audio/wav")
         .put("content",Base64.encodeToString(wav,Base64.NO_WRAP));
-      return NodeGateway.question(run,QUOTE,new JSONArray().put(file),session);
+      return NodeGateway.question(run,languages.quoteRequest(),new JSONArray().put(file),session);
     }finally{Arrays.fill(wav,(byte)0);}
   }
 }

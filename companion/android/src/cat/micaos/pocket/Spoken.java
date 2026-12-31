@@ -20,6 +20,8 @@ final class Spoken {
   private ParcelFileDescriptor[] input;
   private int generation;
   private Future<?> job;
+  private WhisperNotes offline;
+  private android.app.AlertDialog progress;
   private CompletableFuture<String> request;
   // The GATT callback must not block on a recognizer's pipe. At 50 frames/s,
   // peak buffered PCM is bounded to 15 seconds, with room for an end sentinel.
@@ -65,13 +67,13 @@ final class Spoken {
     }
   }
   boolean streaming(){return live!=null;}
-  void begin(String language,Consumer<String> report){
+  void begin(SpeechLanguages language,Consumer<String> report){
     cancel();
     live=new Live(report);
     listen(generation,live.result,null,language,live);
   }
   void audio(byte[] block){if(live!=null)live.frame(block);}
-  void finish(byte[] full,String language,Consumer<String> done){
+  void finish(byte[] full,SpeechLanguages language,Consumer<String> done){
     Live stream=live;live=null;
     // Some local engines finalize on the first pause or do not support
     // segmented sessions. Never send a truncated hypothesis as a command.
@@ -108,6 +110,8 @@ final class Spoken {
   }
   void cancel(){
     generation++;
+    if(offline!=null){offline.cancel();offline=null;DebugLog.record(Step.NOTE_WHISPER,4);}
+    if(progress!=null){progress.dismiss();progress=null;}
     if(live!=null){live.cancel();live=null;}
     if(job!=null)job.cancel(true);
     if(request!=null)request.cancel(true);
@@ -116,7 +120,41 @@ final class Spoken {
     output.cancel();
   }
   void destroy(){cancel();output.close();worker.shutdownNow();}
-  void recognize(byte[] audio,String lang,Consumer<String> done){
+  void whisper(File file,SpeechLanguages languages,boolean download,Consumer<String> done){
+    cancel();
+    int id=generation;
+    WhisperNotes local=offline=new WhisperNotes();
+    DebugLog.record(Step.NOTE_WHISPER,download?1:0);
+    progress=new android.app.AlertDialog.Builder(ui).setTitle(file==null?"Whisper al mòbil":"Whisper · "+languages.label())
+      .setMessage(download?"Preparant la descàrrega…":"Comprovant el model al mòbil…")
+      .setNegativeButton("Cancel·la",(d,i)->{if(id==generation)cancel();})
+      .setOnCancelListener(d->{if(id==generation)cancel();}).show();
+    progress.setCanceledOnTouchOutside(false);
+    job=worker.submit(()->{
+      try{
+        Consumer<String> update=state->main.post(()->{if(id==generation&&progress!=null)progress.setMessage(state);});
+        if(file==null)local.install(ui.getApplicationContext(),update);
+        String text=file==null?"":local.transcribe(ui.getApplicationContext(),file,languages,download,update);
+        main.post(()->{
+          if(id!=generation)return;
+          finishWhisper(file==null?5:2);
+          done.accept(text);
+        });
+      }catch(Exception|LinkageError failure){
+        main.post(()->{
+          if(id!=generation)return;
+          finishWhisper(3);
+          ui.guide("Transcripció amb Whisper",failure instanceof WhisperNotes.Problem?
+            failure.getMessage():"No s’ha pogut transcriure al mòbil. Prova el dictat d’Android o torna-ho a intentar.");
+        });
+      }
+    });
+  }
+  private void finishWhisper(int result){
+    offline=null;progress.dismiss();progress=null;job=null;
+    DebugLog.record(Step.NOTE_WHISPER,result);
+  }
+  void recognize(byte[] audio,SpeechLanguages lang,Consumer<String> done){
     cancel();
     int id=generation;
     CompletableFuture<String> part=new CompletableFuture<>();
@@ -127,7 +165,7 @@ final class Spoken {
       else done.accept(text);
     }));
   }
-  void transcribe(File file,String lang,Consumer<String> done){
+  void transcribe(File file,SpeechLanguages lang,Consumer<String> done){
     cancel();
     int id=generation;
     job=worker.submit(()->{
@@ -143,15 +181,24 @@ final class Spoken {
           if(text.length()>400000)throw new IOException();
         },3*3600);
         main.post(()->{if(generation==id){
-          if(text.length()==0)ui.speechError();else done.accept(text.toString().trim());
+          if(text.length()==0)noteError(lang,null);else done.accept(text.toString().trim());
         }});
-      }catch(Exception e){main.post(()->{if(generation==id){clearInput();ui.speechError();}});}
+      }catch(Exception e){main.post(()->{if(generation==id){clearInput();noteError(lang,e.getCause());}});}
     });
   }
-  private void listen(int id,CompletableFuture<String> part,byte[] pcm,String lang){
+  private static final class MissingLanguage extends IOException {}
+  private void noteError(SpeechLanguages lang,Throwable cause){
+    DebugLog.record(Step.DECODE_FAILED);
+    ui.guide("Transcripció amb Android",
+      (cause instanceof MissingLanguage?"El reconeixedor d’Android no té disponible algun dels idiomes triats.":
+        "Android no ha pogut transcriure la gravació.")+
+      " Obre «Transcripció · "+lang.label()+"» i comprova els idiomes d’Android. "+
+      "També pots triar «Transcriu amb Whisper». Es conserva l’àudio i el text anterior.");
+  }
+  private void listen(int id,CompletableFuture<String> part,byte[] pcm,SpeechLanguages lang){
     listen(id,part,pcm,lang,null);
   }
-  private void listen(int id,CompletableFuture<String> part,byte[] pcm,String lang,Live stream){
+  private void listen(int id,CompletableFuture<String> part,byte[] pcm,SpeechLanguages lang,Live stream){
     if(id!=generation){part.cancel(true);return;}
     request=part;
     try{
@@ -180,7 +227,9 @@ final class Spoken {
         }
         public void onError(int code){
           if(id==generation&&part==request&&!part.isDone())DebugLog.record(Step.ASR_ERROR,code);
-          completeRecognition(code==SpeechRecognizer.ERROR_NO_MATCH||code==SpeechRecognizer.ERROR_SPEECH_TIMEOUT?null:new IOException());
+          completeRecognition(code==SpeechRecognizer.ERROR_NO_MATCH||code==SpeechRecognizer.ERROR_SPEECH_TIMEOUT?null:
+            code==SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED||code==SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE?
+              new MissingLanguage():new IOException());
         }
         public void onSegmentResults(Bundle results){
           ArrayList<String> r=results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
@@ -190,10 +239,7 @@ final class Spoken {
         public void onEndOfSegmentedSession(){completeRecognition(null);}
         public void onResults(Bundle results){if(words.length()==0)onSegmentResults(results);completeRecognition(null);}
       });
-      Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        .putExtra(RecognizerIntent.EXTRA_LANGUAGE,locale(lang).toLanguageTag())
-        .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
+      Intent intent=lang.intent();
       if(stream!=null)intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
       if(pcm!=null||stream!=null){
         input=ParcelFileDescriptor.createPipe();

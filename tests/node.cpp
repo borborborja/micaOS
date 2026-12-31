@@ -78,6 +78,20 @@ bool live(const char *){return false;}
 bool prepared(){return false;}
 }
 void voiceTests(){
+  using namespace Mica::Speech;
+  for(int n=0;n<100;n++){
+    const auto langs=Languages::unpack(n);
+    const bool valid=n/10>=1 && n/10<=4 && n%10<=4 && n/10!=n%10;
+    assert(langs.valid()==valid);
+    char prompt[384];
+    assert(quoteRequest(prompt,sizeof(prompt),langs)==valid);
+    if(valid){
+      assert(langs.pack()==n && strstr(prompt,langs.name(langs.primary)));
+      assert(strstr(prompt,"[[q]]") && strstr(prompt,"[[/q]]"));
+      assert(!strchr(prompt,'"') && !strchr(prompt,'\\'));
+      if(langs.secondary)assert(strstr(prompt,langs.name(langs.secondary)));
+    }
+  }
   struct Wire {
     std::string data;
     int count=0;
@@ -106,12 +120,14 @@ void voiceTests(){
   assert(!sendNote(wire,"run",clip,chunk,sizeof(chunk),[&](){return wire.count<3;}));
   assert(!wire.complete && wire.count==3 && sodium_is_zero((unsigned char *)chunk,sizeof(chunk)));
   wire={};
-  assert(sendNote(wire,"run",clip,chunk,8006,allow));
+  assert(sendNote(wire,"run",clip,chunk,8006,allow,sessionKey,{1,2}));
   assert(wire.complete && wire.count==82);
   Json req(wire.data.c_str());
   const auto *params=field(req.p,"params"),*files=field(params,"attachments");
   assert(is(req.p,"method","chat.send") && is(params,"idempotencyKey","run") && is(params,"sessionKey",sessionKey));
   assert(cJSON_IsFalse(field(params,"deliver")) && cJSON_GetArraySize(files)==1);
+  assert(strstr(value(params,"message"),"Català (ca) / Castellano (es)") &&
+         strstr(value(params,"message"),"sense traduir") && !field(params,"language"));
   auto *file=cJSON_GetArrayItem(files,0);
   assert(is(file,"type","file") && is(file,"mimeType","audio/wav") && is(file,"fileName","mica.wav"));
   const char *content=value(file,"content");
@@ -134,7 +150,8 @@ void voiceTests(){
     Json msg(s);assert(msg.p);
     return rt.receive(wire,msg.p,chunk,sizeof(chunk),reply);
   };
-  assert(rt.start(wire,clip,false));
+  assert(rt.start(wire,clip,false,sessionKey,{2,1}));
+  assert(wire.data.find("\"language\":\"es\"")!=std::string::npos);
   assert(take(R"({"type":"event","event":"talk.event","payload":{"relaySessionId":"relay","type":"ready"}})")==P::More);
   assert(take(R"({"type":"res","id":"live","ok":true,"payload":{"sessionId":"a","relaySessionId":"relay","audio":{"inputEncoding":"pcm16","outputEncoding":"pcm16","inputSampleRateHz":24000,"outputSampleRateHz":24000}}})")==P::More);
   assert(rt.offset==6000 && wire.count==2);

@@ -41,7 +41,8 @@ final class BackupPhone {
   }
   void collect(BackupArchive a,boolean secrets)throws Exception{
     JSONObject output=a.pocket;
-    output.put("lang",prefs.getInt("lang",0));
+    SpeechLanguages spoken=SpeechLanguages.read(prefs);
+    output.put("lang",spoken.first).put(SpeechLanguages.SECOND,spoken.second);
     for(String key:FLAGS)output.put(key,prefs.getBoolean(key,key.equals("read")));
     output.put(AgendaSync.LEAD,prefs.getInt(AgendaSync.LEAD,0));
     List<String> packages=new ArrayList<>(prefs.getStringSet("allowed",Collections.emptySet()));
@@ -108,7 +109,10 @@ final class BackupPhone {
     }else if(Arrays.asList(LISTS).contains(name)){
       if(!full)throw invalid();text(values,name,1<<20);
     }else if(name.equals("lang"))integer(values,name,0,Main.languages.length-1);
-    else if(name.equals(AgendaSync.LEAD)){
+    else if(name.equals(SpeechLanguages.SECOND)){
+      int other=integer(values,name,-1,Main.languages.length-1);
+      if(!values.has("lang")||other>=0&&other==values.optInt("lang",-1))throw invalid();
+    }else if(name.equals(AgendaSync.LEAD)){
       if(!Agenda.LEADS.contains(integer(values,name,0,30)))throw invalid();
     }else if(name.equals("allowed")){
       JSONArray packages=values.getJSONArray(name);
@@ -193,12 +197,13 @@ final class BackupPhone {
   void preferences(JSONObject p)throws Exception{
     if(p.length()==0)return;
     SharedPreferences.Editor change=prefs.edit();
+    if(p.has("lang")&&!p.has(SpeechLanguages.SECOND))change.remove(SpeechLanguages.SECOND);
     ArrayList<JSONObject> calendars=new ArrayList<>();
     for(Iterator<String> it=p.keys();it.hasNext();){
       String name=it.next();
       if(Arrays.asList(FLAGS).contains(name))change.putBoolean(name,p.getBoolean(name));
       else if(Arrays.asList(LISTS).contains(name))change.putString(name,p.getString(name));
-      else if(name.equals("lang")||name.equals(AgendaSync.LEAD))change.putInt(name,p.getInt(name));
+      else if(name.equals("lang")||name.equals(SpeechLanguages.SECOND)||name.equals(AgendaSync.LEAD))change.putInt(name,p.getInt(name));
       else if(name.equals("allowed")){
         JSONArray pkg=p.getJSONArray(name);
         Set<String> allowed=new HashSet<>();

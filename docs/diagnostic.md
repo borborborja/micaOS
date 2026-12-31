@@ -1,6 +1,6 @@
 # Recull un diagnòstic de la Mica i de Pocket
 
-Amb **Mica Pocket 0.9.0-rc15.19** i **micaOS beta 19** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per OTA o USB conservant les dades](pocket-copies-ota.md).
+Amb **Mica Pocket 0.9.0-rc15.20** i **micaOS beta 20** pots revisar els registres dels dos dispositius en un sol fitxer de text. El registre ve desactivat. Si només has actualitzat l’app, pots recollir el registre d’Android i [actualitzar el rellotge per OTA o USB conservant les dades](pocket-copies-ota.md).
 
 La secció **Notificacions** mostra si tens accés, quantes apps has seleccionat i quines opcions estan actives. El registre omet els noms de les apps, els missatges, les imatges i el text de les respostes.
 
@@ -10,7 +10,7 @@ Activa el registre als dos dispositius abans d’[enviar el codi d’OpenClaw](o
 
 ## Si prems la mascota i no et sent
 
-Amb la beta 19, primer pots fer una prova sense activar els registres. Obre **Rellotge → Assistent i veu** a Pocket. Toca el micròfon a la Mica, espera **Escoltant**, fes una pregunta curta i toca **Envia**.
+Amb la beta 20, primer pots fer una prova sense activar els registres. Obre **Rellotge → Assistent i veu** a Pocket. Toca el micròfon a la Mica, espera **Escoltant**, fes una pregunta curta i toca **Envia**.
 
 | Què veus | Què pots comprovar |
 |---|---|
@@ -52,7 +52,9 @@ Per comprovar el dictat de Talk, tria **Dictat Talk** i toca **Rellotge → Assi
 
 ## Què indica l’informe
 
-A la beta 19, compara els esdeveniments d’un mateix intent en aquest ordre.
+Si el text surt en anglès, comprova a **Idiomes de veu** la tria del mòbil i la del canell. L’informe mostra els codis de llengua i el motor de transcripció. Amb **Whisper al mòbil**, OpenClaw rep la pregunta escrita i no hi haurà confirmació de recepció d’un àudio. [Com provar-ho amb una gravació](pocket.md#idiomes-de-veu).
+
+A la beta 20, compara els esdeveniments d’un mateix intent en aquest ordre.
 
 1. **Entrada de veu** indica si comparteix el circuit amb l’altaveu o funciona només amb el micròfon. Amb **només micròfon** pots rebre la resposta en text. Si la captura no comença, revisa l’error del micròfon, l’estat del controlador I2S i la memòria disponible.
 2. **Mostres per canal**, amplitud i paquets indiquen si hi ha senyal i si el rellotge ha enviat àudio. Una interrupció aïllada es pot recuperar. Si hi ha paquets però Pocket no rep el final del torn, revisa l’enllaç.

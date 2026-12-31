@@ -692,7 +692,7 @@ public final class Main extends Activity {
     status.setVisibility(s.isEmpty()||s.equals("Cercant la Mica…")||s.equals("Esperant la Mica…")?View.GONE:View.VISIBLE);
     timer.postDelayed(clearStatus,6500);
   }
-  private String language(){return languages[prefs.getInt("lang",0)];}
+  private String language(){return SpeechLanguages.read(prefs).code();}
   void openDiagnostics(boolean active){voiceFrom=-1;diagnosticView=active;show(3);}
   void openWatch(){show(0);}
   void openChat(){show(1);}
@@ -1143,7 +1143,7 @@ public final class Main extends Activity {
         stopPlayer();cancelSpeech();int ticket=revision;
         String lang=language();
         status("Escoltant · S’enviarà el text quan acabis.");
-        speech.recognize(null,lang,text->{
+        speech.recognize(null,SpeechLanguages.read(prefs),text->{
           if(ticket==revision&&currentComposer(key))ask(text,text,lang,false,false,true);
         });
       }),
@@ -1217,6 +1217,7 @@ public final class Main extends Activity {
     final boolean node=wrist&&link.node.usesNode()&&link.node.voiceMode()==NodeVoice.REALTIME;
     final int ticket=revision;
     final TalkAudio local=talkingHere;
+    final SpeechLanguages input=wrist?link.turnLanguages():SpeechLanguages.read(prefs);
     final boolean sound=wrist?watchSpeaker():prefs.getBoolean("read",true);
     sending=wrist;
     if(wrist)link.send("AOpenClaw Realtime…");
@@ -1234,7 +1235,7 @@ public final class Main extends Activity {
           });
         }
         if(Thread.currentThread().isInterrupted())return;
-        PocketRelay.Reply result=node?link.node.realtime(samples,sound):brain.talk(samples,language,sound);
+        PocketRelay.Reply result=node?link.node.realtime(samples,sound,null,input):brain.talk(samples,language,sound);
         DebugLog.record(Step.ANSWER,node?ClawNode.INDEX:PocketRelay.INDEX);
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed()||
@@ -1286,43 +1287,91 @@ public final class Main extends Activity {
       }finally{if(samples!=null)Arrays.fill(samples,(byte)0);}
     });
   }
-  private void sendVoiceNote(byte[] pcm,String language){
+  void installVoiceWhisper(){
+    dialog("Torna a baixar Whisper",
+      "Es descarregarà el model Small Q5 de Hugging Face (190 MB). Et recomanem Wi-Fi. "+
+      "Mentre falti el model, Pocket no enviarà les preguntes de veu a OpenClaw en aquest mode.",
+      "Baixa el model",()->{
+        if(!canChangeChannel()||link.serviceVoice()){status("Acaba primer la pregunta.");return;}
+        speech.whisper(null,link.spokenLanguages(),true,result->{
+          refreshVoiceState();status("Whisper a punt per transcriure al mòbil.");
+        });
+      });
+  }
+  void chooseNoteEngine(){
+    if(!canChangeChannel()||link.serviceVoice()){status("Acaba primer la pregunta.");return;}
+    boolean current=link.localNote();
+    boolean download=!current&&!WhisperNotes.installed(this);
+    String peer=link.peer();
+    Runnable apply=()->{
+      if(!canChangeChannel()||link.serviceVoice()||peer.isEmpty()||!peer.equals(link.peer())||
+         !link.node.usesNode()||link.node.voiceMode()!=NodeVoice.NOTE||link.localNote()!=current){
+        status("Revisa la connexió i el mode Nota de veu.");return;
+      }
+      prefs.edit().putBoolean(WhisperNotes.FOR_WATCH,!current).apply();
+      refreshVoiceState();
+      status(current?"OpenClaw rebrà la nota de veu.":"Pocket transcriurà la veu i enviarà només el text.");
+    };
+    dialog(current?"Torna a transcriure al servidor?":"Transcriu al mòbil amb Whisper?",
+      current?"Pocket tornarà a enviar l’àudio de les preguntes a OpenClaw.":
+      "Amb Pocket, el mòbil transcriu la veu i l’agent rep només el text. Funciona amb un o dos idiomes. Pot trigar més.\n\n"+
+      "Quan la Mica treballa sola per Wi-Fi, la nota de veu la transcriu el servidor."+
+      (download?"\n\nCal baixar el model Small Q5 de Hugging Face (190 MB). Et recomanem Wi-Fi.":""),
+      current?"Envia l’àudio":download?"Baixa i activa":"Activa",()->{
+        if(!canChangeChannel()||link.serviceVoice()){status("Acaba primer la pregunta.");return;}
+        if(download)speech.whisper(null,link.spokenLanguages(),true,result->apply.run());
+        else apply.run();
+      });
+  }
+  private WhisperNotes watchWhisper;
+  private void sendVoiceNote(byte[] pcm,SpeechLanguages input){
+    String language=input.code();
     final int ticket=revision;
+    final AgentProfiles target=link.node.profiles;
+    final WhisperNotes local=watchWhisper=link.turnLocal()?new WhisperNotes():null;
+    final java.util.function.BooleanSupplier valid=()->ticket==revision&&!isDestroyed()&&link.connected&&
+      !link.watchLocked&&voiceAllowed()&&voice&&link.node.usesNode()&&link.node.profiles==target&&
+      link.node.voiceMode()==NodeVoice.NOTE&&link.localNote()==(local!=null);
     sending=true;pendingCaption="Nota de veu · Mica";pendingSteps="";
-    link.send("A"+NodeVoice.progress(language,false));
-    status("OpenClaw · Enviant nota de veu al xat…");
+    link.send(local!=null?"AWhisper · "+input.codes()+"…":"A"+NodeVoice.progress(language,false));
+    status(local!=null?"Whisper al mòbil · "+input.label()+"…":"OpenClaw · Enviant nota de veu al xat…");
     if(tab==1)show(1);
     current=worker.submit(()->{
       try{
         if(Thread.currentThread().isInterrupted())return;
-        String text=link.node.note(pcm,()->{
-          if(ticket!=revision||isDestroyed()||!link.connected||!voiceAllowed()||!voice)return;
+        final PocketRelay.Reply turn;
+        if(local!=null){
+          DebugLog.record(Step.NOTE_WHISPER,6);
+          turn=local.ask(link,target,pcm,input,valid);
+        }else turn=NodeVoice.quoted(link.node.note(pcm,()->{
+          if(!valid.getAsBoolean())return;
           DebugLog.record(Step.NOTE_ACCEPTED);
           link.send("A"+NodeVoice.progress(language,true));
           status("OpenClaw ha rebut la nota. Esperant la resposta…");
-        });
+        },valid,input));
         DebugLog.record(Step.ANSWER,ClawNode.INDEX);
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed())return;
-          sending=false;
-          if(!link.connected||!voiceAllowed()||!link.node.usesNode()||link.node.voiceMode()!=NodeVoice.NOTE){
+          sending=false;watchWhisper=null;
+          if(!valid.getAsBoolean()){
             endSpeech("Ha canviat la connexió. Revisa el xat abans de repetir la pregunta.");return;
           }
           receivedAt=SystemClock.uptimeMillis();
-          PocketRelay.Reply turn=NodeVoice.quoted(text);
           conversation.append(new String[]{turn.question.isEmpty()?"Nota de veu · Mica":turn.question,turn.answer},pendingSteps);
           pendingCaption=pendingSteps="";
           link.reply(turn.question,turn.answer);
           endSpeech("Resposta rebuda en text");
           if(tab==1)show(1);
         });
-      }catch(Exception e){
+      }catch(Exception|LinkageError e){
         runOnUiThread(()->{
           if(ticket!=revision||isDestroyed())return;
-          sending=false;recoverInput();
+          sending=false;watchWhisper=null;recoverInput();
           DebugLog.record(Step.ASK_ERROR,DebugLog.error(e));
-          String message=e instanceof ClawNode.Failure?e.getMessage():"Revisa el xat abans de repetir l’ordre.";
-          voiceHelp("Revisa la nota a Pocket",message+" Comprova al VPS si el xat pot transcriure àudio o tria Dictat d’Android.",message);
+          String message=e instanceof ClawNode.Failure||e instanceof WhisperNotes.Problem?e.getMessage():
+            e instanceof LinkageError?"No s’ha pogut obrir Whisper al mòbil.":"Revisa el xat abans de repetir l’ordre.";
+          voiceHelp("Revisa la nota a Pocket",message+(local!=null?" Revisa Whisper i els idiomes de veu.":
+            " Comprova la transcripció del VPS o tria Whisper al mòbil."),message);
           if(tab==1)show(1);
         });
       }finally{Arrays.fill(pcm,(byte)0);}
@@ -1331,6 +1380,7 @@ public final class Main extends Activity {
   private int watchMode;
   private boolean watchInput;
   void cancelSpeech(){
+    if(watchWhisper!=null){watchWhisper.cancel();watchWhisper=null;}
     recoverInput();
     if(watchInput||sending)DebugLog.record(Step.CANCEL,2);
     watchInput=false;
@@ -1377,8 +1427,7 @@ public final class Main extends Activity {
     watchInput=true;
     watchMode=link.node.usesNode()?link.node.voiceMode():0;
     if(nativeSpeech())return;
-    String selected=Arrays.asList(languages).contains(language)?language:language();
-    speech.begin(selected,text->{
+    speech.begin(link.turnLanguages(),text->{
       if(link.connected && voiceAllowed())link.preview(text);
     });
   }
@@ -1410,11 +1459,11 @@ public final class Main extends Activity {
         missing?"Veu del rellotge sense autoritzar.":"Falta el permís de micròfon.");
       return;
     }
-    if(!Arrays.asList(languages).contains(language))language=language();
-    final String selected=language;
+    final SpeechLanguages input=reply?link.turnLanguages():SpeechLanguages.read(prefs);
+    final String selected=input.code();
     DebugLog.record(Step.RECOGNIZE,Arrays.asList(languages).indexOf(selected));
     if(reply&&link.node.usesNode()&&link.node.voiceMode()==NodeVoice.NOTE){
-      sendVoiceNote(audio,selected);return;
+      sendVoiceNote(audio,input);return;
     }
     if(reply&&(brain.realtime()||link.node.usesNode()&&link.node.voiceMode()==NodeVoice.REALTIME)){
       realtime(audio,selected,true);return;
@@ -1428,7 +1477,7 @@ public final class Main extends Activity {
       current=worker.submit(()->{
         try{
           if(Thread.currentThread().isInterrupted())return;
-          String text=useNode?link.node.dictate(audio):brain.dictate(audio,selected);
+          String text=useNode?link.node.dictate(audio,null,input):brain.dictate(audio,selected);
           DebugLog.record(Step.TRANSCRIPT);
           runOnUiThread(()->{
             if(ticket!=revision||isDestroyed()||!link.connected||!voiceAllowed()||
@@ -1451,7 +1500,7 @@ public final class Main extends Activity {
     }
     status("Escoltant en local…");
     if(early){
-      speech.finish(audio,language,text->{
+      speech.finish(audio,input,text->{
         if(!voiceAllowed()||!link.connected){endSpeech("Torn cancel·lat.");return;}
         link.send("A"+Alerts.clean(text,110));ask(text,text,selected,true,false);
       });
@@ -1459,7 +1508,7 @@ public final class Main extends Activity {
     }
     final String page=conversationKey;
     final int ticket=revision;
-    speech.recognize(audio,language,text->{
+    speech.recognize(audio,input,text->{
       if(ticket!=revision||isDestroyed()||tearingDown)return;
       if(reply){link.send("A"+Alerts.clean(text,110));ask(text,text,selected,true,false);}
       else if(page.equals(conversationKey)&&page.equals(PocketChats.key(prefs,link.node))){
@@ -2004,11 +2053,7 @@ public final class Main extends Activity {
       });
     }
     if(!brain.realtime())label(audio,"Per al dictat local, instal·la el reconeixement de veu i revisa el permís de micròfon. Per sentir les respostes amb Pocket, instal·la una veu d’Android.",14,MUTED);
-    Spinner language=select(audio,languageNames,prefs.getInt("lang",0));
-    language.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
-      public void onNothingSelected(AdapterView<?> parent){}
-      public void onItemSelected(AdapterView<?> p,View v,int i,long id){prefs.edit().putInt("lang",i).apply();}
-    });
+    LanguagePicker.button(this,audio,false);
     label(audio,"El dictat del canell es processa amb l’assistent triat. Autoritza només el rellotge connectat.",14,MUTED);
     shareVoice=button(audio,"Activa la veu",INK,()->shareWithWatch(true));
     toggle(audio,"Resposta parlada i escrita","read",true);
@@ -2240,17 +2285,35 @@ public final class Main extends Activity {
     File transcript=side(file,".txt");
     EditText text=input(paper,"Transcripció editable",textOf(transcript),4);
     text.setMaxLines(15);text.setFilters(new InputFilter[]{new InputFilter.LengthFilter(400000)});
-    button(paper,"Transcriu en local",INK,()->authorize(new String[]{Manifest.permission.RECORD_AUDIO},()->{
-      stopPlayer();cancelSpeech();status("Transcrivint en local…");
-      speech.transcribe(file,language(),words->{
-        if(!file.exists())return;
-        try{
-          if(text.length()==0){
-            Files.write(transcript.toPath(),words.getBytes(UTF_8));text.setText(words);status("Transcripció desada.");
-          }else dialog("Substitueix el text?","La transcripció actual es conserva fins que premis Desa.","Substitueix",()->text.setText(words));
-        }catch(IOException e){status("No s’ha pogut desar la transcripció.");}
-      });
+    LanguagePicker.button(this,paper,true);
+    java.util.function.Consumer<String> saveWords=words->{
+      if(!file.exists()||!text.isAttachedToWindow())return;
+      try{
+        if(text.length()==0&&transcript.length()==0){
+          Files.write(transcript.toPath(),words.getBytes(UTF_8));text.setText(words);status("Transcripció desada.");
+        }else dialog("Substitueix el text?","La transcripció desada es conserva fins que premis Desa.","Substitueix",()->text.setText(words));
+      }catch(IOException e){status("No s’ha pogut desar la transcripció.");}
+    };
+    button(paper,"Transcriu amb Android",INK,()->authorize(new String[]{Manifest.permission.RECORD_AUDIO},()->{
+      stopPlayer();cancelSpeech();
+      SpeechLanguages langs=SpeechLanguages.read(prefs);
+      status("Transcrivint en local · "+langs.label());
+      speech.transcribe(file,langs,saveWords);
     }));
+    button(paper,"Transcriu amb Whisper",SKY,()->{
+      boolean download=!WhisperNotes.installed(this);
+      Runnable start=()->{
+        if(!file.exists()||!text.isAttachedToWindow())return;
+        stopPlayer();cancelSpeech();
+        speech.whisper(file,SpeechLanguages.read(prefs),download,saveWords);
+      };
+      if(download)dialog("Descarrega Whisper al mòbil",
+        "Pots transcriure en català encara que Android no el tingui instal·lat. Amb dos idiomes, Whisper tria entre els dos a cada tram.\n\n"+
+        "La primera vegada cal baixar el model Small Q5 de Hugging Face (190 MB). Et recomanem Wi-Fi. L’àudio es queda al mòbil. "+
+        "Pots treure el model des de Transcripció.","Baixa i transcriu",start);
+      else start.run();
+    });
+    label(paper,"Si Android confon l’idioma, prova Whisper. Funciona al mòbil i només cal baixar el model una vegada.",14,MUTED);
     CheckBox lookup=put(paper,new CheckBox(this),3);
     lookup.setText("Inclou la nota en les cerques per veu");lookup.setTextSize(15);lookup.setTextColor(INK);
     lookup.setMinHeight(dp(48));lookup.setChecked(allowed(file));

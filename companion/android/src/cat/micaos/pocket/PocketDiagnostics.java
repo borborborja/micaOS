@@ -70,6 +70,7 @@ final class PocketDiagnostics {
         ((v&32)!=0?", restricció en segon pla":"");
       case LINK_RESTORE:return "Servei de connexió · "+pick(v,"inici pendent","reinici d’Android","Pocket actualitzat","servei recuperat","inici no permès");
       case NODE_RETRY:return "OpenClaw · reprenent la connexió sense repetir la pregunta";
+      case NOTE_WHISPER:return "Whisper al mòbil · "+pick(v,"inici","baixada del model","transcripció feta","error","cancel·lat","model instal·lat","veu del canell");
       case NODE_VOICE:return "Veu del node · "+NodeVoice.name(v);
       case NOTE_SENT:return "Enviament de nota al xat · "+v+" ms";
       case NOTE_ACCEPTED:return "OpenClaw ha acceptat la nota de veu";

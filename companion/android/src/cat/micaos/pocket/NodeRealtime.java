@@ -48,9 +48,9 @@ final class NodeRealtime {
       .put("method","talk.session."+method).put("params",params).toString());
     return id;
   }
-  void start()throws JSONException{
+  void start(SpeechLanguages languages)throws JSONException{
     pending=rpc("create",new JSONObject().put("mode","realtime").put("transport","gateway-relay")
-      .put("brain","agent-consult").put("sessionKey",session));
+      .put("brain","agent-consult").put("sessionKey",session).put("language",languages.code()));
   }
   private void next()throws JSONException{
     if(!ready||sid.isEmpty()||!pending.isEmpty()||offset==audio.length||done)return;

@@ -271,17 +271,17 @@ final class NodeGateway extends WebSocketClient {
     active=run;
     try{send(frame);}catch(RuntimeException e){active="";throw e;}
   }
-  void realtime(String run,byte[] pcm,boolean spoken)throws Exception{
+  void realtime(String run,byte[] pcm,boolean spoken,SpeechLanguages languages)throws Exception{
     if(!chat||!hello||closed||!active.isEmpty()||!isOpen())throw new IllegalStateException();
     active=run;
     live=new NodeRealtime(this::send,run,pcm,spoken,destination);
-    try{live.start();}catch(Exception e){active="";stopSpeech();throw e;}
+    try{live.start(languages);}catch(Exception e){active="";stopSpeech();throw e;}
   }
-  void dictate(String run,byte[] audio)throws Exception{
+  void dictate(String run,byte[] audio,SpeechLanguages languages)throws Exception{
     if(!chat||!hello||closed||!active.isEmpty()||!isOpen())throw new IllegalStateException();
     active=run;
     speech=new NodeDictation(this,run,audio);
-    try{speech.start();}catch(Exception e){active="";stopSpeech();throw e;}
+    try{speech.start(languages);}catch(Exception e){active="";stopSpeech();throw e;}
   }
   private void stopSpeech(){
     if(speech!=null){speech.clear();speech=null;}

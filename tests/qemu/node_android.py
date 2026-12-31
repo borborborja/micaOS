@@ -17,6 +17,9 @@ async def android(guest, gateway, root, port, first=True):
     gateway.pending_chat=first
     gateway.reject_chat=first
     await guest.command("bond")
+    if first:
+        await guest.command("W"+b"Sl12".hex())
+        await guest.command("is-speech-12")
     ca = (root / "ca.pem").read_bytes()
     def setup(token):
         code=encode(dict(url=ORIGIN, bootstrapToken=token,expiresAtMs=int(time.time()*1000)+360000))

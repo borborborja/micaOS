@@ -494,6 +494,19 @@ void persistentPhone(){
   poll();assert(value(writes.back()).find("S110")==0);
   assert(value(writes[writes.size()-2])=="S210-");
   assert(value(writes[writes.size()-3])=="S40" && !Mica::Screen::coverToSleep);
+  assert(value(writes[writes.size()-4])=="S500");
+  assert(command("Sl11") && command("Sl00") && command("Sl10!") && command("Sl15") && command("Slx1"));
+  const auto displayLanguage=watch_language();
+  assert(!command("Sl21") && !Mica::Speech::preference && command("Sl30"));
+  Mica::locked=true;poll();Mica::locked=false;
+  assert(!Mica::Speech::preference);
+  assert(!command("Sl21"));++session;poll();
+  assert(!Mica::Speech::preference);
+  assert(!command("Sl21"));poll();
+  assert(Mica::Speech::selected().pack()==21 && value(writes[writes.size()-4])=="S521");
+  assert(watch_language()==displayLanguage && !strcmp(Mica::Speech::selected().code(),"es"));
+  assert(Mica::Speech::save({1,2}));
+  poll();assert(value(writes[writes.size()-4])=="S512");
   assert(!command("Sc1") && Mica::Screen::coverToSleep);
   poll();assert(value(writes[writes.size()-3])=="S41");
   assert(command("v0") && command("v9") && command("v11") && !command("v8"));
@@ -566,6 +579,7 @@ void persistentPhone(){
   assert(!command("Sb3") && !command("Sq1") && !command("Se1") && !command("Sg2"));
   assert(!command("Sr0") && !Mica::Screen::raiseToWake);
   assert(command("Sr2") && command("Sr00") && command("Sl3") && command("S2"));
+  assert(command("Sl30") && Mica::Speech::selected().pack()==12);
   assert(command("Sa2") && command("Sd5") && command("Si-") && command("Sv999") && command("Sb9"));
   assert(command("Sg3") && command("Se11") && command("S-") && command("Sv1x"));
   assert(command("T1780000000") && command("L") && command("G13") && command("@?98124567"));

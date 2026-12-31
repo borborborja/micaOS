@@ -421,6 +421,46 @@ final class Link implements AgendaSync.Sink {
   private final WristVoice wrist=new WristVoice(this);
   final WristPower power=new WristPower(this);
   private String lang="ca",ext;
+  boolean languageControl;
+  private SpeechLanguages watchLanguages,requestedLanguages,voiceInput;
+  private boolean localTurn;
+  boolean localNote(){
+    return node.usesNode()&&node.voiceMode()==NodeVoice.NOTE&&prefs.getBoolean(WhisperNotes.FOR_WATCH,false);
+  }
+  boolean missingVoiceModel(){return localNote()&&!WhisperNotes.installed(app);}
+  boolean turnLocal(){return localTurn;}
+  SpeechLanguages spokenLanguages(){
+    return watchLanguages!=null?watchLanguages:SpeechLanguages.read(prefs);
+  }
+  SpeechLanguages turnLanguages(){return voiceInput!=null?voiceInput:spokenLanguages();}
+  boolean acceptsLanguages(){
+    return connected&&languageControl&&!watchLocked&&requestedLanguages==null&&turn==null&&
+        !serviceVoice()&&!limited()&&backup==null&&(ui==null||ui.canChangeChannel());
+  }
+  boolean changeLanguages(SpeechLanguages next,String peer){
+    if(!acceptsLanguages()||peer.isEmpty()||!peer.equals(peer()))return false;
+    requestedLanguages=next;
+    send("Sl"+next.wire());
+    main.postDelayed(()->{
+      if(requestedLanguages==next){
+        requestedLanguages=null;
+        if(connected)send("S?");
+        note("Idiomes desats a Pocket. Comprova els del rellotge.");
+      }
+    },6500);
+    return true;
+  }
+  private void observeLanguages(String digits){
+    SpeechLanguages next=SpeechLanguages.parse(digits);
+    if(next==null&&!"00".equals(digits))return;
+    languageControl=true;
+    watchLanguages=next;
+    if(requestedLanguages!=null&&requestedLanguages.wire().equals(digits)){
+      requestedLanguages=null;
+      note("Idiomes desats a la Mica i a Pocket · "+next.label());
+    }
+    if(ui!=null)ui.voiceSetup.refresh();
+  }
   private File pending;
   private FileOutputStream stream;
   private final CRC32 crc=new CRC32();
@@ -535,6 +575,7 @@ final class Link implements AgendaSync.Sink {
     main.removeCallbacksAndMessages(null);
     if(connected && ui!=null)ui.cancelSpeech();
     watchLocked=false;settings=null;appearance=null;sleepReport=coverReport=null;installed=null;reportedGate=0;
+    languageControl=localTurn=false;watchLanguages=requestedLanguages=voiceInput=null;
     flushCalendar(false);
     connected=archiveOnly=writing=requesting=authenticating=false;
     currentWrite=null;authenticated="";fullCalendar=false;studioComplete(false);
@@ -747,6 +788,7 @@ final class Link implements AgendaSync.Sink {
       }
       if(authenticating){lost(g,8,"Desbloqueja la Mica i revisa la vinculació.");return;}
       if(sent!=null && (sent[0]=='S'||sent[0]=='H')){
+        if(sent.length>=2&&sent[0]=='S'&&sent[1]=='l')requestedLanguages=null;
         if(ui!=null)ui.settingRejected();
         drain();return;
       }
@@ -946,6 +988,7 @@ final class Link implements AgendaSync.Sink {
     }
     String payload=raw[0]=='V'||raw[0]=='O'?"":new String(raw,1,raw.length-1,UTF_8);
     if(raw[0]=='S'){
+      if(payload.startsWith("5")){observeLanguages(payload.substring(1));return;}
       if(payload.startsWith("3")){
         UpdateWire.Version advertised=UpdateWire.announcement(payload);
         if(advertised!=null&&connected&&!peer().isEmpty()){
@@ -1029,7 +1072,11 @@ final class Link implements AgendaSync.Sink {
             if(ui!=null)ui.cancelSpeech();
             voiceBlock="Revisa el mode de veu a Pocket";break;
           }
-          lang=payload.substring(0,2);
+          // Old firmware put its display language in B. An explicit dictation
+          // choice must win. Keep one immutable pair until the turn ends.
+          voiceInput=spokenLanguages();
+          localTurn=localNote();
+          lang=voiceInput.code();
           boolean silent=payload.length()>=3&&payload.charAt(2)=='T';
           if(!wrist.begin(selected,silent)&&!visible()){
             DebugLog.record(Step.BLOCKED,1);voiceBlock="Obre Mica Pocket al mòbil";break;

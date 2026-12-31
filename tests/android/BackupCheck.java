@@ -90,7 +90,7 @@ final class BackupCheck {
     SharedPreferences p=c.getSharedPreferences("private",0);
     File note=new File(c.base,"notes/1798000000100.ogg"),side=new File(note+".txt");
     try{
-      p.edit().clear().putInt("lang",2).putBoolean("read",false).putString("paired","isolated-device")
+      p.edit().clear().putInt("lang",2).putInt("lang2",0).putBoolean("read",false).putString("paired","isolated-device")
         .putString(Alerts.PEER,"not-portable").putBoolean(AlertMirror.DELETE,true)
         .putString("shopping","Llet i pa").putString("voicePeer","not-portable").putString("debugSecret","hidden").commit();
       c.getSharedPreferences(CalendarPage.STORE,0).edit().clear().commit();
@@ -110,14 +110,22 @@ final class BackupCheck {
       phone.preferences(new JSONObject().put(AlertMirror.DELETE,false));
       require(!p.contains(Alerts.PEER)&&!p.getBoolean(AlertMirror.DELETE,true),"Reset authority after changing notifications");
       for(BackupPlan.Choice item:selection.choices)item.selected=item.keys.contains("lang")&&!item.mica;
-      require(!selection.watch()&&selection.count()==1,"Selection");
+      require(!selection.watch()&&selection.count()==1,"Select both languages as one setting");
       p.edit().putInt("provider",ClawNode.INDEX).putInt("otherProvider",1).commit();
       phone.preferences(new JSONObject().put("assistant",imported.pocket.getJSONObject("assistant")));
       require(p.getInt("provider",-1)==ClawNode.INDEX&&new Brain(p).alternative()==1,"Keep the active node");
       p.edit().putInt("provider",1).commit();
-      p.edit().putInt("lang",1).putBoolean("read",true).commit();
+      p.edit().putInt("lang",1).putInt("lang2",-1).putBoolean("read",true).commit();
       selection.check();selection.restorePhone(phone,progress);
-      require(p.getInt("lang",-1)==2&&p.getBoolean("read",false)&&p.getString("paired","").equals("isolated-device"),"Selective restore");
+      require(p.getInt("lang",-1)==2&&p.getInt("lang2",-1)==0&&p.getBoolean("read",false)&&
+        p.getString("paired","").equals("isolated-device"),"Selective restore of two speech languages");
+      phone.preferences(new JSONObject().put("lang",2));
+      require(SpeechLanguages.read(p).second==-1,"A previous backup restores just the primary");
+      for(JSONObject bad:new JSONObject[]{new JSONObject().put("lang2",3),new JSONObject().put("lang",0).put("lang2",0),
+        new JSONObject().put("lang",1).put("lang2",4)}){
+        try{BackupPhone.validate(bad,"lang2",true,false);throw new AssertionError("Invalid secondary language");}
+        catch(IOException expected){}
+      }
       require(note.getParentFile().mkdirs(),"New notes directory");
       try(InputStream ogg=test.getContext().getAssets().open("test.ogg")){
         Files.copy(ogg,note.toPath());

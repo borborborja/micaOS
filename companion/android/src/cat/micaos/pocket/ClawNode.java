@@ -564,7 +564,9 @@ final class ClawNode implements NodeGateway.Listener {
     BooleanSupplier stillAllowed;
     byte[] clip;
     String result="",error="";
-    Call(long wrist){watch=wrist;}
+    final SpeechLanguages languages;
+    Call(long wrist){this(wrist,SpeechLanguages.read(prefs));}
+    Call(long wrist,SpeechLanguages input){watch=wrist;languages=input;}
   }
   private void complete(Call work,String text,String problem){
     work.accepted=null;work.stillAllowed=null;
@@ -603,15 +605,15 @@ final class ClawNode implements NodeGateway.Listener {
     turn=work;
     try{
       chat.target(work.target);
-      if(work.check&&work.clip.length==0)chat.dictate(work.id,work.clip);
+      if(work.check&&work.clip.length==0)chat.dictate(work.id,work.clip,work.languages);
       else if(work.mode==0)chat.ask(work.id,question);
       else if(!ble.address().equals(prefs.getString(Main.VOICE_PEER,""))||work.mode!=voiceMode()||selectingVoice()){
         finish("","Revisa el mode i el permís de veu d’aquesta Mica.");return;
       }else if(work.mode==NodeVoice.NOTE){
         chat.submit(work.id,question);
         DebugLog.record(DebugLog.Step.NOTE_SENT,work.duration);
-      }else if(work.mode==NodeVoice.REALTIME)chat.realtime(work.id,work.clip,work.spoken);
-      else if(work.mode==NodeVoice.DICTATION)chat.dictate(work.id,work.clip);
+      }else if(work.mode==NodeVoice.REALTIME)chat.realtime(work.id,work.clip,work.spoken,work.languages);
+      else if(work.mode==NodeVoice.DICTATION)chat.dictate(work.id,work.clip,work.languages);
       else{finish("",INTERRUPTED);return;}
     }
     catch(Exception e){
@@ -711,8 +713,11 @@ final class ClawNode implements NodeGateway.Listener {
     return dictate(pcm,null);
   }
   String dictate(byte[] pcm,BooleanSupplier stillAllowed)throws Exception{
+    return dictate(pcm,stillAllowed,SpeechLanguages.read(prefs));
+  }
+  String dictate(byte[] pcm,BooleanSupplier stillAllowed,SpeechLanguages languages)throws Exception{
     if(!dictationEnabled())throw new Failure("Activa la transcripció amb OpenClaw a Ajustos → Veu.");
-    Call work=new Call(0);
+    Call work=new Call(0,languages);
     work.stillAllowed=stillAllowed;
     work.mode=NodeVoice.DICTATION;
     work.clip=NodeDictation.encode(pcm);
@@ -723,11 +728,14 @@ final class ClawNode implements NodeGateway.Listener {
     return note(pcm,accepted,null);
   }
   String note(byte[] pcm,Runnable accepted,BooleanSupplier stillAllowed)throws Exception{
-    Call work=new Call(0);
+    return note(pcm,accepted,stillAllowed,SpeechLanguages.read(prefs));
+  }
+  String note(byte[] pcm,Runnable accepted,BooleanSupplier stillAllowed,SpeechLanguages languages)throws Exception{
+    Call work=new Call(0,languages);
     work.stillAllowed=stillAllowed;
     work.accepted=accepted;
     work.mode=NodeVoice.NOTE;
-    String frame=NodeVoice.note(work.id,pcm,work.target.session());
+    String frame=NodeVoice.note(work.id,pcm,work.target.session(),work.languages);
     work.duration=pcm.length/32;
     return submit(work,frame).result;
   }
@@ -735,7 +743,10 @@ final class ClawNode implements NodeGateway.Listener {
     return realtime(pcm,spoken,null);
   }
   PocketRelay.Reply realtime(byte[] pcm,boolean spoken,BooleanSupplier stillAllowed)throws Exception{
-    Call work=new Call(0);
+    return realtime(pcm,spoken,stillAllowed,SpeechLanguages.read(prefs));
+  }
+  PocketRelay.Reply realtime(byte[] pcm,boolean spoken,BooleanSupplier stillAllowed,SpeechLanguages languages)throws Exception{
+    Call work=new Call(0,languages);
     work.stillAllowed=stillAllowed;
     work.mode=NodeVoice.REALTIME;work.spoken=spoken;
     work.clip=NodeRealtime.encode(pcm);

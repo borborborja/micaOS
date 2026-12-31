@@ -21,7 +21,7 @@ final class DebugLog {
     DECODE_FAILED,BOOT,PAIR_FAILED,VOICE_MISSED,VOICE_UI,VOICE_DISABLED,HTTP_STATUS,
     USB_FAILURE,STUDIO_ERROR,RECORDING,CALENDAR,WATCH_STOP,NOTE_PLAYER,NOTE_ERROR,NOTE_ROUTE,
     TALK_CHECK,TALK_RESULT,CHANNEL,LAN_STATE,NODE_VOICE,NOTE_SENT,NOTE_RESULT,NOTE_ACCEPTED,SERVICE_VOICE,
-    PHONE_POWER,LINK_RESTORE,NODE_RETRY
+    PHONE_POWER,LINK_RESTORE,NODE_RETRY,NOTE_WHISPER
   }
   static final class Row {
     final long time;
@@ -158,7 +158,7 @@ final class DebugLog {
     phone.add(new Row(System.currentTimeMillis(),false,step.ordinal(),measurement));
     schedule();
   }
-  static int error(Exception e){
+  static int error(Throwable e){
     if(e instanceof java.net.UnknownHostException)return 1;
     if(e instanceof java.net.SocketTimeoutException || e instanceof java.util.concurrent.TimeoutException)return 2;
     if(e instanceof javax.net.ssl.SSLException)return 3;

@@ -267,7 +267,11 @@ El paquet `apps/casa.micaapp` només activa el component integrat quan coincidei
 
 ## Clients i veu
 
-**Android.** Calen JDK 17, Android SDK 35, build-tools 35.0.0 i `ANDROID_HOME`. `tools/android.sh` crea i verifica `build/android/Mica-candidate.apk`. Per a una clau pròpia estableix `MICA_KEYSTORE`, `MICA_ALIAS`, `MICA_STORE_PASS` i `MICA_KEY_PASS` en un entorn privat. `tools/check_android.sh` rep un identificador d’emulador de prova i hi instal·la la candidata i el paquet d’instrumentació. Utilitza un emulador sense dades personals. Amb `MICA_TEST_CALENDAR=1 MICA_TEST_WRIST=1` també es proven dos calendaris sintètics amb canvis i cancel·lacions i el servei de Bluetooth en segon pla. Aquestes proves simulen el transport a la mateixa app.
+**Android.** Calen JDK 17, Android SDK 35, build-tools 35.0.0, NDK 29.0.14206865, CMake 3.22 o posterior i `ANDROID_HOME`. `tools/android.sh` crea i verifica `build/android/Mica-candidate.apk`. Per a una clau pròpia estableix `MICA_KEYSTORE`, `MICA_ALIAS`, `MICA_STORE_PASS` i `MICA_KEY_PASS` en un entorn privat. `tools/check_android.sh` rep un identificador d’emulador de prova i hi instal·la la candidata i el paquet d’instrumentació. Utilitza un emulador sense dades personals. Amb `MICA_TEST_CALENDAR=1 MICA_TEST_WRIST=1` també es proven dos calendaris sintètics amb canvis i cancel·lacions i el servei de Bluetooth en segon pla. Aquestes proves simulen el transport a la mateixa app.
+
+`tools/android_speech.sh` compila la biblioteca local de transcripció per a ARM i x86 de 32 i 64 bits. Utilitza el paquet verificat de whisper.cpp 1.9.2 i el NDK de l’SDK o `ANDROID_NDK_ROOT`. El model multilingüe és opcional i es verifica abans d’obrir-lo. No s’inclou a l’APK de distribució.
+
+Per provar una transcripció real sense micròfon, defineix `MICA_WHISPER_TEST_MODEL` amb la ruta absoluta de `ggml-small-q5_1.bin` quan executis `tools/check_android.sh`. Calen `espeak-ng` i `ffmpeg`. En aquest cas només l’APK de proves inclou el model i les mostres sintètiques de català i castellà. Utilitza un emulador nou amb prou memòria lliure. Sense el model se segueixen provant els selectors, la validació, els permisos i la configuració del reconeixedor.
 
 ### APK amb el firmware per a USB
 

@@ -125,6 +125,7 @@ struct Worker {
   WatchMicIssue micIssue=WatchMicIssue::None;
   VoiceMode mode=VoiceMode::Legacy;
   Agents::Profiles profiles;
+  Speech::Languages inputLanguages;
   bool voiceTurn=false,noMicSignal=false,published=false;
   uint16_t level=0;
   int16_t stereo[960]={};
@@ -195,6 +196,7 @@ struct Worker {
     if(mode==VoiceMode::Android || profiles.viaPhone()){
       mail->hold=false;voice=Voice::NeedPhone;return;
     }
+    inputLanguages=Speech::selected();
     voice=Voice::Opening;
     phase=Phase::Online;
     screen();
@@ -582,13 +584,13 @@ struct Worker {
         if(mode==VoiceMode::Note){
           const bool sent=chat.note(speech,pcm,[this](){
             return voiceAllowed() && !elapsed(millis(),started,30000);
-          });
+          },inputLanguages);
           clearClip();
           if(!sent)finish(false);
           else {voice=Voice::Thinking;started=millis();}
         }else if(mode==VoiceMode::Realtime){
-          if(!chat.realtime(realtime,pcm,mail->speak))finish(false);
-        }else if(!clip || !chat.dictate(speech,*clip))finish(false);
+          if(!chat.realtime(realtime,pcm,mail->speak,inputLanguages))finish(false);
+        }else if(!clip || !chat.dictate(speech,*clip,inputLanguages))finish(false);
         return;
       }
       // Check the route and lock one last time, after the TLS handshake.

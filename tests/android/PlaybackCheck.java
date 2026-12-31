@@ -30,12 +30,52 @@ final class PlaybackCheck {
     throw new AssertionError(reason);
   }
   private View root(){return m.getWindow().getDecorView();}
+  private void tap(String label)throws Exception{
+    test.waitForIdleSync();
+    ui(()->{
+      for(View window:android.view.inspector.WindowInspector.getGlobalWindowViews()){
+        TextView item=find(window,label);
+        if(item==null||!item.isShown())continue;
+        if(item.getParent() instanceof ListView){
+          ListView list=(ListView)item.getParent();
+          int index=list.getPositionForView(item);
+          if(index>=0&&list.performItemClick(item,index,list.getItemIdAtPosition(index)))return null;
+        }else if(item.performClick())return null;
+      }
+      throw new AssertionError("Missing language control "+label);
+    });
+  }
+  private void languages()throws Exception{
+    try{
+      tap("Transcripció · Català  ›");
+      tap("Cap · només Català  ▾");
+      tap("Castellano");
+      tap("Canvia l’ordre");
+      tap("Desa");
+      check(SpeechLanguages.read(m.prefs).wire().equals("21"),"Save two languages");
+      tap("Transcripció · Castellano + Català  ›");
+      tap("Català  ▾");
+      tap("Cap · només Castellano");
+      tap("Cancel·la");
+      check(SpeechLanguages.read(m.prefs).wire().equals("21"),"Cancelled edit changed the pair");
+      tap("Transcripció · Castellano + Català  ›");
+      tap("Canvia l’ordre");
+      tap("Castellano  ▾");
+      tap("Cap · només Català");
+      tap("Desa");
+      check(SpeechLanguages.read(m.prefs).wire().equals("10"),"Only Catalan");
+      tap("Transcriu amb Whisper");
+      tap("Cancel·la");
+      check(!WhisperNotes.installed(m),"No automatic model download");
+    }finally{test.waitForIdleSync();}
+  }
   void run()throws Exception{
     Context app=test.getTargetContext();
     m=(Main)test.startActivitySync(new Intent(app,Main.class).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TASK));
     test.waitForIdleSync();
     File folder=Files.createTempDirectory(app.getCacheDir().toPath(),"play").toFile();
     java.util.ArrayList<File> created=new java.util.ArrayList<>();
+    SpeechLanguages before=SpeechLanguages.read(m.prefs);
     try{
       File ogg=new File(folder,"note.ogg");
       try(InputStream asset=test.getContext().getAssets().open("test.ogg")){
@@ -46,6 +86,7 @@ final class PlaybackCheck {
         take.append(new byte[64000],64000);wav=take.finish();
       }
       ui(()->{((View)find(root(),"Notes").getParent()).performClick();return null;});
+      new SpeechLanguages(0,-1).save(m.prefs);
       for(File file:new File[]{ogg,wav}){
         SeekBar b=ui(()->{
           created.add(m.importNote(file,file==ogg?"ogg":"wav","250\n"));
@@ -79,7 +120,9 @@ final class PlaybackCheck {
         check(find(root(),"Falta l’àudio o és buit. Torna a importar la nota.")!=null,"Empty file handling");
         return null;
       });
+      languages();
     }finally{
+      before.save(m.prefs);
       ui(()->{m.finish();return null;});test.waitForIdleSync();
       for(File file:created){new File(file+".marks").delete();file.delete();}
       for(File file:folder.listFiles())file.delete();

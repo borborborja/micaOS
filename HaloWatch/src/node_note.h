@@ -53,7 +53,24 @@ struct PcmClip {
 // The Gateway can feed a transcript to the agent while leaving the user's
 // chat.history content blank. Ask for the quote in the SAME turn. Treat it
 // as display-only, never as a local command or another chat.send.
-constexpr char quoteRequest[]="For this voice note only, start the reply with the verbatim transcript in its original language between [[q]] and [[/q]]. Then answer the spoken request in writing. If the transcript is missing, omit those tags. Do not invent words.";
+// Only fixed strings and validated language names are interpolated into the
+// JSON header. A gateway may have transcribed the attachment before chat.send.
+inline bool quoteRequest(char *out,size_t cap,Speech::Languages languages){
+  if(!languages.valid())return false;
+  char label[56];
+  if(languages.secondary)snprintf(label,sizeof(label),"%s (%s) / %s (%s)",
+    languages.name(languages.primary),languages.code(),languages.name(languages.secondary),languages.code(languages.secondary));
+  else snprintf(label,sizeof(label),"%s (%s)",languages.name(languages.primary),languages.code());
+  const char *format;
+  switch(languages.primary){
+    case 2:format="Idiomas de esta nota de voz · %s. Empieza con la transcripción literal entre [[q]] y [[/q]]. Conserva el idioma original sin traducir. Si falta, omite las etiquetas y no inventes palabras. Responde por escrito en el idioma de la pregunta.";break;
+    case 3:format="Voice note languages · %s. Start with the verbatim transcript between [[q]] and [[/q]] in the original language without translating. If missing, omit the tags and do not invent words. Reply in writing in the language of the question.";break;
+    case 4:format="Lingue della nota vocale · %s. Inizia con la trascrizione letterale tra [[q]] e [[/q]]. Mantieni la lingua originale senza tradurre. Se manca, ometti i marcatori e non inventare parole. Rispondi per iscritto nella lingua della domanda.";break;
+    default:format="Idiomes de la nota de veu · %s. Comença amb la transcripció literal entre [[q]] i [[/q]]. Mantén l’idioma original sense traduir. Si falta, omet les etiquetes i no inventis paraules. Respon per escrit en l’idioma de la pregunta.";break;
+  }
+  const int count=snprintf(out,cap,format,label);
+  return count>0 && size_t(count)<cap;
+}
 inline bool splitQuote(char *answer,char *question,size_t limit){
   if(strncmp(answer,"[[q]]",5))return false;
   char *end=strstr(answer+5,"[[/q]]");
@@ -73,13 +90,15 @@ inline bool splitQuote(char *answer,char *question,size_t limit){
 // Fragment at multiples of three bytes to avoid interior base64 padding.
 // A partial message is discarded by closing the socket, never retried.
 template<class Stream,class Allowed>
-bool sendNote(Stream &wire,const char *run,PcmClip &note,char *chunk,size_t cap,Allowed allowed,const char *session=sessionKey){
+bool sendNote(Stream &wire,const char *run,PcmClip &note,char *chunk,size_t cap,Allowed allowed,const char *session=sessionKey,Speech::Languages languages={}){
+  char prompt[384];
+  if(!quoteRequest(prompt,sizeof(prompt),languages))return false;
   constexpr size_t slice=6000;
   if(!identifier(run,37) || cap<slice*4/3+6 || !note.wav() || !allowed())return false;
   int n=snprintf(chunk,cap,"{\"type\":\"req\",\"id\":\"ask\",\"method\":\"chat.send\",\"params\":{"
     "\"sessionKey\":\"%s\",\"message\":\"%s\",\"deliver\":false,\"timeoutMs\":80000,\"idempotencyKey\":\"%s\","
     "\"attachments\":[{\"type\":\"file\",\"fileName\":\"mica.wav\",\"mimeType\":\"audio/wav\",\"content\":\"",
-    session,quoteRequest,run);
+    session,prompt,run);
   if(n<=0 || size_t(n)>=cap || !wire.part(chunk,n,true,false))return false;
   for(size_t at=0;at<note.used;at+=slice){
     const size_t count=note.used-at<slice?note.used-at:slice;

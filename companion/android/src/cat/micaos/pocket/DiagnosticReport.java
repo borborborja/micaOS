@@ -52,7 +52,9 @@ final class DiagnosticReport {
     int mode=mode(ui);
     return "Mica Pocket "+version+" · Android API "+Build.VERSION.SDK_INT+"\n"+
       "Firmware comunicat="+(l.installed==null?"desconegut":l.installed.title())+"\n"+
-      "Idioma="+pick(p.getInt("lang",0),Main.languages)+", assistent="+pick(p.getInt("provider",0),Brain.providers)+
+      "Idiomes de veu="+SpeechLanguages.read(p).codes()+", canell="+(l.languageControl?l.spokenLanguages().codes():"—")+
+      ", Whisper local="+yes(WhisperNotes.installed(ui))+", transcripció al mòbil="+yes(l.localNote())+
+      ", assistent="+pick(p.getInt("provider",0),Brain.providers)+
       ", dictat del canell="+PocketDiagnostics.mode(mode)+"\n"+
       "Configuració desada · URL="+present(p,"url")+", model="+present(p,"model")+", clau="+present(p,"key")+
       ", pont="+present(p,"relay")+", node vinculat="+yes(l.node.paired())+"\n"+

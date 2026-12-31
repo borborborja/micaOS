@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.speech.RecognizerIntent;
 import android.util.Base64;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.common.BitMatrix;
@@ -42,6 +43,19 @@ final class NodeCheck {
       receive.setAccessible(true);
       java.lang.reflect.Field queue=Link.class.getDeclaredField("outgoing");queue.setAccessible(true);
       java.util.Deque<byte[]> out=(java.util.Deque<byte[]>)queue.get(link);
+      require(!link.languageControl&&!link.acceptsLanguages(),"Older watch has no language control");
+      receive.invoke(link,"S511".getBytes(UTF_8));
+      require(!link.languageControl,"Reject duplicate speech languages");
+      receive.invoke(link,"S500".getBytes(UTF_8));
+      require(link.languageControl,"Watch supports voice languages");
+      receive.invoke(link,"S512".getBytes(UTF_8));
+      require("ca+es".equals(link.spokenLanguages().codes()),"Read watch preference");
+      receive.invoke(link,"BenT".getBytes(UTF_8));
+      receive.invoke(link,"S521".getBytes(UTF_8));
+      require(link.turnLanguages().wire().equals("12")&&link.spokenLanguages().wire().equals("21"),
+        "Freeze the pair until this turn ends");
+      receive.invoke(link,"I".getBytes(UTF_8));
+      receive.invoke(link,"S500".getBytes(UTF_8));
       for(String header:new String[]{"BcaT","BesT1","BcaV0"}){
         receive.invoke(link,header.getBytes(UTF_8));
         require(link.voiceProgress==VoiceProgress.START && link.voiceMillis==0,"Reset voice status at each start");
@@ -59,6 +73,7 @@ final class NodeCheck {
       for(String frame:new String[]{"BcaT1","V","F"})receive.invoke(link,frame.getBytes(UTF_8));
       require(out.isEmpty(),"No reply after cancel or lock");
       link.close("Test");
+      require(!link.languageControl,"Language capability belongs to a connection");
       require(link.voiceProgress==null && link.voiceTime==0,"Do not carry voice status to the next watch");
     }catch(ReflectiveOperationException error){throw new AssertionError(error);}
   }
@@ -155,8 +170,10 @@ final class NodeCheck {
   private static void realtime()throws Exception{
     java.util.Deque<String> wire=new java.util.ArrayDeque<>();
     NodeRealtime call=new NodeRealtime(wire::add,"test",new byte[12000],true);
-    call.start();
-    String id=new JSONObject(wire.removeFirst()).getString("id");
+    call.start(new SpeechLanguages(1,0));
+    JSONObject create=new JSONObject(wire.removeFirst());
+    require("es".equals(create.getJSONObject("params").getString("language")),"Talk takes the primary language");
+    String id=create.getString("id");
     require(!call.receive(live("mine","first","ready"))&&wire.isEmpty(),"Early ready must wait for session ID");
     JSONObject audio=new JSONObject().put("inputEncoding","pcm16").put("outputEncoding","pcm16")
       .put("inputSampleRateHz",24000).put("outputSampleRateHz",24000);
@@ -185,7 +202,7 @@ final class NodeCheck {
     call.clear();call.clear();
     require("talk.session.close".equals(new JSONObject(wire.removeFirst()).getString("method"))&&wire.isEmpty(),
       "One close per session");
-    call=new NodeRealtime(wire::add,"missing",new byte[12000],false);call.start();
+    call=new NodeRealtime(wire::add,"missing",new byte[12000],false);call.start(new SpeechLanguages(0,-1));
     id=new JSONObject(wire.removeFirst()).getString("id");
     require(call.receive(new JSONObject().put("type","res").put("id",id).put("ok",false)
       .put("error",new JSONObject().put("message","private-fixture")))&&call.result()==null&&
@@ -218,7 +235,31 @@ final class NodeCheck {
       .put(new JSONObject().put("id","system").put("kind","system")).put(row).put(new JSONObject().put("id","bad:agent"))));
     require(dir.problem.isEmpty()&&dir.names.size()==1&&"Nova".equals(dir.names.get("nova")),"Only selectable agents");
   }
+  private static void languages(){
+    SpeechLanguages ca=new SpeechLanguages(0,-1),pair=new SpeechLanguages(0,1);
+    require(ca.wire().equals("10")&&pair.wire().equals("12")&&"es+ca".equals(pair.swap().codes()),"Speech preference order");
+    require("ca-ES".equals(pair.intent(33).getStringExtra(RecognizerIntent.EXTRA_LANGUAGE))&&
+      pair.intent(33).getBooleanExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,false)&&
+      !pair.intent(33).hasExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH)&&
+      !ca.intent(35).hasExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION),"Primary on older or single-language Android");
+    android.content.Intent dual=pair.intent(34);
+    require(dual.getBooleanExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION,false)&&
+      RecognizerIntent.LANGUAGE_SWITCH_BALANCED.equals(dual.getStringExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH))&&
+      java.util.Arrays.asList("ca-ES","es-ES").equals(dual.getStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES))&&
+      java.util.Arrays.asList("ca-ES","es-ES").equals(dual.getStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES)),
+      "Do not offer unselected languages to Android");
+    for(String invalid:new String[]{"","00","10x","01","11","21 ","x2","45","30/","52","-1","1/"})
+      require(SpeechLanguages.parse(invalid)==null,"Invalid language packet");
+    for(int a=0;a<4;a++)for(int b=-1;b<4;b++){
+      SpeechLanguages l=new SpeechLanguages(a,b),copy=SpeechLanguages.parse(l.wire());
+      require(copy!=null&&copy.first==a&&copy.second==(b==a?-1:b),"Speech preference round trip");
+      String request=copy.quoteRequest();
+      require(request.contains(copy.name()+" ("+copy.code()+")")&&request.contains("[[q]]")&&request.contains("[[/q]]")&&
+        (copy.second<0||request.contains(copy.swap().name())),"Keep language and transcription markers");
+    }
+  }
   static void basic()throws Exception{
+    languages();
     realtime();activityTests();
     JSONObject info=new JSONObject().put("a","main").put("b","gala").put("current",1)
       .put("provider",2).put("alternate",98765).put("revision",4294967295L);
@@ -253,7 +294,8 @@ final class NodeCheck {
     JSONObject params=note.getJSONObject("params"),file=params.getJSONArray("attachments").getJSONObject(0);
     byte[] wave=Base64.decode(file.getString("content"),Base64.NO_WRAP);
     require("chat.send".equals(note.getString("method"))&&"audio/wav".equals(file.getString("mimeType"))&&
-      "file".equals(file.getString("type"))&&params.getString("message").equals(NodeVoice.QUOTE)&&!params.getBoolean("deliver")&&
+      "file".equals(file.getString("type"))&&params.getString("message").contains("Català (ca)")&&
+      params.getString("message").contains("sense traduir")&&!params.has("language")&&!params.getBoolean("deliver")&&
       "agent:main:mica".equals(params.getString("sessionKey"))&&wave.length==480044&&
       new String(wave,0,4,UTF_8).equals("RIFF")&&java.util.Arrays.equals(clip,java.util.Arrays.copyOfRange(wave,44,wave.length)),
       "Full size PCM16 note on the chat socket");
@@ -430,7 +472,7 @@ final class NodeCheck {
           try{n.dictate(fixture);throw new AssertionError("Wrong audio mode");}catch(ClawNode.Failure expected){}
           try{n.note(fixture,null,()->false);throw new AssertionError("Service stopped before submission");}
           catch(ClawNode.Failure expected){}
-          require(n.note(fixture).equals("node-ok"),"Voice note should be sent once as a WAV");
+          require(n.note(fixture,null,null,new SpeechLanguages(0,1)).equals("node-ok"),"Voice note should be sent once as a WAV");
           choose(runner,n,NodeVoice.REALTIME);
           try{n.realtime(fixture,true,()->false);throw new AssertionError("Stale Realtime turn");}
           catch(ClawNode.Failure expected){}

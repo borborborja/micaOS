@@ -11,6 +11,7 @@
 #include "facts.h"
 #include "answer.h"
 #include "conversation.h"
+#include "speech_languages.h"
 #include "appearance.h"
 #include "weather_wire.h"
 #include "device.h"
@@ -402,6 +403,25 @@ void exportNotes(void *param) {
   vTaskDelete(nullptr);
 }
 
+// Do not write flash from the Bluetooth or local network callback. The
+// loop validates the session and lock once more before saving and sending S5.
+static uint32_t languageSession;
+static uint8_t pendingLanguages;
+static bool languageIdle(){
+  return !recording && !exporting && !snapshot().streaming && !Mica::Node::status().thinking;
+}
+static void pollLanguages(){
+  portENTER_CRITICAL(&lock);
+  const uint32_t source=languageSession;
+  const uint8_t value=pendingLanguages;
+  pendingLanguages=0;
+  portEXIT_CRITICAL(&lock);
+  if(!value || !linked() || !trusted || revokePeer || session!=source || Mica::locked ||
+     Mica::closing || Mica::otaPending || Studio::busy() || !languageIdle())return;
+  Mica::Speech::save(Mica::Speech::Languages::unpack(value));
+  displayWanted=true;
+}
+
 int dispatch(uint16_t handle,char *buf,uint16_t n) {
   if(buf[0]=='&'){
     if(!trusted || revokePeer || mtu(handle)<177 || Mica::closing || Mica::otaPending ||
@@ -507,8 +527,20 @@ int dispatch(uint16_t handle,char *buf,uint16_t n) {
       break;
     }
     case 'S': {
-      if(!(n==2 && *data=='?') && (Studio::busy() || Mica::closing || Mica::otaPending ||
-             !setDisplay(buf,n)))return BLE_ATT_ERR_UNLIKELY;
+      if(!(n==2 && *data=='?')){
+        if(Studio::busy() || Mica::closing || Mica::otaPending)return BLE_ATT_ERR_UNLIKELY;
+        if(n==4 && *data=='l'){
+          const auto epoch=session.load();
+          if(!trusted || revokePeer || Mica::locked)return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
+          const auto langs=Mica::Speech::parse(data+1);
+          if(!langs.valid() || !languageIdle())return BLE_ATT_ERR_UNLIKELY;
+          portENTER_CRITICAL(&lock);
+          const bool accepted=!pendingLanguages && handle==conn && session==epoch;
+          if(accepted){pendingLanguages=langs.pack();languageSession=epoch;}
+          portEXIT_CRITICAL(&lock);
+          return accepted?0:BLE_ATT_ERR_UNLIKELY;
+        }else if(!setDisplay(buf,n))return BLE_ATT_ERR_UNLIKELY;
+      }
       displayWanted=true;
       break;
     }
@@ -749,8 +781,9 @@ void voice(void *external) {
   const bool silent=!speaker;
   if(!cancelled && spoken && silent)MDiag::record(MDiag::TextFallback,!output?3:claimed?2:1);
   char open[24];
-  if(choice==Mica::Node::VoiceMode::Legacy)snprintf(open,sizeof(open),"B%s%s",watch_language_code(),silent?"T":"");
-  else snprintf(open,sizeof(open),"B%s%c%c",watch_language_code(),silent?'T':'V','0'+int(choice));
+  const auto languages=Mica::Speech::selected();
+  if(choice==Mica::Node::VoiceMode::Legacy)snprintf(open,sizeof(open),"B%s%s",languages.code(),silent?"T":"");
+  else snprintf(open,sizeof(open),"B%s%c%c",languages.code(),silent?'T':'V','0'+int(choice));
   if(node.active && node.profiles.custom()){
     const size_t n=strlen(open);
     snprintf(open+n,sizeof(open)-n,"/%u/%lu",unsigned(node.profiles.current),(unsigned long)node.profiles.revision);
@@ -1049,6 +1082,7 @@ static void pollVoice() {
 }
 void poll() {
   pollPeer();
+  pollLanguages();
   auto &alerts=Mica::WristAlerts::channel;
   alerts.session(linked() && trusted && !Mica::locked && !revokePeer && !Mica::closing?session.load():0);
   const auto &dock=Mica::Connections::dock;
@@ -1154,14 +1188,20 @@ void poll() {
     const bool profile=profileWanted.exchange(false);
     static uint32_t reportedTo;
     static char lastSleep[6];
-    static int lastCover=-1;
+    static int lastCover=-1,lastLanguages=-1;
     char sleep[6];
     describeSleep(sleep);
     const int cover=Mica::Screen::coverToSleep?1:0;
+    const int languages=Mica::Speech::preference.load();
     if(displayWanted.exchange(false) || profile || (reportedTo==epoch && lastSleep[0] &&
-       (strcmp(lastSleep,sleep) || lastCover!=cover))){
+       (strcmp(lastSleep,sleep) || lastCover!=cover || (!locked && trusted && !revokePeer && lastLanguages!=languages)))){
       char packet[24];
       describeDisplay(packet,pocket());
+      if(!locked && trusted && !revokePeer){
+        const char codes[]={'S','5',char('0'+languages/10),char('0'+languages%10)};
+        if(send(codes,sizeof(codes),140,false,epoch))lastLanguages=languages;
+        else displayWanted=true;
+      }
       // S3 is the firmware announcement. S4 precedes the unchanged S2/S1 pair.
       if(send(cover?"S41":"S40",3,140,pocket(),epoch))lastCover=cover;
       else displayWanted=true;

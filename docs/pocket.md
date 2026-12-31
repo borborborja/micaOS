@@ -8,7 +8,7 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 
 ## Instal·la l’aplicació
 
-- **Android 13 o posterior.** Instal·la la beta **Mica Pocket 0.9.0-rc15.19** des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android) o amb [el mateix APK signat](https://github.com/borborborja/micaOS/releases/download/pocket-v0.9.0-rc15.19/Mica-Pocket-0.9.0-rc15.19.apk). El mateix paquet inclou el [gestor de notificacions](notificacions.md), les còpies i el firmware per USB i OTA. Si utilitzes la RC15 anterior, llegeix primer les instruccions de migració.
+- **Android 13 o posterior.** Instal·la la beta **Mica Pocket 0.9.0-rc15.20** des de [Borja · Apps](https://borborborja.github.io/fdroid/#cat.micaos.android) o amb [el mateix APK signat](https://github.com/borborborja/micaOS/releases/download/pocket-v0.9.0-rc15.20/Mica-Pocket-0.9.0-rc15.20.apk). El mateix paquet inclou el [gestor de notificacions](notificacions.md), les còpies i el firmware per USB i OTA. Si utilitzes la RC15 anterior, llegeix primer les instruccions de migració.
 - **macOS 14 o posterior, Intel o Apple Silicon.** Descomprimeix [Pocket per a macOS](https://github.com/borborborja/micaOS/releases/download/micaOS-v0.9.0-rc15/Mica-Pocket-macOS.zip) i mou **Mica Pocket** a Aplicacions. La candidata té signatura local i no està notaritzada. Verifica la procedència i l’empremta del paquet. Si la teva política de seguretat exigeix una aplicació notaritzada, pots [compilar-la localment](desenvolupament.md). Mantén l’aplicació oberta per utilitzar l’enllaç.
 - **iPhone amb iOS 17 o posterior.** Descarrega el [codi de la RC15](https://github.com/borborborja/micaOS/releases/tag/micaOS-v0.9.0-rc15). En un Mac amb Xcode 26, obre `companion/apple/MicaPocket.xcodeproj`. A **Project → Build Settings** canvia `MICA_APP_ID` per un identificador teu. Tria el teu equip a **Signing & Capabilities** dels dos objectius, **MicaPocket** i **MicaWrist**. Si no utilitzes HealthKit o el teu equip no el pot signar, posa `MICA_HEALTH=NO` al projecte. Selecciona l’esquema MicaPocket, l’iPhone autoritzat i **Product → Run**. Els dos projectes necessiten signatura de desenvolupament. No hi ha cap IPA ni distribució a TestFlight. L’entorn de preparació no disposava dels SDK d’iOS i watchOS.
 
@@ -16,7 +16,7 @@ Pots parlar des del canell amb un telèfon, transferir àudios, editar notes, tr
 
 ### Comprova la versió d’Android
 
-Obre **Ajustos** al mòbil. A la part superior hi ha de dir **Mica Pocket · 0.9.0-rc15.19**. Si ja tens una beta de la 0.9.0-rc15.1 a la 0.9.0-rc15.18, actualitza-la directament. Conservaràs les dades del mòbil. Si F-Droid no ofereix la beta d’entrada, actualitza el catàleg **Borja · Apps**, obre la fitxa de Mica Pocket i selecciona **Versions → 0.9.0-rc15.19**.
+Obre **Ajustos** al mòbil. A la part superior hi ha de dir **Mica Pocket · 0.9.0-rc15.20**. Si ja tens una beta de la 0.9.0-rc15.1 a la 0.9.0-rc15.19, actualitza-la directament. Conservaràs les dades del mòbil. Si F-Droid no ofereix la beta d’entrada, actualitza el catàleg **Borja · Apps**, obre la fitxa de Mica Pocket i selecciona **Versions → 0.9.0-rc15.20**.
 
 També pots gestionar la Mica amb [Mica Web i el punt d’accés](mica-web.md), amb les mateixes cinc pestanyes que a Pocket.
 
@@ -28,7 +28,7 @@ La clau de la RC15 d’Android es va generar en un altre equip. Aquesta edició 
 
 ## Parla amb la Mica amb el mòbil bloquejat
 
-Per llegir la resposta directament al [xat del rellotge](openclaw-node.md#xat-continu-al-canell), actualitza Pocket i després la Mica a la **beta 19**. Conserva la vinculació amb el mòbil i amb OpenClaw.
+Per llegir la resposta directament al [xat del rellotge](openclaw-node.md#xat-continu-al-canell), actualitza Pocket i després la Mica a la **beta 20**. Conserva la vinculació amb el mòbil i amb OpenClaw.
 
 1. Amb la Mica connectada i desbloquejada, obre **Rellotge → Assistent i veu**. Per a OpenClaw, tria **Mode → Nota de veu · resposta escrita**, **Dictat Talk** o **Realtime**. Autoritza la veu per a aquesta Mica.
 2. A **Amb el mòbil bloquejat**, toca **Activa Sempre connectada** si encara no ho has fet. Permet les notificacions. Pots aturar l’enllaç des de la notificació **Mica · Sempre connectada**.
@@ -43,11 +43,33 @@ El micròfon és el del rellotge. El dictat local d’Android requereix tenir Po
 
 Després de reiniciar Android, desbloqueja’l una vegada. Pocket intentarà reprendre l’enllaç amb la Mica autoritzada. Si has forçat l’aturada de Pocket, torna a obrir l’app. Si es talla la xarxa durant una consulta, comprova el xat abans de repetir-la. Pocket no reenvia automàticament la pregunta.
 
-## Què canvia a la beta 19
+## Què canvia a la beta 20
 
-Actualitza Pocket i després la Mica a **Rellotge → Actualització i formatatge**. Si tens una beta de la 8 a la 18, connecta la Mica i desbloqueja-la. A la portada de **Rellotge**, toca **Comprova la beta 19 · OTA**. Revisa la versió, toca **Envia** i confirma el codi al canell. També pots instal·lar-la [amb un cable USB](#actualitza-amb-un-cable-des-dandroid) i conservar les dades.
+Actualitza Pocket i després la Mica a **Rellotge → Actualització i formatatge**. Si tens una beta de la 8 a la 19, connecta la Mica i desbloqueja-la. A la portada de **Rellotge**, toca **Comprova la beta 20 · OTA**. Revisa la versió, toca **Envia** i confirma el codi al canell. També pots instal·lar-la [amb un cable USB](#actualitza-amb-un-cable-des-dandroid) i conservar les dades.
 
-### Xat continu al canell
+### Idiomes de veu
+
+Si parles en català i les notes et surten en anglès, comença amb **Català** com a idioma principal i **Cap · només Català** com a segon. Per alternar amb el castellà, posa **Castellano** al segon lloc. També pots triar **English** i **Italiano**. **Canvia l’ordre** intercanvia la prioritat. La llengua dels menús no canvia.
+
+- **Notes → obre una gravació → Transcripció**. Tria els idiomes, toca **Desa** i torna a transcriure la nota. Pots comparar el resultat i conservar el text anterior. Canviar la tria no reescriu les notes desades.
+- **Rellotge → Assistent i veu → Idiomes de veu**. Per deixar la mateixa tria als dos dispositius, connecta i desbloqueja la Mica, marca **Aplica-ho també a la Mica** i desa. Espera la confirmació del rellotge.
+- **Al canell**, obre **Assistent → engranatge → Idiomes**, tria el principal i, si vols, un segon. Toca **Desa**. La tria del rellotge s’aplica a les preguntes del canell i es conserva quan el reinicies. Les notes del mòbil continuen fent servir els idiomes de Pocket.
+
+| Idiomes a Pocket | Veu del canell amb Whisper |
+|---|---|
+| ![Selector de dos idiomes](previews/speech-pocket.png) | ![Transcripció al mòbil per a OpenClaw](previews/speech-whisper.png) |
+
+| Engranatge de l’assistent | Configura la parella | Afegeix o treu el segon idioma |
+|---|---|---|
+| ![Idiomes a dalt](previews/speech-options.png) | ![Català primer i castellà segon](previews/speech-languages.png) | ![Tria Cap per fixar el català](previews/speech-second.png) |
+
+**Transcriu amb Android** utilitza el reconeixedor local del telèfon. Obre **Comprova els idiomes d’Android** per saber si els tens instal·lats. Des d’Android 14, Pocket demana al servei que [alterni entre els dos idiomes](https://developer.android.com/reference/android/speech/RecognizerIntent#EXTRA_ENABLE_LANGUAGE_SWITCH). L’admissió depèn del servei i dels models instal·lats. Android 13 utilitza el principal.
+
+**Transcriu amb Whisper** funciona al mòbil encara que Android no tingui el català. La primera vegada et demana permís per baixar [Small Q5](https://huggingface.co/ggerganov/whisper.cpp) de 190 MB. Després funciona sense xarxa. Amb dos idiomes tria un idioma per tram i dona preferència al principal en cas de dubte. Una sola llengua és més ràpida. Pots treure el model des del selector d’idiomes. Ni el rellotge ni les còpies de Pocket contenen aquests 190 MB.
+
+Per transcriure al mòbil les preguntes del canell, selecciona **Mode → Nota de veu** a **Assistent i veu** i després **Transcripció · OpenClaw → Baixa i activa**. Si ja tens el model, toca **Activa**. Pocket envia únicament el text al xat de l’agent. [Què passa si el rellotge treballa sol per Wi-Fi](openclaw-node.md#idiomes-i-transcripció).
+
+### Xat continu al canell · des de la beta 19
 
 Quan deixes anar el nom de la mascota a l’esfera o la mascota dins d’**Assistent**, la Mica obre el xat. Hi veuràs la pregunta i la resposta tan bon punt arribin, encara que la veu continuï sonant. Toca **Parla** per continuar. **Atura la veu** interromp l’àudio i deixa el text visible.
 
@@ -114,7 +136,7 @@ Toca l’engranatge de dalt i tria **Xat continu → Fet** per veure el fil o **
 
 A **Rellotge**, sota **Sistema**, trobaràs les dues eines. **Còpies i restauració** crea perfils JSON o còpies completes, permet xifrar-les i obre el diàleg de compartir d’Android. Quan recuperis una còpia pots triar els ajustos i els fitxers un a un.
 
-**Actualització i formatatge** reuneix l’OTA per l’enllaç de Pocket, les indicacions per Wi-Fi, l’actualització per cable i el formatatge. Amb la beta 8, 9, 10, 11, 12, 13, 14, 15, 16, 17 o 18 del rellotge, tria **Actualitza per OTA → Comprova la versió inclosa → Envia per Bluetooth**. Si tens la beta 7 o una versió anterior a la Mica, fes servir el cable una vegada per habilitar l’OTA de Pocket i les còpies del rellotge. [Guia pas a pas](pocket-copies-ota.md).
+**Actualització i formatatge** reuneix l’OTA per l’enllaç de Pocket, les indicacions per Wi-Fi, l’actualització per cable i el formatatge. Amb la beta 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 o 19 del rellotge, tria **Actualitza per OTA → Comprova la versió inclosa → Envia per Bluetooth**. Si tens la beta 7 o una versió anterior a la Mica, fes servir el cable una vegada per habilitar l’OTA de Pocket i les còpies del rellotge. [Guia pas a pas](pocket-copies-ota.md).
 
 ## Actualitza amb un cable des d’Android
 
@@ -122,8 +144,8 @@ Aquesta beta és per a la **Waveshare ESP32-S3 Touch AMOLED 1.75C de 32 MB**. El
 
 1. Acaba les gravacions i les transferències. Carrega el mòbil i el rellotge. Conserva una còpia dels fitxers importants.
 2. Connecta la placa amb un **cable USB de dades**. El telèfon ha de fer d’amfitrió USB. Activa OTG si el mòbil ho demana.
-3. Obre **Rellotge → Actualització i formatatge → Actualitza per USB**. El firmware **micaOS 0.9.0-rc15 · beta 19** està inclòs a l’APK i funciona sense internet ni Bluetooth.
-4. Si vols actualitzar i mantenir les dades, deixa seleccionat **Actualitza i conserva les dades**. Toca **Comprova el cable**, accepta l’accés USB i confirma amb **Instal·la**. Espera que arrenqui el rellotge i deixa’l engegat almenys 15 segons. A **Ajustos → Sistema** veuràs **beta 19**.
+3. Obre **Rellotge → Actualització i formatatge → Actualitza per USB**. El firmware **micaOS 0.9.0-rc15 · beta 20** està inclòs a l’APK i funciona sense internet ni Bluetooth.
+4. Si vols actualitzar i mantenir les dades, deixa seleccionat **Actualitza i conserva les dades**. Toca **Comprova el cable**, accepta l’accés USB i confirma amb **Instal·la**. Espera que arrenqui el rellotge i deixa’l engegat almenys 15 segons. A **Ajustos → Sistema** veuràs **beta 20**.
 5. Si el port no apareix, comprova el cable i el mode OTG. Amb la placa apagada, mantén premut **BOOT** mentre connectes el cable. Deixa anar BOOT quan aparegui el port i torna-ho a provar.
 
 El mòbil verifica el model de xip, la capacitat, el carregador i les particions. Escriu a la partició d’aplicació inactiva i compara el resultat abans de seleccionar-la per a l’arrencada. Si el primer inici falla, el carregador pot recuperar la versió anterior.
@@ -136,7 +158,7 @@ El mòbil verifica el model de xip, la capacitat, el carregador i les particions
 
 ### Des del rellotge
 
-Amb la **beta 19** instal·lada, ves al final d’**Ajustos → Formata**. Acaba les gravacions i les transferències. Connecta l’USB o carrega la bateria almenys fins al 35 %. Toca **Continua** o verifica el PIN o patró actual. Mantén premut **Mantén 3 s** fins que la barra s’ompli. Si deixes anar el dit abans, encara pots cancel·lar. El rellotge conserva el sistema instal·lat.
+Amb la **beta 20** instal·lada, ves al final d’**Ajustos → Formata**. Acaba les gravacions i les transferències. Connecta l’USB o carrega la bateria almenys fins al 35 %. Toca **Continua** o verifica el PIN o patró actual. Mantén premut **Mantén 3 s** fins que la barra s’ompli. Si deixes anar el dit abans, encara pots cancel·lar. El rellotge conserva el sistema instal·lat.
 
 | Avís | Confirmació | Progrés |
 |---|---|---|
@@ -166,7 +188,7 @@ Després del format, torna a configurar la Mica i vincula-la si vols utilitzar B
 
 ## Activa la pantalla i tria quan es bloqueja
 
-Amb la **beta 19**, prem **BOOT** una vegada per activar la Mica. Si ja està bloquejada hi veuràs el PIN o el patró. Si no tens codi, s’obre directament.
+Amb la **beta 20**, prem **BOOT** una vegada per activar la Mica. Si ja està bloquejada hi veuràs el PIN o el patró. Si no tens codi, s’obre directament.
 
 | Pantalla | Espera abans del codi | Apagada |
 |---|---|---|
@@ -205,7 +227,7 @@ Amb lletra gran o en horitzontal, llisca el text cap amunt per veure l’acció 
 
 ## Prioritat de connexions
 
-Amb la **beta 19** al rellotge, obre **Ajustos → Connexions** i tria **Bluetooth » Wi-Fi** per donar preferència al mòbil. L’ordre es desa al rellotge. Si vols que Android reprengui l’enllaç amb Pocket en segon pla, activa **Sempre connectada** a Pocket. Per configurar el rellotge bloquejat també cal acceptar **Sempre actiu** al canell. [Ordre invers, consum i límits de cada servei](connexions.md#tria-la-prioritat-al-rellotge).
+Amb la **beta 20** al rellotge, obre **Ajustos → Connexions** i tria **Bluetooth » Wi-Fi** per donar preferència al mòbil. L’ordre es desa al rellotge. Si vols que Android reprengui l’enllaç amb Pocket en segon pla, activa **Sempre connectada** a Pocket. Per configurar el rellotge bloquejat també cal acceptar **Sempre actiu** al canell. [Ordre invers, consum i límits de cada servei](connexions.md#tria-la-prioritat-al-rellotge).
 
 ## Xarxes Wi-Fi
 
@@ -225,7 +247,7 @@ Pocket comprova l’ordre que ha desat el rellotge. Si edites també des del can
 
 A Android, ves a **Rellotge → Catàleg**. Pots explorar nou esferes, tres mascotes i catorze apps. Per obrir una app, una esfera o una mascota del mòbil, toca **Instal·la des d’un fitxer**. Connecta la Mica per Bluetooth per enviar-hi contingut. Obre **Instal·lats** per activar una altra esfera o desinstal·lar un element.
 
-Amb la beta 19, al rellotge tens **Apps → Catàleg → Explora per Wi-Fi**. Pots instal·lar-hi contingut sense el mòbil. **Catàleg → Instal·lats** també permet desinstal·lar sense connexió. Revisa i confirma cada canvi a la Mica.
+Amb la beta 20, al rellotge tens **Apps → Catàleg → Explora per Wi-Fi**. Pots instal·lar-hi contingut sense el mòbil. **Catàleg → Instal·lats** també permet desinstal·lar sense connexió. Revisa i confirma cada canvi a la Mica.
 
 Consulta [com afegir o publicar un repositori](cataleg.md).
 
@@ -304,7 +326,7 @@ Acceptar la proposta al canell crea un esborrany a Pocket. Revisa’l al mòbil 
 
 A la Mica, llisca avall des de l’esfera i toca **Notificacions**. Per accedir-hi directament, tria **Inici, ginys i menú → Menú → Gestos de l’esfera** a Pocket. [Guia de gestos](gestos.md).
 
-- **Android.** Obre **Rellotge → Notificacions del mòbil → Tria aplicacions** i desa la selecció. Dona accés a Android i prem **Envia les notificacions a aquesta Mica**. Amb la beta 19 al canell pots activar el text, veure imatges, respondre, retirar una notificació o esborrar-les totes. Per mantenir l’enllaç en segon pla activa **Sempre connectada**. [Configuració i límits de les notificacions](notificacions.md).
+- **Android.** Obre **Rellotge → Notificacions del mòbil → Tria aplicacions** i desa la selecció. Dona accés a Android i prem **Envia les notificacions a aquesta Mica**. Amb la beta 20 al canell pots activar el text, veure imatges, respondre, retirar una notificació o esborrar-les totes. Per mantenir l’enllaç en segon pla activa **Sempre connectada**. [Configuració i límits de les notificacions](notificacions.md).
 - **iPhone.** Permet compartir les notificacions del sistema als ajustos de Bluetooth de l’iPhone. A Pocket, tria les aplicacions, activa **Comparteix amb aquesta Mica** i escull si vols previsualitzacions i rebuig de trucades. El rellotge demana les notificacions a iOS per ANCS. Per rebutjar una trucada cal que iOS ofereixi l’acció. En segon pla, iOS decideix quan activa l’app. Cal comprovar-ho en un iPhone real.
 - **macOS.** El client admet veu, notes, agenda i personalització. No reenvia les notificacions de les altres aplicacions.
 - **Una Mica diferent.** Revisa els permisos de calendari automàtic, notificacions i veu quan canviïs de dispositiu. Cada autorització identifica el rellotge que tens connectat.
@@ -319,7 +341,7 @@ A **Rellotge → Assistent i veu** veuràs per separat el proveïdor, el sistema
 
 **OpenClaw en un VPS.** A Android, obre **Rellotge → Assistent i veu → Configura OpenClaw com a node**. Escaneja el QR temporal o enganxa el codi i toca **Envia al rellotge**. Quan la Mica mostri el domini, comprova’l i toca **Vincula**. Si tens el firmware beta 9, obre primer **Ajustos → Node OpenClaw** al rellotge. La [guia de vinculació](openclaw-node.md) explica com fer-ho amb un sol node per Bluetooth i Wi-Fi, quan activar la veu i com comprovar que funciona sense el mòbil. El botó **Vincula el pont** serveix per al sistema Mica Pont amb una invitació en fitxer.
 
-**Si el xat escrit ja funciona**, ves a **Rellotge → Assistent i veu → Mode → Nota de veu · resposta escrita**. Confirma la tria i activa la veu en aquesta Mica. El servidor ha de poder transcriure fitxers d’àudio. Consulta [els quatre modes](openclaw-node.md#parla-des-del-canell) per triar qui rep l’àudio i com torna la resposta.
+**Si el xat escrit ja funciona**, ves a **Rellotge → Assistent i veu → Mode → Nota de veu · resposta escrita**. Confirma la tria i activa la veu en aquesta Mica. Si utilitzes **Transcripció · OpenClaw**, el servidor ha de poder transcriure fitxers d’àudio. També pots [transcriure al mòbil amb Whisper](#idiomes-de-veu). Consulta [els quatre modes](openclaw-node.md#parla-des-del-canell) per triar qui rep l’àudio i com torna la resposta.
 
 Per [parlar amb el mòbil bloquejat](#parla-amb-la-mica-amb-el-mòbil-bloquejat), activa **Sempre connectada** i mantén la notificació de connexió.
 
@@ -328,7 +350,7 @@ Per utilitzar el dictat local, tria l’idioma i instal·la el reconeixement de 
 A **Ajustos**, escull el proveïdor, el model i, quan calgui, la URL i la clau. Les credencials es guarden al dispositiu. Per a Apple Intelligence cal un equip i un idioma compatibles amb el model local i la funció activada. Si tries OpenClaw per HTTPS, necessites l’API de conversa activada i protegida en una xarxa privada. La clau de la passarel·la té permisos amplis. Per limitar permisos i revocar el dispositiu de forma independent, és preferible vincular la Mica com a node o utilitzar l’enllaç d’agent del pont.
 
 - A **Xat** o **Conversa**, escriu o parla i envia la pregunta. Abans d’afegir una compra o guardar un record, revisa i accepta la proposta. Pots editar la memòria i decidir si vols incloure-la a les preguntes.
-- Per parlar des del canell, activa **Activa la veu en aquesta Mica** a Android o **Envia el dictat d’aquesta Mica a l’assistent** a Apple i desa els ajustos. Obre **Assistent**, mantén premut per parlar i deixa anar abans de quinze segons. Espera la resposta. Amb Pocket per a Android i la beta 19, la nota de veu i la resposta apareixen juntes al xat. Toca **Parla** per continuar. Si l’ordre requereix una confirmació, la veuràs al rellotge.
+- Per parlar des del canell, activa **Activa la veu en aquesta Mica** a Android o **Envia el dictat d’aquesta Mica a l’assistent** a Apple i desa els ajustos. Obre **Assistent**, mantén premut per parlar i deixa anar abans de quinze segons. Espera la resposta. Amb Pocket per a Android i la beta 20, la nota de veu i la resposta apareixen juntes al xat. Toca **Parla** per continuar. Si l’ordre requereix una confirmació, la veuràs al rellotge.
 - Prova «Afegeix llet a la llista de la compra» i després «Què tinc a la llista de la compra?». La llista es manté al dispositiu que ha processat l’ordre. Un recordatori sense hora queda a la llista. Els avisos amb compte enrere del rellotge necessiten l’hora configurada i la teva confirmació al canell.
 - Pregunta «Quina és la pròxima cita?» o «Què tinc ara mateix?». Pocket llegeix l’última agenda confirmada. La cerca de cita actual o següent omet els actes de tot el dia. El lloc només es llegeix si el comparteixes. També pots preguntar per l’hora, el dia, la bateria i la previsió disponibles a la Mica.
 - Si canvies de destí de la conversa, comprova el proveïdor abans d’enviar el missatge següent. El pont, el telèfon i l’agent tenen memòries separades.
@@ -369,7 +391,7 @@ A Android, a **Notes → Còpies d’àudio**, pots activar la recepció automà
 
 1. Grava al mòbil o a l’ordinador des de **Notes**. Afegeix marques mentre parles i atura la gravació. A Android, permet les notificacions per veure els controls en segon pla. La durada màxima de captura a Pocket és de dues hores, condicionada per l’espai disponible. En reobrir l’app s’intenta recuperar la part llegible d’una nota interrompuda.
 2. Per importar des de la placa, obre **Bluetooth → Comparteix les notes** al rellotge. Demana la llista des de Pocket i tria la nota. Desbloqueja la pantalla i repeteix l’autorització si caduquen els deu minuts. Per a fitxers llargs utilitza **Panell web**, descarrega l’Ogg o el WAV i importa’l a Pocket.
-3. Reprodueix l’àudio i revisa les marques. Transcriu al dispositiu quan hi hagi un motor local disponible. Revisa el text i corregeix noms o paraules abans de fer consultes.
+3. Reprodueix l’àudio i revisa les marques. A Android, toca [Transcripció](#idiomes-de-veu) i tria **Transcriu amb Android** o **Transcriu amb Whisper**. Revisa el text i corregeix noms o paraules abans de fer consultes.
 4. Demana un resum o tria fins a quatre transcripcions per fer-hi una pregunta. El resum passa pel text per parts. Per a les preguntes es busquen localment els fragments més relacionats. Revisa el destí i el nombre de peticions abans d’acceptar. Fes servir les referències per comprovar les respostes contra la font original. Una transcripció incompleta o una pregunta molt genèrica poden deixar fragments fora.
 5. Esborrar una còpia del telèfon no esborra l’original del rellotge ni les còpies que hagis exportat.
 

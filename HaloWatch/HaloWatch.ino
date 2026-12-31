@@ -527,9 +527,11 @@ static bool prepareArt() {
 }
 
 #include "src/node.h"
+#include "src/speech_languages.h"
 void setup() {
   if(FormatScreen::startup())return;
   VoiceBackup::initMemory();
+  Mica::Speech::begin();
   Mica::Conversation::begin();
   Mica::Node::begin();
   Mica::begin();

@@ -156,7 +156,7 @@ final class BackupPlan {
       case "assistant":return "Assistent alternatiu i model";
       case "apiKey":return "Clau de l’assistent";
       case "relay":return "Mica Pont i clau d’accés";
-      case "lang":return "Idioma de dictat";
+      case "lang":return "Idiomes de veu";
       case "read":return "Resposta parlada";
       case "chatLastOnly":return "Mostra només l’última resposta";
       case "remember":return "Envia la memòria en cada consulta";
@@ -188,7 +188,7 @@ final class BackupPlan {
     }
     if(key.equals("apiKey")||key.equals("relay"))return "Credencial xifrada";
     if(key.startsWith("calendar"))return p.getJSONObject(key).getString("name");
-    if(key.equals("lang"))return Main.languageNames[p.getInt(key)];
+    if(key.equals("lang"))return new SpeechLanguages(p.getInt(key),p.optInt(SpeechLanguages.SECOND,-1)).label();
     if(key.equals(AgendaSync.LEAD))return p.getInt(key)+" min";
     if(key.equals("allowed"))return p.getJSONArray(key).length()+" aplicacions";
     if(Arrays.asList(BackupPhone.LISTS).contains(key))return p.getString(key).length()+" caràcters";
@@ -224,10 +224,12 @@ final class BackupPlan {
     for(Iterator<String> it=p.keys();it.hasNext();){
       String key=it.next();
       BackupPhone.validate(p,key,a.full,a.encrypted);
+      if(key.equals(SpeechLanguages.SECOND))continue;
       boolean sensitive=key.startsWith("calendar")||key.equals("relay")||key.equals("apiKey");
       Choice c=new Choice(false,sensitive,Arrays.asList(BackupPhone.LISTS).contains(key)?
         "Pocket · llistes i diari":"Pocket · ajustos",phoneTitle(key),phoneValue(p,key));
       if(key.equals("remember")||BackupPhone.notificationSetting(key)&&!key.equals("allowed")||key.endsWith("Speech"))c.selected=false;
+      if(key.equals("lang")&&p.has(SpeechLanguages.SECOND))c.keys.add(SpeechLanguages.SECOND);
       c.keys.add(key);choices.add(c);
     }
     Map<String,List<Entry>> groups=new LinkedHashMap<>();

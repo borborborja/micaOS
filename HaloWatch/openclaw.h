@@ -2,6 +2,7 @@
 #include "src/openclaw_link.h"
 #include "src/watch_audio.h"
 #include "node_voice.h"
+#include "speech_picker.h"
 #include "src/phone.h"
 #include "src/approval.h"
 #include "src/reminders.h"
@@ -12,6 +13,7 @@
 
 static Layer assistant;
 static NodeScreen::VoicePicker assistantModes;
+static NodeScreen::SpeechPicker speechPicker;
 static bool pressing, ptMode, assistantSettings, assistantWifi,pressBoot,bootLatched;
 enum class BootVoice:uint8_t { Off, Tap, Hold };
 static BootVoice bootVoice=BootVoice::Off;
@@ -42,6 +44,7 @@ static void claw_stop() {
   voiceRoute=VoiceRoute::None;
   voiceWifi.cancel();
   assistantModes.close();
+  speechPicker.close();
   assistantSettings=assistantWifi=false;
   answerView.close();
   chatView.close();
@@ -62,6 +65,7 @@ static void claw_enter() {
   WatchClaw::enter();
   ptMode=Mica::options().pushToTalk();
   assistantModes.close();
+  speechPicker.close();
   assistantSettings=assistantWifi=false;
   voiceWifi.cancel();
   WatchClaw::setPushMode(ptMode);
@@ -270,7 +274,7 @@ namespace NodeScreen {
 }
 static void assistant_preferences(Layer &l) {
   const bool mobile=Phone::snapshot().mode==Phone::Connected;
-  l.label(t24,tr({"Reply","Respuesta","Resposta","Risposta"}),CX,42,DIM);
+  speechPicker.shortcut(l);
   auto choice=[&](int x,int y,bool on,const char *label) {
     l.button(x,y,148,55,label,on?tint():CARD_HI,on?0x10201C:TEXT);
   };
@@ -324,18 +328,20 @@ static void claw_update(float dt) {
   if (voiceWifi.active()) {
     if (voiceWifi.update(paired())) {
       assistantWifi=true;
-      start(watch_language_code());
+      start(Mica::Speech::selected().code());
       voiceWifi.cancel();
     }
     return;
   }
   if (assistantWifi && !active() && s.state==Idle) assistantWifi=false;
   if (assistantSettings) {
+    if(speechPicker.visible()){speechPicker.update(claw_active());return;}
     if(assistantModes.visible){
       if(!n.active || n.profiles.viaPhone())assistantModes.close();
       else assistantModes.update(n);
       return;
     }
+    if(tapped(CX,43,222,44)){speechPicker.open();return;}
     if(!n.active || !n.paired || n.profiles.viaPhone() || n.voiceMode!=Mica::Node::VoiceMode::Note){
       if (tapped(153,95,148,61)) assistant_preference(ui.speech&2);
       if (tapped(313,95,148,61)) assistant_preference(ui.speech|1);
@@ -558,7 +564,8 @@ static void claw_layout(const HaloView &v) {
   if (answerView.active()) {answerView.layout(l);l.finish();return;}
   if (voiceWifi.active()) {voiceWifi.layout(l,paired());l.finish();return;}
   if (assistantSettings) {
-    if(assistantModes.visible)assistantModes.layout(l,n);
+    if(speechPicker.visible())speechPicker.layout(l);
+    else if(assistantModes.visible)assistantModes.layout(l,n);
     else assistant_preferences(l);
     l.finish();return;
   }

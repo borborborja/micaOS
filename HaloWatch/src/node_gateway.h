@@ -139,19 +139,19 @@ template<class Stream> class Gateway {
     uuid(run);
     return chatRequest(scratch,cap,run,text,session) && wire.send(scratch);
   }
-  template<class Allowed> bool note(Dictation &memory,PcmClip &clip,Allowed allowed){
+  template<class Allowed> bool note(Dictation &memory,PcmClip &clip,Allowed allowed,Speech::Languages languages={}){
     if(!ready() || ch!=Channel::Chat || run[0])return false;
     uuid(run);
-    const bool sent=sendNote(wire,run,clip,memory.chunk,sizeof(memory.chunk),allowed,session);
+    const bool sent=sendNote(wire,run,clip,memory.chunk,sizeof(memory.chunk),allowed,session,languages);
     memory.reset();
     if(!sent)stop();
     return sent;
   }
-  bool dictate(Dictation &dictation,const Clip &clip){
-    return ch==Channel::Chat && ready() && !*run && dictation.start(wire,clip,session);
+  bool dictate(Dictation &dictation,const Clip &clip,Speech::Languages languages={}){
+    return ch==Channel::Chat && ready() && !*run && dictation.start(wire,clip,session,languages);
   }
-  bool realtime(Realtime &live,const PcmClip &clip,bool spoken){
-    return ch==Channel::Chat && ready() && !*run && live.start(wire,clip,spoken,session);
+  bool realtime(Realtime &live,const PcmClip &clip,bool spoken,Speech::Languages languages={}){
+    return ch==Channel::Chat && ready() && !*run && live.start(wire,clip,spoken,session,languages);
   }
   void closeVoice(Realtime &live){
     if(live.active && ready())live.close(wire);

@@ -18,14 +18,14 @@ struct Realtime {
   void reset(){sodium_memzero(this,sizeof(*this));}
   ~Realtime(){reset();}
   template<class Stream>
-  bool start(Stream &wire,const PcmClip &pcm,bool sound,const char *session=sessionKey){
+  bool start(Stream &wire,const PcmClip &pcm,bool sound,const char *session=sessionKey,Speech::Languages languages={}){
     reset();
-    if(!pcm.realtime || !pcm.audibleLength())return false;
+    if(!languages.valid() || !pcm.realtime || !pcm.audibleLength())return false;
     clip=&pcm;spoken=sound;
     strcpy(pending,"live");
     char line[320];
     const int n=snprintf(line,sizeof(line),"{\"type\":\"req\",\"id\":\"live\",\"method\":\"talk.session.create\","
-      "\"params\":{\"sessionKey\":\"%s\",\"mode\":\"realtime\",\"transport\":\"gateway-relay\",\"brain\":\"agent-consult\"}}",session);
+      "\"params\":{\"sessionKey\":\"%s\",\"mode\":\"realtime\",\"transport\":\"gateway-relay\",\"brain\":\"agent-consult\",\"language\":\"%s\"}}",session,languages.code());
     active=n>0 && size_t(n)<sizeof(line) && wire.send(line);
     return active;
   }
